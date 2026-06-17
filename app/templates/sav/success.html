@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell narrow">
+  <section class="panel">
+    <h1>Demande SAV envoyée</h1>
+    <p>Votre demande a bien été enregistrée.</p>
+    <p>Numéro de série : <strong>{{ serial }}</strong></p>
+    <a class="btn full" href="{{ path('/product', sn=serial) }}">Retour fiche produit</a>
+  </section>
+</main>
+{% endblock %}

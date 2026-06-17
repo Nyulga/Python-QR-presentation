@@ -1,0 +1,127 @@
+"""Repository des bundles logistiques (regroupement de produits + n^o de serie + QR)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.domain.models import Bundle, BundleItem, Category, Product, ProductFamily, utc_now
+
+
+class BundleRepository:
+    SERIAL_PREFIX = "BDL"
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def _next_serial(self) -> str:
+        count = int(self.db.scalar(select(func.count()).select_from(Bundle)) or 0)
+        number = count + 1
+        serial = f"{self.SERIAL_PREFIX}{number:06d}"
+        while self.db.scalar(select(Bundle.id).where(Bundle.serial == serial).limit(1)):
+            number += 1
+            serial = f"{self.SERIAL_PREFIX}{number:06d}"
+        return serial
+
+    def create_bundle(self, product_serials: list[str], label: str, user) -> Bundle | None:
+        clean = list(
+            dict.fromkeys(str(s or "").strip() for s in product_serials if str(s or "").strip())
+        )
+        if not clean:
+            return None
+        bundle = Bundle(
+            serial=self._next_serial(),
+            label=str(label or "").strip()[:150] or None,
+            created_by_user_id=user.id,
+            created_by_username=user.username,
+            created_at=utc_now(),
+        )
+        self.db.add(bundle)
+        self.db.flush()
+        for product_serial in clean:
+            self.db.add(
+                BundleItem(bundle_id=bundle.id, product_serial=product_serial, created_at=utc_now())
+            )
+        self.db.flush()
+        return bundle
+
+    def list_bundles(self, limit: int = 200) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit or 200), 500))
+        counts = dict(
+            self.db.execute(
+                select(BundleItem.bundle_id, func.count())
+                .group_by(BundleItem.bundle_id)
+            ).all()
+        )
+        rows = self.db.scalars(
+            select(Bundle).order_by(Bundle.id.desc()).limit(safe_limit)
+        ).all()
+        return [
+            {
+                "id": bundle.id,
+                "serial": bundle.serial,
+                "label": bundle.label or "",
+                "item_count": int(counts.get(bundle.id, 0)),
+                "created_by": bundle.created_by_username or "",
+                "created_at": bundle.created_at,
+            }
+            for bundle in rows
+        ]
+
+    def find_by_serial(self, serial: str) -> dict[str, Any] | None:
+        bundle = self.db.scalar(select(Bundle).where(Bundle.serial == str(serial or "").strip()))
+        if bundle is None:
+            return None
+        rows = self.db.execute(
+            select(
+                BundleItem.product_serial,
+                Product.produit,
+                Category.nom.label("category_name"),
+                Product.statut,
+                Product.emplacement,
+                Product.date_fab,
+                Product.ordre_fabrication,
+                ProductFamily.name.label("family_name"),
+                Product.product_family_id,
+            )
+            .outerjoin(Product, func.trim(Product.serial) == func.trim(BundleItem.product_serial))
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .where(BundleItem.bundle_id == bundle.id)
+            .order_by(BundleItem.id.asc())
+        ).all()
+        items = [
+            {
+                "serial": product_serial,
+                "produit": category_name or produit or "",
+                "statut": statut or "",
+                "emplacement": emplacement or "",
+                "date_fab": date_fab or "",
+                "ordre_fabrication": ordre_fabrication or "",
+                "product_family": family_name or "",
+                "product_family_id": family_id,
+            }
+            for (
+                product_serial,
+                produit,
+                category_name,
+                statut,
+                emplacement,
+                date_fab,
+                ordre_fabrication,
+                family_name,
+                family_id,
+            ) in rows
+        ]
+        return {
+            "id": bundle.id,
+            "serial": bundle.serial,
+            "label": bundle.label or "",
+            "commentaire": bundle.commentaire or "",
+            "created_by": bundle.created_by_username or "",
+            "created_at": bundle.created_at,
+            "items": items,
+            "item_count": len(items),
+        }

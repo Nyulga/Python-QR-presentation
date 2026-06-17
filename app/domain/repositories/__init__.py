@@ -1,0 +1,70 @@
+"""Repositories MySQL.
+
+Chaque repository encapsule les requetes d'une table ou d'un agregat. Les
+routes ne manipulent pas le SQL directement, ce qui facilite les controles de
+securite et les futurs endpoints Android.
+
+Ce paquet re-exporte toutes les classes publiques pour preserver les imports
+historiques ``from app.domain.repositories import ...``.
+"""
+
+from app.domain.repositories.bundle import BundleRepository
+from app.domain.repositories.base import (
+    AbstractCategoryRepository,
+    AbstractProductAlertRepository,
+    AbstractProductFieldRepository,
+    AbstractProductLogger,
+    AbstractProductRepository,
+    AbstractUserRepository,
+    _bounded_int,
+)
+from app.domain.repositories.category import CategoryRepository
+from app.domain.repositories.error_log import ErrorLogRepository
+from app.domain.repositories.layout import (
+    PageModuleLayoutRepository,
+    TableColumnLayoutRepository,
+)
+from app.domain.repositories.logger import ProductLogger
+from app.domain.repositories.product import (
+    ProductAlertRepository,
+    ProductFieldRepository,
+    ProductRepository,
+    product_dict,
+)
+from app.domain.repositories.quality import (
+    QualityControlRepository,
+    QualityControlRuleRepository,
+    quality_control_dict,
+)
+from app.domain.repositories.sav import SavRepository
+from app.domain.repositories.serial import SerialGenerationRepository
+from app.domain.repositories.settings import AppSettingRepository
+from app.domain.repositories.user import UserRepository, user_dict
+
+__all__ = [
+    "AbstractCategoryRepository",
+    "BundleRepository",
+    "AbstractProductAlertRepository",
+    "AbstractProductFieldRepository",
+    "AbstractProductLogger",
+    "AbstractProductRepository",
+    "AbstractUserRepository",
+    "AppSettingRepository",
+    "CategoryRepository",
+    "ErrorLogRepository",
+    "PageModuleLayoutRepository",
+    "ProductAlertRepository",
+    "ProductFieldRepository",
+    "ProductLogger",
+    "ProductRepository",
+    "QualityControlRepository",
+    "QualityControlRuleRepository",
+    "SavRepository",
+    "SerialGenerationRepository",
+    "TableColumnLayoutRepository",
+    "UserRepository",
+    "_bounded_int",
+    "product_dict",
+    "quality_control_dict",
+    "user_dict",
+]

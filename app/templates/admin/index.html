@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell page-module-grid dashboard-home-grid" data-page-layout="admin">
+  <section class="panel dashboard-focus page-module" data-page-module="admin_nav" data-default-x="0" data-default-y="0" data-default-w="12" data-default-h="3">
+    <img class="focus-bg-logo" src="/static/icons/innled-watermark-nn.png" alt="" aria-hidden="true">
+    <div class="focus-main">
+      <p class="eyebrow">{{ ui_edit("dashboard.focus_eyebrow", "Focus du jour") }}</p>
+      <h1>{{ home_welcome_message }}</h1>
+      <p>{{ ui_edit("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et controle qualite.") }}</p>
+      {% if message %}
+        <p class="alert success">{{ message }}</p>
+      {% endif %}
+    </div>
+    <div class="focus-meta">
+      {% if is_admin %}
+        <details class="focus-settings">
+          <summary class="focus-settings-button" aria-label="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}" title="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}">
+            <span aria-hidden="true">&#9881;</span>
+          </summary>
+          <form method="post" action="/settings/home-message">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>{{ ui_edit("dashboard.home_message_label", "Focus du jour") }}</label>
+            <textarea name="home_welcome_message" maxlength="600">{{ home_welcome_message }}</textarea>
+            <button class="btn compact" type="submit">{{ ui_edit("dashboard.update", "Mettre a jour") }}</button>
+          </form>
+        </details>
+      {% endif %}
+      <span>{{ ui_edit("dashboard.focus_meta_version", "Version intranet") }}</span>
+      <strong>v{{ app_version }}</strong>
+      <span>{{ ui_edit("dashboard.focus_meta_station", "Poste atelier APSYS") }}</span>
+    </div>
+  </section>
+
+  <section class="panel dashboard-stats-panel page-module" data-page-module="admin_stats" data-default-x="0" data-default-y="3" data-default-w="12" data-default-h="2">
+    <div class="panel-title-row">
+      <h2>{{ ui_edit("dashboard.quick_view", "Vue rapide") }}</h2>
+    </div>
+    <div class="stats dashboard-stats">
+      <a class="stat dashboard-stat-link stat-warn" href="{{ path('/products', q=unassigned_product) }}">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3 7 21M17 3l-2 18M4 9h17M3 15h17"/></svg></span>
+        <div><div class="stat-number">{{ stats.non_affecte }}</div><div class="stat-label">{{ ui_edit("dashboard.unassigned", "Numeros non affectes") }}</div></div>
+      </a>
+      <a class="stat dashboard-stat-link stat-good" href="{{ path('/products', q='Stock') }}">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span>
+        <div><div class="stat-number">{{ stats.stock }}</div><div class="stat-label">{{ ui_edit("dashboard.stock", "En stock") }}</div></div>
+      </a>
+      <a class="stat dashboard-stat-link stat-warn" href="{{ path('/products', q='SAV') }}">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5 5L4 17v3h3l5.7-5.7a4 4 0 0 0 5-5l-2.8 2.8-2-2z"/></svg></span>
+        <div><div class="stat-number">{{ stats.sav }}</div><div class="stat-label">{{ ui_edit("dashboard.sav", "En SAV") }}</div></div>
+      </a>
+      <a class="stat dashboard-stat-link stat-bad" href="/serials/manage">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 10v9M12 10v9M16 10v9"/><path d="M6 7l1 14h10l1-14"/></svg></span>
+        <div><div class="stat-number">{{ stats.corbeille }}</div><div class="stat-label">{{ ui_edit("dashboard.trash", "Dans la corbeille") }}</div></div>
+      </a>
+      <a class="stat dashboard-stat-link stat-good" href="/quality/passed">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <div><div class="stat-number">{{ quality_stats.ok }}</div><div class="stat-label">{{ ui_edit("dashboard.qc_ok", "Controles OK") }}</div></div>
+      </a>
+      <a class="stat dashboard-stat-link stat-bad" href="/quality">
+        <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 22 20H2z"/><path d="M12 8v6M12 17h.01"/></svg></span>
+        <div><div class="stat-number">{{ quality_stats.a_traiter }}</div><div class="stat-label">{{ ui_edit("dashboard.qc_to_do", "QC a traiter") }}</div></div>
+      </a>
+    </div>
+  </section>
+
+  <section class="panel dashboard-progress-panel page-module" data-page-module="admin_product_progress" data-default-x="0" data-default-y="5" data-default-w="7" data-default-h="5">
+    <div class="panel-title-row">
+      <div>
+        <p class="eyebrow">{{ ui_edit("dashboard.progress_eyebrow", "Production") }}</p>
+        <h2>{{ ui_edit("dashboard.progress_title", "Produits et avancement") }}</h2>
+      </div>
+      <span class="badge">{{ quality_alerts|length }} {{ ui_edit("dashboard.qc_to_do", "QC a traiter") }}</span>
+    </div>
+    <div class="product-progress-list">
+      {% for row in quality_alerts[:5] %}
+        {% set quality = quality_by_serial.get(row.serial) %}
+        {% set completed = quality.completed_steps if quality else 0 %}
+        {% set total = quality.total_steps if quality and quality.total_steps else 1 %}
+        {% set percent = (completed * 100 / total) | round(0, 'floor') %}
+        <article class="product-progress-card">
+          <div>
+            <strong>{{ row.serial }}</strong>
+            <span>{{ row.product_family or ui_text("dashboard.product_label", "Produit") }} - {{ row.produit }}</span>
+          </div>
+          <div class="progress-meta">
+            <span>{{ ui_edit("dashboard.progress_status", "Etat") }} : {{ row.statut }}</span>
+            <span>{{ ui_edit("dashboard.progress_qc_step", "Avancement QC") }} : {{ completed }} / {{ total }}</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <span style="width: {{ percent }}%"></span>
+          </div>
+          <a class="stretched-link" href="{{ path('/quality', sn=row.serial) }}" aria-label="{{ ui_text('dashboard.control', 'Controler') }} {{ row.serial }}"></a>
+        </article>
+      {% else %}
+        <p class="muted">{{ ui_edit("dashboard.progress_empty", "Aucun produit en cours a afficher.") }}</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="panel dashboard-activity-panel page-module" data-page-module="admin_activity" data-default-x="7" data-default-y="5" data-default-w="5" data-default-h="5">
+    <div class="panel-title-row">
+      <div>
+        <p class="eyebrow">{{ ui_edit("dashboard.activity_eyebrow", "Activite") }}</p>
+        <h2>{{ ui_edit("dashboard.activity_title", "Dernieres actions") }}</h2>
+      </div>
+    </div>
+    <div class="timeline">
+      {% for log in recent_logs %}
+        <div class="log-line">
+          <time>{{ log.created_at | local_datetime }}</time>
+          <div>
+            <strong>{{ log.action | replace("_", " ") }}</strong>
+            <span>{{ log.serial }} - {{ log.username or ui_text("dashboard.activity_system", "system") }}</span>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">{{ ui_edit("dashboard.activity_empty", "Aucune action recente.") }}</p>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section class="panel page-module" data-page-module="admin_search" data-default-x="0" data-default-y="10" data-default-w="7" data-default-h="3">
+    <h2>{{ ui_edit("dashboard.search_title", "Recherche produit") }}</h2>
+    <form method="get" action="/admin" class="search-row">
+      <div>
+        <label>{{ ui_edit("dashboard.search_serial", "Numero de serie") }}</label>
+        <input name="sn" placeholder="{{ ui_text('dashboard.search_placeholder', 'Exemple : AA0057') }}" value="{{ serial_recherche }}">
+      </div>
+      <button class="btn" type="submit">{{ ui_edit("dashboard.search_button", "Rechercher") }}</button>
+    </form>
+
+    {% if serial_recherche %}
+      <div class="search-result">
+        {% if product %}
+          <h3>{{ product.serial }}</h3>
+          <p><strong>{{ ui_edit("dashboard.product_label", "Sous-ensemble") }} :</strong> {{ product.produit }}</p>
+          <p><strong>{{ ui_edit("dashboard.status_label", "Statut") }} :</strong> {{ product.statut }}</p>
+          <p class="muted">{{ ui_edit("dashboard.last_update", "Derniere modification") }} : {{ product.updated_by_username or product.updated_by or "system" }} - {{ product.updated_at | local_datetime }}</p>
+          <div class="actions">
+            <a class="btn red" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("nav.quality", "Controle qualite") }}</a>
+            <a class="btn green" href="{{ path('/products/create', sn=product.serial) }}">
+              {% if is_admin %}{{ ui_edit("dashboard.modify_article", "Modifier fiche") }}{% else %}{{ ui_edit("dashboard.fill_sheet", "Renseigner fiche") }}{% endif %}
+            </a>
+            <a class="btn secondary" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a>
+          </div>
+        {% else %}
+          <p class="alert warning">{{ ui_edit("dashboard.no_active_product", "Aucun produit actif trouve pour ce numero.") }}</p>
+          {% if is_admin %}
+            <a class="btn green" href="{{ path('/products/create', sn=serial_recherche) }}">{{ ui_edit("dashboard.create_assign", "Creer / affecter ce numero") }}</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  {% if is_admin and product_alerts %}
+    <section class="panel quality-danger-panel page-module" data-page-module="admin_product_alerts" data-default-x="7" data-default-y="10" data-default-w="5" data-default-h="4">
+      <div class="app-header">
+        <h2><span class="warning-symbol" aria-hidden="true">!</span> {{ ui_edit("dashboard.alerts_missing_articles", "Sous-ensembles a creer") }}</h2>
+      </div>
+      <p class="muted">{{ ui_edit("dashboard.alerts_missing_articles_help", "Ces alertes viennent des operateurs quand le sous-ensemble n'existe pas encore. Aucun controle qualite n'est demande tant que le sous-ensemble n'a pas ete cree puis affecte.") }}</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>{{ ui_edit("dashboard.alert_serial", "Numero") }}</th><th>{{ ui_edit("dashboard.alert_request", "Demande") }}</th><th>{{ ui_edit("dashboard.alert_operator", "Operateur") }}</th><th>{{ ui_edit("dashboard.alert_date", "Date") }}</th><th>{{ ui_edit("dashboard.alert_action", "Action") }}</th></tr>
+          </thead>
+          <tbody>
+            {% for alert in product_alerts %}
+              <tr>
+                <td><strong>{{ alert.serial }}</strong></td>
+                {% set requested_value = alert.requested_value or "" %}
+                <td>{{ "Sous-ensemble non cree" if requested_value.startswith("Article non") else (requested_value or "Sous-ensemble non cree") }}</td>
+                <td>{{ alert.created_by_username or "system" }}</td>
+                <td>{{ alert.created_at | local_datetime }}</td>
+                <td>
+                  <div class="actions">
+                    <a class="btn green compact" href="{{ path('/products/create', sn=alert.serial) }}">{{ ui_edit("dashboard.assign", "Affecter") }}</a>
+                    <form class="inline-form" method="post" action="/alerts/product/resolve">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="alert_id" value="{{ alert.id }}">
+                      <button class="btn secondary compact" type="submit">{{ ui_edit("dashboard.mark_done", "Marquer traite") }}</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if quality_alerts %}
+    <section class="panel quality-danger-panel page-module" data-page-module="admin_quality_alerts" data-default-x="0" data-default-y="14" data-default-w="7" data-default-h="4">
+      <div class="app-header">
+        <h2><span class="warning-symbol" aria-hidden="true">!</span> {{ ui_edit("dashboard.qc_panel_title", "Produits a controler") }}</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>{{ ui_edit("dashboard.qc_table_serial", "Numero") }}</th><th>{{ ui_edit("dashboard.qc_table_product", "Sous-ensemble") }}</th><th>{{ ui_edit("dashboard.qc_table_status", "Etat QC") }}</th><th>{{ ui_edit("dashboard.qc_table_action", "Action") }}</th></tr>
+          </thead>
+          <tbody>
+            {% for row in quality_alerts %}
+              {% set quality = quality_by_serial.get(row.serial) %}
+              <tr>
+                <td><strong>{{ row.serial }}</strong></td>
+                <td>{{ row.produit }}</td>
+                <td>{{ quality_labels.get(quality.resultat, "A controler") if quality else "A controler" }}</td>
+                <td><a class="btn red" href="{{ path('/quality', sn=row.serial) }}">{{ ui_edit("dashboard.control", "Controler") }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

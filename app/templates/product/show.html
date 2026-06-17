@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell {% if mirror_public %}public-product-shell{% else %}narrow{% endif %}">
+  <section class="{% if mirror_public %}public-product-panel{% else %}panel{% endif %}">
+    {% if not mirror_public %}
+    <div class="app-header">
+      <div>
+        {% if mirror_public %}
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+        {% endif %}
+        <h1>Fiche produit</h1>
+        {% if user %}
+          <span class="badge">Connecté : {{ user.username }} - rôle : {{ role }}</span>
+        {% endif %}
+      </div>
+      {% if not user and not mirror_public %}
+        <div class="actions">
+          <a class="btn secondary" href="/">Accueil</a>
+        </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if not serial %}
+      <p class="alert error">Aucun numéro de série fourni.</p>
+    {% elif not product %}
+      <p class="alert error">Produit introuvable.</p>
+      <p>Numéro recherché : <strong>{{ serial }}</strong></p>
+      {% if mirror_public %}
+        <p class="muted">Cette fiche publique lit uniquement la base miroir. Le produit apparaitra apres la prochaine synchronisation autorisee.</p>
+      {% elif not user %}
+        <button class="btn dark full" data-open-login-modal type="button">Se connecter pour affecter ce numero</button>
+      {% else %}
+        <a class="btn green full" href="{{ path('/products/create', sn=serial) }}">Affecter ce numero</a>
+      {% endif %}
+    {% elif mirror_public %}
+      {% set assets = public_assets or {} %}
+      {% set values = product.get("values", {}) %}
+      {% set payload = product.get("payload", []) %}
+      {% set public_serial = values.get("serial") or product.serial %}
+      {% set public_family = values.get("product_family") or "-" %}
+
+      <article class="product-sheet">
+        <header class="product-hero">
+          <div class="product-hero-top">
+            <a class="product-back" href="/">&larr; Retour recherche numero de serie</a>
+            <span class="product-version-badge">v{{ app_version }}</span>
+          </div>
+          <p class="product-kicker">FICHE PRODUIT</p>
+          <h1>{{ public_serial }}</h1>
+          <p class="product-hero-subtitle">{{ public_family }}</p>
+        </header>
+
+        <div class="product-sheet-body">
+          {% if assets.photo %}
+            <figure class="public-product-media product-sheet-photo">
+              <img src="{{ assets.photo.url }}" alt="{{ assets.photo.title }}">
+            </figure>
+          {% endif %}
+
+          <div class="product-info-grid">
+            {% for item in payload %}
+              {% set key = item.get("key", "") %}
+              <section class="product-info-card {% if key in ['quality_updated_at', 'quality_progress', 'commentaire'] %}product-info-card-wide{% endif %}">
+                <span class="product-info-icon">
+                  {% if key == "serial" %}#
+                  {% elif key == "product_family" %}PR
+                  {% elif key == "sous_ensemble" %}SE
+                  {% elif key == "date_fab" %}DF
+                  {% elif key.startswith("quality") %}QC
+                  {% elif key == "client" %}CL
+                  {% elif key == "statut" %}ST
+                  {% else %}+
+                  {% endif %}
+                </span>
+                <div>
+                  <span>{{ item.get("label", "") }}</span>
+                  <strong>{{ item.get("value") or "-" }}</strong>
+                </div>
+              </section>
+            {% else %}
+              <section class="product-info-card">
+                <span class="product-info-icon">#</span>
+                <div>
+                  <span>Numero de serie</span>
+                  <strong>{{ public_serial }}</strong>
+                </div>
+              </section>
+            {% endfor %}
+          </div>
+
+          {% if assets.technical_document or assets.assembly_video %}
+            <section class="public-product-resources product-sheet-resources">
+              <h2>Ressources</h2>
+              {% if assets.technical_document %}
+                <a class="public-resource-link" href="{{ assets.technical_document.url }}" target="_blank" rel="noopener">
+                  <span>{{ assets.technical_document.title }}</span>
+                  <strong>Ouvrir</strong>
+                </a>
+              {% endif %}
+              {% if assets.assembly_video %}
+                <div class="public-video-block">
+                  <h3>{{ assets.assembly_video.title }}</h3>
+                  <video controls preload="metadata" src="{{ assets.assembly_video.url }}"></video>
+                </div>
+              {% endif %}
+            </section>
+          {% endif %}
+
+          {% if assets.sav_contact and assets.sav_contact.url %}
+            <section class="public-sav-panel">
+              <div>
+                <h2>{{ assets.sav_contact.title }}</h2>
+                <p>Prepare un email avec les informations de ce produit.</p>
+              </div>
+              <a class="btn public-sav-button" href="{{ assets.sav_contact.url }}">{{ assets.sav_contact.title }}</a>
+            </section>
+          {% endif %}
+
+          {% if product.synced_at %}
+            <footer class="sync-footer">Derniere synchronisation : {{ product.synced_at | local_datetime }}</footer>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <table>
+        <tr><th>Champ</th><th>Valeur</th></tr>
+        <tr><td>Numéro de série</td><td>{{ product.serial }}</td></tr>
+        <tr><td>Produit</td><td>{{ product.produit }}</td></tr>
+        <tr><td>Statut</td><td>{{ product.statut }}</td></tr>
+        <tr><td>Date fabrication</td><td>{{ product.date_fab or "" }}</td></tr>
+        {% if user %}
+          <tr><td>Commentaire interne</td><td>{{ product.commentaire or "" }}</td></tr>
+        {% endif %}
+      </table>
+
+      <div class="actions">
+        <a class="btn" href="{{ path('/sav', sn=product.serial) }}">Demande SAV</a>
+        {% if not user %}
+          <button class="btn dark" data-open-login-modal type="button">Se connecter</button>
+        {% else %}
+          <a class="btn green" href="{{ path('/products/create', sn=product.serial) }}">Modifier</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+</main>
+
+{% if not mirror_public %}
+  {% set login_redirect = path('/product', sn=serial) %}
+  {% set failure_redirect = path('/product', sn=serial) %}
+  {% include "partials/login_modal.html" %}
+{% endif %}
+{% endblock %}

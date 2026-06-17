@@ -1,0 +1,69 @@
+"""Repository des generations de numeros de serie."""
+
+from __future__ import annotations
+
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain.models import (
+    SerialGeneration,
+    SerialGenerationItem,
+    User,
+    utc_now,
+)
+
+class SerialGenerationRepository:
+    """Historique des generations de numeros de serie."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def create(self, user: User, prefix: str, serials: list[str]) -> SerialGeneration:
+        generation = SerialGeneration(
+            created_by_user_id=user.id,
+            created_by_username=user.username,
+            prefix=prefix,
+            quantity=len(serials),
+            first_serial=serials[0] if serials else None,
+            last_serial=serials[-1] if serials else None,
+            created_at=utc_now(),
+        )
+        self.db.add(generation)
+        self.db.flush()
+        for serial in serials:
+            self.db.add(
+                SerialGenerationItem(
+                    generation_id=generation.id,
+                    serial=serial,
+                    created_at=utc_now(),
+                )
+            )
+        return generation
+
+    def find_for_export(self, generation_id: int, user: User) -> SerialGeneration | None:
+        generation = self.db.get(SerialGeneration, generation_id)
+        if generation is None:
+            return None
+        if user.role in ("superadmin", "admin"):
+            return generation
+        if generation.created_by_user_id == user.id:
+            return generation
+        return None
+
+    def last_for_user(self, user: User) -> SerialGeneration | None:
+        return self.db.scalar(
+            select(SerialGeneration)
+            .where(SerialGeneration.created_by_user_id == user.id)
+            .order_by(SerialGeneration.created_at.desc(), SerialGeneration.id.desc())
+            .limit(1)
+        )
+
+    def items(self, generation_id: int) -> list[SerialGenerationItem]:
+        return list(
+            self.db.scalars(
+                select(SerialGenerationItem)
+                .where(SerialGenerationItem.generation_id == generation_id)
+                .order_by(SerialGenerationItem.id.asc())
+            ).all()
+        )

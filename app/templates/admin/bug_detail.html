@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <div>
+        <h1>Bug #{{ entry.id }}</h1>
+        <p class="muted">
+          <code>{{ entry.exc_type or "Exception" }}</code> &mdash;
+          {{ entry.created_at | local_datetime }} &mdash;
+          source : <strong>{{ entry.source }}</strong>
+        </p>
+        {% if entry.resolved %}
+          <span class="badge badge-ok">Resolue</span>
+        {% else %}
+          <span class="badge badge-bad">Non resolue</span>
+        {% endif %}
+      </div>
+      <a href="/admin/bugs" class="btn compact">&larr; Retour journal</a>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Contexte</h2>
+    <div class="readonly-field-grid">
+      <span>Request ID</span><code>{{ entry.request_id or "-" }}</code>
+      <span>Methode</span><code>{{ entry.method or "-" }}</code>
+      <span>Chemin</span><code>{{ entry.path or "-" }}</code>
+      <span>Code HTTP</span><code>{{ entry.status_code }}</code>
+      <span>IP client</span><code>{{ entry.client_ip or "-" }}</code>
+      <span>Utilisateur</span><code>{{ entry.username or "-" }}</code>
+    </div>
+  </section>
+
+  {% if entry.message %}
+    <section class="panel">
+      <h2>Message</h2>
+      <pre class="bug-message">{{ entry.message }}</pre>
+    </section>
+  {% endif %}
+
+  {% if entry.traceback %}
+    <section class="panel">
+      <h2>Traceback</h2>
+      <pre class="bug-traceback">{{ entry.traceback }}</pre>
+    </section>
+  {% endif %}
+
+  <section class="panel">
+    <form method="post" action="/admin/bugs/{{ entry.id }}/resolve" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if entry.resolved %}
+        <input type="hidden" name="resolved" value="0">
+        <button class="btn compact" type="submit">Rouvrir cette entree</button>
+      {% else %}
+        <input type="hidden" name="resolved" value="1">
+        <button class="btn compact" type="submit">Marquer comme resolue</button>
+      {% endif %}
+    </form>
+  </section>
+</main>
+{% endblock %}

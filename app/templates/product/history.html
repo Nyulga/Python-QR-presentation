@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <div>
+        <h1>Historique produit</h1>
+        <p class="muted">Numero : <strong>{{ serial }}</strong></p>
+      </div>
+      <div class="actions">
+        <a class="btn secondary" href="{{ path('/products/create', sn=serial) }}">{{ ui_edit("catalog.back_to_sheet", "Retour fiche produit") }}</a>
+      </div>
+    </div>
+
+    {% if product %}
+      <table>
+        <tr><th>Produit</th><td>{{ product.produit }}</td></tr>
+        <tr><th>Statut</th><td>{{ product.statut }}</td></tr>
+        <tr><th>Cree par</th><td>{{ product.created_by_username or "system" }}</td></tr>
+        <tr><th>Cree le</th><td>{{ product.created_at | local_datetime }}</td></tr>
+        <tr><th>Derniere modification par</th><td>{{ product.updated_by_username or product.updated_by or "system" }}</td></tr>
+        <tr><th>Derniere modification le</th><td>{{ product.updated_at | local_datetime }}</td></tr>
+      </table>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Logs</h2>
+    {% if not logs %}
+      <p class="alert warning">Aucun log trouve pour ce numero.</p>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Action</th>
+              <th>Utilisateur</th>
+              <th>Role</th>
+              <th>Avant</th>
+              <th>Apres</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in logs %}
+              <tr>
+                <td>{{ log.created_at | local_datetime }}</td>
+                <td>{{ log.action }}</td>
+                <td>{{ log.username or "system" }}</td>
+                <td>{{ log.role or "" }}</td>
+                <td><pre class="log-value">{{ log.ancienne_valeur or "" }}</pre></td>
+                <td><pre class="log-value">{{ log.nouvelle_valeur or "" }}</pre></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

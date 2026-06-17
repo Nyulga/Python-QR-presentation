@@ -1,0 +1,90 @@
+{# Formulaire d'edition des regles QC pour une cible (qc_target).
+   Inclus depuis quality_controls.html ; herite du contexte (ui_edit, csrf_token,
+   rules_by_product, step_groups_by_product). Aucun nom de champ ne change. #}
+{% set target_name = qc_target.target_name %}
+{% set rules = rules_by_product.get(target_name, []) %}
+{% set step_groups = step_groups_by_product.get(target_name, []) %}
+{% set next_step = (step_groups|length + 1) if step_groups else 1 %}
+<form method="post" action="/settings/quality-controls">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="product_name" value="{{ target_name }}">
+
+  <div class="qc-step-stack">
+    {% for step in step_groups %}
+      <section class="qc-step-card">
+        <div class="qc-step-header">
+          <div>
+            <h3>{{ ui_edit("quality.step_prefix", "Etape QC") }} : {{ ui_edit("quality.step_label", "Etape") }} {{ step.step_order }} - {{ step.step_name }}</h3>
+            <p class="muted">{{ ui_edit("quality.step_order_help", "Ordre d'execution") }} : {{ step.step_order }}. {{ ui_edit("quality.step_validation_help", "Le produit passe a l'etape suivante seulement quand cette etape est validee.") }}</p>
+          </div>
+          <span class="badge">{{ step.rules|length }} {{ ui_edit("quality.controls_count_label", "controle(s)") }}</span>
+        </div>
+
+        <div class="qc-rule-grid qc-rule-grid-head">
+          <span>{{ ui_edit("quality.rule_step_order", "Ordre etape") }}</span>
+          <span>{{ ui_edit("quality.rule_step_name", "Nom etape") }}</span>
+          <span>{{ ui_edit("quality.rule_control", "Controle") }}</span>
+          <span>{{ ui_edit("quality.rule_control_order", "Ordre controle") }}</span>
+          <span>{{ ui_edit("quality.rule_blocking", "Bloquant") }}</span>
+          <span>{{ ui_edit("quality.rule_action", "Action") }}</span>
+        </div>
+
+        {% for rule in step.rules %}
+          <div class="qc-rule-grid qc-rule-row">
+            <input type="hidden" name="rule_id[]" value="{{ rule.id }}">
+            <input class="small-input" name="rule_step_order_{{ rule.id }}" type="number" min="1" max="20" value="{{ rule.step_order or step.step_order }}" title="Ordre de l'etape">
+            <input name="rule_step_name_{{ rule.id }}" value="{{ rule.step_name or step.step_name }}" maxlength="120" placeholder="Nom etape">
+            <input name="rule_label_{{ rule.id }}" value="{{ rule.label }}" maxlength="120" placeholder="Nom du controle">
+            <input class="small-input" name="rule_order_{{ rule.id }}" type="number" min="0" value="{{ rule.sort_order }}" title="Ordre du controle dans l'etape">
+            <label class="check-row compact-check">
+              <input type="checkbox" name="rule_blocking_{{ rule.id }}" value="1" {% if rule.is_blocking %}checked{% endif %}>
+              <span>{% if rule.is_blocking %}{{ ui_edit("quality.rule_blocking", "Bloquant") }}{% else %}{{ ui_edit("quality.rule_non_blocking", "Non bloquant") }}{% endif %}</span>
+            </label>
+            <button
+              class="btn red compact"
+              type="submit"
+              formaction="/settings/quality-controls/delete"
+              name="rule_id"
+              value="{{ rule.id }}"
+              data-confirm="Supprimer ce controle QC ?"
+            >{{ ui_edit("quality.delete_control", "Supprimer le controle") }}</button>
+          </div>
+        {% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+
+  <section class="qc-add-card">
+    <h3>{{ ui_edit("quality.add_step_or_control", "Ajouter un controle ou creer une etape supplementaire") }}</h3>
+    <p class="muted">{{ ui_edit("quality.add_step_help", "Pour creer une etape 2, mets ordre etape = 2, donne un nom a l'etape, puis ajoute au moins un controle. Meme principe pour les etapes suivantes.") }}</p>
+    <div class="grid compact-grid">
+      <div>
+        <label>{{ ui_edit("quality.rule_step_order", "Ordre etape") }}</label>
+        <input name="new_rule_step_order" type="number" min="1" max="20" value="{{ next_step }}">
+      </div>
+      <div>
+        <label>{{ ui_edit("quality.rule_step_name", "Nom etape") }}</label>
+        <input name="new_rule_step_name" maxlength="120" placeholder="Exemple : Test electrique">
+      </div>
+      <div>
+        <label>{{ ui_edit("quality.new_control", "Nouveau controle") }}</label>
+        <input name="new_rule_label" maxlength="120" placeholder="Exemple : Controle diffuseur">
+      </div>
+      <div>
+        <label>{{ ui_edit("quality.rule_control_order", "Ordre controle") }}</label>
+        <input name="new_rule_order" type="number" min="0" value="{{ rules|length + 1 }}">
+      </div>
+      <div>
+        <label>{{ ui_edit("quality.validation_impact", "Impact validation") }}</label>
+        <label class="check-row">
+          <input type="checkbox" name="new_rule_blocking" value="1" checked>
+          {{ ui_edit("quality.rule_blocking", "Bloquant") }}
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <div class="actions reference-actions">
+    <button class="btn compact" type="submit">{{ ui_edit("quality.save_product_rule", "Enregistrer la regle QC") }} : {{ qc_target.display_name }}</button>
+  </div>
+</form>

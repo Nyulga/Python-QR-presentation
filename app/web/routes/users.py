@@ -1,0 +1,144 @@
+"""Routes HTML : gestion des utilisateurs."""
+
+from __future__ import annotations
+
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from starlette.responses import RedirectResponse
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.security import (
+    validate_password_strength,
+    verify_csrf,
+)
+from app.core.templating import render
+from app.domain.constants import (
+    SCAN_ROLES,
+)
+from app.domain.repositories import (
+    UserRepository,
+)
+
+from app.web.routes.common import (
+    redirect_to,
+    require_web_user,
+)
+
+router = APIRouter()
+settings = get_settings()
+
+@router.get("/users", name="users")
+async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+    users_repository = UserRepository(db)
+    return render(
+        request,
+        "users/index.html",
+        {
+            "title": "Gestion utilisateurs",
+            "user": user,
+            "role": user.role,
+            "message": msg,
+            "users": users_repository.all(),
+            "current_user_id": user.id,
+            "superadmin_count": users_repository.count_by_role("superadmin"),
+        },
+    )
+
+
+@router.post("/users/save", name="users_save")
+async def users_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+    username = str(form.get("username", "")).strip()
+    password = str(form.get("password", ""))
+    role = str(form.get("role", "operateur"))
+    strength_errors = validate_password_strength(password) if password else ["mot de passe requis"]
+    if username and password and role in SCAN_ROLES and not strength_errors:
+        UserRepository(db).upsert(username, password, role)
+        db.commit()
+        return redirect_to("/users", msg="Utilisateur cree / mis a jour.")
+    if strength_errors:
+        return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
+    return redirect_to("/users", msg="Formulaire utilisateur incomplet.")
+
+
+@router.post("/users/reset-password", name="users_reset_password")
+async def users_reset_password(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+
+    raw_target_user_id = str(form.get("user_id", "")).strip()
+    target_user_id = int(raw_target_user_id) if raw_target_user_id.isdigit() else 0
+    new_password = str(form.get("new_password", ""))
+    confirm_password = str(form.get("confirm_password", ""))
+    if not target_user_id or not new_password or not confirm_password:
+        return redirect_to("/users", msg="Formulaire de reinitialisation incomplet.")
+    if new_password != confirm_password:
+        return redirect_to("/users", msg="Les deux mots de passe ne correspondent pas.")
+
+    users_repository = UserRepository(db)
+    target = users_repository.find_by_id(target_user_id)
+    if target is None:
+        return redirect_to("/users", msg="Utilisateur introuvable.")
+    if target.id == user.id:
+        return redirect_to("/users", msg="Utilise la page Mot de passe pour changer ton propre mot de passe.")
+    if target.role not in ("admin", "operateur"):
+        return redirect_to("/users", msg="La reinitialisation directe est reservee aux comptes admin et operateur.")
+
+    strength_errors = validate_password_strength(new_password)
+    if strength_errors:
+        return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
+
+    users_repository.update_password(target.id, new_password)
+    db.commit()
+    return redirect_to("/users", msg=f"Mot de passe reinitialise pour {target.username}.")
+
+
+@router.post("/users/delete", name="users_delete")
+async def users_delete(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+
+    raw_target_user_id = str(form.get("user_id", "")).strip()
+    target_user_id = int(raw_target_user_id) if raw_target_user_id.isdigit() else 0
+    if not target_user_id:
+        return redirect_to("/users", msg="Utilisateur a supprimer manquant.")
+
+    users_repository = UserRepository(db)
+    target = users_repository.find_by_id(target_user_id)
+    if target is None:
+        return redirect_to("/users", msg="Utilisateur introuvable.")
+    if target.id == user.id:
+        return redirect_to("/users", msg="Impossible de supprimer le compte connecte.")
+    if target.role == "superadmin" and users_repository.count_by_role("superadmin") <= 1:
+        return redirect_to("/users", msg="Impossible de supprimer le dernier superadmin.")
+
+    deleted_username = target.username
+    users_repository.delete_by_id(target.id)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return redirect_to(
+            "/users",
+            msg=(
+                "Suppression impossible : ce compte est encore reference par la base. "
+                "Change plutot son mot de passe ou son role."
+            ),
+        )
+    return redirect_to("/users", msg=f"Compte {deleted_username} supprime.")

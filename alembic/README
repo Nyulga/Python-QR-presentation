@@ -1,0 +1,11 @@
+Migrations Alembic du schema APSYS QR Intranet.
+
+- La revision "baseline_v32" marque l'etat du schema database/schema_mysql_v32.sql
+  (plus les scripts upgrade_*.sql deja appliques en production) comme point de
+  depart. Elle ne modifie rien.
+- Sur une base existante deja a jour, executer une seule fois :
+      alembic stamp head
+- Pour creer une nouvelle migration :
+      alembic revision --autogenerate -m "description"
+- Pour appliquer :
+      alembic upgrade head

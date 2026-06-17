@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">INNLED QR</p>
+        <h1>Consultation QR</h1>
+        <p class="product-hero-subtitle">Saisissez un numero de serie produit ou bundle pour ouvrir la fiche publique.</p>
+      </header>
+
+      <div class="product-sheet-body">
+        <form class="public-search-form" method="get" action="/lookup" autocomplete="off">
+          <label for="public-serial-input">Numero de serie</label>
+          <input
+            id="public-serial-input"
+            name="sn"
+            value="{{ serial }}"
+            placeholder="Exemple : AA0057 ou BDL000002"
+            maxlength="100"
+            autofocus
+            required
+          >
+          <button class="btn public-search-button" type="submit">Rechercher la fiche</button>
+        </form>
+
+        {% if not_found %}
+          <p class="alert error public-search-feedback">Aucune fiche trouvee pour &laquo;&nbsp;{{ serial }}&nbsp;&raquo;.</p>
+        {% endif %}
+
+        <p class="muted public-search-help">La fiche publique lit uniquement la base miroir. Un produit ou bundle recent peut apparaitre apres la prochaine synchronisation autorisee.</p>
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

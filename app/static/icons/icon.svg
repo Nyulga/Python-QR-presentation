@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="APSYS QR">
+  <rect width="512" height="512" rx="72" fill="#2563eb"/>
+  <rect x="86" y="86" width="112" height="112" rx="16" fill="#fff"/>
+  <rect x="314" y="86" width="112" height="112" rx="16" fill="#fff"/>
+  <rect x="86" y="314" width="112" height="112" rx="16" fill="#fff"/>
+  <rect x="126" y="126" width="32" height="32" rx="6" fill="#2563eb"/>
+  <rect x="354" y="126" width="32" height="32" rx="6" fill="#2563eb"/>
+  <rect x="126" y="354" width="32" height="32" rx="6" fill="#2563eb"/>
+  <path d="M278 278h46v46h-46zM350 278h76v46h-76zM278 350h46v76h-46zM350 350h30v30h-30zM396 396h30v30h-30z" fill="#fff"/>
+</svg>

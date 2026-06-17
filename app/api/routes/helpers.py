@@ -1,0 +1,193 @@
+"""Fonctions partagees entre les routes API (payloads mobiles, parsing)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import Request
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.security import (
+    ApiError,
+    csrf_token,
+    normalize_serial,
+)
+from app.domain.constants import (
+    FINISHED_MANUFACTURING_STATUS,
+    MANUFACTURING_SHEET_STATUS,
+    QUALITY_OK,
+    QUALITY_RESULT_LABELS,
+    STOCK_STATUS,
+    UNASSIGNED_PRODUCT,
+)
+from app.domain.models import User
+from app.domain.repositories import (
+    AppSettingRepository,
+    CategoryRepository,
+    ProductFieldRepository,
+    ProductLogger,
+    ProductRepository,
+    QualityControlRepository,
+    QualityControlRuleRepository,
+)
+from app.domain.services import RolePolicy
+
+settings = get_settings()
+
+async def request_data(request: Request) -> dict[str, Any]:
+    content_type = request.headers.get("content-type", "")
+
+    if "application/json" in content_type:
+        raw = (await request.body()).decode("utf-8", errors="replace").strip()
+        if raw.startswith("(") and raw.endswith(")"):
+            raw = raw[1:-1].strip()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            raise ApiError(400, "JSON invalide.") from None
+        return data if isinstance(data, dict) else {}
+
+    if "text/csv" in content_type:
+        return {"csv": (await request.body()).decode("utf-8-sig", errors="replace")}
+
+    form = await request.form()
+    return dict(form)
+
+
+def mobile_session_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
+    policy = RolePolicy(user.role)
+    settings_repo = AppSettingRepository(categories.db)
+    return {
+        "user": {"username": user.username, "role": user.role},
+        "csrf_token": csrf_token(request),
+        "categories": policy.categories(categories),
+        "product_families": categories.family_rows(),
+        "product_categories": categories.category_payload(),
+        "category_tree": categories.category_tree(),
+        "statuses": policy.statuses(),
+        "system_field_options": settings_repo.product_system_field_options(),
+        "site_url": str(request.base_url),
+    }
+
+
+def require_mobile_role(user: User, roles: tuple[str, ...]) -> User:
+    if user.role not in roles:
+        raise ApiError(403, "Acces refuse.")
+    return user
+
+
+def mobile_base_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
+    policy = RolePolicy(user.role)
+    settings_repo = AppSettingRepository(categories.db)
+    return {
+        "user": {"username": user.username, "role": user.role},
+        "csrf_token": csrf_token(request),
+        "is_admin": policy.is_admin,
+        "is_superadmin": user.role == "superadmin",
+        "categories": policy.categories(categories),
+        "product_families": categories.family_rows(),
+        "product_categories": categories.category_payload(),
+        "category_tree": categories.category_tree(),
+        "all_categories": categories.selectable_categories(),
+        "operator_categories": categories.selectable_categories(),
+        "statuses": policy.statuses(),
+        "unassigned_product": UNASSIGNED_PRODUCT,
+        "system_field_options": settings_repo.product_system_field_options(),
+        "ui_texts": settings_repo.ui_texts(),
+    }
+
+
+def mobile_product_payload(
+    request: Request,
+    user: User,
+    db: Session,
+    serial: str = "",
+    message: str = "",
+) -> dict[str, Any]:
+    products = ProductRepository(db)
+    categories = CategoryRepository(db)
+    field_repo = ProductFieldRepository(db)
+    app_settings = AppSettingRepository(db)
+    product_labels = app_settings.product_field_labels()
+    system_options = app_settings.product_system_field_options()
+    quality_controls = QualityControlRepository(db)
+    quality_rules = QualityControlRuleRepository(db)
+    serial = normalize_serial(serial)
+    product = products.find_active_by_serial(serial) if serial else None
+    product_detail = products.detail_by_serial(serial) if product else None
+    quality = quality_controls.find_by_serial(serial) if product else None
+    quality_alerts = products.quality_candidates(10)
+    rule_rows = list(quality_alerts)
+    if product_detail and product and product.produit != UNASSIGNED_PRODUCT:
+        rule_rows.append(product_detail)
+    rules_by_product = quality_rules.active_by_product_ids(rule_rows)
+    payload = mobile_base_payload(request, user, categories)
+    payload.update(
+        {
+            "message": message,
+            "stats": products.stats(),
+            "quality_stats": quality_controls.stats(),
+            "quality_alerts": quality_alerts,
+            "quality_by_serial": quality_controls.find_by_serials(
+                [row["serial"] for row in quality_alerts]
+            ),
+            "serial_recherche": serial,
+            "product": product_detail,
+            "product_labels": product_labels,
+            "system_attribute_fields": [
+                {
+                    "key": key,
+                    "label": product_labels.get(key, key),
+                    "options": system_options.get(key, []),
+                }
+                for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
+            ],
+            "custom_fields": field_repo.active_fields("general"),
+            "custom_values": field_repo.values_for_product(product.id if product else None),
+            "system_field_options": system_options,
+            "quality_control": quality,
+            "product_logs": ProductLogger(db).recent_for_serial(serial, 10) if product else [],
+            "quality_labels": QUALITY_RESULT_LABELS,
+            "quality_ok": QUALITY_OK,
+            "stock_status": STOCK_STATUS,
+            "finished_manufacturing_status": FINISHED_MANUFACTURING_STATUS,
+            "manufacturing_sheet_status": MANUFACTURING_SHEET_STATUS,
+            "quality_rules_by_product": rules_by_product,
+            "quality_plan": QualityControlRuleRepository.quality_plan(
+                rules_by_product.get(
+                    product.sous_ensemble_id or product.produit,
+                    [],
+                ) if product else [],
+                quality,
+            ) if product and product.produit != UNASSIGNED_PRODUCT else None,
+        }
+    )
+    return payload
+
+
+def _selected_category(
+    categories_repo: CategoryRepository,
+    raw_value: object,
+    new_value: str = "",
+    family_id: int | None = None,
+) -> tuple[str, int | None]:
+    clean_value = str(raw_value or "").strip()
+    clean_new = str(new_value or "").strip()
+    if clean_value == "Creer un nouvel article" and not clean_new:
+        return "", None
+    if clean_value == "Creer un nouvel article" and clean_new:
+        categories_repo.add(clean_new, family_id)
+        category = categories_repo.category_by_name(clean_new)
+        return clean_new, int(category["id"]) if category else None
+    try:
+        category_id = int(clean_value or "0")
+    except ValueError:
+        category_id = 0
+    category = categories_repo.resolve_category(category_id, clean_value)
+    if category:
+        return str(category["nom"]), int(category["id"])
+    return clean_value, None

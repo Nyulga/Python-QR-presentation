@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <h1>{{ ui_edit("products.title", "Liste des produits") }}</h1>
+      <div class="actions">
+        <a class="btn orange" href="/products/import">{{ ui_edit("products.import_csv", "Importer CSV") }}</a>
+        {% if is_admin %}
+          <a class="btn green" href="/serials/export">{{ ui_edit("products.export_active_csv", "Export actifs XLS") }}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if message %}
+      <p class="alert success">{{ message }}</p>
+    {% endif %}
+
+    <form class="toolbar-form" method="get" action="/products">
+      <div>
+        <label>{{ ui_edit("products.search_label", "Recherche produit") }}</label>
+        <input
+          name="q"
+          value="{{ query }}"
+          placeholder="{{ ui_text('products.search_placeholder', 'Serial, sous-ensemble, statut, client, utilisateur...') }}"
+          maxlength="100"
+        >
+      </div>
+      <div>
+        <label>{{ ui_edit("products.family_filter", "Produit") }}</label>
+        <select name="product_family" data-product-family-filter>
+          <option value="">{{ ui_text("products.family_all", "Tous les produits") }}</option>
+          {% for option in product_family_options %}
+            <option value="{{ option.id }}" {% if option.id == product_family_filter %}selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
+        <select name="product_type" data-dependent-product-select>
+          <option value="">{{ ui_text("products.type_all", "Tous les sous-ensembles") }}</option>
+          {% for category in product_categories %}
+            <option
+              value="{{ category.id }}"
+              data-family-id="{{ category.family_id or 0 }}"
+              {% if category.id == product_type_filter %}selected{% endif %}
+            >{% if category.family_name %}{{ category.family_name }} - {% endif %}{{ category.nom }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit">{{ ui_edit("products.search_button", "Rechercher") }}</button>
+      {% if query or product_type_filter or product_family_filter %}
+        <a class="btn secondary" href="/products">{{ ui_edit("products.clear_button", "Effacer") }}</a>
+      {% endif %}
+      <span class="badge">{{ total_products }} {{ ui_edit("products.result_suffix", "resultat(s)") }}</span>
+    </form>
+
+    <section class="app-customize-only product-table-customization">
+      <form
+        class="reference-card catalog-step-card"
+        method="post"
+        action="/products/columns"
+        data-column-visibility-panel="products"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="catalog-form-heading">
+          <div>
+            <h2>{{ ui_edit("products.table_fields_title", "Colonnes visibles du tableau") }}</h2>
+            <p class="muted">{{ ui_edit("products.table_fields_help", "Choisis uniquement quelles informations deja existantes doivent apparaitre dans cette liste. Les elements de fiche se creent dans l'onglet Personnalisation fiche produit interne.") }}</p>
+          </div>
+          <span class="badge">{{ ui_edit("products.customize_badge", "Personnalisation") }}</span>
+        </div>
+
+        <div class="column-visibility-grid">
+          {% for column in available_product_columns %}
+            <label class="check-row column-choice">
+              <input type="hidden" name="column_id[]" value="{{ column.id }}" data-column-choice-id="{{ column.id }}">
+              <input
+                type="checkbox"
+                name="column_visible[]"
+                value="{{ column.id }}"
+                data-column-choice-visible="{{ column.id }}"
+                {% if column.visible %}checked{% endif %}
+                {% if column.id in ["serial", "action"] %}checked disabled{% endif %}
+              >
+              <span>{{ column.label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="submit">{{ ui_edit("products.save_table_fields", "Enregistrer l'affichage") }}</button>
+          <button class="btn secondary" type="submit" name="action" value="reset">{{ ui_edit("products.reset_table_fields", "Reinitialiser") }}</button>
+          {% if is_admin %}
+            <a class="btn green" href="/products/attributes">{{ ui_edit("nav.attributes", "Personnalisation fiche produit interne") }}</a>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+
+    <div class="table-wrap">
+      <table data-column-layout-table="products">
+        <thead>
+          <tr>
+            {% for column in product_columns %}
+              <th data-column-id="{{ column.id }}">
+                <span>
+                  {% if column.ui_key %}
+                    {{ ui_edit(column.ui_key, column.label) }}
+                  {% else %}
+                    {{ column.label }}
+                  {% endif %}
+                </span>
+                <span class="column-drag-handle" aria-hidden="true">::</span>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for product in products %}
+            <tr>
+              {% set custom_values = custom_values_by_product.get(product.id, {}) %}
+              {% for column in product_columns %}
+                {% if column.kind == "serial" %}
+                  <td><a class="serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
+                {% elif column.kind == "product_family" %}
+                  <td>{{ product.product_family or "" }}</td>
+                {% elif column.kind == "produit" %}
+                  <td>{{ product.produit }}</td>
+                {% elif column.kind == "statut" %}
+                  <td>{{ product.statut }}</td>
+                {% elif column.kind == "emplacement" %}
+                  <td>{{ product.emplacement or "" }}</td>
+                {% elif column.kind == "client" %}
+                  <td>{{ product.client or "" }}</td>
+                {% elif column.kind == "date_fab" %}
+                  <td>{{ product.date_fab or "" }}</td>
+                {% elif column.kind == "ordre_fabrication" %}
+                  <td>{{ product.ordre_fabrication or "" }}</td>
+                {% elif column.kind == "custom" %}
+                  <td>{{ custom_values.get(column.field_id, "") }}</td>
+                {% elif column.kind == "updated_by" %}
+                  <td>{{ product.updated_by or "" }}</td>
+                {% elif column.kind == "updated_at" %}
+                  <td>{{ product.updated_at | local_datetime }}</td>
+                {% elif column.kind == "action" %}
+                  <td>
+                    <a class="btn" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a>
+                    {% if is_admin %}
+                      <form method="post" action="/products/trash" class="inline-form" data-confirm="{{ ui_text('products.trash_product_confirm', 'Mettre ce produit dans la corbeille ?') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="serial" value="{{ product.serial }}">
+                        <button class="btn red" type="submit">{{ ui_edit("products.trash_button", "Corbeille") }}</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_products > per_page %}
+      <nav class="pager" aria-label="{{ ui_text('products.pagination_label', 'Pagination produits') }}">
+        {% if has_previous_page %}
+          <a class="btn secondary" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Precedent") }}</a>
+        {% else %}
+          <span class="btn secondary disabled">{{ ui_edit("products.previous", "Precedent") }}</span>
+        {% endif %}
+        <span class="badge">Page {{ page }} / {{ total_pages }}</span>
+        {% if has_next_page %}
+          <a class="btn secondary" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+        {% else %}
+          <span class="btn secondary disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,310 @@
+"""Routes HTML : fiche fin de fabrication et entree en stock."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+from starlette.responses import RedirectResponse, Response
+
+from app.core.database import get_db
+from app.core.security import normalize_serial, verify_csrf
+from app.core.templating import render
+from app.domain.constants import ADMIN_ROLES, FINISHED_MANUFACTURING_STATUS, SCAN_ROLES, STOCK_STATUS
+from app.domain.labels import manufacturing_finish_sheet_pdf
+from app.domain.repositories import (
+    CategoryRepository,
+    ProductFieldRepository,
+    ProductLogger,
+    ProductRepository,
+    product_dict,
+)
+from app.web.routes.common import filter_int, redirect_to, require_web_user
+
+router = APIRouter()
+
+MANUFACTURING_PER_PAGE = 50
+
+
+def _selected_serials(values: list[object]) -> list[str]:
+    serials = [normalize_serial(value) for value in values]
+    return list(dict.fromkeys(serial for serial in serials if serial))
+
+
+def _field_value(form: Any, field: dict[str, Any], base_name: str) -> str:
+    if field.get("field_type") == "select" and field.get("options"):
+        selected = str(form.get(f"{base_name}_select", "")).strip()
+        if selected == "__manual__":
+            selected = str(form.get(f"{base_name}_manual", "")).strip()
+        return selected
+    return str(form.get(base_name, "")).strip()
+
+
+def _custom_values_for_product(
+    form: Any,
+    fields: list[dict[str, Any]],
+    serial: str,
+    *,
+    row_prefix: str = "custom_field",
+    batch_prefix: str = "batch_custom_field",
+) -> dict[int, str]:
+    values: dict[int, str] = {}
+    for field in fields:
+        field_id = int(field["id"])
+        batch_value = _field_value(form, field, f"{batch_prefix}_{field_id}")
+        row_value = _field_value(form, field, f"{row_prefix}_{field_id}_{serial}")
+        values[field_id] = batch_value or row_value
+    return values
+
+
+@router.get("/fin-fabrication", name="manufacturing_finish")
+async def manufacturing_finish(
+    request: Request,
+    q: str = "",
+    product_family: str = "",
+    product_type: str = "",
+    page: int = 1,
+    msg: str = "",
+    db: Session = Depends(get_db),
+):
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    products = ProductRepository(db)
+    categories_repo = CategoryRepository(db)
+    field_repo = ProductFieldRepository(db)
+    search_query = str(q or "").strip()[:100]
+    product_family_filter = filter_int(product_family)
+    product_type_filter = filter_int(product_type)
+
+    total_pending = products.count_manufacturing_sheet_candidates(
+        search_query, product_type_filter, product_family_filter
+    )
+    total_ready_stock = products.count_ready_for_stock(
+        search_query, product_type_filter, product_family_filter
+    )
+    total_pages = max(1, (max(total_pending, total_ready_stock) + MANUFACTURING_PER_PAGE - 1) // MANUFACTURING_PER_PAGE)
+    current_page = min(max(int(page or 1), 1), total_pages)
+    offset = (current_page - 1) * MANUFACTURING_PER_PAGE
+    pending_rows = products.manufacturing_sheet_candidates_filtered(
+        search_query,
+        product_type_filter,
+        product_family_filter,
+        MANUFACTURING_PER_PAGE,
+        offset,
+    )
+    ready_stock_rows = products.ready_for_stock_filtered(
+        search_query,
+        product_type_filter,
+        product_family_filter,
+        MANUFACTURING_PER_PAGE,
+        offset,
+    )
+    all_product_ids = [int(row["id"]) for row in pending_rows + ready_stock_rows]
+    custom_values = field_repo.values_for_products(all_product_ids)
+    today_iso = date.today().isoformat()
+    return render(
+        request,
+        "manufacturing/finish.html",
+        {
+            "title": "Fin fabrication",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "message": msg,
+            "query": search_query,
+            "product_family_filter": product_family_filter,
+            "product_type_filter": product_type_filter,
+            "product_family_options": categories_repo.family_rows(),
+            "product_categories": categories_repo.category_payload(),
+            "pending_products": pending_rows,
+            "ready_stock_products": ready_stock_rows,
+            "production_fields": field_repo.active_fields("production"),
+            "logistique_fields": field_repo.active_fields("logistique"),
+            "custom_values": custom_values,
+            "today_iso": today_iso,
+            "page": current_page,
+            "per_page": MANUFACTURING_PER_PAGE,
+            "total_pages": total_pages,
+            "total_pending": total_pending,
+            "total_ready_stock": total_ready_stock,
+            "has_previous_page": current_page > 1,
+            "has_next_page": current_page < total_pages,
+            "previous_page": max(1, current_page - 1),
+            "next_page": min(total_pages, current_page + 1),
+        },
+    )
+
+
+@router.post("/fin-fabrication/save", name="manufacturing_finish_save")
+async def manufacturing_finish_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    serials = _selected_serials(form.getlist("serial[]"))
+    if not serials:
+        return redirect_to("/fin-fabrication", msg="Aucun produit selectionne.")
+
+    products = ProductRepository(db)
+    field_repo = ProductFieldRepository(db)
+    logger = ProductLogger(db)
+    production_fields = field_repo.active_fields("production")
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    saved = 0
+    errors: list[str] = []
+    batch_date = str(form.get("batch_date_fab", "")).strip()
+    batch_order = str(form.get("batch_ordre_fabrication", "")).strip()
+
+    for serial in serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            errors.append(f"{serial} : produit introuvable.")
+            continue
+        date_fab = (batch_date or str(form.get(f"date_fab_{serial}", "")).strip())[:50]
+        ordre_fabrication = (
+            batch_order or str(form.get(f"ordre_fabrication_{serial}", "")).strip()
+        )[:150]
+        if not date_fab or not ordre_fabrication:
+            errors.append(f"{serial} : date fabrication et ordre fabrication obligatoires.")
+            continue
+        old_product = products.find_active_by_serial(serial)
+        old_snapshot = product_dict(old_product)
+        changed = products.finalize_manufacturing_sheet(serial, date_fab, ordre_fabrication, user)
+        if not changed:
+            errors.append(f"{serial} : fiche non validee, verifie que le controle qualite est OK.")
+            continue
+        db.flush()
+        product = products.find_active_by_serial(serial)
+        custom_values = _custom_values_for_product(form, production_fields, serial)
+        custom_old, custom_new, custom_changed = (
+            field_repo.save_values(product.id, custom_values, user)
+            if product and custom_values
+            else ({}, {}, False)
+        )
+        db.flush()
+        logger.log(user, serial, "manufacturing_sheet_completed", old_snapshot, products.find_active_by_serial(serial))
+        if custom_changed:
+            logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        saved += 1
+
+    db.commit()
+    suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
+    return redirect_to(
+        "/fin-fabrication",
+        msg=f"{saved} fiche(s) fin de fabrication validee(s).{suffix}",
+    )
+
+
+@router.post("/fin-fabrication/sheet.pdf", name="manufacturing_finish_sheet_pdf")
+async def manufacturing_finish_sheet(request: Request, db: Session = Depends(get_db)):
+    """Genere le PDF recapitulatif (fiche de fin de fabrication) du lot selectionne."""
+
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    serials = _selected_serials(form.getlist("serial[]"))
+    if not serials:
+        return redirect_to("/fin-fabrication", msg="Selectionne au moins un produit pour la fiche.")
+
+    products = ProductRepository(db)
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    batch_date = str(form.get("batch_date_fab", "")).strip()
+    batch_order = str(form.get("batch_ordre_fabrication", "")).strip()
+
+    pdf_rows: list[dict[str, Any]] = []
+    for serial in serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            continue
+        pdf_rows.append(
+            {
+                "serial": serial,
+                "product_family": row.get("product_family") or "",
+                "produit": row.get("produit") or "",
+                "date_fab": (batch_date or row.get("date_fab") or ""),
+                "ordre_fabrication": (batch_order or row.get("ordre_fabrication") or ""),
+            }
+        )
+
+    pdf_bytes = manufacturing_finish_sheet_pdf(
+        pdf_rows,
+        ordre_fabrication=batch_order,
+        date_fab=batch_date,
+        generated_by=user.username,
+        generated_at=datetime.now().strftime("%d/%m/%Y %H:%M"),
+    )
+    ProductLogger(db).log(
+        user, "*", "manufacturing_finish_sheet_pdf", None, {"serials": serials, "count": len(pdf_rows)}
+    )
+    db.commit()
+    filename = f"fiche-fin-fabrication-{date.today().isoformat()}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.post("/fin-fabrication/stock", name="manufacturing_stock_save")
+async def manufacturing_stock_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    serials = _selected_serials(form.getlist("serial[]"))
+    if not serials:
+        return redirect_to("/fin-fabrication", msg="Aucun produit selectionne pour entree en stock.")
+
+    products = ProductRepository(db)
+    field_repo = ProductFieldRepository(db)
+    logger = ProductLogger(db)
+    logistique_fields = field_repo.active_fields("logistique")
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    accepted: list[str] = []
+    errors: list[str] = []
+
+    for serial in serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            errors.append(f"{serial} : produit introuvable.")
+            continue
+        if not row.get("date_fab") or not row.get("ordre_fabrication"):
+            errors.append(f"{serial} : fiche fin de fabrication incomplete.")
+            continue
+        if row.get("statut") != FINISHED_MANUFACTURING_STATUS:
+            errors.append(f"{serial} : statut fin de fabrication requis.")
+            continue
+        old_product = products.find_active_by_serial(serial)
+        custom_values = _custom_values_for_product(
+            form,
+            logistique_fields,
+            serial,
+            row_prefix="stock_custom_field",
+            batch_prefix="stock_batch_custom_field",
+        )
+        custom_old, custom_new, custom_changed = (
+            field_repo.save_values(old_product.id, custom_values, user)
+            if old_product and custom_values
+            else ({}, {}, False)
+        )
+        if custom_changed:
+            logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        accepted.append(serial)
+
+    count = products.set_emplacement(accepted, STOCK_STATUS, user) if accepted else 0
+    if count:
+        logger.log(user, "*", "stock_entry", None, {"serials": accepted, "count": count})
+    db.commit()
+    suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
+    return redirect_to("/fin-fabrication", msg=f"{count} produit(s) mis en stock.{suffix}")

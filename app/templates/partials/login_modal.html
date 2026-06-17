@@ -1,0 +1,24 @@
+<div id="loginModal" class="modal-overlay" data-login-modal-overlay>
+  <div class="modal-card">
+    <button class="modal-close" type="button" data-close-login-modal>×</button>
+    <h2>{{ ui_edit("login.title", "Connexion") }}</h2>
+
+    {% if login_error %}
+      <p class="alert error">{{ login_error }}</p>
+    {% endif %}
+
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="redirect" value="{{ login_redirect | default('/admin') }}">
+      <input type="hidden" name="failure_redirect" value="{{ failure_redirect | default('/') }}">
+
+      <label>{{ ui_edit("login.username", "Utilisateur") }}</label>
+      <input name="username" autocomplete="username" required>
+
+      <label>{{ ui_edit("login.password", "Mot de passe") }}</label>
+      <input name="password" type="password" autocomplete="current-password" required>
+
+      <button class="btn full" type="submit">{{ ui_edit("login.submit", "Se connecter") }}</button>
+    </form>
+  </div>
+</div>

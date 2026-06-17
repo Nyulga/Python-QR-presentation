@@ -1,0 +1,661 @@
+# Changelog
+
+## 1.19.5
+
+- **Logistique** : le champ "Nom bundle" devient "Numero de commande" et devient
+  obligatoire avec le client, que l'on expedie en bundle ou sans bundle.
+- **API / mobile** : l'action logistique expose les choix client fixes et attend
+  aussi le numero de commande pour garder le meme controle que le site Python.
+- **Fiche bundle publique** : les libelles utilisent le vocabulaire commande et
+  affichent les informations produit / sous-ensemble disponibles.
+
+## 1.19.3
+
+- **Champs fixes (fiche interne)** : chaque champ fixe (Client, Emplacement,
+  Date, Ordre de fabrication) recoit un selecteur « A remplir dans »
+  (Fiche generale / Fin de production / Logistique), comme les Classes. Le champ
+  « Client » est de nouveau gerable ici (ses choix rapides) et est regle par
+  defaut sur « Logistique ».
+- **Logistique** : tout champ fixe regle sur « Logistique » s'affiche dans le
+  tableau en **menu deroulant (choix rapides) + saisie libre**, en solo (par
+  ligne) ou par lot (valeur commune appliquee a la selection). Le client reste
+  **obligatoire** avant expedition ou creation d'un bundle.
+- Mecanique generique : la saisie « champ fixe -> page concernee » reutilise le
+  meme principe d'etape (`entry_stage`) que les Classes.
+
+## 1.19.2
+
+- **Accueil** : la banniere « Focus du jour » s'affiche de nouveau correctement
+  (fond bleu navy) — le de-cartonnage ne l'aplatit plus (exception CSS
+  `.panel:not(.dashboard-focus)`). Correctif design fourni.
+- **Personnalisation fiche interne** : le champ « Client » est retire de la
+  section Champs fixes (il n'est plus un choix rapide configurable la).
+- **Logistique** : on affecte desormais un client par produit (saisie sur la
+  ligne) ou par lot (champ commun applique a la selection). Le client devient
+  **obligatoire** : impossible d'expedier ou de creer un bundle tant qu'un
+  produit selectionne n'a pas de client. L'enregistrement des champs logistiques
+  persiste aussi le client.
+- Cache-buster CSS porte a `app.css?v=20260615-2`.
+
+## 1.19.1
+
+- **Accueil** : l'encart « Focus du jour » retrouve son fond bleu (au lieu du navy).
+- **Referentiel produits** : un sous-ensemble cree ne peut plus etre deplace vers
+  un autre Produit (champ de rattachement verrouille) ; il reste renommable et
+  supprimable. L'ajout d'un sous-ensemble se fait desormais directement dans le
+  volet du Produit selectionne (`new_category_name_{famille}`), sans menu global.
+- **Personnalisation fiche interne** : la section « Champs fixes » (Emplacement,
+  Client, Date) passe en maitre-detail, comme les Classes et les autres pages REGLES.
+- **Regles QC** : les sous-ensembles sont regroupes sous leur Produit. On clique
+  sur un Produit (ex. Muza), on voit ses sous-ensembles, puis on ouvre les
+  controles de chacun (avec retour au Produit). Aucun changement backend : la
+  famille etait deja fournie par les cibles QC.
+- **Fiche publique** : suppression de l'apercu medias publics (l'edition et
+  l'enregistrement restent inchanges).
+
+## 1.19.0
+
+- **Refonte visuelle globale (3 fronts)** : nouvelle identite de marque INNLED
+  unifiee, palette navy `#061B34` + or `#C59A4A`, declinee sur l'intranet, le
+  site public et l'application mobile Android.
+- **Design « de-cartonne »** : suppression des cartes/fiches imbriquees au profit
+  de sections plates separees par des filets ; tableaux larges a defilement
+  horizontal automatique.
+- **Pages REGLES en maitre-detail** : referentiel produits, fiche produit interne
+  (Classes), regles QC et fiche publique passent en liste a gauche / edition a
+  droite (nouveau `master-detail.js`, 100 % presentationnel).
+- `app.css` refondu et nettoye (un seul bloc `:root`, dedoublonnage). Aucune
+  route, aucun nom de champ, aucun jeton CSRF modifie.
+- **Mobile** : `colors.xml` / `themes.xml` / drawables alignes sur la palette
+  navy/or (noms de ressources inchanges). Necessite une reconstruction de l'APK.
+- Cache-buster CSS porte a `app.css?v=20260614-6`.
+
+## 1.18.3
+
+- **Etiquettes L6008** : la planche de numeros de serie reproduit desormais
+  fidelement le gabarit inaltérable Avery — marquage CE, logo innled, symbole
+  DEEE (poubelle barree) et « innled.fr » vertical sur les bords. Seuls le QR
+  code, le numero de serie et le champ texte libre varient.
+- Le champ texte libre (emplacement du « MUZA® » du gabarit) reprend le nom du
+  produit et ajoute automatiquement le symbole ®.
+- Nouveaux assets `app/static/labels/` (CE, logo innled, DEEE) embarques dans
+  l'image ; zone de silence du QR reduite pour remplir l'emplacement du gabarit.
+
+## 1.18.2
+
+- **API mobile** : le passage en stock ne se redeclenche plus a tort lors d'une
+  simple modification d'un produit deja en stock — la detection d'intention stock
+  repose desormais sur la valeur brute envoyee par le client (emplacement_input),
+  non sur la valeur conservee en base (qui tombait toujours a « Stock » pour les
+  produits deja stockes et relancait le portail de validation a chaque re-ecriture).
+
+## 1.18.1
+
+- **Logistique** : corrige le doublon du champ Client — les champs personnalises
+  dont le libelle correspond a un champ systeme deja affiche (client, serial,
+  produit…) sont maintenant filtres automatiquement dans la table logistique.
+- **Fin fabrication** : les encarts statistiques « Fiches a remplir » et
+  « Prets a entrer en stock » sont maintenant cliquables et defilent vers la
+  section correspondante du tableau.
+- **Fin fabrication** : les panneaux s'adaptent automatiquement a la hauteur du
+  contenu — plus de tableau tronque ni de defilement force quand la liste de
+  produits est longue.
+- **Tableau produits** : la colonne « Ordre de fabrication » est desormais
+  disponible dans le selecteur de colonnes personnalisable (`/products`).
+
+## 1.18.0
+
+- Ajoute un **apercu live** dans les 3 menus de personnalisation de fiche :
+  cocher/decocher une case affiche ou masque instantanement la donnee
+  correspondante dans une maquette fictive, sans rechargement de page.
+- Fiche interne (`/products/attributes`) : chaque Classe apparait/disparait de
+  l'apercu selon la case "Disponible sur la fiche".
+- Fiche publique - champs (`/settings/mirror-sync`) : apercu live des champs
+  fixes et des Classes copies vers la fiche publique (deja partiel, generalise).
+- Fiche bundle publique (`/settings/mirror-sync`) : nouvel apercu live des
+  colonnes affichees dans le tableau des produits d'un bundle.
+- Fiche publique - medias (`/settings/public-product-sheet`) : nouvel apercu live
+  des medias (photo, document, video, contact SAV) affiches selon les cases.
+- Moteur d'apercu generique reutilisable (`data-preview-toggle` /
+  `data-preview-row` / `data-preview-group`) cote front, sans dependance.
+
+## 1.17.8
+
+- Audit SOLID / GURU : toutes les violations confirmees sont corrigees (DIP `AbstractCategoryRepository`, F821/F841 ruff, references PHP retirees des docstrings et de la doc).
+- Ajoute un **journal de bugs complet** : capture de toutes les exceptions non gerees (intranet + miroir public) avec traceback, request ID, IP, utilisateur ; redaction automatique des secrets avant toute persistence.
+- Nouveaux reglages `.env` : `APSYS_LOG_LEVEL`, `APSYS_LOG_TO_FILE`, `APSYS_LOG_DIR`, `APSYS_LOG_SQL`, `APSYS_LOG_RETENTION_MAX_ROWS`.
+- Journalisation console + fichier rotatif (`/app/logs/apsys-app.log`, 5 Mo x 5 fichiers) avec `request_id` injecte dans chaque ligne.
+- Ajoute la table `error_logs` (auto-migree au demarrage, aucune migration manuelle necessaire).
+- Ajoute la page superadmin **`/admin/bugs`** : liste filtrable (source, etat, recherche libre), detail avec traceback complet, marquage resolu/rouvert, purge globale.
+- Badge de comptage des bugs non resolus dans la barre de navigation (superadmin uniquement).
+- Volume Docker `app-logs` : les logs persistent entre les redemarrages de conteneur.
+
+## 1.17.7
+
+- Ajoute l'etape **Fin fabrication** entre le controle qualite et la logistique.
+- Apres QC OK, un produit passe en statut `Fiche fin fabrication` au lieu de
+  pouvoir partir directement en stock.
+- Ajoute la page `/fin-fabrication` avec saisie par lot et saisie individuelle :
+  date de fabrication, ordre de fabrication et champs personnalisables de fin
+  production.
+- Ajoute une entree stock separee sur cette page : seuls les produits en
+  `Fin de fabrication` avec date + ordre de fabrication peuvent etre places en
+  `Emplacement = Stock`.
+- Ajoute le routage des champs personnalises vers `Fiche generale`,
+  `Fin de production` ou `Logistique`.
+- Ajoute la saisie des champs logistiques sur la page Logistique avant bundle ou
+  expedition.
+- Met a jour l'API et l'APK mobile : plus de passage stock direct apres QC OK ;
+  le scan logistique verifie aussi le statut finalise.
+
+## 1.17.6
+
+- Ameliore le mode de personnalisation interne : boutons rapides pour
+  reinitialiser la disposition de la page et les colonnes du tableau courant.
+- Etend la personnalisation visuelle a la page Logistique et a la fiche bundle
+  interne : modules deplacables, redimensionnables et masquables par utilisateur.
+- Ajoute des colonnes personnalisables sur le tableau "Produits du bundle" :
+  ordre, visibilite et reset depuis le mode personnalisation.
+- Les colonnes obligatoires restent protegees cote serveur pour eviter une fiche
+  bundle inutilisable.
+- Les operateurs conservent uniquement les droits de disposition/colonnes ; le
+  renommage des libelles reste reserve aux roles admin et superadmin.
+
+## 1.17.5
+
+- Mobile Android 0.9.22 : ajoute un bouton **Scan logistique** separe du scan
+  atelier/QC.
+- Le scan logistique verifie les produits scannes avec la logique de l'onglet
+  Logistique : seuls les produits actifs avec `Emplacement = Stock` sont
+  acceptes dans le lot ; les produits introuvables, en corbeille ou hors stock
+  sont ecartes avec explication.
+- Une fois le lot logistique verifie, l'operateur peut choisir **Creer un
+  bundle** ou **Expedier sans bundle**, comme sur le site.
+- **CMS interne Directus (module isole et reversible)** : ajout d'un deploiement
+  totalement separe (`docker-compose.directus.yml`, `.env.directus.example`,
+  dossier `directus/`) avec base, utilisateur SQL, volumes et reseau Docker dedies,
+  sans aucun acces a la base metier QR/QC/SAV. Telemetrie, IA et MCP desactives
+  (`TELEMETRY/AI_ENABLED/MCP_ENABLED=false`). Expose uniquement sur le LAN (8055).
+- Seule modification applicative : un lien de menu **"CMS interne"** visible
+  uniquement pour le superadmin et seulement si `DIRECTUS_ADMIN_URL` est defini
+  (sinon masque, impact nul). L'app QR ne contacte jamais Directus au runtime ;
+  si Directus est arrete, l'app QR fonctionne normalement.
+- Documentation : `docs/DIRECTUS_CMS_DEPLOYMENT.md` (deploiement, rollback,
+  sauvegarde, verifications d'isolement, procedure prudente de limitation des
+  sorties Internet) et `docs/DIRECTUS_CMS_COLLECTIONS.md` (collections futures,
+  non synchronisees).
+
+## 1.17.4
+
+- Corrige le contraste du tableau "Produits du bundle" sur la fiche publique :
+  les valeurs sont maintenant lisibles en noir sur fond blanc.
+- Corrige le passage mobile vers la logistique : quand un produit est passe en
+  `Stock`, l'API et l'APK renseignent aussi `Emplacement = Stock`, champ utilise
+  par la page Logistique.
+- Le scan mobile repropose le passage en stock si un produit a deja le statut
+  `Stock` mais pas encore l'emplacement `Stock`.
+
+## 1.17.3
+
+- Corrige la synchro SQL des fiches bundle publiques : les lignes du bundle sont
+  maintenant enrichies par recherche normalisee des numeros de serie, avec
+  fallback sur les produits sortis/supprimes, afin de remplir les colonnes
+  Produit, Sous-ensemble, OF, Statut, Emplacement, dates et QC.
+
+## 1.17.2
+
+- Corrige la recherche publique manuelle : un numero `BDL...` redirige maintenant vers la fiche bundle publique au lieu de la fiche produit.
+- Enrichit la fiche bundle publique avec des informations produits configurables : produit, sous-ensemble, ordre de fabrication, statut, emplacement, client, dates et QC.
+- Ajoute dans Sync SQL une section de personnalisation des champs visibles sur la fiche bundle publique.
+
+## 1.17.1
+
+- Debloque le mode personnalisation pour tous les utilisateurs connectes.
+- Les administrateurs peuvent toujours renommer les libelles ; les operateurs peuvent personnaliser leur disposition personnelle (deplacement, redimensionnement, masquage de modules/colonnes) sans droit de renommage.
+
+## 1.17.0
+
+- Fiche bundle interne : nouveau bouton **Etiquette J8165 (PDF)** avec selecteur du nombre d'exemplaires (1 a 8 par planche). Genere une etiquette de colis au format Avery J8165 (2 colonnes x 4 lignes, 99,1 x 67,7 mm) portant le **QR du bundle** (lien public `/bundle?sn=BDLxxxxxx`), le numero de bundle, sa designation et le nombre de produits.
+- Reutilise le moteur `reportlab` introduit en 1.16.0 (aucune nouvelle dependance). Nouvelle route `GET /logistique/bundle/{serial}/label.pdf?copies=N`.
+- Complete la generation d'etiquettes : L6008 pour les numeros de serie (1.16.0) + J8165 pour les bundles.
+
+## 1.16.0
+
+- Generateur de numeros de serie : nouveau bouton **Etiquettes L6008 (PDF)** qui produit automatiquement une planche d'etiquettes Avery L6008 (7 colonnes x 27 lignes = 189 etiquettes/page) pour la derniere generation. Chaque etiquette reprend le design fourni (marque `innled.fr` + nom produit + numero de serie) et porte un **QR code propre a son numero** pointant vers la fiche publique `{URL publique}/product?sn=NUMERO`.
+- Le **nom du produit** (ex: MUZA) se saisit au moment de l'export (les numeros generes ne sont pas encore affectes a un produit). Les autres elements de l'etiquette restent inchanges.
+- Generation PDF cote serveur via la dependance **reportlab** (QR vectoriel natif, sans Pillow). Grilles Avery mesurees sur les gabarits fournis dans `app/domain/labels.py` ; helper bundle J8165 inclus pour la suite (etiquettes de bundle).
+- Routes : `GET /serials/export-last-labels?produit=...` et `GET /serials/generations/{id}/labels?produit=...`.
+
+## 1.15.0
+
+- Mobile (Android 0.9.20) : depuis le scan par lot, l'action secondaire ouvre un menu permettant de **Creer un bundle** (regroupe les produits verifies, renvoie le n^o de bundle + lien public) ou **Expedier** les produits (sortie de stock). Nouveaux endpoints API `POST /api/mobile/bundle/create`, `POST /api/mobile/ship`, `GET /api/mobile/bundle/list` cote backend.
+- Cote app : ajout des appels Retrofit `createBundle` / `shipProducts` / `listBundles` et des modeles associes dans `ApsysApi.kt`.
+
+## 1.14.0
+
+- Fiche bundle PUBLIQUE : les bundles sont synchronises vers la base miroir (nouvelle table `mirror_public_bundles`, via le bouton/synchro Sync SQL). L'app publique expose une route `/bundle?sn=BDLxxxxxx` qui affiche le numero de bundle, la liste des produits inclus (avec lien vers leur fiche publique) et les documents techniques agreges des familles concernees. Le QR code du bundle pointe vers cette fiche.
+- Le rendu public reste isole (lecture miroir uniquement, aucun acces a la base intranet).
+
+## 1.13.0
+
+- Logistique (web) : nouveau champ fixe "Ordre de fabrication" (saisie libre) sur la fiche produit, nouvel onglet **Logistique** listant les produits avec Emplacement=Stock (filtrable comme l'onglet Produits).
+- Depuis la Logistique, selection/scan de produits avec deux actions : **Creer un Bundle** (regroupe les produits, genere un n^o de serie bundle `BDL000001...`, cree une fiche bundle interne avec QR code SVG) ou **Expedier sans bundle** (passe l'Emplacement a "Expedie", sortie de stock).
+- Nouvelles tables `bundles` / `bundle_items` (auto-creees au demarrage), colonne `Serial_Number.ordre_fabrication`. Ajout de la dependance `qrcode` pour generer le QR du bundle.
+- Reste a faire (phases suivantes) : fiche bundle publique via la base miroir, flux de creation de bundle dans l'app Android (scan par lot), et export etiquette PDF du QR.
+
+## 1.12.1
+
+- Corrige la page de connexion dans la direction navy/gold : panneau logo sombre, formulaire lisible et largeur responsive correcte.
+- Remplace les symboles de la Vue rapide par de vrais pictogrammes SVG et repositionne l'engrenage du Focus du jour au-dessus du bloc Version intranet.
+- Corrige les problemes d'affichage des pages Fiche publique et Sync SQL : grilles plus robustes, blocs lisibles, textes non chevauchants.
+
+## 1.12.0
+
+- Applique la direction artistique INNLED navy/gold sur l'intranet et la partie publique : sidebar premium, accents dores, fond creme, hero dashboard incurve et sections plus integrees.
+- Remplace les logos par les ressources officielles : logo blanc sur fonds sombres, logo sombre sur fonds clairs, et filigrane `NN` fourni dans le Focus du jour.
+- Supprime visuellement la topbar interne pour remonter le Focus du jour en haut de page et rapprocher le dashboard de la maquette validee.
+- Harmonise formulaires, boutons, tableaux, cases a cocher et pages publiques sans modifier routes, permissions, champs de formulaire ni logique metier.
+
+## 1.11.5
+
+- Refonte (etape 1) : adopte le design system INNLED avec les tokens exacts demandes (`--primary #1463E8`, sidebar `#04172F`->`#082E61`, success/danger/warning, radius, ombres) comme source unique via un `:root` canonique + alias de compatibilite, sans casser le markup existant.
+- Dashboard : ajoute le logo INNLED en filigrane (blanc, faible opacite, a droite) dans le bandeau Focus du jour, et rend la Vue rapide homogene (une rangee a separateurs fins plutot que six cartes).
+
+## 1.11.4
+
+- Rapproche la sidebar interne de la maquette : largeur 260-280 px, logo direct sans bloc blanc, vrais pictos SVG inline, items plus lisibles et etat actif arrondi.
+- Adoucit le hero du dashboard et reduit sa hauteur pour un rendu moins massif.
+- Fait mieux occuper la largeur disponible aux pages internes, avec padding global plus proche de la maquette.
+- Ameliore les cartes statistiques avec pastilles visuelles, bordures fines et ombres douces.
+- Corrige les cases a cocher/radios trop grandes apres la refonte CSS.
+
+## 1.11.3
+
+- Refond la page de connexion sans sidebar : carte centrale responsive, logo et formulaire visibles proprement sur PC.
+- Elargit le panneau lateral de l'intranet pour une meilleure lisibilite.
+- Fait utiliser davantage la largeur disponible aux pages internes et reduit l'effet de cartes centrees.
+- Force le cache CSS avec une nouvelle version d'asset.
+
+## 1.11.2
+
+- Corrige l'affichage du logo Innled dans la sidebar intranet et la sidebar de connexion : suppression du cartouche clair qui rendait le logo illisible sur le rendu deploye.
+- Force le cache CSS avec une nouvelle version d'asset.
+
+## 1.11.1
+
+- Rapproche l'intranet de la maquette validee : sidebar plus fine, navigation compacte, pastilles colorees, topbar discrete, cartes et tableaux moins massifs.
+- Transforme la connexion en page avec sidebar visuelle et formulaire direct, sans changer la route `/login` ni les noms de champs.
+- Conserve le design public miroir intact.
+
+## 1.11.0
+
+- Refonte visuelle de l'application intranet uniquement : sidebar fixe bleu nuit, navigation groupee, topbar discrete, cartes, tableaux, formulaires et boutons harmonises autour d'un design system CSS centralise.
+- Modernise la page de connexion avec le logo Innled existant, une carte plus propre et une palette coherente avec l'intranet.
+- Preserve la partie publique miroir et la fiche publique existante : les nouveaux styles sont scopes sur les pages internes et le login.
+- Aucun changement metier, aucune route modifiee, aucune migration SQL necessaire.
+
+## 1.10.0
+
+- Ajoute un champ **URL publique** editable dans l'onglet Fiche publique (super-admin uniquement) : stocke l'adresse en base, prioritaire sur le `.env` (vide = retombe sur `.env`), et l'utilise partout y compris la **generation des QR codes** et la synchro miroir. Plus besoin de toucher au `.env` pour changer le lien des QR.
+- Reprend le schema d'etapes numerote et colore (`qc-flow-guide`) sur **Personnalisation fiche produit interne** (Classe -> elements -> menu deroulant) et **Referentiel produits** (Produit -> Sous-ensemble -> n° de serie -> fiche), et colore aussi celui des Regles QC (cercles orange/vert/navy par etape).
+- Rend la **page d'accueil publique responsive et centree** sur navigateur PC : colonne centree a largeur max, hero proportionne et texte centre, formulaire de recherche centre, sans casser l'affichage mobile.
+
+## 1.9.0
+
+- Separe le suivi en deux : **Statut** (etape de production automatique, en lecture seule sur la fiche : Non affecte -> Controle qualite -> Fin de fabrication) et **Emplacement** (nouveau champ manuel a choix rapides, "Stock" par defaut, ajout de choix possible). Nouvelle colonne `Serial_Number.emplacement` (auto-creee au demarrage) et colonne Emplacement disponible dans le tableau Produits.
+- Page Controle qualite sortie du systeme de modules a hauteur fixe : elle s'affiche desormais en pleine hauteur (plus de contenu coupe au defilement).
+- Les Classes ajoutees/supprimees dans "Personnalisation fiche produit interne" sont automatiquement proposees dans les choix de la page Sync SQL (section renommee "Classes").
+- Ajoute un schema explicatif colore "Classe -> elements -> menu deroulant" sur la page de personnalisation, facon Referentiel produits.
+- Passe de couleur transverse et sobre (accents de titres, liens serie, bordures d'alerte, eyebrows, pastille de version) pour donner du peps sans refondre l'interface.
+
+## 1.8.0
+
+- Remplace la personnalisation fiche par des **Classes** a un seul niveau (suppression des sous-classes de la 1.7.0) : chaque Classe porte des "elements" et s'affiche en menu deroulant sur la fiche interne; elle peut aussi etre cochee comme colonne du tableau Produits. Les champs complementaires existants et leurs valeurs sont conserves.
+- Renomme la page et le menu en "Personnalisation fiche produit interne".
+- Champ "Date de fabrication" : pre-rempli a la date du jour et saisi via un calendrier borne (1er janvier de l'annee en cours -> aujourd'hui, pas de date future).
+- Controle qualite : tableau plus compact et adaptatif, et suppression de la case "Passer en stock si controle OK".
+- Barre de personnalisation reduite a une icone engrenage (le texte d'aide n'apparait qu'en mode edition).
+
+## 1.7.1
+
+- Corrige l'erreur 422 `int_parsing` sur les filtres des onglets Produits et Controle qualite quand un filtre Famille ou Sous-ensemble reste sur "Tous" (valeur vide). Les parametres `product_family` / `product_type` sont desormais tolerants au vide (`filter_int`).
+
+## 1.7.0
+
+- Ajoute une arborescence de personnalisation fiche produit `Classe -> Sous-classe -> Attributs`, independante des familles produit (tables `attribute_classes`, `attribute_subclasses`, colonne `product_custom_fields.subclass_id`).
+- Permet de creer/supprimer classes et sous-classes et d'affecter chaque attribut a une sous-classe depuis `Personnalisation fiche produit`; la sous-classe s'affiche sur la fiche produit.
+- Ajoute la page `Controle qualite OK` (liste filtrable et paginee des produits ayant passe le QC) et y branche la tuile `Controles OK` de la vue rapide.
+- Transforme la page `Controle qualite` en liste de tous les produits sans QC valide, filtrable (recherche, Produit, Sous-ensemble) et paginee comme l'onglet Produit.
+- Rend les filtres Famille et Sous-ensemble independants sur la liste produits (plus de reinitialisation du sous-ensemble lors du choix d'une famille).
+- Ajoute une page d'accueil a l'application publique (`app.public_main`) avec recherche manuelle par numero de serie.
+- Unifie le port du conteneur public sur `8081` (interne uvicorn, mapping hote et healthcheck) dans `docker-compose.public.yml`.
+
+## 1.6.3
+
+- Ajoute une page `Personnalisation fiche produit public` pour configurer les medias publics par Produit.
+- Stocke les photos, documents, videos et liens SAV dans `mirror_public_family_assets`, rattaches a `product_family_id`.
+- Synchronise `product_family_id` dans `mirror_public_product_sheets` pour choisir automatiquement les medias de la famille scannee.
+- Refonte la fiche produit publique avec hero navy, grille d'informations moderne et footer de synchronisation.
+- Retire les medias de la page `Sync SQL`, qui reste dediee aux champs publics et a la synchronisation.
+
+## 1.6.2
+
+- Fixe definitivement le port hote du conteneur public sur `8081:8080` afin d'eviter le conflit avec Adminer sur `8080`.
+- Met a jour la documentation de deploiement public pour pointer Synology Reverse Proxy vers `127.0.0.1:8081`.
+
+## 1.6.1
+
+- Supprime l'onglet intranet dedie `Lien QR`; le lien public est maintenant affiche dans `Sync SQL`.
+- Force le modele QR standard vers `{mirror_base_url}/product?sn={serial_url}` afin d'eviter les divergences cachees.
+- Refonte de la fiche produit publique avec un affichage plus proche du design intranet actuel.
+- Ajoute des elements publics configurables pour la fiche miroir : photo, document technique PDF, video de montage et bouton contact SAV.
+- Stocke ces elements publics dans la base miroir `mirror_public_assets`, lisible par le conteneur public seulement.
+
+## 1.6.0
+
+- Ajoute une mini-application publique separee `app.public_main` qui expose uniquement `/product`, `/health` et les assets statiques.
+- Ajoute `docker-compose.public.yml` pour lancer un conteneur public `apsys-qr-public` sur le port local `8080`.
+- Ajoute `.env.public.example` afin que le service public utilise uniquement un compte SQL miroir en lecture seule.
+- Centralise la lecture de la fiche publique miroir dans `app.domain.public_mirror`.
+- Evite d'exposer l'application intranet complete derriere le domaine public.
+
+## 1.5.9
+
+- Retire la tuile confuse `Produits affectes actifs` de la vue rapide.
+- Fait lire la fiche `/product?sn=...` depuis la base miroir pour les visiteurs non connectes quand la base miroir est configuree.
+- Conserve la fiche interne sur base principale pour les utilisateurs connectes.
+- Ajoute une documentation d'architecture publique miroir FreePro / Gandi / Synology.
+- Ajoute un SQL modele pour creer un utilisateur public miroir en lecture seule.
+- Renforce `.env.example` sur la separation intranet / miroir et l'interdiction d'exposer MariaDB.
+
+## 1.5.8
+
+- Ravive la palette de l'accueil avec les couleurs de la preview validee.
+- Rend les tuiles de la vue rapide cliquables vers les pages utiles.
+- Remplace le module `Message d'accueil` par un engrenage admin directement dans le focus du jour.
+- Force le modele de lien QR a utiliser `{mirror_base_url}` afin de pointer vers la fiche publique miroir.
+- Ajoute `APSYS_MIRROR_PUBLIC_BASE_URL` et affiche la cible SQL miroir locale/externe dans l'administration.
+
+## 1.5.7
+
+- Ajoute la version intranet en haut a droite sur les pages connectees.
+- Enrichit la barre laterale avec le compte connecte et l'etat de synchronisation SQL.
+- Agrandit le focus du jour sur l'accueil admin et l'aligne avec la preview validee.
+- Ajoute les panneaux `Produits et avancement` et `Dernieres actions` sur le tableau de bord.
+- Rend les nouveaux libelles personnalisables par le superadmin.
+
+## 1.5.6
+
+- Applique la direction visuelle `Atelier compact` au site intranet.
+- Rend les pages connectees plus denses, plus larges et moins centrees sur des cartes blanches.
+- Transforme le premier panneau du tableau de bord en bandeau focus sombre et les statistiques en ruban compact.
+- Harmonise les tableaux, filtres, boutons, badges et panneaux pour un rendu plus outil metier atelier.
+
+## 1.5.5
+
+- Corrige l'affichage de la barre laterale sur les pages `Generer`, `Corbeille` et `Utilisateurs`.
+- Retire le mode etroit de la page `Utilisateurs` pour conserver la largeur normale de l'application.
+
+## 1.5.4
+
+- Concentre la navigation globale dans la barre laterale sur les pages connectees.
+- Supprime les boutons de header qui doublonnaient avec la navigation laterale.
+- Remplace le premier panneau du tableau de bord par le message `Focus du jour`.
+- Conserve les actions contextuelles utiles comme exporter, importer, affecter ou ouvrir une fiche precise.
+
+## 1.5.3
+
+- Ajoute une barre laterale Innled sur les pages connectees pour donner une structure d'application intranet.
+- Applique une refonte CSS sobre : panneaux plus plats, tableaux plus denses, boutons harmonises et palette Innled plus professionnelle.
+- Simplifie les actions rapides de la page admin pour eviter la duplication avec la navigation laterale.
+- Ajoute une maquette statique de reference dans `docs/design-preview-v1.5.3.html`.
+
+## 1.5.2
+
+- Transforme la synchronisation SQL miroir en fiche publique configurable champ par champ.
+- Ajoute la preview de fiche publique dans `/settings/mirror-sync` avec affichage des sources SQL envoyees.
+- Vide les anciennes tables miroir detaillees si elles existent, sans exiger le droit SQL `DROP`.
+- Ajoute une preview dans `/products/attributes` et renomme l'onglet en `Personnalisation fiche produit`.
+- Cree automatiquement la famille `Article non cree` et y rattache les choix de type article/sous-ensemble non cree.
+
+## 1.5.1
+
+- Ajoute un ecran admin `/settings/qr-link` pour configurer le modele d'URL encode dans les QR codes.
+- Applique ce modele aux exports XLS web/mobile et a l'export de derniere generation.
+- Ajoute une synchronisation SQL miroir configurable superadmin avec donnees autorisees par liste blanche.
+- Ajoute les variables `.env` optionnelles `APSYS_MIRROR_DB_*` pour la base SQL miroir.
+- Ajoute le SQL modele `database/setup_mirror_database_v1_5_1.sql`.
+- Deplace les attributs de fiche produit vers l'onglet dedie `/products/attributes`.
+- Corrige la page Produits : elle ne cree plus d'attributs, elle permet seulement d'afficher/masquer/reordonner les colonnes existantes.
+
+## 1.5.0
+
+- Ajoute les colonnes relationnelles `product_family_id` et `sous_ensemble_id` sur `Serial_Number`.
+- Ajoute les memes liaisons ID sur `quality_control_rules` pour rattacher les regles QC aux Produits ou aux sous-ensembles sans dependre des noms.
+- Migre automatiquement les anciennes donnees basees sur `produit` / `product_name` vers les nouveaux IDs quand c'est possible.
+- Met a jour les filtres, affectations produit et plans QC pour utiliser les IDs en priorite, avec compatibilite ancienne par nom.
+- Remplace les exports web et mobile CSV par des exports Excel `.xls`, toujours proteges contre l'injection de formules.
+- Ajoute le SQL manuel `database/upgrade_ids_and_xls_v1_5_0.sql`.
+
+## 1.4.16
+
+- Renomme la table SQL visible `produits_qr` en `Serial_Number`.
+- Ajoute une migration automatique au demarrage pour renommer l'ancienne table NAS sans perdre les donnees.
+- Met a jour le schema de base neuve pour creer directement `Serial_Number`.
+- Met a jour les cles etrangeres des logs produit et des champs personnalises vers `Serial_Number`.
+- Ajoute le SQL manuel `database/upgrade_rename_serial_number_v1_4_16.sql`.
+
+## 1.4.15
+
+- Renomme la table SQL visible `categories_produits` en `sous_ensemble_produit`.
+- Ajoute une migration automatique au demarrage pour renommer l'ancienne table NAS sans perdre les donnees.
+- Met a jour le schema de base neuve pour creer directement `sous_ensemble_produit`.
+- Ajoute le SQL manuel `database/upgrade_rename_sous_ensemble_v1_4_15.sql`.
+- Conserve la logique applicative existante : les sous-ensembles restent rattaches aux Produits via `family_id`.
+
+## 1.4.14
+
+- Corrige la suppression d'historique controle qualite quand aucun numero n'est saisi.
+- Ajoute un bouton admin/superadmin pour supprimer tout l'historique QC de tous les produits en une seule action.
+- Supprime en masse les fiches `controles_qualite` et les logs produit d'action `controle_qualite`.
+- Remet en `Fin de fabrication` les produits actifs concernes par un historique QC afin de refaire les tests proprement.
+- Journalise l'action globale avec `quality_history_deleted_all` sans recreer de log `controle_qualite`.
+
+## 1.4.13
+
+- Realise une passe d'audit et d'optimisation pour exploitation NAS avec plusieurs utilisateurs.
+- Ajoute un pool SQLAlchemy configurable via `.env` avec recycle, timeout et verification des connexions.
+- Ajoute des indexes MariaDB idempotents sur les recherches produits, historiques, statuts et controles qualite.
+- Reduit les requetes de statistiques produits et controle qualite en agregats SQL uniques.
+- Ajoute un cache court et invalide proprement pour les libelles personnalisables de l'interface.
+- Ajoute un cache par requete pour le referentiel Produit / sous-ensemble afin d'eviter les relectures repetitives.
+- Encadre le rate-limit en memoire avec une limite de cles et un verrou pour les acces simultanes.
+- Fixe Docker sur un worker applicatif unique et ajoute un healthcheck applicatif.
+- Supprime les anciennes routes API `dashboard-layout` remplacees par `page-layout` et nettoie le depot legacy associe.
+
+## 1.4.12
+
+- Ajoute la suppression d'historique controle qualite pour un produit ou plusieurs produits, reservee aux admin/superadmin.
+- Supprime les fiches QC et les logs `controle_qualite`, puis remet les produits actifs en `Fin de fabrication` pour refaire les tests.
+- Clarifie le vocabulaire utilisateur : `Produit` pour Muza/Technopar/Eve et `Sous-ensemble` pour Caisson/Tete/Rallonge/etc.
+- Permet de configurer des regles QC sur un Produit complet, en plus des regles propres a chaque sous-ensemble.
+- Combine les controles du Produit complet et du sous-ensemble lors du plan QC, cote web et API mobile.
+- Met a jour les libelles Android visibles pour l'affectation Produit / sous-ensemble.
+
+## 1.4.11
+
+- Rend personnalisables tous les nouveaux libelles du panneau `Champs et colonnes du tableau`.
+- Ajoute les textes de formulaire, aides, confirmations et placeholders aux textes applicatifs configurables.
+- Rend personnalisables les nouveaux libelles visibles du `Referentiel articles` et de la fiche article.
+- Conserve le comportement : les champs/colonnes se configurent depuis `Liste produits` en mode `Personnalisation Application`.
+
+## 1.4.10
+
+- Deplace la creation des champs/colonnes personnalises depuis `Referentiel articles` vers `Liste produits`.
+- Affiche ce panneau uniquement quand le mode `Personnalisation Application` est actif sur la page produits.
+- Conserve `Referentiel articles` pour les familles produits, les articles et les choix fixes de fiche.
+- Fait revenir les sauvegardes/suppressions de champs vers `Liste produits`.
+- Ajoute les libelles personnalisables dedies aux champs et colonnes du tableau produits.
+
+## 1.4.9
+
+- Simplifie l'ecran `Referentiel articles` pour le rendre compréhensible par l'utilisateur.
+- Remplace le jargon visible `classe / sous-classe / attribut` par `Famille produit / Article / Champ de fiche`.
+- Regroupe les articles par famille et affiche les articles sans famille dans une zone dediee.
+- Ajoute un guide visuel en 3 etapes : Famille produit, Article, Champs de fiche.
+- Clarifie les messages de sauvegarde et de suppression.
+
+## 1.4.8
+
+- Ajoute le niveau `Classe produit` au-dessus des sous-classes existantes : Muza, Technopar 4, Eve, etc.
+- Permet d'ajouter, renommer et supprimer les classes produit et de rattacher chaque sous-classe a une classe.
+- Ajoute un filtre classe + sous-classe dans la liste produits et une colonne `Classe`.
+- Bloque le passage en stock tant que le controle qualite complet du produit n'est pas termine et OK.
+- Expose les classes et sous-classes dans l'API mobile et adapte l'affectation mobile de lot.
+- Met a jour Android en version `0.9.12` / `versionCode 22`.
+- Ajoute la migration `database/upgrade_product_families_v1_4_8.sql`.
+
+## 1.4.7
+
+- Renomme l'application mobile en `Innled QR`.
+- Ajoute l'icone de raccourci Innled et le logo complet sur l'ecran de connexion mobile.
+- Ouvre l'application mobile sur le tableau de bord apres connexion.
+- Agrandit les boutons `Menu` et `Actualiser`, et ajoute une marge basse de securite pour eviter la barre Android.
+- Ajoute l'affectation d'un meme type produit a tout le lot scanne, sans changer les controles qualite individuels.
+- Supprime la fonction SAV et l'import CSV de l'application mobile.
+- Ameliore le contraste et la lisibilite des boutons dans les cartes mobiles.
+- Met a jour Android en version `0.9.11` / `versionCode 21`.
+
+## 1.4.6
+
+- Ajoute les boutons `H-` et `H+` en mode Personnalisation Application pour regler la hauteur des modules.
+- Applique la hauteur sauvegardee dans la grille des modules au lieu de recalculer automatiquement la taille au contenu.
+- Rend personnalisables les principaux libelles, aides, entetes et boutons de la page Regles QC.
+- Met a jour le cache CSS/JS pour charger la nouvelle personnalisation.
+
+## 1.4.5
+
+- Ajoute la suppression de comptes utilisateur par le superadmin.
+- Ajoute la reinitialisation du mot de passe des comptes admin et operateur depuis la page utilisateurs.
+- Protege le compte connecte et le dernier superadmin contre une suppression accidentelle.
+- Invalide les anciennes sessions apres reinitialisation de mot de passe via `session_version`.
+
+## 1.4.4
+
+- Revoit le workflow mobile par lot en parcours lineaire.
+- Retire l'affectation produit de l'ecran scanner mobile.
+- Ajoute une page mobile dediee a l'affectation des numeros non definis.
+- Conserve le lot scanne pendant la verification, l'affectation et les etapes de controle qualite.
+- Fait avancer le lot vers l'etape QC suivante uniquement quand l'etape courante le permet.
+- Met a jour Android en version `0.9.10` / `versionCode 20`.
+
+## 1.4.3
+
+- Adapte le workflow mobile par lot : scan en liste, verification en base, affectation produit, QC par etape, puis choix du statut final.
+- Ecarte les numeros inexistants avant toute operation et affiche la liste des numeros rejetes.
+- Ajoute le chargement QC mobile par lot via `sns=` sur `/api/mobile/quality`.
+- Met a jour Android en version `0.9.9` / `versionCode 19`.
+
+## 1.4.2
+
+- Clarifie le parametrage QC sous forme Produit -> etapes -> controles.
+- Ajoute le choix controle bloquant / non bloquant sur chaque regle QC.
+- Applique la logique de validation : un KO bloque seulement si le controle est bloquant.
+- Affiche les controles bloquants/non bloquants sur la fiche QC web et mobile.
+- Ajoute la migration `database/upgrade_quality_blocking_v1_4_2.sql`.
+
+## 1.4.1
+
+- Remplace l'ancien positionnement fixe des modules par une grille auto-hauteur.
+- Ajoute une grille visible en mode `Personnalisation Application`.
+- Permet de deplacer, masquer, restaurer et ajuster la largeur des modules autorises.
+- Reinitialise les anciennes dispositions de modules via une cle `page_modules_v3`.
+- Garde la sauvegarde par utilisateur et par page dans `user_dashboard_layouts`.
+
+## 1.4.0
+
+- Ajoute les controles qualite multi-etapes par sous-classe Produit.
+- Permet de configurer le nom et l'ordre des etapes QC depuis les regles QC.
+- Fait progresser le produit apres scan : affectation produit, etape QC courante, stock final ou Non conforme.
+- Expose l'etape QC courante dans l'API mobile et adapte l'application Android.
+- Ajoute la migration `database/upgrade_quality_steps_v1_4.sql`.
+
+## 1.3.3
+
+- Retire le dashboard personnalise separe et le lien "Dashboard perso".
+- Garde la personnalisation application pour renommer les libelles et deplacer les modules autorises.
+- Supprime le redimensionnement des modules qui creait des cartes trop petites avec barres de defilement.
+- Retire la personnalisation de modules des pages Generer, Corbeille, Utilisateurs et Mot de passe.
+- Ajoute un filtre par type de produit dans la liste des produits.
+
+## 1.3.2
+
+- Generalise le bouton `Personnalisation Application` aux modules de page.
+- Ajoute le deplacement et le redimensionnement des modules sur les pages principales hors liste produits.
+- Remplace la personnalisation separee du dashboard par le bouton global.
+- Retire le lien vers la page de personnalisation separee.
+- Ajuste le dashboard pour que le module des derniers produits ne prenne plus toute la largeur.
+
+## 1.3.1
+
+- Ajoute un mode superadmin "Personnalisation Application" directement sur la page courante.
+- Permet de renommer les libelles visibles autorises sans page separee.
+- Ajoute le deplacement des colonnes du tableau produits par glisser-deposer.
+- Sauvegarde l'ordre des colonnes par utilisateur dans `user_dashboard_layouts`.
+- Elargit la mise en page pour mieux occuper toute la largeur disponible.
+
+## 1.3.0
+
+- Ajoute un dashboard personnalisable par utilisateur sur `/dashboard`.
+- Ajoute la sauvegarde JSON par utilisateur et par page dans `user_dashboard_layouts`.
+- Ajoute les routes API `/api/dashboard-layout` et `/api/dashboard-layout/reset`.
+- Ajoute un drag-and-drop/redimensionnement local sans dependance front externe.
+- Ajoute un compose parallele port 9000 pour tester la version sans arreter la version 8000.
+
+## 1.2.1
+
+- Transforme le choix Article non cree en alerte admin/superadmin, sans controle qualite.
+- Ajoute les alertes Article a creer sur le tableau de bord admin avec action de traitement.
+- Rend les controles qualite existants modifiables/supprimables par sous-classe Produit.
+- Remplace l'ajout global de controle QC par une edition par section Produit.
+- Met a jour l'APK Android pour distinguer les scans enregistres, alertes et refuses.
+
+## 1.2.0
+
+- Ajoute les regles de controle qualite configurables par sous-classe Produit.
+- Ajoute le workflow fabrication : affectation en Fin de fabrication, controle qualite dynamique, passage en Stock apres validation.
+- Adapte l'API mobile et l'APK Android au scan contextuel.
+
+## 1.1.1
+
+- Corrige le rendu de la page superadmin `/settings/interface`.
+- Evite le conflit Jinja entre la cle `items` du groupe et la methode Python `dict.items`.
+
+## 1.1.0
+
+- Ajoute un panneau superadmin de personnalisation de l'interface.
+- Centralise les libelles principaux du site dans le parametre `ui_texts`.
+- Permet de renommer les menus, boutons, titres et libelles des pages principales.
+- Ajoute un lien de navigation vers la personnalisation depuis le tableau de bord superadmin.
+
+## 1.0.0
+
+- Version production APSYS QR / Controle Qualite.
+- Ajoute le mode d'acces authentifie configurable par `.env`.
+- Permet de desactiver l'acces public aux fiches QR et au formulaire SAV.
+- Stabilise la tracabilite utilisateur, l'historique produit et les exports CSV.
+- Supprime la partie web de scan en serie.
+- Prepare Docker et Android pour un deploiement production plus strict.
+
+## 0.2.0
+
+- Ajoute un `docker-compose.yml` complet avec MariaDB 11.4.
+- Utilise des volumes Docker nommes pour eviter les erreurs de permissions Synology.
+- Corrige le healthcheck MariaDB pour utiliser `MYSQL_USER` et `MYSQL_PASSWORD`.
+- Ajoute `itsdangerous` aux dependances requises par `SessionMiddleware`.
+- Ajoute `.env.synology.example` et la documentation Synology.
+- Expose la version FastAPI depuis `app.__version__`.
+
+## 0.1.0
+
+- Migration initiale PHP vers FastAPI/Jinja2/SQLAlchemy.

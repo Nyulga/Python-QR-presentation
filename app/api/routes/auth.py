@@ -1,0 +1,65 @@
+"""API JSON : connexion, session et deconnexion mobiles."""
+
+from __future__ import annotations
+
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from app.core.auth import require_api_user
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.rate_limit import RateLimiter
+from app.core.security import (
+    ApiError,
+    rotate_session,
+    verify_password,
+)
+from app.domain.repositories import (
+    CategoryRepository,
+    UserRepository,
+)
+
+from app.api.routes.helpers import (
+    request_data,
+    mobile_session_payload,
+)
+
+router = APIRouter()
+settings = get_settings()
+
+login_limiter = RateLimiter(settings.login_attempts_per_window, settings.login_window_seconds)
+
+
+@router.post("/mobile/login", name="api_mobile_login")
+async def mobile_login(request: Request, db: Session = Depends(get_db)):
+    data = await request_data(request)
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", ""))
+    if not username or not password:
+        raise ApiError(400, "Identifiants requis.")
+
+    client_ip = request.client.host if request.client else "unknown"
+    if not login_limiter.allow(f"api-login:{client_ip}:{username.lower()}"):
+        raise ApiError(429, "Trop de tentatives. Reessaie dans quelques minutes.")
+
+    user = UserRepository(db).find_by_username(username)
+    if not user or not verify_password(password, user.password_hash):
+        raise ApiError(401, "Identifiants incorrects.")
+    if user.role not in ("superadmin", "admin", "operateur"):
+        raise ApiError(403, "Acces refuse.")
+
+    rotate_session(request, user.id, user.session_version)
+    return mobile_session_payload(request, user, CategoryRepository(db))
+
+
+@router.get("/mobile/me", name="api_mobile_me")
+async def mobile_me(request: Request, db: Session = Depends(get_db)):
+    user = require_api_user(request, db)
+    return mobile_session_payload(request, user, CategoryRepository(db))
+
+
+@router.post("/mobile/logout", name="api_mobile_logout")
+async def mobile_logout(request: Request):
+    request.session.clear()
+    return {"logged_out": True}

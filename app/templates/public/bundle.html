@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell public-product-shell">
+  <section class="public-product-panel">
+    {% if not serial %}
+      <p class="alert error">Aucun numero de bundle fourni.</p>
+    {% elif not bundle %}
+      <p class="alert error">Bundle introuvable.</p>
+      <p>Numero recherche : <strong>{{ serial }}</strong></p>
+      <p class="muted">Cette fiche publique lit uniquement la base miroir. Le bundle apparaitra apres la prochaine synchronisation autorisee.</p>
+    {% else %}
+      <article class="product-sheet">
+        <header class="product-hero">
+          <div class="product-hero-top">
+            <button class="product-back" type="button" data-go-back>&larr; Retour</button>
+            <span class="product-version-badge">v{{ app_version }}</span>
+          </div>
+          <p class="product-kicker">BUNDLE</p>
+          <h1>{{ bundle.serial }}</h1>
+          <p class="product-hero-subtitle">
+            {% if bundle.label %}Commande {{ bundle.label }}{% else %}{{ bundle["items"]|length }} produit(s){% endif %}
+          </p>
+        </header>
+
+        <div class="product-sheet-body">
+          <div class="product-info-grid">
+            <section class="product-info-card">
+              <span class="product-info-icon">#</span>
+              <div><span>Numero de bundle</span><strong>{{ bundle.serial }}</strong></div>
+            </section>
+            <section class="product-info-card">
+              <span class="product-info-icon">NB</span>
+              <div><span>Produits inclus</span><strong>{{ bundle["items"]|length }}</strong></div>
+            </section>
+            {% if bundle.label %}
+              <section class="product-info-card product-info-card-wide">
+                <span class="product-info-icon">BD</span>
+                <div><span>Numero de commande</span><strong>{{ bundle.label }}</strong></div>
+              </section>
+            {% endif %}
+          </div>
+
+          <section class="public-product-resources product-sheet-resources">
+            <h2>Produits du bundle</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {% for field in bundle.visible_fields %}
+                      <th>{{ field.label }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in bundle["items"] %}
+                    <tr>
+                      {% for field in bundle.visible_fields %}
+                        {% set field_key = field.get("key", "") %}
+                        {% set value = item.get(field_key, "") %}
+                        <td>
+                          {% if field_key == "product_serial" %}
+                            <a class="serial-link" href="{{ path('/product', sn=value) }}">{{ value }}</a>
+                          {% else %}
+                            {{ value or "-" }}
+                          {% endif %}
+                        </td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {% set ns = namespace(has_docs=false) %}
+          {% for fid, assets in assets_by_family.items() %}{% if assets.technical_document or assets.assembly_video %}{% set ns.has_docs = true %}{% endif %}{% endfor %}
+          {% if ns.has_docs %}
+            <section class="public-product-resources product-sheet-resources">
+              <h2>Documents techniques</h2>
+              {% for fid, assets in assets_by_family.items() %}
+                {% if assets.technical_document %}
+                  <a class="public-resource-link" href="{{ assets.technical_document.url }}" target="_blank" rel="noopener">
+                    <span>{{ assets.technical_document.title }}</span>
+                    <strong>Ouvrir</strong>
+                  </a>
+                {% endif %}
+                {% if assets.assembly_video %}
+                  <a class="public-resource-link" href="{{ assets.assembly_video.url }}" target="_blank" rel="noopener">
+                    <span>{{ assets.assembly_video.title }}</span>
+                    <strong>Voir</strong>
+                  </a>
+                {% endif %}
+              {% endfor %}
+            </section>
+          {% endif %}
+
+          {% if bundle.synced_at %}
+            <footer class="sync-footer">Derniere synchronisation : {{ bundle.synced_at | local_datetime }}</footer>
+          {% endif %}
+        </div>
+      </article>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

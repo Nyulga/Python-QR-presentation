@@ -1,0 +1,207 @@
+"""Point d'entree FastAPI.
+
+Assemble middlewares, routes HTML, routes API, fichiers statiques et gestion
+d'erreurs. Le serveur expose une application intranet unique.
+"""
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+import asyncio
+import logging
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
+
+from app import __version__
+from app.api.routes import router as api_router
+from app.core.config import get_settings
+from app.core.database import engine, ensure_quality_control_schema, SessionLocal
+from app.core.logging import (
+    build_error_record,
+    configure_logging,
+    get_request_id,
+    new_request_id,
+    persist_error,
+)
+from app.core.middleware import PrivateNetworkMiddleware, SecurityHeadersMiddleware
+from app.core.security import ApiError
+from app.domain.mirror_sync import MirrorSyncService
+from app.domain.repositories import AppSettingRepository
+from app.web.routes import router as web_router
+
+settings = get_settings()
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+configure_logging()
+logger = logging.getLogger(__name__)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Cycle de vie applicatif (remplace ``@app.on_event`` deprecie).
+
+    Demarre la verification du schema QC et la boucle de synchronisation
+    miroir, puis annule proprement la tache de fond a l'arret.
+    """
+
+    ensure_quality_control_schema()
+    task = asyncio.create_task(_mirror_sync_loop())
+    yield
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version=__version__,
+    lifespan=lifespan,
+    docs_url="/docs" if not settings.is_production else None,
+    redoc_url="/redoc" if not settings.is_production else None,
+)
+
+app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+app.add_middleware(PrivateNetworkMiddleware, settings=settings)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.secret_key,
+    session_cookie="apsys_session",
+    max_age=settings.session_max_age_seconds,
+    same_site="lax",
+    https_only=settings.secure_cookies and settings.is_https,
+)
+
+if settings.allowed_hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
+    )
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(api_router)
+app.include_router(web_router)
+
+
+@app.middleware("http")
+async def request_context_middleware(request: Request, call_next):
+    """Affecte un request_id unique a chaque requete et l'expose en en-tete."""
+
+    request_id = new_request_id()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+def _run_mirror_sync_once() -> None:
+    db = SessionLocal()
+    try:
+        settings_repo = AppSettingRepository(db)
+        result = MirrorSyncService(db, settings).run_configured()
+        if result["status"] != "skipped":
+            settings_repo.set_mirror_sync_result(
+                str(result["status"]),
+                str(result["message"]),
+                result.get("counts") if isinstance(result.get("counts"), dict) else {},
+                None,
+            )
+            db.commit()
+    except Exception as exc:  # pragma: no cover - le job ne doit pas couper l'app
+        db.rollback()
+        logger.warning("Synchronisation SQL miroir ignoree: %s", exc.__class__.__name__)
+    finally:
+        db.close()
+
+
+async def _mirror_sync_loop() -> None:
+    await asyncio.sleep(60)
+    while True:
+        await asyncio.to_thread(_run_mirror_sync_once)
+        await asyncio.sleep(24 * 60 * 60)
+
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(
+            {
+                "status": "error",
+                "database": "unreachable",
+                "version": __version__,
+            },
+            status_code=503,
+        )
+    return {"status": "ok", "database": "ok", "version": __version__}
+
+
+@app.get("/manifest.json", include_in_schema=False)
+async def manifest():
+    return FileResponse(STATIC_DIR / "manifest.json", media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(STATIC_DIR / "sw.js", media_type="application/javascript")
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: ApiError):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"error": exc.message}, status_code=exc.status_code)
+    return PlainTextResponse(exc.message, status_code=exc.status_code)
+
+
+@app.exception_handler(HTTPException)
+async def http_error_handler(request: Request, exc: HTTPException):
+    if request.url.path.startswith("/api/"):
+        detail = exc.detail if isinstance(exc.detail, str) else "Erreur."
+        return JSONResponse({"error": detail}, status_code=exc.status_code)
+    return PlainTextResponse(str(exc.detail), status_code=exc.status_code)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Capture toute exception non geree : log + persistance redactee + reponse propre."""
+
+    request_id = get_request_id()
+    try:
+        user_id = request.session.get("user_id")
+    except Exception:
+        user_id = None
+    record = build_error_record(
+        exc,
+        request_id=request_id,
+        method=request.method,
+        path=request.url.path,
+        status_code=500,
+        username=(f"user_id={user_id}" if user_id else None),
+        client_ip=(request.client.host if request.client else None),
+        source="intranet",
+    )
+    logger.error(
+        "Exception non geree %s %s -> %s",
+        request.method,
+        request.url.path,
+        record["exc_type"],
+    )
+    persist_error(record)
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"error": "Erreur interne.", "request_id": request_id}, status_code=500)
+    return PlainTextResponse(
+        f"Erreur interne du serveur. Reference incident : {request_id}", status_code=500
+    )

@@ -1,0 +1,31 @@
+# Service public separe pour exposer uniquement les fiches QR miroir.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build apsys-qr-public
+
+services:
+  apsys-qr-public:
+    build: .
+    container_name: apsys-qr-public
+    restart: unless-stopped
+    env_file: .env.public
+    environment:
+      TZ: ${APSYS_TIMEZONE:-Europe/Paris}
+    command:
+      - uvicorn
+      - app.public_main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - --workers
+      - "1"
+      - --timeout-keep-alive
+      - "10"
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <h1>{{ ui_edit("users.title", "Gestion utilisateurs") }}</h1>
+    </div>
+
+    {% if message %}
+      <p class="alert success">{{ message }}</p>
+    {% endif %}
+
+    <form method="post" action="/users/save">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>{{ ui_edit("users.username", "Nom utilisateur") }}</label>
+      <input name="username" required>
+      <label>{{ ui_edit("users.password", "Mot de passe") }}</label>
+      <input name="password" type="password" autocomplete="new-password" required>
+      <label>{{ ui_edit("users.role", "Role") }}</label>
+      <select name="role">
+        <option value="admin">Admin</option>
+        <option value="operateur">Operateur</option>
+        <option value="superadmin">Superadmin</option>
+      </select>
+      <button class="btn" type="submit">{{ ui_edit("users.save", "Creer / mettre a jour") }}</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>{{ ui_edit("users.list_title", "Utilisateurs") }}</h2>
+    <div class="table-wrap">
+      <table>
+        <tr>
+          <th>{{ ui_edit("users.username", "Nom utilisateur") }}</th>
+          <th>{{ ui_edit("users.role", "Role") }}</th>
+          <th>{{ ui_edit("users.reset_password", "Reinitialiser le mot de passe") }}</th>
+          <th>{{ ui_edit("users.actions", "Actions") }}</th>
+        </tr>
+        {% for row in users %}
+          <tr>
+            <td>{{ row.username }}</td>
+            <td>{{ row.role }}</td>
+            <td>
+              {% if row.id != current_user_id and row.role in ["admin", "operateur"] %}
+                <form method="post" action="/users/reset-password" class="user-reset-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="user_id" value="{{ row.id }}">
+                  <label class="sr-only" for="reset-password-{{ row.id }}">{{ ui_edit("users.new_password", "Nouveau mot de passe") }}</label>
+                  <input id="reset-password-{{ row.id }}" name="new_password" type="password" autocomplete="new-password" placeholder="{{ ui_text('users.new_password', 'Nouveau mot de passe') }}" required>
+                  <label class="sr-only" for="reset-confirm-{{ row.id }}">{{ ui_edit("users.confirm_password", "Confirmer le mot de passe") }}</label>
+                  <input id="reset-confirm-{{ row.id }}" name="confirm_password" type="password" autocomplete="new-password" placeholder="{{ ui_text('users.confirm_password', 'Confirmer le mot de passe') }}" required>
+                  <button class="btn compact" type="submit">{{ ui_edit("users.reset_password", "Reinitialiser") }}</button>
+                </form>
+              {% else %}
+                <span class="muted">Non disponible</span>
+              {% endif %}
+            </td>
+            <td>
+              {% set can_delete = row.id != current_user_id and not (row.role == "superadmin" and superadmin_count <= 1) %}
+              {% if can_delete %}
+                <form method="post" action="/users/delete" class="inline-form" data-confirm="Supprimer definitivement ce compte utilisateur ?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="user_id" value="{{ row.id }}">
+                  <button class="btn red compact" type="submit">{{ ui_edit("users.delete", "Supprimer") }}</button>
+                </form>
+              {% else %}
+                <span class="muted">Protege</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

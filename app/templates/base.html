@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ title }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#061B34">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v=20260615-2">
+</head>
+{% set page_body_class = body_class | default('') %}
+<body class="{{ page_body_class }}" data-csrf-token="{{ csrf_token }}">
+  {% if user and page_body_class != "login-page" %}
+    <div class="app-frame">
+      <aside class="app-sidebar" aria-label="Navigation principale">
+        <div class="sidebar-brand">
+          <img src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span>{{ ui_edit("chrome.sidebar_subtitle", "QR intranet qualite") }}</span>
+        </div>
+        <nav class="sidebar-nav">
+          <div class="nav-group">
+            <span class="nav-group-label">{{ ui_edit("nav.group_products", "PRODUITS") }}</span>
+            <a href="/admin" class="nav-item {% if request.url.path == '/admin' %}active{% endif %}">
+              <span class="nav-icon nav-icon-home" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+              <span>{{ ui_edit("nav.home", "Accueil") }}</span>
+            </a>
+            <a href="/products" class="nav-item {% if request.url.path.startswith('/products') and request.url.path not in ['/products/create', '/products/attributes'] %}active{% endif %}">
+              <span class="nav-icon nav-icon-products" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span>
+              <span>{{ ui_edit("nav.products", "Produits") }}</span>
+            </a>
+            <a href="/quality" class="nav-item {% if request.url.path.startswith('/quality') %}active{% endif %}">
+              <span class="nav-icon nav-icon-quality" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>
+              <span>{{ ui_edit("nav.quality", "Controle qualite") }}</span>
+            </a>
+            <a href="/fin-fabrication" class="nav-item {% if request.url.path.startswith('/fin-fabrication') %}active{% endif %}">
+              <span class="nav-icon nav-icon-quality" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h10l3 3v15H4V3z"/><path d="M14 3v5h6M8 13h8M8 17h5"/></svg></span>
+              <span>{{ ui_edit("nav.manufacturing_finish", "Fin fabrication") }}</span>
+            </a>
+            <a href="/logistique" class="nav-item {% if request.url.path.startswith('/logistique') %}active{% endif %}">
+              <span class="nav-icon nav-icon-logistique" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h10v8H3zM13 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.6"/><circle cx="17.5" cy="17" r="1.6"/></svg></span>
+              <span>{{ ui_edit("nav.logistique", "Logistique") }}</span>
+            </a>
+            {% if user.role in ["superadmin", "admin"] %}
+              <a href="/serials/generate" class="nav-item {% if request.url.path == '/serials/generate' %}active{% endif %}">
+                <span class="nav-icon nav-icon-generate" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16M4 8h16M4 16h16"/></svg></span>
+                <span>{{ ui_edit("nav.generate", "Generer") }}</span>
+              </a>
+            {% endif %}
+          </div>
+
+          {% if user.role in ["superadmin", "admin"] %}
+            <div class="nav-group">
+              <span class="nav-group-label">{{ ui_edit("nav.group_rules", "REGLES") }}</span>
+              <a href="/products/create" class="nav-item {% if request.url.path == '/products/create' %}active{% endif %}">
+                <span class="nav-icon nav-icon-catalog" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>
+                <span>{{ ui_edit("nav.catalog", "Referentiel produits") }}</span>
+              </a>
+              <a href="/products/attributes" class="nav-item {% if request.url.path == '/products/attributes' %}active{% endif %}">
+                <span class="nav-icon nav-icon-attributes" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg></span>
+                <span>{{ ui_edit("nav.attributes", "Personnalisation fiche produit interne") }}</span>
+              </a>
+              <a href="/settings/quality-controls" class="nav-item {% if request.url.path == '/settings/quality-controls' %}active{% endif %}">
+                <span class="nav-icon nav-icon-qc" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11h6M9 15h4"/><path d="M7 3h10a2 2 0 0 1 2 2v15l-7-3-7 3V5a2 2 0 0 1 2-2z"/></svg></span>
+                <span>{{ ui_edit("nav.quality_settings", "Regles QC") }}</span>
+              </a>
+              <a href="/settings/public-product-sheet" class="nav-item {% if request.url.path == '/settings/public-product-sheet' %}active{% endif %}">
+                <span class="nav-icon nav-icon-public" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+                <span>{{ ui_edit("nav.public_product_sheet", "Fiche publique") }}</span>
+              </a>
+            </div>
+
+            <div class="nav-group">
+              <span class="nav-group-label">{{ ui_edit("nav.group_data", "DONNEES") }}</span>
+              <a href="/serials/manage" class="nav-item {% if request.url.path == '/serials/manage' %}active{% endif %}">
+                <span class="nav-icon nav-icon-trash" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 10v9M12 10v9M16 10v9"/><path d="M6 7l1 14h10l1-14"/></svg></span>
+                <span>{{ ui_edit("nav.trash", "Corbeille") }}</span>
+              </a>
+              {% if user.role == "superadmin" %}
+                <a href="/settings/mirror-sync" class="nav-item {% if request.url.path == '/settings/mirror-sync' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-sync" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7h-6a5 5 0 0 0-8.7 2M4 17h6a5 5 0 0 0 8.7-2"/><path d="m17 4 3 3-3 3M7 20l-3-3 3-3"/></svg></span>
+                  <span>{{ ui_edit("nav.mirror_sync", "Sync SQL") }}</span>
+                </a>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          <div class="nav-group">
+            <span class="nav-group-label">{{ ui_edit("nav.group_admin", "ADMINISTRATION") }}</span>
+            {% if user.role == "superadmin" %}
+              <a href="/users" class="nav-item {% if request.url.path == '/users' %}active{% endif %}">
+                <span class="nav-icon nav-icon-users" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 16a5 5 0 0 1 6 4"/></svg></span>
+                <span>{{ ui_edit("nav.users", "Utilisateurs") }}</span>
+              </a>
+              <a href="/admin/bugs" class="nav-item {% if request.url.path.startswith('/admin/bugs') %}active{% endif %}">
+                <span class="nav-icon nav-icon-bugs" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"/><path d="M9 9H5M15 9h4M9 14H5M15 14h4M9 11.5H5M15 11.5h4M9 19l-2 2M15 19l2 2"/></svg></span>
+                <span>{{ ui_edit("nav.bugs", "Journal des bugs") }}</span>
+                {% if bug_unresolved_count > 0 %}
+                  <span class="nav-badge-count" aria-label="{{ bug_unresolved_count }} bug(s) non resolu(s)">{{ bug_unresolved_count }}</span>
+                {% endif %}
+              </a>
+              {% if directus_admin_url %}
+                <a href="{{ directus_admin_url }}" target="_blank" rel="noopener noreferrer" class="nav-item">
+                  <span class="nav-icon nav-icon-cms" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg></span>
+                  <span>{{ ui_edit("nav.cms_interne", "CMS interne") }}</span>
+                </a>
+              {% endif %}
+            {% endif %}
+            <a href="/password" class="nav-item {% if request.url.path == '/password' %}active{% endif %}">
+              <span class="nav-icon nav-icon-password" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+              <span>{{ ui_edit("nav.password", "Mot de passe") }}</span>
+            </a>
+            <a href="/logout" class="nav-item">
+              <span class="nav-icon nav-icon-logout" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 7l5 5-5 5M19 12H9"/></svg></span>
+              <span>{{ ui_edit("nav.logout", "Deconnexion") }}</span>
+            </a>
+          </div>
+        </nav>
+        <div class="sidebar-user">
+          <strong>{{ user.username }}</strong>
+          <span>{{ user.role }}</span>
+          <span class="sidebar-sync" title="{{ ui_text('chrome.sync_label', 'Etat synchronisation') }}">{{ sync_status_label }}</span>
+        </div>
+      </aside>
+      <div class="app-main">
+        <header class="app-topbar" aria-label="{{ ui_text('chrome.topbar_label', 'Barre application') }}">
+          <div class="topbar-spacer"></div>
+          <div class="topbar-actions">
+            <div class="app-version-pill" aria-label="{{ ui_text('chrome.version_label', 'Version intranet') }}">
+              <span>{{ ui_edit("chrome.version_label", "Version intranet") }}</span>
+              <strong>v{{ app_version }}</strong>
+            </div>
+            <span class="topbar-theme" aria-hidden="true"></span>
+            <div class="topbar-user">
+              <span class="topbar-avatar">{{ user.username[:2] | upper }}</span>
+              <span class="topbar-name">{{ user.username }}</span>
+            </div>
+          </div>
+        </header>
+        <section class="page-content">
+  {% endif %}
+  {% block content %}{% endblock %}
+  {% if user and page_body_class != "login-page" %}
+        </section>
+      </div>
+    </div>
+  {% endif %}
+  {% if ui_customizer_enabled %}
+    <div
+      class="app-customizer-bar"
+      data-app-customizer
+      data-csrf-token="{{ csrf_token }}"
+      data-can-edit-text="{% if inline_ui_edit_enabled %}1{% else %}0{% endif %}"
+      data-enable-label="&#9881;"
+      data-disable-label="&#10005;"
+      data-active-label="{% if inline_ui_edit_enabled %}Mode personnalisation actif{% else %}Mode personnalisation actif : disposition uniquement{% endif %}"
+    >
+      <button
+        class="btn compact app-customizer-gear"
+        type="button"
+        data-app-customizer-toggle
+        title="{{ ui_text('customize.inline_toggle', 'Personnalisation Application') }}"
+        aria-label="{{ ui_text('customize.inline_toggle', 'Personnalisation Application') }}"
+      >&#9881;</button>
+      <span class="app-customizer-status" data-app-customizer-status>
+        {% if inline_ui_edit_enabled %}
+          {{ ui_text("customize.inline_ready", "Clique sur un libelle pour le renommer. Deplace les colonnes et modules autorises par glisser-deposer.") }}
+        {% else %}
+          {{ ui_text("customize.layout_ready", "Personnalisation disponible : deplace, redimensionne ou masque les modules autorises.") }}
+        {% endif %}
+      </span>
+      <div class="app-customizer-actions" data-app-customizer-actions>
+        <button class="btn secondary compact" type="button" data-customizer-reset-page>
+          {{ ui_text("customize.reset_page", "Reset page") }}
+        </button>
+        <button class="btn secondary compact" type="button" data-customizer-reset-table>
+          {{ ui_text("customize.reset_table", "Reset colonnes") }}
+        </button>
+      </div>
+    </div>
+  {% endif %}
+  <script src="/static/js/app.js?v=20260613-1"></script>
+  <script src="/static/js/master-detail.js?v=20260614-1"></script>
+  {% if user %}
+    <script src="/static/js/app-customizer.js?v=20260612-4"></script>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

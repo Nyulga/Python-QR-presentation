@@ -1,0 +1,243 @@
+"""Mini-application publique de consultation QR.
+
+Cette app est prevue pour etre exposee via HTTPS/reverse proxy. Elle ne charge
+pas les routes intranet, ne se connecte pas a la base principale et lit
+uniquement la table publique de la base miroir.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+
+from app import __version__
+from app.core.config import get_settings
+from app.core.logging import (
+    build_error_record,
+    configure_logging,
+    get_request_id,
+    new_request_id,
+    persist_error,
+)
+from app.core.middleware import SecurityHeadersMiddleware
+from app.core.rate_limit import RateLimiter
+from app.core.security import is_valid_serial, normalize_serial
+from app.core.templating import route_path, templates
+from app.domain.public_mirror import (
+    mirror_public_engine,
+    read_public_asset_content,
+    read_public_assets,
+    read_public_bundle,
+    read_public_product,
+)
+
+settings = get_settings()
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+configure_logging()
+logger = logging.getLogger(__name__)
+product_limiter = RateLimiter(
+    settings.public_api_attempts_per_window,
+    settings.public_api_window_seconds,
+)
+
+app = FastAPI(
+    title=f"{settings.app_name} - public mirror",
+    version=__version__,
+    docs_url=None,
+    redoc_url=None,
+)
+
+app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+if settings.allowed_hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def request_context_middleware(request: Request, call_next):
+    """Affecte un request_id unique a chaque requete publique et l'expose en en-tete."""
+
+    request_id = new_request_id()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.exception_handler(Exception)
+async def public_unhandled_exception_handler(request: Request, exc: Exception):
+    """Capture toute exception non geree cote public : log + persistance redactee."""
+
+    request_id = get_request_id()
+    record = build_error_record(
+        exc,
+        request_id=request_id,
+        method=request.method,
+        path=request.url.path,
+        status_code=500,
+        client_ip=(request.client.host if request.client else None),
+        source="public",
+    )
+    logger.error("Exception non geree (public) %s %s", request.url.path, record["exc_type"])
+    persist_error(record)
+    return PlainTextResponse(
+        f"Erreur interne. Reference incident : {request_id}", status_code=500
+    )
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _public_context(request: Request, serial: str, product: dict | None) -> dict:
+    product_family_id = int((product or {}).get("product_family_id") or 0)
+    return {
+        "request": request,
+        "title": "Innled QR - Fiche publique",
+        "body_class": "public-product-page",
+        "csrf_token": "",
+        "path": route_path,
+        "ui_texts": {},
+        "inline_ui_edit_enabled": False,
+        "app_version": __version__,
+        "sync_status_label": "",
+        "user": None,
+        "role": "",
+        "serial": serial,
+        "product": product,
+        "public_assets": read_public_assets(product_family_id, product),
+        "mirror_public": True,
+    }
+
+
+def _home_context(request: Request, serial: str = "") -> dict:
+    return {
+        "request": request,
+        "title": f"{settings.app_name} - Consultation produit",
+        "body_class": "public-product-page",
+        "csrf_token": "",
+        "path": route_path,
+        "ui_texts": {},
+        "inline_ui_edit_enabled": False,
+        "app_version": __version__,
+        "sync_status_label": "",
+        "user": None,
+        "role": "",
+        "serial": serial,
+        "not_found": False,
+    }
+
+
+def _is_bundle_serial(serial: str) -> bool:
+    return normalize_serial(serial).startswith("BDL")
+
+
+@app.get("/", include_in_schema=False)
+async def public_root(request: Request, sn: str = ""):
+    serial = normalize_serial(sn)
+    if serial:
+        target = "/bundle" if _is_bundle_serial(serial) else "/product"
+        return RedirectResponse(route_path(target, sn=serial), status_code=303)
+    return templates.TemplateResponse(
+        name="public/home.html",
+        request=request,
+        context=_home_context(request, serial),
+    )
+
+
+@app.get("/lookup", include_in_schema=False)
+async def public_lookup(sn: str = ""):
+    serial = normalize_serial(sn)
+    target = "/bundle" if _is_bundle_serial(serial) else "/product"
+    return RedirectResponse(route_path(target, sn=serial), status_code=303)
+
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    engine = mirror_public_engine()
+    if engine is None:
+        return JSONResponse(
+            {"status": "error", "database": "mirror_not_configured", "version": __version__},
+            status_code=503,
+        )
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(
+            {"status": "error", "database": "mirror_unreachable", "version": __version__},
+            status_code=503,
+        )
+    return {"status": "ok", "database": "mirror_ok", "version": __version__}
+
+
+@app.get("/product", include_in_schema=False)
+async def product_show(request: Request, sn: str = ""):
+    if not product_limiter.allow(_client_key(request)):
+        return PlainTextResponse("Trop de requetes. Reessaie plus tard.", status_code=429)
+
+    serial = normalize_serial(sn)
+    if _is_bundle_serial(serial):
+        return RedirectResponse(route_path("/bundle", sn=serial), status_code=303)
+    if serial and not is_valid_serial(serial):
+        return PlainTextResponse("Numero de serie invalide.", status_code=400)
+
+    product = read_public_product(serial)
+    return templates.TemplateResponse(
+        name="product/show.html",
+        request=request,
+        context=_public_context(request, serial, product),
+    )
+
+
+@app.get("/bundle", include_in_schema=False)
+async def public_bundle(request: Request, sn: str = ""):
+    if not product_limiter.allow(_client_key(request)):
+        return PlainTextResponse("Trop de requetes. Reessaie plus tard.", status_code=429)
+    serial = normalize_serial(sn)
+    bundle = read_public_bundle(serial)
+    assets_by_family: dict[int, dict] = {}
+    if bundle:
+        for family_id in bundle["family_ids"]:
+            assets = read_public_assets(family_id)
+            if assets:
+                assets_by_family[family_id] = assets
+    context = {
+        "request": request,
+        "title": f"{settings.app_name} - Bundle {serial}",
+        "body_class": "public-product-page",
+        "csrf_token": "",
+        "path": route_path,
+        "ui_texts": {},
+        "inline_ui_edit_enabled": False,
+        "app_version": __version__,
+        "sync_status_label": "",
+        "user": None,
+        "role": "",
+        "serial": serial,
+        "bundle": bundle,
+        "assets_by_family": assets_by_family,
+    }
+    return templates.TemplateResponse(name="public/bundle.html", request=request, context=context)
+
+
+@app.get("/public-assets/{product_family_id}/{asset_key}", include_in_schema=False)
+async def public_asset(product_family_id: int, asset_key: str):
+    asset = read_public_asset_content(product_family_id, asset_key)
+    if asset is None:
+        return PlainTextResponse("Fichier introuvable.", status_code=404)
+    filename = quote(str(asset.get("filename") or "asset"))
+    return Response(
+        content=asset["content"],
+        media_type=str(asset.get("content_type") or "application/octet-stream"),
+        headers={"Content-Disposition": f"inline; filename*=UTF-8''{filename}"},
+    )

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell narrow">
+  <section class="panel">
+    <h1>Demande SAV</h1>
+    <form method="post" action="/sav">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Numéro de série</label>
+      <input name="serial" value="{{ serial }}" readonly>
+      <label>Nom</label>
+      <input name="nom" maxlength="150" required>
+      <label>Email</label>
+      <input type="email" name="email" maxlength="190" required>
+      <label>Téléphone</label>
+      <input name="telephone" maxlength="50">
+      <div class="hidden">
+        <label>Ne pas remplir</label>
+        <input name="website" tabindex="-1" autocomplete="off">
+      </div>
+      <label>Problème rencontré</label>
+      <textarea name="probleme" minlength="10" maxlength="2000" required></textarea>
+      <button class="btn full" type="submit">Envoyer la demande SAV</button>
+    </form>
+    <a class="btn secondary full" href="{{ path('/product', sn=serial) }}">Retour fiche produit</a>
+  </section>
+</main>
+{% endblock %}

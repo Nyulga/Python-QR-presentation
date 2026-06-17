@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="login-app-frame">
+  <section class="login-workspace">
+    <section class="login-card">
+      <div class="login-brand-col">
+        <div class="brand-panel">
+            <img class="innled-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+        </div>
+        <p class="login-brand-subtitle">{{ ui_edit("home.eyebrow", "QR intranet qualite") }}</p>
+      </div>
+
+      <div class="login-form-col">
+        <div class="login-copy">
+          <h1>{{ ui_edit("home.title", "Bienvenue") }}</h1>
+          <p class="home-message">{{ home_welcome_message }}</p>
+        </div>
+
+        {% if login_error %}
+          <p class="alert error">{{ login_error }}</p>
+        {% endif %}
+
+        {% if user %}
+          <a class="btn dark full" href="/admin">{{ ui_edit("home.open_dashboard", "Ouvrir le tableau de bord") }}</a>
+        {% else %}
+          <form method="post" action="/login" class="login-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="redirect" value="{{ login_redirect | default('/admin') }}">
+            <input type="hidden" name="failure_redirect" value="/">
+
+            <label>{{ ui_edit("login.username", "Nom d'utilisateur") }}</label>
+            <input name="username" autocomplete="username" placeholder="{{ ui_text('login.username_placeholder', 'Entre votre nom d utilisateur') }}" required>
+
+            <label>{{ ui_edit("login.password", "Mot de passe") }}</label>
+            <input name="password" type="password" autocomplete="current-password" placeholder="{{ ui_text('login.password_placeholder', 'Entre votre mot de passe') }}" required>
+
+            <label class="login-remember">
+              <input type="checkbox" name="remember" value="1">
+              <span>{{ ui_edit("login.remember", "Se souvenir de moi") }}</span>
+            </label>
+
+            <button class="btn full" type="submit">{{ ui_edit("home.login", "Se connecter") }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <div>
+        <h1>{{ ui_edit("serial.generate_title", "Generateur de numeros de serie") }}</h1>
+        <p class="muted">{{ ui_edit("serial.generate_subtitle", "Tous les numeros generes sont classes en numero non affecte.") }}</p>
+      </div>
+      <div class="actions">
+        <a class="btn green" href="/serials/export">{{ ui_edit("serial.export_full", "Export complet") }}</a>
+        {% if last_generation %}
+          <a class="btn orange" href="/serials/export-last">{{ ui_edit("serial.export_last", "Exporter la derniere generation en XLS") }} ({{ last_count }})</a>
+          <form class="label-export" method="get" action="/serials/export-last-labels">
+            <input type="text" name="produit" placeholder="Nom produit (ex: MUZA)" maxlength="18" aria-label="Nom produit pour les etiquettes">
+            <button class="btn purple" type="submit">{{ ui_edit("serial.export_labels", "Etiquettes L6008 (PDF)") }}</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-number">{{ total_actifs }}</div><div class="stat-label">{{ ui_edit("serial.active_products", "Produits actifs") }}</div></div>
+      <div class="stat"><div class="stat-number">{{ total_corbeille }}</div><div class="stat-label">{{ ui_edit("dashboard.trash", "Dans la corbeille") }}</div></div>
+    </div>
+
+    {% if message %}
+      <p class="alert success">{{ message }}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>{{ ui_edit("serial.generate_section", "Generer une serie") }}</h2>
+    <p class="alert warning">Dernier numéro généré : {{ last_serial_preview or "aucun" }}</p>
+    <p class="muted">La longueur de la partie numérique finale est conservée. Exemples : <strong>AA00001</strong>, <strong>AA000014</strong>, <strong>AAA0001</strong>.</p>
+
+    <form method="post" action="/serials/generate">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="grid three">
+        <div><label>{{ ui_edit("serial.prefix", "Prefixe") }}</label><input type="text" name="prefixe" id="prefixeInput" placeholder="AA" required></div>
+        <div><label>{{ ui_edit("serial.start_number", "Numero de depart") }}</label><input type="text" name="numero_depart" id="startNumberInput" placeholder="0000001" required></div>
+        <div><label>{{ ui_edit("serial.quantity", "Quantite") }}</label><input type="number" name="quantite" placeholder="{{ quantity_placeholder }}" min="1" max="5000" required></div>
+      </div>
+
+      <button class="btn" type="submit">{{ ui_edit("serial.generate_button", "Generer les numeros") }}</button>
+    </form>
+  </section>
+
+  {% if result %}
+    <section class="panel">
+      <div class="app-header">
+        <h2>{{ ui_edit("serial.result", "Resultat") }}</h2>
+        <div class="actions">
+          <a class="btn orange" href="/serials/export-last">{{ ui_edit("serial.export_last", "Exporter la derniere generation en XLS") }}</a>
+          <form class="label-export" method="get" action="/serials/export-last-labels">
+            <input type="text" name="produit" placeholder="Nom produit (ex: MUZA)" maxlength="18" aria-label="Nom produit pour les etiquettes">
+            <button class="btn purple" type="submit">{{ ui_edit("serial.export_labels", "Etiquettes L6008 (PDF)") }}</button>
+          </form>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Serial</th><th>Produit</th><th>Statut</th><th>Lien QR</th></tr>
+          {% for row in result %}
+            <tr>
+              <td>{{ row.serial }}</td>
+              <td>{{ row.produit }}</td>
+              <td>{{ row.statut }}</td>
+              <td><a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.url }}</a></td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if errors %}
+    <section class="panel">
+      <div class="alert warning">
+        <ul>
+          {% for error in errors %}
+            <li>{{ error }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

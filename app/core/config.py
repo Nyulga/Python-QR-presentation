@@ -1,0 +1,149 @@
+"""Configuration centralisee et typée.
+
+Le module lit les variables APSYS_* puis expose un objet Settings immuable.
+Les secrets restent hors du code source, ce qui permet de deplacer le site
+entre developpement, intranet de test et production interne.
+"""
+
+from functools import lru_cache
+from typing import Annotated, Any
+from urllib.parse import quote_plus
+
+from pydantic import AliasChoices, Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+CsvList = Annotated[list[str], NoDecode]
+
+
+def _split_csv(value: Any) -> list[str]:
+    if value is None or value == "":
+        return []
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [item.strip() for item in str(value).split(",") if item.strip()]
+
+
+class Settings(BaseSettings):
+    """Parametres applicatifs exposes via l'environnement."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="APSYS_",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    env: str = "development"
+    app_name: str = "APSYS QR Intranet"
+    app_base_url: str = "http://127.0.0.1:8000"
+    public_base_url: str | None = None
+    timezone: str = "Europe/Paris"
+    secret_key: str = Field(min_length=32)
+
+    db_host: str = "127.0.0.1"
+    db_port: int = 3306
+    db_name: str = "apsys_qr"
+    db_user: str = "apsys_qr"
+    db_pass: str = ""
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_timeout_seconds: int = 30
+    db_pool_recycle_seconds: int = 1800
+    db_connect_timeout_seconds: int = 10
+    mirror_db_host: str = ""
+    mirror_db_port: int = 3306
+    mirror_db_name: str = ""
+    mirror_db_user: str = ""
+    mirror_db_pass: str = ""
+    mirror_public_base_url: str = ""
+
+    allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
+    allowed_networks: CsvList = Field(
+        default_factory=lambda: [
+            "127.0.0.1/32",
+            "::1/128",
+        ]
+    )
+    cors_origins: CsvList = Field(default_factory=list)
+    secure_cookies: bool = False
+    enable_hsts: bool = False
+    csv_max_bytes: int = 1_048_576
+    session_max_age_seconds: int = 8 * 60 * 60
+    login_attempts_per_window: int = 5
+    login_window_seconds: int = 5 * 60
+    sav_attempts_per_window: int = 5
+    sav_window_seconds: int = 10 * 60
+    public_api_attempts_per_window: int = 120
+    public_api_window_seconds: int = 60
+    require_authentication: bool = False
+    public_qr_enabled: bool = True
+    public_sav_enabled: bool = True
+
+    # Lien optionnel "CMS interne" (Directus) affiche seulement au superadmin.
+    # Vide par defaut => aucun lien affiche, aucun impact. Module 100% separe :
+    # l'app QR ne contacte jamais Directus, elle ouvre juste cette URL en lien.
+    directus_admin_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("APSYS_DIRECTUS_ADMIN_URL", "DIRECTUS_ADMIN_URL"),
+    )
+
+    # Journalisation / capture des bugs (voir app/core/logging.py).
+    log_level: str = "INFO"
+    log_dir: str = "/app/logs"
+    log_to_file: bool = True
+    log_request_access: bool = True
+    log_sql: bool = False  # echo SQL : tres verbeux et peut tracer des valeurs => opt-in
+    log_retention_max_rows: int = 5000
+
+    @field_validator("allowed_hosts", "allowed_networks", "cors_origins", mode="before")
+    @classmethod
+    def parse_csv_list(cls, value: Any) -> list[str]:
+        return _split_csv(value)
+
+    @property
+    def database_url(self) -> str:
+        user = quote_plus(self.db_user)
+        password = quote_plus(self.db_pass)
+        host = self.db_host
+        database = quote_plus(self.db_name)
+        return f"mysql+pymysql://{user}:{password}@{host}:{self.db_port}/{database}?charset=utf8mb4"
+
+    @property
+    def mirror_database_url(self) -> str:
+        if not (self.mirror_db_host and self.mirror_db_name and self.mirror_db_user):
+            return ""
+        user = quote_plus(self.mirror_db_user)
+        password = quote_plus(self.mirror_db_pass)
+        database = quote_plus(self.mirror_db_name)
+        return (
+            f"mysql+pymysql://{user}:{password}@{self.mirror_db_host}:"
+            f"{self.mirror_db_port}/{database}?charset=utf8mb4"
+        )
+
+    @property
+    def mirror_database_is_external(self) -> bool:
+        host = self.mirror_db_host.strip().lower()
+        return bool(host and host not in {"db", "localhost", "127.0.0.1", "::1"})
+
+    @property
+    def mirror_base_url(self) -> str:
+        return self.mirror_public_base_url.strip().rstrip("/")
+
+    @property
+    def is_production(self) -> bool:
+        return self.env.lower() == "production"
+
+    @property
+    def base_url(self) -> str:
+        return self.public_base_url or self.app_base_url
+
+    @property
+    def is_https(self) -> bool:
+        return self.base_url.lower().startswith("https://")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Retourne la configuration chargee une seule fois par processus."""
+
+    return Settings()

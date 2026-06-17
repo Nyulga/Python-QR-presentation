@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell narrow">
+  <section class="panel">
+    <h1>Mode hors connexion</h1>
+    <p class="muted">L'application est ouverte, mais la base de données interne n'est pas joignable depuis ce navigateur pour le moment.</p>
+    <p>Les pages déjà consultées peuvent rester disponibles dans le cache PWA. Les créations, modifications, exports et demandes SAV nécessitent la connexion au serveur APSYS.</p>
+    <a class="btn" href="/">Réessayer</a>
+  </section>
+</main>
+{% endblock %}

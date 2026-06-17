@@ -1,0 +1,51 @@
+# Synology-compatible compose file.
+# It intentionally mirrors docker-compose.yml so Container Manager can use either file.
+
+services:
+  db:
+    image: mariadb:11.4
+    container_name: apsys-qr-db
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-connections=80
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./database/schema_mysql_v32.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" --password=\"$${MYSQL_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  apsys-qr:
+    build: .
+    container_name: apsys-qr-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${APSYS_TIMEZONE:-Europe/Paris}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - app-backups:/app/backups
+      - app-logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  db-data:
+  app-backups:
+  app-logs:

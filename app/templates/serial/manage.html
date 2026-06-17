@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<main class="shell">
+  <section class="panel">
+    <div class="app-header">
+      <div>
+        <h1>{{ ui_edit("serial.manage_title", "Gestion des numeros / corbeille") }}</h1>
+        <p class="muted">Suppression logique, restauration, vidage définitif et export XLS.</p>
+      </div>
+      <div class="actions">
+        <a class="btn green" href="/serials/export">{{ ui_edit("serial.export_active", "Export actifs") }}</a>
+        <a class="btn green" href="/serials/export?trash=1">{{ ui_edit("serial.export_trash", "Export corbeille") }}</a>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-number">{{ total_actifs }}</div><div class="stat-label">{{ ui_edit("serial.active_products", "Produits actifs") }}</div></div>
+      <div class="stat"><div class="stat-number">{{ total_corbeille }}</div><div class="stat-label">{{ ui_edit("dashboard.trash", "Dans la corbeille") }}</div></div>
+    </div>
+
+    {% if message %}
+      <p class="alert success">{{ message }}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Mettre en corbeille</h2>
+    <p class="alert warning">Ces actions déplacent les produits dans la corbeille sans les supprimer définitivement.</p>
+
+    <form method="post" action="/serials/action" data-confirm="Déplacer ce numéro dans la corbeille ?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="delete_serial">
+      <label>Supprimer un numéro précis</label>
+      <input name="serial" placeholder="Exemple : AA100">
+      <button class="btn red" type="submit">Mettre en corbeille</button>
+    </form>
+
+    <hr>
+
+    <div class="grid">
+      <form method="post" action="/serials/action" data-confirm="Déplacer tous les produits avec ce préfixe dans la corbeille ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="delete_prefixe">
+        <label>Supprimer par préfixe</label>
+        <input name="delete_prefixe" placeholder="Exemple : AA">
+        <button class="btn red" type="submit">Par préfixe</button>
+      </form>
+
+      <form method="post" action="/serials/action" data-confirm="Déplacer tous les produits de cette catégorie dans la corbeille ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="delete_categorie">
+        <label>Supprimer par catégorie</label>
+        <select name="delete_categorie">
+          {% for category in categories %}
+            <option value="{{ category }}">{{ category }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn red" type="submit">Par catégorie</button>
+      </form>
+    </div>
+
+    <hr>
+
+    <form method="post" action="/serials/action" data-confirm="Déplacer cette plage dans la corbeille ?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="delete_plage">
+      <div class="grid three">
+        <div><label>Préfixe</label><input name="plage_prefixe" placeholder="AA"></div>
+        <div><label>Début</label><input name="plage_debut" placeholder="100 ou 001"></div>
+        <div><label>Fin</label><input name="plage_fin" placeholder="288 ou 188"></div>
+      </div>
+      <button class="btn red" type="submit">Par plage</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="app-header">
+      <h2>Corbeille</h2>
+      <div class="actions">
+        <form method="post" action="/serials/action" data-confirm="Restaurer toute la corbeille ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="restore_all">
+          <button class="btn green" type="submit">Restaurer tout</button>
+        </form>
+        <form method="post" action="/serials/action" data-confirm="Supprimer définitivement toute la corbeille ? Action irréversible.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="empty_trash">
+          <button class="btn red" type="submit">Vider définitivement</button>
+        </form>
+      </div>
+    </div>
+
+    {% if not trash_rows %}
+      <p>Aucun produit dans la corbeille.</p>
+    {% else %}
+      <div class="table-wrap">
+        <table>
+          <tr><th>Serial</th><th>Produit</th><th>Statut</th><th>Client</th><th>Date fab.</th><th>Supprimé le</th><th>Action</th></tr>
+          {% for row in trash_rows %}
+            <tr>
+              <td>{{ row.serial }}</td>
+              <td>{{ row.produit }}</td>
+              <td>{{ row.statut }}</td>
+              <td>{{ row.client or "" }}</td>
+              <td>{{ row.date_fab or "" }}</td>
+              <td>{{ row.deleted_at | local_datetime }}</td>
+              <td>
+                <form method="post" action="/serials/action" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="restore_serial">
+                  <input type="hidden" name="serial" value="{{ row.serial }}">
+                  <button class="btn green" type="submit">Restaurer</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% if total_corbeille > 200 %}
+        <p class="alert warning">Affichage limité aux 200 dernières lignes. Utilise l'export corbeille XLS pour tout récupérer.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
