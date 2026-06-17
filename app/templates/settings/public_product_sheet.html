@@ -24,7 +24,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div>
         <label>{{ ui_edit("public_sheet.base_url_label", "URL publique") }}</label>
-        <input name="public_base_url" value="{{ public_base_url_value }}" placeholder="https://votre-nom.ddns.net" maxlength="255">
+        <input name="public_base_url" value="{{ public_base_url_value }}" placeholder="https://your-public-domain.example" maxlength="255">
       </div>
       <button class="btn" type="submit">{{ ui_edit("public_sheet.base_url_save", "Enregistrer l'URL") }}</button>
     </form>
