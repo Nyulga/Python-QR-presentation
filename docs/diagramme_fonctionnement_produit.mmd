@@ -1,0 +1,36 @@
+flowchart TD
+    A["Génération des numéros de série"] --> B["Produit créé: Non affecte"]
+    B --> C["Affectation produit / sous-ensemble"]
+    C --> D["Statut: Controle qualite"]
+
+    D --> E["Contrôle qualité"]
+    E --> F{"Résultat QC"}
+
+    F -->|"En attente"| G["Statut: Controle qualite etape X"]
+    G --> E
+
+    F -->|"KO bloquant"| H["Statut: Non conforme"]
+    H --> I["Correction / reprise éventuelle"]
+
+    F -->|"OK"| J["Statut: Fiche fin fabrication"]
+
+    J --> K["Remplir fiche fin fabrication"]
+    K --> L["Date fabrication + ordre fabrication"]
+    L --> M["Champs personnalisés: Fin de production"]
+    M --> N["Statut: Fin de fabrication"]
+
+    N --> O["Entrée en stock"]
+    O --> P{"Fiche complète et QC OK ?"}
+    P -->|"Non"| J
+    P -->|"Oui"| Q["Emplacement: Stock"]
+
+    Q --> R["Logistique"]
+    R --> S["Champs logistiques + client obligatoire"]
+
+    S --> T{"Action logistique"}
+    T -->|"Créer bundle"| U["Bundle BDLxxxxxx + QR + étiquette"]
+    U --> V["Expédition possible"]
+
+    T -->|"Expédier sans bundle"| V
+    V --> W["Emplacement: Expedie"]
+    W --> X["Produit sorti du stock"]

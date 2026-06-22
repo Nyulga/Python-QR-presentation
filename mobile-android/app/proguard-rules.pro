@@ -1,0 +1,2 @@
+-keep class com.apsystech.qrscanner.** { *; }
+-keepattributes Signature

@@ -38,7 +38,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 En intranet, remplacer `APSYS_ALLOWED_NETWORKS` par le vrai reseau autorise,
-par exemple `192.168.0.0/16`. Ne pas utiliser `0.0.0.0/0` ou `::/0` en
+par exemple `192.168.1.0/24`. Ne pas utiliser `0.0.0.0/0` ou `::/0` en
 production.
 
 ## Mode v1.0 authentifie
@@ -142,6 +142,18 @@ Verifier ensuite l'etat minimal :
 ```text
 http://your-intranet-host:8000/health
 ```
+
+## Android
+
+Le build debug peut utiliser une URL HTTP locale. Le build release doit utiliser
+une URL HTTPS configuree avec :
+
+```powershell
+.\gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://votre-domaine.example/
+```
+
+Ne versionner ni keystore, ni mots de passe de signature, ni `local.properties`.
+Le release est non debuggable, interdit le HTTP clair et active R8.
 
 ## Verification developpeur
 

@@ -1,75 +1,82 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell">
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h1>
-          {% if article_catalog_mode %}
-            {{ ui_edit("catalog.title", "Referentiel produits") }}
-          {% elif product %}
-            {{ ui_edit("catalog.edit_title", "Modifier la fiche produit") }}
-          {% else %}
-            {{ ui_edit("catalog.assign_title", "Affecter un numero de serie") }}
-          {% endif %}
-        </h1>
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>
         {% if article_catalog_mode %}
-          <p class="muted">{{ ui_edit("catalog.intro_catalog", "Configure les Produits, leurs sous-ensembles et les champs proposes aux operateurs.") }}</p>
+          {{ ui_edit("catalog.title", "Référentiel produits") }}
+        {% elif product %}
+          {{ ui_edit("catalog.edit_title", "Modifier la fiche produit") }}
         {% else %}
-          <p class="muted">{{ ui_edit("catalog.intro_assignment", "Le numero de serie vient de la generation, de la recherche ou du scan. Ici on lui affecte un Produit, un sous-ensemble et ses champs de fiche.") }}</p>
+          {{ ui_edit("catalog.assign_title", "Affecter un numéro de série") }}
         {% endif %}
-        <span class="badge">Connecte : {{ user.username }} - role : {{ role }}</span>
+      </h1>
+      <p>
+        {% if article_catalog_mode %}
+          {{ ui_edit("catalog.intro_catalog", "Configure les Produits, leurs sous-ensembles et les champs proposés aux opérateurs.") }}
+        {% else %}
+          {{ ui_edit("catalog.intro_assignment", "Le numéro de série vient de la génération, de la recherche ou du scan. Ici on lui affecte un Produit, un sous-ensemble et ses champs de fiche.") }}
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# MODE CATALOGUE                                                     #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {% if article_catalog_mode %}
+
+    {# Guide de flux #}
+    <div class="catalog-guide">
+      <div>
+        <strong>1</strong>
+        <span>{{ ui_edit("catalog.guide_family_title", "Produit (famille)") }}</span>
+        <small>{{ ui_edit("catalog.guide_family_help", "L'ensemble complet : Muza, Technopar 4, Eve…") }}</small>
+      </div>
+      <div>
+        <strong>2</strong>
+        <span>{{ ui_edit("catalog.guide_article_title", "Sous-ensemble") }}</span>
+        <small>{{ ui_edit("catalog.guide_article_help", "L'élément fabriqué dans ce Produit : Caisson Muza, Tête Muza…") }}</small>
+      </div>
+      <div>
+        <strong>3</strong>
+        <span>{{ ui_edit("catalog.guide_serial_title", "Affecter un n° de série") }}</span>
+        <small>{{ ui_edit("catalog.guide_serial_help", "Scanner ou saisir le numéro de série.") }}</small>
+      </div>
+      <div>
+        <strong>4</strong>
+        <span>{{ ui_edit("catalog.guide_fields_title", "Remplir la fiche") }}</span>
+        <small>{{ ui_edit("catalog.guide_fields_help", "Statut, emplacement, classes, date…") }}</small>
       </div>
     </div>
 
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
-  </section>
+    <div class="catalog-flow">
 
-  {% if article_catalog_mode %}
-    <section class="panel">
-      <div class="app-header">
+      {# ── Étape 1 : Produits (familles) ── #}
+      <details class="catalog-step-card" open>
+        <summary>
+          <span>
+            <strong>{{ ui_edit("catalog.product_families", "Produits") }}</strong>
+            <span class="muted">{{ ui_edit("catalog.family_step_help", "Niveau le plus haut. Exemples : Muza, Technopar 4, Eve.") }}</span>
+          </span>
+          <span class="ds-badge">{{ ui_edit("catalog.step_1", "Étape 1") }}</span>
+        </summary>
         <div>
-          <h2>{{ ui_edit("catalog.reference_title", "Organisation des produits") }}</h2>
-          <p class="muted">{{ ui_edit("catalog.reference_subtitle", "Lis cet ecran de haut en bas : Produit, sous-ensemble, puis champs de fiche.") }}</p>
-        </div>
-      </div>
-
-      <div class="qc-flow-guide">
-        <div>
-          <strong>1</strong>
-          <span>{{ ui_edit("catalog.guide_family_title", "Produit (famille)") }}</span>
-          <small>{{ ui_edit("catalog.guide_family_help", "L'ensemble complet : Muza, Technopar 4, Eve...") }}</small>
-        </div>
-        <div>
-          <strong>2</strong>
-          <span>{{ ui_edit("catalog.guide_article_title", "Sous-ensemble") }}</span>
-          <small>{{ ui_edit("catalog.guide_article_help", "L'element fabrique dans ce Produit : Caisson Muza, Tete Muza...") }}</small>
-        </div>
-        <div>
-          <strong>3</strong>
-          <span>{{ ui_edit("catalog.guide_serial_title", "Affecter un n&deg; de serie") }}</span>
-          <small>{{ ui_edit("catalog.guide_serial_help", "Scanner ou saisir le numero de serie.") }}</small>
-        </div>
-        <div>
-          <strong>4</strong>
-          <span>{{ ui_edit("catalog.guide_fields_title", "Remplir la fiche") }}</span>
-          <small>{{ ui_edit("catalog.guide_fields_help", "Statut, emplacement, classes, date...") }}</small>
-        </div>
-      </div>
-
-      <div class="catalog-flow">
-        <details class="reference-card catalog-step-card" open>
-          <summary>
-            <span>
-              <strong>{{ ui_edit("catalog.product_families", "Produits") }}</strong>
-              <span class="muted">{{ ui_edit("catalog.family_step_help", "Niveau le plus haut. Exemples : Muza, Technopar 4, Eve.") }}</span>
-            </span>
-            <span class="badge success-badge">{{ ui_edit("catalog.step_1", "Etape 1") }}</span>
-          </summary>
-
           <form method="post" action="/products/categories">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
@@ -79,7 +86,7 @@
                   <input type="hidden" name="family_id[]" value="{{ family.id }}">
                   <input name="family_name_{{ family.id }}" value="{{ family.name }}" maxlength="120" aria-label="{{ ui_text('catalog.family_input_aria', 'Nom du Produit') }}">
                   <button
-                    class="btn red compact"
+                    class="ds-btn ds-btn-red ds-btn-sm"
                     type="submit"
                     formaction="/products/families/delete"
                     name="family_id"
@@ -90,25 +97,27 @@
               {% endfor %}
             </div>
 
-            <div class="reference-add-row">
-              <div>
-                <label>{{ ui_edit("catalog.add_family_label", "Ajouter un Produit") }}</label>
+            <div class="catalog-pane-add" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+              <label>{{ ui_edit("catalog.add_family_label", "Ajouter un Produit") }}</label>
+              <div class="row">
                 <input name="new_family_name" placeholder="{{ ui_text('catalog.add_family_placeholder', 'Exemple : Muza, Technopar 4, Eve') }}" maxlength="120">
+                <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("catalog.save_families", "Enregistrer les Produits") }}</button>
               </div>
-              <button class="btn" type="submit">{{ ui_edit("catalog.save_families", "Enregistrer les Produits") }}</button>
             </div>
           </form>
-        </details>
+        </div>
+      </details>
 
-        <details class="reference-card catalog-step-card" open>
-          <summary>
-            <span>
-              <strong>{{ ui_edit("catalog.product_subclasses", "Sous-ensembles par Produit") }}</strong>
-              <span class="muted">{{ ui_edit("catalog.articles_step_help", "Les elements fabriques et controles dans chaque Produit.") }}</span>
-            </span>
-            <span class="badge success-badge">{{ ui_edit("catalog.step_2", "Etape 2") }}</span>
-          </summary>
-
+      {# ── Étape 2 : Sous-ensembles par Produit ── #}
+      <details class="catalog-step-card" open>
+        <summary>
+          <span>
+            <strong>{{ ui_edit("catalog.product_subclasses", "Sous-ensembles par Produit") }}</strong>
+            <span class="muted">{{ ui_edit("catalog.articles_step_help", "Les éléments fabriqués et contrôlés dans chaque Produit.") }}</span>
+          </span>
+          <span class="ds-badge">{{ ui_edit("catalog.step_2", "Étape 2") }}</span>
+        </summary>
+        <div>
           <form method="post" action="/products/categories">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
@@ -127,7 +136,7 @@
                 {% if unclassified_nav.count > 0 %}
                   <button type="button" class="md-go" data-md-go="fam-none">
                     <span class="md-go-t">{{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}</span>
-                    <span class="badge">{{ unclassified_nav.count }}</span>
+                    <span class="ds-badge">{{ unclassified_nav.count }}</span>
                   </button>
                 {% endif %}
               </nav>
@@ -146,26 +155,26 @@
                             <input name="category_name_{{ category.id }}" value="{{ category.nom }}" maxlength="150" aria-label="{{ ui_text('catalog.article_input_aria', 'Nom du sous-ensemble') }}">
                             <input type="hidden" name="category_family_id_{{ category.id }}" value="{{ category.family_id or '' }}">
                             <button
-                              class="btn red compact"
+                              class="ds-btn ds-btn-red ds-btn-sm"
                               type="submit"
                               formaction="/products/categories/delete"
                               name="category_id"
                               value="{{ category.id }}"
-                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numero ne l utilise ?") }}'
+                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'
                             >{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
                           </div>
                         {% endif %}
                       {% endfor %}
                       {% if family_counter.count == 0 %}
-                        <p class="muted">{{ ui_edit("catalog.no_articles_in_family", "Aucun sous-ensemble rattache a ce Produit pour le moment.") }}</p>
+                        <p class="ds-muted-sm">{{ ui_edit("catalog.no_articles_in_family", "Aucun sous-ensemble rattaché à ce Produit pour le moment.") }}</p>
                       {% endif %}
                     </div>
-                    <div class="reference-add-row catalog-pane-add">
-                      <div>
-                        <label>{{ ui_edit("catalog.add_article_in_product", "Ajouter un sous-ensemble a") }} {{ family.name }}</label>
+                    <div class="catalog-pane-add">
+                      <label>{{ ui_edit("catalog.add_article_in_product", "Ajouter un sous-ensemble à") }} {{ family.name }}</label>
+                      <div class="row">
                         <input name="new_category_name_{{ family.id }}" placeholder="{{ ui_text('catalog.new_article_placeholder', 'Exemple : Caisson Muza') }}" maxlength="150">
+                        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("catalog.add_article_button", "Ajouter") }}</button>
                       </div>
-                      <button class="btn" type="submit">{{ ui_edit("catalog.add_article_button", "Ajouter") }}</button>
                     </div>
                   </section>
                 {% endfor %}
@@ -177,9 +186,9 @@
                   {% endif %}
                 {% endfor %}
                 {% if unclassified_counter.count > 0 %}
-                  <section class="md-pane warning-group" data-md-pane="fam-none">
+                  <section class="md-pane" data-md-pane="fam-none">
                     <div class="md-pane-head"><h2>{{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}</h2></div>
-                    <p class="muted">{{ ui_edit("catalog.unclassified_articles_help", "A rattacher a un Produit pour que les operateurs aient un choix clair.") }}</p>
+                    <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">{{ ui_edit("catalog.unclassified_articles_help", "À rattacher à un Produit pour que les opérateurs aient un choix clair.") }}</p>
                     <div class="reference-list compact-list">
                       {% for category in product_categories %}
                         {% if not category.family_id and category.nom != unassigned_product %}
@@ -193,12 +202,12 @@
                               {% endfor %}
                             </select>
                             <button
-                              class="btn red compact"
+                              class="ds-btn ds-btn-red ds-btn-sm"
                               type="submit"
                               formaction="/products/categories/delete"
                               name="category_id"
                               value="{{ category.id }}"
-                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numero ne l utilise ?") }}'
+                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'
                             >{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
                           </div>
                         {% endif %}
@@ -210,184 +219,238 @@
             </div>
 
           </form>
-        </details>
+        </div>
+      </details>
+
+    </div>
+
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {# MODE AFFECTATION                                                   #}
+  {# ══════════════════════════════════════════════════════════════════ #}
+  {% else %}
+
+    {% if serial_recherche and not product %}
+      {% if is_admin %}
+        <div class="ds-alert ds-alert-warn" style="margin-bottom:18px">
+          <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+          <span>{{ ui_edit("catalog.no_product_admin", "Aucun produit actif trouvé pour ce numéro. Tu peux l'affecter ci-dessous.") }}</span>
+        </div>
+      {% else %}
+        <div class="ds-alert ds-alert-warn" style="margin-bottom:18px">
+          <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+          <span>{{ ui_edit("catalog.no_product_operator", "Aucun produit actif trouvé pour ce numéro. Un administrateur doit d'abord générer ou créer ce numéro.") }}</span>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    {% if product and product.produit != unassigned_product and (not quality_control or quality_control.resultat != quality_ok) %}
+      <div class="ds-alert ds-alert-error" style="margin-bottom:18px">
+        <span class="material-symbols-rounded" aria-hidden="true">error</span>
+        <span>{{ ui_edit("catalog.quality_invalid_alert", "Contrôle qualité non valide pour ce produit.") }}</span>
+      </div>
+    {% endif %}
+
+    {% if product or is_admin %}
+      <div class="assign-layout">
+
+        {# ── Formulaire fiche ── #}
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">{% if product %}{{ ui_edit("catalog.edit_title", "Modifier la fiche") }}{% else %}{{ ui_edit("catalog.assign_title", "Affecter le numéro") }}{% endif %}</span>
+            {% if product %}<span class="ds-badge">{{ product.serial }}</span>{% endif %}
+          </div>
+          <div class="ds-panel-body">
+            <form method="post" action="/admin/save">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="serial" value="{{ product.serial if product else serial_recherche }}">
+
+              <div style="margin-bottom:16px">
+                <label style="font-size:13px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:4px">{{ product_labels.get("serial", "Numéro de série") }}</label>
+                <div class="assign-readonly">{{ product.serial if product else serial_recherche }}</div>
+                <p class="ds-field-help">{{ ui_edit("catalog.serial_readonly_help", "Le numéro n'est pas saisi manuellement dans cette fiche.") }}</p>
+              </div>
+
+              <div class="ds-field">
+                <label>{{ ui_edit("catalog.family_label", "Produit") }}</label>
+                <select name="product_family_id" id="product_family_id" data-product-family-filter>
+                  <option value="">{{ ui_text("catalog.choose_family", "Choisir un Produit") }}</option>
+                  {% for family in product_families %}
+                    <option value="{{ family.id }}" {% if product and product.product_family_id == family.id %}selected{% endif %}>{{ family.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="ds-field">
+                <label>{{ product_labels.get("produit", "Sous-ensemble") }}</label>
+                <select name="produit_select" id="produit_select" data-toggle-new-product>
+                  <option value="">{{ ui_text("catalog.choose_article", "Choisir un sous-ensemble") }}</option>
+                  {% for category in product_categories %}
+                    {% if category.nom != unassigned_product %}
+                      <option
+                        value="{{ category.id }}"
+                        data-family-id="{{ category.family_id or '' }}"
+                        {% if product and (category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit)) %}selected{% endif %}
+                      >{% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}</option>
+                    {% endif %}
+                  {% endfor %}
+                  {% if is_admin %}
+                    <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Créer un nouveau sous-ensemble") }}</option>
+                  {% endif %}
+                </select>
+              </div>
+
+              <div id="newProductField" class="ds-field hidden">
+                <label>{{ ui_edit("catalog.new_article_name", "Nom du nouveau sous-ensemble") }}</label>
+                <input name="produit_new" id="produit_new" placeholder="{{ ui_text('catalog.new_article_placeholder', 'Exemple : Caisson Muza') }}">
+              </div>
+
+              <div class="ds-field">
+                <label>{{ ui_edit("catalog.statut_label", "Statut") }}</label>
+                <input class="readonly-field" value="{{ (product.statut if product and product.statut else '') or 'Non affecté' }}" readonly>
+                <p class="ds-field-help">{{ ui_edit("catalog.statut_help", "Étape automatique : Non affecté puis Contrôle qualité puis Fin de fabrication.") }}</p>
+              </div>
+
+              {% for field in system_attribute_fields %}
+                <div class="ds-field">
+                  <label>{{ field.label }}</label>
+                  {% if field.key == "emplacement" %}
+                    <input class="readonly-field" value="{{ (product.get('emplacement') if product else '') or 'Automatique' }}" readonly>
+                    <p class="ds-field-help">{{ ui_edit("catalog.emplacement_help", "Emplacement automatisé : il est défini par l'entrée en stock (page Fin de fabrication), pas saisi ici.") }}</p>
+                  {% elif field.key == "date_fab" %}
+                    <input type="date" name="date_fab" value="{{ date_fab_value }}" min="{{ year_start_iso }}" max="{{ today_iso }}">
+                  {% else %}
+                    {% set current_value = product.get(field.key, '') if product else '' %}
+                    {% set manual_value = current_value and current_value not in field.options %}
+                    {% if field.options %}
+                      <select name="system_field_{{ field.key }}_select" data-custom-choice data-manual-field="system-manual-{{ field.key }}">
+                        <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
+                        {% for option in field.options %}
+                          <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                        <option value="__manual__" {% if manual_value %}selected{% endif %}>{{ ui_text("catalog.manual_choice", "Autre / saisie libre") }}</option>
+                      </select>
+                      <input
+                        id="system-manual-{{ field.key }}"
+                        class="{{ '' if manual_value else 'hidden' }}"
+                        name="system_field_{{ field.key }}_manual"
+                        value="{{ current_value if manual_value else '' }}"
+                        placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}"
+                        maxlength="500"
+                      >
+                    {% else %}
+                      <input name="{{ field.key }}" value="{{ current_value }}" placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="500">
+                    {% endif %}
+                  {% endif %}
+                </div>
+              {% endfor %}
+
+              {% for field in custom_fields %}
+                <div class="ds-field">
+                  <label>{{ field.label }}</label>
+                  {% set current_value = custom_values.get(field.id, '') %}
+                  {% if field.field_type == "select" and field.options %}
+                    {% set manual_value = current_value and current_value not in field.options %}
+                    <select name="custom_field_{{ field.id }}_select" data-custom-choice data-manual-field="custom-manual-{{ field.id }}">
+                      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
+                      {% for option in field.options %}
+                        <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
+                      {% endfor %}
+                      <option value="__manual__" {% if manual_value %}selected{% endif %}>{{ ui_text("catalog.manual_choice", "Autre / saisie libre") }}</option>
+                    </select>
+                    <input
+                      id="custom-manual-{{ field.id }}"
+                      class="{{ '' if manual_value else 'hidden' }}"
+                      name="custom_field_{{ field.id }}_manual"
+                      value="{{ current_value if manual_value else '' }}"
+                      placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}"
+                      maxlength="500"
+                    >
+                  {% else %}
+                    <input name="custom_field_{{ field.id }}" value="{{ current_value }}" maxlength="500">
+                  {% endif %}
+                </div>
+              {% endfor %}
+
+              <div class="ds-field">
+                <label>{{ ui_edit("catalog.internal_comment", "Commentaire interne") }}</label>
+                <textarea name="commentaire">{{ (product.commentaire or '') if product else "" }}</textarea>
+              </div>
+
+              <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
+                <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                {{ ui_edit("catalog.save", "Enregistrer") }}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {# ── Traçabilité + logs ── #}
+        {% if product %}
+          <div class="ds-stack">
+
+            <div class="ds-panel">
+              <div class="ds-panel-head">
+                <span class="ds-panel-head-title">{{ ui_edit("catalog.traceability_title", "Traçabilité interne") }}</span>
+              </div>
+              <div class="ds-panel-row">
+                <table class="traceability-table">
+                  <tr><th>{{ ui_edit("catalog.created_by", "Créé par") }}</th><td>{{ product.created_by_username or "system" }}</td></tr>
+                  <tr><th>{{ ui_edit("catalog.created_at", "Créé le") }}</th><td>{{ product.created_at | local_datetime }}</td></tr>
+                  <tr><th>{{ ui_edit("catalog.updated_by", "Modifié par") }}</th><td>{{ product.updated_by_username or product.updated_by or "system" }}</td></tr>
+                  <tr><th>{{ ui_edit("catalog.updated_at", "Modifié le") }}</th><td>{{ product.updated_at | local_datetime }}</td></tr>
+                </table>
+              </div>
+              <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap">
+                <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("catalog.history_product", "Historique produit") }}</a>
+                <a class="ds-btn ds-btn-blue ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("catalog.quality", "Contrôle qualité") }}</a>
+                {% if is_admin %}
+                  <form method="post" action="/quality/history/delete"
+                        data-confirm="{{ ui_text('quality.delete_history_one_confirm', 'Supprimer l historique QC de ce produit ?') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="serial[]" value="{{ product.serial }}">
+                    <input type="hidden" name="return_serial" value="{{ product.serial }}">
+                    <input type="hidden" name="redirect_to" value="/products/create">
+                    <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("quality.delete_history_one", "Supprimer historique QC") }}</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if product_logs %}
+              <div class="ds-panel">
+                <div class="ds-panel-head">
+                  <span class="ds-panel-head-title">{{ ui_edit("catalog.logs_title", "Derniers logs") }}</span>
+                </div>
+                <div class="pg-table-wrap">
+                  <table class="pg-table">
+                    <thead>
+                      <tr>
+                        <th>{{ ui_edit("catalog.log_date", "Date") }}</th>
+                        <th>{{ ui_edit("catalog.log_action", "Action") }}</th>
+                        <th>{{ ui_edit("catalog.log_user", "Utilisateur") }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for log in product_logs %}
+                        <tr>
+                          <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ log.created_at | local_datetime }}</td>
+                          <td style="font-size:13px">{{ log.action }}</td>
+                          <td style="font-size:13px">{{ log.username or "system" }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {% endif %}
+
+          </div>
+        {% endif %}
 
       </div>
-    </section>
-  {% else %}
-    <section class="panel">
-      {% if serial_recherche and not product %}
-        {% if is_admin %}
-          <p class="alert warning">{{ ui_edit("catalog.no_product_admin", "Aucun produit actif trouve pour ce numero. Tu peux l'affecter ci-dessous.") }}</p>
-        {% else %}
-          <p class="alert warning">{{ ui_edit("catalog.no_product_operator", "Aucun produit actif trouve pour ce numero. Un administrateur doit d'abord generer ou creer ce numero.") }}</p>
-        {% endif %}
-      {% endif %}
-      {% if product and product.produit != unassigned_product and (not quality_control or quality_control.resultat != quality_ok) %}
-        <p class="alert error quality-alert"><span class="warning-symbol" aria-hidden="true">!</span> {{ ui_edit("catalog.quality_invalid_alert", "Controle qualite non valide pour ce produit.") }}</p>
-      {% endif %}
+    {% endif %}
 
-      {% if product or is_admin %}
-      <form method="post" action="/admin/save">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="serial" value="{{ product.serial if product else serial_recherche }}">
-
-        <div class="readonly-field">
-          <label>{{ product_labels.get("serial", "Numero de serie") }}</label>
-          <strong>{{ product.serial if product else serial_recherche }}</strong>
-          <p class="muted">{{ ui_edit("catalog.serial_readonly_help", "Le numero n'est pas saisi manuellement dans cette fiche.") }}</p>
-        </div>
-
-        <div class="grid">
-          <div class="full-span">
-            <label>{{ ui_edit("catalog.family_label", "Produit") }}</label>
-            <select name="product_family_id" id="product_family_id" data-product-family-filter>
-              <option value="">{{ ui_text("catalog.choose_family", "Choisir un Produit") }}</option>
-              {% for family in product_families %}
-                <option value="{{ family.id }}" {% if product and product.product_family_id == family.id %}selected{% endif %}>{{ family.name }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="full-span">
-            <label>{{ product_labels.get("produit", "Sous-ensemble") }}</label>
-            <select name="produit_select" id="produit_select" data-toggle-new-product>
-              <option value="">{{ ui_text("catalog.choose_article", "Choisir un sous-ensemble") }}</option>
-              {% for category in product_categories %}
-                {% if category.nom != unassigned_product %}
-                  <option
-                    value="{{ category.id }}"
-                    data-family-id="{{ category.family_id or '' }}"
-                    {% if product and (category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit)) %}selected{% endif %}
-                  >{% if category.family_name %}{{ category.family_name }} - {% endif %}{{ category.nom }}</option>
-                {% endif %}
-              {% endfor %}
-              {% if is_admin %}
-                <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Creer un nouveau sous-ensemble") }}</option>
-              {% endif %}
-            </select>
-          </div>
-
-          <div id="newProductField" class="full-span hidden">
-            <label>{{ ui_edit("catalog.new_article_name", "Nom du nouveau sous-ensemble") }}</label>
-            <input name="produit_new" id="produit_new" placeholder="{{ ui_text('catalog.new_article_placeholder', 'Exemple : Caisson Muza') }}">
-          </div>
-
-          <div>
-            <label>{{ ui_edit("catalog.statut_label", "Statut") }}</label>
-            <input class="readonly-field" value="{{ (product.statut if product and product.statut else '') or 'Non affecte' }}" readonly>
-            <p class="muted">{{ ui_edit("catalog.statut_help", "Etape automatique : Non affecte puis Controle qualite puis Fin de fabrication.") }}</p>
-          </div>
-          {% for field in system_attribute_fields %}
-            <div>
-              <label>{{ field.label }}</label>
-              {% if field.key == "emplacement" %}
-              <input class="readonly-field" value="{{ (product.get('emplacement') if product else '') or 'Automatique' }}" readonly>
-              <p class="muted">{{ ui_edit("catalog.emplacement_help", "Emplacement automatise : il est defini par l'entree en stock (page Fin de fabrication), pas saisi ici.") }}</p>
-              {% elif field.key == "date_fab" %}
-              <input type="date" name="date_fab" value="{{ date_fab_value }}" min="{{ year_start_iso }}" max="{{ today_iso }}">
-              {% else %}
-              {% set current_value = product.get(field.key, '') if product else '' %}
-              {% set manual_value = current_value and current_value not in field.options %}
-              {% if field.options %}
-                <select name="system_field_{{ field.key }}_select" data-custom-choice data-manual-field="system-manual-{{ field.key }}">
-                  <option value="">{{ ui_text("catalog.not_filled", "Non renseigne") }}</option>
-                  {% for option in field.options %}
-                    <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
-                  {% endfor %}
-                  <option value="__manual__" {% if manual_value %}selected{% endif %}>{{ ui_text("catalog.manual_choice", "Autre / saisie libre") }}</option>
-                </select>
-                <input
-                  id="system-manual-{{ field.key }}"
-                  class="{{ '' if manual_value else 'hidden' }}"
-                  name="system_field_{{ field.key }}_manual"
-                  value="{{ current_value if manual_value else '' }}"
-                  placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}"
-                  maxlength="500"
-                >
-              {% else %}
-                <input name="{{ field.key }}" value="{{ current_value }}" placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="500">
-              {% endif %}
-              {% endif %}
-            </div>
-          {% endfor %}
-          {% for field in custom_fields %}
-            <div>
-              <label>{{ field.label }}</label>
-              {% set current_value = custom_values.get(field.id, '') %}
-              {% if field.field_type == "select" and field.options %}
-                {% set manual_value = current_value and current_value not in field.options %}
-                <select name="custom_field_{{ field.id }}_select" data-custom-choice data-manual-field="custom-manual-{{ field.id }}">
-                  <option value="">{{ ui_text("catalog.not_filled", "Non renseigne") }}</option>
-                  {% for option in field.options %}
-                    <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
-                  {% endfor %}
-                  <option value="__manual__" {% if manual_value %}selected{% endif %}>{{ ui_text("catalog.manual_choice", "Autre / saisie libre") }}</option>
-                </select>
-                <input
-                  id="custom-manual-{{ field.id }}"
-                  class="{{ '' if manual_value else 'hidden' }}"
-                  name="custom_field_{{ field.id }}_manual"
-                  value="{{ current_value if manual_value else '' }}"
-                  placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}"
-                  maxlength="500"
-                >
-              {% else %}
-                <input name="custom_field_{{ field.id }}" value="{{ current_value }}" maxlength="500">
-              {% endif %}
-            </div>
-          {% endfor %}
-          <div class="full-span"><label>{{ ui_edit("catalog.internal_comment", "Commentaire interne") }}</label><textarea name="commentaire">{{ (product.commentaire or '') if product else "" }}</textarea></div>
-        </div>
-
-        <button class="btn" type="submit">{{ ui_edit("catalog.save", "Enregistrer") }}</button>
-      </form>
-      {% endif %}
-
-      {% if product %}
-        <div class="traceability">
-          <h3>{{ ui_edit("catalog.traceability_title", "Tracabilite interne") }}</h3>
-          <table>
-            <tr><th>{{ ui_edit("catalog.created_by", "Cree par") }}</th><td>{{ product.created_by_username or "system" }}</td></tr>
-            <tr><th>{{ ui_edit("catalog.created_at", "Cree le") }}</th><td>{{ product.created_at | local_datetime }}</td></tr>
-            <tr><th>{{ ui_edit("catalog.updated_by", "Derniere modification par") }}</th><td>{{ product.updated_by_username or product.updated_by or "system" }}</td></tr>
-            <tr><th>{{ ui_edit("catalog.updated_at", "Derniere modification le") }}</th><td>{{ product.updated_at | local_datetime }}</td></tr>
-          </table>
-          <div class="actions">
-            <a class="btn secondary" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("catalog.history_product", "Historique produit") }}</a>
-            <a class="btn red" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("catalog.quality", "Controle qualite") }}</a>
-            {% if is_admin %}
-              <form method="post" action="/quality/history/delete" class="inline-form" data-confirm="{{ ui_text('quality.delete_history_one_confirm', 'Supprimer l historique QC de ce produit ?') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="serial[]" value="{{ product.serial }}">
-                <input type="hidden" name="return_serial" value="{{ product.serial }}">
-                <input type="hidden" name="redirect_to" value="/products/create">
-                <button class="btn red" type="submit">{{ ui_edit("quality.delete_history_one", "Supprimer historique QC") }}</button>
-              </form>
-            {% endif %}
-          </div>
-        </div>
-
-        {% if product_logs %}
-          <h3>{{ ui_edit("catalog.logs_title", "Derniers logs") }}</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>{{ ui_edit("catalog.log_date", "Date") }}</th><th>{{ ui_edit("catalog.log_action", "Action") }}</th><th>{{ ui_edit("catalog.log_user", "Utilisateur") }}</th></tr>
-              </thead>
-              <tbody>
-                {% for log in product_logs %}
-                  <tr>
-                    <td>{{ log.created_at | local_datetime }}</td>
-                    <td>{{ log.action }}</td>
-                    <td>{{ log.username or "system" }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% endif %}
-      {% endif %}
-    </section>
   {% endif %}
-</main>
+
+</div>
 {% endblock %}

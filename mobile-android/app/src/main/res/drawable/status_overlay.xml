@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bandeau d'etat sur le flux camera : voile navy (au lieu du noir pur) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+  <solid android:color="@color/apsys_status_scrim" />
+  <corners android:radius="10dp" />
+</shape>

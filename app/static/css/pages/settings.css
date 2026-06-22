@@ -1,0 +1,145 @@
+/* pages/settings.css — Styles specifiques aux pages de parametrage
+   (settings/mirror_sync.html, settings/public_product_sheet.html, settings/quality_controls.html)
+   Contenu : panneau sync SQL, mapping colonnes, toggles visibilite, regles QC.
+   Maquette : syncsqlPage, fichepubliquePage (handoff §4.10/4.11). */
+
+/* ── Extrait de settings\mirror_sync.html ─────────────────────────────────────────────────── */
+.mirror-target-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin-top: 12px;
+  font-size: 13.5px;
+}
+.mirror-target-grid > span { color: var(--text-muted); font-weight: 600; }
+.mirror-target-grid > strong { color: var(--ink); font-weight: 700; }
+
+.mirror-config-info {
+  padding: 14px 16px;
+  background: rgba(7,27,59,.03);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+.mirror-config-info strong { font-size: 14px; font-weight: 800; color: var(--ink); }
+
+.mirror-last-status {
+  padding: 14px 16px;
+  background: rgba(7,27,59,.03);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.mirror-last-status strong { display: block; font-size: 14px; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+.mirror-last-status p { margin: 4px 0 0; color: var(--text-muted); }
+
+.mirror-enabled-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--field-border);
+  background: var(--field-bg);
+  margin-bottom: 18px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.qr-link-box {
+  padding: 14px 16px;
+  background: rgba(37,99,235,.05);
+  border: 1px solid rgba(37,99,235,.2);
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.qr-link-box h3 { font-size: 14px; font-weight: 800; color: var(--ink); margin: 0 0 6px; }
+.qr-link-box p  { font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px; }
+.qr-link-box code { font-family: var(--font-mono); font-size: 12.5px; color: var(--info); }
+
+.preview-card {
+  background: rgba(7,27,59,.03);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 16px;
+}
+.preview-card h3 { font-size: 14px; font-weight: 800; color: var(--ink); margin: 0 0 4px; }
+.preview-card > p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; }
+
+/* ── Extrait de users\password.html ─────────────────────────────────────────────────── */
+.pw-wrap {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--pad-app);
+}
+@media (max-width: 980px) { .pw-wrap { padding: var(--pad-app-m); } }
+
+/* ── Extrait de users\index.html ─────────────────────────────────────────────────── */
+.users-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.users-reset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.users-reset-form input {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  border: 1.5px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--field-bg);
+  color: var(--text);
+  outline: none;
+}
+.users-reset-form input:focus { border-color: var(--info); }
+@media (max-width: 900px) { .users-grid { grid-template-columns: 1fr; } }
+
+/* ── Extrait de settings\public_product_sheet.html ─────────────────────────────────────────────────── */
+.pps-grid { display:grid; grid-template-columns:320px 1fr; gap:22px; align-items:start; }
+.pps-info-row { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; font-size:13.5px; margin-bottom:14px; }
+.pps-info-row span { color:var(--text-muted); font-weight:600; }
+.pps-info-row strong { color:var(--ink); font-weight:700; }
+.pps-family-select { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+.pps-family-select select { flex:1; min-width:0; }
+@media (max-width: 860px) { .pps-grid { grid-template-columns: 1fr; } }
+
+/* ── Extrait de settings\quality_controls.html ─────────────────────────────────────────────────── */
+.qc-flow-guide {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.qc-flow-guide > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: rgba(7,27,59,.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.qc-flow-guide strong {
+  width: 26px; height: 26px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--gold-grad);
+  color: var(--on-gold);
+  font-size: 13px; font-weight: 900;
+  margin-bottom: 2px;
+}
+.qc-flow-guide span { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.qc-flow-guide small { font-size: 12px; color: var(--text-muted); }
+.qc-subset-nav { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.qc-subset-nav h3 { font-size: 14px; font-weight: 800; color: var(--ink); margin: 0 0 10px; }
+.qc-subset-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) { .qc-flow-guide { grid-template-columns: 1fr 1fr; } }

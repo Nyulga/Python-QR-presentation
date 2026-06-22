@@ -1,28 +1,62 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell narrow">
-  <section class="panel">
-    <h1>Demande SAV</h1>
-    <form method="post" action="/sav">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label>Numéro de série</label>
-      <input name="serial" value="{{ serial }}" readonly>
-      <label>Nom</label>
-      <input name="nom" maxlength="150" required>
-      <label>Email</label>
-      <input type="email" name="email" maxlength="190" required>
-      <label>Téléphone</label>
-      <input name="telephone" maxlength="50">
-      <div class="hidden">
-        <label>Ne pas remplir</label>
-        <input name="website" tabindex="-1" autocomplete="off">
-      </div>
-      <label>Problème rencontré</label>
-      <textarea name="probleme" minlength="10" maxlength="2000" required></textarea>
-      <button class="btn full" type="submit">Envoyer la demande SAV</button>
-    </form>
-    <a class="btn secondary full" href="{{ path('/product', sn=serial) }}">Retour fiche produit</a>
-  </section>
-</main>
+<div class="sav-wrap">
+
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("sav.title", "Demande SAV") }}</h1>
+      <p>{{ ui_edit("sav.subtitle", "Numéro de série :") }} <strong>{{ serial }}</strong></p>
+    </div>
+  </div>
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("sav.form_title", "Formulaire de contact SAV") }}</span>
+    </div>
+    <div style="padding:22px">
+      <form method="post" action="/sav">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="ds-field">
+          <label>{{ ui_edit("sav.serial", "Numéro de série") }}</label>
+          <input name="serial" value="{{ serial }}" readonly style="opacity:.7;cursor:default">
+        </div>
+        <div class="ds-field">
+          <label>{{ ui_edit("sav.name", "Nom") }}</label>
+          <input name="nom" maxlength="150" required>
+        </div>
+        <div class="ds-field">
+          <label>{{ ui_edit("sav.email", "Email") }}</label>
+          <input type="email" name="email" maxlength="190" required>
+        </div>
+        <div class="ds-field">
+          <label>{{ ui_edit("sav.phone", "Téléphone") }}</label>
+          <input name="telephone" maxlength="50">
+        </div>
+        <div class="hidden" aria-hidden="true">
+          <label>Ne pas remplir</label>
+          <input name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="ds-field" style="margin-bottom:22px">
+          <label>{{ ui_edit("sav.problem", "Problème rencontré") }}</label>
+          <textarea name="probleme" minlength="10" maxlength="2000" required rows="5"></textarea>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">send</span>
+            {{ ui_edit("sav.submit", "Envoyer la demande SAV") }}
+          </button>
+          <a class="ds-btn ds-btn-ghost ds-btn-full" href="{{ path('/product', sn=serial) }}">{{ ui_edit("sav.back_to_product", "Retour fiche produit") }}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
 {% endblock %}

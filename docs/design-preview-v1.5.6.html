@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apercu design Innled QR v1.5.6</title>
+  <style>
+    :root {
+      --ink: #061226;
+      --ink-2: #1f2f45;
+      --muted: #6f746d;
+      --line: #d8d0c2;
+      --line-strong: #b9aa91;
+      --page: #f1eee8;
+      --surface: #fffdfa;
+      --soft: #f8f5ef;
+      --taupe: #a9936e;
+      --taupe-dark: #7f6a4b;
+      --green: #177245;
+      --green-soft: #e4f3ea;
+      --red: #b42418;
+      --red-soft: #fbe5e1;
+      --amber: #c46d20;
+      --amber-soft: #fff0db;
+      --blue-soft: #e7eef8;
+      --radius: 7px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--ink);
+      font-family: "Segoe UI", Inter, Arial, sans-serif;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    a { color: inherit; }
+    h1, h2, h3, p { margin: 0; }
+
+    .app-frame {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 264px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 22px 16px;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      border-right: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .brand {
+      padding: 8px 10px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, .14);
+    }
+
+    .brand img {
+      width: 126px;
+      height: auto;
+      display: block;
+      filter: brightness(0) invert(1);
+      margin-bottom: 12px;
+    }
+
+    .brand strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .brand span {
+      color: rgba(255, 255, 255, .62);
+      font-size: 12px;
+    }
+
+    .nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 9px 11px;
+      border-radius: var(--radius);
+      color: rgba(255, 255, 255, .76);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .nav a.active,
+    .nav a:hover {
+      background: rgba(255, 255, 255, .11);
+      color: #fff;
+    }
+
+    .nav small {
+      min-width: 22px;
+      padding: 2px 6px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .14);
+      text-align: center;
+      color: rgba(255, 255, 255, .82);
+      font-size: 11px;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 10px 0;
+      border-top: 1px solid rgba(255, 255, 255, .14);
+      color: rgba(255, 255, 255, .7);
+      line-height: 1.5;
+    }
+
+    .main {
+      min-width: 0;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+      align-content: start;
+    }
+
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(340px, .75fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      min-width: 0;
+    }
+
+    .panel-header {
+      min-height: 56px;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-body {
+      padding: 16px;
+    }
+
+    .eyebrow {
+      color: var(--taupe-dark);
+      font-size: 12px;
+      text-transform: uppercase;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 28px;
+      line-height: 1.1;
+      font-weight: 850;
+    }
+
+    h2 {
+      font-size: 18px;
+      line-height: 1.2;
+      font-weight: 820;
+    }
+
+    h3 {
+      font-size: 15px;
+      line-height: 1.25;
+      font-weight: 800;
+    }
+
+    .muted { color: var(--muted); }
+
+    .focus {
+      background:
+        linear-gradient(90deg, rgba(6, 18, 38, .95), rgba(35, 51, 76, .93)),
+        var(--ink);
+      color: #fff;
+      border: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .focus .panel-body {
+      padding: 20px;
+    }
+
+    .focus h1 {
+      margin-top: 2px;
+      font-size: 30px;
+    }
+
+    .focus p {
+      max-width: 760px;
+      color: rgba(255, 255, 255, .72);
+      margin-top: 8px;
+      line-height: 1.55;
+    }
+
+    .focus-meta {
+      padding: 16px 18px;
+      border-left: 1px solid rgba(255, 255, 255, .16);
+      min-width: 230px;
+    }
+
+    .focus-meta strong {
+      display: block;
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      padding: 13px;
+      border: 1px solid #e5ded3;
+      border-radius: var(--radius);
+      background: var(--soft);
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 25px;
+      line-height: 1;
+      margin-bottom: 7px;
+    }
+
+    .metric.good strong { color: var(--green); }
+    .metric.warn strong { color: var(--amber); }
+    .metric.bad strong { color: var(--red); }
+
+    .tool-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(140px, .55fr)) auto;
+      gap: 9px;
+      align-items: end;
+    }
+
+    label {
+      display: block;
+      color: var(--ink-2);
+      font-weight: 750;
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+      font: inherit;
+    }
+
+    .btn {
+      min-height: 40px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      padding: 9px 13px;
+      background: var(--ink);
+      color: #fff;
+      font-weight: 850;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .btn.secondary {
+      background: #fff;
+      border-color: var(--line);
+      color: var(--ink);
+    }
+
+    .btn.taupe { background: var(--taupe); }
+    .btn.green { background: var(--green); }
+    .btn.red { background: var(--red); }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 880px;
+    }
+
+    th {
+      background: #ad9b7b;
+      color: #fff;
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    td {
+      border-bottom: 1px solid #e7e1d8;
+      padding: 10px 12px;
+      vertical-align: middle;
+    }
+
+    tbody tr:hover {
+      background: #fff8eb;
+    }
+
+    .serial-link {
+      font-weight: 850;
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--taupe);
+      text-underline-offset: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1px solid transparent;
+    }
+
+    .badge.green { background: var(--green-soft); color: var(--green); border-color: #bfe4ce; }
+    .badge.red { background: var(--red-soft); color: var(--red); border-color: #f2b7ad; }
+    .badge.amber { background: var(--amber-soft); color: #8f4e12; border-color: #f0cd99; }
+    .badge.blue { background: var(--blue-soft); color: #1d4876; border-color: #c7d9ef; }
+    .badge.neutral { background: #ece8df; color: #5c5a52; border-color: #ddd6ca; }
+
+    .process-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .process-item {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: start;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--soft);
+    }
+
+    .step {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 850;
+      font-size: 13px;
+    }
+
+    .step.green { background: var(--green); }
+    .step.amber { background: var(--amber); }
+    .step.red { background: var(--red); }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .operation-card {
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .operation-card strong {
+      display: block;
+      font-size: 22px;
+      margin: 8px 0 3px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .log-line {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee8de;
+    }
+
+    .log-line:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .log-line time {
+      color: var(--taupe-dark);
+      font-weight: 850;
+    }
+
+    .layout-preview {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 12px;
+    }
+
+    .mini-module {
+      min-height: 76px;
+      border: 1px dashed #bcae96;
+      border-radius: var(--radius);
+      background: #fffaf1;
+      padding: 12px;
+    }
+
+    .mini-module.tall { min-height: 164px; }
+
+    .handle {
+      float: right;
+      color: var(--taupe-dark);
+      font-weight: 900;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title p {
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    @media (max-width: 1180px) {
+      .app-frame { grid-template-columns: 220px minmax(0, 1fr); }
+      .workbench { grid-template-columns: 1fr; }
+      .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .tool-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .app-frame { display: block; }
+      .sidebar { position: static; height: auto; }
+      .main { padding: 12px; }
+      .focus { grid-template-columns: 1fr; }
+      .focus-meta { border-left: 0; border-top: 1px solid rgba(255, 255, 255, .16); }
+      .quick-grid, .split, .layout-preview, .tool-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-frame">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../app/static/icons/innled-logo.png" alt="Innled">
+        <strong>Innled QR</strong>
+        <span>Suivi production, affectation et controle qualite</span>
+      </div>
+
+      <nav class="nav">
+        <a class="active" href="#dashboard">Accueil <small>7</small></a>
+        <a href="#products">Produits <small>289</small></a>
+        <a href="#quality">Controle qualite <small>10</small></a>
+        <a href="#serials">Generer</a>
+        <a href="#catalog">Referentiel produits</a>
+        <a href="#settings">Regles QC</a>
+        <a href="#users">Utilisateurs</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <strong>admin</strong><br>
+        Superadmin<br>
+        Derniere synchro : 06:35
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="dashboard" class="panel focus">
+        <div class="panel-body">
+          <div class="eyebrow">Focus du jour</div>
+          <h1>Priorite sur les Caissons Muza en sortie fabrication</h1>
+          <p>10 controles restent a traiter. Les numeros non affectes sont disponibles pour le prochain lot scanne par les operateurs.</p>
+        </div>
+        <div class="focus-meta">
+          <span class="muted">Version intranet</span>
+          <strong>v1.5.6</strong>
+          <span>Poste atelier APSYS</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Vue rapide</div>
+            <h2>Etat exploitation</h2>
+          </div>
+          <a class="btn secondary" href="#products">Ouvrir la liste produits</a>
+        </div>
+        <div class="panel-body">
+          <div class="quick-grid">
+            <div class="metric"><strong>14</strong><span>Produits actifs</span></div>
+            <div class="metric warn"><strong>86</strong><span>Numeros non affectes</span></div>
+            <div class="metric good"><strong>42</strong><span>En stock</span></div>
+            <div class="metric"><strong>0</strong><span>En SAV</span></div>
+            <div class="metric good"><strong>19</strong><span>QC OK</span></div>
+            <div class="metric bad"><strong>10</strong><span>QC a traiter</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="workbench">
+        <section id="products" class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Produits</div>
+              <h2>Liste exploitable</h2>
+            </div>
+            <div>
+              <span class="badge neutral">Colonnes personnalisables</span>
+              <span class="badge blue">Filtres actifs</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="tool-row">
+              <div>
+                <label>Recherche numero ou client</label>
+                <input value="TT00" aria-label="Recherche">
+              </div>
+              <div>
+                <label>Produit</label>
+                <select>
+                  <option>Muza</option>
+                  <option>Technopar 4</option>
+                  <option>Eve</option>
+                </select>
+              </div>
+              <div>
+                <label>Sous-ensemble</label>
+                <select>
+                  <option>Caisson Muza</option>
+                  <option>Tete Muza</option>
+                  <option>Rallonge Muza</option>
+                </select>
+              </div>
+              <button class="btn taupe">Filtrer</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Serial Number</th>
+                  <th>Produit</th>
+                  <th>Sous-ensemble</th>
+                  <th>Statut</th>
+                  <th>QC</th>
+                  <th>Derniere modif</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><a class="serial-link" href="#">TT0094</a></td>
+                  <td>Muza</td>
+                  <td>Caisson Muza</td>
+                  <td><span class="badge amber">Fin fabrication</span></td>
+                  <td><span class="badge amber">Etape 1 a faire</span></td>
+                  <td>admin, 08:43</td>
+                  <td><a class="btn secondary" href="#">Fiche</a></td>
+                </tr>
+                <tr>
+                  <td><a class="serial-link" href="#">TT0093</a></td>
+                  <td>Muza</td>
+                  <td>Caisson Muza</td>
+                  <td><span class="badge amber">Fin fabrication</span></td>
+                  <td><span class="badge amber">Etape 1 a faire</span></td>
+                  <td>operateur, 08:40</td>
+                  <td><a class="btn secondary" href="#">Fiche</a></td>
+                </tr>
+                <tr>
+                  <td><a class="serial-link" href="#">TT0008</a></td>
+                  <td>Muza</td>
+                  <td>Caisson Muza</td>
+                  <td><span class="badge green">Stock</span></td>
+                  <td><span class="badge green">3 / 3 OK</span></td>
+                  <td>admin, hier</td>
+                  <td><a class="btn secondary" href="#">Fiche</a></td>
+                </tr>
+                <tr>
+                  <td><a class="serial-link" href="#">AA338</a></td>
+                  <td>Non defini</td>
+                  <td>A affecter</td>
+                  <td><span class="badge neutral">Non affecte</span></td>
+                  <td><span class="badge neutral">Non applicable</span></td>
+                  <td>generation, 06:35</td>
+                  <td><a class="btn secondary" href="#">Affecter</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Activite</div>
+              <h2>Dernieres actions</h2>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="timeline">
+              <div class="log-line">
+                <time>08:43</time>
+                <div><strong>Lot TT0094 scanne</strong><br><span class="muted">Affectation Caisson Muza par operateur</span></div>
+              </div>
+              <div class="log-line">
+                <time>08:41</time>
+                <div><strong>Regle QC modifiee</strong><br><span class="muted">Etape 3 marquee non bloquante</span></div>
+              </div>
+              <div class="log-line">
+                <time>06:35</time>
+                <div><strong>189 numeros generes</strong><br><span class="muted">Export XLS disponible</span></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="workbench">
+        <section id="quality" class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Controle qualite</div>
+              <h2>Process lineaire par produit</h2>
+            </div>
+            <span class="badge amber">10 controles ouverts</span>
+          </div>
+          <div class="panel-body">
+            <div class="process-list">
+              <div class="process-item">
+                <div class="step green">1</div>
+                <div>
+                  <h3>Affectation produit</h3>
+                  <p class="muted">Le lot scanne est rattache a Muza puis a Caisson Muza.</p>
+                </div>
+                <span class="badge green">OK</span>
+              </div>
+              <div class="process-item">
+                <div class="step amber">2</div>
+                <div>
+                  <h3>Controle fabrication</h3>
+                  <p class="muted">Diffusion, cablage, etiquette. Les controles bloquants stoppent le passage en stock.</p>
+                </div>
+                <span class="badge amber">En cours</span>
+              </div>
+              <div class="process-item">
+                <div class="step">3</div>
+                <div>
+                  <h3>Controle final</h3>
+                  <p class="muted">Controle non bloquant possible, puis validation stock uniquement si toutes les etapes requises sont terminees.</p>
+                </div>
+                <span class="badge neutral">A venir</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Personnalisation</div>
+              <h2>Modules de page</h2>
+            </div>
+            <a class="btn taupe" href="#">Personnaliser</a>
+          </div>
+          <div class="panel-body">
+            <div class="layout-preview">
+              <div class="mini-module tall">
+                <span class="handle">::</span>
+                <h3>Table produits</h3>
+                <p class="muted">Largeur principale, hauteur reglable, colonnes deplacees par glisser-deposer.</p>
+              </div>
+              <div>
+                <div class="mini-module">
+                  <span class="handle">::</span>
+                  <h3>Alertes</h3>
+                </div>
+                <div style="height: 12px"></div>
+                <div class="mini-module">
+                  <span class="handle">::</span>
+                  <h3>Dernieres actions</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="serials" class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Generation</div>
+            <h2>Serie de numeros</h2>
+          </div>
+          <span class="badge blue">Derniere generation : AA338</span>
+        </div>
+        <div class="panel-body">
+          <div class="split">
+            <div class="operation-card">
+              <div class="eyebrow">Nouvelle serie</div>
+              <strong>189 numeros</strong>
+              <p class="muted">Quantite modifiable, export XLS de la derniere generation, numeros non affectes par defaut.</p>
+            </div>
+            <div class="operation-card">
+              <div class="eyebrow">Lien QR public</div>
+              <strong>Configurable</strong>
+              <p class="muted">Modele interne ou lien externe selon la configuration admin.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,13 +1,194 @@
 # Changelog
 
-## 1.19.5
+## 1.26.0
 
-- **Logistique** : le champ "Nom bundle" devient "Numero de commande" et devient
-  obligatoire avec le client, que l'on expedie en bundle ou sans bundle.
-- **API / mobile** : l'action logistique expose les choix client fixes et attend
-  aussi le numero de commande pour garder le meme controle que le site Python.
-- **Fiche bundle publique** : les libelles utilisent le vocabulaire commande et
-  affichent les informations produit / sous-ensemble disponibles.
+Architecture CSS externalisée — zéro bloc `<style>` dans les templates, polices 100 % offline.
+
+- **Architecture CSS en couches** : `fonts.css` → `tokens.css` → `reset.css` → `app.css` (legacy) →
+  `legacy/compatibility.css` → `shell.css` → `components.css` → `responsive.css` → `pages/*.css`.
+  Chaque page charge uniquement sa feuille de style spécifique via `{% block head %}`.
+- **22 blocs `<style>` supprimés** des templates (`home.html`, `admin/index.html` + 20 autres).
+  CSS extrait vers `pages/dashboard.css`, `pages/login.css`, `pages/admin.css`,
+  `pages/products.css`, `pages/settings.css`, `pages/logistics.css`, `pages/cms.css`,
+  `pages/public.css`.
+- **Polices 100 % offline** : `fonts.css` déclare les `@font-face` Archivo variable font
+  (latin + latin-ext, 35 + 33 KB) et Material Symbols Rounded — plus aucune requête vers
+  Google Fonts CDN. Fonctionne en intranet isolé sans Internet.
+- **Macros Jinja2** (`macros.html`) : 14 primitives partagées (`ph`, `panel`, `kpi`, `chip`,
+  `btn`, `field`, `toggle`, `pager`…) et `_chips.html` (`status_chip` auto-variante).
+- **Composants CSS** enrichis : `.pg-disabled`, `.ds-field-help`, `.ds-panel-body/row`,
+  `.ds-stack`, `.ds-flex-wrap` ; `.ds-alert` margin-bottom 20 px par défaut ;
+  `.ds-panel` margin-bottom 22 px par défaut.
+- **Brand mobile** : `INNLED` en majuscules dans la topbar mobile (cohérence sidebar desktop).
+- **Preview server** : `preview_server.py` lit le port via `PORT` env var ; `launch.json`
+  avec `autoPort: true` pour le tooling Claude Code.
+
+## 1.25.3
+
+Correctif CSP — cause racine du design non appliqué sur le dashboard.
+
+- `style-src 'self' 'unsafe-inline'` : les blocs `<style>` de `{% block head %}` et les attributs
+  `style="..."` inline (CSS custom properties `--c`) étaient bloqués par le navigateur.
+  Sans ce correctif, toutes les pages utilisant du CSS scopé apparaissaient sans mise en forme.
+- `font-src 'self'` : ajout explicite pour la police locale `MaterialSymbolsRounded.woff2`.
+
+## 1.25.2
+
+Correctif conflits CSS app.css / components.css.
+
+- `body { font-family: var(--font-sans) }` : police Archivo appliquée (app.css forçait Segoe UI).
+- `.app-main { padding: 0 }` : suppression du padding 22px hérité d'app.css qui décalait topbar et contenu.
+- `.app-frame input/select/textarea { margin-bottom: 0 }` : suppression de la marge parasite qui cassait les inputs dans les tableaux.
+- Reset `width: auto` sur les checkboxes/radios pour éviter `width: 100%` hérité.
+- Cache-bust `components.css` mis à jour.
+
+## 1.25.1
+
+Correctif icônes Material Symbols.
+
+- Police `Material Symbols Rounded` maintenant hébergée localement (`app/static/fonts/MaterialSymbolsRounded.woff2`).
+- Suppression de la dépendance externe Google Fonts — fonctionne en intranet isolé.
+- `@font-face` + classe `.material-symbols-rounded` déclarés dans `tokens.css`.
+- Cache-bust `tokens.css` mis à jour.
+
+## 1.25.0
+
+Redesign complet de l'interface intranet.
+
+- **Nouveau design system** : tokens CSS (`tokens.css`), composants partagés (`components.css`),
+  sidebar navy gradient avec pastilles colorées, topbar, classes utilitaires `.ds-*` / `.pg-*`.
+- **Toutes les pages redessinées** : home, dashboard, produits (list, create, attributes, history,
+  import, show), qualité (index, passed), fabrication, logistique (index, bundle), numéros
+  (generate, manage), CMS (intranet, public), paramètres (mirror-sync, public-sheet, quality-controls),
+  utilisateurs (index, password), SAV (form, success), admin (bugs, bug-detail), 404, offline.
+- Macros Jinja2 partagées (`macros.html`) : `ph`, `panel`, `kpi`, `chip`, `btn`, `field`, `alert`.
+- Aucun changement backend (routes, base de données, logique métier inchangés).
+
+## 1.24.1
+
+- **Correctif Sync SQL** : les bascules (toggles) du mapping s'affichaient
+  ratatinees a 16x16 et chevauchaient l'ancienne case a cocher. Cause : `app.css`
+  force `width/height: 16px !important` sur toutes les cases. Le selecteur du
+  toggle est desormais scope a la meme specificite qu'`app.css` (et charge
+  apres), avec `!important` sur les dimensions, pour s'afficher correctement
+  (46x26, curseur qui glisse, vert/gris).
+
+## 1.24.0
+
+Refonte design (suite) — mediatheque du CMS intranet (§5.1 complete).
+
+- **Mediatheque** : nouvelle table `cms_media` (auto-migree au demarrage).
+  Televersement d'images (JPG, PNG, WebP, GIF, SVG) et de PDF (10 Mo max),
+  grille de vignettes, service des fichiers (route dediee), suppression.
+  Nouveau KPI « Medias » sur le tableau de bord CMS.
+- Les blobs ne sont charges qu'au service du fichier (jamais en liste) pour
+  preserver la memoire.
+- Le module editorial natif §5.1 (contenus + statuts + editeur enrichi +
+  mediatheque) est desormais complet ; reserve au superadmin.
+
+## 1.23.2
+
+Refonte design (suite) — editeur enrichi du CMS intranet (§5.1).
+
+- **Editeur enrichi** : barre d'outils (gras, italique, titre, liste, lien,
+  effacer le format) sur une zone `contenteditable`, sans dependance externe
+  (`cms-editor.js`). Le HTML est synchronise dans un input cache soumis avec le
+  formulaire. Remplace la zone de texte simple du corps de contenu.
+- L'ecran de connexion etait deja conforme a la maquette (§4.1) : carte navy/or,
+  bandeau de marque, champs, « Se souvenir de moi », bouton or — aucune
+  modification necessaire.
+- Note : la mediatheque (televersement de medias) reste a implementer ; le corps
+  HTML devra etre assaini avant tout affichage hors du back-office superadmin.
+
+## 1.23.1
+
+Refonte design (suite) — pastilles de statut colorees (handoff §2).
+
+- Nouveau composant **chip** (`.chip` + `.chip--*`) : fond teinte (~12 %), texte
+  en couleur pleine, point. Couleur choisie par une fabrique `status_chip`
+  (`_chips.html`) + strategie : vert (stock/OK), bleu (expedie/vendu), or (fin
+  fabrication / controle qualite), rouge (non conforme), orange (SAV), violet
+  (non affecte), gris (autres).
+- Applique aux colonnes **Statut** de Produits, Logistique et CMS public. Les
+  statuts ne sont plus du texte brut.
+- Aucun changement metier ; composant token-ise, reutilisable.
+
+## 1.23.0
+
+Refonte design (suite) — CMS site intranet : module editorial natif (§5.1).
+
+- **Module editorial natif** : nouvelle table `cms_contents` (auto-migree au
+  demarrage, aucune migration manuelle). Tableau de bord (KPIs publies /
+  brouillons / planifies / archives), **CRUD complet** des contenus
+  (page / article / document / bloc), statuts editoriaux, editeur
+  (titre, slug, type, statut, corps), liste responsive (cartes en mobile).
+- Le CMS intranet ne depend plus de Directus pour la gestion de base des
+  contenus ; Directus reste accessible en complement (contenus avances).
+- Mediatheque et editeur enrichi (barre d'outils riche) prevus en iteration
+  suivante. Reserve au superadmin.
+
+## 1.22.0
+
+Refonte design (suite) — split du CMS en deux modules (handoff §5).
+
+- **CMS site public** (`/cms/public`) : bandeau de perimetre, KPIs (numeros
+  publies / masques), liste des numeros de serie avec **bascule de visibilite**
+  par numero. Masquer un numero le persiste (`app_settings`) et **l'exclut
+  reellement de la base miroir** a la prochaine synchronisation.
+- **CMS site intranet** (`/cms/intranet`) : portail editorial. La gestion des
+  contenus reste assuree par le CMS Directus integre (lien) ; le module editorial
+  natif complet (contenus, mediatheque, editeur) est prevu en iteration suivante.
+- **Navigation** : deux entrees « CMS site intranet » et « CMS site public »
+  remplacent l'ancien lien unique « CMS interne ». Reserve au superadmin.
+- Aucune table ajoutee : la visibilite publique est stockee en `app_settings`.
+
+## 1.21.0
+
+Refonte design (suite) — Sync SQL : mapping des colonnes vers la base miroir.
+
+- **Sync SQL** : la selection des champs repliques est presentee **par table
+  miroir** (`mirror_public_product_sheets`, `mirror_public_bundles`) : colonnes
+  en monospace, cles (`serial` / `product_serial`) **verrouillees** (badge
+  « Cle », toujours synchronisees), bascule (toggle) par colonne, ligne teintee
+  en vert si active, compteur live « X / Y champs » par table.
+- **Aucun changement backend** : memes champs de formulaire (`public_fields[]`,
+  `public_bundle_fields[]`, `public_custom_field_ids[]`) et meme persistance
+  (`public_product_sheet_settings`). La synchro exclut deja les colonnes
+  decochees des ecritures miroir et inclut toujours les cles.
+- Demarrage de la **bibliotheque de composants** (`components.css`) : composant
+  `toggle` token-ise reutilisable ; `sync-mapping.js` pour le compteur (Observer).
+
+## 1.20.1
+
+Refonte design (suite) — tableaux responsives.
+
+- **Tableaux -> cartes (mobile)** : sous 760px, les tableaux se transforment en
+  cartes empilees, sans defilement horizontal (exigence audit §8). Strategie CSS
+  par `data-label` (TableStrategy desktop / CardStrategy mobile, meme balisage).
+- Convertis avec libelles par cellule : **Produits**, **Utilisateurs**,
+  **Logistique**. Convertis en cartes empilees (tableaux denses en saisie) :
+  **Controle qualite**, **Fin de fabrication**.
+- Cellules de saisie sans libelle affichees en pleine largeur ; cellules de
+  lecture libellees (libelle a gauche, valeur a droite).
+- Aucune route ni logique metier modifiee.
+
+## 1.20.0
+
+Demarrage de la refonte design (handoff v1.19.3), par phases.
+
+- **Fondation** : `app/static/css/tokens.css` — source unique de verite
+  (couleurs navy/or, typographie Archivo, espacements, rayons, ombres) issue du
+  handoff §2. Aucune valeur en dur dupliquee.
+- **Navigation mobile (correctif P0)** : sous 980px, la barre laterale devient
+  un **tiroir** glissant depuis la gauche (`mobile-nav.css` + `mobile-nav.js`),
+  avec voile ; ouverture au hamburger de la topbar, fermeture par voile, clic
+  d'un item ou touche Echap. Cibles tactiles >= 44px. Remplace l'ancien
+  comportement « barre empilee ».
+- **Polices** : Archivo + Material Symbols Rounded (Google Fonts) avec repli
+  `system-ui` si l'intranet est hors-ligne.
+- Aucune route, vue ni regle metier modifiee.
+- Phases suivantes prevues : tableaux -> cartes, refonte ecran par ecran,
+  mapping colonnes Sync SQL persiste, split CMS intranet/public.
 
 ## 1.19.3
 

@@ -1,0 +1,710 @@
+{
+  "bboxEmu": {
+    "xEmu": 0,
+    "yEmu": 0,
+    "widthEmu": 10063163,
+    "heightEmu": 28717875
+  },
+  "elements": [
+    {
+      "id": "1",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 1345406,
+        "yEmu": 0,
+        "widthEmu": 2838450,
+        "heightEmu": 514350
+      },
+      "text": "Génération des numéros de série"
+    },
+    {
+      "id": "2",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 1635919,
+        "yEmu": 1219200,
+        "widthEmu": 2257425,
+        "heightEmu": 514350
+      },
+      "text": "Produit créé: Non affecte"
+    },
+    {
+      "id": "3",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 1283494,
+        "yEmu": 2438400,
+        "widthEmu": 2962275,
+        "heightEmu": 514350
+      },
+      "text": "Affectation produit / sous-ensemble"
+    },
+    {
+      "id": "4",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 1702594,
+        "yEmu": 3657600,
+        "widthEmu": 2124075,
+        "heightEmu": 514350
+      },
+      "text": "Statut: Controle qualite"
+    },
+    {
+      "id": "5",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 1940719,
+        "yEmu": 4876800,
+        "widthEmu": 1647825,
+        "heightEmu": 514350
+      },
+      "text": "Contrôle qualité"
+    },
+    {
+      "id": "6",
+      "type": 5,
+      "geom": 133,
+      "bbox": {
+        "xEmu": 3505200,
+        "yEmu": 6096000,
+        "widthEmu": 1352550,
+        "heightEmu": 1352550
+      },
+      "text": "Résultat QC"
+    },
+    {
+      "id": "7",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 0,
+        "yEmu": 8153400,
+        "widthEmu": 2695575,
+        "heightEmu": 514350
+      },
+      "text": "Statut: Controle qualite etape X"
+    },
+    {
+      "id": "8",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 3171825,
+        "yEmu": 8153400,
+        "widthEmu": 2019300,
+        "heightEmu": 514350
+      },
+      "text": "Statut: Non conforme"
+    },
+    {
+      "id": "9",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 2876550,
+        "yEmu": 9372600,
+        "widthEmu": 2609850,
+        "heightEmu": 514350
+      },
+      "text": "Correction / reprise éventuelle"
+    },
+    {
+      "id": "10",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6162675,
+        "yEmu": 8153400,
+        "widthEmu": 2381250,
+        "heightEmu": 514350
+      },
+      "text": "Statut: Fiche fin fabrication"
+    },
+    {
+      "id": "11",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7162800,
+        "yEmu": 9372600,
+        "widthEmu": 2409825,
+        "heightEmu": 514350
+      },
+      "text": "Remplir fiche fin fabrication"
+    },
+    {
+      "id": "12",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6910388,
+        "yEmu": 10591800,
+        "widthEmu": 2914650,
+        "heightEmu": 514350
+      },
+      "text": "Date fabrication + ordre fabrication"
+    },
+    {
+      "id": "13",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6672263,
+        "yEmu": 11811000,
+        "widthEmu": 3390900,
+        "heightEmu": 514350
+      },
+      "text": "Champs personnalisés: Fin de production"
+    },
+    {
+      "id": "14",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7253288,
+        "yEmu": 13030200,
+        "widthEmu": 2228850,
+        "heightEmu": 514350
+      },
+      "text": "Statut: Fin de fabrication"
+    },
+    {
+      "id": "15",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7548563,
+        "yEmu": 14249400,
+        "widthEmu": 1638300,
+        "heightEmu": 514350
+      },
+      "text": "Entrée en stock"
+    },
+    {
+      "id": "16",
+      "type": 5,
+      "geom": 133,
+      "bbox": {
+        "xEmu": 6162675,
+        "yEmu": 15468600,
+        "widthEmu": 2381250,
+        "heightEmu": 2381250
+      },
+      "text": "Fiche complète et QC OK ?"
+    },
+    {
+      "id": "17",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6367463,
+        "yEmu": 18554700,
+        "widthEmu": 1971675,
+        "heightEmu": 514350
+      },
+      "text": "Emplacement: Stock"
+    },
+    {
+      "id": "18",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6719888,
+        "yEmu": 19773900,
+        "widthEmu": 1266825,
+        "heightEmu": 514350
+      },
+      "text": "Logistique"
+    },
+    {
+      "id": "19",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 5762625,
+        "yEmu": 20993100,
+        "widthEmu": 3181350,
+        "heightEmu": 514350
+      },
+      "text": "Champs logistiques + client obligatoire"
+    },
+    {
+      "id": "20",
+      "type": 5,
+      "geom": 133,
+      "bbox": {
+        "xEmu": 6538913,
+        "yEmu": 22212300,
+        "widthEmu": 1628775,
+        "heightEmu": 1628775
+      },
+      "text": "Action logistique"
+    },
+    {
+      "id": "21",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6767513,
+        "yEmu": 24545925,
+        "widthEmu": 3009900,
+        "heightEmu": 514350
+      },
+      "text": "Bundle BDLxxxxxx + QR + étiquette"
+    },
+    {
+      "id": "22",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6410325,
+        "yEmu": 25765125,
+        "widthEmu": 1885950,
+        "heightEmu": 514350
+      },
+      "text": "Expédition possible"
+    },
+    {
+      "id": "23",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6281738,
+        "yEmu": 26984325,
+        "widthEmu": 2143125,
+        "heightEmu": 514350
+      },
+      "text": "Emplacement: Expedie"
+    },
+    {
+      "id": "24",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6353175,
+        "yEmu": 28203525,
+        "widthEmu": 2000250,
+        "heightEmu": 514350
+      },
+      "text": "Produit sorti du stock"
+    },
+    {
+      "id": "25",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 2764631,
+        "yEmu": 514350,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "26",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 2764631,
+        "yEmu": 1733550,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "27",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 2764631,
+        "yEmu": 2952750,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "28",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 2764631,
+        "yEmu": 4171950,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "29",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 3120628,
+        "yEmu": 5035153,
+        "widthEmu": 704850,
+        "heightEmu": 1416844,
+        "rotation": 16200000,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "30",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 2412206,
+        "yEmu": 6384131,
+        "widthEmu": 704850,
+        "heightEmu": 2833688,
+        "rotation": 5400000
+      },
+      "text": ""
+    },
+    {
+      "id": "31",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 942975,
+        "yEmu": 7686675,
+        "widthEmu": 809625,
+        "heightEmu": 228600
+      },
+      "text": "En attente"
+    },
+    {
+      "id": "32",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 675084,
+        "yEmu": 6063853,
+        "widthEmu": 2762250,
+        "heightEmu": 1416844,
+        "rotation": 5400000
+      },
+      "text": ""
+    },
+    {
+      "id": "33",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 4181475,
+        "yEmu": 7448550,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "34",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 3700463,
+        "yEmu": 7686675,
+        "widthEmu": 962025,
+        "heightEmu": 228600
+      },
+      "text": "KO bloquant"
+    },
+    {
+      "id": "35",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 4181475,
+        "yEmu": 8667750,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "36",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 5414963,
+        "yEmu": 6215063,
+        "widthEmu": 704850,
+        "heightEmu": 3171825,
+        "rotation": 16200000,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "37",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7162800,
+        "yEmu": 7686675,
+        "widthEmu": 381000,
+        "heightEmu": 228600
+      },
+      "text": "OK"
+    },
+    {
+      "id": "38",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 7508081,
+        "yEmu": 8512969,
+        "widthEmu": 704850,
+        "heightEmu": 1014413,
+        "rotation": 16200000,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "39",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 8367713,
+        "yEmu": 9886950,
+        "widthEmu": 1,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "40",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 8367713,
+        "yEmu": 11106150,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "41",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 8367713,
+        "yEmu": 12325350,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "42",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 8367713,
+        "yEmu": 13544550,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "43",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 7508082,
+        "yEmu": 14608969,
+        "widthEmu": 704850,
+        "heightEmu": 1014413,
+        "rotation": 5400000
+      },
+      "text": ""
+    },
+    {
+      "id": "44",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 8667750,
+        "widthEmu": 0,
+        "heightEmu": 6800850,
+        "verticalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "45",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7153275,
+        "yEmu": 11953875,
+        "widthEmu": 400050,
+        "heightEmu": 228600
+      },
+      "text": "Non"
+    },
+    {
+      "id": "46",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 17849850,
+        "widthEmu": 1,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "47",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7162800,
+        "yEmu": 18087975,
+        "widthEmu": 381000,
+        "heightEmu": 228600
+      },
+      "text": "Oui"
+    },
+    {
+      "id": "48",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353301,
+        "yEmu": 19069050,
+        "widthEmu": 0,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "49",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 20288250,
+        "widthEmu": 1,
+        "heightEmu": 704850,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "50",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 21507450,
+        "widthEmu": 1,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "51",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 7460457,
+        "yEmu": 23733919,
+        "widthEmu": 704850,
+        "heightEmu": 919163,
+        "rotation": 16200000,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "52",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 7772400,
+        "yEmu": 24079200,
+        "widthEmu": 1000125,
+        "heightEmu": 228600
+      },
+      "text": "Créer bundle"
+    },
+    {
+      "id": "53",
+      "type": 5,
+      "geom": 102,
+      "bbox": {
+        "xEmu": 7460457,
+        "yEmu": 24953119,
+        "widthEmu": 704850,
+        "heightEmu": 919163,
+        "rotation": 5400000
+      },
+      "text": ""
+    },
+    {
+      "id": "54",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 23841075,
+        "widthEmu": 1,
+        "heightEmu": 1924050,
+        "horizontalFlip": true
+      },
+      "text": ""
+    },
+    {
+      "id": "55",
+      "type": 5,
+      "geom": 5,
+      "bbox": {
+        "xEmu": 6562725,
+        "yEmu": 24688800,
+        "widthEmu": 1581150,
+        "heightEmu": 228600
+      },
+      "text": "Expédier sans bundle"
+    },
+    {
+      "id": "56",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 26279475,
+        "widthEmu": 1,
+        "heightEmu": 704850
+      },
+      "text": ""
+    },
+    {
+      "id": "57",
+      "type": 5,
+      "geom": 96,
+      "bbox": {
+        "xEmu": 7353300,
+        "yEmu": 27498675,
+        "widthEmu": 1,
+        "heightEmu": 704850,
+        "horizontalFlip": true
+      },
+      "text": ""
+    }
+  ]
+}

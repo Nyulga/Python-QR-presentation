@@ -1,25 +1,41 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell">
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h1>Journal des bugs</h1>
-        <p class="muted">Exceptions non gerees capturees depuis l'intranet et le miroir public. Les secrets sont redactes avant persistance.</p>
-        <span class="badge">{{ total }} entree(s) — {{ total - (entries | selectattr('resolved') | list | length) if entries else 0 }} non resolue(s)</span>
-      </div>
-      <form method="post" action="/admin/bugs/purge" class="inline-form" data-confirm="Supprimer toutes les entrees du journal ? Cette action est irreversible.">
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>Journal des bugs</h1>
+      <p>Exceptions non gérées capturées depuis l'intranet et le miroir public. Les secrets sont rédigés avant persistance.</p>
+    </div>
+    <div class="ds-ph-actions">
+      <span class="ds-badge">{{ total }} entrée(s){% if entries %} — {{ total - (entries | selectattr('resolved') | list | length) }} non résolue(s){% endif %}</span>
+      <form method="post" action="/admin/bugs/purge" data-confirm="Supprimer toutes les entrées du journal ? Cette action est irréversible.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn red compact" type="submit">Tout supprimer</button>
+        <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">delete_sweep</span>
+          Tout supprimer
+        </button>
       </form>
     </div>
+  </div>
 
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
 
-    <form method="get" action="/admin/bugs" class="filter-bar">
+  <div class="ds-panel">
+
+    {# ── Barre de filtres ── #}
+    <form class="bugs-filter-bar" method="get" action="/admin/bugs">
       <select name="source">
         <option value="" {% if not source_filter %}selected{% endif %}>Toutes sources</option>
         <option value="intranet" {% if source_filter == "intranet" %}selected{% endif %}>intranet</option>
@@ -27,80 +43,96 @@
       </select>
       <label class="check-row">
         <input type="checkbox" name="only_unresolved" value="1" {% if only_unresolved %}checked{% endif %}>
-        Non resolues seulement
+        Non résolues seulement
       </label>
-      <input type="text" name="q" value="{{ q_filter }}" placeholder="Chercher chemin / exception / message…" maxlength="100">
-      <button class="btn compact" type="submit">Filtrer</button>
+      <input type="text" name="q" value="{{ q_filter }}" placeholder="Chercher chemin / exception / message…" maxlength="100" style="flex:1;min-width:180px">
+      <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        Filtrer
+      </button>
       {% if source_filter or q_filter or only_unresolved %}
-        <a href="/admin/bugs" class="btn compact">Reinitialiser</a>
+        <a href="/admin/bugs" class="ds-btn ds-btn-ghost ds-btn-sm">Réinitialiser</a>
       {% endif %}
     </form>
-  </section>
 
-  <section class="panel">
-    {% if entries %}
-      <div class="table-wrap">
-        <table>
-          <tr>
-            <th>#</th>
-            <th>Date</th>
-            <th>Source</th>
-            <th>Methode / Chemin</th>
-            <th>Exception</th>
-            <th>Message</th>
-            <th>Etat</th>
-            <th>Actions</th>
-          </tr>
-          {% for entry in entries %}
-            <tr class="{% if entry.resolved %}bug-resolved{% else %}bug-open{% endif %}">
-              <td><a href="/admin/bugs/{{ entry.id }}" class="code-link">#{{ entry.id }}</a></td>
-              <td class="muted small">{{ entry.created_at | local_datetime }}</td>
-              <td><span class="badge {% if entry.source == 'public' %}badge-warn{% endif %}">{{ entry.source }}</span></td>
-              <td class="code-cell">
-                {% if entry.method %}<code class="method-tag">{{ entry.method }}</code>{% endif %}
-                <span class="muted">{{ entry.path or "-" }}</span>
-              </td>
-              <td><code>{{ entry.exc_type or "-" }}</code></td>
-              <td class="muted">{{ (entry.message or "")[:120] }}{% if (entry.message or "") | length > 120 %}…{% endif %}</td>
-              <td>
-                {% if entry.resolved %}
-                  <span class="badge badge-ok">Resolue</span>
-                {% else %}
-                  <span class="badge badge-bad">Ouverte</span>
-                {% endif %}
-              </td>
-              <td>
-                <form method="post" action="/admin/bugs/{{ entry.id }}/resolve" class="inline-form">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  {% if entry.resolved %}
-                    <input type="hidden" name="resolved" value="0">
-                    <button class="btn compact" type="submit">Rouvrir</button>
-                  {% else %}
-                    <input type="hidden" name="resolved" value="1">
-                    <button class="btn compact" type="submit">Resoudre</button>
-                  {% endif %}
-                </form>
-              </td>
+    {% if not entries %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        Aucune entrée dans le journal{% if source_filter or q_filter or only_unresolved %} pour ces filtres{% endif %}.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Source</th>
+              <th>Méthode / Chemin</th>
+              <th>Exception</th>
+              <th>Message</th>
+              <th>État</th>
+              <th></th>
             </tr>
-          {% endfor %}
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr class="{% if entry.resolved %}bug-resolved{% else %}bug-open{% endif %}">
+                <td><a href="/admin/bugs/{{ entry.id }}" class="code-link">#{{ entry.id }}</a></td>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ entry.created_at | local_datetime }}</td>
+                <td>
+                  <span class="pg-chip {% if entry.source == 'public' %}pg-chip-warn{% else %}pg-chip-gray{% endif %}">
+                    <span class="pg-chip-dot"></span>{{ entry.source }}
+                  </span>
+                </td>
+                <td>
+                  {% if entry.method %}<code class="method-tag">{{ entry.method }}</code>{% endif %}
+                  <span class="ds-muted-sm">{{ entry.path or "—" }}</span>
+                </td>
+                <td style="font-family:var(--font-mono);font-size:12.5px">{{ entry.exc_type or "—" }}</td>
+                <td class="ds-muted-sm">{{ (entry.message or "")[:120] }}{% if (entry.message or "") | length > 120 %}…{% endif %}</td>
+                <td>
+                  {% if entry.resolved %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Ouverte</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <form method="post" action="/admin/bugs/{{ entry.id }}/resolve">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    {% if entry.resolved %}
+                      <input type="hidden" name="resolved" value="0">
+                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Rouvrir</button>
+                    {% else %}
+                      <input type="hidden" name="resolved" value="1">
+                      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">Résoudre</button>
+                    {% endif %}
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
 
       {% if total_pages > 1 %}
-        <div class="pagination">
+        <nav class="pg-pager" aria-label="Pagination journal bugs">
           {% if page > 1 %}
-            <a href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page-1) }}" class="btn compact">&laquo; Precedent</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page-1) }}">Précédent</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Précédent</span>
           {% endif %}
-          <span class="muted">Page {{ page }} / {{ total_pages }}</span>
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if page < total_pages %}
-            <a href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page+1) }}" class="btn compact">Suivant &raquo;</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page+1) }}">Suivant</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Suivant</span>
           {% endif %}
-        </div>
+        </nav>
       {% endif %}
-
-    {% else %}
-      <p class="muted">Aucune entree dans le journal{% if source_filter or q_filter or only_unresolved %} pour ces filtres{% endif %}.</p>
     {% endif %}
-  </section>
-</main>
+
+  </div>
+</div>
 {% endblock %}

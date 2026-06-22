@@ -1,125 +1,166 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/logistics.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell page-module-grid" data-page-layout="bundle_detail">
-  <section class="panel page-module" data-page-module="bundle_summary" data-default-x="0" data-default-y="0" data-default-w="5" data-default-h="5">
-    <div class="app-header">
-      <div>
-        <h1>{{ ui_edit("bundle.title", "Bundle") }} {{ bundle.serial }}</h1>
-        {% if bundle.label %}<p class="muted">{{ ui_edit("bundle.order_number", "Numero de commande") }} : {{ bundle.label }}</p>{% endif %}
-        <span class="badge">{{ bundle.item_count }} {{ ui_edit("bundle.items", "produit(s)") }}</span>
-      </div>
-      <div class="actions">
-        <a class="btn secondary" href="/logistique">{{ ui_edit("bundle.back", "Retour Logistique") }}</a>
-      </div>
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("bundle.title", "Bundle") }} {{ bundle.serial }}</h1>
+      {% if bundle.label %}
+        <p>{{ ui_edit("bundle.order_number", "Numéro de commande") }} : <strong>{{ bundle.label }}</strong></p>
+      {% endif %}
     </div>
-
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
-
-    <div class="bundle-head">
-      <div class="bundle-qr">
-        <img src="/logistique/bundle/{{ bundle.serial }}/qr.svg" alt="QR {{ bundle.serial }}" width="180" height="180">
-        <a class="btn compact" href="/logistique/bundle/{{ bundle.serial }}/qr.svg" download="bundle-{{ bundle.serial }}.svg">{{ ui_edit("bundle.qr_download", "Telecharger le QR") }}</a>
-        <form class="label-export" method="get" action="/logistique/bundle/{{ bundle.serial }}/label.pdf">
-          <select name="copies" aria-label="Nombre d'exemplaires">
-            {% for n in range(1, 9) %}<option value="{{ n }}">{{ n }} ex.</option>{% endfor %}
-          </select>
-          <button class="btn purple compact" type="submit">{{ ui_edit("bundle.label_pdf", "Etiquette J8165 (PDF)") }}</button>
-        </form>
-      </div>
-      <div class="bundle-info">
-        <p><strong>{{ ui_edit("bundle.serial", "Numero de serie bundle") }} :</strong> {{ bundle.serial }}</p>
-        {% if bundle.label %}
-          <p><strong>{{ ui_edit("bundle.order_number", "Numero de commande") }} :</strong> {{ bundle.label }}</p>
-        {% endif %}
-        <p><strong>{{ ui_edit("bundle.created_by", "Cree par") }} :</strong> {{ bundle.created_by }} - {{ bundle.created_at | local_datetime }}</p>
-        <p class="muted"><strong>{{ ui_edit("bundle.public_url", "Lien public") }} :</strong> {{ bundle_public_url }}</p>
-      </div>
+    <div class="ds-ph-actions">
+      <span class="ds-badge">{{ bundle.item_count }} {{ ui_edit("bundle.items", "produit(s)") }}</span>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("bundle.back", "Retour Logistique") }}
+      </a>
     </div>
-  </section>
+  </div>
 
-  <section class="panel page-module" data-page-module="bundle_products" data-default-x="5" data-default-y="0" data-default-w="7" data-default-h="5">
-    <h2>{{ ui_edit("bundle.products_title", "Produits du bundle") }}</h2>
-    <section class="app-customize-only product-table-customization">
-      <div class="reference-card catalog-step-card" data-column-visibility-panel="bundle_products">
-        <div class="catalog-form-heading">
-          <div>
-            <h3>{{ ui_edit("bundle.table_fields_title", "Colonnes visibles du bundle") }}</h3>
-            <p class="muted">{{ ui_edit("bundle.table_fields_help", "Choisis les informations affichees dans la fiche bundle interne.") }}</p>
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="bundle-detail-grid">
+
+    {# ── Gauche : QR + infos ── #}
+    <div class="ds-stack">
+
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">QR Code</span>
+        </div>
+        <div class="bundle-qr-card">
+          <img src="/logistique/bundle/{{ bundle.serial }}/qr.svg" alt="QR {{ bundle.serial }}" width="180" height="180">
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bundle/{{ bundle.serial }}/qr.svg" download="bundle-{{ bundle.serial }}.svg">
+            <span class="material-symbols-rounded" aria-hidden="true">download</span>
+            {{ ui_edit("bundle.qr_download", "Télécharger le QR") }}
+          </a>
+          <form class="bundle-qr-label-row" method="get" action="/logistique/bundle/{{ bundle.serial }}/label.pdf">
+            <select name="copies" aria-label="{{ ui_text('bundle.label_copies_aria', 'Nombre d\'exemplaires') }}" style="width:80px">
+              {% for n in range(1, 9) %}<option value="{{ n }}">{{ n }} ex.</option>{% endfor %}
+            </select>
+            <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+              <span class="material-symbols-rounded" aria-hidden="true">print</span>
+              {{ ui_edit("bundle.label_pdf", "Étiquette J8165 (PDF)") }}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("bundle.info_title", "Informations") }}</span>
+        </div>
+        <div class="bundle-info-rows">
+          <div class="bundle-info-row">
+            <span>{{ ui_edit("bundle.serial", "Numéro de série bundle") }}</span>
+            <strong>{{ bundle.serial }}</strong>
           </div>
-          <span class="badge">{{ ui_edit("products.customize_badge", "Personnalisation") }}</span>
-        </div>
-
-        <div class="column-visibility-grid">
-          {% for column in available_bundle_columns %}
-            <label class="check-row column-choice">
-              <input type="hidden" value="{{ column.id }}" data-column-choice-id="{{ column.id }}">
-              <input
-                type="checkbox"
-                value="{{ column.id }}"
-                data-column-choice-visible="{{ column.id }}"
-                {% if column.visible %}checked{% endif %}
-                {% if column.required %}checked disabled{% endif %}
-              >
-              <span>
-                {% if column.ui_key %}
-                  {{ ui_edit(column.ui_key, column.label) }}
-                {% else %}
-                  {{ column.label }}
-                {% endif %}
-              </span>
-            </label>
-          {% endfor %}
+          {% if bundle.label %}
+            <div class="bundle-info-row">
+              <span>{{ ui_edit("bundle.order_number", "Numéro de commande") }}</span>
+              <strong>{{ bundle.label }}</strong>
+            </div>
+          {% endif %}
+          <div class="bundle-info-row">
+            <span>{{ ui_edit("bundle.created_by", "Créé par") }}</span>
+            <strong>{{ bundle.created_by }} — {{ bundle.created_at | local_datetime }}</strong>
+          </div>
+          <div class="bundle-info-row">
+            <span>{{ ui_edit("bundle.public_url", "Lien public") }}</span>
+            <code>{{ bundle_public_url }}</code>
+          </div>
         </div>
       </div>
-    </section>
-    <div class="table-wrap">
-      <table data-column-layout-table="bundle_products">
-        <thead>
-          <tr>
-            {% for column in bundle_columns %}
-              <th data-column-id="{{ column.id }}">
-                <span>
-                  {% if column.ui_key %}
-                    {{ ui_edit(column.ui_key, column.label) }}
-                  {% else %}
-                    {{ column.label }}
-                  {% endif %}
-                </span>
-                <span class="column-drag-handle" aria-hidden="true">::</span>
-              </th>
+
+    </div>
+
+    {# ── Droite : produits du bundle ── #}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("bundle.products_title", "Produits du bundle") }}</span>
+        <span class="ds-badge">{{ bundle.item_count }}</span>
+      </div>
+
+      <section class="app-customize-only product-table-customization" style="padding:14px 20px;border-bottom:1px solid var(--border)">
+        <div class="reference-card catalog-step-card" data-column-visibility-panel="bundle_products">
+          <div class="catalog-form-heading">
+            <div>
+              <h3>{{ ui_edit("bundle.table_fields_title", "Colonnes visibles du bundle") }}</h3>
+              <p class="muted" style="font-size:12.5px">{{ ui_edit("bundle.table_fields_help", "Choisis les informations affichées dans la fiche bundle interne.") }}</p>
+            </div>
+            <span class="ds-badge">{{ ui_edit("products.customize_badge", "Personnalisation") }}</span>
+          </div>
+          <div class="column-visibility-grid">
+            {% for column in available_bundle_columns %}
+              <label class="check-row column-choice">
+                <input type="hidden" value="{{ column.id }}" data-column-choice-id="{{ column.id }}">
+                <input
+                  type="checkbox"
+                  value="{{ column.id }}"
+                  data-column-choice-visible="{{ column.id }}"
+                  {% if column.visible %}checked{% endif %}
+                  {% if column.required %}checked disabled{% endif %}
+                >
+                <span>{% if column.ui_key %}{{ ui_edit(column.ui_key, column.label) }}{% else %}{{ column.label }}{% endif %}</span>
+              </label>
             {% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in bundle["items"] %}
+          </div>
+        </div>
+      </section>
+
+      <div class="pg-table-wrap">
+        <table class="pg-table" data-column-layout-table="bundle_products">
+          <thead>
             <tr>
               {% for column in bundle_columns %}
-                {% if column.kind == "serial" %}
-                  <td><a class="serial-link" href="{{ path('/products/create', sn=item.serial) }}">{{ item.serial }}</a></td>
-                {% elif column.kind == "product_family" %}
-                  <td>{{ item.product_family }}</td>
-                {% elif column.kind == "produit" %}
-                  <td>{{ item.produit }}</td>
-                {% elif column.kind == "ordre_fabrication" %}
-                  <td>{{ item.ordre_fabrication }}</td>
-                {% elif column.kind == "statut" %}
-                  <td>{{ item.statut }}</td>
-                {% elif column.kind == "emplacement" %}
-                  <td>{{ item.emplacement }}</td>
-                {% elif column.kind == "date_fab" %}
-                  <td>{{ item.date_fab }}</td>
-                {% elif column.kind == "fiche" %}
-                  <td><a href="{{ path('/products/history', sn=item.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a></td>
-                {% endif %}
+                <th data-column-id="{{ column.id }}">
+                  <span>{% if column.ui_key %}{{ ui_edit(column.ui_key, column.label) }}{% else %}{{ column.label }}{% endif %}</span>
+                  <span class="column-drag-handle" aria-hidden="true">::</span>
+                </th>
               {% endfor %}
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for item in bundle["items"] %}
+              <tr>
+                {% for column in bundle_columns %}
+                  {% if column.kind == "serial" %}
+                    <td><a class="pg-serial-link" href="{{ path('/products/create', sn=item.serial) }}">{{ item.serial }}</a></td>
+                  {% elif column.kind == "product_family" %}
+                    <td>{{ item.product_family }}</td>
+                  {% elif column.kind == "produit" %}
+                    <td>{{ item.produit }}</td>
+                  {% elif column.kind == "ordre_fabrication" %}
+                    <td>{{ item.ordre_fabrication }}</td>
+                  {% elif column.kind == "statut" %}
+                    <td>{{ item.statut }}</td>
+                  {% elif column.kind == "emplacement" %}
+                    <td>{{ item.emplacement }}</td>
+                  {% elif column.kind == "date_fab" %}
+                    <td>{{ item.date_fab }}</td>
+                  {% elif column.kind == "fiche" %}
+                    <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=item.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a></td>
+                  {% endif %}
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
-  </section>
-</main>
+
+  </div>
+</div>
 {% endblock %}

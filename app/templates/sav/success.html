@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell narrow">
-  <section class="panel">
-    <h1>Demande SAV envoyée</h1>
-    <p>Votre demande a bien été enregistrée.</p>
-    <p>Numéro de série : <strong>{{ serial }}</strong></p>
-    <a class="btn full" href="{{ path('/product', sn=serial) }}">Retour fiche produit</a>
-  </section>
-</main>
+<div class="sav-success-wrap">
+  <div class="sav-success-icon">
+    <span class="material-symbols-rounded" style="font-size:inherit">check_circle</span>
+  </div>
+  <h1 class="sav-success-title">{{ ui_edit("sav.success_title", "Demande SAV envoyée") }}</h1>
+  <p class="sav-success-sub">{{ ui_edit("sav.success_message", "Votre demande a bien été enregistrée.") }}</p>
+  <p class="sav-success-sub" style="margin-bottom:24px">{{ ui_edit("sav.serial_label", "Numéro de série") }} : <strong>{{ serial }}</strong></p>
+  <a class="ds-btn ds-btn-gold ds-btn-full" href="{{ path('/product', sn=serial) }}">{{ ui_edit("sav.back_to_product", "Retour fiche produit") }}</a>
+</div>
 {% endblock %}

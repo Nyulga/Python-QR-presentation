@@ -1,0 +1,101 @@
+/* =============================================================================
+   legacy/compatibility.css — Pont de compatibilite APSYS QR
+   -----------------------------------------------------------------------------
+   Ce fichier contient les anciens tokens CSS de app.css encore references par
+   des templates NON ENCORE MIGRES vers la charte v1.19.3.
+
+   REGLES D'UTILISATION :
+   - Chaque alias mappe un ancien token vers son equivalent v1.19.3 dans tokens.css.
+   - Supprimer un alias DES que l'ecran qui l'utilise a ete migre.
+   - Ne JAMAIS ajouter de nouveaux styles ici : ce fichier ne fait que bridger.
+   - Objectif : disparaitre completement avant la mise en production finale.
+
+   PLAN DE RETRAIT (par ecran migre) :
+   - home.html         → supprimer aliases --innled-navy-*, --bg-app, --innled-cream
+   - admin/index.html  → supprimer aliases KPI et tableau
+   - product/list.html → supprimer aliases .table-* legacy
+   - ... (a completer au fil des migrations)
+   ============================================================================= */
+
+:root {
+  /* -------------------------------------------------------------------------
+     Aliases navy — app.css utilisait --innled-navy-* et --color-sidebar-*
+     ------------------------------------------------------------------------- */
+  --innled-navy-950: var(--navy-900);
+  --innled-navy-900: var(--navy-900);
+  --innled-navy-850: var(--navy-800);
+  --innled-navy-800: var(--navy-800);
+  --innled-navy-700: var(--navy-700);
+  --color-sidebar-start: var(--navy-700);
+  --color-sidebar-end: var(--navy-900);
+  --sidebar-start: var(--navy-700);
+  --sidebar-end: var(--navy-900);
+  --sidebar-active: var(--gold-deep);
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+
+  /* -------------------------------------------------------------------------
+     Aliases or / creme
+     ------------------------------------------------------------------------- */
+  --innled-gold: var(--gold);
+  --innled-gold-light: var(--gold-light);
+  --innled-gold-soft: color-mix(in srgb, var(--gold) 14%, #fff);
+  --innled-gold-dark: var(--gold-deep);
+  --innled-cream: var(--cream);
+  --innled-cream-2: var(--card);
+  --innled-bg: var(--cream-bg);
+  --bg-app: var(--cream-bg);
+  --bg-main: var(--cream);
+  --innled-white: #ffffff;
+
+  /* -------------------------------------------------------------------------
+     Aliases texte
+     ------------------------------------------------------------------------- */
+  --innled-text: var(--ink);
+  --innled-text-soft: var(--text-muted);
+  --innled-text-muted: var(--text-faint);
+  --text-main: var(--ink);
+  --color-text: var(--ink);
+  --color-text-muted: var(--text-muted);
+
+  /* -------------------------------------------------------------------------
+     Aliases surfaces et bordures
+     ------------------------------------------------------------------------- */
+  --innled-border: var(--border-strong);
+  --innled-border-soft: var(--border);
+  --color-border: var(--field-border);
+  --border-color: var(--field-border);
+  --surface: var(--card);
+  --color-surface: var(--card);
+  --color-bg: var(--cream-bg);
+  --bg: var(--cream-bg);
+
+  /* -------------------------------------------------------------------------
+     Aliases semantiques
+     ------------------------------------------------------------------------- */
+  --innled-success: var(--ok-icon);
+  --innled-success-soft: color-mix(in srgb, var(--ok-icon) 12%, #fff);
+  --innled-danger: var(--danger);
+  --innled-danger-soft: color-mix(in srgb, var(--danger) 8%, #fff);
+  --innled-warning: var(--warn);
+  --innled-warning-soft: color-mix(in srgb, var(--warn) 12%, #fff);
+  --color-success: var(--ok-icon);
+  --color-danger: var(--danger);
+  --color-warning: var(--warn);
+  --success: var(--ok-icon);
+  --success-soft: color-mix(in srgb, var(--ok-icon) 12%, #fff);
+  --danger-soft: color-mix(in srgb, var(--danger) 8%, #fff);
+  --warning-soft: color-mix(in srgb, var(--warn) 12%, #fff);
+  --primary: var(--info);
+  --primary-dark: var(--navy-700);
+  --color-primary: var(--info);
+  --color-primary-dark: var(--navy-700);
+
+  /* -------------------------------------------------------------------------
+     Aliases rayons (ancienne nomenclature)
+     ------------------------------------------------------------------------- */
+  --radius: var(--r-card);
+  --radius-sm: 8px;
+  --radius-md: var(--r-field);
+  --radius-lg: var(--r-panel);
+  --sidebar-width: var(--sidebar-w);
+}

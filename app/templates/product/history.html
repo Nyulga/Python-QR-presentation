@@ -1,54 +1,72 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell">
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h1>Historique produit</h1>
-        <p class="muted">Numero : <strong>{{ serial }}</strong></p>
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("catalog.history_product", "Historique produit") }}</h1>
+      <p>{{ ui_edit("catalog.history_serial", "Numéro") }} : <strong>{{ serial }}</strong></p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=serial) }}">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("catalog.back_to_sheet", "Retour fiche produit") }}
+      </a>
+    </div>
+  </div>
+
+  {% if product %}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("catalog.traceability_title", "Informations produit") }}</span>
       </div>
-      <div class="actions">
-        <a class="btn secondary" href="{{ path('/products/create', sn=serial) }}">{{ ui_edit("catalog.back_to_sheet", "Retour fiche produit") }}</a>
+      <div style="padding:16px 20px;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:13.5px">
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("products.subclass", "Produit") }}</span><strong style="color:var(--ink)">{{ product.produit }}</strong>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("dashboard.status_label", "Statut") }}</span><strong style="color:var(--ink)">{{ product.statut }}</strong>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_by", "Créé par") }}</span><span>{{ product.created_by_username or "system" }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_at", "Créé le") }}</span><span>{{ product.created_at | local_datetime }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_by", "Modifié par") }}</span><span>{{ product.updated_by_username or product.updated_by or "system" }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_at", "Modifié le") }}</span><span>{{ product.updated_at | local_datetime }}</span>
       </div>
     </div>
+  {% endif %}
 
-    {% if product %}
-      <table>
-        <tr><th>Produit</th><td>{{ product.produit }}</td></tr>
-        <tr><th>Statut</th><td>{{ product.statut }}</td></tr>
-        <tr><th>Cree par</th><td>{{ product.created_by_username or "system" }}</td></tr>
-        <tr><th>Cree le</th><td>{{ product.created_at | local_datetime }}</td></tr>
-        <tr><th>Derniere modification par</th><td>{{ product.updated_by_username or product.updated_by or "system" }}</td></tr>
-        <tr><th>Derniere modification le</th><td>{{ product.updated_at | local_datetime }}</td></tr>
-      </table>
-    {% endif %}
-  </section>
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("catalog.logs_title", "Logs") }}</span>
+      {% if logs %}<span class="ds-badge">{{ logs | length }}</span>{% endif %}
+    </div>
 
-  <section class="panel">
-    <h2>Logs</h2>
     {% if not logs %}
-      <p class="alert warning">Aucun log trouve pour ce numero.</p>
+      <div class="ds-alert ds-alert-warn" style="margin:18px">
+        <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+        <span>{{ ui_edit("catalog.no_logs", "Aucun log trouvé pour ce numéro.") }}</span>
+      </div>
     {% else %}
-      <div class="table-wrap">
-        <table>
+      <div class="pg-table-wrap">
+        <table class="pg-table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Action</th>
-              <th>Utilisateur</th>
-              <th>Role</th>
-              <th>Avant</th>
-              <th>Apres</th>
+              <th>{{ ui_edit("catalog.log_date", "Date") }}</th>
+              <th>{{ ui_edit("catalog.log_action", "Action") }}</th>
+              <th>{{ ui_edit("catalog.log_user", "Utilisateur") }}</th>
+              <th>{{ ui_edit("catalog.log_role", "Rôle") }}</th>
+              <th>{{ ui_edit("catalog.log_before", "Avant") }}</th>
+              <th>{{ ui_edit("catalog.log_after", "Après") }}</th>
             </tr>
           </thead>
           <tbody>
             {% for log in logs %}
               <tr>
-                <td>{{ log.created_at | local_datetime }}</td>
-                <td>{{ log.action }}</td>
-                <td>{{ log.username or "system" }}</td>
-                <td>{{ log.role or "" }}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ log.created_at | local_datetime }}</td>
+                <td style="font-size:13px">{{ log.action }}</td>
+                <td style="font-size:13px">{{ log.username or "system" }}</td>
+                <td style="font-size:12.5px;color:var(--text-muted)">{{ log.role or "" }}</td>
                 <td><pre class="log-value">{{ log.ancienne_valeur or "" }}</pre></td>
                 <td><pre class="log-value">{{ log.nouvelle_valeur or "" }}</pre></td>
               </tr>
@@ -57,6 +75,7 @@
         </table>
       </div>
     {% endif %}
-  </section>
-</main>
+  </div>
+
+</div>
 {% endblock %}

@@ -1,50 +1,74 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/login.css?v=1.26.0">
+{% endblock %}
+
 {% block content %}
-<main class="login-app-frame">
-  <section class="login-workspace">
-    <section class="login-card">
-      <div class="login-brand-col">
-        <div class="brand-panel">
-            <img class="innled-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+<div class="login-frame">
+
+  {# ── Colonne marque ── #}
+  <div class="login-brand">
+    <div class="login-brand-logo">
+      <img src="/static/icons/innled-logo-white.png" alt="Innled">
+    </div>
+    <div class="login-brand-hero">
+      <span class="login-brand-eyebrow">{{ ui_edit("home.eyebrow", "QR intranet qualité") }}</span>
+      <h1>{{ ui_edit("home.brand_headline", "Bienvenue dans votre espace de gestion") }}</h1>
+      <p>{{ ui_edit("home.brand_sub", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
+    </div>
+    <div class="login-brand-footer">APSYS QR · v{{ app_version }}</div>
+  </div>
+
+  {# ── Colonne formulaire ── #}
+  <div class="login-form-col">
+    <div class="login-card">
+      <h2>{{ ui_edit("home.title", "Connexion") }}</h2>
+      <p class="login-sub">{{ home_welcome_message }}</p>
+
+      {% if login_error %}
+        <div class="login-error">
+          <span class="material-symbols-rounded" aria-hidden="true">error</span>
+          {{ login_error }}
         </div>
-        <p class="login-brand-subtitle">{{ ui_edit("home.eyebrow", "QR intranet qualite") }}</p>
-      </div>
+      {% endif %}
 
-      <div class="login-form-col">
-        <div class="login-copy">
-          <h1>{{ ui_edit("home.title", "Bienvenue") }}</h1>
-          <p class="home-message">{{ home_welcome_message }}</p>
-        </div>
+      {% if user %}
+        <a class="lf-open-dash" href="/admin">
+          <span class="material-symbols-rounded" aria-hidden="true">dashboard</span>
+          {{ ui_edit("home.open_dashboard", "Ouvrir le tableau de bord") }}
+        </a>
+      {% else %}
+        <form method="post" action="/login">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="redirect" value="{{ login_redirect | default('/admin') }}">
+          <input type="hidden" name="failure_redirect" value="/">
 
-        {% if login_error %}
-          <p class="alert error">{{ login_error }}</p>
-        {% endif %}
+          <div class="lf-field">
+            <label for="loginUser">{{ ui_edit("login.username", "Nom d'utilisateur") }}</label>
+            <input id="loginUser" name="username" autocomplete="username"
+                   placeholder="{{ ui_text('login.username_placeholder', 'Votre identifiant') }}" required>
+          </div>
 
-        {% if user %}
-          <a class="btn dark full" href="/admin">{{ ui_edit("home.open_dashboard", "Ouvrir le tableau de bord") }}</a>
-        {% else %}
-          <form method="post" action="/login" class="login-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="redirect" value="{{ login_redirect | default('/admin') }}">
-            <input type="hidden" name="failure_redirect" value="/">
+          <div class="lf-field">
+            <label for="loginPass">{{ ui_edit("login.password", "Mot de passe") }}</label>
+            <input id="loginPass" name="password" type="password" autocomplete="current-password"
+                   placeholder="{{ ui_text('login.password_placeholder', 'Votre mot de passe') }}" required>
+          </div>
 
-            <label>{{ ui_edit("login.username", "Nom d'utilisateur") }}</label>
-            <input name="username" autocomplete="username" placeholder="{{ ui_text('login.username_placeholder', 'Entre votre nom d utilisateur') }}" required>
+          <label class="lf-remember">
+            <input type="checkbox" name="remember" value="1">
+            <span>{{ ui_edit("login.remember", "Se souvenir de moi") }}</span>
+          </label>
 
-            <label>{{ ui_edit("login.password", "Mot de passe") }}</label>
-            <input name="password" type="password" autocomplete="current-password" placeholder="{{ ui_text('login.password_placeholder', 'Entre votre mot de passe') }}" required>
+          <button class="lf-submit" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">login</span>
+            {{ ui_edit("home.login", "Se connecter") }}
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
 
-            <label class="login-remember">
-              <input type="checkbox" name="remember" value="1">
-              <span>{{ ui_edit("login.remember", "Se souvenir de moi") }}</span>
-            </label>
-
-            <button class="btn full" type="submit">{{ ui_edit("home.login", "Se connecter") }}</button>
-          </form>
-        {% endif %}
-      </div>
-    </section>
-  </section>
-</main>
+</div>
 {% endblock %}

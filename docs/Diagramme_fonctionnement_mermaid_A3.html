@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    @page { size: A3 landscape; margin: 10mm; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 420mm;
+      min-height: 297mm;
+      background: white;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .wrap {
+      width: 400mm;
+      height: 277mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    pre.mermaid {
+      width: 100%;
+      text-align: center;
+    }
+    svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+    .node rect,
+    .node polygon,
+    .node path {
+      fill: #ffffff !important;
+      stroke: #111111 !important;
+    }
+    .edgePath path,
+    .flowchart-link {
+      stroke: #111111 !important;
+    }
+    .arrowheadPath {
+      fill: #111111 !important;
+      stroke: #111111 !important;
+    }
+    .edgeLabel,
+    .edgeLabel p {
+      color: #111111 !important;
+      background: #ffffff !important;
+    }
+    text,
+    .label,
+    .nodeLabel,
+    .edgeLabel {
+      color: #111111 !important;
+      fill: #111111 !important;
+      font-family: Arial, Helvetica, sans-serif !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <pre class="mermaid">flowchart TD
+    A["Génération des numéros de série"] --&gt; B["Produit créé: Non affecte"]
+    B --&gt; C["Affectation produit / sous-ensemble"]
+    C --&gt; D["Statut: Controle qualite"]
+
+    D --&gt; E["Contrôle qualité"]
+    E --&gt; F{"Résultat QC"}
+
+    F --&gt;|"En attente"| G["Statut: Controle qualite etape X"]
+    G --&gt; E
+
+    F --&gt;|"KO bloquant"| H["Statut: Non conforme"]
+    H --&gt; I["Correction / reprise éventuelle"]
+
+    F --&gt;|"OK"| J["Statut: Fiche fin fabrication"]
+
+    J --&gt; K["Remplir fiche fin fabrication"]
+    K --&gt; L["Date fabrication + ordre fabrication"]
+    L --&gt; M["Champs personnalisés: Fin de production"]
+    M --&gt; N["Statut: Fin de fabrication"]
+
+    N --&gt; O["Entrée en stock"]
+    O --&gt; P{"Fiche complète et QC OK ?"}
+    P --&gt;|"Non"| J
+    P --&gt;|"Oui"| Q["Emplacement: Stock"]
+
+    Q --&gt; R["Logistique"]
+    R --&gt; S["Champs logistiques + client obligatoire"]
+
+    S --&gt; T{"Action logistique"}
+    T --&gt;|"Créer bundle"| U["Bundle BDLxxxxxx + QR + étiquette"]
+    U --&gt; V["Expédition possible"]
+
+    T --&gt;|"Expédier sans bundle"| V
+    V --&gt; W["Emplacement: Expedie"]
+    W --&gt; X["Produit sorti du stock"]
+</pre>
+  </div>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: true,
+      securityLevel: "loose",
+      theme: "base",
+      flowchart: { curve: "basis", htmlLabels: true },
+      themeVariables: {
+        background: "#ffffff",
+        mainBkg: "#ffffff",
+        primaryColor: "#ffffff",
+        primaryBorderColor: "#111111",
+        primaryTextColor: "#111111",
+        lineColor: "#111111",
+        textColor: "#111111",
+        fontFamily: "Arial, Helvetica, sans-serif"
+      }
+    });
+    await mermaid.run();
+    window.__MERMAID_DONE__ = true;
+  </script>
+</body>
+</html>

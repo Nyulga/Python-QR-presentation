@@ -1,0 +1,32 @@
+{# ===========================================================================
+   _chips.html — Fabrique de pastilles de statut (handoff §2).
+   Factory Method : status_chip(valeur) produit la pastille ; la couleur est
+   choisie par une strategie (correspondance exacte connue, puis mots-cles).
+   Importer dans un template : {% from "_chips.html" import status_chip %}
+   =========================================================================== #}
+{% macro status_chip(value) -%}
+  {%- set tones = {
+    "stock": "ok", "controle ok": "ok", "contrôle ok": "ok",
+    "non conforme": "danger",
+    "expedie": "info", "expédié": "info", "vendu": "info", "installe": "info", "installé": "info",
+    "fin de fabrication": "warn", "fiche fin fabrication": "warn",
+    "controle qualite": "warn", "contrôle qualité": "warn",
+    "a verifier": "warn", "à vérifier": "warn",
+    "sav": "orange", "repare": "orange", "réparé": "orange",
+    "non affecte": "violet", "non affecté": "violet",
+    "reforme": "neutral", "réformé": "neutral"
+  } -%}
+  {%- set lv = (value | string | lower | trim) -%}
+  {%- set tone = tones.get(lv, "") -%}
+  {%- if not tone -%}
+    {%- if "non conforme" in lv -%}{% set tone = "danger" %}
+    {%- elif "stock" in lv or " ok" in lv or lv == "ok" -%}{% set tone = "ok" %}
+    {%- elif "expedi" in lv or "expédi" in lv or "vendu" in lv or "install" in lv -%}{% set tone = "info" %}
+    {%- elif "fabrication" in lv or "controle" in lv or "contrôle" in lv or "verifier" in lv or "vérifier" in lv -%}{% set tone = "warn" %}
+    {%- elif "sav" in lv or "repar" in lv or "répar" in lv -%}{% set tone = "orange" %}
+    {%- elif "affect" in lv -%}{% set tone = "violet" %}
+    {%- else -%}{% set tone = "neutral" %}
+    {%- endif -%}
+  {%- endif -%}
+  <span class="chip chip--{{ tone }}"><span class="chip-dot" aria-hidden="true"></span>{{ value }}</span>
+{%- endmacro %}

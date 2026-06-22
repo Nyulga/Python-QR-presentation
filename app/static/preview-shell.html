@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Preview Shell — APSYS QR v1.19.3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="/static/css/fonts.css">
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/reset.css">
+  <link rel="stylesheet" href="/static/css/shell.css">
+  <link rel="stylesheet" href="/static/css/components.css">
+  <link rel="stylesheet" href="/static/css/responsive.css">
+  <style>
+    /* Styles de preview uniquement — pas en production */
+    .preview-content { padding: 30px 34px; }
+    .preview-content h2 { font-size: 20px; font-weight: 800; color: var(--ink); margin-bottom: 16px; }
+    .preview-chip-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .preview-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 24px; }
+    .preview-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  </style>
+</head>
+<body data-csrf-token="preview">
+
+<div class="app-frame">
+  <div class="app-drawer-backdrop" data-drawer-close aria-hidden="true"></div>
+
+  <aside class="app-sidebar" id="appSidebar" aria-label="Navigation principale">
+    <div class="sidebar-brand">
+      <span style="font-size:28px;font-weight:800;letter-spacing:-0.04em;color:var(--gold-light)">innled</span>
+      <span>QR intranet qualite</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group">
+        <span class="nav-group-label">PRODUITS</span>
+        <a href="#" class="nav-item active">
+          <span class="nav-icon nav-icon-home"><span class="material-symbols-rounded">home</span></span>
+          <span>Accueil</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-products"><span class="material-symbols-rounded">inventory_2</span></span>
+          <span>Produits</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-quality"><span class="material-symbols-rounded">verified_user</span></span>
+          <span>Controle qualite</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-finfab"><span class="material-symbols-rounded">description</span></span>
+          <span>Fin fabrication</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-logistique"><span class="material-symbols-rounded">local_shipping</span></span>
+          <span>Logistique</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-generate"><span class="material-symbols-rounded">tag</span></span>
+          <span>Generer</span>
+        </a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">REGLES</span>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-catalog"><span class="material-symbols-rounded">layers</span></span>
+          <span>Referentiel produits</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-attributes"><span class="material-symbols-rounded">tune</span></span>
+          <span>Personnalisation fiche interne</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-qc"><span class="material-symbols-rounded">menu_book</span></span>
+          <span>Regles QC</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-public"><span class="material-symbols-rounded">public</span></span>
+          <span>Fiche publique</span>
+        </a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">DONNEES</span>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-trash"><span class="material-symbols-rounded">delete</span></span>
+          <span>Corbeille</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-sync"><span class="material-symbols-rounded">sync</span></span>
+          <span>Sync SQL</span>
+        </a>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">ADMINISTRATION</span>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-cms"><span class="material-symbols-rounded">dashboard_customize</span></span>
+          <span>CMS site intranet</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-cms-public"><span class="material-symbols-rounded">language</span></span>
+          <span>CMS site public</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-users"><span class="material-symbols-rounded">group</span></span>
+          <span>Utilisateurs</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-bugs"><span class="material-symbols-rounded">bug_report</span></span>
+          <span>Journal des bugs</span>
+          <span class="nav-badge-count">3</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-password"><span class="material-symbols-rounded">lock</span></span>
+          <span>Mot de passe</span>
+        </a>
+        <a href="#" class="nav-item">
+          <span class="nav-icon nav-icon-logout"><span class="material-symbols-rounded">logout</span></span>
+          <span>Deconnexion</span>
+        </a>
+      </div>
+    </nav>
+
+    <div class="sidebar-user">
+      <strong>admin</strong>
+      <span>superadmin</span>
+      <span class="sidebar-sync">Synchro OK — il y a 5 min</span>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="app-topbar">
+      <button class="app-burger" type="button" data-drawer-open aria-label="Ouvrir le menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-brand-mobile">
+        <strong>innled</strong>
+        <span>QR intranet qualite</span>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-actions">
+        <div class="app-version-pill">
+          <span>Version intranet</span>
+          <strong>v1.25.3</strong>
+        </div>
+        <div class="topbar-user">
+          <span class="topbar-avatar">AD</span>
+          <span class="topbar-name">admin</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="page-content">
+      <div class="pg">
+
+        <!-- En-tete de page -->
+        <div class="ds-ph">
+          <div>
+            <h1>Tableau de bord</h1>
+            <p>Vue d'ensemble de la production et des controles qualite</p>
+          </div>
+          <div class="ds-ph-actions">
+            <button class="ds-btn ds-btn-ghost ds-btn-sm">
+              <span class="material-symbols-rounded">refresh</span> Actualiser
+            </button>
+            <button class="ds-btn ds-btn-gold">
+              <span class="material-symbols-rounded">add</span> Nouveau
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="preview-kpi-grid">
+          <div class="ds-kpi" style="--c: var(--violet)">
+            <div class="ds-kpi-icon"><span class="material-symbols-rounded">tag</span></div>
+            <div class="ds-kpi-body">
+              <div class="ds-kpi-value">142</div>
+              <div class="ds-kpi-label">Numeros non affectes</div>
+            </div>
+          </div>
+          <div class="ds-kpi" style="--c: var(--ok-icon)">
+            <div class="ds-kpi-icon"><span class="material-symbols-rounded">inventory_2</span></div>
+            <div class="ds-kpi-body">
+              <div class="ds-kpi-value">38</div>
+              <div class="ds-kpi-label">En stock</div>
+            </div>
+          </div>
+          <div class="ds-kpi" style="--c: var(--warn)">
+            <div class="ds-kpi-icon"><span class="material-symbols-rounded">verified_user</span></div>
+            <div class="ds-kpi-body">
+              <div class="ds-kpi-value">12</div>
+              <div class="ds-kpi-label">QC a traiter</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chips statuts -->
+        <div class="preview-chip-row">
+          <span class="chip chip--ok"><span class="chip-dot"></span>En stock</span>
+          <span class="chip chip--info"><span class="chip-dot"></span>Expedie</span>
+          <span class="chip chip--warn"><span class="chip-dot"></span>A controler</span>
+          <span class="chip chip--danger"><span class="chip-dot"></span>Non conforme</span>
+          <span class="chip chip--orange"><span class="chip-dot"></span>SAV</span>
+          <span class="chip chip--violet"><span class="chip-dot"></span>Non affecte</span>
+          <span class="chip chip--neutral"><span class="chip-dot"></span>Archive</span>
+        </div>
+
+        <!-- Panneau tableau -->
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">Production recente</span>
+            <span class="ds-badge">18 resultats</span>
+          </div>
+          <div class="pg-toolbar">
+            <div class="pg-toolbar-field">
+              <label>Recherche</label>
+              <input type="text" placeholder="Numero de serie...">
+            </div>
+            <div class="pg-toolbar-field">
+              <label>Etat</label>
+              <select><option>Tous</option><option>En stock</option></select>
+            </div>
+            <div class="pg-toolbar-actions">
+              <button class="ds-btn ds-btn-blue ds-btn-sm">
+                <span class="material-symbols-rounded">search</span> Filtrer
+              </button>
+            </div>
+          </div>
+          <div class="pg-table-wrap">
+            <table class="pg-table cards-mobile">
+              <thead><tr>
+                <th>NUMERO</th><th>PRODUIT</th><th>SOUS-ENSEMBLE</th><th>ETAT</th><th>ACTION</th>
+              </tr></thead>
+              <tbody>
+                <tr>
+                  <td data-label="Numero"><a class="pg-serial-link" href="#">SN-2024-0142</a></td>
+                  <td data-label="Produit">MUZA Pro</td>
+                  <td data-label="Sous-ensemble">Module principal</td>
+                  <td data-label="Etat"><span class="chip chip--ok"><span class="chip-dot"></span>En stock</span></td>
+                  <td><button class="ds-btn ds-btn-ghost ds-btn-sm">Voir</button></td>
+                </tr>
+                <tr>
+                  <td data-label="Numero"><a class="pg-serial-link" href="#">SN-2024-0141</a></td>
+                  <td data-label="Produit">T4 Standard</td>
+                  <td data-label="Sous-ensemble">Carte electronique</td>
+                  <td data-label="Etat"><span class="chip chip--warn"><span class="chip-dot"></span>A controler</span></td>
+                  <td><button class="ds-btn ds-btn-gold ds-btn-sm">Controler</button></td>
+                </tr>
+                <tr>
+                  <td data-label="Numero"><a class="pg-serial-link" href="#">SN-2024-0140</a></td>
+                  <td data-label="Produit">MUZA Lite</td>
+                  <td data-label="Sous-ensemble">Boitier</td>
+                  <td data-label="Etat"><span class="chip chip--info"><span class="chip-dot"></span>Expedie</span></td>
+                  <td><button class="ds-btn ds-btn-ghost ds-btn-sm">Voir</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pg-pager">
+            <span class="pg-pager-info">1–3 sur 18 resultats</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// JS minimal pour le tiroir mobile (preview)
+const burger = document.querySelector('[data-drawer-open]');
+const backdrop = document.querySelector('[data-drawer-close]');
+const frame = document.querySelector('.app-frame');
+if (burger) burger.addEventListener('click', () => {
+  frame.classList.toggle('drawer-open');
+  document.body.classList.toggle('drawer-locked');
+});
+if (backdrop) backdrop.addEventListener('click', () => {
+  frame.classList.remove('drawer-open');
+  document.body.classList.remove('drawer-locked');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    frame.classList.remove('drawer-open');
+    document.body.classList.remove('drawer-locked');
+  }
+});
+</script>
+</body>
+</html>

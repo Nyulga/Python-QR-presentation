@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apercu design Innled QR v1.5.7 - 3 directions</title>
+  <style>
+    :root {
+      --ink: #061226;
+      --muted: #6d746e;
+      --paper: #f3f0ea;
+      --line: #d8cdbd;
+      --taupe: #aa9673;
+      --green: #167044;
+      --red: #b42318;
+      --amber: #c66a1e;
+      --radius: 7px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: #ebe6dd;
+      color: var(--ink);
+      font-family: "Segoe UI", Inter, Arial, sans-serif;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    a { color: inherit; }
+
+    .switcher {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(6, 18, 38, .96);
+      color: #fff;
+      border-bottom: 1px solid rgba(255, 255, 255, .14);
+    }
+
+    .switcher strong {
+      margin-right: 10px;
+    }
+
+    .switcher a {
+      text-decoration: none;
+      padding: 8px 11px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 999px;
+      color: rgba(255, 255, 255, .78);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .switcher a:hover {
+      background: rgba(255, 255, 255, .1);
+      color: #fff;
+    }
+
+    .proposal {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      min-height: 100vh;
+      padding: 22px 16px;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .brand {
+      padding: 8px 10px 17px;
+      border-bottom: 1px solid rgba(255, 255, 255, .14);
+    }
+
+    .brand img {
+      width: 126px;
+      display: block;
+      margin-bottom: 12px;
+      filter: brightness(0) invert(1);
+    }
+
+    .brand strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    .brand span {
+      color: rgba(255, 255, 255, .62);
+      font-size: 12px;
+    }
+
+    .nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav a {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: var(--radius);
+      padding: 9px 11px;
+      color: rgba(255, 255, 255, .74);
+      text-decoration: none;
+      font-weight: 800;
+    }
+
+    .nav a.active,
+    .nav a:hover {
+      background: rgba(255, 255, 255, .11);
+      color: #fff;
+    }
+
+    .nav small {
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .13);
+      color: rgba(255, 255, 255, .82);
+      font-size: 11px;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 14px 10px 0;
+      border-top: 1px solid rgba(255, 255, 255, .14);
+      color: rgba(255, 255, 255, .72);
+      line-height: 1.5;
+    }
+
+    .eyebrow {
+      margin-bottom: 6px;
+      color: var(--taupe);
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .btn {
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      background: var(--ink);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .btn.light {
+      background: #fff;
+      border-color: var(--line);
+      color: var(--ink);
+    }
+
+    .btn.taupe { background: var(--taupe); }
+    .btn.green { background: var(--green); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 900;
+      border: 1px solid transparent;
+    }
+
+    .badge.green { background: #e4f3ea; color: var(--green); border-color: #bfe4ce; }
+    .badge.amber { background: #fff0db; color: #8f4e12; border-color: #efc994; }
+    .badge.red { background: #fbe5e1; color: var(--red); border-color: #f2b7ad; }
+    .badge.blue { background: #e4eef9; color: #1c4d82; border-color: #c4d8ef; }
+    .badge.neutral { background: #ede8df; color: #5d5a52; border-color: #ddd4c8; }
+
+    input, select {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+      font: inherit;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: #22304a;
+      font-weight: 800;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 840px;
+    }
+
+    th {
+      padding: 10px 12px;
+      background: #ac9a7b;
+      color: #fff;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e4ddd2;
+      vertical-align: middle;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    .serial-link {
+      color: var(--ink);
+      font-weight: 900;
+      text-decoration: underline;
+      text-decoration-color: var(--taupe);
+      text-underline-offset: 4px;
+    }
+
+    /* Direction 1 */
+    .atelier {
+      background: #f0ece4;
+    }
+
+    .atelier-main {
+      min-width: 0;
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      gap: 14px;
+      align-content: start;
+    }
+
+    .atelier-hero {
+      border: 1px solid #d3c8b8;
+      border-radius: var(--radius);
+      background:
+        linear-gradient(90deg, rgba(6, 18, 38, .97), rgba(35, 51, 74, .92)),
+        #061226;
+      color: #fff;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .atelier-hero-content {
+      padding: 20px;
+    }
+
+    .atelier-hero h1 {
+      font-size: 30px;
+      line-height: 1.1;
+      margin-bottom: 8px;
+    }
+
+    .atelier-hero p {
+      max-width: 760px;
+      color: rgba(255, 255, 255, .74);
+      line-height: 1.5;
+    }
+
+    .atelier-shift {
+      min-width: 230px;
+      padding: 18px;
+      border-left: 1px solid rgba(255, 255, 255, .14);
+      background: rgba(255, 255, 255, .04);
+    }
+
+    .atelier-shift strong {
+      display: block;
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+
+    .atelier-strip {
+      border: 1px solid #d3c8b8;
+      border-radius: var(--radius);
+      background: #fffdfa;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .atelier-metric {
+      padding: 14px;
+      border-right: 1px solid #e5ded3;
+    }
+
+    .atelier-metric:last-child { border-right: 0; }
+
+    .atelier-metric strong {
+      display: block;
+      font-size: 25px;
+      line-height: 1;
+      margin-bottom: 7px;
+    }
+
+    .atelier-work {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .atelier-board {
+      border: 1px solid #d3c8b8;
+      border-radius: var(--radius);
+      background: #fffdfa;
+      overflow: hidden;
+    }
+
+    .board-head {
+      padding: 14px;
+      border-bottom: 1px solid #d3c8b8;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .filters {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: minmax(220px, 1.5fr) minmax(150px, .7fr) minmax(150px, .7fr) auto;
+      gap: 9px;
+      align-items: end;
+      background: #f8f4ed;
+      border-bottom: 1px solid #d3c8b8;
+    }
+
+    .atelier-side {
+      display: grid;
+      gap: 14px;
+    }
+
+    .atelier-block {
+      border: 1px solid #d3c8b8;
+      border-radius: var(--radius);
+      background: #fffdfa;
+      overflow: hidden;
+    }
+
+    .atelier-block header {
+      padding: 13px 14px;
+      border-bottom: 1px solid #d3c8b8;
+      background: #f8f4ed;
+    }
+
+    .atelier-block .body {
+      padding: 13px 14px;
+    }
+
+    .log {
+      display: grid;
+      gap: 10px;
+    }
+
+    .log-row {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e8e0d5;
+    }
+
+    .log-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    .log-row time {
+      color: #7f6a4b;
+      font-weight: 900;
+    }
+
+    /* Direction 2 */
+    .control {
+      background: #101a2b;
+    }
+
+    .control .sidebar {
+      background: #071225;
+      border-right-color: rgba(255, 255, 255, .1);
+    }
+
+    .control-main {
+      min-width: 0;
+      padding: 18px;
+      color: #eaf0f7;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .control-top {
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .035)),
+        #16243a;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .control-top h1 {
+      font-size: 31px;
+      line-height: 1.1;
+      margin-bottom: 8px;
+    }
+
+    .control-top p {
+      color: rgba(234, 240, 247, .68);
+      line-height: 1.5;
+    }
+
+    .control-signal {
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: var(--radius);
+      background: rgba(0, 0, 0, .18);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+
+    .signal {
+      padding: 11px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, .055);
+    }
+
+    .signal strong {
+      display: block;
+      color: #fff;
+      font-size: 24px;
+      margin-bottom: 5px;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .console-panel {
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: var(--radius);
+      background: #151f31;
+      overflow: hidden;
+    }
+
+    .console-panel header {
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, .12);
+      background: rgba(255, 255, 255, .035);
+    }
+
+    .console-panel .body {
+      padding: 14px;
+    }
+
+    .control-table th {
+      background: #223451;
+      color: #dce6f2;
+    }
+
+    .control-table td {
+      border-bottom-color: rgba(255, 255, 255, .08);
+      color: #eaf0f7;
+    }
+
+    .control-table tbody tr:hover {
+      background: rgba(255, 255, 255, .045);
+    }
+
+    .qc-timeline {
+      display: grid;
+      gap: 10px;
+    }
+
+    .qc-row {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      gap: 10px;
+      padding: 11px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, .045);
+    }
+
+    .dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #29415f;
+      color: #fff;
+      font-weight: 900;
+    }
+
+    .dot.green { background: var(--green); }
+    .dot.amber { background: var(--amber); }
+
+    /* Direction 3 */
+    .line {
+      background: #ede8df;
+    }
+
+    .line-main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-content: start;
+    }
+
+    .line-top {
+      background: #fffdfa;
+      border-bottom: 1px solid var(--line);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .line-top h1 {
+      font-size: 29px;
+      line-height: 1.1;
+      margin-bottom: 7px;
+    }
+
+    .line-top p {
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .line-top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .line-flow {
+      padding: 18px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(240px, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .lane {
+      min-height: 650px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #f9f5ee;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lane header {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      background: #fffdfa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lane-body {
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .ticket {
+      border: 1px solid #d9cebd;
+      border-left: 5px solid var(--taupe);
+      border-radius: var(--radius);
+      background: #fffdfa;
+      padding: 12px;
+    }
+
+    .ticket.green { border-left-color: var(--green); }
+    .ticket.amber { border-left-color: var(--amber); }
+    .ticket.red { border-left-color: var(--red); }
+
+    .ticket strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 5px;
+    }
+
+    .ticket p {
+      color: var(--muted);
+      line-height: 1.35;
+      margin-bottom: 9px;
+    }
+
+    .ticket-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 1280px) {
+      .proposal { grid-template-columns: 230px minmax(0, 1fr); }
+      .atelier-work,
+      .control-grid,
+      .control-top { grid-template-columns: 1fr; }
+      .atelier-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .filters { grid-template-columns: 1fr 1fr; }
+      .line-flow { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
+    }
+
+    @media (max-width: 820px) {
+      .switcher { overflow-x: auto; }
+      .proposal { display: block; }
+      .sidebar { min-height: auto; }
+      .atelier-hero,
+      .line-top { grid-template-columns: 1fr; }
+      .atelier-strip,
+      .filters,
+      .control-signal,
+      .line-flow { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="switcher">
+    <strong>3 directions visuelles</strong>
+    <a href="#atelier">1. Atelier compact</a>
+    <a href="#control">2. Salle de controle</a>
+    <a href="#line">3. Ligne de production</a>
+  </nav>
+
+  <section id="atelier" class="proposal atelier">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../app/static/icons/innled-logo.png" alt="Innled">
+        <strong>Innled QR</strong>
+        <span>Intranet production</span>
+      </div>
+      <nav class="nav">
+        <a class="active" href="#">Accueil <small>7</small></a>
+        <a href="#">Produits <small>289</small></a>
+        <a href="#">Controle qualite <small>10</small></a>
+        <a href="#">Generer</a>
+        <a href="#">Referentiel</a>
+        <a href="#">Regles QC</a>
+      </nav>
+      <div class="sidebar-footer">
+        <strong>admin</strong><br>
+        Superadmin<br>
+        Site APSYS - atelier
+      </div>
+    </aside>
+
+    <main class="atelier-main">
+      <section class="atelier-hero">
+        <div class="atelier-hero-content">
+          <div class="eyebrow">Proposition 1 - Atelier compact</div>
+          <h1>Focus du jour : sortie fabrication Muza</h1>
+          <p>Une interface claire, dense, presque industrielle. Peu de cartes isolees : les contenus vivent dans des surfaces longues, alignees, faciles a scanner.</p>
+        </div>
+        <div class="atelier-shift">
+          <span>Poste courant</span>
+          <strong>Equipe matin</strong>
+          <span>Derniere synchro : 06:35</span>
+        </div>
+      </section>
+
+      <section class="atelier-strip">
+        <div class="atelier-metric"><strong>14</strong><span>Actifs</span></div>
+        <div class="atelier-metric"><strong>86</strong><span>Non affectes</span></div>
+        <div class="atelier-metric"><strong>42</strong><span>Stock</span></div>
+        <div class="atelier-metric"><strong>19</strong><span>QC OK</span></div>
+        <div class="atelier-metric"><strong>10</strong><span>QC a traiter</span></div>
+        <div class="atelier-metric"><strong>3</strong><span>Alertes</span></div>
+      </section>
+
+      <div class="atelier-work">
+        <section class="atelier-board">
+          <div class="board-head">
+            <div>
+              <div class="eyebrow">Liste produits</div>
+              <h2>Travail du jour</h2>
+            </div>
+            <a class="btn taupe" href="#">Personnaliser</a>
+          </div>
+          <div class="filters">
+            <div><label>Recherche</label><input value="TT00"></div>
+            <div><label>Produit</label><select><option>Muza</option></select></div>
+            <div><label>Sous-ensemble</label><select><option>Caisson Muza</option></select></div>
+            <a class="btn" href="#">Filtrer</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <tr><th>Serial Number</th><th>Produit</th><th>Sous-ensemble</th><th>Statut</th><th>QC</th><th>Action</th></tr>
+              <tr><td><a class="serial-link" href="#">TT0094</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge amber">Fin fabrication</span></td><td><span class="badge amber">Etape 1</span></td><td><a class="btn light" href="#">Fiche</a></td></tr>
+              <tr><td><a class="serial-link" href="#">TT0093</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge amber">Fin fabrication</span></td><td><span class="badge amber">Etape 1</span></td><td><a class="btn light" href="#">Fiche</a></td></tr>
+              <tr><td><a class="serial-link" href="#">TT0008</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge green">Stock</span></td><td><span class="badge green">3 / 3 OK</span></td><td><a class="btn light" href="#">Fiche</a></td></tr>
+              <tr><td><a class="serial-link" href="#">AA338</a></td><td>-</td><td>A affecter</td><td><span class="badge neutral">Non affecte</span></td><td><span class="badge neutral">N/A</span></td><td><a class="btn light" href="#">Affecter</a></td></tr>
+            </table>
+          </div>
+        </section>
+
+        <aside class="atelier-side">
+          <section class="atelier-block">
+            <header><h2>Actions recentes</h2></header>
+            <div class="body">
+              <div class="log">
+                <div class="log-row"><time>08:43</time><div><strong>TT0094 affecte</strong><br><span>Caisson Muza par operateur</span></div></div>
+                <div class="log-row"><time>08:41</time><div><strong>QC regle modifiee</strong><br><span>Etape 3 non bloquante</span></div></div>
+                <div class="log-row"><time>06:35</time><div><strong>189 numeros generes</strong><br><span>Export XLS disponible</span></div></div>
+              </div>
+            </div>
+          </section>
+          <section class="atelier-block">
+            <header><h2>A traiter</h2></header>
+            <div class="body">
+              <p><span class="badge red">2 bloquants</span></p>
+              <p style="margin-top:10px;color:var(--muted)">Deux produits ne peuvent pas passer en stock tant que les controles requis ne sont pas termines.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </section>
+
+  <section id="control" class="proposal control">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../app/static/icons/innled-logo.png" alt="Innled">
+        <strong>Innled QR</strong>
+        <span>Controle exploitation</span>
+      </div>
+      <nav class="nav">
+        <a class="active" href="#">Accueil <small>7</small></a>
+        <a href="#">Produits <small>289</small></a>
+        <a href="#">QC <small>10</small></a>
+        <a href="#">Generer</a>
+        <a href="#">Parametres</a>
+      </nav>
+      <div class="sidebar-footer">
+        <strong>admin</strong><br>
+        Console supervision<br>
+        v1.5.7
+      </div>
+    </aside>
+
+    <main class="control-main">
+      <section class="control-top">
+        <div>
+          <div class="eyebrow">Proposition 2 - Salle de controle</div>
+          <h1>Focus du jour : surveiller les lots QC ouverts</h1>
+          <p>Plus radical et plus premium : ambiance console de supervision. Tres bon pour un ecran atelier ou un poste chef d'equipe.</p>
+        </div>
+        <div class="control-signal">
+          <div class="signal"><strong>10</strong><span>QC ouverts</span></div>
+          <div class="signal"><strong>2</strong><span>Bloquants</span></div>
+          <div class="signal"><strong>86</strong><span>Non affectes</span></div>
+          <div class="signal"><strong>42</strong><span>Stock</span></div>
+        </div>
+      </section>
+
+      <div class="control-grid">
+        <section class="console-panel">
+          <header>
+            <div>
+              <div class="eyebrow">Flux produits</div>
+              <h2>Vue operationnelle</h2>
+            </div>
+            <span class="badge blue">Live intranet</span>
+          </header>
+          <div class="body">
+            <div style="display:grid;grid-template-columns:1fr 160px 160px auto;gap:9px;margin-bottom:14px;align-items:end">
+              <div><label style="color:#eaf0f7">Recherche</label><input value="TT00"></div>
+              <div><label style="color:#eaf0f7">Produit</label><select><option>Muza</option></select></div>
+              <div><label style="color:#eaf0f7">Etape</label><select><option>QC ouvert</option></select></div>
+              <a class="btn taupe" href="#">Filtrer</a>
+            </div>
+            <div class="table-wrap">
+              <table class="control-table">
+                <tr><th>Serial Number</th><th>Produit</th><th>Sous-ensemble</th><th>Statut</th><th>QC</th><th>Action</th></tr>
+                <tr><td><a class="serial-link" href="#" style="color:#fff">TT0094</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge amber">Fin fabrication</span></td><td><span class="badge amber">Etape 1</span></td><td><a class="btn light" href="#">Ouvrir</a></td></tr>
+                <tr><td><a class="serial-link" href="#" style="color:#fff">TT0093</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge amber">Fin fabrication</span></td><td><span class="badge amber">Etape 1</span></td><td><a class="btn light" href="#">Ouvrir</a></td></tr>
+                <tr><td><a class="serial-link" href="#" style="color:#fff">TT0008</a></td><td>Muza</td><td>Caisson Muza</td><td><span class="badge green">Stock</span></td><td><span class="badge green">3 / 3 OK</span></td><td><a class="btn light" href="#">Ouvrir</a></td></tr>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <aside class="console-panel">
+          <header>
+            <div>
+              <div class="eyebrow">QC lineaire</div>
+              <h2>TT0094</h2>
+            </div>
+            <span class="badge amber">En cours</span>
+          </header>
+          <div class="body">
+            <div class="qc-timeline">
+              <div class="qc-row"><div class="dot green">1</div><div><strong>Affectation</strong><br><span style="color:rgba(234,240,247,.65)">Muza / Caisson Muza</span></div><span class="badge green">OK</span></div>
+              <div class="qc-row"><div class="dot amber">2</div><div><strong>Controle fabrication</strong><br><span style="color:rgba(234,240,247,.65)">Controle bloquant en attente</span></div><span class="badge amber">A faire</span></div>
+              <div class="qc-row"><div class="dot">3</div><div><strong>Controle final</strong><br><span style="color:rgba(234,240,247,.65)">Accessible apres etape 2</span></div><span class="badge neutral">Verrouille</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </section>
+
+  <section id="line" class="proposal line">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../app/static/icons/innled-logo.png" alt="Innled">
+        <strong>Innled QR</strong>
+        <span>Ligne de production</span>
+      </div>
+      <nav class="nav">
+        <a class="active" href="#">Accueil <small>7</small></a>
+        <a href="#">Produits <small>289</small></a>
+        <a href="#">Controle qualite <small>10</small></a>
+        <a href="#">Generer</a>
+        <a href="#">Corbeille</a>
+      </nav>
+      <div class="sidebar-footer">
+        <strong>admin</strong><br>
+        Vue flux atelier<br>
+        05/06/2026
+      </div>
+    </aside>
+
+    <main class="line-main">
+      <section class="line-top">
+        <div>
+          <div class="eyebrow">Proposition 3 - Ligne de production</div>
+          <h1>Focus du jour : faire avancer les lots jusqu'au stock</h1>
+          <p>Approche tres humaine pour comprendre le flux : les produits avancent de colonne en colonne. Moins tableau, plus suivi terrain.</p>
+        </div>
+        <div class="line-top-actions">
+          <a class="btn taupe" href="#">Scanner un lot</a>
+          <a class="btn light" href="#">Personnaliser</a>
+        </div>
+      </section>
+
+      <section class="line-flow">
+        <div class="lane">
+          <header><h2>Non affectes</h2><span class="badge neutral">86</span></header>
+          <div class="lane-body">
+            <article class="ticket">
+              <strong>AA338 - AA526</strong>
+              <p>Derniere generation disponible. En attente de scan operateur.</p>
+              <div class="ticket-footer"><span class="badge blue">189 numeros</span><a class="btn light" href="#">Exporter</a></div>
+            </article>
+            <article class="ticket">
+              <strong>AA212 - AA260</strong>
+              <p>Lot precedent partiellement affecte.</p>
+              <div class="ticket-footer"><span class="badge neutral">49 restants</span><a class="btn light" href="#">Voir</a></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="lane">
+          <header><h2>Fin fabrication</h2><span class="badge amber">14</span></header>
+          <div class="lane-body">
+            <article class="ticket amber">
+              <strong>TT0094</strong>
+              <p>Muza / Caisson Muza. QC etape 1 a faire.</p>
+              <div class="ticket-footer"><span class="badge amber">Etape 1</span><a class="btn light" href="#">Controler</a></div>
+            </article>
+            <article class="ticket amber">
+              <strong>TT0093</strong>
+              <p>Muza / Caisson Muza. QC etape 1 a faire.</p>
+              <div class="ticket-footer"><span class="badge amber">Etape 1</span><a class="btn light" href="#">Controler</a></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="lane">
+          <header><h2>Controle qualite</h2><span class="badge red">10</span></header>
+          <div class="lane-body">
+            <article class="ticket red">
+              <strong>TT0088</strong>
+              <p>Controle bloquant KO. Produit dirige vers non conforme.</p>
+              <div class="ticket-footer"><span class="badge red">Bloquant</span><a class="btn light" href="#">Fiche</a></div>
+            </article>
+            <article class="ticket amber">
+              <strong>TT0087</strong>
+              <p>Etape 2 ouverte. En attente controle final.</p>
+              <div class="ticket-footer"><span class="badge amber">Etape 2</span><a class="btn light" href="#">Continuer</a></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="lane">
+          <header><h2>Stock</h2><span class="badge green">42</span></header>
+          <div class="lane-body">
+            <article class="ticket green">
+              <strong>TT0008</strong>
+              <p>QC 3 / 3 valide. Produit disponible stock.</p>
+              <div class="ticket-footer"><span class="badge green">OK</span><a class="btn light" href="#">Fiche</a></div>
+            </article>
+            <article class="ticket green">
+              <strong>TT0015</strong>
+              <p>QC 3 / 3 valide. Produit disponible stock.</p>
+              <div class="ticket-footer"><span class="badge green">OK</span><a class="btn light" href="#">Fiche</a></div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+</body>
+</html>

@@ -1,0 +1,16 @@
+/* pages/logistics.css — Styles specifiques logistique et generation
+   (logistique/index.html, serial/generate.html, serial/manage.html, logistique/bundle.html)
+   Contenu : KPIs expedition, tableau suivi, grille QR codes, cartes bundle public.
+   Maquette : logistiquePage, genererPage, bundleBlock (handoff §4.6/4.7/4.14). */
+
+/* ── Extrait de logistique\bundle.html ─────────────────────────────────────────────────── */
+.bundle-detail-grid { display:grid; grid-template-columns:300px 1fr; gap:22px; align-items:start; }
+.bundle-qr-card { display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px; }
+.bundle-qr-card img { border:1px solid var(--border); border-radius:12px; padding:8px; background:#fff; }
+.bundle-qr-label-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.bundle-info-rows { display:flex; flex-direction:column; gap:6px; padding:16px 20px; }
+.bundle-info-row { display:grid; grid-template-columns:160px 1fr; gap:4px 12px; font-size:13.5px; }
+.bundle-info-row span { color:var(--text-muted); font-weight:600; }
+.bundle-info-row strong { color:var(--ink); font-weight:700; }
+.bundle-info-row code { font-family:var(--font-mono); font-size:12.5px; color:var(--text-muted); }
+@media (max-width: 860px) { .bundle-detail-grid { grid-template-columns: 1fr; } }

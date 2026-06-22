@@ -1,129 +1,142 @@
 {% extends "base.html" %}
 
 {% block content %}
-<main class="shell">
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h1>{{ ui_edit("quality.title", "Controle qualite") }}</h1>
-        <p class="muted">{{ ui_edit("quality.subtitle", "Affecte le sous-ensemble et le controle qualite sur la meme fiche.") }}</p>
-        <span class="badge">Connecte : {{ user.username }} - role : {{ role }}</span>
-      </div>
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("quality.sheet_title", "Contrôle qualité à traiter") }}</h1>
+      {% if not single_serial %}
+        <p>{{ ui_edit("quality.pending_help", "Tous les produits sans contrôle qualité valide.") }}</p>
+      {% endif %}
     </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-green ds-btn-sm" href="/quality/passed">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        {{ ui_edit("quality.see_passed", "Produits OK") }}
+      </a>
+      <a class="ds-btn ds-btn-blue ds-btn-sm" href="/fin-fabrication">
+        <span class="material-symbols-rounded" aria-hidden="true">precision_manufacturing</span>
+        {{ ui_edit("quality.open_manufacturing_finish", "Fin fabrication") }}
+      </a>
+      <span class="ds-badge">{% if single_serial %}{{ products|length }}{% else %}{{ total_candidates }}{% endif %} produit(s)</span>
+    </div>
+  </div>
 
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
 
-    {% if errors %}
-      <div class="alert warning">
-        <ul>
-          {% for error in errors %}
-            <li>{{ error }}</li>
-          {% endfor %}
-        </ul>
+  {% if errors %}
+    <div class="ds-alert ds-alert-error">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <ul style="margin:0;padding:0 0 0 16px">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  {# ── Admin : nettoyage QC ── #}
+  {% if is_admin %}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title" style="font-size:14px;color:var(--text-muted)">{{ ui_edit("quality.delete_history_title", "Nettoyage historique QC de test") }}</span>
+        <span class="ds-badge">Admin</span>
       </div>
-    {% endif %}
-
-    {% if is_admin %}
-      <form id="qualityHistoryDeleteForm" class="quality-cleanup-form" method="post" action="/quality/history/delete" data-confirm="{{ ui_text('quality.delete_history_confirm', 'Supprimer l historique QC des produits selectionnes ?') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <label>{{ ui_edit("quality.delete_history_title", "Nettoyage historique QC de test") }}</label>
-        <div class="toolbar-form">
-          <div>
-            <textarea name="serials_text" placeholder="{{ ui_text('quality.delete_history_placeholder', 'Numeros de serie a nettoyer, separes par espace, virgule ou point-virgule') }}"></textarea>
+      <div class="ds-panel-row-lg">
+        <form id="qualityHistoryDeleteForm" method="post" action="/quality/history/delete"
+              data-confirm="{{ ui_text('quality.delete_history_confirm', 'Supprimer l historique QC des produits sélectionnés ?') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div style="display:flex;gap:10px;align-items:flex-end">
+            <div style="flex:1">
+              <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:5px">{{ ui_edit("quality.delete_history_placeholder_label", "Numéros de série") }}</label>
+              <textarea name="serials_text" rows="2" style="width:100%;padding:10px 12px;font-size:13px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;resize:vertical;box-sizing:border-box"
+                        placeholder="{{ ui_text('quality.delete_history_placeholder', 'Numéros séparés par espace, virgule ou point-virgule') }}"></textarea>
+            </div>
+            <button class="ds-btn ds-btn-red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
           </div>
-          <button class="btn red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
-          <span class="badge">{{ ui_edit("quality.delete_history_badge", "Admin") }}</span>
-        </div>
-        <p class="muted">{{ ui_edit("quality.delete_history_help", "Supprime les fiches controles qualite et les logs de controle_qualite. Le produit revient en Controle qualite pour refaire un test.") }}</p>
-      </form>
-      <form class="inline-form" method="post" action="/quality/history/delete" data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC de TOUS les produits ? Cette action est irreversible.') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="delete_all" value="1">
-        <button class="btn red" type="submit">{{ ui_edit("quality.delete_all_history_button", "Tout supprimer") }}</button>
-      </form>
-    {% endif %}
-  </section>
-
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h2>{{ ui_edit("quality.sheet_title", "Controle qualite a traiter") }}</h2>
-        {% if not single_serial %}
-          <p class="muted">{{ ui_edit("quality.pending_help", "Tous les produits sans controle qualite valide.") }}</p>
-        {% endif %}
-      </div>
-      <div class="actions">
-        <a class="btn green" href="/quality/passed">{{ ui_edit("quality.see_passed", "Voir les produits OK") }}</a>
-        <a class="btn" href="/fin-fabrication">{{ ui_edit("quality.open_manufacturing_finish", "Fin fabrication") }}</a>
-        <span class="badge">{% if single_serial %}{{ products|length }}{% else %}{{ total_candidates }}{% endif %} produit(s)</span>
+          <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)">{{ ui_edit("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
+        </form>
+        <form style="margin-top:12px" method="post" action="/quality/history/delete"
+              data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC ? Action irréversible.') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="delete_all" value="1">
+          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("quality.delete_all_history_button", "Tout supprimer") }}</button>
+        </form>
       </div>
     </div>
+  {% endif %}
 
+  {# ── Panel QC ── #}
+  <div class="ds-panel">
+
+    {# ── Barre de filtres (si pas de serial unique) ── #}
     {% if not single_serial %}
-      <form class="toolbar-form" method="get" action="/quality">
-        <div>
-          <label>{{ ui_edit("products.search_label", "Recherche produit") }}</label>
-          <input
-            name="q"
-            value="{{ query }}"
-            placeholder="{{ ui_text('products.search_placeholder', 'Serial, sous-ensemble, statut, client, utilisateur...') }}"
-            maxlength="100"
-          >
+      <form class="pg-toolbar" method="get" action="/quality">
+        <div class="pg-toolbar-field" style="flex:2;max-width:380px">
+          <label for="qcQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
+          <input id="qcQ" name="q" value="{{ query }}"
+                 placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, statut...') }}" maxlength="100">
         </div>
-        <div>
-          <label>{{ ui_edit("products.family_filter", "Produit") }}</label>
-          <select name="product_family" data-product-family-filter>
+        <div class="pg-toolbar-field">
+          <label for="qcFamily">{{ ui_edit("products.family_filter", "Produit") }}</label>
+          <select id="qcFamily" name="product_family" data-product-family-filter>
             <option value="">{{ ui_text("products.family_all", "Tous les produits") }}</option>
             {% for option in product_family_options %}
               <option value="{{ option.id }}" {% if option.id == product_family_filter %}selected{% endif %}>{{ option.name }}</option>
             {% endfor %}
           </select>
         </div>
-        <div>
-          <label>{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
-          <select name="product_type" data-dependent-product-select>
+        <div class="pg-toolbar-field">
+          <label for="qcType">{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
+          <select id="qcType" name="product_type" data-dependent-product-select>
             <option value="">{{ ui_text("products.type_all", "Tous les sous-ensembles") }}</option>
             {% for category in product_categories %}
-              <option
-                value="{{ category.id }}"
-                data-family-id="{{ category.family_id or 0 }}"
-                {% if category.id == product_type_filter %}selected{% endif %}
-              >{% if category.family_name %}{{ category.family_name }} - {% endif %}{{ category.nom }}</option>
+              <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}"
+                      {% if category.id == product_type_filter %}selected{% endif %}>
+                {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+              </option>
             {% endfor %}
           </select>
         </div>
-        <button class="btn" type="submit">{{ ui_edit("products.search_button", "Rechercher") }}</button>
-        {% if query or product_type_filter or product_family_filter %}
-          <a class="btn secondary" href="/quality">{{ ui_edit("products.clear_button", "Effacer") }}</a>
-        {% endif %}
+        <div class="pg-toolbar-actions">
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">search</span>
+            {{ ui_edit("products.search_button", "Rechercher") }}
+          </button>
+          {% if query or product_type_filter or product_family_filter %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality">{{ ui_edit("products.clear_button", "Effacer") }}</a>
+          {% endif %}
+        </div>
       </form>
     {% endif %}
 
+    {# ── Table ou message vide ── #}
     {% if not products %}
-      <p class="alert success">{{ ui_edit("quality.no_pending", "Aucun controle qualite en attente.") }}</p>
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        {{ ui_edit("quality.no_pending", "Aucun contrôle qualité en attente.") }}
+      </div>
     {% else %}
       <form method="post" action="/quality/save">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-        <div class="table-wrap">
-          <table class="quality-table">
+        <div class="pg-table-wrap">
+          <table class="pg-table quality-table">
             <thead>
               <tr>
-                {% if is_admin %}
-                  <th>{{ ui_edit("quality.delete_history_select", "Reset test") }}</th>
-                {% endif %}
-                <th>{{ ui_edit("quality.state", "Etat") }}</th>
-                <th>{{ ui_edit("quality.serial", "Numero") }}</th>
+                {% if is_admin %}<th>{{ ui_edit("quality.delete_history_select", "Reset test") }}</th>{% endif %}
+                <th>{{ ui_edit("quality.state", "État") }}</th>
+                <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
-                <th>{{ ui_edit("quality.result", "Resultat") }}</th>
-                <th>{{ ui_edit("quality.requested_controls", "Controles demandes") }}</th>
-                <th>{{ ui_edit("quality.comment", "Commentaire qualite") }}</th>
+                <th>{{ ui_edit("quality.result", "Résultat") }}</th>
+                <th>{{ ui_edit("quality.requested_controls", "Contrôles demandés") }}</th>
+                <th>{{ ui_edit("quality.comment", "Commentaire qualité") }}</th>
                 <th>{{ ui_edit("quality.current_status", "Statut actuel") }}</th>
-                <th>{{ ui_edit("quality.updated_by", "Saisi / modifie par") }}</th>
+                <th>{{ ui_edit("quality.updated_by", "Saisi / modifié par") }}</th>
                 <th>{{ ui_edit("quality.created_at", "Date saisie") }}</th>
-                <th>{{ ui_edit("quality.updated_at", "Derniere modification") }}</th>
+                <th>{{ ui_edit("quality.updated_at", "Dernière modification") }}</th>
                 <th>{{ ui_edit("quality.history", "Historique") }}</th>
               </tr>
             </thead>
@@ -138,21 +151,21 @@
                 <tr class="{{ 'quality-row-alert' if resultat != quality_ok else '' }}">
                   {% if is_admin %}
                     <td>
-                      <label class="check-row">
+                      <label class="pg-check-row">
                         <input form="qualityHistoryDeleteForm" type="checkbox" name="serial[]" value="{{ product.serial }}">
-                        <span>{{ ui_edit("quality.select_for_reset", "Selectionner") }}</span>
+                        <span>{{ ui_edit("quality.select_for_reset", "Sélectionner") }}</span>
                       </label>
                     </td>
                   {% endif %}
                   <td>
                     {% if resultat == quality_ok %}
-                      <span class="quality-state ok">OK</span>
+                      <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>OK</span>
                     {% else %}
-                      <span class="quality-state alert"><span class="warning-symbol" aria-hidden="true">!</span> A traiter</span>
+                      <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>À traiter</span>
                     {% endif %}
                   </td>
                   <td>
-                    <strong>{{ product.serial }}</strong>
+                    <strong style="font-size:14px;color:var(--ink)">{{ product.serial }}</strong>
                     <input type="hidden" name="serial[]" value="{{ product.serial }}">
                     <input type="hidden" name="quality_step[]" value="{{ plan.current_step if plan else 1 }}">
                   </td>
@@ -161,25 +174,25 @@
                       <option value="">{{ ui_text("quality.choose_article", "Choisir un sous-ensemble") }}</option>
                       {% for category in category_options %}
                         {% if category.nom != unassigned_product %}
-                          <option
-                            value="{{ category.id }}"
-                            data-family-id="{{ category.family_id or '' }}"
-                            {% if category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit) %}selected{% endif %}
-                          >{% if category.family_name %}{{ category.family_name }} - {% endif %}{{ category.nom }}</option>
+                          <option value="{{ category.id }}" data-family-id="{{ category.family_id or '' }}"
+                                  {% if category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit) %}selected{% endif %}>
+                            {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+                          </option>
                         {% endif %}
                       {% endfor %}
                       {% if is_admin %}
-                        <option value="Creer un nouvel article">{{ ui_text("quality.create_new_subclass", "Creer un nouveau sous-ensemble") }}</option>
+                        <option value="Creer un nouvel article">{{ ui_text("quality.create_new_subclass", "Créer un nouveau sous-ensemble") }}</option>
                       {% endif %}
                     </select>
-                    <input id="quality-new-{{ loop.index0 }}" class="hidden" name="produit_new[]" placeholder="{{ ui_text('quality.new_subset_placeholder', 'Nouveau sous-ensemble') }}">
+                    <input id="quality-new-{{ loop.index0 }}" class="hidden" name="produit_new[]"
+                           placeholder="{{ ui_text('quality.new_subset_placeholder', 'Nouveau sous-ensemble') }}">
                   </td>
                   <td>
-                    <strong>{{ quality_labels.get(resultat, "A controler") }}</strong>
-                    <p class="muted">
-                      {{ plan.current_step_name if plan else "Etape 1" }}
+                    <strong style="font-size:13px;color:var(--ink)">{{ quality_labels.get(resultat, "À contrôler") }}</strong>
+                    <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted)">
+                      {{ plan.current_step_name if plan else "Étape 1" }}
                       {% if plan and plan.total_steps %}
-                        - {{ plan.completed_steps }} / {{ plan.total_steps }} etape(s) validee(s)
+                        — {{ plan.completed_steps }}/{{ plan.total_steps }} étape(s)
                       {% endif %}
                     </p>
                   </td>
@@ -205,22 +218,20 @@
                           </select>
                         </label>
                       {% else %}
-                        <p class="muted">Aucun controle configure pour cette etape.</p>
+                        <p style="font-size:12px;color:var(--text-muted)">Aucun contrôle configuré.</p>
                       {% endfor %}
                     </div>
                   </td>
-                  <td><textarea name="commentaire_qualite[]">{{ (quality.commentaire or "") if quality else "" }}</textarea></td>
-                  <td>{{ product.statut }}</td>
-                  <td>{{ (quality.updated_by or "") if quality else "" }}</td>
-                  <td>{{ quality.created_at | local_datetime if quality else "" }}</td>
-                  <td>{{ quality.updated_at | local_datetime if quality else "" }}</td>
+                  <td><textarea name="commentaire_qualite[]" style="width:100%;min-width:140px;height:72px;padding:8px 10px;font-size:13px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;resize:vertical">{{ (quality.commentaire or "") if quality else "" }}</textarea></td>
+                  <td style="font-size:13px">{{ product.statut }}</td>
+                  <td style="font-size:13px">{{ (quality.updated_by or "") if quality else "" }}</td>
+                  <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.created_at | local_datetime if quality else "" }}</td>
+                  <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.updated_at | local_datetime if quality else "" }}</td>
                   <td>
                     {% set log = latest_logs.get(product.serial) %}
-                    {% if log %}
-                      <a href="{{ path('/products/history', sn=product.serial) }}">{{ log.action }} - {{ log.username or "system" }}</a>
-                    {% else %}
-                      <a href="{{ path('/products/history', sn=product.serial) }}">Voir</a>
-                    {% endif %}
+                    <a href="{{ path('/products/history', sn=product.serial) }}" style="font-size:12.5px;color:var(--info);text-decoration:none">
+                      {% if log %}{{ log.action }} — {{ log.username or "system" }}{% else %}Voir{% endif %}
+                    </a>
                   </td>
                 </tr>
               {% endfor %}
@@ -228,25 +239,32 @@
           </table>
         </div>
 
-        <button class="btn green" type="submit">{{ ui_edit("quality.save", "Enregistrer sous-ensemble et controle") }}</button>
+        <div class="pg-actions-bar">
+          <button class="ds-btn ds-btn-green" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">save</span>
+            {{ ui_edit("quality.save", "Enregistrer sous-ensemble et contrôle") }}
+          </button>
+        </div>
       </form>
     {% endif %}
 
+    {# ── Pagination ── #}
     {% if not single_serial and total_pages > 1 %}
-      <nav class="pager" aria-label="{{ ui_text('quality.pagination_label', 'Pagination controle qualite') }}">
+      <nav class="pg-pager" aria-label="{{ ui_text('quality.pagination_label', 'Pagination contrôle qualité') }}">
         {% if has_previous_page %}
-          <a class="btn secondary" href="{{ path('/quality', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Precedent") }}</a>
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
         {% else %}
-          <span class="btn secondary disabled">{{ ui_edit("products.previous", "Precedent") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
         {% endif %}
-        <span class="badge">Page {{ page }} / {{ total_pages }}</span>
+        <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
         {% if has_next_page %}
-          <a class="btn secondary" href="{{ path('/quality', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
         {% else %}
-          <span class="btn secondary disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
         {% endif %}
       </nav>
     {% endif %}
-  </section>
-</main>
+
+  </div>{# /ds-panel #}
+</div>{# /pg #}
 {% endblock %}

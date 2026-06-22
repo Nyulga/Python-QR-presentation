@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Palette mobile INNLED — alignee sur les tokens canoniques du web (app.css).
+  IMPORTANT : ne renomme aucun name="..." (reference par MainActivity.kt / ApsysApi.kt).
+  Seules les VALEURS hex changent.
+-->
+<resources>
+  <!-- Marque : navy profond INNLED (entetes, status bar, fills primaires, texte accent) -->
+  <color name="apsys_blue">#061B34</color>
+  <!-- Semantiques -->
+  <color name="apsys_green">#19A05F</color>
+  <!-- Accent secondaire = OR INNLED (anciennement brun terne) -->
+  <color name="apsys_orange">#C59A4A</color>
+  <!-- Surfaces -->
+  <color name="apsys_background">#F6F3EC</color>
+  <color name="apsys_surface">#FFFFFF</color>
+  <color name="apsys_surface_soft">#FBF8F1</color>
+  <color name="apsys_line">#E0D6C4</color>
+  <!-- Accent contour (boutons outlined) : or doux -->
+  <color name="apsys_taupe">#C9A45A</color>
+  <!-- Texte -->
+  <color name="apsys_muted">#6B7787</color>
+  <color name="apsys_text">#071B3B</color>
+
+  <!-- Tokens additifs (nouveaux noms, n'ecrasent rien) pour drawables modernises -->
+  <color name="apsys_blue_dark">#031326</color>
+  <color name="apsys_gold_light">#E1BE70</color>
+  <color name="apsys_status_scrim">#C8061B34</color>
+  <color name="apsys_good_scan">#6619A05F</color>
+</resources>

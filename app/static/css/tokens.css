@@ -1,0 +1,141 @@
+/* ============================================================================
+   tokens.css — Source unique de verite des jetons de design APSYS v1.19.3
+   ----------------------------------------------------------------------------
+   Toutes les couleurs, typographies, espacements, rayons et ombres de la charte
+   "innled" sont declares ici une seule fois. Aucune valeur hex/px en dur ne doit
+   etre repetee dans les composants : ils referencent ces variables.
+   Valeurs issues du handoff design (README §2) — fidelite haute (hi-fi).
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   Police icones Material Symbols Rounded — hebergee localement (pas de dep
+   externe Google Fonts, fonctionne en intranet isole).
+   --------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('/static/fonts/MaterialSymbolsRounded.woff2') format('woff2');
+}
+
+.material-symbols-rounded {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+:root {
+  /* ----- Couleurs marque : navy (degrade sidebar, hero, headers) ----- */
+  --navy-900: #06182f; /* bas du degrade sidebar, header public */
+  --navy-800: #0a1f3a; /* barre d'outils, encoche mobile */
+  --navy-700: #0c2545; /* haut du degrade sidebar, hero login */
+  --navy-600: #13294a; /* titres secondaires */
+
+  /* ----- Texte ----- */
+  --ink: #0e2545;        /* titres principaux / texte fort */
+  --text: #27384d;       /* texte courant */
+  --text-muted: #64748b; /* sous-titres, metadonnees */
+  --text-muted-2: #8a97a8;
+  --text-faint: #9aa6b6; /* placeholders, slugs */
+
+  /* ----- Surfaces ----- */
+  --cream: #f4efe3;      /* fond de la zone applicative <main> */
+  --cream-bg: #e7e1d4;   /* fond global de page */
+  --card: #ffffff;       /* cartes / panneaux */
+  --field-bg: #fbfcfe;   /* fond des champs de saisie */
+  --border: rgba(7, 27, 59, 0.06);      /* bordures cartes douces */
+  --border-strong: rgba(7, 27, 59, 0.12); /* separateurs marques */
+  --field-border: #d7dde6;              /* bordures d'inputs */
+
+  /* ----- Couleurs or (accent marque) ----- */
+  --gold: #d9a843;
+  --gold-light: #e1be70; /* logo, labels */
+  --gold-deep: #caa24f;
+  --gold-grad: linear-gradient(180deg, #e9cd85, #cca249); /* bouton or */
+  --gold-grad-active: linear-gradient(95deg, #ead08a, #c9a24e); /* nav active */
+  --on-gold: #3a2a06;    /* texte pose sur l'or */
+  --table-head-grad: linear-gradient(90deg, #f6efde, #f3ecda);
+  --table-head-label: #9a7a3a;
+
+  /* ----- Couleurs semantiques (statuts & icones) ----- */
+  --ok-icon: #1f9d6b;    /* vert : OK / en stock / publie (icone) */
+  --ok-text: #0b7a46;    /* vert : texte / chip */
+  --info: #2563eb;       /* bleu : expedie / info / admin */
+  --info-2: #2f74c0;
+  --warn: #bd7d1f;       /* or : fin fab / a controler / brouillon */
+  --danger: #dc2626;     /* rouge : non conforme / erreur / corbeille */
+  --danger-2: #dc4646;
+  --orange: #e8843a;     /* SAV / non affecte / referentiel */
+  --violet: #7c5cd0;     /* non affecte / utilisateurs */
+  --teal: #16a39c;       /* personnalisation / CMS intranet */
+  --neutral: #5b6b7a;    /* gris neutre */
+
+  /* ----- Toggle (interrupteur 46x26) ----- */
+  --toggle-on: linear-gradient(180deg, #1aa563, #0b7a46);
+  --toggle-off: #cfd8e3;
+
+  /* ----- Typographie ----- */
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+
+  /* Echelle (taille desktop ; cf. --fs-*-m pour mobile) */
+  --fs-h1: 30px;     --fs-h1-m: 24px;
+  --fs-hero: clamp(26px, 4vw, 44px);
+  --fs-card-title: 18px;
+  --fs-body: 15px;   --fs-body-m: 16px; /* mobile >=16px : evite le zoom iOS */
+  --fs-label: 12px;  /* labels de section UPPERCASE */
+  --fs-meta: 13px;
+  --fs-chip: 12px;
+  --ls-tight: -0.02em;
+  --ls-logo: -0.04em;
+  --ls-label: 0.12em;
+
+  /* ----- Rayons ----- */
+  --r-field: 12px;
+  --r-card: 15px;
+  --r-panel: 20px;
+  --r-frame-mobile: 40px;
+  --r-pill: 999px;
+
+  /* ----- Espacements ----- */
+  --pad-app: 30px 34px 44px;   /* zone applicative desktop */
+  --pad-app-m: 20px 16px;      /* zone applicative mobile */
+  --gap-grid: 18px;            /* grilles desktop */
+  --gap-grid-m: 11px;          /* grilles mobile */
+
+  /* ----- Ombres ----- */
+  --sh-card: 0 14px 30px -26px rgba(7, 27, 59, 0.5);
+  --sh-panel: 0 20px 44px -32px rgba(7, 27, 59, 0.5);
+  --sh-frame: 0 40px 90px -50px rgba(7, 27, 59, 0.6);
+  --sh-gold: 0 14px 26px -14px rgba(202, 162, 79, 0.8);
+
+  /* ----- Cibles tactiles (exigence audit : jamais < 44px) ----- */
+  --touch-min: 44px;
+  --nav-item-min: 48px;
+
+  /* ----- Transitions ----- */
+  --t-fast: all 0.15s ease;
+  --t-drawer: 0.2s ease;
+  --t-backdrop: 0.18s ease;
+
+  /* ----- Sidebar ----- */
+  --sidebar-w: 288px;
+  --sidebar-grad: linear-gradient(190deg, #0c2545, #06182f);
+  --drawer-w: 322px;
+
+  /* ----- Degrades composes ----- */
+  --hero-grad: linear-gradient(120deg, #0c2747, #16487f, #0c2747);
+  --login-bg: linear-gradient(150deg, #eef1f6, #dfe4ee);
+}

@@ -1,219 +1,236 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell">
-  <section class="panel">
-    <div class="app-header">
-      <div>
-        <h1>{{ ui_edit("mirror.title", "Synchronisation SQL miroir") }}</h1>
-        <p class="muted">{{ ui_edit("mirror.subtitle", "Copie uniquement les jeux de donnees autorises vers une deuxieme base SQL.") }}</p>
-        <span class="badge">Connecte : {{ user.username }} - role : {{ role }}</span>
-      </div>
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("mirror.title", "Synchronisation SQL miroir") }}</h1>
+      <p>{{ ui_edit("mirror.subtitle", "Copie uniquement les jeux de données autorisés vers une deuxième base SQL.") }}</p>
     </div>
+  </div>
 
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
-  </section>
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
 
-  <section class="panel">
-    <form method="post" action="/settings/mirror-sync" enctype="multipart/form-data">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <form method="post" action="/settings/mirror-sync" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="readonly-field">
-        <label>{{ ui_edit("mirror.env_status", "Configuration base cible") }}</label>
-        {% if mirror_configured %}
-          <strong>{{ ui_edit("mirror.env_ready", "Base miroir configuree dans .env") }}</strong>
-          <div class="mirror-target-grid">
-            <span>{{ ui_edit("mirror.target_type", "Type de cible") }}</span>
-            <strong>{% if mirror_target.is_external %}{{ ui_edit("mirror.target_external", "Base SQL externe") }}{% else %}{{ ui_edit("mirror.target_internal", "Base SQL locale / Docker") }}{% endif %}</strong>
-            <span>{{ ui_edit("mirror.target_host", "Hote") }}</span>
-            <strong>{{ mirror_target.host }}</strong>
-            <span>{{ ui_edit("mirror.target_port", "Port") }}</span>
-            <strong>{{ mirror_target.port }}</strong>
-            <span>{{ ui_edit("mirror.target_database", "Base") }}</span>
-            <strong>{{ mirror_target.name }}</strong>
-            <span>{{ ui_edit("mirror.target_user", "Utilisateur") }}</span>
-            <strong>{{ mirror_target.user }}</strong>
-            <span>{{ ui_edit("mirror.public_base_url", "URL publique de la fiche miroir") }}</span>
-            <strong>{{ mirror_target.public_base_url or "-" }}</strong>
+    <div style="display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start">
+
+      {# ── Colonne gauche : configuration ── #}
+      <div class="ds-stack">
+
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">{{ ui_edit("mirror.env_status", "Configuration base cible") }}</span>
           </div>
-        {% else %}
-          <strong>{{ ui_edit("mirror.env_missing", "Variables .env de base miroir manquantes") }}</strong>
-        {% endif %}
-      </div>
+          <div style="padding:18px">
+            {% if mirror_configured %}
+              <div class="mirror-config-info">
+                <strong>{{ ui_edit("mirror.env_ready", "Base miroir configurée dans .env") }}</strong>
+                <div class="mirror-target-grid">
+                  <span>{{ ui_edit("mirror.target_type", "Type de cible") }}</span>
+                  <strong>{% if mirror_target.is_external %}{{ ui_edit("mirror.target_external", "Base SQL externe") }}{% else %}{{ ui_edit("mirror.target_internal", "Base SQL locale / Docker") }}{% endif %}</strong>
+                  <span>{{ ui_edit("mirror.target_host", "Hôte") }}</span>
+                  <strong>{{ mirror_target.host }}</strong>
+                  <span>{{ ui_edit("mirror.target_port", "Port") }}</span>
+                  <strong>{{ mirror_target.port }}</strong>
+                  <span>{{ ui_edit("mirror.target_database", "Base") }}</span>
+                  <strong>{{ mirror_target.name }}</strong>
+                  <span>{{ ui_edit("mirror.target_user", "Utilisateur") }}</span>
+                  <strong>{{ mirror_target.user }}</strong>
+                  <span>{{ ui_edit("mirror.public_base_url", "URL publique") }}</span>
+                  <strong>{{ mirror_target.public_base_url or "—" }}</strong>
+                </div>
+              </div>
+            {% else %}
+              <div class="ds-alert ds-alert-info">
+                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                <span>{{ ui_edit("mirror.env_missing", "Variables .env de base miroir manquantes") }}</span>
+              </div>
+            {% endif %}
 
-      <label class="check-row">
-        <input type="checkbox" name="enabled" value="1" {% if sync_settings.enabled %}checked{% endif %}>
-        {{ ui_edit("mirror.enabled", "Activer la synchronisation automatique 24h") }}
-      </label>
+            <label class="mirror-enabled-row">
+              <input class="toggle-input" type="checkbox" name="enabled" value="1" {% if sync_settings.enabled %}checked{% endif %}>
+              {{ ui_edit("mirror.enabled", "Activer la synchronisation automatique 24h") }}
+            </label>
 
-      <div class="public-qr-link-box">
-        <h2>{{ ui_edit("mirror.qr_link_section", "Lien QR public") }}</h2>
-        <p class="muted">{{ ui_edit("mirror.qr_link_help", "Les QR codes pointent vers l'URL publique definie dans l'onglet Fiche publique (sinon la valeur du .env).") }}</p>
-        <div class="readonly-field">
-          <label>{{ ui_edit("mirror.qr_link_preview", "Apercu lien QR") }}</label>
-          <strong>{{ qr_preview_url }}</strong>
-          <span class="muted"><code>{{ qr_template }}</code></span>
+            <div class="qr-link-box">
+              <h3>{{ ui_edit("mirror.qr_link_section", "Lien QR public") }}</h3>
+              <p>{{ ui_edit("mirror.qr_link_help", "Les QR codes pointent vers l'URL publique définie dans l'onglet Fiche publique.") }}</p>
+              <div>
+                <strong style="font-size:13px;color:var(--ink)">{{ qr_preview_url }}</strong><br>
+                <code>{{ qr_template }}</code>
+              </div>
+            </div>
+          </div>
         </div>
+
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">{{ ui_edit("mirror.last_status", "Dernier statut") }}</span>
+          </div>
+          <div style="padding:18px">
+            <div class="mirror-last-status">
+              <strong>{{ sync_settings.last_status or "Jamais lancé" }}</strong>
+              {% if sync_settings.last_message %}
+                <p>{{ sync_settings.last_run_at }} — {{ sync_settings.last_message }}</p>
+              {% endif %}
+              {% if sync_settings.last_counts %}
+                <p>{{ sync_settings.last_counts }}</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <button class="ds-btn ds-btn-gold" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">save</span>
+            {{ ui_edit("mirror.save", "Enregistrer") }}
+          </button>
+          <button class="ds-btn ds-btn-green" type="submit" name="run_now" value="1">
+            <span class="material-symbols-rounded" aria-hidden="true">sync</span>
+            {{ ui_edit("mirror.save_and_run", "Enregistrer et synchroniser maintenant") }}
+          </button>
+        </div>
+
       </div>
 
-      <h2>{{ ui_edit("mirror.datasets", "Champs publics a copier") }}</h2>
-      <p class="muted">{{ ui_edit("mirror.sensitive_warning", "Chaque champ coche ci-dessous sera copie dans la base miroir publique. Les champs internes doivent rester decoches sauf besoin reel.") }}</p>
+      {# ── Colonne droite : mapping ── #}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("mirror.mapping_title", "Champs synchronisés vers la BD miroir") }}</span>
+        </div>
+        <div class="ds-panel-row-lg">
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 20px">{{ ui_edit("mirror.mapping_help", "Par table miroir, choisis les colonnes répliquées. Les clés (numéro de série) sont toujours synchronisées.") }}</p>
 
-      <div class="grid public-sync-grid">
-        <div>
-          <h3>{{ ui_edit("mirror.fixed_fields", "Informations fixes") }}</h3>
-          <div class="reference-stack compact">
-            {% for key, field in public_fields.items() %}
-              <label class="check-row reference-card nested-card public-field-choice">
-                {% if field.required %}
-                  <input type="hidden" name="public_fields[]" value="{{ key }}">
-                {% endif %}
-                <input
-                  type="checkbox"
-                  name="public_fields[]"
-                  value="{{ key }}"
-                  data-preview-toggle="public"
-                  data-preview-key="{{ key }}"
-                  {% if key in public_sheet_settings.fields or field.required %}checked{% endif %}
-                  {% if field.required %}disabled{% endif %}
-                >
-                <span>
-                  <strong>{{ field.label }}</strong>
-                  {% if field.sensitive %}
-                    <span class="badge error-badge">{{ ui_edit("mirror.sensitive_warning", "Champ interne") }}</span>
+          {# ── Table : fiche publique ── #}
+          <div class="mirror-table-card" data-mirror-table>
+            <div class="mirror-table-head">
+              <span class="mirror-table-icon" style="--c: var(--ok-icon);">QR</span>
+              <span class="mirror-table-name">mirror_public_product_sheets</span>
+              <span class="ds-muted-sm">{{ ui_edit("mirror.table_product_sheet", "Fiche publique produit") }}</span>
+              <span class="ds-badge mirror-count" data-mirror-count>—</span>
+            </div>
+            <div class="mirror-col-grid">
+              {% for key, field in public_fields.items() %}
+                <label class="mirror-col {% if field.required %}is-locked{% endif %} {% if field.sensitive %}is-sensitive{% endif %}" title="{{ field.source }}">
+                  {% if field.required %}
+                    <input type="hidden" name="public_fields[]" value="{{ key }}">
+                    <code class="mirror-col-name">{{ key }}</code>
+                    <span class="mirror-col-label">{{ field.label }}</span>
+                    <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+                  {% else %}
+                    <code class="mirror-col-name">{{ key }}</code>
+                    <span class="mirror-col-label">{{ field.label }}</span>
+                    <input type="checkbox" class="toggle-input" name="public_fields[]" value="{{ key }}"
+                           data-preview-toggle="public" data-preview-key="{{ key }}"
+                           {% if key in public_sheet_settings.fields %}checked{% endif %}>
                   {% endif %}
-                  <span class="muted">{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></span>
-                </span>
-              </label>
-            {% endfor %}
-          </div>
-        </div>
-
-        <div>
-          <h3>{{ ui_edit("mirror.custom_fields", "Classes (personnalisation fiche interne)") }}</h3>
-          <p class="muted">{{ ui_edit("mirror.custom_fields_help", "Chaque Classe ajoutee ou supprimee dans Personnalisation fiche produit interne apparait automatiquement ici.") }}</p>
-          <div class="reference-stack compact">
-            {% if custom_fields %}
-              {% for field in custom_fields %}
-                <label class="check-row reference-card nested-card public-field-choice">
-                  <input
-                    type="checkbox"
-                    name="public_custom_field_ids[]"
-                    value="{{ field.id }}"
-                    data-preview-toggle="public"
-                    data-preview-key="custom_{{ field.id }}"
-                    {% if field.id in public_sheet_settings.custom_field_ids %}checked{% endif %}
-                  >
-                  <span>
-                    <strong>{{ field.label }}</strong>
-                    <span class="muted">{{ ui_edit("mirror.source", "Source SQL") }} : <code>product_custom_field_values.field_id={{ field.id }}</code></span>
-                  </span>
                 </label>
               {% endfor %}
-            {% else %}
-              <p class="muted">{{ ui_edit("mirror.no_preview_field", "Aucun element personnalise actif.") }}</p>
-            {% endif %}
+              {% for field in custom_fields %}
+                <label class="mirror-col" title="product_custom_field_values.field_id={{ field.id }}">
+                  <code class="mirror-col-name">custom_{{ field.id }}</code>
+                  <span class="mirror-col-label">{{ field.label }}</span>
+                  <input type="checkbox" class="toggle-input" name="public_custom_field_ids[]" value="{{ field.id }}"
+                         data-preview-toggle="public" data-preview-key="custom_{{ field.id }}"
+                         {% if field.id in public_sheet_settings.custom_field_ids %}checked{% endif %}>
+                </label>
+              {% endfor %}
+            </div>
           </div>
-        </div>
-      </div>
 
-      <h2>{{ ui_edit("mirror.bundle_fields_title", "Champs publics de la fiche bundle") }}</h2>
-      <p class="muted">{{ ui_edit("mirror.bundle_fields_help", "Ces colonnes s'affichent dans le tableau des produits inclus dans un bundle public.") }}</p>
-      <div class="reference-stack compact">
-        {% for key, field in public_bundle_fields.items() %}
-          <label class="check-row reference-card nested-card public-field-choice">
-            {% if field.required %}
-              <input type="hidden" name="public_bundle_fields[]" value="{{ key }}">
-            {% endif %}
-            <input
-              type="checkbox"
-              name="public_bundle_fields[]"
-              value="{{ key }}"
-              data-preview-toggle="bundle"
-              data-preview-key="{{ key }}"
-              {% if key in public_sheet_settings.bundle_fields or field.required %}checked{% endif %}
-              {% if field.required %}disabled{% endif %}
-            >
-            <span>
-              <strong>{{ field.label }}</strong>
-              {% if field.sensitive %}
-                <span class="badge error-badge">{{ ui_edit("mirror.sensitive_warning", "Champ interne") }}</span>
-              {% endif %}
-              <span class="muted">{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></span>
-            </span>
-          </label>
-        {% endfor %}
-      </div>
-
-      <div class="public-preview-card">
-        <h3>{{ ui_edit("mirror.public_preview", "Apercu fiche publique") }}</h3>
-        <p class="muted">{{ ui_edit("mirror.public_preview_live", "Apercu fictif mis a jour en direct selon les cases cochees ci-dessus.") }}</p>
-        <div class="public-sheet-preview" data-preview-group="public">
-          {% for row in public_preview_rows %}
-            <div
-              class="public-preview-row {% if not row.selected %}hidden{% endif %}"
-              data-preview-row="public"
-              data-preview-key="{{ row.key }}"
-            >
-              <span>{{ row.label }}</span>
-              <strong>{{ row.value }}</strong>
-              <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ row.source }}</code></small>
+          {# Aperçu fiche publique #}
+          <div class="preview-card">
+            <h3>{{ ui_edit("mirror.public_preview", "Aperçu fiche publique") }}</h3>
+            <p>{{ ui_edit("mirror.public_preview_live", "Aperçu fictif mis à jour en direct selon les cases cochées.") }}</p>
+            <div class="public-sheet-preview" data-preview-group="public">
+              {% for row in public_preview_rows %}
+                <div class="public-preview-row {% if not row.selected %}hidden{% endif %}"
+                     data-preview-row="public" data-preview-key="{{ row.key }}">
+                  <span>{{ row.label }}</span>
+                  <strong>{{ row.value }}</strong>
+                  <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ row.source }}</code></small>
+                </div>
+              {% endfor %}
+              <p class="muted {% if public_preview_rows | selectattr('selected') | list %}hidden{% endif %}" data-preview-empty>{{ ui_edit("mirror.no_preview_field", "Aucun champ public sélectionné.") }}</p>
             </div>
-          {% endfor %}
-          <p class="muted {% if public_preview_rows | selectattr('selected') | list %}hidden{% endif %}" data-preview-empty>{{ ui_edit("mirror.no_preview_field", "Aucun champ public selectionne.") }}</p>
-        </div>
-      </div>
+          </div>
 
-      {% set bundle_samples = {
-        "product_serial": "MUZA0042",
-        "product_family": "MUZA",
-        "sous_ensemble": "Carte LED",
-        "ordre_fabrication": "OF-2026-0117",
-        "statut": "Stock",
-        "emplacement": "Stock",
-        "client": "Innled",
-        "date_fab": "13/06/2026",
-        "quality_resultat": "Conforme",
-        "quality_progress": "8 / 8 etape(s)",
-        "quality_updated_at": "13/06/2026 14:20"
-      } %}
-      <div class="public-preview-card">
-        <h3>{{ ui_edit("mirror.bundle_preview", "Apercu fiche bundle publique") }}</h3>
-        <p class="muted">{{ ui_edit("mirror.bundle_preview_live", "Colonnes affichees dans le tableau des produits d'un bundle public. Apercu fictif en direct.") }}</p>
-        <div class="public-sheet-preview" data-preview-group="bundle">
-          {% for key, field in public_bundle_fields.items() %}
-            <div
-              class="public-preview-row {% if not (key in public_sheet_settings.bundle_fields or field.required) %}hidden{% endif %}"
-              data-preview-row="bundle"
-              data-preview-key="{{ key }}"
-            >
-              <span>{{ field.label }}</span>
-              <strong>{{ bundle_samples[key] | default("Exemple") }}</strong>
-              <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></small>
+          {# ── Table : bundles publics ── #}
+          <div class="mirror-table-card" data-mirror-table style="margin-top:24px">
+            <div class="mirror-table-head">
+              <span class="mirror-table-icon" style="--c: var(--info);">BDL</span>
+              <span class="mirror-table-name">mirror_public_bundles</span>
+              <span class="ds-muted-sm">{{ ui_edit("mirror.table_bundles", "Bundles publics") }}</span>
+              <span class="ds-badge mirror-count" data-mirror-count>—</span>
             </div>
-          {% endfor %}
-          <p class="muted hidden" data-preview-empty>{{ ui_edit("mirror.no_preview_bundle_field", "Aucune colonne bundle selectionnee.") }}</p>
+            <div class="mirror-col-grid">
+              {% for key, field in public_bundle_fields.items() %}
+                <label class="mirror-col {% if field.required %}is-locked{% endif %} {% if field.sensitive %}is-sensitive{% endif %}" title="{{ field.source }}">
+                  {% if field.required %}
+                    <input type="hidden" name="public_bundle_fields[]" value="{{ key }}">
+                    <code class="mirror-col-name">{{ key }}</code>
+                    <span class="mirror-col-label">{{ field.label }}</span>
+                    <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+                  {% else %}
+                    <code class="mirror-col-name">{{ key }}</code>
+                    <span class="mirror-col-label">{{ field.label }}</span>
+                    <input type="checkbox" class="toggle-input" name="public_bundle_fields[]" value="{{ key }}"
+                           data-preview-toggle="bundle" data-preview-key="{{ key }}"
+                           {% if key in public_sheet_settings.bundle_fields %}checked{% endif %}>
+                  {% endif %}
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          {# Aperçu bundle public #}
+          {% set bundle_samples = {
+            "product_serial": "MUZA0042",
+            "product_family": "MUZA",
+            "sous_ensemble": "Carte LED",
+            "ordre_fabrication": "OF-2026-0117",
+            "statut": "Stock",
+            "emplacement": "Stock",
+            "client": "Innled",
+            "date_fab": "13/06/2026",
+            "quality_resultat": "Conforme",
+            "quality_progress": "8 / 8 étape(s)",
+            "quality_updated_at": "13/06/2026 14:20"
+          } %}
+          <div class="preview-card">
+            <h3>{{ ui_edit("mirror.bundle_preview", "Aperçu fiche bundle publique") }}</h3>
+            <p>{{ ui_edit("mirror.bundle_preview_live", "Colonnes affichées dans le tableau des produits d'un bundle public. Aperçu fictif en direct.") }}</p>
+            <div class="public-sheet-preview" data-preview-group="bundle">
+              {% for key, field in public_bundle_fields.items() %}
+                <div class="public-preview-row {% if not (key in public_sheet_settings.bundle_fields or field.required) %}hidden{% endif %}"
+                     data-preview-row="bundle" data-preview-key="{{ key }}">
+                  <span>{{ field.label }}</span>
+                  <strong>{{ bundle_samples[key] | default("Exemple") }}</strong>
+                  <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></small>
+                </div>
+              {% endfor %}
+              <p class="muted hidden" data-preview-empty>{{ ui_edit("mirror.no_preview_bundle_field", "Aucune colonne bundle sélectionnée.") }}</p>
+            </div>
+          </div>
+
         </div>
       </div>
 
-      <div class="readonly-field">
-        <label>{{ ui_edit("mirror.last_status", "Dernier statut") }}</label>
-        <strong>{{ sync_settings.last_status or "Jamais lance" }}</strong>
-        {% if sync_settings.last_message %}
-          <p class="muted">{{ sync_settings.last_run_at }} - {{ sync_settings.last_message }}</p>
-        {% endif %}
-        {% if sync_settings.last_counts %}
-          <p class="muted">{{ sync_settings.last_counts }}</p>
-        {% endif %}
-      </div>
+    </div>{# /grid #}
+  </form>
 
-      <div class="actions">
-        <button class="btn" type="submit">{{ ui_edit("mirror.save", "Enregistrer") }}</button>
-        <button class="btn green" type="submit" name="run_now" value="1">{{ ui_edit("mirror.save_and_run", "Enregistrer et synchroniser maintenant") }}</button>
-      </div>
-    </form>
-  </section>
-</main>
+</div>{# /pg #}
 {% endblock %}

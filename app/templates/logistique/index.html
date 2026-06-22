@@ -1,16 +1,19 @@
 {% extends "base.html" %}
+{% from "_chips.html" import status_chip %}
 
 {% macro custom_field_input(field, base_name, current_value) -%}
   {% if field.field_type == "select" and field.options %}
     {% set manual_value = current_value and current_value not in field.options %}
     <select name="{{ base_name }}_select" data-custom-choice data-manual-field="{{ base_name }}_manual">
-      <option value="">{{ ui_text("catalog.not_filled", "Non renseigne") }}</option>
+      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
       {% for option in field.options %}
         <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
       {% endfor %}
       <option value="__manual__" {% if manual_value %}selected{% endif %}>{{ ui_text("catalog.manual_choice", "Autre / saisie libre") }}</option>
     </select>
-    <input id="{{ base_name }}_manual" class="{{ '' if manual_value else 'hidden' }}" name="{{ base_name }}_manual" value="{{ current_value if manual_value else '' }}" placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="500">
+    <input id="{{ base_name }}_manual" class="{{ '' if manual_value else 'hidden' }}"
+           name="{{ base_name }}_manual" value="{{ current_value if manual_value else '' }}"
+           placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="500">
   {% else %}
     <input name="{{ base_name }}" value="{{ current_value }}" maxlength="500">
   {% endif %}
@@ -21,7 +24,7 @@
   {% if field.options or field.key == "client" %}
     {% set manual_value = field.key != "client" and current_value and current_value not in field.options %}
     <select name="{{ base_name }}_select" data-custom-choice data-manual-field="logi-{{ field.key }}-{{ serial }}-manual">
-      <option value="">{{ ui_text("catalog.not_filled", "Non renseigne") }}</option>
+      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
       {% for option in field.options %}
         <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
       {% endfor %}
@@ -33,7 +36,9 @@
       {% endif %}
     </select>
     {% if field.key != "client" %}
-      <input id="logi-{{ field.key }}-{{ serial }}-manual" class="{{ '' if manual_value else 'hidden' }}" name="{{ base_name }}_manual" value="{{ current_value if manual_value else '' }}" placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="150">
+      <input id="logi-{{ field.key }}-{{ serial }}-manual" class="{{ '' if manual_value else 'hidden' }}"
+             name="{{ base_name }}_manual" value="{{ current_value if manual_value else '' }}"
+             placeholder="{{ ui_text('catalog.manual_placeholder', 'Saisie manuelle') }}" maxlength="150">
     {% endif %}
   {% else %}
     <input name="{{ base_name }}" value="{{ current_value }}" maxlength="150">
@@ -41,192 +46,230 @@
 {%- endmacro %}
 
 {% block content %}
-<main class="shell page-module-grid" data-page-layout="logistique">
-  <section class="panel page-module" data-page-module="logistique_stock" data-default-x="0" data-default-y="0" data-default-w="8" data-default-h="8">
-    <div class="app-header">
-      <div>
-        <h1>{{ ui_edit("logistique.title", "Logistique") }}</h1>
-        <p class="muted">{{ ui_edit("logistique.subtitle", "Produits disponibles en stock, prets pour expedition ou regroupement en bundle.") }}</p>
-        <span class="badge">Connecte : {{ user.username }} - role : {{ role }}</span>
-      </div>
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("logistique.title", "Logistique") }}</h1>
+      <p>{{ ui_edit("logistique.subtitle", "Produits disponibles en stock, prêts pour expédition ou regroupement en bundle.") }}</p>
     </div>
+  </div>
 
-    {% if message %}
-      <p class="alert success">{{ message }}</p>
-    {% endif %}
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
 
-    <form class="toolbar-form" method="get" action="/logistique">
-      <div>
-        <label>{{ ui_edit("products.search_label", "Recherche produit") }}</label>
-        <input name="q" value="{{ query }}" placeholder="{{ ui_text('products.search_placeholder', 'Serial, sous-ensemble, client...') }}" maxlength="100">
+  <div style="display:grid;grid-template-columns:1fr 300px;gap:22px;align-items:start">
+
+    {# ══════════════════ PANNEAU STOCK ══════════════════ #}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("logistique.stock_panel_title", "Produits en stock") }}</span>
+        <span class="ds-badge">{{ total_stock }} {{ ui_edit("logistique.in_stock", "en stock") }}</span>
       </div>
-      <div>
-        <label>{{ ui_edit("products.family_filter", "Produit") }}</label>
-        <select name="product_family" data-product-family-filter>
-          <option value="">{{ ui_text("products.family_all", "Tous les produits") }}</option>
-          {% for option in product_family_options %}
-            <option value="{{ option.id }}" {% if option.id == product_family_filter %}selected{% endif %}>{{ option.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label>{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
-        <select name="product_type" data-dependent-product-select>
-          <option value="">{{ ui_text("products.type_all", "Tous les sous-ensembles") }}</option>
-          {% for category in product_categories %}
-            <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}" {% if category.id == product_type_filter %}selected{% endif %}>{% if category.family_name %}{{ category.family_name }} - {% endif %}{{ category.nom }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <button class="btn" type="submit">{{ ui_edit("products.search_button", "Rechercher") }}</button>
-      {% if query or product_type_filter or product_family_filter %}
-        <a class="btn secondary" href="/logistique">{{ ui_edit("products.clear_button", "Effacer") }}</a>
-      {% endif %}
-      <span class="badge">{{ total_stock }} {{ ui_edit("logistique.in_stock", "en stock") }}</span>
-    </form>
 
-    {% if not products %}
-      <p class="alert success">{{ ui_edit("logistique.empty", "Aucun produit en stock avec ces filtres.") }}</p>
-    {% else %}
-      <form method="post" action="/logistique/bundle/create">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-        <div class="toolbar-form">
-          <div>
-            <label>{{ ui_edit("logistique.order_number", "Numero de commande") }}</label>
-            <input name="order_number" placeholder="{{ ui_text('logistique.order_number_ph', 'Exemple : CMD-2026-001') }}" maxlength="150" required>
-          </div>
-          <button class="btn green" type="submit">{{ ui_edit("logistique.create_bundle", "Creer un Bundle") }}</button>
-          <button class="btn orange" type="submit" formaction="/logistique/ship" data-confirm="{{ ui_text('logistique.ship_confirm', 'Expedier les produits selectionnes (sortie de stock) ?') }}">{{ ui_edit("logistique.ship", "Expedier sans bundle") }}</button>
-          {% if logistique_fields or logistique_system_fields %}
-            <button class="btn secondary" type="submit" formaction="/logistique/fields/save" formnovalidate>{{ ui_edit("logistique.save_fields", "Enregistrer champs logistique") }}</button>
+      {# Barre de filtres #}
+      <form class="pg-toolbar" method="get" action="/logistique">
+        <div class="pg-toolbar-field" style="flex:2;max-width:300px">
+          <label for="logiQ">{{ ui_edit("products.search_label", "Recherche") }}</label>
+          <input id="logiQ" name="q" value="{{ query }}"
+                 placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, client...') }}" maxlength="100">
+        </div>
+        <div class="pg-toolbar-field">
+          <label for="logiFamily">{{ ui_edit("products.family_filter", "Produit") }}</label>
+          <select id="logiFamily" name="product_family" data-product-family-filter>
+            <option value="">{{ ui_text("products.family_all", "Tous les produits") }}</option>
+            {% for option in product_family_options %}
+              <option value="{{ option.id }}" {% if option.id == product_family_filter %}selected{% endif %}>{{ option.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="pg-toolbar-field">
+          <label for="logiType">{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
+          <select id="logiType" name="product_type" data-dependent-product-select>
+            <option value="">{{ ui_text("products.type_all", "Tous") }}</option>
+            {% for category in product_categories %}
+              <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}"
+                      {% if category.id == product_type_filter %}selected{% endif %}>
+                {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="pg-toolbar-actions">
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">search</span>
+            {{ ui_edit("products.search_button", "Rechercher") }}
+          </button>
+          {% if query or product_type_filter or product_family_filter %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique">{{ ui_edit("products.clear_button", "Effacer") }}</a>
           {% endif %}
         </div>
+      </form>
 
-        {% if logistique_system_fields %}
-          <div class="manufacturing-batch">
-            <h2>{{ ui_edit("logistique.system_batch_title", "Champs fixes a appliquer a la selection") }}</h2>
-            <div class="grid">
-              {% for field in logistique_system_fields %}
-                <div>
-                  <label>{{ field.label }}</label>
-                  {{ system_field_input(field, "batch", "") }}
-                </div>
-              {% endfor %}
+      {% if not products %}
+        <div class="pg-alert-ok">
+          <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+          {{ ui_edit("logistique.empty", "Aucun produit en stock avec ces filtres.") }}
+        </div>
+      {% else %}
+        <form method="post" action="/logistique/bundle/create">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          {# Actions de lot #}
+          <div class="pg-batch" style="background:rgba(7,27,59,.03)">
+            <div class="pg-batch-title">{{ ui_edit("logistique.order_number", "Numéro de commande") }}</div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input name="order_number" placeholder="{{ ui_text('logistique.order_number_ph', 'CMD-2026-001') }}"
+                     maxlength="150" required
+                     style="height:40px;padding:0 12px;font-size:13.5px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;flex:1;max-width:260px">
+              <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+                <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+                {{ ui_edit("logistique.create_bundle", "Créer un Bundle") }}
+              </button>
+              <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit" formaction="/logistique/ship"
+                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Expédier les produits sélectionnés ?') }}">
+                <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
+                {{ ui_edit("logistique.ship", "Expédier sans bundle") }}
+              </button>
+              {% if logistique_fields or logistique_system_fields %}
+                <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" formaction="/logistique/fields/save" formnovalidate>
+                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                  {{ ui_edit("logistique.save_fields", "Enregistrer champs") }}
+                </button>
+              {% endif %}
             </div>
           </div>
-        {% endif %}
 
-        {% if logistique_fields %}
-          <div class="manufacturing-batch">
-            <h2>{{ ui_edit("logistique.fields_batch_title", "Valeurs logistiques communes") }}</h2>
-            <div class="grid">
-              {% for field in logistique_fields %}
-                <div>
-                  <label>{{ field.label }}</label>
-                  {{ custom_field_input(field, "logistique_batch_custom_field_" ~ field.id, "") }}
-                </div>
-              {% endfor %}
+          {# Champs fixes en lot #}
+          {% if logistique_system_fields %}
+            <div class="pg-batch">
+              <div class="pg-batch-title">{{ ui_edit("logistique.system_batch_title", "Champs fixes à appliquer à la sélection") }}</div>
+              <div class="pg-batch-grid">
+                {% for field in logistique_system_fields %}
+                  <div>
+                    <label>{{ field.label }}</label>
+                    {{ system_field_input(field, "batch", "") }}
+                  </div>
+                {% endfor %}
+              </div>
             </div>
-          </div>
-        {% endif %}
+          {% endif %}
 
-        <div class="table-wrap">
-          <table>
+          {% if logistique_fields %}
+            <div class="pg-batch">
+              <div class="pg-batch-title">{{ ui_edit("logistique.fields_batch_title", "Valeurs logistiques communes") }}</div>
+              <div class="pg-batch-grid">
+                {% for field in logistique_fields %}
+                  <div>
+                    <label>{{ field.label }}</label>
+                    {{ custom_field_input(field, "logistique_batch_custom_field_" ~ field.id, "") }}
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+
+          {# Tableau stock #}
+          <div class="pg-table-wrap">
+            <table class="pg-table">
+              <thead>
+                <tr>
+                  <th>{{ ui_edit("logistique.select", "Sél.") }}</th>
+                  <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+                  <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
+                  <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+                  <th>{{ ui_edit("settings.fields.ordre_fabrication", "OF") }}</th>
+                  {% for field in logistique_system_fields %}<th>{{ field.label }}</th>{% endfor %}
+                  {% for field in logistique_fields %}<th>{{ field.label }}</th>{% endfor %}
+                  <th>{{ ui_edit("dashboard.status_label", "Statut") }}</th>
+                  <th>{{ ui_edit("products.edit_button", "Fiche") }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for product in products %}
+                  {% set values = custom_values.get(product.id, {}) %}
+                  <tr>
+                    <td>
+                      <label class="pg-check-row">
+                        <input type="checkbox" name="serial[]" value="{{ product.serial }}">
+                        <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                      </label>
+                    </td>
+                    <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
+                    <td>{{ product.product_family or "" }}</td>
+                    <td>{{ product.produit }}</td>
+                    <td style="font-size:12.5px">{{ product.ordre_fabrication or "" }}</td>
+                    {% for field in logistique_system_fields %}
+                      <td>{{ system_field_input(field, product.serial, product.get(field.key) or "") }}</td>
+                    {% endfor %}
+                    {% for field in logistique_fields %}
+                      <td>{{ custom_field_input(field, "logistique_custom_field_" ~ field.id ~ "_" ~ product.serial, values.get(field.id, "")) }}</td>
+                    {% endfor %}
+                    <td>{{ status_chip(product.statut) }}</td>
+                    <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </form>
+
+        {% if total_pages > 1 %}
+          <nav class="pg-pager" aria-label="Pagination logistique">
+            {% if has_previous_page %}
+              <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+            {% else %}
+              <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+            {% endif %}
+            <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+            {% if has_next_page %}
+              <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+            {% else %}
+              <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+            {% endif %}
+          </nav>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {# ══════════════════ PANNEAU BUNDLES ══════════════════ #}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles récents") }}</span>
+      </div>
+      {% if not bundles %}
+        <p style="padding:20px;font-size:13px;color:var(--text-muted)">{{ ui_edit("logistique.bundles_empty", "Aucun bundle créé pour l'instant.") }}</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
             <thead>
               <tr>
-                <th>{{ ui_edit("logistique.select", "Selection") }}</th>
-                <th>{{ ui_edit("quality.serial", "Numero") }}</th>
-                <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
-                <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
-                <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre de fabrication") }}</th>
-                {% for field in logistique_system_fields %}
-                  <th>{{ field.label }}</th>
-                {% endfor %}
-                {% for field in logistique_fields %}
-                  <th>{{ field.label }}</th>
-                {% endfor %}
-                <th>{{ ui_edit("dashboard.status_label", "Statut") }}</th>
-                <th>{{ ui_edit("products.edit_button", "Fiche") }}</th>
+                <th>{{ ui_edit("logistique.bundle_serial", "Bundle") }}</th>
+                <th>{{ ui_edit("logistique.bundle_order_number", "Commande") }}</th>
+                <th>{{ ui_edit("logistique.bundle_items", "Produits") }}</th>
+                <th>{{ ui_edit("quality.created_at", "Date") }}</th>
               </tr>
             </thead>
             <tbody>
-              {% for product in products %}
-                {% set values = custom_values.get(product.id, {}) %}
+              {% for bundle in bundles %}
                 <tr>
-                  <td>
-                    <label class="check-row">
-                      <input type="checkbox" name="serial[]" value="{{ product.serial }}">
-                      <span>{{ ui_edit("logistique.select", "Selection") }}</span>
-                    </label>
-                  </td>
-                  <td><a class="serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
-                  <td>{{ product.product_family or "" }}</td>
-                  <td>{{ product.produit }}</td>
-                  <td>{{ product.ordre_fabrication or "" }}</td>
-                  {% for field in logistique_system_fields %}
-                    <td>{{ system_field_input(field, product.serial, product.get(field.key) or "") }}</td>
-                  {% endfor %}
-                  {% for field in logistique_fields %}
-                    <td>{{ custom_field_input(field, "logistique_custom_field_" ~ field.id ~ "_" ~ product.serial, values.get(field.id, "")) }}</td>
-                  {% endfor %}
-                  <td>{{ product.statut }}</td>
-                  <td><a class="btn compact" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a></td>
+                  <td><a class="pg-serial-link" href="/logistique/bundle/{{ bundle.serial }}">{{ bundle.serial }}</a></td>
+                  <td style="font-size:12.5px">{{ bundle.label }}</td>
+                  <td style="text-align:center"><span class="ds-badge">{{ bundle.item_count }}</span></td>
+                  <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ bundle.created_at | local_datetime }}</td>
                 </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-      </form>
-
-      {% if total_pages > 1 %}
-        <nav class="pager" aria-label="Pagination logistique">
-          {% if has_previous_page %}
-            <a class="btn secondary" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Precedent") }}</a>
-          {% else %}
-            <span class="btn secondary disabled">{{ ui_edit("products.previous", "Precedent") }}</span>
-          {% endif %}
-          <span class="badge">Page {{ page }} / {{ total_pages }}</span>
-          {% if has_next_page %}
-            <a class="btn secondary" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
-          {% else %}
-            <span class="btn secondary disabled">{{ ui_edit("products.next", "Suivant") }}</span>
-          {% endif %}
-        </nav>
       {% endif %}
-    {% endif %}
-  </section>
+    </div>
 
-  <section class="panel page-module" data-page-module="logistique_bundles" data-default-x="8" data-default-y="0" data-default-w="4" data-default-h="8">
-    <h2>{{ ui_edit("logistique.bundles_title", "Bundles recents") }}</h2>
-    {% if not bundles %}
-      <p class="muted">{{ ui_edit("logistique.bundles_empty", "Aucun bundle cree pour l'instant.") }}</p>
-    {% else %}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{{ ui_edit("logistique.bundle_serial", "Numero bundle") }}</th>
-              <th>{{ ui_edit("logistique.bundle_order_number", "Numero de commande") }}</th>
-              <th>{{ ui_edit("logistique.bundle_items", "Produits") }}</th>
-              <th>{{ ui_edit("quality.updated_by", "Cree par") }}</th>
-              <th>{{ ui_edit("quality.created_at", "Date") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for bundle in bundles %}
-              <tr>
-                <td><a class="serial-link" href="/logistique/bundle/{{ bundle.serial }}">{{ bundle.serial }}</a></td>
-                <td>{{ bundle.label }}</td>
-                <td>{{ bundle.item_count }}</td>
-                <td>{{ bundle.created_by }}</td>
-                <td>{{ bundle.created_at | local_datetime }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% endif %}
-  </section>
-</main>
+  </div>
+</div>{# /pg #}
 {% endblock %}

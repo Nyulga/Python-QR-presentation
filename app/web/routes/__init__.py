@@ -11,6 +11,7 @@ from fastapi import APIRouter
 from app.web.routes import (
     admin,
     auth,
+    cms,
     home,
     logistique,
     logs,
@@ -33,6 +34,7 @@ router.include_router(auth.router)
 router.include_router(product.router)
 router.include_router(admin.router)
 router.include_router(settings.router)
+router.include_router(cms.router)
 router.include_router(quality.router)
 router.include_router(manufacturing.router)
 router.include_router(logistique.router)

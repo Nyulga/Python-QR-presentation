@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=1.26.0">
+{%- endblock -%}
+
 {% block content %}
-<main class="shell narrow">
-  <section class="panel">
-    <h1>Page introuvable</h1>
-    <p class="muted">La route demandée n'existe pas.</p>
-    <a class="btn" href="/">Accueil</a>
-  </section>
-</main>
+<div class="err-wrap">
+  <div class="err-code">404</div>
+  <h1 class="err-title">Page introuvable</h1>
+  <p class="err-sub">La route demandée n'existe pas ou a été déplacée.</p>
+  <a class="ds-btn ds-btn-gold" href="/">
+    <span class="material-symbols-rounded" aria-hidden="true">home</span>
+    Accueil
+  </a>
+</div>
 {% endblock %}

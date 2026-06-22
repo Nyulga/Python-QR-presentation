@@ -1,0 +1,547 @@
+package com.apsystech.qrscanner
+
+import com.google.gson.annotations.SerializedName
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Query
+
+interface ApsysApi {
+  @POST("api/mobile/login")
+  suspend fun login(@Body request: LoginRequest): Response<ResponseBody>
+
+  @GET("api/mobile/me")
+  suspend fun me(): ResponseBody
+
+  @POST("api/mobile/logout")
+  suspend fun logout(): ResponseBody
+
+  @GET("api/mobile/scan/check")
+  suspend fun checkScan(@Query("sn") serial: String): Response<ResponseBody>
+
+  @POST("api/mobile/scan/save")
+  suspend fun saveScan(@Body request: SaveScanRequest): Response<ResponseBody>
+
+  @GET("api/mobile/dashboard")
+  suspend fun dashboard(@Query("sn") serial: String = ""): Response<ResponseBody>
+
+  @POST("api/mobile/product/save")
+  suspend fun saveProduct(@Body request: SaveProductRequest): Response<ResponseBody>
+
+  @GET("api/mobile/products")
+  suspend fun products(): Response<ResponseBody>
+
+  @POST("api/mobile/product/trash")
+  suspend fun trashProduct(@Body request: ProductTrashRequest): Response<ResponseBody>
+
+  @GET("api/mobile/product/history")
+  suspend fun productHistory(@Query("sn") serial: String): Response<ResponseBody>
+
+  @GET("api/mobile/manufacturing")
+  suspend fun manufacturing(@Query("sns") serials: String = ""): Response<ResponseBody>
+
+  @POST("api/mobile/manufacturing/save")
+  suspend fun saveManufacturing(@Body request: ManufacturingSaveRequest): Response<ResponseBody>
+
+  @POST("api/mobile/manufacturing/stock")
+  suspend fun stockManufacturing(@Body request: ManufacturingStockRequest): Response<ResponseBody>
+
+  @GET("api/mobile/quality")
+  suspend fun quality(
+    @Query("sn") serial: String = "",
+    @Query("sns") serials: String = ""
+  ): Response<ResponseBody>
+
+  @POST("api/mobile/quality/save")
+  suspend fun saveQuality(@Body request: QualitySaveRequest): Response<ResponseBody>
+
+  @GET("api/mobile/serials/generate")
+  suspend fun serialGenerateConfig(
+    @Query("prefixe") prefix: String = "",
+    @Query("largeur") width: Int = 7
+  ): Response<ResponseBody>
+
+  @POST("api/mobile/serials/generate")
+  suspend fun generateSerials(@Body request: GenerateSerialsRequest): Response<ResponseBody>
+
+  @GET("api/mobile/serials/manage")
+  suspend fun serialsManage(): Response<ResponseBody>
+
+  @POST("api/mobile/serials/action")
+  suspend fun serialsAction(@Body request: SerialActionRequest): Response<ResponseBody>
+
+  @GET("api/mobile/serials/export")
+  suspend fun exportSerials(
+    @Query("trash") trash: String = "0",
+    @Query("unassigned") unassigned: String = "0"
+  ): Response<ResponseBody>
+
+  @GET("api/mobile/serials/export-last")
+  suspend fun exportLastGeneration(): Response<ResponseBody>
+
+  @GET("api/mobile/users")
+  suspend fun users(): Response<ResponseBody>
+
+  @POST("api/mobile/users/save")
+  suspend fun saveUser(@Body request: UserSaveRequest): Response<ResponseBody>
+
+  @POST("api/mobile/password")
+  suspend fun updatePassword(@Body request: PasswordUpdateRequest): Response<ResponseBody>
+
+  @POST("api/mobile/bundle/create")
+  suspend fun createBundle(@Body request: BundleCreateRequest): Response<ResponseBody>
+
+  @POST("api/mobile/ship")
+  suspend fun shipProducts(@Body request: ShipRequest): Response<ResponseBody>
+
+  @GET("api/mobile/bundle/list")
+  suspend fun listBundles(): Response<ResponseBody>
+
+}
+
+data class LoginRequest(
+  val username: String,
+  val password: String
+)
+
+data class SessionResponse(
+  val user: UserDto,
+  @SerializedName("csrf_token") val csrfToken: String,
+  val categories: List<String>,
+  @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
+  @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  val statuses: List<String>,
+  @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null,
+  @SerializedName("site_url") val siteUrl: String?
+)
+
+data class UserDto(
+  val username: String,
+  val role: String
+)
+
+data class LogoutResponse(
+  @SerializedName("logged_out") val loggedOut: Boolean = false
+)
+
+data class ApiErrorResponse(
+  val error: String? = null,
+  val detail: String? = null
+)
+
+data class ProductDto(
+  val id: Int? = null,
+  val serial: String? = null,
+  @SerializedName("product_family") val productFamily: String? = null,
+  @SerializedName("product_family_id") val productFamilyId: Int? = null,
+  @SerializedName("sous_ensemble_id") val sousEnsembleId: Int? = null,
+  val produit: String? = null,
+  val statut: String? = null,
+  val emplacement: String? = null,
+  val client: String? = null,
+  @SerializedName("date_fab") val dateFab: String? = null,
+  @SerializedName("ordre_fabrication") val ordreFabrication: String? = null,
+  val commentaire: String? = null,
+  val url: String? = null,
+  @SerializedName("updated_by") val updatedBy: String? = null,
+  @SerializedName("created_by_username") val createdByUsername: String? = null,
+  @SerializedName("updated_by_username") val updatedByUsername: String? = null,
+  @SerializedName("created_at") val createdAt: String? = null,
+  @SerializedName("updated_at") val updatedAt: String? = null,
+  @SerializedName("deleted_at") val deletedAt: String? = null
+)
+
+data class ScanCheckResponse(
+  val status: String? = null,
+  val message: String? = null,
+  val serial: String? = null,
+  val product: ProductDto? = null,
+  val user: String? = null,
+  @SerializedName("next_action") val nextAction: String? = null,
+  @SerializedName("needs_product_type") val needsProductType: Boolean = false,
+  @SerializedName("needs_quality_control") val needsQualityControl: Boolean = false,
+  @SerializedName("needs_manufacturing_sheet") val needsManufacturingSheet: Boolean = false,
+  @SerializedName("ready_for_stock") val readyForStock: Boolean = false,
+  @SerializedName("non_conforming") val nonConforming: Boolean = false,
+  @SerializedName("manufacturing_sheet_status") val manufacturingSheetStatus: String? = null,
+  @SerializedName("quality_control") val qualityControl: QualityControlDto? = null,
+  @SerializedName("quality_rules") val qualityRules: List<QualityRuleDto>? = null,
+  @SerializedName("quality_step") val qualityStep: QualityStepDto? = null,
+  @SerializedName("quality_steps") val qualitySteps: List<QualityStepGroupDto>? = null,
+  @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null
+)
+
+data class SaveScanRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val items: List<SaveScanItem>
+)
+
+data class SaveScanItem(
+  val serial: String,
+  val produit: String,
+  @SerializedName("sous_ensemble_id") val sousEnsembleId: Int? = null,
+  val statut: String,
+  val client: String = "",
+  @SerializedName("date_fab") val dateFab: String = "",
+  @SerializedName("ordre_fabrication") val ordreFabrication: String = "",
+  val commentaire: String = "",
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+)
+
+data class SaveScanResponse(
+  val saved: Int = 0,
+  val results: List<SaveResult> = emptyList(),
+  @SerializedName("csrf_token") val csrfToken: String? = null
+)
+
+data class SaveResult(
+  val status: String? = null,
+  val serial: String? = null,
+  val message: String? = null,
+  val product: ProductDto? = null
+)
+
+data class SaveProductRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val serial: String,
+  val produit: String = "",
+  @SerializedName("produit_select") val produitSelect: String = "",
+  @SerializedName("produit_new") val produitNew: String = "",
+  @SerializedName("product_family_id") val productFamilyId: Int? = null,
+  @SerializedName("sous_ensemble_id") val sousEnsembleId: Int? = null,
+  val statut: String = "",
+  val emplacement: String = "",
+  val client: String = "",
+  @SerializedName("date_fab") val dateFab: String = "",
+  @SerializedName("ordre_fabrication") val ordreFabrication: String = "",
+  val commentaire: String = "",
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+)
+
+data class ProductTrashRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val serial: String
+)
+
+data class BundleCreateRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val serials: List<String>,
+  @SerializedName("order_number") val orderNumber: String = ""
+)
+
+data class ShipRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val serials: List<String>,
+  @SerializedName("order_number") val orderNumber: String = ""
+)
+
+data class BundleCreateResponse(
+  val status: String = "",
+  val serial: String = "",
+  val count: Int = 0,
+  @SerializedName("public_url") val publicUrl: String = "",
+  val message: String? = null,
+  @SerializedName("csrf_token") val csrfToken: String? = null
+)
+
+data class ShipResponse(
+  val status: String = "",
+  val shipped: Int = 0,
+  val message: String? = null,
+  @SerializedName("order_number") val orderNumber: String? = null,
+  @SerializedName("csrf_token") val csrfToken: String? = null
+)
+
+data class ManufacturingSaveRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val items: List<ManufacturingSaveItem>
+)
+
+data class ManufacturingSaveItem(
+  val serial: String,
+  @SerializedName("date_fab") val dateFab: String,
+  @SerializedName("ordre_fabrication") val ordreFabrication: String,
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+)
+
+data class ManufacturingStockRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val items: List<ManufacturingStockItem>
+)
+
+data class ManufacturingStockItem(
+  val serial: String,
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+)
+
+data class QualitySaveRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val items: List<QualitySaveItem>
+)
+
+data class QualitySaveItem(
+  val serial: String,
+  val produit: String = "",
+  @SerializedName("sous_ensemble_id") val sousEnsembleId: Int? = null,
+  val resultat: String,
+  @SerializedName("controle_visuel") val controleVisuel: String,
+  @SerializedName("controle_fonctionnel") val controleFonctionnel: String,
+  @SerializedName("controle_etiquette") val controleEtiquette: String,
+  val commentaire: String = "",
+  val checks: List<QualityCheckValueDto> = emptyList(),
+  @SerializedName("quality_step") val qualityStep: Int = 1,
+  @SerializedName("move_to_stock") val moveToStock: Boolean = false
+)
+
+data class GenerateSerialsRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val prefixe: String,
+  val separateur: String,
+  @SerializedName("numero_depart") val numeroDepart: String,
+  val quantite: Int
+)
+
+data class SerialActionRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val action: String,
+  val serial: String = "",
+  @SerializedName("delete_prefixe") val deletePrefixe: String = "",
+  @SerializedName("delete_categorie") val deleteCategorie: String = "",
+  @SerializedName("plage_prefixe") val plagePrefixe: String = "",
+  @SerializedName("plage_debut") val plageDebut: String = "",
+  @SerializedName("plage_fin") val plageFin: String = ""
+)
+
+data class UserSaveRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val username: String,
+  val password: String,
+  val role: String
+)
+
+data class PasswordUpdateRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  @SerializedName("current_password") val currentPassword: String,
+  @SerializedName("new_password") val newPassword: String,
+  @SerializedName("confirm_password") val confirmPassword: String
+)
+
+data class QualityControlDto(
+  val serial: String? = null,
+  val resultat: String? = null,
+  @SerializedName("controle_visuel") val controleVisuel: String? = null,
+  @SerializedName("controle_fonctionnel") val controleFonctionnel: String? = null,
+  @SerializedName("controle_etiquette") val controleEtiquette: String? = null,
+  val checks: List<QualityCheckValueDto>? = null,
+  val commentaire: String? = null,
+  @SerializedName("updated_by") val updatedBy: String? = null,
+  @SerializedName("current_step") val currentStep: Int? = null,
+  @SerializedName("total_steps") val totalSteps: Int? = null,
+  @SerializedName("completed_steps") val completedSteps: Int? = null,
+  @SerializedName("created_at") val createdAt: String? = null,
+  @SerializedName("updated_at") val updatedAt: String? = null
+)
+
+data class QualityRuleDto(
+  val id: Int? = null,
+  @SerializedName("product_name") val productName: String? = null,
+  val label: String? = null,
+  @SerializedName("step_order") val stepOrder: Int? = null,
+  @SerializedName("step_name") val stepName: String? = null,
+  @SerializedName("is_blocking") val isBlocking: Boolean = true,
+  @SerializedName("sort_order") val sortOrder: Int? = null,
+  @SerializedName("is_default") val isDefault: Boolean = false
+)
+
+data class QualityCheckValueDto(
+  @SerializedName("rule_id") val ruleId: String = "",
+  val label: String = "",
+  @SerializedName("step_order") val stepOrder: Int? = null,
+  @SerializedName("step_name") val stepName: String? = null,
+  @SerializedName("is_blocking") val isBlocking: Boolean = true,
+  val value: String = "en_attente"
+)
+
+data class QualityStepDto(
+  val current: Int? = null,
+  val name: String? = null,
+  val completed: Int? = null,
+  val total: Int? = null
+)
+
+data class QualityStepGroupDto(
+  @SerializedName("step_order") val stepOrder: Int? = null,
+  @SerializedName("step_name") val stepName: String? = null,
+  val rules: List<QualityRuleDto>? = null
+)
+
+data class QualityPlanDto(
+  @SerializedName("current_step") val currentStep: Int? = null,
+  @SerializedName("current_step_name") val currentStepName: String? = null,
+  @SerializedName("current_rules") val currentRules: List<QualityRuleDto>? = null,
+  @SerializedName("completed_steps") val completedSteps: Int? = null,
+  @SerializedName("total_steps") val totalSteps: Int? = null,
+  @SerializedName("all_ok") val allOk: Boolean = false,
+  @SerializedName("has_failed") val hasFailed: Boolean = false
+)
+
+data class ProductLogDto(
+  val id: Int? = null,
+  val serial: String? = null,
+  val username: String? = null,
+  val role: String? = null,
+  val action: String? = null,
+  @SerializedName("ancienne_valeur") val ancienneValeur: String? = null,
+  @SerializedName("nouvelle_valeur") val nouvelleValeur: String? = null,
+  @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class ProductFamilyDto(
+  val id: Int,
+  val name: String
+)
+
+data class ProductCategoryDto(
+  val id: Int,
+  val nom: String,
+  @SerializedName("family_id") val familyId: Int? = null,
+  @SerializedName("family_name") val familyName: String? = null
+)
+
+data class MobileDashboardResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  @SerializedName("is_admin") val isAdmin: Boolean = false,
+  @SerializedName("is_superadmin") val isSuperadmin: Boolean = false,
+  val categories: List<String>? = null,
+  @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
+  @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  @SerializedName("all_categories") val allCategories: List<String>? = null,
+  @SerializedName("operator_categories") val operatorCategories: List<String>? = null,
+  val statuses: List<String>? = null,
+  @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null,
+  @SerializedName("unassigned_product") val unassignedProduct: String? = null,
+  val message: String? = null,
+  val stats: Map<String, Int>? = null,
+  @SerializedName("quality_stats") val qualityStats: Map<String, Int>? = null,
+  @SerializedName("quality_alerts") val qualityAlerts: List<ProductDto>? = null,
+  @SerializedName("quality_by_serial") val qualityBySerial: Map<String, QualityControlDto>? = null,
+  @SerializedName("serial_recherche") val serialRecherche: String? = null,
+  val product: ProductDto? = null,
+  @SerializedName("quality_control") val qualityControl: QualityControlDto? = null,
+  @SerializedName("product_logs") val productLogs: List<ProductLogDto>? = null,
+  @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null,
+  @SerializedName("quality_ok") val qualityOk: String? = null,
+  @SerializedName("stock_status") val stockStatus: String? = null,
+  @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
+  @SerializedName("manufacturing_sheet_status") val manufacturingSheetStatus: String? = null,
+  @SerializedName("quality_rules_by_product") val qualityRulesByProduct: Map<String, List<QualityRuleDto>>? = null,
+  @SerializedName("quality_plan") val qualityPlan: QualityPlanDto? = null,
+  @SerializedName("custom_fields") val customFields: List<CustomFieldDto>? = null,
+  @SerializedName("custom_values") val customValues: Map<String, String>? = null
+)
+
+data class CustomFieldDto(
+  val id: Int,
+  val label: String? = null,
+  @SerializedName("field_type") val fieldType: String? = null,
+  @SerializedName("entry_stage") val entryStage: String? = null,
+  val options: List<String>? = null
+)
+
+data class MobileProductsResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  @SerializedName("is_admin") val isAdmin: Boolean = false,
+  @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
+  @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  val message: String? = null,
+  val products: List<ProductDto>? = null,
+  val stats: Map<String, Int>? = null
+)
+
+data class MobileManufacturingResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null,
+  val errors: List<String>? = null,
+  @SerializedName("pending_products") val pendingProducts: List<ProductDto>? = null,
+  @SerializedName("ready_stock_products") val readyStockProducts: List<ProductDto>? = null,
+  @SerializedName("production_fields") val productionFields: List<CustomFieldDto>? = null,
+  @SerializedName("logistique_fields") val logistiqueFields: List<CustomFieldDto>? = null,
+  @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
+  @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
+  @SerializedName("stock_status") val stockStatus: String? = null
+)
+
+data class MobileHistoryResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val serial: String? = null,
+  val product: ProductDto? = null,
+  val logs: List<ProductLogDto>? = null
+)
+
+data class MobileQualityResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null,
+  val errors: List<String>? = null,
+  @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
+  @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  val products: List<ProductDto>? = null,
+  @SerializedName("quality_by_serial") val qualityBySerial: Map<String, QualityControlDto>? = null,
+  @SerializedName("latest_logs") val latestLogs: Map<String, ProductLogDto>? = null,
+  @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null,
+  @SerializedName("quality_pending") val qualityPending: String? = null,
+  @SerializedName("quality_ok") val qualityOk: String? = null,
+  @SerializedName("stock_status") val stockStatus: String? = null,
+  @SerializedName("quality_rules_by_product") val qualityRulesByProduct: Map<String, List<QualityRuleDto>>? = null,
+  @SerializedName("quality_plan_by_serial") val qualityPlanBySerial: Map<String, QualityPlanDto>? = null
+)
+
+data class MobileGenerateConfigResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val prefix: String? = null,
+  val separator: String? = null,
+  val width: Int = 7,
+  @SerializedName("next_number_raw") val nextNumberRaw: String? = null,
+  @SerializedName("next_serial_preview") val nextSerialPreview: String? = null,
+  @SerializedName("default_quantity") val defaultQuantity: Int = 189,
+  @SerializedName("quantity_placeholder") val quantityPlaceholder: Int = 189,
+  @SerializedName("last_generation_id") val lastGenerationId: Int? = null,
+  @SerializedName("last_count") val lastCount: Int = 0,
+  @SerializedName("total_actifs") val totalActifs: Int = 0,
+  @SerializedName("total_corbeille") val totalCorbeille: Int = 0
+)
+
+data class MobileGenerateResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null,
+  val errors: List<String>? = null,
+  val result: List<ProductDto>? = null,
+  @SerializedName("generation_id") val generationId: Int? = null
+)
+
+data class MobileManageResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null,
+  val categories: List<String>? = null,
+  @SerializedName("total_actifs") val totalActifs: Int = 0,
+  @SerializedName("total_corbeille") val totalCorbeille: Int = 0,
+  @SerializedName("trash_rows") val trashRows: List<ProductDto>? = null
+)
+
+data class MobileUsersResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null,
+  val users: List<UserDto>? = null
+)
+
+data class MessageResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val message: String? = null
+)
+
+data class CsvExportResponse(
+  val filename: String,
+  val xls: String? = null,
+  val csv: String? = null
+)

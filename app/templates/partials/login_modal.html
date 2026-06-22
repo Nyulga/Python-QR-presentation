@@ -1,10 +1,13 @@
 <div id="loginModal" class="modal-overlay" data-login-modal-overlay>
-  <div class="modal-card">
-    <button class="modal-close" type="button" data-close-login-modal>×</button>
-    <h2>{{ ui_edit("login.title", "Connexion") }}</h2>
+  <div class="modal-card" style="max-width:380px">
+    <button class="modal-close" type="button" data-close-login-modal>&times;</button>
+    <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin:0 0 18px">{{ ui_edit("login.title", "Connexion") }}</h2>
 
     {% if login_error %}
-      <p class="alert error">{{ login_error }}</p>
+      <div class="ds-alert ds-alert-error" style="margin-bottom:14px">
+        <span class="material-symbols-rounded" aria-hidden="true">error</span>
+        <span>{{ login_error }}</span>
+      </div>
     {% endif %}
 
     <form method="post" action="/login">
@@ -12,13 +15,19 @@
       <input type="hidden" name="redirect" value="{{ login_redirect | default('/admin') }}">
       <input type="hidden" name="failure_redirect" value="{{ failure_redirect | default('/') }}">
 
-      <label>{{ ui_edit("login.username", "Utilisateur") }}</label>
-      <input name="username" autocomplete="username" required>
+      <div class="ds-field">
+        <label>{{ ui_edit("login.username", "Utilisateur") }}</label>
+        <input name="username" autocomplete="username" required>
+      </div>
+      <div class="ds-field" style="margin-bottom:18px">
+        <label>{{ ui_edit("login.password", "Mot de passe") }}</label>
+        <input name="password" type="password" autocomplete="current-password" required>
+      </div>
 
-      <label>{{ ui_edit("login.password", "Mot de passe") }}</label>
-      <input name="password" type="password" autocomplete="current-password" required>
-
-      <button class="btn full" type="submit">{{ ui_edit("login.submit", "Se connecter") }}</button>
+      <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">login</span>
+        {{ ui_edit("login.submit", "Se connecter") }}
+      </button>
     </form>
   </div>
 </div>

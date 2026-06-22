@@ -697,6 +697,46 @@ def ensure_quality_control_schema() -> None:
                     """
                 )
             )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS cms_contents (
+                      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                      title VARCHAR(200) NOT NULL,
+                      slug VARCHAR(200) NOT NULL,
+                      content_type VARCHAR(20) NOT NULL DEFAULT 'page',
+                      status VARCHAR(20) NOT NULL DEFAULT 'draft',
+                      body MEDIUMTEXT NULL DEFAULT NULL,
+                      created_by_user_id INT UNSIGNED NULL DEFAULT NULL,
+                      updated_by VARCHAR(100) NULL DEFAULT NULL,
+                      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                      updated_at DATETIME NULL DEFAULT NULL,
+                      PRIMARY KEY (id),
+                      UNIQUE KEY uq_cms_contents_slug (slug),
+                      KEY idx_cms_contents_status (status),
+                      CONSTRAINT fk_cms_contents_created_by_user_id
+                        FOREIGN KEY (created_by_user_id) REFERENCES users(id)
+                        ON DELETE SET NULL
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS cms_media (
+                      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                      filename VARCHAR(200) NOT NULL,
+                      content_type VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
+                      size_bytes INT UNSIGNED NOT NULL DEFAULT 0,
+                      content LONGBLOB NULL DEFAULT NULL,
+                      uploaded_by VARCHAR(100) NULL DEFAULT NULL,
+                      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                      PRIMARY KEY (id)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+            )
     except OperationalError as error:
         logger.error(
             "Connexion MariaDB impossible pour APSYS QR. "

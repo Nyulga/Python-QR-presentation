@@ -568,6 +568,16 @@ class MirrorSyncService:
             ORDER BY p.id
             """
         )
+        # CMS site public : exclure les numeros masques de la publication.
+        hidden_serials = {
+            normalize_serial(value).upper()
+            for value in app_settings.cms_public_hidden_serials()
+        }
+        if hidden_serials:
+            rows = [
+                row for row in rows
+                if normalize_serial(row.get("serial")).upper() not in hidden_serials
+            ]
         custom_values = self._custom_values_for_public_sheet(selected_custom_ids)
         mirror_rows: list[dict[str, Any]] = []
         for row in rows:
