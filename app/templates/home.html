@@ -1,26 +1,26 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/login.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/login.css?v=2.0.1">
 {% endblock %}
 
 {% block content %}
 <div class="login-frame">
 
-  {# ── Colonne marque ── #}
+  {# â”€â”€ Colonne marque â”€â”€ #}
   <div class="login-brand">
     <div class="login-brand-logo">
       <img src="/static/icons/innled-logo-white.png" alt="Innled">
     </div>
     <div class="login-brand-hero">
-      <span class="login-brand-eyebrow">{{ ui_edit("home.eyebrow", "QR intranet qualité") }}</span>
+      <span class="login-brand-eyebrow">{{ ui_edit("home.eyebrow", "QR intranet qualitÃ©") }}</span>
       <h1>{{ ui_edit("home.brand_headline", "Bienvenue dans votre espace de gestion") }}</h1>
-      <p>{{ ui_edit("home.brand_sub", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
+      <p>{{ ui_edit("home.brand_sub", "Suivi fabrication, affectation sous-ensemble et contrÃ´le qualitÃ©.") }}</p>
     </div>
-    <div class="login-brand-footer">APSYS QR · v{{ app_version }}</div>
+    <div class="login-brand-footer">APSYS QR Â· v{{ app_version }}</div>
   </div>
 
-  {# ── Colonne formulaire ── #}
+  {# â”€â”€ Colonne formulaire â”€â”€ #}
   <div class="login-form-col">
     <div class="login-card">
       <h2>{{ ui_edit("home.title", "Connexion") }}</h2>

@@ -10,14 +10,15 @@
   {# --- Architecture CSS v1.19.3 ---
      Ordre obligatoire : fonts → tokens → reset → legacy → shell → components → responsive
      Les pages injectent leur CSS specifique via {% block head %}. #}
-  <link rel="stylesheet" href="/static/css/fonts.css?v=1.26.0">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=1.26.0">
-  <link rel="stylesheet" href="/static/css/reset.css?v=1.26.0">
+  <link rel="stylesheet" href="/static/css/fonts.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/reset.css?v=2.0.1">
   <link rel="stylesheet" href="/static/css/app.css?v=20260616-1">
-  <link rel="stylesheet" href="/static/css/legacy/compatibility.css?v=1.26.0">
-  <link rel="stylesheet" href="/static/css/shell.css?v=1.26.0">
-  <link rel="stylesheet" href="/static/css/components.css?v=1.26.0">
-  <link rel="stylesheet" href="/static/css/responsive.css?v=1.26.0">
+  <link rel="stylesheet" href="/static/css/legacy/compatibility.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/shell.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/components.css?v=2.0.2">
+  <link rel="stylesheet" href="/static/css/responsive.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/mobile-nav.css?v=2.0.1">
   {% block head %}{% endblock %}
 </head>
 {% set page_body_class = body_class | default('') %}
@@ -44,7 +45,7 @@
           <div class="nav-group">
             <span class="nav-group-label">{{ ui_edit("nav.group_products", "PRODUITS") }}</span>
 
-            <a href="/" class="nav-item {% if request.url.path == '/' %}active{% endif %}">
+            <a href="/admin" class="nav-item {% if request.url.path == '/admin' %}active{% endif %}">
               <span class="nav-icon nav-icon-home" aria-hidden="true">
                 <span class="material-symbols-rounded">home</span>
               </span>

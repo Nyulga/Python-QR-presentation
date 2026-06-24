@@ -1,18 +1,18 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/logistics.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("bundle.title", "Bundle") }} {{ bundle.serial }}</h1>
       {% if bundle.label %}
-        <p>{{ ui_edit("bundle.order_number", "Numéro de commande") }} : <strong>{{ bundle.label }}</strong></p>
+        <p>{{ ui_edit("bundle.order_number", "NumÃ©ro de commande") }} : <strong>{{ bundle.label }}</strong></p>
       {% endif %}
     </div>
     <div class="ds-ph-actions">
@@ -33,7 +33,7 @@
 
   <div class="bundle-detail-grid">
 
-    {# ── Gauche : QR + infos ── #}
+    {# â”€â”€ Gauche : QR + infos â”€â”€ #}
     <div class="ds-stack">
 
       <div class="ds-panel">
@@ -44,7 +44,7 @@
           <img src="/logistique/bundle/{{ bundle.serial }}/qr.svg" alt="QR {{ bundle.serial }}" width="180" height="180">
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bundle/{{ bundle.serial }}/qr.svg" download="bundle-{{ bundle.serial }}.svg">
             <span class="material-symbols-rounded" aria-hidden="true">download</span>
-            {{ ui_edit("bundle.qr_download", "Télécharger le QR") }}
+            {{ ui_edit("bundle.qr_download", "TÃ©lÃ©charger le QR") }}
           </a>
           <form class="bundle-qr-label-row" method="get" action="/logistique/bundle/{{ bundle.serial }}/label.pdf">
             <select name="copies" aria-label="{{ ui_text('bundle.label_copies_aria', 'Nombre d\'exemplaires') }}" style="width:80px">
@@ -52,7 +52,7 @@
             </select>
             <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
               <span class="material-symbols-rounded" aria-hidden="true">print</span>
-              {{ ui_edit("bundle.label_pdf", "Étiquette J8165 (PDF)") }}
+              {{ ui_edit("bundle.label_pdf", "Ã‰tiquette J8165 (PDF)") }}
             </button>
           </form>
         </div>
@@ -64,18 +64,18 @@
         </div>
         <div class="bundle-info-rows">
           <div class="bundle-info-row">
-            <span>{{ ui_edit("bundle.serial", "Numéro de série bundle") }}</span>
+            <span>{{ ui_edit("bundle.serial", "NumÃ©ro de sÃ©rie bundle") }}</span>
             <strong>{{ bundle.serial }}</strong>
           </div>
           {% if bundle.label %}
             <div class="bundle-info-row">
-              <span>{{ ui_edit("bundle.order_number", "Numéro de commande") }}</span>
+              <span>{{ ui_edit("bundle.order_number", "NumÃ©ro de commande") }}</span>
               <strong>{{ bundle.label }}</strong>
             </div>
           {% endif %}
           <div class="bundle-info-row">
-            <span>{{ ui_edit("bundle.created_by", "Créé par") }}</span>
-            <strong>{{ bundle.created_by }} — {{ bundle.created_at | local_datetime }}</strong>
+            <span>{{ ui_edit("bundle.created_by", "CrÃ©Ã© par") }}</span>
+            <strong>{{ bundle.created_by }} â€” {{ bundle.created_at | local_datetime }}</strong>
           </div>
           <div class="bundle-info-row">
             <span>{{ ui_edit("bundle.public_url", "Lien public") }}</span>
@@ -86,7 +86,7 @@
 
     </div>
 
-    {# ── Droite : produits du bundle ── #}
+    {# â”€â”€ Droite : produits du bundle â”€â”€ #}
     <div class="ds-panel">
       <div class="ds-panel-head">
         <span class="ds-panel-head-title">{{ ui_edit("bundle.products_title", "Produits du bundle") }}</span>
@@ -98,7 +98,7 @@
           <div class="catalog-form-heading">
             <div>
               <h3>{{ ui_edit("bundle.table_fields_title", "Colonnes visibles du bundle") }}</h3>
-              <p class="muted" style="font-size:12.5px">{{ ui_edit("bundle.table_fields_help", "Choisis les informations affichées dans la fiche bundle interne.") }}</p>
+              <p class="muted" style="font-size:12.5px">{{ ui_edit("bundle.table_fields_help", "Choisis les informations affichÃ©es dans la fiche bundle interne.") }}</p>
             </div>
             <span class="ds-badge">{{ ui_edit("products.customize_badge", "Personnalisation") }}</span>
           </div>

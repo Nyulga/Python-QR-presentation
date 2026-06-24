@@ -20,6 +20,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
   min-height: 100vh;
+  font-family: var(--font-sans);
 }
 
 /* ---------------------------------------------------------------------------
@@ -34,6 +35,7 @@
    --------------------------------------------------------------------------- */
 .app-sidebar {
   background: var(--sidebar-grad);
+  color: var(--on-dark);
   padding: 26px 18px;
   display: flex;
   flex-direction: column;
@@ -41,7 +43,10 @@
   height: 100vh;
   position: sticky;
   top: 0;
+  z-index: 20;
   overflow-y: auto;
+  border-right: 1px solid var(--sidebar-border);
+  box-shadow: var(--sidebar-shadow);
   /* Scrollbar discrete sur la sidebar */
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,.15) transparent;
@@ -95,7 +100,7 @@
 /* ---------------------------------------------------------------------------
    Navigation — items
    Maquette : min-height 48px, padding 10/12, radius 13, gap 13, 14px/600.
-   Actif : dégradé or, ombre dorée, texte #1a1205/800.
+   Actif : dégradé or, ombre dorée, texte var(--nav-active-ink)/800.
    --------------------------------------------------------------------------- */
 .nav-item {
   display: flex;
@@ -120,7 +125,7 @@
 .nav-item.active {
   background: var(--gold-grad-active);
   box-shadow: 0 10px 22px -10px rgba(201,162,78,.8);
-  color: #1a1205;
+  color: var(--nav-active-ink);
   font-weight: 800;
 }
 
@@ -134,7 +139,7 @@
   padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--danger);
-  color: #fff;
+  color: var(--on-dark);
   font-size: 11px;
   font-weight: 800;
   line-height: 1.6;
@@ -160,7 +165,7 @@
 /* Material Symbols Rounded dans la pastille */
 .nav-icon .material-symbols-rounded {
   font-size: 20px;
-  color: #fff;
+  color: var(--on-dark);
   font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
   line-height: 1;
 }
@@ -170,38 +175,38 @@
   width: 17px;
   height: 17px;
   fill: none;
-  stroke: #fff;
+  stroke: var(--on-dark);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 /* Icone active (fond clair) : texte sombre */
-.nav-item.active .nav-icon .material-symbols-rounded { color: #1a1205; }
-.nav-item.active .nav-icon svg { stroke: #1a1205; }
+.nav-item.active .nav-icon .material-symbols-rounded { color: var(--nav-active-ink); }
+.nav-item.active .nav-icon svg { stroke: var(--nav-active-ink); }
 
 /* ---------------------------------------------------------------------------
    Couleurs des pastilles — une variable --c par item de nav
    Maquette README §3 — ordre exact : PRODUITS / REGLES / DONNEES / ADMIN
    --------------------------------------------------------------------------- */
-.nav-icon-home       { --c: #d9a843; }  /* or — Accueil */
-.nav-icon-products   { --c: #1f9d6b; }  /* vert — Produits */
-.nav-icon-quality    { --c: #2f74c0; }  /* bleu — Controle qualite */
-.nav-icon-finfab     { --c: #2f74c0; }  /* bleu — Fin fabrication */
-.nav-icon-logistique { --c: #5b6b7a; }  /* gris — Logistique */
-.nav-icon-generate   { --c: #7c5cd0; }  /* violet — Generer */
-.nav-icon-catalog    { --c: #e8843a; }  /* orange — Referentiel */
-.nav-icon-attributes { --c: #16a39c; }  /* teal — Perso fiche interne */
-.nav-icon-qc         { --c: #7c5cd0; }  /* violet — Regles QC */
-.nav-icon-public     { --c: #2f74c0; }  /* bleu — Fiche publique */
-.nav-icon-trash      { --c: #dc4646; }  /* rouge — Corbeille */
-.nav-icon-sync       { --c: #2f74c0; }  /* bleu — Sync SQL */
-.nav-icon-cms        { --c: #16a39c; }  /* teal — CMS intranet */
-.nav-icon-cms-public { --c: #2f74c0; }  /* bleu — CMS public */
-.nav-icon-users      { --c: #7c5cd0; }  /* violet — Utilisateurs */
-.nav-icon-bugs       { --c: #5b6b7a; }  /* gris — Journal bugs */
-.nav-icon-password   { --c: #e8843a; }  /* orange — Mot de passe */
-.nav-icon-logout     { --c: #5b6b7a; }  /* gris — Deconnexion */
+.nav-icon-home       { --c: var(--gold); }     /* or — Accueil */
+.nav-icon-products   { --c: var(--ok-icon); }  /* vert — Produits */
+.nav-icon-quality    { --c: var(--info-2); }   /* bleu — Controle qualite */
+.nav-icon-finfab     { --c: var(--info-2); }   /* bleu — Fin fabrication */
+.nav-icon-logistique { --c: var(--neutral); }  /* gris — Logistique */
+.nav-icon-generate   { --c: var(--violet); }   /* violet — Generer */
+.nav-icon-catalog    { --c: var(--orange); }   /* orange — Referentiel */
+.nav-icon-attributes { --c: var(--teal); }     /* teal — Perso fiche interne */
+.nav-icon-qc         { --c: var(--violet); }   /* violet — Regles QC */
+.nav-icon-public     { --c: var(--info-2); }   /* bleu — Fiche publique */
+.nav-icon-trash      { --c: var(--danger-2); } /* rouge — Corbeille */
+.nav-icon-sync       { --c: var(--info-2); }   /* bleu — Sync SQL */
+.nav-icon-cms        { --c: var(--teal); }     /* teal — CMS intranet */
+.nav-icon-cms-public { --c: var(--info-2); }   /* bleu — CMS public */
+.nav-icon-users      { --c: var(--violet); }   /* violet — Utilisateurs */
+.nav-icon-bugs       { --c: var(--neutral); }  /* gris — Journal bugs */
+.nav-icon-password   { --c: var(--orange); }   /* orange — Mot de passe */
+.nav-icon-logout     { --c: var(--neutral); }  /* gris — Deconnexion */
 
 /* ---------------------------------------------------------------------------
    Utilisateur en pied de sidebar
@@ -218,7 +223,7 @@
 .sidebar-user strong {
   font-size: 14px;
   font-weight: 800;
-  color: #fff;
+  color: var(--on-dark);
 }
 
 .sidebar-user span {
@@ -322,7 +327,7 @@
   display: block;
   font-size: 15px;
   font-weight: 900;
-  color: #fff;
+  color: var(--on-dark);
   text-transform: uppercase;
   letter-spacing: .06em;
 }

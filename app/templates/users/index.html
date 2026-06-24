@@ -1,17 +1,17 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/settings.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("users.title", "Gestion utilisateurs") }}</h1>
-      <p>{{ ui_edit("users.subtitle", "Créer, modifier les rôles et réinitialiser les mots de passe des utilisateurs.") }}</p>
+      <p>{{ ui_edit("users.subtitle", "CrÃ©er, modifier les rÃ´les et rÃ©initialiser les mots de passe des utilisateurs.") }}</p>
     </div>
   </div>
 
@@ -24,10 +24,10 @@
 
   <div class="users-grid">
 
-    {# ── Créer / modifier un utilisateur ── #}
+    {# â”€â”€ CrÃ©er / modifier un utilisateur â”€â”€ #}
     <div class="ds-panel">
       <div class="ds-panel-head">
-        <span class="ds-panel-head-title">{{ ui_edit("users.create_title", "Créer un utilisateur") }}</span>
+        <span class="ds-panel-head-title">{{ ui_edit("users.create_title", "CrÃ©er un utilisateur") }}</span>
       </div>
       <div style="padding:22px">
         <form method="post" action="/users/save">
@@ -42,22 +42,22 @@
             <input id="newPassword" name="password" type="password" autocomplete="new-password" required>
           </div>
           <div class="ds-field" style="margin-bottom:22px">
-            <label for="newRole">{{ ui_edit("users.role", "Rôle") }}</label>
+            <label for="newRole">{{ ui_edit("users.role", "RÃ´le") }}</label>
             <select id="newRole" name="role">
               <option value="admin">Admin</option>
-              <option value="operateur">Opérateur</option>
+              <option value="operateur">OpÃ©rateur</option>
               <option value="superadmin">Superadmin</option>
             </select>
           </div>
           <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
             <span class="material-symbols-rounded" aria-hidden="true">person_add</span>
-            {{ ui_edit("users.save", "Créer / mettre à jour") }}
+            {{ ui_edit("users.save", "CrÃ©er / mettre Ã  jour") }}
           </button>
         </form>
       </div>
     </div>
 
-    {# ── Liste des utilisateurs ── #}
+    {# â”€â”€ Liste des utilisateurs â”€â”€ #}
     <div class="ds-panel">
       <div class="ds-panel-head">
         <span class="ds-panel-head-title">{{ ui_edit("users.list_title", "Utilisateurs") }}</span>
@@ -68,7 +68,7 @@
           <thead>
             <tr>
               <th>{{ ui_edit("users.username", "Nom") }}</th>
-              <th>{{ ui_edit("users.role", "Rôle") }}</th>
+              <th>{{ ui_edit("users.role", "RÃ´le") }}</th>
               <th>{{ ui_edit("users.reset_password", "Mot de passe") }}</th>
               <th>{{ ui_edit("users.actions", "Actions") }}</th>
             </tr>
@@ -91,7 +91,7 @@
                       <input id="reset-password-{{ row.id }}" name="new_password" type="password" autocomplete="new-password" placeholder="{{ ui_text('users.new_password', 'Nouveau mot de passe') }}" required>
                       <label class="sr-only" for="reset-confirm-{{ row.id }}">{{ ui_edit("users.confirm_password", "Confirmer") }}</label>
                       <input id="reset-confirm-{{ row.id }}" name="confirm_password" type="password" autocomplete="new-password" placeholder="{{ ui_text('users.confirm_password', 'Confirmer') }}" required>
-                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("users.reset_password", "Réinitialiser") }}</button>
+                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("users.reset_password", "RÃ©initialiser") }}</button>
                     </form>
                   {% else %}
                     <span style="font-size:12px;color:var(--text-muted-2)">{{ ui_edit("users.protected", "Non disponible") }}</span>
@@ -100,13 +100,13 @@
                 <td>
                   {% set can_delete = row.id != current_user_id and not (row.role == "superadmin" and superadmin_count <= 1) %}
                   {% if can_delete %}
-                    <form method="post" action="/users/delete" data-confirm="Supprimer définitivement ce compte utilisateur ?">
+                    <form method="post" action="/users/delete" data-confirm="Supprimer dÃ©finitivement ce compte utilisateur ?">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="user_id" value="{{ row.id }}">
                       <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("users.delete", "Supprimer") }}</button>
                     </form>
                   {% else %}
-                    <span style="font-size:12px;color:var(--text-muted-2)">{{ ui_edit("users.protected", "Protégé") }}</span>
+                    <span style="font-size:12px;color:var(--text-muted-2)">{{ ui_edit("users.protected", "ProtÃ©gÃ©") }}</span>
                   {% endif %}
                 </td>
               </tr>

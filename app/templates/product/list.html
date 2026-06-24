@@ -1,10 +1,14 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from "_chips.html" import status_chip %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+{% endblock %}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("products.title", "Liste des produits") }}</h1>
@@ -30,15 +34,15 @@
     </div>
   {% endif %}
 
-  {# ── Panel principal ── #}
+  {# â”€â”€ Panel principal â”€â”€ #}
   <div class="ds-panel">
 
-    {# ── Barre de filtres ── #}
+    {# â”€â”€ Barre de filtres â”€â”€ #}
     <form class="pg-toolbar" method="get" action="/products">
       <div class="pg-toolbar-field" style="flex:2;max-width:360px">
         <label for="prodQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
         <input id="prodQ" name="q" value="{{ query }}"
-               placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, statut, client...') }}"
+               placeholder="{{ ui_text('products.search_placeholder', 'NumÃ©ro, sous-ensemble, statut, client...') }}"
                maxlength="100">
       </div>
       <div class="pg-toolbar-field">
@@ -57,7 +61,7 @@
           {% for category in product_categories %}
             <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}"
                     {% if category.id == product_type_filter %}selected{% endif %}>
-              {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+              {% if category.family_name %}{{ category.family_name }} â€” {% endif %}{{ category.nom }}
             </option>
           {% endfor %}
         </select>
@@ -70,11 +74,11 @@
         {% if query or product_type_filter or product_family_filter %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products">{{ ui_edit("products.clear_button", "Effacer") }}</a>
         {% endif %}
-        <span class="pg-results-badge">{{ total_products }} {{ ui_edit("products.result_suffix", "résultat(s)") }}</span>
+        <span class="pg-results-badge">{{ total_products }} {{ ui_edit("products.result_suffix", "rÃ©sultat(s)") }}</span>
       </div>
     </form>
 
-    {# ── Personnalisation colonnes (mode customizer seulement) ── #}
+    {# â”€â”€ Personnalisation colonnes (mode customizer seulement) â”€â”€ #}
     <section class="app-customize-only product-table-customization">
       <form class="reference-card catalog-step-card" method="post" action="/products/columns"
             data-column-visibility-panel="products" style="padding:20px">
@@ -82,7 +86,7 @@
         <div class="catalog-form-heading" style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px">
           <div>
             <h2 style="font-size:16px;font-weight:800;color:var(--ink);margin:0 0 4px">{{ ui_edit("products.table_fields_title", "Colonnes visibles du tableau") }}</h2>
-            <p style="font-size:12.5px;color:var(--text-muted);margin:0">{{ ui_edit("products.table_fields_help", "Choisis quelles informations doivent apparaître dans cette liste.") }}</p>
+            <p style="font-size:12.5px;color:var(--text-muted);margin:0">{{ ui_edit("products.table_fields_help", "Choisis quelles informations doivent apparaÃ®tre dans cette liste.") }}</p>
           </div>
           <span class="ds-badge">{{ ui_edit("products.customize_badge", "Personnalisation") }}</span>
         </div>
@@ -100,7 +104,7 @@
         </div>
         <div class="ds-flex-wrap">
           <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("products.save_table_fields", "Enregistrer l'affichage") }}</button>
-          <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="action" value="reset">{{ ui_edit("products.reset_table_fields", "Réinitialiser") }}</button>
+          <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="action" value="reset">{{ ui_edit("products.reset_table_fields", "RÃ©initialiser") }}</button>
           {% if is_admin %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products/attributes">{{ ui_edit("nav.attributes", "Personnalisation fiche produit") }}</a>
           {% endif %}
@@ -108,7 +112,7 @@
       </form>
     </section>
 
-    {# ── Tableau produits ── #}
+    {# â”€â”€ Tableau produits â”€â”€ #}
     <div class="pg-table-wrap">
       <table class="pg-table" data-column-layout-table="products">
         <thead>
@@ -172,19 +176,19 @@
       </table>
     </div>
 
-    {# ── Pagination ── #}
+    {# â”€â”€ Pagination â”€â”€ #}
     {% if total_products > per_page %}
       <nav class="pg-pager" aria-label="{{ ui_text('products.pagination_label', 'Pagination produits') }}">
         {% if has_previous_page %}
-          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</a>
         {% else %}
-          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</span>
         {% endif %}
         <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
         {% if has_next_page %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
         {% else %}
-          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
         {% endif %}
       </nav>
     {% endif %}

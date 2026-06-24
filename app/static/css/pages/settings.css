@@ -143,3 +143,31 @@
 .qc-subset-nav h3 { font-size: 14px; font-weight: 800; color: var(--ink); margin: 0 0 10px; }
 .qc-subset-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 760px) { .qc-flow-guide { grid-template-columns: 1fr 1fr; } }
+
+/* ── RÈGLES workspace — QC (nav horizontale, layout vertical) ────────────── */
+/* Même spécificité que app.css .md (body:not×2 + .class = 0,3,1) — chargé après */
+body:not(.public-product-page):not(.login-page) .qc-scope-md {
+  grid-template-columns: 1fr;  /* nav en haut, détail en dessous */
+}
+body:not(.public-product-page):not(.login-page) .qc-scope-md .md-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  min-height: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 12px;
+  margin-bottom: 12px;
+  gap: 6px;
+}
+body:not(.public-product-page):not(.login-page) .qc-scope-md .md-list .md-go {
+  border-radius: 10px;
+  width: auto;
+  min-height: 0;
+  max-width: none;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+body:not(.public-product-page):not(.login-page) .qc-scope-md .md-detail {
+  border-left: 0;
+  padding-left: 0;
+}

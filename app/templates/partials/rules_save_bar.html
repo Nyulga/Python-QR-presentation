@@ -1,0 +1,53 @@
+{# Barre de sauvegarde sticky commune aux 4 pages Règles.
+   Contexte requis : rules_selected_family (peut être None).
+   JS inline : détecte les modifications, soumet le bon formulaire,
+   avertit si navigation avec modifications non sauvegardées. #}
+<div class="rules-sticky-bar" id="rules-save-bar" aria-hidden="true" aria-live="polite">
+  <p class="rules-sticky-bar__msg">
+    Configuration
+    <strong>{{ rules_selected_family.name if rules_selected_family else "—" }}</strong>
+    · Modifications non enregistrées
+  </p>
+  <button type="button" class="ds-btn ds-btn-gold" id="rules-save-trigger">
+    <span class="material-symbols-rounded" aria-hidden="true">save</span>
+    {{ ui_text("rules.save_bar_button", "Enregistrer les modifications") }}
+  </button>
+</div>
+<script>
+(function () {
+  "use strict";
+  var bar = document.getElementById("rules-save-bar");
+  var trigger = document.getElementById("rules-save-trigger");
+  var lastForm = null;
+
+  function markDirty() {
+    bar.classList.add("is-dirty");
+    bar.removeAttribute("aria-hidden");
+  }
+
+  document.querySelectorAll("form").forEach(function (f) {
+    f.addEventListener("change", function () { lastForm = f; markDirty(); });
+    f.addEventListener("input",  function () { lastForm = f; markDirty(); });
+    f.addEventListener("submit", function () { bar.classList.remove("is-dirty"); });
+  });
+
+  if (trigger) {
+    trigger.addEventListener("click", function () {
+      var activePane = document.querySelector(".md-pane.on, .md-pane:not([hidden])");
+      var targetForm = (activePane && activePane.closest("form")) || lastForm
+                    || document.querySelector("form");
+      if (!targetForm) return;
+      var btn = targetForm.querySelector('button[type="submit"]:not([formaction])')
+             || targetForm.querySelector('button[type="submit"]');
+      if (btn) btn.click(); else targetForm.submit();
+    });
+  }
+
+  window.addEventListener("beforeunload", function (e) {
+    if (bar.classList.contains("is-dirty")) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+})();
+</script>

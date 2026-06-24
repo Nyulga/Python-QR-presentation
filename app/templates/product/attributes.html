@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -22,261 +22,306 @@
     </div>
   {% endif %}
 
-  {# ── Aperçu fiche produit ── #}
-  <div class="ds-panel">
-    <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("attributes.preview_title", "Aperçu fiche produit interne") }}</span>
-    </div>
-    <div class="ds-panel-row-lg">
-      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("attributes.preview_live", "Aperçu fictif mis à jour en direct : cocher/décocher «Disponible sur la fiche» ci-dessous affiche ou masque la Classe.") }}</p>
-      <div class="public-sheet-preview internal-sheet-preview" data-preview-group="internal">
-        {% for row in sheet_fixed_rows %}
-          <div class="public-preview-row">
-            <span>{{ row.label }}</span>
-            <strong>{{ row.value }}</strong>
-          </div>
-        {% endfor %}
-        {% for row in sheet_class_rows %}
-          <div class="public-preview-row {% if not row.is_active %}hidden{% endif %}"
-               data-preview-row="internal" data-preview-key="{{ row.id }}">
-            <span>{{ row.label }}</span>
-            <strong>{{ row.value }}</strong>
-          </div>
-        {% endfor %}
-        <p class="muted hidden" data-preview-empty>{{ ui_edit("attributes.preview_empty", "Aucune Classe active sur la fiche.") }}</p>
+  <div class="rules-shell">
+
+    {# ── Panneau gauche : liste des Produits ── #}
+    {% include "partials/rules_context.html" %}
+
+    {# ── Zone de travail ── #}
+    <div class="rules-workspace">
+
+      {# ── Onglets de navigation ── #}
+      <div class="rules-tabs">
+        <a class="rules-tabs__item"
+           href="/products/create?product_family_id={{ rules_selected_family_id }}"
+           {% if rules_active_tab == "structure" %}aria-current="page"{% endif %}>
+          <span class="rules-tabs__num">1</span>
+          {{ ui_edit("rules.tab_structure", "Structure") }}
+        </a>
+        <a class="rules-tabs__item"
+           href="/products/attributes?product_family_id={{ rules_selected_family_id }}"
+           {% if rules_active_tab == "internal" %}aria-current="page"{% endif %}>
+          <span class="rules-tabs__num">2</span>
+          {{ ui_edit("rules.tab_internal", "Fiche interne") }}
+        </a>
+        <a class="rules-tabs__item"
+           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}"
+           {% if rules_active_tab == "quality" %}aria-current="page"{% endif %}>
+          <span class="rules-tabs__num">3</span>
+          {{ ui_edit("rules.tab_quality", "Règles QC") }}
+        </a>
+        <a class="rules-tabs__item"
+           href="/settings/public-product-sheet?product_family_id={{ rules_selected_family_id }}"
+           {% if rules_active_tab == "public" %}aria-current="page"{% endif %}>
+          <span class="rules-tabs__num">4</span>
+          {{ ui_edit("rules.tab_public", "Fiche publique") }}
+        </a>
       </div>
-    </div>
-  </div>
 
-  {# ── Champs fixes ── #}
-  <div class="ds-panel">
-    <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("attributes.fixed_title", "Champs fixes") }}</span>
-    </div>
-    <div class="ds-panel-row-lg">
-      <p style="font-size:13px;color:var(--text-muted);margin:0 0 18px">{{ ui_edit("attributes.fixed_help", "Statut, Client et Date peuvent proposer des choix rapides ou rester en saisie libre.") }}</p>
-
-      <form method="post" action="/products/system-attributes">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="redirect_to" value="/products/attributes">
-
-        <div class="md" data-md>
-          <nav class="md-list">
-            <div class="md-list-head">{{ ui_edit("attributes.fixed_title", "Champs fixes") }}</div>
-            {% for field in system_attribute_fields %}
-              <button type="button" class="md-go" data-md-go="sysfield-{{ field.key }}">
-                <span class="md-go-t">{{ field.label }}</span>
-                <span class="md-go-s">{{ field.options|length }} {{ ui_edit("attributes.quick_choice_count", "choix rapide(s)") }}</span>
-                {% if field.stage == "logistique" %}
-                  <span class="badge success-badge">{{ ui_edit("attributes.stage_logistique", "Logistique") }}</span>
-                {% elif field.stage == "production" %}
-                  <span class="badge">{{ ui_edit("attributes.stage_production", "Fin de production") }}</span>
-                {% endif %}
-              </button>
+      {# ── Aperçu fiche produit ── #}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("attributes.preview_title", "Aperçu fiche produit interne") }}</span>
+        </div>
+        <div class="ds-panel-row-lg">
+          <p class="r-hint">{{ ui_edit("attributes.preview_live", "Aperçu fictif mis à jour en direct : cocher/décocher «Disponible sur la fiche» ci-dessous affiche ou masque la Classe.") }}</p>
+          <div class="public-sheet-preview internal-sheet-preview" data-preview-group="internal">
+            {% for row in sheet_fixed_rows %}
+              <div class="public-preview-row">
+                <span>{{ row.label }}</span>
+                <strong>{{ row.value }}</strong>
+              </div>
             {% endfor %}
-          </nav>
+            {% for row in sheet_class_rows %}
+              <div class="public-preview-row {% if not row.is_active %}hidden{% endif %}"
+                   data-preview-row="internal" data-preview-key="{{ row.id }}">
+                <span>{{ row.label }}</span>
+                <strong>{{ row.value }}</strong>
+              </div>
+            {% endfor %}
+            <p class="muted hidden" data-preview-empty>{{ ui_edit("attributes.preview_empty", "Aucune Classe active sur la fiche.") }}</p>
+          </div>
+        </div>
+      </div>
 
-          <div class="md-detail">
-            {% for field in system_attribute_fields %}
-              <section class="md-pane" data-md-pane="sysfield-{{ field.key }}">
-                <div class="md-pane-head"><h2>{{ field.label }}</h2></div>
-                <div class="grid">
-                  <div>
-                    <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                    <select name="system_field_stage_{{ field.key }}">
-                      <option value="general" {% if field.stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                      <option value="production" {% if field.stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                      <option value="logistique" {% if field.stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                    </select>
-                    <p class="muted">{{ ui_edit("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
-                  </div>
-                </div>
-                <div class="reference-list compact-list">
-                  {% for option in field.options %}
-                    <div class="reference-row">
-                      <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
-                      <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
+      {# ── Champs fixes ── #}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("attributes.fixed_title", "Champs fixes") }}</span>
+          <span class="rules-scope-badge">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
+        </div>
+        <div class="ds-panel-row-lg">
+          <p class="r-hint">{{ ui_edit("attributes.fixed_help", "Statut, Client et Date peuvent proposer des choix rapides ou rester en saisie libre.") }}</p>
+
+          <form method="post" action="/products/system-attributes">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="redirect_to" value="/products/attributes">
+            <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+
+            <div class="md" data-md>
+              <nav class="md-list">
+                <div class="md-list-head">{{ ui_edit("attributes.fixed_title", "Champs fixes") }}</div>
+                {% for field in system_attribute_fields %}
+                  <button type="button" class="md-go" data-md-go="sysfield-{{ field.key }}">
+                    <span class="md-go-t">{{ field.label }}</span>
+                    <span class="md-go-s">{{ field.options|length }} {{ ui_edit("attributes.quick_choice_count", "choix rapide(s)") }}</span>
+                    {% if field.stage == "logistique" %}
+                      <span class="badge success-badge">{{ ui_edit("attributes.stage_logistique", "Logistique") }}</span>
+                    {% elif field.stage == "production" %}
+                      <span class="badge">{{ ui_edit("attributes.stage_production", "Fin de production") }}</span>
+                    {% endif %}
+                  </button>
+                {% endfor %}
+              </nav>
+
+              <div class="md-detail">
+                {% for field in system_attribute_fields %}
+                  <section class="md-pane" data-md-pane="sysfield-{{ field.key }}">
+                    <div class="md-pane-head"><h2>{{ field.label }}</h2></div>
+                    <div class="grid">
+                      <div>
+                        <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
+                        <select name="system_field_stage_{{ field.key }}">
+                          <option value="general" {% if field.stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
+                          <option value="production" {% if field.stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
+                          <option value="logistique" {% if field.stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
+                        </select>
+                        <p class="muted">{{ ui_edit("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
+                      </div>
                     </div>
-                  {% endfor %}
-                </div>
-                <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
-              </section>
-            {% endfor %}
-          </div>
-        </div>
-
-        <div style="margin-top:18px">
-          <button class="ds-btn ds-btn-gold" type="submit">
-            <span class="material-symbols-rounded" aria-hidden="true">save</span>
-            {{ ui_edit("attributes.save_fixed", "Enregistrer les champs fixes") }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  {# ── Classes (champs personnalisés) ── #}
-  <div class="ds-panel">
-    <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("attributes.custom_title", "Classes") }}</span>
-    </div>
-    <div class="ds-panel-row-lg">
-      <p style="font-size:13px;color:var(--text-muted);margin:0 0 18px">{{ ui_edit("attributes.custom_help", "Crée des Classes (ex : Version, Couleur, Finition) et ajoute leurs éléments. L'opérateur choisit un élément dans un menu déroulant sur la fiche interne.") }}</p>
-
-      <div class="attr-howto">
-        <div>
-          <strong>1</strong>
-          <span>{{ ui_edit("attributes.howto_1_title", "Crée une Classe") }}</span>
-          <small>{{ ui_edit("attributes.howto_1_help", "Exemple : Couleur, Version, Finition") }}</small>
-        </div>
-        <div>
-          <strong>2</strong>
-          <span>{{ ui_edit("attributes.howto_2_title", "Ajoute des éléments") }}</span>
-          <small>{{ ui_edit("attributes.howto_2_help", "Les choix : Rouge, Bleu, V1, V2...") }}</small>
-        </div>
-        <div>
-          <strong>3</strong>
-          <span>{{ ui_edit("attributes.howto_3_title", "Menu déroulant") }}</span>
-          <small>{{ ui_edit("attributes.howto_3_help", "L'opérateur choisit sur la fiche interne") }}</small>
-        </div>
-      </div>
-
-      <form method="post" action="/products/classes">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="redirect_to" value="/products/attributes">
-
-        <div class="md" data-md>
-          <nav class="md-list">
-            <div class="md-list-head">{{ ui_edit("attributes.custom_title", "Classes") }}</div>
-            {% for field in attribute_classes %}
-              <button type="button" class="md-go" data-md-go="class-{{ field.id }}">
-                <span class="md-go-t">{{ field.label }}</span>
-                <span class="md-go-s">{{ field.options|length }} {{ ui_edit("attributes.element_count", "élément(s)") }}</span>
-                {% if field.show_in_table %}
-                  <span class="badge success-badge">{{ ui_edit("products.visible_column", "Colonne affichée") }}</span>
-                {% else %}
-                  <span class="badge">{{ ui_edit("products.hidden_column", "Hors tableau") }}</span>
-                {% endif %}
-              </button>
-            {% endfor %}
-            <button type="button" class="md-add" data-md-go="class-new">+ {{ ui_edit("attributes.new_class", "Nouvelle classe") }}</button>
-          </nav>
-
-          <div class="md-detail">
-            {% for field in attribute_classes %}
-              <section class="md-pane" data-md-pane="class-{{ field.id }}">
-                <div class="md-pane-head">
-                  <h2>{{ field.label }}</h2>
-                  {% if field.show_in_table %}<span class="badge success-badge">{{ ui_edit("products.visible_column", "Colonne affichée") }}</span>{% else %}<span class="badge">{{ ui_edit("products.hidden_column", "Hors tableau") }}</span>{% endif %}
-                  {% if field.entry_stage == "production" %}<span class="badge success-badge">{{ ui_edit("attributes.stage_production_badge", "Fin production") }}</span>{% elif field.entry_stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique_badge", "Logistique") }}</span>{% endif %}
-                </div>
-
-                <input type="hidden" name="field_id[]" value="{{ field.id }}">
-                <div class="grid">
-                  <div>
-                    <label>{{ ui_edit("attributes.class_name", "Nom de la classe") }}</label>
-                    <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100">
-                  </div>
-                  <div>
-                    <label>{{ ui_edit("products.field_order", "Ordre") }}</label>
-                    <input name="field_order_{{ field.id }}" type="number" value="{{ field.sort_order }}">
-                  </div>
-                  <div>
-                    <label>{{ ui_edit("attributes.available_on_sheet", "Disponible sur la fiche") }}</label>
-                    <label class="check-row">
-                      <input type="checkbox" name="field_active_{{ field.id }}" value="1"
-                             data-preview-toggle="internal" data-preview-key="{{ field.id }}"
-                             {% if field.is_active %}checked{% endif %}>
-                      {{ ui_edit("attributes.yes", "Oui") }}
-                    </label>
-                  </div>
-                  <div>
-                    <label>{{ ui_edit("attributes.show_in_table", "Afficher comme colonne du tableau") }}</label>
-                    <label class="check-row">
-                      <input type="checkbox" name="field_show_table_{{ field.id }}" value="1" {% if field.show_in_table %}checked{% endif %}>
-                      {{ ui_edit("attributes.yes", "Oui") }}
-                    </label>
-                  </div>
-                  <div>
-                    <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                    <select name="field_entry_stage_{{ field.id }}">
-                      <option value="general" {% if field.entry_stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                      <option value="production" {% if field.entry_stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                      <option value="logistique" {% if field.entry_stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                    </select>
-                  </div>
-                  <div class="full-span">
-                    <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
                     <div class="reference-list compact-list">
                       {% for option in field.options %}
                         <div class="reference-row">
-                          <input name="field_option_{{ field.id }}[]" value="{{ option }}" maxlength="80">
-                          <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("products.remove_choice", "Supprimer") }}</button>
+                          <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
+                          <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
                         </div>
                       {% endfor %}
                     </div>
-                    <input name="field_new_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter un élément, ex: V4') }}" maxlength="80">
-                  </div>
-                </div>
-
-                <div class="actions reference-actions" style="display:flex;gap:8px;margin-top:16px">
-                  <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("attributes.save_elements", "Enregistrer les éléments") }}</button>
-                  <button class="ds-btn ds-btn-red ds-btn-sm" type="submit" formaction="/products/classes/delete"
-                          name="field_id" value="{{ field.id }}"
-                          data-confirm='{{ ui_text("attributes.delete_class_confirm", "Supprimer cette classe si aucun produit ne l utilise ?") }}'>{{ ui_edit("attributes.delete_class", "Supprimer la classe") }}</button>
-                </div>
-              </section>
-            {% endfor %}
-
-            <section class="md-pane" data-md-pane="class-new">
-              <div class="md-pane-head">
-                <h2>{{ ui_edit("attributes.new_class", "Nouvelle classe") }}</h2>
-                <span class="badge">{{ ui_edit("products.to_add", "À ajouter") }}</span>
-                <span style="font-size:12.5px;color:var(--text-muted)">{{ ui_edit("products.new_field_examples", "Exemple : Version, Couleur, Finition") }}</span>
+                    <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
+                  </section>
+                {% endfor %}
               </div>
-              <div class="grid">
-                <div>
-                  <label>{{ ui_edit("attributes.class_name", "Nom de la classe") }}</label>
-                  <input name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Exemple : Couleur') }}">
-                </div>
-                <div>
-                  <label>{{ ui_edit("products.field_order", "Ordre") }}</label>
-                  <input name="new_field_order" type="number" value="0">
-                </div>
-                <div>
-                  <label>{{ ui_edit("attributes.available_on_sheet", "Disponible sur la fiche") }}</label>
-                  <label class="check-row"><input type="checkbox" name="new_field_active" value="1" checked> {{ ui_edit("attributes.yes", "Oui") }}</label>
-                </div>
-                <div>
-                  <label>{{ ui_edit("attributes.show_in_table", "Afficher comme colonne du tableau") }}</label>
-                  <label class="check-row"><input type="checkbox" name="new_field_show_table" value="1"> {{ ui_edit("attributes.yes", "Oui") }}</label>
-                </div>
-                <div>
-                  <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                  <select name="new_field_entry_stage">
-                    <option value="general">{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                    <option value="production" selected>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                    <option value="logistique">{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                  </select>
-                </div>
-                <div class="full-span">
-                  <label>{{ ui_edit("attributes.elements_label", "Éléments") }}</label>
-                  <textarea name="new_field_options" placeholder="{{ ui_text('attributes.elements_placeholder', 'Rouge\nBleu\nVert') }}"></textarea>
-                </div>
-              </div>
-            </section>
+            </div>
+
+            <div class="r-actions">
+              <button class="ds-btn ds-btn-gold" type="submit">
+                <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                {{ ui_edit("attributes.save_fixed", "Enregistrer les champs fixes") }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {# ── Classes (champs personnalisés) ── #}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("attributes.custom_title", "Classes") }}</span>
+          <span class="rules-scope-badge">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
+        </div>
+        <div class="ds-panel-row-lg">
+          <p class="r-hint">{{ ui_edit("attributes.custom_help", "Crée des Classes (ex : Version, Couleur, Finition) et ajoute leurs éléments. L'opérateur choisit un élément dans un menu déroulant sur la fiche interne.") }}</p>
+
+          <div class="attr-howto">
+            <div>
+              <strong>1</strong>
+              <span>{{ ui_edit("attributes.howto_1_title", "Crée une Classe") }}</span>
+              <small>{{ ui_edit("attributes.howto_1_help", "Exemple : Couleur, Version, Finition") }}</small>
+            </div>
+            <div>
+              <strong>2</strong>
+              <span>{{ ui_edit("attributes.howto_2_title", "Ajoute des éléments") }}</span>
+              <small>{{ ui_edit("attributes.howto_2_help", "Les choix : Rouge, Bleu, V1, V2...") }}</small>
+            </div>
+            <div>
+              <strong>3</strong>
+              <span>{{ ui_edit("attributes.howto_3_title", "Menu déroulant") }}</span>
+              <small>{{ ui_edit("attributes.howto_3_help", "L'opérateur choisit sur la fiche interne") }}</small>
+            </div>
           </div>
-        </div>
 
-        <div style="margin-top:18px">
-          <button class="ds-btn ds-btn-gold" type="submit">
-            <span class="material-symbols-rounded" aria-hidden="true">save</span>
-            {{ ui_edit("attributes.save_custom", "Enregistrer les classes") }}
-          </button>
+          <form method="post" action="/products/classes">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="redirect_to" value="/products/attributes">
+            <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+
+            <div class="md" data-md>
+              <nav class="md-list">
+                <div class="md-list-head">{{ ui_edit("attributes.custom_title", "Classes") }}</div>
+                {% for field in attribute_classes %}
+                  <button type="button" class="md-go" data-md-go="class-{{ field.id }}">
+                    <span class="md-go-t">{{ field.label }}</span>
+                    <span class="md-go-s">{{ field.options|length }} {{ ui_edit("attributes.element_count", "élément(s)") }}</span>
+                    {% if field.show_in_table %}
+                      <span class="badge success-badge">{{ ui_edit("products.visible_column", "Colonne affichée") }}</span>
+                    {% else %}
+                      <span class="badge">{{ ui_edit("products.hidden_column", "Hors tableau") }}</span>
+                    {% endif %}
+                  </button>
+                {% endfor %}
+                <button type="button" class="md-add" data-md-go="class-new">+ {{ ui_edit("attributes.new_class", "Nouvelle classe") }}</button>
+              </nav>
+
+              <div class="md-detail">
+                {% for field in attribute_classes %}
+                  <section class="md-pane" data-md-pane="class-{{ field.id }}">
+                    <div class="md-pane-head">
+                      <h2>{{ field.label }}</h2>
+                      {% if field.show_in_table %}<span class="badge success-badge">{{ ui_edit("products.visible_column", "Colonne affichée") }}</span>{% else %}<span class="badge">{{ ui_edit("products.hidden_column", "Hors tableau") }}</span>{% endif %}
+                      {% if field.entry_stage == "production" %}<span class="badge success-badge">{{ ui_edit("attributes.stage_production_badge", "Fin production") }}</span>{% elif field.entry_stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique_badge", "Logistique") }}</span>{% endif %}
+                    </div>
+
+                    <input type="hidden" name="field_id[]" value="{{ field.id }}">
+                    <div class="grid">
+                      <div>
+                        <label>{{ ui_edit("attributes.class_name", "Nom de la classe") }}</label>
+                        <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100">
+                      </div>
+                      <div>
+                        <label>{{ ui_edit("products.field_order", "Ordre") }}</label>
+                        <input name="field_order_{{ field.id }}" type="number" value="{{ field.sort_order }}">
+                      </div>
+                      <div>
+                        <label>{{ ui_edit("attributes.available_on_sheet", "Disponible sur la fiche") }}</label>
+                        <label class="check-row">
+                          <input type="checkbox" name="field_active_{{ field.id }}" value="1"
+                                 data-preview-toggle="internal" data-preview-key="{{ field.id }}"
+                                 {% if field.is_active %}checked{% endif %}>
+                          {{ ui_edit("attributes.yes", "Oui") }}
+                        </label>
+                      </div>
+                      <div>
+                        <label>{{ ui_edit("attributes.show_in_table", "Afficher comme colonne du tableau") }}</label>
+                        <label class="check-row">
+                          <input type="checkbox" name="field_show_table_{{ field.id }}" value="1" {% if field.show_in_table %}checked{% endif %}>
+                          {{ ui_edit("attributes.yes", "Oui") }}
+                        </label>
+                      </div>
+                      <div>
+                        <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
+                        <select name="field_entry_stage_{{ field.id }}">
+                          <option value="general" {% if field.entry_stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
+                          <option value="production" {% if field.entry_stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
+                          <option value="logistique" {% if field.entry_stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
+                        </select>
+                      </div>
+                      <div class="full-span">
+                        <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
+                        <div class="reference-list compact-list">
+                          {% for option in field.options %}
+                            <div class="reference-row">
+                              <input name="field_option_{{ field.id }}[]" value="{{ option }}" maxlength="80">
+                              <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("products.remove_choice", "Supprimer") }}</button>
+                            </div>
+                          {% endfor %}
+                        </div>
+                        <input name="field_new_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter un élément, ex: V4') }}" maxlength="80">
+                      </div>
+                    </div>
+
+                    <div class="actions reference-actions r-actions">
+                      <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("attributes.save_elements", "Enregistrer les éléments") }}</button>
+                      <button class="ds-btn ds-btn-red ds-btn-sm" type="submit" formaction="/products/classes/delete"
+                              name="field_id" value="{{ field.id }}"
+                              data-confirm='{{ ui_text("attributes.delete_class_confirm", "Supprimer cette classe si aucun produit ne l utilise ?") }}'>{{ ui_edit("attributes.delete_class", "Supprimer la classe") }}</button>
+                    </div>
+                  </section>
+                {% endfor %}
+
+                <section class="md-pane" data-md-pane="class-new">
+                  <div class="md-pane-head">
+                    <h2>{{ ui_edit("attributes.new_class", "Nouvelle classe") }}</h2>
+                    <span class="badge">{{ ui_edit("products.to_add", "À ajouter") }}</span>
+                    <span class="ds-muted-sm">{{ ui_edit("products.new_field_examples", "Exemple : Version, Couleur, Finition") }}</span>
+                  </div>
+                  <div class="grid">
+                    <div>
+                      <label>{{ ui_edit("attributes.class_name", "Nom de la classe") }}</label>
+                      <input name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Exemple : Couleur') }}">
+                    </div>
+                    <div>
+                      <label>{{ ui_edit("products.field_order", "Ordre") }}</label>
+                      <input name="new_field_order" type="number" value="0">
+                    </div>
+                    <div>
+                      <label>{{ ui_edit("attributes.available_on_sheet", "Disponible sur la fiche") }}</label>
+                      <label class="check-row"><input type="checkbox" name="new_field_active" value="1" checked> {{ ui_edit("attributes.yes", "Oui") }}</label>
+                    </div>
+                    <div>
+                      <label>{{ ui_edit("attributes.show_in_table", "Afficher comme colonne du tableau") }}</label>
+                      <label class="check-row"><input type="checkbox" name="new_field_show_table" value="1"> {{ ui_edit("attributes.yes", "Oui") }}</label>
+                    </div>
+                    <div>
+                      <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
+                      <select name="new_field_entry_stage">
+                        <option value="general">{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
+                        <option value="production" selected>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
+                        <option value="logistique">{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
+                      </select>
+                    </div>
+                    <div class="full-span">
+                      <label>{{ ui_edit("attributes.elements_label", "Éléments") }}</label>
+                      <textarea name="new_field_options" placeholder="{{ ui_text('attributes.elements_placeholder', 'Rouge\nBleu\nVert') }}"></textarea>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <div class="r-actions">
+              <button class="ds-btn ds-btn-gold" type="submit">
+                <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                {{ ui_edit("attributes.save_custom", "Enregistrer les classes") }}
+              </button>
+            </div>
+          </form>
         </div>
-      </form>
-    </div>
-  </div>
+      </div>
+
+    </div>{# /rules-workspace #}
+  </div>{# /rules-shell #}
+
+  {% include "partials/rules_save_bar.html" %}
 
 </div>{# /pg #}
 {% endblock %}

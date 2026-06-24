@@ -1,17 +1,17 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("serial.manage_title", "Gestion des numéros / corbeille") }}</h1>
-      <p>{{ ui_edit("serial.manage_subtitle", "Suppression logique, restauration, vidage définitif et export XLS.") }}</p>
+      <h1>{{ ui_edit("serial.manage_title", "Gestion des numÃ©ros / corbeille") }}</h1>
+      <p>{{ ui_edit("serial.manage_subtitle", "Suppression logique, restauration, vidage dÃ©finitif et export XLS.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/serials/export">
@@ -25,16 +25,16 @@
     </div>
   </div>
 
-  {# ── KPIs ── #}
+  {# â”€â”€ KPIs â”€â”€ #}
   <div style="display:flex;gap:14px;margin-bottom:22px;flex-wrap:wrap">
-    <div class="ds-kpi" style="--c:#1f9d6b">
+    <div class="ds-kpi" style="--c:var(--ok-icon)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_actifs }}</div>
         <div class="ds-kpi-label">{{ ui_edit("serial.active_products", "Produits actifs") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#e8843a">
+    <div class="ds-kpi" style="--c:var(--orange)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">delete</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_corbeille }}</div>
@@ -50,7 +50,7 @@
     </div>
   {% endif %}
 
-  {# ── Mettre en corbeille ── #}
+  {# â”€â”€ Mettre en corbeille â”€â”€ #}
   <div class="ds-panel">
     <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("serial.move_to_trash", "Mettre en corbeille") }}</span>
@@ -58,15 +58,15 @@
     <div class="ds-panel-row-lg">
       <div class="ds-alert ds-alert-warn" style="margin-bottom:18px">
         <span class="material-symbols-rounded" aria-hidden="true">warning</span>
-        <span>{{ ui_edit("serial.trash_warning", "Ces actions déplacent les produits dans la corbeille sans les supprimer définitivement.") }}</span>
+        <span>{{ ui_edit("serial.trash_warning", "Ces actions dÃ©placent les produits dans la corbeille sans les supprimer dÃ©finitivement.") }}</span>
       </div>
 
-      {# Numéro précis #}
+      {# NumÃ©ro prÃ©cis #}
       <div class="manage-action-card" style="margin-bottom:16px">
-        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_single', 'Déplacer ce numéro dans la corbeille ?') }}">
+        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_single', 'DÃ©placer ce numÃ©ro dans la corbeille ?') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="delete_serial">
-          <label>{{ ui_edit("serial.delete_single", "Supprimer un numéro précis") }}</label>
+          <label>{{ ui_edit("serial.delete_single", "Supprimer un numÃ©ro prÃ©cis") }}</label>
           <div class="row">
             <input name="serial" placeholder="Exemple : AA100">
             <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
@@ -78,32 +78,32 @@
       </div>
 
       <div class="manage-action-grid">
-        {# Par préfixe #}
+        {# Par prÃ©fixe #}
         <div class="manage-action-card">
-          <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_prefix', 'Déplacer tous les produits avec ce préfixe dans la corbeille ?') }}">
+          <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_prefix', 'DÃ©placer tous les produits avec ce prÃ©fixe dans la corbeille ?') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="action" value="delete_prefixe">
-            <label>{{ ui_edit("serial.delete_by_prefix", "Supprimer par préfixe") }}</label>
+            <label>{{ ui_edit("serial.delete_by_prefix", "Supprimer par prÃ©fixe") }}</label>
             <div class="row">
               <input name="delete_prefixe" placeholder="Exemple : AA">
-              <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_prefix_btn", "Par préfixe") }}</button>
+              <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_prefix_btn", "Par prÃ©fixe") }}</button>
             </div>
           </form>
         </div>
 
-        {# Par catégorie #}
+        {# Par catÃ©gorie #}
         <div class="manage-action-card">
-          <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_category', 'Déplacer tous les produits de cette catégorie dans la corbeille ?') }}">
+          <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_category', 'DÃ©placer tous les produits de cette catÃ©gorie dans la corbeille ?') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="action" value="delete_categorie">
-            <label>{{ ui_edit("serial.delete_by_category", "Supprimer par catégorie") }}</label>
+            <label>{{ ui_edit("serial.delete_by_category", "Supprimer par catÃ©gorie") }}</label>
             <div class="row">
               <select name="delete_categorie">
                 {% for category in categories %}
                   <option value="{{ category }}">{{ category }}</option>
                 {% endfor %}
               </select>
-              <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_category_btn", "Par catégorie") }}</button>
+              <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_category_btn", "Par catÃ©gorie") }}</button>
             </div>
           </form>
         </div>
@@ -111,13 +111,13 @@
 
       {# Par plage #}
       <div class="manage-action-card">
-        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_range', 'Déplacer cette plage dans la corbeille ?') }}">
+        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_range', 'DÃ©placer cette plage dans la corbeille ?') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="delete_plage">
           <label style="margin-bottom:10px">{{ ui_edit("serial.delete_by_range", "Supprimer par plage") }}</label>
           <div class="manage-range-row">
-            <div><label style="font-size:12px;font-weight:600;color:var(--text-muted)">{{ ui_edit("serial.range_prefix", "Préfixe") }}</label><input name="plage_prefixe" placeholder="AA"></div>
-            <div><label style="font-size:12px;font-weight:600;color:var(--text-muted)">{{ ui_edit("serial.range_start", "Début") }}</label><input name="plage_debut" placeholder="100 ou 001"></div>
+            <div><label style="font-size:12px;font-weight:600;color:var(--text-muted)">{{ ui_edit("serial.range_prefix", "PrÃ©fixe") }}</label><input name="plage_prefixe" placeholder="AA"></div>
+            <div><label style="font-size:12px;font-weight:600;color:var(--text-muted)">{{ ui_edit("serial.range_start", "DÃ©but") }}</label><input name="plage_debut" placeholder="100 ou 001"></div>
             <div><label style="font-size:12px;font-weight:600;color:var(--text-muted)">{{ ui_edit("serial.range_end", "Fin") }}</label><input name="plage_fin" placeholder="288 ou 188"></div>
           </div>
           <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_range_btn", "Par plage") }}</button>
@@ -126,7 +126,7 @@
     </div>
   </div>
 
-  {# ── Corbeille ── #}
+  {# â”€â”€ Corbeille â”€â”€ #}
   <div class="ds-panel">
     <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("serial.trash_title", "Corbeille") }}</span>
@@ -137,10 +137,10 @@
           <input type="hidden" name="action" value="restore_all">
           <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("serial.restore_all", "Restaurer tout") }}</button>
         </form>
-        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_empty_trash', 'Supprimer définitivement toute la corbeille ? Action irréversible.') }}">
+        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_empty_trash', 'Supprimer dÃ©finitivement toute la corbeille ? Action irrÃ©versible.') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="empty_trash">
-          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.empty_trash", "Vider définitivement") }}</button>
+          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.empty_trash", "Vider dÃ©finitivement") }}</button>
         </form>
       </div>
     </div>
@@ -154,7 +154,7 @@
       {% if total_corbeille > 200 %}
         <div class="ds-alert ds-alert-warn" style="margin:14px 20px 0">
           <span class="material-symbols-rounded" aria-hidden="true">warning</span>
-          <span>{{ ui_edit("serial.trash_limit", "Affichage limité aux 200 dernières lignes. Utilise l'export corbeille XLS pour tout récupérer.") }}</span>
+          <span>{{ ui_edit("serial.trash_limit", "Affichage limitÃ© aux 200 derniÃ¨res lignes. Utilise l'export corbeille XLS pour tout rÃ©cupÃ©rer.") }}</span>
         </div>
       {% endif %}
       <div class="pg-table-wrap">
@@ -166,7 +166,7 @@
               <th>{{ ui_edit("dashboard.status_label", "Statut") }}</th>
               <th>{{ ui_edit("products.client", "Client") }}</th>
               <th>{{ ui_edit("products.date_fab", "Date fab.") }}</th>
-              <th>{{ ui_edit("serial.deleted_at", "Supprimé le") }}</th>
+              <th>{{ ui_edit("serial.deleted_at", "SupprimÃ© le") }}</th>
               <th></th>
             </tr>
           </thead>

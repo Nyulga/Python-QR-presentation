@@ -23,12 +23,12 @@ APSYS_DB_USER=apsys_qr
 APSYS_DB_PASS=...
 MYSQL_PASSWORD=...
 MYSQL_ROOT_PASSWORD=...
-APSYS_ALLOWED_HOSTS=your-intranet-host,localhost,127.0.0.1
-APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.0.0/16,172.16.0.0/12,10.0.0.0/8
+APSYS_ALLOWED_HOSTS=192.168.0.10,Nas-Apsys2,nas-apsys2,localhost,127.0.0.1
+APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24,172.16.0.0/12,10.0.0.0/8
 APSYS_SECURE_COOKIES=false
 APSYS_ENABLE_HSTS=false
 APSYS_ENV=production
-APSYS_PUBLIC_BASE_URL=http://your-intranet-host:8000
+APSYS_PUBLIC_BASE_URL=http://192.168.0.10:8000
 ```
 
 Pour generer une cle secrete forte :
@@ -140,7 +140,7 @@ root.
 Verifier ensuite l'etat minimal :
 
 ```text
-http://your-intranet-host:8000/health
+http://192.168.0.10:8000/health
 ```
 
 ## Android

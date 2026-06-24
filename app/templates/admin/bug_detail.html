@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/admin.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -18,9 +18,9 @@
     </div>
     <div class="ds-ph-actions">
       {% if entry.resolved %}
-        <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>
+        <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>RÃ©solue</span>
       {% else %}
-        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Non résolue</span>
+        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Non rÃ©solue</span>
       {% endif %}
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/bugs">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
@@ -36,12 +36,12 @@
     </div>
     <div class="ds-panel-row">
       <div class="bug-ctx-grid">
-        <span>Request ID</span><code>{{ entry.request_id or "—" }}</code>
-        <span>Méthode</span><code>{{ entry.method or "—" }}</code>
-        <span>Chemin</span><code>{{ entry.path or "—" }}</code>
+        <span>Request ID</span><code>{{ entry.request_id or "â€”" }}</code>
+        <span>MÃ©thode</span><code>{{ entry.method or "â€”" }}</code>
+        <span>Chemin</span><code>{{ entry.path or "â€”" }}</code>
         <span>Code HTTP</span><code>{{ entry.status_code }}</code>
-        <span>IP client</span><code>{{ entry.client_ip or "—" }}</code>
-        <span>Utilisateur</span><code>{{ entry.username or "—" }}</code>
+        <span>IP client</span><code>{{ entry.client_ip or "â€”" }}</code>
+        <span>Utilisateur</span><code>{{ entry.username or "â€”" }}</code>
       </div>
     </div>
   </div>
@@ -74,12 +74,12 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if entry.resolved %}
           <input type="hidden" name="resolved" value="0">
-          <button class="ds-btn ds-btn-ghost" type="submit">Rouvrir cette entrée</button>
+          <button class="ds-btn ds-btn-ghost" type="submit">Rouvrir cette entrÃ©e</button>
         {% else %}
           <input type="hidden" name="resolved" value="1">
           <button class="ds-btn ds-btn-green" type="submit">
             <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-            Marquer comme résolue
+            Marquer comme rÃ©solue
           </button>
         {% endif %}
       </form>

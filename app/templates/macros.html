@@ -1,10 +1,10 @@
-{# ==========================================================================
-   macros.html — Primitives Jinja réutilisables (handoff §2)
+﻿{# ==========================================================================
+   macros.html â€” Primitives Jinja rÃ©utilisables (handoff Â§2)
    Importer avec : {% from "macros.html" import ph, panel, kpi, chip, btn, ... %}
    Les classes CSS correspondantes sont dans components.css.
    ========================================================================== #}
 
-{# ── En-tête de page ─────────────────────────────────────────────────────── #}
+{# â”€â”€ En-tÃªte de page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# Usage :
    {% call ph("Titre", "Sous-titre optionnel") %}
      {{ btn("Nouveau", icon="add") }}
@@ -24,7 +24,7 @@
 </div>
 {% endmacro %}
 
-{# ── Panneau blanc ────────────────────────────────────────────────────────── #}
+{# â”€â”€ Panneau blanc â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# Usage :
    {% call panel() %}
      ...contenu...
@@ -36,8 +36,8 @@
 </div>
 {% endmacro %}
 
-{# ── En-tête panneau ──────────────────────────────────────────────────────── #}
-{# Usage : {{ panel_head("Titre", badge="12 résultats") }} #}
+{# â”€â”€ En-tÃªte panneau â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
+{# Usage : {{ panel_head("Titre", badge="12 rÃ©sultats") }} #}
 {% macro panel_head(title, badge='') %}
 <div class="ds-panel-head">
   <span class="ds-panel-head-title">{{ title }}</span>
@@ -45,10 +45,10 @@
 </div>
 {% endmacro %}
 
-{# ── Grille KPI ───────────────────────────────────────────────────────────── #}
+{# â”€â”€ Grille KPI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# Usage :
    {% call kpi_grid() %}
-     {{ kpi("tag", 142, "Non affectés", "var(--violet)") }}
+     {{ kpi("tag", 142, "Non affectÃ©s", "var(--violet)") }}
      {{ kpi("inventory_2", 38, "En stock", "var(--ok-icon)") }}
    {% endcall %}
 #}
@@ -56,9 +56,9 @@
 <div class="kpi-grid">{{ caller() }}</div>
 {% endmacro %}
 
-{# ── KPI card ─────────────────────────────────────────────────────────────── #}
+{# â”€â”€ KPI card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# color : token CSS, ex. "var(--violet)", "var(--ok-icon)", "#2f74c0"
-   Utiliser les tokens tokens.css — jamais de hex en dur dans les templates. #}
+   Utiliser les tokens tokens.css â€” jamais de hex en dur dans les templates. #}
 {% macro kpi(icon, value, label, color='var(--neutral)') %}
 <div class="ds-kpi" style="--c:{{ color }}">
   <div class="ds-kpi-icon">
@@ -71,18 +71,18 @@
 </div>
 {% endmacro %}
 
-{# ── Pastille de statut ───────────────────────────────────────────────────── #}
+{# â”€â”€ Pastille de statut â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# variant : ok | info | warn | danger | orange | violet | neutral
-   Voir aussi _chips.html → status_chip(value) pour détection auto de la variante. #}
+   Voir aussi _chips.html â†’ status_chip(value) pour dÃ©tection auto de la variante. #}
 {% macro chip(label, variant='neutral') %}
 <span class="chip chip--{{ variant }}">
   <span class="chip-dot" aria-hidden="true"></span>{{ label }}
 </span>
 {% endmacro %}
 
-{# ── Bouton ───────────────────────────────────────────────────────────────── #}
+{# â”€â”€ Bouton â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# variant : gold | ghost | blue | green | red
-   Génère <a> si href fourni, sinon <button>. #}
+   GÃ©nÃ¨re <a> si href fourni, sinon <button>. #}
 {% macro btn(label, variant='gold', href='', icon='', small=False, full=False, type='button') %}
 {% set cls = 'ds-btn ds-btn-' + variant + (' ds-btn-sm' if small else '') + (' ds-btn-full' if full else '') %}
 {% if href %}
@@ -98,7 +98,7 @@
 {% endif %}
 {% endmacro %}
 
-{# ── Champ formulaire ─────────────────────────────────────────────────────── #}
+{# â”€â”€ Champ formulaire â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# Usage :
    {% call field("Nom du champ", id="myInput") %}
      <input id="myInput" name="myInput">
@@ -113,9 +113,9 @@
 </div>
 {% endmacro %}
 
-{# ── Alerte ───────────────────────────────────────────────────────────────── #}
+{# â”€â”€ Alerte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
 {# variant : info | success | error
-   Icônes suggérées : info, check_circle, error #}
+   IcÃ´nes suggÃ©rÃ©es : info, check_circle, error #}
 {% macro alert(message, variant='info', icon='info') %}
 <div class="ds-alert ds-alert-{{ variant }}">
   <span class="material-symbols-rounded" aria-hidden="true">{{ icon }}</span>
@@ -123,15 +123,15 @@
 </div>
 {% endmacro %}
 
-{# ── Titre de section ─────────────────────────────────────────────────────── #}
-{# Séparateur visuel entre blocs d'un formulaire ou d'un panneau. #}
+{# â”€â”€ Titre de section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
+{# SÃ©parateur visuel entre blocs d'un formulaire ou d'un panneau. #}
 {% macro section_title(text) %}
 <div class="ds-section-title">{{ text }}</div>
 {% endmacro %}
 
-{# ── Mini-toggle (interrupteur) ───────────────────────────────────────────── #}
-{# Génère un <label class="ds-toggle-row"> qui encapsule l'input toggle.
-   Placer avant ou après les autres champs ds-field. #}
+{# â”€â”€ Mini-toggle (interrupteur) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
+{# GÃ©nÃ¨re un <label class="ds-toggle-row"> qui encapsule l'input toggle.
+   Placer avant ou aprÃ¨s les autres champs ds-field. #}
 {% macro toggle(name, checked=False, label='', id='') %}
 <label class="ds-toggle-row">
   <input class="toggle-input" type="checkbox" name="{{ name }}"
@@ -141,9 +141,9 @@
 </label>
 {% endmacro %}
 
-{# ── État vide ────────────────────────────────────────────────────────────── #}
-{# Affiché dans un .ds-panel quand il n'y a aucun résultat. #}
-{% macro empty_state(icon='search_off', title='Aucun résultat', subtitle='') %}
+{# â”€â”€ Ã‰tat vide â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
+{# AffichÃ© dans un .ds-panel quand il n'y a aucun rÃ©sultat. #}
+{% macro empty_state(icon='search_off', title='Aucun rÃ©sultat', subtitle='') %}
 <div class="pg-empty">
   <span class="material-symbols-rounded" aria-hidden="true">{{ icon }}</span>
   <p class="pg-empty-title">{{ title }}</p>
@@ -151,25 +151,25 @@
 </div>
 {% endmacro %}
 
-{# ── Paginateur ───────────────────────────────────────────────────────────── #}
-{# Paramètres :
-   current    — page courante (1-based)
-   total      — nombre total de résultats
-   size       — résultats par page
-   base_url   — URL sans ?page= (ex. "/products")
-   extra_q    — paramètres supplémentaires à concaténer (ex. "&q=foo&famille=1")
-   Affiche toujours le compteur ; n'affiche les contrôles que si > 1 page. #}
+{# â”€â”€ Paginateur â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
+{# ParamÃ¨tres :
+   current    â€” page courante (1-based)
+   total      â€” nombre total de rÃ©sultats
+   size       â€” rÃ©sultats par page
+   base_url   â€” URL sans ?page= (ex. "/products")
+   extra_q    â€” paramÃ¨tres supplÃ©mentaires Ã  concatÃ©ner (ex. "&q=foo&famille=1")
+   Affiche toujours le compteur ; n'affiche les contrÃ´les que si > 1 page. #}
 {% macro pager(current, total, size, base_url='', extra_q='') %}
 {% if total > 0 %}
 {% set last = ((total - 1) // size) + 1 %}
 <div class="pg-pager">
   <span class="pg-pager-info">
-    {{ ((current - 1) * size) + 1 }}–{{ [current * size, total] | min }}
-    sur {{ total }} résultat(s)
+    {{ ((current - 1) * size) + 1 }}â€“{{ [current * size, total] | min }}
+    sur {{ total }} rÃ©sultat(s)
   </span>
   {% if last > 1 %}
     {% if current > 1 %}
-      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ base_url }}?page={{ current - 1 }}{{ extra_q }}" aria-label="Page précédente">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ base_url }}?page={{ current - 1 }}{{ extra_q }}" aria-label="Page prÃ©cÃ©dente">
         <span class="material-symbols-rounded">chevron_left</span>
       </a>
     {% endif %}
@@ -179,7 +179,7 @@
       {% elif p <= 2 or p >= last - 1 or (p >= current - 2 and p <= current + 2) %}
         <a class="pg-pager-page" href="{{ base_url }}?page={{ p }}{{ extra_q }}">{{ p }}</a>
       {% elif (p == 3 and current > 5) or (p == last - 2 and current < last - 4) %}
-        <span class="pg-pager-ellipsis">…</span>
+        <span class="pg-pager-ellipsis">â€¦</span>
       {% endif %}
     {% endfor %}
     {% if current < last %}

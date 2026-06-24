@@ -1,20 +1,20 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
-{% set status_labels = {"published": "Publié", "draft": "Brouillon", "scheduled": "Planifié", "archived": "Archivé"} %}
+{% set status_labels = {"published": "PubliÃ©", "draft": "Brouillon", "scheduled": "PlanifiÃ©", "archived": "ArchivÃ©"} %}
 {% set type_labels   = {"page": "Page", "article": "Article", "document": "Document", "bloc": "Bloc"} %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/cms.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/cms.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("cms_intranet.title", "CMS site intranet") }}</h1>
-      <p>{{ ui_edit("cms_intranet.subtitle", "Portail éditorial interne : pages d'aide, annonces, procédures, notes de version.") }}</p>
+      <p>{{ ui_edit("cms_intranet.subtitle", "Portail Ã©ditorial interne : pages d'aide, annonces, procÃ©dures, notes de version.") }}</p>
     </div>
     <div class="ds-ph-actions">
       {% if directus_admin_url %}
@@ -34,44 +34,44 @@
     </div>
   {% endif %}
 
-  {# ── KPIs ── #}
+  {# â”€â”€ KPIs â”€â”€ #}
   <div class="cms-kpi-row">
-    <div class="ds-kpi" style="--c:#1f9d6b">
+    <div class="ds-kpi" style="--c:var(--ok-icon)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">public</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.published }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_published", "Contenus publiés") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_published", "Contenus publiÃ©s") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#5b6b7a">
+    <div class="ds-kpi" style="--c:var(--neutral)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">draft</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.draft }}</div>
         <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_draft", "Brouillons") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#2563eb">
+    <div class="ds-kpi" style="--c:var(--info)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">schedule</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.scheduled }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_scheduled", "Planifiés") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_scheduled", "PlanifiÃ©s") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#e8843a">
+    <div class="ds-kpi" style="--c:var(--orange)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">photo_library</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ media_count }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_media", "Médias") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_media", "MÃ©dias") }}</div>
       </div>
     </div>
   </div>
 
   <div class="cms-grid">
 
-    {# ── Colonne gauche ── #}
+    {# â”€â”€ Colonne gauche â”€â”€ #}
     <div style="display:flex;flex-direction:column;gap:22px">
 
-      {# Éditeur #}
+      {# Ã‰diteur #}
       <div class="ds-panel cms-editor-panel">
         <div class="ds-panel-head">
           <span class="ds-panel-head-title">
@@ -146,10 +146,10 @@
         </div>
       </div>
 
-      {# Médiathèque #}
+      {# MÃ©diathÃ¨que #}
       <div class="ds-panel">
         <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("cms_intranet.media_title", "Médiathèque") }}</span>
+          <span class="ds-panel-head-title">{{ ui_edit("cms_intranet.media_title", "MÃ©diathÃ¨que") }}</span>
           {% if media %}<span class="ds-badge">{{ media | length }}</span>{% endif %}
         </div>
         <div class="ds-panel-row-lg">
@@ -160,7 +160,7 @@
               <input type="file" name="media_file" accept="image/*,application/pdf" required>
               <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
                 <span class="material-symbols-rounded" aria-hidden="true">upload</span>
-                {{ ui_edit("cms_intranet.media_upload", "Ajouter le média") }}
+                {{ ui_edit("cms_intranet.media_upload", "Ajouter le mÃ©dia") }}
               </button>
             </div>
           </form>
@@ -180,7 +180,7 @@
                     <span style="font-size:11.5px;color:var(--text-muted)">{{ (item.size_bytes / 1024) | round(1) }} Ko</span>
                   </div>
                   <form method="post" action="/cms/intranet/media/delete"
-                        data-confirm="{{ ui_text('cms_intranet.media_delete_confirm', 'Supprimer ce média ?') }}">
+                        data-confirm="{{ ui_text('cms_intranet.media_delete_confirm', 'Supprimer ce mÃ©dia ?') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="media_id" value="{{ item.id }}">
                     <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("cms_intranet.media_delete", "Supprimer") }}</button>
@@ -189,14 +189,14 @@
               {% endfor %}
             </div>
           {% else %}
-            <p class="ds-muted-sm">{{ ui_edit("cms_intranet.media_empty", "Aucun média pour le moment.") }}</p>
+            <p class="ds-muted-sm">{{ ui_edit("cms_intranet.media_empty", "Aucun mÃ©dia pour le moment.") }}</p>
           {% endif %}
         </div>
       </div>
 
     </div>
 
-    {# ── Colonne droite : liste des contenus ── #}
+    {# â”€â”€ Colonne droite : liste des contenus â”€â”€ #}
     <div class="ds-panel">
       <div class="ds-panel-head">
         <span class="ds-panel-head-title">{{ ui_edit("cms_intranet.list_title", "Contenus") }}</span>
@@ -205,7 +205,7 @@
       {% if not contents %}
         <div class="pg-alert-ok">
           <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-          {{ ui_edit("cms_intranet.empty", "Aucun contenu pour le moment. Crée le premier à gauche.") }}
+          {{ ui_edit("cms_intranet.empty", "Aucun contenu pour le moment. CrÃ©e le premier Ã  gauche.") }}
         </div>
       {% else %}
         {% for content in contents %}
@@ -221,7 +221,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-bottom:10px">
               <span>{{ type_labels[content.content_type] }}</span>
-              <span>·</span>
+              <span>Â·</span>
               <span>{{ content.updated_at | local_datetime }}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -238,11 +238,11 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="content_id" value="{{ content.id }}">
                   <input type="hidden" name="status" value="draft">
-                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("cms_intranet.unpublish", "Dépublier") }}</button>
+                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("cms_intranet.unpublish", "DÃ©publier") }}</button>
                 </form>
               {% endif %}
               <form method="post" action="/cms/intranet/delete"
-                    data-confirm="{{ ui_text('cms_intranet.delete_confirm', 'Supprimer définitivement ce contenu ?') }}">
+                    data-confirm="{{ ui_text('cms_intranet.delete_confirm', 'Supprimer dÃ©finitivement ce contenu ?') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="content_id" value="{{ content.id }}">
                 <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("cms_intranet.delete", "Supprimer") }}</button>

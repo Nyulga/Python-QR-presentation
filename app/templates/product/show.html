@@ -1,21 +1,21 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 {% if mirror_public %}
-  {# ════════════════════════════════════════════════════════════════ #}
-  {# VUE PUBLIQUE — préservée intégralement, ne pas modifier         #}
-  {# ════════════════════════════════════════════════════════════════ #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
+  {# VUE PUBLIQUE â€” prÃ©servÃ©e intÃ©gralement, ne pas modifier         #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   <main class="public-product-shell">
     <section class="public-product-panel">
       {% if not serial %}
-        <p class="alert error">Aucun numéro de série fourni.</p>
+        <p class="alert error">Aucun numÃ©ro de sÃ©rie fourni.</p>
       {% elif not product %}
         <p class="alert error">Produit introuvable.</p>
-        <p>Numéro recherché : <strong>{{ serial }}</strong></p>
+        <p>NumÃ©ro recherchÃ© : <strong>{{ serial }}</strong></p>
         <p class="muted">Cette fiche publique lit uniquement la base miroir. Le produit apparaitra apres la prochaine synchronisation autorisee.</p>
       {% else %}
         {% set assets = public_assets or {} %}
@@ -111,15 +111,15 @@
   </main>
 
 {% else %}
-  {# ════════════════════════════════════════════════════════════════ #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   {# VUE INTRANET                                                     #}
-  {# ════════════════════════════════════════════════════════════════ #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   <div class="show-wrap">
 
     <div class="ds-ph">
       <div>
         <h1>{{ ui_edit("show.title", "Fiche produit") }}</h1>
-        {% if serial %}<p>{{ ui_edit("quality.serial", "Numéro") }} : <strong>{{ serial }}</strong></p>{% endif %}
+        {% if serial %}<p>{{ ui_edit("quality.serial", "NumÃ©ro") }} : <strong>{{ serial }}</strong></p>{% endif %}
       </div>
       {% if not user %}
         <div class="ds-ph-actions">
@@ -131,22 +131,22 @@
     {% if not serial %}
       <div class="ds-alert ds-alert-error">
         <span class="material-symbols-rounded" aria-hidden="true">error</span>
-        <span>{{ ui_edit("show.no_serial", "Aucun numéro de série fourni.") }}</span>
+        <span>{{ ui_edit("show.no_serial", "Aucun numÃ©ro de sÃ©rie fourni.") }}</span>
       </div>
     {% elif not product %}
       <div class="ds-alert ds-alert-error" style="margin-bottom:14px">
         <span class="material-symbols-rounded" aria-hidden="true">error</span>
-        <span>{{ ui_edit("show.not_found", "Produit introuvable.") }} — {{ ui_edit("show.searched_serial", "Numéro recherché") }} : <strong>{{ serial }}</strong></span>
+        <span>{{ ui_edit("show.not_found", "Produit introuvable.") }} â€” {{ ui_edit("show.searched_serial", "NumÃ©ro recherchÃ©") }} : <strong>{{ serial }}</strong></span>
       </div>
       {% if not user %}
         <button class="ds-btn ds-btn-gold ds-btn-full" data-open-login-modal type="button">
           <span class="material-symbols-rounded" aria-hidden="true">login</span>
-          {{ ui_edit("show.login_to_assign", "Se connecter pour affecter ce numéro") }}
+          {{ ui_edit("show.login_to_assign", "Se connecter pour affecter ce numÃ©ro") }}
         </button>
       {% else %}
         <a class="ds-btn ds-btn-green ds-btn-full" href="{{ path('/products/create', sn=serial) }}">
           <span class="material-symbols-rounded" aria-hidden="true">add</span>
-          {{ ui_edit("show.assign_serial", "Affecter ce numéro") }}
+          {{ ui_edit("show.assign_serial", "Affecter ce numÃ©ro") }}
         </a>
       {% endif %}
     {% else %}
@@ -158,9 +158,9 @@
           <table class="show-field-grid">
             <tr><th>{{ ui_edit("products.subclass", "Produit") }}</th><td>{{ product.produit }}</td></tr>
             <tr><th>{{ ui_edit("dashboard.status_label", "Statut") }}</th><td>{{ product.statut }}</td></tr>
-            <tr><th>{{ ui_edit("products.date_fab", "Date fabrication") }}</th><td>{{ product.date_fab or "—" }}</td></tr>
+            <tr><th>{{ ui_edit("products.date_fab", "Date fabrication") }}</th><td>{{ product.date_fab or "â€”" }}</td></tr>
             {% if user %}
-              <tr><th>{{ ui_edit("catalog.internal_comment", "Commentaire interne") }}</th><td>{{ product.commentaire or "—" }}</td></tr>
+              <tr><th>{{ ui_edit("catalog.internal_comment", "Commentaire interne") }}</th><td>{{ product.commentaire or "â€”" }}</td></tr>
             {% endif %}
           </table>
         </div>

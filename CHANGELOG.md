@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.0.2
+
+Consolidation module RÈGLES — correction données cross-famille, layout QC, barre de sauvegarde.
+
+- **Bug critique** : `_public_sheet_preview_rows()` filtre désormais par `product_family_id` — fin du mélange de données entre familles (ex: "Article non créé" affichait MUZA).
+- **Layout QC** : `.qc-scope-md` passe en `grid-template-columns: 1fr` (nav horizontale en haut, formulaire en dessous) ; `min-height: 0` sur la nav — supprime la grande zone vide.
+- **Barre de sauvegarde sticky** : `partials/rules_save_bar.html` inclus dans les 4 pages Règles — détecte les modifications, soumet le bon formulaire, avertit avant navigation.
+- **Nettoyage inline styles** : remplacement de `style="…"` par `.r-hint`, `.r-field-help`, `.r-actions`, `.ds-muted-sm` dans les 4 templates + `_qc_form.html`.
+- **État vide aperçu fiche publique** : message explicite si aucun champ sélectionné au lieu d'un bloc vide.
+
+## 2.0.1
+
+Refonte de l'onglet RÈGLES — panneau familial sticky + navigation 4 onglets unifiée.
+
+- **Panneau gauche sticky** : liste des Produits (familles) avec sous-ensembles ; sélection persistée via `?product_family_id=` sur les 4 pages.
+- **4 onglets unifiés** : Structure (`/products/create`), Fiche interne (`/products/attributes`), Règles QC (`/settings/quality-controls`), Fiche publique (`/settings/public-product-sheet`).
+- **Helper partagé** `resolve_rules_family_context()` dans `common.py` — résolution famille + sous-ensembles pour les 4 routes.
+- **QC filtré par famille** : `quality_targets` restreints à la famille sélectionnée ; master-detail horizontal `.qc-scope-md`.
+- **Scope badges** : "Produit sélectionné", "Portée globale", "Commun au produit", "Spécifique au sous-ensemble", "Ce Produit".
+- **CSS** : `.rules-shell`, `.rules-side`, `.rules-tabs`, `.rules-scope-badge`, `.rules-workspace` — responsive 960 px.
+- **Correctifs CSS** : `color: var(--on-dark)` restauré sur `.dash-hero h1` et `.login-brand-hero h1` (spécificité body class) ; grille 2 colonnes `.login-card` préservée.
+
+## 2.0.0
+
+Architecture CSS externalisée, refonte visuelle complète, module CMS et nettoyage CSS −70 %.
+
 ## 1.26.0
 
 Architecture CSS externalisée — zéro bloc `<style>` dans les templates, polices 100 % offline.

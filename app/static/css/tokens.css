@@ -46,6 +46,7 @@
   /* ----- Texte ----- */
   --ink: #0e2545;        /* titres principaux / texte fort */
   --text: #27384d;       /* texte courant */
+  --text-sub: #46566b;   /* labels KPI, métadonnées numériques */
   --text-muted: #64748b; /* sous-titres, metadonnees */
   --text-muted-2: #8a97a8;
   --text-faint: #9aa6b6; /* placeholders, slugs */
@@ -63,16 +64,36 @@
   --gold: #d9a843;
   --gold-light: #e1be70; /* logo, labels */
   --gold-deep: #caa24f;
+  --gold-badge-text: #a9772a; /* texte pastille badge or */
   --gold-grad: linear-gradient(180deg, #e9cd85, #cca249); /* bouton or */
   --gold-grad-active: linear-gradient(95deg, #ead08a, #c9a24e); /* nav active */
-  --on-gold: #3a2a06;    /* texte pose sur l'or */
+  --on-gold: #3a2a06;      /* texte pose sur l'or (bouton gold) */
+  --nav-active-ink: #1a1205; /* texte nav item actif (degrade or actif) */
   --table-head-grad: linear-gradient(90deg, #f6efde, #f3ecda);
   --table-head-label: #9a7a3a;
 
   /* ----- Couleurs semantiques (statuts & icones) ----- */
   --ok-icon: #1f9d6b;    /* vert : OK / en stock / publie (icone) */
   --ok-text: #0b7a46;    /* vert : texte / chip */
+  --ok-dark: #065f46;    /* vert tres fonce : texte alerte succes */
+  --ok-pale: #d1fae5;    /* texte pale sur fond vert (alerte succes) */
+  --alert-ok-bg: #e8f5ee;     /* fond alerte succes (heritage) */
+  --alert-ok-bg-2: #dcfce7;   /* fond badge succes (heritage) */
+  --alert-ok-border: #b9dec9; /* bordure alerte succes */
+  --alert-ok-text: #145c39;   /* texte alerte succes */
+  --alert-ok-text-2: #166534; /* texte badge succes */
+  --alert-warn-bg: #fff4de;   /* fond alerte warning */
+  --alert-warn-border: #f2d6a6; /* bordure alerte warning */
+  --alert-warn-text: #7a430f; /* texte alerte warning */
+  --alert-err-bg: #fff8f7;    /* fond alerte erreur douce */
+  --alert-err-border: #ffc9c1; /* bordure alerte erreur */
+  --warn-dark: #92400e;  /* texte ambre fonce (alerte warn) */
+  --danger-dark: #991b1b;  /* rouge tres fonce : texte alerte erreur */
+  --danger-pale: #fee2e2;  /* fond rouge pale (badge bloquant) */
+  --danger-faint: #fff1f2; /* fond rouge tres pale (ligne alerte table) */
   --info: #2563eb;       /* bleu : expedie / info / admin */
+  --info-pale: #e0f2fe;  /* fond bleu pale (badge non bloquant) */
+  --info-dark: #075985;  /* texte bleu fonce (badge non bloquant) */
   --info-2: #2f74c0;
   --warn: #bd7d1f;       /* or : fin fab / a controler / brouillon */
   --danger: #dc2626;     /* rouge : non conforme / erreur / corbeille */
@@ -133,9 +154,125 @@
   /* ----- Sidebar ----- */
   --sidebar-w: 288px;
   --sidebar-grad: linear-gradient(190deg, #0c2545, #06182f);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-shadow: 20px 0 42px rgba(6, 26, 53, 0.12);
+  --on-dark: #ffffff;
   --drawer-w: 322px;
 
   /* ----- Degrades composes ----- */
   --hero-grad: linear-gradient(120deg, #0c2747, #16487f, #0c2747);
+  --btn-blue-grad: linear-gradient(180deg, #2f6fe0, #1b51c4);
+  --btn-green-grad: linear-gradient(180deg, #1aa563, #0b7a46);
+  --btn-red-grad: linear-gradient(180deg, #e0463f, #c5302a);
+  --btn-violet-grad: linear-gradient(180deg, #9d7ee8, #7c5cd0);
+  --surface-subtle: #f7f9fc;        /* fond subtil ghost / surfaces tertiaires */
+  --surface-subtle-hover: #edf0f5;  /* hover sur surface subtile */
   --login-bg: linear-gradient(150deg, #eef1f6, #dfe4ee);
+
+  /* ----- Palette public product page ----- */
+  --pub-border: #d9cdb7;    /* bordure public product (beige chaud) */
+  --pub-surface: #fbfaf7;   /* fond clair public product */
+  --pub-surface-2: #fffdf8; /* fond tres clair warm public product */
+  --pub-ink: #071225;       /* texte fonce / fond fonce public product */
+  --pub-navy: #07182b;      /* navy fonce gradient public */
+  --pub-navy-mid: #0b2238;  /* navy milieu gradient public */
+  --pub-navy-deep: #061322; /* navy profond gradient public */
+  --pub-muted: #6f675c;     /* texte discret public product */
+  --pub-admin-navy: #0b2d5c; /* navy admin hero gradient */
+  --pub-admin-blue: #123f7a; /* bleu admin hero gradient */
+  --pub-admin-blue-dark: #123f7d; /* bleu admin hero (variante) */
+  --pub-bg: #ebe7df;        /* fond page public product */
+  --pub-surface-soft: #f7f4ee; /* fond surface douce public */
+  --pub-surface-warm: #f6f1e7; /* fond warm media public */
+  --pub-surface-3: #f3f0e9; /* fond variante public */
+  --pub-surface-4: #faf8f2; /* fond product sheet */
+  --pub-surface-5: #f7f4ec; /* fond page level public */
+  --pub-text: #111827;      /* texte courant public (Tailwind gray-900) */
+  --pub-line: #ded6c9;      /* separateurs public product */
+  --pub-brand: #a89472;     /* couleur marque public (tan/or) */
+  --pub-green: #1f7a4d;     /* vert public product */
+  --pub-orange-2: #b76632;  /* orange public product */
+  --pub-danger: #b42318;    /* rouge danger public (Tailwind red-700) */
+  --pub-sav-bg: #fff4e8;    /* fond panneau SAV */
+  --pub-sav-text: #7a3212;  /* texte titre SAV */
+  --pub-sav-sub: #8a5a3a;   /* sous-texte SAV */
+  --pub-sav-btn: #b75a22;   /* bouton SAV */
+  --pub-black: #000000;     /* noir pur (overlay video) */
+  --pub-focus-text: #0b1628; /* texte tres fonce public focus */
+  --pub-link-text: #263852;  /* couleur lien interne public */
+  --gold-hover: #aa9673;    /* hover bouton or / lien decoration */
+  --gold-warm: #eac27a;     /* or chaud (product kicker, hover) */
+
+  /* ----- UI generique (heritage legacy) ----- */
+  --label-text: #374151;    /* couleur label formulaire (Tailwind gray-700) */
+  --border-light: #e5e7eb;  /* bordure legere tableau (Tailwind gray-200) */
+  --badge-bg: #edf0f3;      /* fond badge generique */
+  --badge-text: #263244;    /* texte badge generique */
+  --th-bg: #9f8d6d;         /* fond en-tete tableau legacy */
+  --qc-border: #e5ded3;     /* bordure qc-flow-guide */
+  --qc-text-sub: #4f5a52;   /* texte secondaire qc-flow */
+  --qc-text-dark: #22304a;  /* texte fonce qc-flow */
+  --danger-deep: #b42318;   /* rouge fonce (Tailwind red-700) */
+  --icon-bg-warm: #f2eee6;  /* fond icon circulaire warm */
+  --btn-sec-hover: #fffaf1; /* fond btn secondaire au hover */
+  --badge-border: #ddd4c8;  /* bordure badge legacy */
+  --badge-bg-legacy: #ede8df; /* fond badge legacy */
+  --badge-color: #5d5a52;   /* texte badge legacy */
+  --th-legacy-bg: #ac9a7b;  /* fond th legacy */
+  --td-border: #e4ddd2;     /* bordure td legacy */
+  --row-hover: #fff8eb;     /* fond ligne tableau au hover */
+
+  /* ----- Interface admin ----- */
+  --admin-surface: #f2f5fa; /* fond surface admin */
+  --admin-surface-2: #fafcff; /* fond surface admin clair */
+  --admin-surface-3: #f6f8fc; /* fond workspace admin */
+  --admin-link: #164da8;    /* couleur lien admin */
+  --admin-green: #087443;   /* vert succes admin */
+  --reference-border: #e5eaf2; /* bordure reference-card */
+  --input-border-alt: #9ca8ba; /* bordure input alternative */
+  --search-bg: #eef4fb;     /* fond bouton recherche public */
+  --orange-text: #a35314;   /* texte orange-brun */
+
+  /* ----- Gradients boutons (heritage) ----- */
+  --btn-blue-1: #1463e8;    /* gradient bouton bleu start */
+  --btn-blue-2: #0b3b85;    /* gradient bouton bleu end */
+  --btn-green-1: #23c980;   /* gradient bouton vert start */
+  --btn-green-2: #13864f;   /* gradient bouton vert end */
+  --btn-red-1: #ea3f47;     /* gradient bouton rouge start */
+  --btn-red-2: #c5161d;     /* gradient bouton rouge end */
+  --btn-violet-1: #7c5cfc;  /* gradient bouton violet start */
+  --btn-violet-2: #4b2fb0;  /* gradient bouton violet end */
+  --gold-btn-dark: #a8792b; /* gradient bouton or (fin) */
+
+  /* ----- Login page ----- */
+  --login-nav-1: #051a36;   /* gradient nav login start */
+  --login-nav-2: #08244b;   /* gradient nav login end */
+  --focus-navy-1: #04172f;  /* gradient focus navy start */
+  --focus-navy-2: #082c58;  /* gradient focus navy mid */
+  --focus-navy-3: #123f7a;  /* gradient focus navy end */
+  --focus-navy-4: #061a35;  /* gradient focus navy alt */
+  --focus-cream: #f7f9fc;   /* fond clair focus/login (identique --surface-subtle) */
+  --focus-cream-2: #eff5ff; /* fond tres clair bleuté focus */
+
+  /* ----- Code / journal bugs ----- */
+  --code-bg: #1e1e1e;       /* fond bloc code (VS Code dark) */
+  --code-text: #d4d4d4;     /* texte bloc code */
+  --bug-row-bg: #fff8f8;    /* fond ligne bug ouvert */
+
+  /* ----- Tokens compat legacy (migration app.css) ----- */
+  --blue-innled: #1267d8;        /* bleu primaire INNLED legacy */
+  --cream-light: #fbf8f1;        /* crème très clair legacy */
+  --gold-extra-dark: #8a6424;    /* or très foncé legacy */
+  --ink-dark: #071b3b;           /* texte navy très foncé legacy */
+  --ink-mid: #12233d;            /* texte navy foncé legacy */
+  --text-soft: #536276;          /* texte mi-ton legacy */
+  --text-mid: #6b7a90;           /* texte sous-titres legacy */
+  --text-muted-legacy: #7b8797;  /* texte discret alternatif legacy */
+  --primary-compat: #2f6fed;     /* bleu primaire compat v1.11 */
+  --surface-pale: #f9fbfe;       /* fond très clair compat */
+  --surface-flat: #f3f7fc;       /* fond surface plate legacy */
+  --border-compat: #dde6f1;      /* bordure compat (override tokens --border) */
+  --danger-soft-compat: #fdecec; /* fond danger soft compat */
+  --warn-soft-compat: #fff4db;   /* fond warning soft compat */
+  --bg-warm: #f6f3ec;            /* fond warm legacy (proche --cream) */
 }

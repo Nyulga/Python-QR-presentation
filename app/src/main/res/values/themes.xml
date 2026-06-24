@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.ApsysQrScanner" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <!-- Primaire = navy INNLED -->
+    <item name="colorPrimary">@color/apsys_blue</item>
+    <item name="colorPrimaryVariant">@color/apsys_blue_dark</item>
+    <item name="colorOnPrimary">#FFFFFF</item>
+    <!-- Secondaire = or INNLED -->
+    <item name="colorSecondary">@color/apsys_orange</item>
+    <item name="colorSecondaryVariant">@color/apsys_taupe</item>
+    <item name="colorOnSecondary">#FFFFFF</item>
+    <!-- Surfaces / fond -->
+    <item name="android:colorBackground">@color/apsys_background</item>
+    <item name="colorSurface">@color/apsys_surface</item>
+    <item name="colorOnSurface">@color/apsys_text</item>
+    <item name="colorError">#D71920</item>
+    <!-- Typo + comportement -->
+    <item name="android:fontFamily">sans</item>
+    <item name="android:forceDarkAllowed">false</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:statusBarColor">@color/apsys_blue</item>
+    <item name="android:navigationBarColor">@color/apsys_blue_dark</item>
+  </style>
+</resources>

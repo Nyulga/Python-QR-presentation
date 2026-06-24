@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -10,7 +10,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("catalog.history_product", "Historique produit") }}</h1>
-      <p>{{ ui_edit("catalog.history_serial", "Numéro") }} : <strong>{{ serial }}</strong></p>
+      <p>{{ ui_edit("catalog.history_serial", "NumÃ©ro") }} : <strong>{{ serial }}</strong></p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=serial) }}">
@@ -28,10 +28,10 @@
       <div style="padding:16px 20px;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:13.5px">
         <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("products.subclass", "Produit") }}</span><strong style="color:var(--ink)">{{ product.produit }}</strong>
         <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("dashboard.status_label", "Statut") }}</span><strong style="color:var(--ink)">{{ product.statut }}</strong>
-        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_by", "Créé par") }}</span><span>{{ product.created_by_username or "system" }}</span>
-        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_at", "Créé le") }}</span><span>{{ product.created_at | local_datetime }}</span>
-        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_by", "Modifié par") }}</span><span>{{ product.updated_by_username or product.updated_by or "system" }}</span>
-        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_at", "Modifié le") }}</span><span>{{ product.updated_at | local_datetime }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_by", "CrÃ©Ã© par") }}</span><span>{{ product.created_by_username or "system" }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.created_at", "CrÃ©Ã© le") }}</span><span>{{ product.created_at | local_datetime }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_by", "ModifiÃ© par") }}</span><span>{{ product.updated_by_username or product.updated_by or "system" }}</span>
+        <span style="color:var(--text-muted);font-weight:600">{{ ui_edit("catalog.updated_at", "ModifiÃ© le") }}</span><span>{{ product.updated_at | local_datetime }}</span>
       </div>
     </div>
   {% endif %}
@@ -45,7 +45,7 @@
     {% if not logs %}
       <div class="ds-alert ds-alert-warn" style="margin:18px">
         <span class="material-symbols-rounded" aria-hidden="true">warning</span>
-        <span>{{ ui_edit("catalog.no_logs", "Aucun log trouvé pour ce numéro.") }}</span>
+        <span>{{ ui_edit("catalog.no_logs", "Aucun log trouvÃ© pour ce numÃ©ro.") }}</span>
       </div>
     {% else %}
       <div class="pg-table-wrap">
@@ -55,9 +55,9 @@
               <th>{{ ui_edit("catalog.log_date", "Date") }}</th>
               <th>{{ ui_edit("catalog.log_action", "Action") }}</th>
               <th>{{ ui_edit("catalog.log_user", "Utilisateur") }}</th>
-              <th>{{ ui_edit("catalog.log_role", "Rôle") }}</th>
+              <th>{{ ui_edit("catalog.log_role", "RÃ´le") }}</th>
               <th>{{ ui_edit("catalog.log_before", "Avant") }}</th>
-              <th>{{ ui_edit("catalog.log_after", "Après") }}</th>
+              <th>{{ ui_edit("catalog.log_after", "AprÃ¨s") }}</th>
             </tr>
           </thead>
           <tbody>

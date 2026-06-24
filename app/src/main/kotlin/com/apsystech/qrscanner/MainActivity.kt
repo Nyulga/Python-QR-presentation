@@ -1,0 +1,3131 @@
+package com.apsystech.qrscanner
+
+import android.Manifest
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.textfield.TextInputEditText
+import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
+import com.google.gson.reflect.TypeToken
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.common.Barcode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
+import retrofit2.Response
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+  private lateinit var prefs: SharedPreferences
+  private lateinit var scanner: BarcodeScanner
+  private lateinit var cameraExecutor: ExecutorService
+
+  private lateinit var loginPanel: View
+  private lateinit var menuPanel: View
+  private lateinit var scannerPanel: View
+  private lateinit var webPanel: View
+  private lateinit var loginSiteInput: EditText
+  private lateinit var loginUsernameInput: EditText
+  private lateinit var loginPasswordInput: EditText
+  private lateinit var loginButton: Button
+  private lateinit var loginStatus: TextView
+  private lateinit var menuUserText: TextView
+  private lateinit var webTitleText: TextView
+  private lateinit var webMenuButton: Button
+  private lateinit var webReloadButton: Button
+  private lateinit var nativeContent: LinearLayout
+  private lateinit var menuFromScannerButton: Button
+  private lateinit var scannerTitleText: TextView
+  private lateinit var countText: TextView
+  private lateinit var previewView: PreviewView
+  private lateinit var goodScanFlash: View
+  private lateinit var scanStatus: TextView
+  private lateinit var lastSerialText: TextView
+  private lateinit var serialTable: LinearLayout
+  private lateinit var productSpinner: Spinner
+  private lateinit var updateLastButton: Button
+  private lateinit var exportSiteButton: Button
+  private lateinit var clearButton: Button
+
+  private val gson = Gson()
+  private val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+  private val scans = mutableListOf<OfflineScan>()
+  private var camera: Camera? = null
+  private var cameraProvider: ProcessCameraProvider? = null
+  private var lastScanValue = ""
+  private var lastScanAt = 0L
+  private var currentIndex = -1
+  private var activeSiteUrl = ""
+  private var activeCsrfToken = ""
+  private var activeUsername = ""
+  private var activePassword = ""
+  private var activeRole = ""
+  private var activeStatuses = listOf<String>()
+  private var activeClientOptions = listOf<String>()
+  private val batchProducts = linkedMapOf<String, ProductDto>()
+  private var batchRejectedSerials = setOf<String>()
+  private val batchRejectedReasons = linkedMapOf<String, String>()
+  private var batchNeedsAssignmentSerials = setOf<String>()
+  private var batchStage = BatchStage.SCANNING
+  private var scannerMode = ScannerMode.PRODUCTION_BATCH
+  private var currentNativeScreen: (() -> Unit)? = null
+  private var scannerZoomRatio = 0f
+
+  private val fallbackProducts = listOf(
+    "Numéro de série non affecté",
+    "Tête T4",
+    "Rallonge T4",
+    "Embase T4",
+    "Tête Muza",
+    "Caisson Muza",
+    "Muza Touch",
+    "Sous-ensemble non cree"
+  )
+
+  private val fallbackStatuses = listOf(
+    "Stock",
+    "Vendu",
+    "Installé",
+    "Réparé",
+    "Réformé"
+  )
+
+  private val cameraPermissionLauncher = registerForActivityResult(
+    ActivityResultContracts.RequestPermission()
+  ) { granted ->
+    if (granted) {
+      startCamera()
+    } else {
+      scanStatus.text = "Permission camera refusee"
+    }
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    setContentView(R.layout.activity_main)
+    applySystemBarInsets()
+
+    prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
+    scannerZoomRatio = prefs.getFloat("scanner_zoom_ratio", 0f)
+    cameraExecutor = Executors.newSingleThreadExecutor()
+    scanner = BarcodeScanning.getClient(
+      BarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .build()
+    )
+
+    bindViews()
+    setupLists()
+    setupActions()
+    setupBackHandling()
+    loadScans()
+    renderScans()
+    showLoginScreen()
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+    cameraProvider?.unbindAll()
+    scanner.close()
+    toneGenerator.release()
+    cameraExecutor.shutdown()
+  }
+
+  private fun bindViews() {
+    loginPanel = findViewById(R.id.loginPanel)
+    menuPanel = findViewById(R.id.menuPanel)
+    scannerPanel = findViewById(R.id.scannerPanel)
+    webPanel = findViewById(R.id.webPanel)
+    loginSiteInput = findViewById(R.id.loginSiteInput)
+    loginUsernameInput = findViewById(R.id.loginUsernameInput)
+    loginPasswordInput = findViewById(R.id.loginPasswordInput)
+    loginButton = findViewById(R.id.loginButton)
+    loginStatus = findViewById(R.id.loginStatus)
+    menuUserText = findViewById(R.id.menuUserText)
+    webTitleText = findViewById(R.id.webTitleText)
+    webMenuButton = findViewById(R.id.webMenuButton)
+    webReloadButton = findViewById(R.id.webReloadButton)
+    nativeContent = findViewById(R.id.nativeContent)
+    menuFromScannerButton = findViewById(R.id.menuFromScannerButton)
+    scannerTitleText = findViewById(R.id.scannerTitleText)
+    countText = findViewById(R.id.countText)
+    previewView = findViewById(R.id.previewView)
+    goodScanFlash = findViewById(R.id.goodScanFlash)
+    scanStatus = findViewById(R.id.scanStatus)
+    lastSerialText = findViewById(R.id.lastSerialText)
+    serialTable = findViewById(R.id.serialTable)
+    productSpinner = findViewById(R.id.productSpinner)
+    updateLastButton = findViewById(R.id.updateLastButton)
+    exportSiteButton = findViewById(R.id.exportSiteButton)
+    clearButton = findViewById(R.id.clearButton)
+  }
+
+  private fun applySystemBarInsets() {
+    val root = findViewById<View>(R.id.rootLayout)
+    val header = findViewById<View>(R.id.headerBar)
+    val content = findViewById<View>(R.id.contentScroll)
+    val webHeader = findViewById<View>(R.id.webHeaderBar)
+    val login = findViewById<View>(R.id.loginPanel)
+    val menu = findViewById<View>(R.id.menuPanel)
+
+    val headerPaddingLeft = header.paddingLeft
+    val headerPaddingTop = header.paddingTop
+    val headerPaddingRight = header.paddingRight
+    val headerPaddingBottom = header.paddingBottom
+    val webHeaderPaddingLeft = webHeader.paddingLeft
+    val webHeaderPaddingTop = webHeader.paddingTop
+    val webHeaderPaddingRight = webHeader.paddingRight
+    val webHeaderPaddingBottom = webHeader.paddingBottom
+    val loginPaddingLeft = login.paddingLeft
+    val loginPaddingTop = login.paddingTop
+    val loginPaddingRight = login.paddingRight
+    val loginPaddingBottom = login.paddingBottom
+    val menuPaddingLeft = menu.paddingLeft
+    val menuPaddingTop = menu.paddingTop
+    val menuPaddingRight = menu.paddingRight
+    val menuPaddingBottom = menu.paddingBottom
+    val contentPaddingLeft = content.paddingLeft
+    val contentPaddingTop = content.paddingTop
+    val contentPaddingRight = content.paddingRight
+    val contentPaddingBottom = content.paddingBottom
+
+    ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+      header.setPadding(
+        headerPaddingLeft + bars.left,
+        headerPaddingTop + bars.top,
+        headerPaddingRight + bars.right,
+        headerPaddingBottom
+      )
+      webHeader.setPadding(
+        webHeaderPaddingLeft + bars.left,
+        webHeaderPaddingTop + bars.top,
+        webHeaderPaddingRight + bars.right,
+        webHeaderPaddingBottom
+      )
+      login.setPadding(
+        loginPaddingLeft + bars.left,
+        loginPaddingTop + bars.top,
+        loginPaddingRight + bars.right,
+        loginPaddingBottom + bars.bottom
+      )
+      menu.setPadding(
+        menuPaddingLeft + bars.left,
+        menuPaddingTop + bars.top,
+        menuPaddingRight + bars.right,
+        menuPaddingBottom + bars.bottom
+      )
+      content.setPadding(
+        contentPaddingLeft + bars.left,
+        contentPaddingTop,
+        contentPaddingRight + bars.right,
+        contentPaddingBottom + bars.bottom
+      )
+      insets
+    }
+    ViewCompat.requestApplyInsets(root)
+  }
+
+  private fun setupLists() {
+    setSpinnerItems(productSpinner, fallbackProducts)
+    activeStatuses = fallbackStatuses
+  }
+
+  private fun setupActions() {
+    if (BuildConfig.DEBUG) {
+      loginSiteInput.visibility = View.VISIBLE
+      loginSiteInput.setText(prefs.getString("site_url", BuildConfig.API_BASE_URL))
+    } else {
+      loginSiteInput.visibility = View.GONE
+      loginSiteInput.setText(BuildConfig.API_BASE_URL)
+      prefs.edit().remove("site_url").apply()
+    }
+    loginUsernameInput.setText(prefs.getString("site_username", ""))
+    loginButton.setOnClickListener {
+      loginToSite(
+        configuredSiteUrl(),
+        loginUsernameInput.text?.toString().orEmpty(),
+        loginPasswordInput.text?.toString().orEmpty()
+      )
+    }
+    menuFromScannerButton.setOnClickListener { showMenuScreen() }
+    webMenuButton.setOnClickListener { showMenuScreen() }
+    webReloadButton.setOnClickListener { currentNativeScreen?.invoke() }
+    findViewById<Button>(R.id.menuScanButton).setOnClickListener {
+      showScannerScreen(ScannerMode.PRODUCTION_BATCH)
+    }
+    findViewById<Button>(R.id.menuLogisticsScanButton).setOnClickListener {
+      showScannerScreen(ScannerMode.LOGISTICS)
+    }
+    findViewById<Button>(R.id.menuDashboardButton).setOnClickListener {
+      showDashboardScreen()
+    }
+    findViewById<Button>(R.id.menuQualityButton).setOnClickListener {
+      showQualityScreen()
+    }
+    findViewById<Button>(R.id.menuManufacturingButton).setOnClickListener {
+      showManufacturingScreen()
+    }
+    findViewById<Button>(R.id.menuProductsButton).setOnClickListener {
+      showProductsScreen()
+    }
+    findViewById<Button>(R.id.menuGenerateButton).setOnClickListener {
+      showSerialGenerateScreen()
+    }
+    findViewById<Button>(R.id.menuTrashButton).setOnClickListener {
+      showSerialManageScreen()
+    }
+    findViewById<Button>(R.id.menuUsersButton).setOnClickListener {
+      showUsersScreen()
+    }
+    findViewById<Button>(R.id.menuPasswordButton).setOnClickListener {
+      showPasswordScreen()
+    }
+    findViewById<Button>(R.id.logoutButton).setOnClickListener { logoutToLogin() }
+    updateLastButton.setOnClickListener { handleBatchPrimaryAction() }
+    exportSiteButton.setOnClickListener { handleBatchSecondaryAction() }
+    clearButton.setOnClickListener { confirmClear() }
+
+    val scaleDetector = ScaleGestureDetector(
+      this,
+      object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+          val zoomState = camera?.cameraInfo?.zoomState?.value ?: return false
+          val nextZoom = (zoomState.zoomRatio * detector.scaleFactor)
+            .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+          camera?.cameraControl?.setZoomRatio(nextZoom)
+          scannerZoomRatio = nextZoom
+          return true
+        }
+
+        override fun onScaleEnd(detector: ScaleGestureDetector) {
+          prefs.edit().putFloat("scanner_zoom_ratio", scannerZoomRatio).apply()
+        }
+      }
+    )
+
+    previewView.setOnTouchListener { _, event ->
+      scaleDetector.onTouchEvent(event)
+      true
+    }
+  }
+
+  private fun configuredSiteUrl(): String {
+    return if (BuildConfig.DEBUG) {
+      loginSiteInput.text?.toString().orEmpty()
+    } else {
+      BuildConfig.API_BASE_URL
+    }
+  }
+
+  private fun setupBackHandling() {
+    onBackPressedDispatcher.addCallback(
+      this,
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          when {
+            webPanel.visibility == View.VISIBLE -> showMenuScreen()
+            scannerPanel.visibility == View.VISIBLE -> showMenuScreen()
+            menuPanel.visibility == View.VISIBLE -> finish()
+            else -> finish()
+          }
+        }
+      }
+    )
+  }
+
+  private fun showLoginScreen(message: String = "") {
+    stopCamera()
+    loginPanel.visibility = View.VISIBLE
+    menuPanel.visibility = View.GONE
+    scannerPanel.visibility = View.GONE
+    webPanel.visibility = View.GONE
+    loginPasswordInput.text?.clear()
+    loginStatus.text = message
+  }
+
+  private fun showMenuScreen() {
+    stopCamera()
+    loginPanel.visibility = View.GONE
+    menuPanel.visibility = View.VISIBLE
+    scannerPanel.visibility = View.GONE
+    webPanel.visibility = View.GONE
+    menuUserText.text = if (activeUsername.isBlank()) {
+      "Menu Innled QR"
+    } else {
+      "Connecte : $activeUsername ($activeRole)"
+    }
+    configureMenuForRole()
+  }
+
+  private fun configureMenuForRole() {
+    val isAdmin = activeRole == "superadmin" || activeRole == "admin"
+    val isSuperAdmin = activeRole == "superadmin"
+    findViewById<Button>(R.id.menuGenerateButton).visibility = if (isAdmin) View.VISIBLE else View.GONE
+    findViewById<Button>(R.id.menuTrashButton).visibility = if (isAdmin) View.VISIBLE else View.GONE
+    findViewById<Button>(R.id.menuUsersButton).visibility = if (isSuperAdmin) View.VISIBLE else View.GONE
+  }
+
+  private fun showScannerScreen() {
+    showScannerScreen(scannerMode)
+  }
+
+  private fun showScannerScreen(mode: ScannerMode) {
+    if (scannerMode != mode) {
+      scannerMode = mode
+      scans.clear()
+      currentIndex = -1
+      resetBatchProgress()
+      saveScans()
+    } else {
+      scannerMode = mode
+    }
+    loginPanel.visibility = View.GONE
+    menuPanel.visibility = View.GONE
+    scannerPanel.visibility = View.VISIBLE
+    webPanel.visibility = View.GONE
+    scannerTitleText.text = when (scannerMode) {
+      ScannerMode.PRODUCTION_BATCH -> "Scanner lot"
+      ScannerMode.LOGISTICS -> "Scan logistique"
+    }
+    scanStatus.text = when (scannerMode) {
+      ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
+      ScannerMode.LOGISTICS -> "Scanne les produits a verifier en stock"
+    }
+    renderScans()
+    requestCameraIfNeeded()
+  }
+
+  private fun logoutToLogin() {
+    ApiClient.clearCookies()
+    activeSiteUrl = ""
+    activeCsrfToken = ""
+    activeUsername = ""
+    activePassword = ""
+    activeRole = ""
+    activeClientOptions = emptyList()
+    showLoginScreen("Deconnecte")
+  }
+
+  private fun stopCamera() {
+    cameraProvider?.unbindAll()
+    camera = null
+  }
+
+  private fun requestCameraIfNeeded() {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+      startCamera()
+    } else {
+      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+  }
+
+  private fun startCamera() {
+    val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
+
+    cameraProviderFuture.addListener({
+      val provider = cameraProviderFuture.get()
+      cameraProvider = provider
+      val preview = Preview.Builder()
+        .build()
+        .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+      val analysis = ImageAnalysis.Builder()
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+        .also {
+          it.setAnalyzer(cameraExecutor, QrAnalyzer(scanner) { rawValue ->
+            runOnUiThread { handleQr(rawValue) }
+          })
+        }
+
+      provider.unbindAll()
+      camera = provider.bindToLifecycle(
+        this,
+        CameraSelector.DEFAULT_BACK_CAMERA,
+        preview,
+        analysis
+      )
+      val zoomState = camera?.cameraInfo?.zoomState?.value
+      if (zoomState != null && scannerZoomRatio > 0f) {
+        val restoredZoom = scannerZoomRatio.coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+        scannerZoomRatio = restoredZoom
+        camera?.cameraControl?.setZoomRatio(restoredZoom)
+      } else {
+        camera?.cameraControl?.setLinearZoom(0.05f)
+      }
+      scanStatus.text = when (scannerMode) {
+        ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
+        ScannerMode.LOGISTICS -> "Scan logistique - verifie Emplacement = Stock"
+      }
+    }, ContextCompat.getMainExecutor(this))
+  }
+
+  private fun handleQr(rawValue: String) {
+    val serial = extractSerial(rawValue)
+    val now = System.currentTimeMillis()
+
+    if (serial.isBlank()) {
+      return
+    }
+
+    if (serial == lastScanValue && now - lastScanAt < 1600L) {
+      return
+    }
+
+    lastScanValue = serial
+    lastScanAt = now
+
+    addOfflineScan(serial)
+  }
+
+  private fun addOfflineScan(serial: String) {
+    val existingIndex = scans.indexOfFirst { it.serial == serial }
+
+    if (existingIndex >= 0) {
+      currentIndex = existingIndex
+      scanStatus.text = "Doublon ignore : $serial"
+      renderScans()
+      return
+    }
+
+    if (batchStage != BatchStage.SCANNING) {
+      if (scannerMode == ScannerMode.LOGISTICS) {
+        scanStatus.text = "Lot deja verifie : utilise Creer / expedier ou vide la liste."
+        renderScans()
+        return
+      }
+      resetBatchProgress()
+    }
+
+    val scan = OfflineScan(
+      serial = serial,
+      produit = "",
+      statut = "",
+      client = "",
+      dateFab = todayForProduct(),
+      commentaire = "",
+      scannedAt = timestampForCsv()
+    )
+
+    scans.add(scan)
+    currentIndex = scans.lastIndex
+    saveScans()
+    renderScans()
+    playGoodScanFeedback()
+    scanStatus.text = if (scannerMode == ScannerMode.LOGISTICS) {
+      "Ajoute : $serial - appuie sur Verifier stock"
+    } else {
+      "Ajoute : $serial"
+    }
+  }
+
+  private fun resetBatchProgress() {
+    batchStage = BatchStage.SCANNING
+    batchProducts.clear()
+    batchRejectedSerials = emptySet()
+    batchRejectedReasons.clear()
+    batchNeedsAssignmentSerials = emptySet()
+  }
+
+  private fun handleScanWorkflow(serial: String) {
+    scanStatus.text = "Analyse du numero : $serial"
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(api().checkScan(serial), ScanCheckResponse::class.java)
+        }
+      }
+      result
+        .onSuccess { response ->
+          when {
+            response.needsProductType || response.status == "unassigned" -> {
+              addOfflineScan(serial)
+              scanStatus.text = "Numero non affecte : choisis le Produit et le sous-ensemble puis applique a la liste."
+            }
+            response.nonConforming || response.nextAction == "non_conforming" -> {
+              scanStatus.text = "$serial est non conforme. Consulte la fiche pour le detail."
+              showDashboardScreen(serial)
+            }
+            response.needsManufacturingSheet || response.nextAction == "manufacturing_sheet" -> {
+              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock."
+              showManufacturingScreen(listOf(serial))
+            }
+            response.readyForStock || response.nextAction == "move_to_stock" -> {
+              confirmMoveToStock(response.product)
+            }
+            response.needsQualityControl || response.nextAction == "quality_control" -> {
+              showQualityScreen(serial)
+            }
+            else -> {
+              showDashboardScreen(serial)
+            }
+          }
+        }
+        .onFailure {
+          scanStatus.text = it.localizedMessage ?: "Analyse impossible"
+        }
+    }
+  }
+
+  private fun confirmMoveToStock(product: ProductDto?) {
+    if (product == null) {
+      scanStatus.text = "Produit introuvable pour passage en stock"
+      return
+    }
+    val serial = product.serial.orEmpty()
+    if (serial.isBlank()) {
+      scanStatus.text = "Produit introuvable pour passage en stock"
+      return
+    }
+    AlertDialog.Builder(this)
+      .setTitle("Controle OK")
+      .setMessage("Passer $serial en stock ?")
+      .setNegativeButton("Non") { _, _ -> showDashboardScreen(serial) }
+      .setPositiveButton("Oui") { _, _ -> moveProductToStock(product) }
+      .show()
+  }
+
+  private fun moveProductToStock(product: ProductDto) {
+    val serial = product.serial.orEmpty()
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().saveProduct(
+              SaveProductRequest(
+                csrfToken = activeCsrfToken,
+                serial = serial,
+                produit = product.produit.orEmpty(),
+                produitSelect = product.produit.orEmpty(),
+                sousEnsembleId = product.sousEnsembleId,
+                productFamilyId = product.productFamilyId,
+                statut = product.statut.orEmpty(),
+                emplacement = "Stock",
+                client = product.client.orEmpty(),
+                dateFab = product.dateFab.orEmpty(),
+                ordreFabrication = product.ordreFabrication.orEmpty(),
+                commentaire = product.commentaire.orEmpty()
+              )
+            ),
+            MobileDashboardResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess {
+          updateCsrf(it.csrfToken)
+          showDashboardScreen(serial)
+        }
+        .onFailure {
+          scanStatus.text = it.localizedMessage ?: "Passage en stock impossible"
+        }
+    }
+  }
+
+  private fun extractSerial(rawValue: String): String {
+    val trimmed = rawValue.trim()
+
+    return try {
+      val uri = Uri.parse(trimmed)
+      val serial = uri.getQueryParameter("sn")
+      (serial ?: trimmed).trim().uppercase(Locale.ROOT)
+    } catch (_: Exception) {
+      trimmed.uppercase(Locale.ROOT)
+    }
+  }
+
+  private fun handleBatchPrimaryAction() {
+    if (scannerMode == ScannerMode.LOGISTICS) {
+      when (batchStage) {
+        BatchStage.SCANNING -> verifyLogisticsBatch()
+        BatchStage.VERIFIED,
+        BatchStage.ASSIGNED -> showLogisticsActions()
+      }
+      return
+    }
+    when (batchStage) {
+      BatchStage.SCANNING -> verifyScannedBatch()
+      BatchStage.VERIFIED -> continueVerifiedBatch()
+      BatchStage.ASSIGNED -> startBatchQuality()
+    }
+  }
+
+  private fun handleBatchSecondaryAction() {
+    if (scannerMode == ScannerMode.LOGISTICS) {
+      confirmQuitLot()
+      return
+    }
+    if (batchStage == BatchStage.SCANNING) {
+      return
+    }
+    val options = arrayOf("Creer un bundle", "Expedier (sortie de stock)", "Quitter le lot")
+    AlertDialog.Builder(this)
+      .setTitle("Action sur le lot")
+      .setItems(options) { _, which ->
+        when (which) {
+          0 -> createBundleFromBatch()
+          1 -> shipBatch()
+          else -> confirmQuitLot()
+        }
+      }
+      .show()
+  }
+
+  private fun confirmQuitLot() {
+    AlertDialog.Builder(this)
+      .setTitle("Quitter le lot ?")
+      .setMessage("La liste reste conservee sur ce telephone.")
+      .setNegativeButton("Rester", null)
+      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
+      .show()
+  }
+
+  private fun showLogisticsActions() {
+    val serials = verifiedBatchSerials()
+    if (serials.isEmpty()) {
+      scanStatus.text = "Aucun produit en stock dans le lot"
+      return
+    }
+    showNativeLoading("Actions logistique") { showLogisticsActions() }
+    nativeContent.removeAllViews()
+    addText("${serials.size} produit(s) en stock selectionne(s).", textSize = 16f, bold = true)
+    serials.forEach { serial ->
+      val product = batchProducts[serial]
+      val card = addCard()
+      addText(serial, card, 15f, true)
+      val productLabel = listOf(product?.productFamily.orEmpty(), product?.produit.orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString(" / ")
+      addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
+      addText("Client : ${product?.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
+      addText("Date : ${product?.dateFab.orEmpty()}  |  OF : ${product?.ordreFabrication.orEmpty()}", card, 13f)
+    }
+
+    val existingClients = serials
+      .mapNotNull { batchProducts[it]?.client?.trim()?.takeIf { value -> value.isNotBlank() } }
+      .distinct()
+    val clientChoices = listOf("") + cleanOptions(activeClientOptions + existingClients)
+    if (clientChoices.size == 1) {
+      addText(
+        "Aucun client configure dans les choix fixes. Ajoute les clients dans la personnalisation des champs fixes.",
+        textSize = 13f,
+        bold = true
+      )
+    }
+    val clientSpinner = addSpinner(
+      "Client pour le lot",
+      clientChoices,
+      existingClients.singleOrNull().orEmpty()
+    )
+    val orderNumberInput = addInput("Numero de commande")
+
+    addButton("Creer un bundle", primary = true) {
+      createBundleFromBatch(
+        orderNumberInput.text?.toString().orEmpty(),
+        selected(clientSpinner)
+      )
+    }
+    addButton("Expedier sans bundle", primary = true) {
+      shipBatch(
+        selected(clientSpinner),
+        orderNumberInput.text?.toString().orEmpty()
+      )
+    }
+    addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
+  }
+
+  private fun createBundleFromBatch(orderNumber: String = "", client: String = "") {
+    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
+    if (serials.isEmpty()) {
+      showLogisticsMessage("Aucun produit verifie dans le lot")
+      return
+    }
+    val cleanOrderNumber = orderNumber.trim()
+    if (cleanOrderNumber.isBlank()) {
+      showLogisticsMessage("Numero de commande obligatoire")
+      return
+    }
+    val missingClients = missingClientSerials(serials, client)
+    if (missingClients.isNotEmpty()) {
+      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
+      return
+    }
+    updateLastButton.isEnabled = false
+    exportSiteButton.isEnabled = false
+    showLogisticsMessage("Creation du bundle...")
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          val csrf = saveLogisticsClientIfNeeded(serials, client, activeCsrfToken)
+          readJson(
+            api().createBundle(
+              BundleCreateRequest(
+                csrfToken = csrf,
+                serials = serials,
+                orderNumber = cleanOrderNumber
+              )
+            ),
+            BundleCreateResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          renderScans()
+          if (response.status == "ok") {
+            finishBatchLot("Bundle ${response.serial} cree (${response.count} produit(s)).\n${response.publicUrl}")
+          } else {
+            showLogisticsMessage(response.message ?: "Creation du bundle impossible")
+          }
+        }
+        .onFailure {
+          renderScans()
+          showLogisticsMessage(it.localizedMessage ?: "Creation du bundle impossible")
+        }
+    }
+  }
+
+  private fun shipBatch(client: String = "", orderNumber: String = "") {
+    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
+    if (serials.isEmpty()) {
+      showLogisticsMessage("Aucun produit verifie dans le lot")
+      return
+    }
+    val cleanOrderNumber = orderNumber.trim()
+    if (cleanOrderNumber.isBlank()) {
+      showLogisticsMessage("Numero de commande obligatoire")
+      return
+    }
+    val missingClients = missingClientSerials(serials, client)
+    if (missingClients.isNotEmpty()) {
+      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
+      return
+    }
+    updateLastButton.isEnabled = false
+    exportSiteButton.isEnabled = false
+    showLogisticsMessage("Expedition...")
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          val csrf = saveLogisticsClientIfNeeded(serials, client, activeCsrfToken)
+          readJson(
+            api().shipProducts(
+              ShipRequest(
+                csrfToken = csrf,
+                serials = serials,
+                orderNumber = cleanOrderNumber
+              )
+            ),
+            ShipResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          renderScans()
+          if (response.status == "ok") {
+            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande $cleanOrderNumber.")
+          } else {
+            showLogisticsMessage(response.message ?: "Expedition impossible")
+          }
+        }
+        .onFailure {
+          renderScans()
+          showLogisticsMessage(it.localizedMessage ?: "Expedition impossible")
+        }
+    }
+  }
+
+  private fun missingClientSerials(serials: List<String>, client: String): List<String> {
+    if (client.trim().isNotBlank()) {
+      return emptyList()
+    }
+    return serials.filter { serial -> batchProducts[serial]?.client.orEmpty().trim().isBlank() }
+  }
+
+  private suspend fun saveLogisticsClientIfNeeded(
+    serials: List<String>,
+    client: String,
+    startCsrf: String
+  ): String {
+    val cleanClient = client.trim()
+    if (cleanClient.isBlank()) {
+      return startCsrf
+    }
+    var csrf = startCsrf
+    serials.forEach { serial ->
+      val product = batchProducts[serial] ?: return@forEach
+      val response = readJson(
+        api().saveProduct(
+          SaveProductRequest(
+            csrfToken = csrf,
+            serial = serial,
+            produit = product.produit.orEmpty(),
+            produitSelect = product.produit.orEmpty(),
+            sousEnsembleId = product.sousEnsembleId,
+            productFamilyId = product.productFamilyId,
+            statut = product.statut.orEmpty(),
+            emplacement = product.emplacement.orEmpty(),
+            client = cleanClient,
+            dateFab = product.dateFab.orEmpty(),
+            ordreFabrication = product.ordreFabrication.orEmpty(),
+            commentaire = product.commentaire.orEmpty()
+          )
+        ),
+        MobileDashboardResponse::class.java
+      )
+      csrf = response.csrfToken ?: csrf
+      response.product?.let { updated -> batchProducts[serial] = updated }
+    }
+    return csrf
+  }
+
+  private fun showLogisticsMessage(message: String) {
+    if (webPanel.visibility == View.VISIBLE) {
+      addText(message, textSize = 15f, bold = true)
+    }
+    scanStatus.text = message
+  }
+
+  private fun verifyLogisticsBatch() {
+    if (scans.isEmpty()) {
+      scanStatus.text = "Aucun scan logistique a verifier"
+      return
+    }
+    if (activeSiteUrl.isBlank()) {
+      showLoginScreen("Connecte-toi pour verifier le stock")
+      return
+    }
+
+    updateLastButton.isEnabled = false
+    exportSiteButton.isEnabled = false
+    scanStatus.text = "Verification stock..."
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          scans.map { scan ->
+            val check = readJson(api().checkScan(scan.serial), ScanCheckResponse::class.java)
+            scan to check
+          }
+        }
+      }
+
+      result
+        .onSuccess { checks ->
+          batchProducts.clear()
+          batchRejectedReasons.clear()
+          batchNeedsAssignmentSerials = emptySet()
+
+          checks.forEach { (scan, check) ->
+            val product = check.product
+            val serial = product?.serial?.takeIf { it.isNotBlank() } ?: scan.serial
+            when {
+              product == null || check.status == "new" -> {
+                batchRejectedReasons[scan.serial] = "$serial : introuvable"
+              }
+              check.status == "trashed" -> {
+                batchRejectedReasons[scan.serial] = "$serial : dans la corbeille"
+              }
+              !product.statut.orEmpty().equals("Fin de fabrication", ignoreCase = true) &&
+                !product.statut.orEmpty().equals("Stock", ignoreCase = true) -> {
+                val statut = product.statut.orEmpty().ifBlank { "vide" }
+                batchRejectedReasons[scan.serial] =
+                  "$serial : fiche fin fabrication non validee (statut $statut)"
+              }
+              !product.emplacement.orEmpty().equals("Stock", ignoreCase = true) -> {
+                val emplacement = product.emplacement.orEmpty().ifBlank { "vide" }
+                val statut = product.statut.orEmpty().ifBlank { "vide" }
+                batchRejectedReasons[scan.serial] =
+                  "$serial : pas en stock (emplacement $emplacement, statut $statut)"
+              }
+              else -> {
+                batchProducts[scan.serial] = product
+              }
+            }
+          }
+
+          batchRejectedSerials = batchRejectedReasons.keys.toSet()
+          batchStage = if (verifiedBatchSerials().isEmpty()) BatchStage.SCANNING else BatchStage.VERIFIED
+          currentIndex = scans.lastIndex
+          saveScans()
+          renderScans()
+
+          val validCount = verifiedBatchSerials().size
+          val rejectedCount = batchRejectedReasons.size
+          scanStatus.text = "$validCount produit(s) en stock, $rejectedCount ecarte(s)."
+          if (batchRejectedReasons.isNotEmpty()) {
+            val dialog = AlertDialog.Builder(this@MainActivity)
+              .setTitle("Produits non disponibles")
+              .setMessage(batchRejectedReasons.values.joinToString("\n"))
+            if (validCount > 0) {
+              dialog
+                .setNegativeButton("Voir liste", null)
+                .setPositiveButton("Actions logistique") { _, _ -> showLogisticsActions() }
+            } else {
+              dialog.setPositiveButton("OK", null)
+            }
+            dialog.show()
+          } else if (validCount > 0) {
+            showLogisticsActions()
+          }
+        }
+        .onFailure {
+          renderScans()
+          scanStatus.text = it.localizedMessage ?: "Verification stock impossible"
+        }
+    }
+  }
+
+  private fun verifyScannedBatch() {
+    if (scans.isEmpty()) {
+      scanStatus.text = "Aucun scan a verifier"
+      return
+    }
+    if (activeSiteUrl.isBlank()) {
+      showLoginScreen("Connecte-toi pour verifier la liste")
+      return
+    }
+
+    updateLastButton.isEnabled = false
+    exportSiteButton.isEnabled = false
+    scanStatus.text = "Verification en base..."
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          scans.map { scan ->
+            val check = readJson(api().checkScan(scan.serial), ScanCheckResponse::class.java)
+            scan to check
+          }
+        }
+      }
+
+      result
+        .onSuccess { checks ->
+          val acceptedChecks = checks.filter { (_, check) ->
+            check.product != null && check.status != "new" && check.status != "trashed"
+          }
+          val rejected = checks.filterNot { (_, check) ->
+            check.product != null && check.status != "new" && check.status != "trashed"
+          }
+
+          batchProducts.clear()
+          acceptedChecks.forEach { (scan, check) ->
+            check.product?.let { batchProducts[scan.serial] = it }
+          }
+          batchRejectedSerials = rejected.map { it.first.serial }.toSet()
+          batchNeedsAssignmentSerials = acceptedChecks
+            .filter { (_, check) -> check.needsProductType || check.status == "unassigned" }
+            .map { it.first.serial }
+            .toSet()
+
+          currentIndex = scans.lastIndex
+          batchStage = if (verifiedBatchSerials().isEmpty()) BatchStage.SCANNING else BatchStage.VERIFIED
+          saveScans()
+          renderScans()
+
+          val rejectedSerials = batchRejectedSerials.toList()
+          val assignmentCount = batchNeedsAssignmentSerials.size
+          scanStatus.text = "${verifiedBatchSerials().size} numero(s) trouve(s), $assignmentCount a affecter, ${rejectedSerials.size} ecarte(s)."
+          if (rejectedSerials.isNotEmpty()) {
+            AlertDialog.Builder(this@MainActivity)
+              .setTitle("Numeros ecartes")
+              .setMessage(rejectedSerials.joinToString("\n"))
+              .setPositiveButton("OK", null)
+              .show()
+          }
+        }
+        .onFailure {
+          renderScans()
+          scanStatus.text = it.localizedMessage ?: "Verification impossible"
+        }
+    }
+  }
+
+  private fun continueVerifiedBatch() {
+    val validSerials = verifiedBatchSerials()
+    if (validSerials.isEmpty()) {
+      scanStatus.text = "Aucun numero valide dans ce lot"
+      return
+    }
+    val toAssign = validSerials.filter { it in batchNeedsAssignmentSerials }
+    if (toAssign.isNotEmpty()) {
+      showBatchAssignmentScreen(toAssign)
+    } else {
+      batchStage = BatchStage.ASSIGNED
+      renderScans()
+      startBatchQuality()
+    }
+  }
+
+  private fun verifiedBatchSerials(): List<String> {
+    return scans
+      .map { it.serial }
+      .distinct()
+      .filter { it !in batchRejectedSerials && batchProducts.containsKey(it) }
+  }
+
+  private fun assignedBatchSerials(): List<String> {
+    return verifiedBatchSerials().filter { it !in batchNeedsAssignmentSerials }
+  }
+
+  private fun showBatchAssignmentScreen(serialsToAssign: List<String>) {
+    val cleanSerials = serialsToAssign.distinct()
+    loadNativeScreen(
+      "Affectation Produit / sous-ensemble",
+      { showBatchAssignmentScreen(cleanSerials) },
+      MobileDashboardResponse::class.java,
+      { it.dashboard("") }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      addText("Affecte les numeros non definis avant de lancer le controle qualite.", textSize = 15f, bold = true)
+      val categories = productCategoryOptions(response)
+      val families = productFamilyOptions(response, categories)
+      val familyChoices = listOf("") + families.map { it.name }
+      val editors = linkedMapOf<String, ProductAssignmentEditor>()
+      val lotFamilySpinner = addSpinner("Produit pour tout le lot", familyChoices, "")
+      val lotSpinner = addSpinner("Sous-ensemble pour tout le lot", listOf(""), "")
+      bindProductCategorySpinners(lotFamilySpinner, lotSpinner, families, categories, "")
+      addButton("Appliquer a toute la liste", primary = true) {
+        val lotProduct = selected(lotSpinner)
+        if (lotProduct.isBlank()) {
+          addText("Choisis d'abord un sous-ensemble pour le lot.", textSize = 15f, bold = true)
+          return@addButton
+        }
+        val category = categories.firstOrNull { it.nom == lotProduct }
+        editors.values.forEach { editor ->
+          category?.familyId?.let { familyId ->
+            val familyName = families.firstOrNull { it.id == familyId }?.name.orEmpty()
+            setSpinnerSelection(editor.familySpinner, familyName)
+          }
+          setSpinnerSelection(editor.productSpinner, lotProduct)
+        }
+      }
+      cleanSerials.forEach { serial ->
+        val card = addCard()
+        addText(serial, card, 16f, true)
+        val familySpinner = addSpinner("Produit", familyChoices, "", card)
+        val productSpinner = addSpinner("Sous-ensemble", listOf(""), "", card)
+        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, "")
+        editors[serial] = ProductAssignmentEditor(familySpinner, productSpinner)
+      }
+      addButton("Enregistrer les affectations", primary = true) {
+        saveBatchAssignments(editors, categories)
+      }
+      addButton("Retour scanner") { showScannerScreen() }
+    }
+  }
+
+  private fun saveBatchAssignments(
+    editors: Map<String, ProductAssignmentEditor>,
+    categories: List<ProductCategoryDto>
+  ) {
+    val missingSerials = editors
+      .filter { (_, editor) -> selected(editor.productSpinner).trim().isBlank() }
+      .keys
+      .toList()
+    if (missingSerials.isNotEmpty()) {
+      addText("Renseigne le sous-ensemble pour : ${missingSerials.joinToString(", ")}", textSize = 15f, bold = true)
+      return
+    }
+
+    val items = editors.map { (serial, spinner) ->
+      val product = selected(spinner.productSpinner).trim()
+      SaveScanItem(
+        serial = serial,
+        produit = product,
+        sousEnsembleId = categoryIdForName(categories, product),
+        statut = "Controle qualite",
+        dateFab = todayForProduct()
+      )
+    }
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().saveScan(
+              SaveScanRequest(
+                csrfToken = activeCsrfToken,
+                items = items
+              )
+            ),
+            SaveScanResponse::class.java
+          )
+        }
+      }
+
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          val alerted = response.results.count { it.status == "alerted" }
+          val refused = response.results.count { it.status != "saved" && it.status != "alerted" }
+          val savedSerials = response.results
+            .filter { it.status == "saved" }
+            .mapNotNull { it.serial }
+            .toSet()
+          val alertedSerials = response.results
+            .filter { it.status == "alerted" }
+            .mapNotNull { it.serial }
+            .toSet()
+
+          response.results
+            .filter { it.status == "saved" && it.product != null && !it.serial.isNullOrBlank() }
+            .forEach { result ->
+              batchProducts[result.serial!!] = result.product!!
+            }
+          batchNeedsAssignmentSerials = batchNeedsAssignmentSerials - savedSerials - alertedSerials
+          batchRejectedSerials = batchRejectedSerials + alertedSerials
+          batchStage = if (assignedBatchSerials().isEmpty()) BatchStage.VERIFIED else BatchStage.ASSIGNED
+          saveScans()
+          renderScans()
+
+          val message = "${response.saved} affecte(s), $alerted alerte(s), $refused refuse(s)."
+          scanStatus.text = message
+          val qcSerials = assignedBatchSerials()
+          if (qcSerials.isEmpty()) {
+            AlertDialog.Builder(this@MainActivity)
+              .setTitle("Affectation terminee")
+              .setMessage(message)
+              .setPositiveButton("Retour scanner") { _, _ -> showScannerScreen() }
+              .show()
+          } else {
+            AlertDialog.Builder(this@MainActivity)
+              .setTitle("Affectation terminee")
+              .setMessage("$message\nPasser au controle qualite etape 1 ?")
+              .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+              .setPositiveButton("Controle etape 1") { _, _ -> showQualityScreen(batchSerials = qcSerials) }
+              .show()
+          }
+        }
+        .onFailure {
+          addText(it.localizedMessage ?: "Affectation impossible", textSize = 15f, bold = true)
+        }
+    }
+  }
+
+  private fun startBatchQuality() {
+    val serials = assignedBatchSerials()
+    if (serials.isEmpty()) {
+      scanStatus.text = "Aucun produit affecte a controler"
+      return
+    }
+    showQualityScreen(batchSerials = serials)
+  }
+
+  private fun renderScans() {
+    val count = scans.size
+    val validCount = verifiedBatchSerials().size
+    val rejectedCount = batchRejectedSerials.size
+    countText.text = if (scannerMode == ScannerMode.LOGISTICS) {
+      when {
+        batchStage == BatchStage.SCANNING -> "$count scan(s) logistique"
+        rejectedCount > 0 -> "$validCount en stock / $rejectedCount ecarte(s)"
+        else -> "$validCount en stock"
+      }
+    } else {
+      when {
+        batchStage == BatchStage.SCANNING -> if (count <= 1) "$count scan" else "$count scans"
+        rejectedCount > 0 -> "$validCount valide(s) / $rejectedCount ecarte(s)"
+        else -> "$validCount valide(s)"
+      }
+    }
+    updateLastButton.isEnabled = scans.isNotEmpty()
+    exportSiteButton.isEnabled = if (scannerMode == ScannerMode.LOGISTICS) {
+      scans.isNotEmpty()
+    } else {
+      batchStage != BatchStage.SCANNING
+    }
+    if (scannerMode == ScannerMode.LOGISTICS) {
+      when (batchStage) {
+        BatchStage.SCANNING -> {
+          updateLastButton.text = "Verifier stock"
+          exportSiteButton.text = "Quitter lot"
+        }
+        BatchStage.VERIFIED,
+        BatchStage.ASSIGNED -> {
+          updateLastButton.text = "Creer / expedier"
+          exportSiteButton.text = "Quitter lot"
+        }
+      }
+    } else {
+      when (batchStage) {
+        BatchStage.SCANNING -> {
+          updateLastButton.text = "Verifier la liste"
+          exportSiteButton.text = "Quitter lot"
+        }
+        BatchStage.VERIFIED -> {
+          updateLastButton.text = "Continuer"
+          exportSiteButton.text = "Quitter lot"
+        }
+        BatchStage.ASSIGNED -> {
+          updateLastButton.text = "Controle qualite"
+          exportSiteButton.text = "Quitter lot"
+        }
+      }
+    }
+    lastSerialText.text = if (scans.isEmpty()) {
+      if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
+    } else {
+      val title = if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
+      "$title - dernier : ${scans.last().serial}"
+    }
+    renderSerialTable()
+  }
+
+  private fun renderSerialTable() {
+    serialTable.removeAllViews()
+    val columns = 2
+    val rowCount = maxOf(1, (scans.size + columns - 1) / columns)
+
+    for (rowIndex in 0 until rowCount) {
+      val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+          topMargin = if (rowIndex == 0) 0 else dp(6)
+        }
+      }
+
+      for (columnIndex in 0 until columns) {
+        val cellIndex = rowIndex * columns + columnIndex
+        val scan = scans.getOrNull(cellIndex)
+        val serial = scan?.serial.orEmpty()
+        val product = batchProducts[serial]
+        val rejectedReason = batchRejectedReasons[serial]
+        val cellText = when {
+          scan == null -> "-"
+          scannerMode == ScannerMode.LOGISTICS && product != null -> {
+            val statut = product.statut.orEmpty().ifBlank { "Statut vide" }
+            "${scan.serial}\nStock - $statut"
+          }
+          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null -> {
+            "${scan.serial}\nEcarte"
+          }
+          else -> scan.serial
+        }
+        val cellColor = when {
+          scannerMode == ScannerMode.LOGISTICS && product != null ->
+            ContextCompat.getColor(this@MainActivity, R.color.apsys_green)
+          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null ->
+            ContextCompat.getColor(this@MainActivity, R.color.apsys_orange)
+          else -> ContextCompat.getColor(this@MainActivity, R.color.apsys_text)
+        }
+        val cell = TextView(this).apply {
+          text = cellText
+          gravity = Gravity.CENTER
+          minHeight = dp(42)
+          setTextColor(cellColor)
+          textSize = if (scannerMode == ScannerMode.LOGISTICS) 13f else 14f
+          setBackgroundResource(R.drawable.control_background)
+          layoutParams = LinearLayout.LayoutParams(
+            0,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            1f
+          ).apply {
+            if (columnIndex == 1) {
+              marginStart = dp(6)
+            }
+          }
+        }
+        row.addView(cell)
+      }
+
+      serialTable.addView(row)
+    }
+  }
+
+  private fun playGoodScanFeedback() {
+    toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+    goodScanFlash.animate().cancel()
+    goodScanFlash.visibility = View.VISIBLE
+    goodScanFlash.alpha = 0.75f
+    goodScanFlash.animate()
+      .alpha(0f)
+      .setDuration(450L)
+      .withEndAction {
+        goodScanFlash.visibility = View.GONE
+      }
+      .start()
+  }
+
+  private fun loginToSite(siteUrl: String, username: String, password: String) {
+    val baseUrl = if (BuildConfig.DEBUG) siteUrl else BuildConfig.API_BASE_URL
+    if (baseUrl.isBlank() || username.isBlank() || password.isBlank()) {
+      loginStatus.text = if (BuildConfig.DEBUG) {
+        "URL, identifiant et mot de passe requis"
+      } else {
+        "Identifiant et mot de passe requis"
+      }
+      return
+    }
+
+    loginButton.isEnabled = false
+    loginStatus.text = "Connexion en cours..."
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          ApiClient.clearCookies()
+          val api = ApiClient.create(baseUrl)
+          parseJson(
+            readSiteResponse(api.login(LoginRequest(username, password))),
+            SessionResponse::class.java
+          )
+        }
+      }
+
+      loginButton.isEnabled = true
+      result
+        .onSuccess { session ->
+          activeSiteUrl = ApiClient.normalizeBaseUrl(baseUrl)
+          activeCsrfToken = session.csrfToken
+          activeUsername = session.user.username
+          activePassword = password
+          activeRole = session.user.role
+          prefs.edit().apply {
+            if (BuildConfig.DEBUG) {
+              putString("site_url", activeSiteUrl)
+            } else {
+              remove("site_url")
+            }
+            putString("site_username", activeUsername)
+          }.apply()
+          setSpinnerItems(productSpinner, session.categories.ifEmpty { fallbackProducts })
+          activeStatuses = session.statuses.ifEmpty { fallbackStatuses }
+          activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))
+          showDashboardScreen()
+        }
+        .onFailure { error ->
+          loginStatus.text = error.localizedMessage ?: "Connexion impossible"
+        }
+    }
+  }
+
+  private fun exportScansToSite() {
+    if (scans.isEmpty()) {
+      scanStatus.text = "Aucun scan a exporter"
+      return
+    }
+    if (activeSiteUrl.isBlank() || activeUsername.isBlank() || activePassword.isBlank()) {
+      showLoginScreen("Reconnecte-toi pour exporter")
+      return
+    }
+
+    exportSiteButton.isEnabled = false
+    scanStatus.text = "Envoi de la liste au site..."
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          ApiClient.clearCookies()
+          val api = ApiClient.create(activeSiteUrl)
+          val session = parseJson(
+            readSiteResponse(api.login(LoginRequest(activeUsername, activePassword))),
+            SessionResponse::class.java
+          )
+          activeCsrfToken = session.csrfToken
+          activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))
+          parseJson(
+            readSiteResponse(
+              api.saveScan(
+                SaveScanRequest(
+                  csrfToken = session.csrfToken,
+                  items = scans.map {
+                    SaveScanItem(
+                      serial = it.serial,
+                      produit = it.produit,
+                      statut = it.statut,
+                      client = it.client,
+                      dateFab = it.dateFab,
+                      commentaire = it.commentaire
+                    )
+                  }
+                )
+              )
+            ),
+            SaveScanResponse::class.java
+          )
+        }
+      }
+
+      exportSiteButton.isEnabled = scans.isNotEmpty()
+      result
+        .onSuccess { response ->
+          activeCsrfToken = response.csrfToken ?: activeCsrfToken
+          val alerted = response.results.count { it.status == "alerted" }
+          val refused = response.results.count { it.status != "saved" && it.status != "alerted" }
+          scanStatus.text = "Site : ${response.saved} enregistres, $alerted alertes, $refused refuses"
+        }
+        .onFailure { error ->
+          scanStatus.text = error.localizedMessage ?: "Envoi site impossible"
+        }
+    }
+  }
+
+  private fun api(): ApsysApi {
+    if (activeSiteUrl.isBlank()) {
+      throw IllegalStateException("Connexion requise")
+    }
+    return ApiClient.create(activeSiteUrl)
+  }
+
+  private fun updateCsrf(token: String?) {
+    if (!token.isNullOrBlank()) {
+      activeCsrfToken = token
+    }
+  }
+
+  private fun <T> readJson(response: Response<ResponseBody>, type: Class<T>): T {
+    return parseJson(readSiteResponse(response), type)
+  }
+
+  private fun <T> loadNativeScreen(
+    title: String,
+    reload: () -> Unit,
+    type: Class<T>,
+    call: suspend (ApsysApi) -> Response<ResponseBody>,
+    render: (T) -> Unit
+  ) {
+    showNativeLoading(title, reload)
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(call(api()), type)
+        }
+      }
+
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { render(it) }
+        .onFailure { addText(it.localizedMessage ?: "Action impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showNativeLoading(title: String, reload: () -> Unit) {
+    currentNativeScreen = reload
+    stopCamera()
+    loginPanel.visibility = View.GONE
+    menuPanel.visibility = View.GONE
+    scannerPanel.visibility = View.GONE
+    webPanel.visibility = View.VISIBLE
+    webTitleText.text = title
+    nativeContent.removeAllViews()
+    addText("Chargement...", textSize = 15f, bold = true)
+  }
+
+  private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(14), dp(12), dp(14), dp(12))
+      setBackgroundResource(R.drawable.atelier_card_background)
+    }
+    parent.addView(
+      card,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(10)
+        bottomMargin = dp(2)
+      }
+    )
+    return card
+  }
+
+  private fun addText(
+    text: String,
+    parent: LinearLayout = nativeContent,
+    textSize: Float = 14f,
+    bold: Boolean = false
+  ): TextView {
+    val view = TextView(this).apply {
+      this.text = text
+      this.textSize = textSize
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+      if (bold) {
+        setTypeface(typeface, Typeface.BOLD)
+      }
+      setLineSpacing(0f, 1.08f)
+      setPadding(0, dp(3), 0, dp(3))
+    }
+    parent.addView(
+      view,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    )
+    return view
+  }
+
+  private fun addSection(title: String, parent: LinearLayout = nativeContent) {
+    addText(title, parent, 18f, true).apply {
+      setPadding(0, dp(16), 0, dp(6))
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+    }
+  }
+
+  private fun addInput(
+    label: String,
+    value: String = "",
+    parent: LinearLayout = nativeContent,
+    lines: Int = 1,
+    password: Boolean = false
+  ): EditText {
+    addText(label, parent, 13f, true)
+    val input = EditText(this).apply {
+      setText(value)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+      setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+      setBackgroundResource(R.drawable.control_background)
+      setPadding(dp(12), 0, dp(12), 0)
+      minHeight = dp(if (lines > 1) 86 else 48)
+      if (password) {
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+      } else {
+        inputType = InputType.TYPE_CLASS_TEXT
+      }
+      if (lines > 1) {
+        minLines = lines
+        gravity = Gravity.TOP or Gravity.START
+        setSingleLine(false)
+      } else {
+        setSingleLine(true)
+      }
+    }
+    parent.addView(
+      input,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(4)
+        bottomMargin = dp(8)
+      }
+    )
+    return input
+  }
+
+  private fun addSpinner(
+    label: String,
+    values: List<String>,
+    selectedValue: String = "",
+    parent: LinearLayout = nativeContent
+  ): Spinner {
+    addText(label, parent, 13f, true)
+    val spinner = Spinner(this).apply {
+      adapter = createSpinnerAdapter(values.ifEmpty { listOf("") })
+      setBackgroundResource(R.drawable.control_background)
+      setPadding(dp(10), 0, dp(10), 0)
+    }
+    val index = values.indexOf(selectedValue)
+    if (index >= 0) {
+      spinner.setSelection(index)
+    }
+    parent.addView(
+      spinner,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        dp(48)
+      ).apply {
+        topMargin = dp(4)
+        bottomMargin = dp(8)
+      }
+    )
+    return spinner
+  }
+
+  private fun addCheckBox(
+    label: String,
+    checked: Boolean = false,
+    parent: LinearLayout = nativeContent
+  ): CheckBox {
+    val checkBox = CheckBox(this).apply {
+      text = label
+      isChecked = checked
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+      buttonTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
+      setPadding(0, dp(6), 0, dp(6))
+    }
+    parent.addView(
+      checkBox,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(6)
+        bottomMargin = dp(6)
+      }
+    )
+    return checkBox
+  }
+
+  private fun addButton(
+    label: String,
+    parent: LinearLayout = nativeContent,
+    primary: Boolean = false,
+    onClick: () -> Unit
+  ): MaterialButton {
+    val button = MaterialButton(this).apply {
+      text = label
+      isAllCaps = false
+      textSize = 14f
+      minHeight = dp(52)
+      minimumHeight = dp(52)
+      cornerRadius = dp(7)
+      setPadding(dp(12), dp(7), dp(12), dp(7))
+      maxLines = 2
+      setTextColor(ContextCompat.getColor(this@MainActivity, if (primary) android.R.color.white else R.color.apsys_blue))
+      backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, if (primary) R.color.apsys_blue else android.R.color.white))
+      strokeWidth = if (primary) 0 else dp(1)
+      strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
+      setOnClickListener { onClick() }
+    }
+    parent.addView(
+      button,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(8)
+        bottomMargin = dp(4)
+      }
+    )
+    return button
+  }
+
+  private fun addStatStrip(items: List<Pair<String, Int>>) {
+    val container = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(10), dp(10), dp(10), dp(10))
+      setBackgroundResource(R.drawable.atelier_soft_panel)
+    }
+    nativeContent.addView(
+      container,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        topMargin = dp(8)
+        bottomMargin = dp(8)
+      }
+    )
+
+    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
+      val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+      }
+      container.addView(
+        row,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+          if (rowIndex > 0) topMargin = dp(8)
+        }
+      )
+      rowItems.forEachIndexed { index, item ->
+        row.addView(
+          statCell(item.first, item.second),
+          LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            if (index > 0) leftMargin = dp(8)
+          }
+        )
+      }
+      if (rowItems.size == 1) {
+        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(8) })
+      }
+    }
+  }
+
+  private fun statCell(label: String, value: Int): LinearLayout {
+    return LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(10), dp(9), dp(10), dp(9))
+      setBackgroundResource(R.drawable.atelier_card_background)
+      addView(TextView(this@MainActivity).apply {
+        text = value.toString()
+        textSize = 24f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+      })
+      addView(TextView(this@MainActivity).apply {
+        text = label
+        textSize = 12f
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+      })
+    }
+  }
+
+  private fun confirmAction(title: String, message: String, onConfirm: () -> Unit) {
+    AlertDialog.Builder(this)
+      .setTitle(title)
+      .setMessage(message)
+      .setNegativeButton("Annuler", null)
+      .setPositiveButton("Confirmer") { _, _ -> onConfirm() }
+      .show()
+  }
+
+  private fun stat(stats: Map<String, Int>?, key: String): Int {
+    return stats?.get(key) ?: 0
+  }
+
+  private fun showDashboardScreen(serial: String = "") {
+    loadNativeScreen(
+      "Tableau de bord",
+      { showDashboardScreen(serial) },
+      MobileDashboardResponse::class.java,
+      { it.dashboard(serial) }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      activeClientOptions = cleanOptions(response.systemFieldOptions?.get("client"))
+      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+
+      addSection("Vue rapide")
+      addStatStrip(
+        listOf(
+          "Actifs" to stat(response.stats, "actifs"),
+          "Non affectes" to stat(response.stats, "non_affecte"),
+          "Stock" to stat(response.stats, "stock"),
+          "SAV" to stat(response.stats, "sav"),
+          "Corbeille" to stat(response.stats, "corbeille"),
+          "QC OK" to stat(response.qualityStats, "ok"),
+          "QC a traiter" to stat(response.qualityStats, "a_traiter")
+        )
+      )
+
+      val alerts = response.qualityAlerts.orEmpty()
+      if (alerts.isNotEmpty()) {
+        addSection("Controle qualite a traiter")
+        alerts.forEach { product ->
+        val card = addCard()
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText("${product.serial.orEmpty()} - $productLabel", card, 14f, true)
+          val quality = response.qualityBySerial?.get(product.serial.orEmpty())
+          val label = response.qualityLabels?.get(quality?.resultat) ?: "A controler"
+          addText(label, card, 13f)
+          addButton("Ouvrir le controle", card) { showQualityScreen(product.serial.orEmpty()) }
+        }
+      }
+
+      addSection("Rechercher / enregistrer")
+      val searchInput = addInput("Numero de serie", response.serialRecherche.orEmpty())
+      addButton("Rechercher", primary = true) {
+        showDashboardScreen(searchInput.text?.toString().orEmpty())
+      }
+
+      renderProductEditor(response, response.product, response.serialRecherche.orEmpty())
+    }
+  }
+
+  private fun renderProductEditor(
+    response: MobileDashboardResponse,
+    product: ProductDto?,
+    fallbackSerial: String
+  ) {
+    val isAdmin = response.isAdmin
+    val serialValue = product?.serial ?: fallbackSerial
+    if (fallbackSerial.isNotBlank() && product == null) {
+      addText("Aucun produit actif trouve pour ce numero. Tu peux le creer ci-dessous.", textSize = 13f, bold = true)
+    }
+
+    val serialInput = addInput("Numero de serie", serialValue)
+    val categories = productCategoryOptions(response)
+    val families = productFamilyOptions(response, categories)
+    val familyChoices = listOf("") + families.map { it.name }
+    val productFamilySpinner = addSpinner("Produit", familyChoices, product?.productFamily.orEmpty())
+    val productChoices = listOf("") + categories.map { it.nom } + if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
+    val productSpinner = addSpinner("Sous-ensemble", productChoices, product?.produit.orEmpty())
+    bindProductCategorySpinners(
+      productFamilySpinner,
+      productSpinner,
+      families,
+      categories,
+      product?.produit.orEmpty(),
+      if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
+    )
+    val newProductInput = if (isAdmin) {
+      addInput("Nouveau sous-ensemble", "")
+    } else {
+      null
+    }
+    val statusSpinner = addSpinner("Statut", response.statuses.orEmpty(), product?.statut.orEmpty())
+    val clientInput = if (isAdmin) addInput("Client", product?.client.orEmpty()) else null
+    val dateFabInput = if (isAdmin) addInput("Date fabrication", product?.dateFab.orEmpty()) else null
+    val ordreFabricationInput = if (isAdmin) addInput("Ordre fabrication", product?.ordreFabrication.orEmpty()) else null
+    val commentInput = addInput("Commentaire", product?.commentaire.orEmpty(), lines = 3)
+    val customEditors = mutableListOf<CustomFieldEditor>()
+    response.customFields.orEmpty().forEach { field ->
+      val fieldId = field.id
+      val currentValue = response.customValues?.get(fieldId.toString()).orEmpty()
+      val label = field.label.orEmpty().ifBlank { "Champ $fieldId" }
+      if (field.fieldType == "select" && !field.options.isNullOrEmpty()) {
+        val options = listOf("") + field.options.orEmpty()
+        customEditors.add(CustomFieldEditor(fieldId, spinner = addSpinner(label, options, currentValue)))
+      } else {
+        customEditors.add(CustomFieldEditor(fieldId, input = addInput(label, currentValue)))
+      }
+    }
+
+    addButton("Enregistrer", primary = true) {
+      val selectedProduct = selected(productSpinner)
+      val apiProduct = if (selectedProduct == "Creer un nouveau sous-ensemble") {
+        "Creer un nouvel article"
+      } else {
+        selectedProduct
+      }
+      saveProductFromEditor(
+        serialInput.text?.toString().orEmpty(),
+        apiProduct,
+        newProductInput?.text?.toString().orEmpty(),
+        selected(statusSpinner),
+        clientInput?.text?.toString().orEmpty(),
+        dateFabInput?.text?.toString().orEmpty(),
+        ordreFabricationInput?.text?.toString().orEmpty(),
+        commentInput.text?.toString().orEmpty(),
+        families.firstOrNull { it.name == selected(productFamilySpinner) }?.id,
+        categoryIdForName(categories, selectedProduct),
+        customEditors.associate { editor ->
+          editor.fieldId.toString() to (
+            editor.spinner?.let { selected(it) }
+              ?: editor.input?.text?.toString().orEmpty()
+          )
+        }
+      )
+    }
+
+    if (product != null) {
+      addButton("Historique produit") { showHistoryScreen(product.serial.orEmpty()) }
+      addButton("Controle qualite") { showQualityScreen(product.serial.orEmpty()) }
+      val logs = response.productLogs.orEmpty()
+      if (logs.isNotEmpty()) {
+        addSection("Derniers logs")
+        logs.forEach { log ->
+          addText("${log.createdAt.orEmpty()} - ${log.action.orEmpty()} - ${log.username ?: "system"}")
+        }
+      }
+    }
+  }
+
+  private fun saveProductFromEditor(
+    serial: String,
+    product: String,
+    newProduct: String,
+    status: String,
+    client: String,
+    dateFab: String,
+    ordreFabrication: String,
+    comment: String,
+    productFamilyId: Int? = null,
+    sousEnsembleId: Int? = null,
+    customFields: Map<String, String> = emptyMap()
+  ) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().saveProduct(
+              SaveProductRequest(
+                csrfToken = activeCsrfToken,
+                serial = serial,
+                produit = product,
+                produitSelect = product,
+                produitNew = newProduct,
+                productFamilyId = productFamilyId,
+                sousEnsembleId = sousEnsembleId,
+                statut = status,
+                emplacement = if (status == "Stock") "Stock" else "",
+                client = client,
+                dateFab = dateFab,
+                ordreFabrication = ordreFabrication,
+                commentaire = comment,
+                customFields = customFields
+              )
+            ),
+            MobileDashboardResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess {
+          updateCsrf(it.csrfToken)
+          nativeContent.removeAllViews()
+          it.message?.let { message -> addText(message, textSize = 15f, bold = true) }
+          renderProductEditor(it, it.product, serial)
+        }
+        .onFailure { addText(it.localizedMessage ?: "Enregistrement impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showManufacturingScreen(batchSerials: List<String> = emptyList()) {
+    val cleanBatch = batchSerials
+      .map { it.trim().uppercase(Locale.ROOT) }
+      .filter { it.isNotBlank() }
+      .distinct()
+    val batchQuery = cleanBatch.joinToString(",")
+    loadNativeScreen(
+      if (cleanBatch.isEmpty()) "Fin fabrication" else "Fin fabrication lot",
+      { showManufacturingScreen(cleanBatch) },
+      MobileManufacturingResponse::class.java,
+      { it.manufacturing(batchQuery) }
+    ) { response ->
+      renderManufacturingScreen(response, cleanBatch)
+    }
+  }
+
+  private fun renderManufacturingScreen(
+    response: MobileManufacturingResponse,
+    batchSerials: List<String>
+  ) {
+    updateCsrf(response.csrfToken)
+    response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+    response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
+
+    val pendingProducts = response.pendingProducts.orEmpty()
+    val readyStockProducts = response.readyStockProducts.orEmpty()
+    addStatStrip(
+      listOf(
+        "Fiches a remplir" to pendingProducts.size,
+        "Prets stock" to readyStockProducts.size
+      )
+    )
+
+    if (pendingProducts.isNotEmpty()) {
+      addSection("Fiches fin fabrication")
+      val batchDateInput = addInput("Date fabrication pour le lot", todayForProduct())
+      val batchOrderInput = addInput("Ordre fabrication pour le lot")
+      val batchCustomEditors = response.productionFields.orEmpty().map { field ->
+        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
+      }
+      val editors = mutableListOf<ManufacturingFinishEditor>()
+      val defaultChecked = batchSerials.isNotEmpty() || pendingProducts.size == 1
+      pendingProducts.forEach { product ->
+        val card = addCard()
+        val serial = product.serial.orEmpty()
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText(serial, card, 15f, true)
+        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
+        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
+        val selectedInput = addCheckBox("Selectionner pour validation", defaultChecked, card)
+        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { todayForProduct() }, card)
+        val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
+        val values = response.customValues?.get(serial).orEmpty()
+        val customEditors = response.productionFields.orEmpty().map { field ->
+          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
+        }
+        editors.add(
+          ManufacturingFinishEditor(
+            serial = serial,
+            selectedInput = selectedInput,
+            dateInput = dateInput,
+            orderInput = orderInput,
+            customEditors = customEditors
+          )
+        )
+      }
+      addButton("Valider les fiches selectionnees", primary = true) {
+        saveManufacturingFinish(editors, batchDateInput, batchOrderInput, batchCustomEditors, batchSerials)
+      }
+    } else {
+      addText("Aucune fiche fin fabrication a remplir.", textSize = 14f, bold = true)
+    }
+
+    if (readyStockProducts.isNotEmpty()) {
+      addSection("Entree en stock")
+      val batchLogistiqueEditors = response.logistiqueFields.orEmpty().map { field ->
+        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
+      }
+      val stockEditors = mutableListOf<ManufacturingStockEditor>()
+      val defaultChecked = batchSerials.isNotEmpty() || readyStockProducts.size == 1
+      readyStockProducts.forEach { product ->
+        val card = addCard()
+        val serial = product.serial.orEmpty()
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText(serial, card, 15f, true)
+        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
+        addText("Date : ${product.dateFab.orEmpty()}  |  OF : ${product.ordreFabrication.orEmpty()}", card, 13f)
+        val selectedInput = addCheckBox("Selectionner pour entree stock", defaultChecked, card)
+        val values = response.customValues?.get(serial).orEmpty()
+        val customEditors = response.logistiqueFields.orEmpty().map { field ->
+          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
+        }
+        stockEditors.add(
+          ManufacturingStockEditor(
+            serial = serial,
+            selectedInput = selectedInput,
+            customEditors = customEditors
+          )
+        )
+      }
+      addButton("Mettre en stock les selectionnes", primary = true) {
+        saveManufacturingStock(stockEditors, batchLogistiqueEditors, batchSerials)
+      }
+    } else {
+      addText("Aucun produit pret a entrer en stock.", textSize = 14f, bold = true)
+    }
+  }
+
+  private fun saveManufacturingFinish(
+    editors: List<ManufacturingFinishEditor>,
+    batchDateInput: EditText,
+    batchOrderInput: EditText,
+    batchCustomEditors: List<CustomFieldEditor>,
+    batchSerials: List<String>
+  ) {
+    val batchDate = batchDateInput.text?.toString().orEmpty().trim()
+    val batchOrder = batchOrderInput.text?.toString().orEmpty().trim()
+    val selectedEditors = editors.filter { it.selectedInput.isChecked }
+    if (selectedEditors.isEmpty()) {
+      addText("Selectionne au moins un produit.", textSize = 15f, bold = true)
+      return
+    }
+
+    val items = selectedEditors.map { editor ->
+      ManufacturingSaveItem(
+        serial = editor.serial,
+        dateFab = batchDate.ifBlank { editor.dateInput.text?.toString().orEmpty().trim() },
+        ordreFabrication = batchOrder.ifBlank { editor.orderInput.text?.toString().orEmpty().trim() },
+        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
+      )
+    }
+    val invalid = items.filter { it.dateFab.isBlank() || it.ordreFabrication.isBlank() }
+    if (invalid.isNotEmpty()) {
+      addText(
+        "Date fabrication et ordre fabrication obligatoires pour : ${invalid.joinToString(", ") { it.serial }}",
+        textSize = 15f,
+        bold = true
+      )
+      return
+    }
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().saveManufacturing(ManufacturingSaveRequest(activeCsrfToken, items)),
+            MobileManufacturingResponse::class.java
+          )
+        }
+      }
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { renderManufacturingScreen(it, batchSerials) }
+        .onFailure { addText(it.localizedMessage ?: "Validation fin fabrication impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun saveManufacturingStock(
+    editors: List<ManufacturingStockEditor>,
+    batchCustomEditors: List<CustomFieldEditor>,
+    batchSerials: List<String>
+  ) {
+    val selectedEditors = editors.filter { it.selectedInput.isChecked }
+    if (selectedEditors.isEmpty()) {
+      addText("Selectionne au moins un produit a mettre en stock.", textSize = 15f, bold = true)
+      return
+    }
+
+    val items = selectedEditors.map { editor ->
+      ManufacturingStockItem(
+        serial = editor.serial,
+        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
+      )
+    }
+
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().stockManufacturing(ManufacturingStockRequest(activeCsrfToken, items)),
+            MobileManufacturingResponse::class.java
+          )
+        }
+      }
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { renderManufacturingScreen(it, batchSerials) }
+        .onFailure { addText(it.localizedMessage ?: "Entree en stock impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun addCustomFieldEditor(
+    field: CustomFieldDto,
+    currentValue: String,
+    parent: LinearLayout,
+    labelPrefix: String = ""
+  ): CustomFieldEditor {
+    val label = "$labelPrefix${field.label.orEmpty().ifBlank { "Champ ${field.id}" }}"
+    return if (field.fieldType == "select" && !field.options.isNullOrEmpty()) {
+      val options = (listOf("") + field.options.orEmpty() + listOf(currentValue))
+        .filter { it.isNotBlank() }
+        .distinct()
+      CustomFieldEditor(field.id, spinner = addSpinner(label, listOf("") + options, currentValue, parent))
+    } else {
+      CustomFieldEditor(field.id, input = addInput(label, currentValue, parent))
+    }
+  }
+
+  private fun customEditorValue(editor: CustomFieldEditor): String {
+    return editor.spinner?.let { selected(it) }
+      ?: editor.input?.text?.toString().orEmpty()
+  }
+
+  private fun mergedCustomValues(
+    batchEditors: List<CustomFieldEditor>,
+    rowEditors: List<CustomFieldEditor>
+  ): Map<String, String> {
+    val batchValues = batchEditors.associate { it.fieldId to customEditorValue(it).trim() }
+    return rowEditors.associate { editor ->
+      val batchValue = batchValues[editor.fieldId].orEmpty()
+      editor.fieldId.toString() to batchValue.ifBlank { customEditorValue(editor).trim() }
+    }
+  }
+
+  private fun showProductsScreen() {
+    loadNativeScreen(
+      "Produits",
+      { showProductsScreen() },
+      MobileProductsResponse::class.java,
+      { it.products() }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+      if (response.isAdmin) {
+        addButton("Exporter les actifs XLS") { exportSerials(false, false) }
+        addButton("Exporter les non affectes XLS") { exportSerials(false, true) }
+      }
+      addSection("Liste des produits")
+      response.products.orEmpty().forEach { product ->
+        val card = addCard()
+        addText(product.serial.orEmpty(), card, 15f, true)
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText("$productLabel - ${product.statut.orEmpty()}", card)
+        addText("Client: ${product.client.orEmpty()}  |  Date: ${product.dateFab.orEmpty()}  |  OF: ${product.ordreFabrication.orEmpty()}", card, 13f)
+        addText("Derniere modif: ${product.updatedBy.orEmpty()} ${product.updatedAt.orEmpty()}", card, 12f)
+        addButton("Modifier", card, primary = true) { showDashboardScreen(product.serial.orEmpty()) }
+        addButton("Historique", card) { showHistoryScreen(product.serial.orEmpty()) }
+        if (response.isAdmin) {
+          addButton("Mettre en corbeille", card) {
+            confirmAction("Corbeille", "Mettre ${product.serial} dans la corbeille ?") {
+              trashProduct(product.serial.orEmpty())
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun trashProduct(serial: String) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(api().trashProduct(ProductTrashRequest(activeCsrfToken, serial)), MobileProductsResponse::class.java)
+        }
+      }
+      result
+        .onSuccess {
+          updateCsrf(it.csrfToken)
+          showProductsScreen()
+        }
+        .onFailure { addText(it.localizedMessage ?: "Mise en corbeille impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showHistoryScreen(serial: String) {
+    loadNativeScreen(
+      "Historique",
+      { showHistoryScreen(serial) },
+      MobileHistoryResponse::class.java,
+      { it.productHistory(serial) }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+        val product = response.product
+      if (product != null) {
+        addSection(product.serial.orEmpty())
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText("$productLabel - ${product.statut.orEmpty()}")
+        addText("Cree par: ${product.createdByUsername ?: "system"} le ${product.createdAt.orEmpty()}")
+        addText("Modifie par: ${product.updatedByUsername ?: product.updatedBy ?: "system"} le ${product.updatedAt.orEmpty()}")
+      }
+      addSection("Logs")
+      response.logs.orEmpty().forEach { log ->
+        val card = addCard()
+        addText("${log.createdAt.orEmpty()} - ${log.action.orEmpty()}", card, 14f, true)
+        addText("${log.username ?: "system"} - ${log.role.orEmpty()}", card, 13f)
+        if (!log.ancienneValeur.isNullOrBlank()) addText("Avant: ${log.ancienneValeur}", card, 12f)
+        if (!log.nouvelleValeur.isNullOrBlank()) addText("Apres: ${log.nouvelleValeur}", card, 12f)
+      }
+    }
+  }
+
+  private fun showQualityScreen(serial: String = "", batchSerials: List<String> = emptyList()) {
+    val cleanBatch = batchSerials
+      .map { it.trim().uppercase(Locale.ROOT) }
+      .filter { it.isNotBlank() }
+      .distinct()
+    val batchQuery = cleanBatch.joinToString(",")
+    loadNativeScreen(
+      if (cleanBatch.isEmpty()) "Controle qualite" else "Controle qualite lot",
+      { showQualityScreen(serial, cleanBatch) },
+      MobileQualityResponse::class.java,
+      { it.quality(serial, batchQuery) }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+      response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
+      val editors = mutableListOf<QualityEditor>()
+      val options = qualityOptions(response.qualityLabels)
+      response.products.orEmpty().forEach { product ->
+        val card = addCard()
+        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
+          .filter { it.isNotBlank() }
+          .joinToString(" / ")
+        addText("${product.serial.orEmpty()} - $productLabel", card, 15f, true)
+        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
+        val quality = response.qualityBySerial?.get(product.serial.orEmpty())
+        val plan = response.qualityPlanBySerial?.get(product.serial.orEmpty())
+        val currentStep = plan?.currentStep ?: quality?.currentStep ?: 1
+        val currentStepName = plan?.currentStepName.orEmpty().ifBlank { "Etape $currentStep" }
+        addText(
+          "$currentStepName - ${(plan?.completedSteps ?: quality?.completedSteps ?: 0)} / ${(plan?.totalSteps ?: quality?.totalSteps ?: 1)} etape(s) validee(s)",
+          card,
+          13f,
+          true
+        )
+        val rules = plan?.currentRules
+          .orEmpty()
+          .ifEmpty {
+            response.qualityRulesByProduct
+              ?.get(product.produit.orEmpty())
+              .orEmpty()
+              .filter { (it.stepOrder ?: 1) == currentStep }
+          }
+          .ifEmpty { defaultQualityRules(product.produit.orEmpty(), currentStep, currentStepName) }
+        val savedByLabel = quality?.checks.orEmpty().associateBy { it.label }
+        val checkEditors = rules.mapIndexed { index, rule ->
+          val label = rule.label.orEmpty().ifBlank { "Controle ${index + 1}" }
+          val displayLabel = if (rule.isBlocking) "$label (bloquant)" else "$label (non bloquant)"
+          val saved = savedByLabel[label]?.value ?: "en_attente"
+          QualityCheckEditor(
+            rule = rule,
+            spinner = addSpinner(displayLabel, options.map { it.second }, qualityLabel(options, saved), card)
+          )
+        }
+        val commentInput = addInput("Commentaire qualite", quality?.commentaire.orEmpty(), card, lines = 2)
+        val moveToStockInput = addCheckBox(
+          "Fiche fin fabrication requise avant stock",
+          checked = false,
+          parent = card
+        )
+        moveToStockInput.isEnabled = false
+        editors.add(
+          QualityEditor(
+            serial = product.serial.orEmpty(),
+            checkEditors = checkEditors,
+            commentInput = commentInput,
+            moveToStockInput = moveToStockInput,
+            options = options,
+            qualityStep = currentStep
+          )
+        )
+      }
+      if (editors.isEmpty()) {
+        addText("Aucun controle qualite en attente.", textSize = 15f, bold = true)
+      } else {
+        addButton("Enregistrer le controle qualite", primary = true) {
+          saveQuality(editors, cleanBatch)
+        }
+      }
+    }
+  }
+
+  private fun qualityOptions(labels: Map<String, String>?): List<Pair<String, String>> {
+    val source = labels ?: mapOf(
+      "en_attente" to "A controler",
+      "ok" to "Controle OK",
+      "ko" to "Non conforme"
+    )
+    return listOf("en_attente", "ok", "ko").map { value -> value to (source[value] ?: value) }
+  }
+
+  private fun qualityLabel(options: List<Pair<String, String>>, value: String?): String {
+    return options.firstOrNull { it.first == value }?.second ?: options.first().second
+  }
+
+  private fun qualityValue(options: List<Pair<String, String>>, label: String): String {
+    return options.firstOrNull { it.second == label }?.first ?: options.first().first
+  }
+
+  private fun defaultQualityRules(productName: String, stepOrder: Int = 1, stepName: String = "Etape 1"): List<QualityRuleDto> {
+    return listOf(
+      QualityRuleDto(productName = productName, label = "Controle visuel", stepOrder = stepOrder, stepName = stepName, sortOrder = 1, isDefault = true),
+      QualityRuleDto(productName = productName, label = "Controle fonctionnel", stepOrder = stepOrder, stepName = stepName, sortOrder = 2, isDefault = true),
+      QualityRuleDto(productName = productName, label = "Controle etiquette", stepOrder = stepOrder, stepName = stepName, sortOrder = 3, isDefault = true)
+    )
+  }
+
+  private fun saveQuality(editors: List<QualityEditor>, batchSerials: List<String> = emptyList()) {
+    val items = editors.map {
+      val checks = it.checkEditors.mapIndexed { index, editor ->
+        QualityCheckValueDto(
+          ruleId = editor.rule.id?.toString().orEmpty().ifBlank { "default_$index" },
+          label = editor.rule.label.orEmpty(),
+          stepOrder = editor.rule.stepOrder ?: it.qualityStep,
+          stepName = editor.rule.stepName ?: "Etape ${it.qualityStep}",
+          isBlocking = editor.rule.isBlocking,
+          value = qualityValue(it.options, selected(editor.spinner))
+        )
+      }
+      QualitySaveItem(
+        serial = it.serial,
+        resultat = "en_attente",
+        controleVisuel = checks.getOrNull(0)?.value ?: "en_attente",
+        controleFonctionnel = checks.getOrNull(1)?.value ?: "en_attente",
+        controleEtiquette = checks.getOrNull(2)?.value ?: "en_attente",
+        commentaire = it.commentInput.text?.toString().orEmpty(),
+        checks = checks,
+        qualityStep = it.qualityStep,
+        moveToStock = it.moveToStockInput.isChecked
+      )
+    }
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          val saved = readJson(
+            api().saveQuality(QualitySaveRequest(activeCsrfToken, items)),
+            MobileQualityResponse::class.java
+          )
+          updateCsrf(saved.csrfToken)
+          if (batchSerials.isEmpty()) {
+            saved
+          } else {
+            readJson(
+              api().quality("", batchSerials.joinToString(",")),
+              MobileQualityResponse::class.java
+            )
+          }
+        }
+      }
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          if (batchSerials.isEmpty()) {
+            showQualityScreen()
+          } else {
+            handleBatchQualitySaved(response, batchSerials)
+          }
+        }
+        .onFailure { addText(it.localizedMessage ?: "Controle qualite impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun handleBatchQualitySaved(response: MobileQualityResponse, batchSerials: List<String>) {
+    val serials = batchSerials
+      .map { it.trim().uppercase(Locale.ROOT) }
+      .filter { it.isNotBlank() }
+      .distinct()
+    val plans = response.qualityPlanBySerial.orEmpty()
+    val relevantSerials = serials.filter { serial ->
+      response.products.orEmpty().any { it.serial == serial }
+    }
+    val failed = relevantSerials.any { plans[it]?.hasFailed == true }
+    val allOk = relevantSerials.isNotEmpty() && relevantSerials.all { plans[it]?.allOk == true }
+    val canContinue = relevantSerials.any {
+      val plan = plans[it]
+      plan != null && !plan.allOk && !plan.hasFailed &&
+        (plan.totalSteps ?: 1) > (plan.completedSteps ?: 0)
+    }
+    val hasMultipleSteps = relevantSerials.any { (plans[it]?.totalSteps ?: 1) > 1 }
+
+    when {
+      failed -> {
+        batchStage = BatchStage.ASSIGNED
+        renderScans()
+        AlertDialog.Builder(this)
+          .setTitle("Lot non conforme")
+          .setMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.")
+          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
+          .show()
+      }
+      allOk -> {
+        batchStage = BatchStage.ASSIGNED
+        renderScans()
+        AlertDialog.Builder(this)
+          .setTitle("Controle qualite OK")
+          .setMessage("Remplis la fiche fin de fabrication avant l'entree en stock.")
+          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+          .setPositiveButton("Fiche fin fabrication") { _, _ -> showManufacturingScreen(relevantSerials) }
+          .show()
+      }
+      hasMultipleSteps && canContinue -> {
+        AlertDialog.Builder(this)
+          .setTitle("Etape enregistree")
+          .setMessage("Une autre etape de controle est disponible pour ce lot.")
+          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+          .setPositiveButton("Controle suivant") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
+          .show()
+      }
+      else -> {
+        AlertDialog.Builder(this)
+          .setTitle("Controle enregistre")
+          .setMessage("Le lot reste en controle qualite.")
+          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
+          .show()
+      }
+    }
+  }
+
+  private fun showBatchLocationDialog(serials: List<String>) {
+    val statuses = activeStatuses.ifEmpty { fallbackStatuses }.filter { it.isNotBlank() }
+    if (statuses.isEmpty()) {
+      finishBatchLot("Controle OK. Aucun statut disponible.")
+      return
+    }
+    var selectedIndex = statuses.indexOf("Stock").takeIf { it >= 0 } ?: 0
+    AlertDialog.Builder(this)
+      .setTitle("Situer les produits")
+      .setMessage("Tous les controles sont OK. Choisis ou placer le lot.")
+      .setSingleChoiceItems(statuses.toTypedArray(), selectedIndex) { _, which ->
+        selectedIndex = which
+      }
+      .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
+      .setPositiveButton("Valider") { _, _ ->
+        assignBatchStatus(serials, statuses[selectedIndex])
+      }
+      .show()
+  }
+
+  private fun assignBatchStatus(serials: List<String>, status: String) {
+    scanStatus.text = "Mise a jour du statut..."
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          var csrf = activeCsrfToken
+          var saved = 0
+          serials.forEach { serial ->
+            val dashboard = readJson(api().dashboard(serial), MobileDashboardResponse::class.java)
+            val product = dashboard.product ?: throw IllegalStateException("$serial : produit introuvable")
+            val response = readJson(
+              api().saveProduct(
+                SaveProductRequest(
+                  csrfToken = csrf,
+                  serial = serial,
+                  produit = product.produit.orEmpty(),
+                  produitSelect = product.produit.orEmpty(),
+                  statut = if (status == "Stock") product.statut.orEmpty() else status,
+                  emplacement = if (status == "Stock") "Stock" else product.emplacement.orEmpty(),
+                  client = product.client.orEmpty(),
+                  dateFab = product.dateFab.orEmpty(),
+                  ordreFabrication = product.ordreFabrication.orEmpty(),
+                  commentaire = product.commentaire.orEmpty()
+                )
+              ),
+              MobileDashboardResponse::class.java
+            )
+            csrf = response.csrfToken ?: csrf
+            saved += 1
+          }
+          csrf to saved
+        }
+      }
+      result
+        .onSuccess { (csrf, saved) ->
+          updateCsrf(csrf)
+          finishBatchLot("$saved produit(s) place(s) en $status.")
+        }
+        .onFailure {
+          scanStatus.text = it.localizedMessage ?: "Mise a jour du statut impossible"
+        }
+    }
+  }
+
+  private fun finishBatchLot(message: String) {
+    scans.clear()
+    currentIndex = -1
+    batchStage = BatchStage.SCANNING
+    saveScans()
+    renderScans()
+    AlertDialog.Builder(this)
+      .setTitle("Lot termine")
+      .setMessage(message)
+      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
+      .show()
+  }
+
+  private fun showSerialGenerateScreen(prefix: String = "", width: Int = 7) {
+    loadNativeScreen(
+      "Generation",
+      { showSerialGenerateScreen(prefix, width) },
+      MobileGenerateConfigResponse::class.java,
+      { it.serialGenerateConfig(prefix, width) }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
+      val lastSerial = response.nextSerialPreview?.takeIf { it.isNotBlank() } ?: "aucun"
+      addText("Dernier numero genere: $lastSerial", textSize = 15f, bold = true)
+      val prefixInput = addInput("Prefixe")
+      val startInput = addInput("Numero de depart")
+      val quantityInput = addInput("Quantite")
+      addButton("Generer les numeros", primary = true) {
+        generateSerials(
+          prefixInput.text?.toString().orEmpty(),
+          "",
+          startInput.text?.toString().orEmpty(),
+          quantityInput.text?.toString()?.toIntOrNull() ?: 0
+        )
+      }
+      addButton("Exporter les actifs XLS") { exportSerials(false, false) }
+      if (response.lastCount > 0) {
+        addButton("Exporter la derniere generation XLS (${response.lastCount})") { exportLastGeneration() }
+      }
+    }
+  }
+
+  private fun generateSerials(prefix: String, separator: String, start: String, quantity: Int) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().generateSerials(
+              GenerateSerialsRequest(activeCsrfToken, prefix, separator, start, quantity)
+            ),
+            MobileGenerateResponse::class.java
+          )
+        }
+      }
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          addText(response.message.orEmpty(), textSize = 15f, bold = true)
+          response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
+          response.result.orEmpty().take(80).forEach { row ->
+            addText("${row.serial.orEmpty()} - ${row.url.orEmpty()}")
+          }
+          addButton("Retour generation") { showSerialGenerateScreen() }
+          if (response.generationId != null) {
+            addButton("Exporter cette generation XLS") { exportLastGeneration() }
+          }
+        }
+        .onFailure { addText(it.localizedMessage ?: "Generation impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showSerialManageScreen() {
+    loadNativeScreen(
+      "Corbeille",
+      { showSerialManageScreen() },
+      MobileManageResponse::class.java,
+      { it.serialsManage() }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
+      addButton("Exporter corbeille XLS") { exportSerials(true, false) }
+
+      addSection("Mettre en corbeille")
+      val serialInput = addInput("Numero precis")
+      addButton("Mettre ce numero en corbeille") {
+        confirmAction("Corbeille", "Deplacer ce numero dans la corbeille ?") {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_serial", serial = serialInput.text?.toString().orEmpty()))
+        }
+      }
+      val prefixInput = addInput("Prefixe")
+      addButton("Mettre un prefixe en corbeille") {
+        confirmAction("Corbeille", "Deplacer tous les produits avec ce prefixe ?") {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_prefixe", deletePrefixe = prefixInput.text?.toString().orEmpty()))
+        }
+      }
+      val categorySpinner = addSpinner("Categorie", response.categories.orEmpty())
+      addButton("Mettre une categorie en corbeille") {
+        confirmAction("Corbeille", "Deplacer cette categorie dans la corbeille ?") {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_categorie", deleteCategorie = selected(categorySpinner)))
+        }
+      }
+      val rangePrefix = addInput("Prefixe plage")
+      val rangeStart = addInput("Debut plage")
+      val rangeEnd = addInput("Fin plage")
+      addButton("Mettre une plage en corbeille") {
+        confirmAction("Corbeille", "Deplacer cette plage dans la corbeille ?") {
+          postSerialAction(
+            SerialActionRequest(
+              activeCsrfToken,
+              "delete_plage",
+              plagePrefixe = rangePrefix.text?.toString().orEmpty(),
+              plageDebut = rangeStart.text?.toString().orEmpty(),
+              plageFin = rangeEnd.text?.toString().orEmpty()
+            )
+          )
+        }
+      }
+
+      addSection("Corbeille")
+      addButton("Restaurer toute la corbeille", primary = true) {
+        confirmAction("Restaurer", "Restaurer toute la corbeille ?") {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_all"))
+        }
+      }
+      addButton("Vider definitivement", primary = true) {
+        confirmAction("Suppression definitive", "Supprimer definitivement toute la corbeille ?") {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "empty_trash"))
+        }
+      }
+      response.trashRows.orEmpty().forEach { row ->
+        val card = addCard()
+        addText(row.serial.orEmpty(), card, 15f, true)
+        addText("${row.produit.orEmpty()} - ${row.statut.orEmpty()}", card)
+        addText("Supprime le: ${row.deletedAt.orEmpty()}", card, 12f)
+        addButton("Restaurer", card) {
+          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_serial", serial = row.serial.orEmpty()))
+        }
+      }
+    }
+  }
+
+  private fun postSerialAction(request: SerialActionRequest) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(api().serialsAction(request), MobileManageResponse::class.java)
+        }
+      }
+      result
+        .onSuccess {
+          updateCsrf(it.csrfToken)
+          showSerialManageScreen()
+        }
+        .onFailure { addText(it.localizedMessage ?: "Action corbeille impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showUsersScreen() {
+    loadNativeScreen(
+      "Utilisateurs",
+      { showUsersScreen() },
+      MobileUsersResponse::class.java,
+      { it.users() }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
+      val usernameInput = addInput("Nom utilisateur")
+      val passwordInput = addInput("Mot de passe", password = true)
+      val roleSpinner = addSpinner("Role", listOf("admin", "operateur", "superadmin"), "operateur")
+      addButton("Creer / mettre a jour", primary = true) {
+        saveUser(
+          usernameInput.text?.toString().orEmpty(),
+          passwordInput.text?.toString().orEmpty(),
+          selected(roleSpinner)
+        )
+      }
+      addSection("Utilisateurs")
+      response.users.orEmpty().forEach { user ->
+        addText("${user.username} - ${user.role}")
+      }
+    }
+  }
+
+  private fun saveUser(username: String, password: String, role: String) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(api().saveUser(UserSaveRequest(activeCsrfToken, username, password, role)), MobileUsersResponse::class.java)
+        }
+      }
+      result
+        .onSuccess { showUsersScreen() }
+        .onFailure { addText(it.localizedMessage ?: "Utilisateur impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun showPasswordScreen() {
+    showNativeLoading("Mot de passe") { showPasswordScreen() }
+    nativeContent.removeAllViews()
+    val currentInput = addInput("Mot de passe actuel", password = true)
+    val newInput = addInput("Nouveau mot de passe", password = true)
+    val confirmInput = addInput("Confirmer le nouveau mot de passe", password = true)
+    addButton("Mettre a jour", primary = true) {
+      updatePassword(
+        currentInput.text?.toString().orEmpty(),
+        newInput.text?.toString().orEmpty(),
+        confirmInput.text?.toString().orEmpty()
+      )
+    }
+  }
+
+  private fun updatePassword(current: String, next: String, confirm: String) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().updatePassword(PasswordUpdateRequest(activeCsrfToken, current, next, confirm)),
+            MessageResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess {
+          updateCsrf(it.csrfToken)
+          addText(it.message.orEmpty(), textSize = 15f, bold = true)
+        }
+        .onFailure { addText(it.localizedMessage ?: "Mot de passe impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun exportSerials(trash: Boolean, unassigned: Boolean) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().exportSerials(
+              trash = if (trash) "1" else "0",
+              unassigned = if (unassigned) "1" else "0"
+            ),
+            CsvExportResponse::class.java
+          )
+        }
+      }
+      result
+        .onSuccess { shareExcelText(it.filename, it.xls ?: it.csv.orEmpty()) }
+        .onFailure { addText(it.localizedMessage ?: "Export Excel impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun exportLastGeneration() {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(api().exportLastGeneration(), CsvExportResponse::class.java)
+        }
+      }
+      result
+        .onSuccess { shareExcelText(it.filename, it.xls ?: it.csv.orEmpty()) }
+        .onFailure { addText(it.localizedMessage ?: "Export generation impossible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun shareExcelText(filename: String, xlsText: String) {
+    val exportDir = File(getExternalFilesDir("exports") ?: filesDir, "xls")
+    exportDir.mkdirs()
+    val safeName = filename.ifBlank { "apsys_qr_export_${fileTimestamp()}.xls" }
+    val file = File(exportDir, safeName)
+    file.writeText(xlsText, Charsets.UTF_8)
+    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+      type = "application/vnd.ms-excel"
+      putExtra(Intent.EXTRA_STREAM, uri)
+      putExtra(Intent.EXTRA_SUBJECT, file.name)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startActivity(Intent.createChooser(intent, "Envoyer le fichier Excel"))
+  }
+
+  private fun readSiteResponse(response: Response<ResponseBody>): String {
+    val raw = if (response.isSuccessful) {
+      response.body()?.string().orEmpty()
+    } else {
+      response.errorBody()?.string().orEmpty()
+    }
+
+    if (!response.isSuccessful) {
+      throw IllegalStateException(siteErrorMessage(response.code(), response.message(), raw))
+    }
+
+    if (raw.isBlank()) {
+      throw IllegalStateException("Reponse site vide")
+    }
+
+    return raw
+  }
+
+  private fun siteErrorMessage(code: Int, status: String, raw: String): String {
+    val siteMessage = parseSiteError(raw)
+    return if (siteMessage.isBlank()) {
+      "Site HTTP $code $status"
+    } else {
+      "Site HTTP $code : $siteMessage"
+    }
+  }
+
+  private fun parseSiteError(raw: String): String {
+    val cleaned = raw.trim()
+    if (cleaned.isBlank()) return ""
+
+    val parsed = runCatching {
+      gson.fromJson(cleaned, ApiErrorResponse::class.java)
+    }.getOrNull()
+
+    return listOf(parsed?.error, parsed?.detail)
+      .firstOrNull { !it.isNullOrBlank() }
+      ?: cleaned.take(180)
+  }
+
+  private fun <T> parseJson(raw: String, type: Class<T>): T {
+    return try {
+      gson.fromJson(raw, type)
+    } catch (error: JsonSyntaxException) {
+      throw IllegalStateException("Reponse site invalide : ${raw.take(120)}", error)
+    }
+  }
+
+  private fun confirmClear() {
+    if (scans.isEmpty()) {
+      scanStatus.text = "Liste deja vide"
+      return
+    }
+
+    AlertDialog.Builder(this)
+      .setTitle("Vider la liste ?")
+      .setMessage("Les scans hors ligne seront supprimes de ce telephone.")
+      .setNegativeButton("Annuler", null)
+      .setPositiveButton("Vider") { _, _ ->
+        scans.clear()
+        resetBatchProgress()
+        currentIndex = -1
+        saveScans()
+        renderScans()
+        scanStatus.text = "Liste videe"
+      }
+      .show()
+  }
+
+  private fun setSpinnerItems(spinner: Spinner, values: List<String>) {
+    spinner.adapter = createSpinnerAdapter(values)
+  }
+
+  private fun createSpinnerAdapter(values: List<String>): ArrayAdapter<String> {
+    return ArrayAdapter(this, R.layout.spinner_item, values).also {
+      it.setDropDownViewResource(R.layout.spinner_dropdown_item)
+    }
+  }
+
+  private fun selected(spinner: Spinner): String {
+    return spinner.selectedItem?.toString().orEmpty()
+  }
+
+  private fun cleanOptions(values: List<String>?): List<String> {
+    return values.orEmpty()
+      .map { it.trim() }
+      .filter { it.isNotBlank() }
+      .distinct()
+  }
+
+  private fun categoryIdForName(categories: List<ProductCategoryDto>, productName: String): Int? {
+    return categories.firstOrNull { it.nom == productName }?.id?.takeIf { it > 0 }
+  }
+
+  private fun setSpinnerSelection(spinner: Spinner, value: String) {
+    val index = (0 until spinner.count).firstOrNull {
+      spinner.getItemAtPosition(it).toString() == value
+    }
+    if (index != null) spinner.setSelection(index)
+  }
+
+  private fun productCategoryOptions(response: MobileDashboardResponse): List<ProductCategoryDto> {
+    val categories = response.productCategories.orEmpty()
+      .filter { it.nom.isNotBlank() && !it.nom.contains("non affect", ignoreCase = true) }
+    if (categories.isNotEmpty()) return categories
+    return (response.operatorCategories ?: response.categories.orEmpty())
+      .filter { it.isNotBlank() && !it.contains("non affect", ignoreCase = true) }
+      .ifEmpty { fallbackProducts.filter { !it.contains("non affect", ignoreCase = true) } }
+      .map { name -> ProductCategoryDto(0, name) }
+  }
+
+  private fun productFamilyOptions(
+    response: MobileDashboardResponse,
+    categories: List<ProductCategoryDto>
+  ): List<ProductFamilyDto> {
+    val families = response.productFamilies.orEmpty()
+    if (families.isNotEmpty()) return families
+    return categories
+      .mapNotNull { category ->
+        val familyId = category.familyId ?: return@mapNotNull null
+        ProductFamilyDto(familyId, category.familyName.orEmpty().ifBlank { "Classe $familyId" })
+      }
+      .distinctBy { it.id }
+  }
+
+  private fun bindProductCategorySpinners(
+    familySpinner: Spinner,
+    productSpinner: Spinner,
+    families: List<ProductFamilyDto>,
+    categories: List<ProductCategoryDto>,
+    selectedProduct: String,
+    extraOptions: List<String> = emptyList()
+  ) {
+    fun refreshProducts() {
+      val familyName = selected(familySpinner)
+      val familyId = families.firstOrNull { it.name == familyName }?.id
+      val values = categories
+        .filter { familyId == null || it.familyId == familyId }
+        .map { it.nom }
+      setSpinnerItems(productSpinner, listOf("") + values + extraOptions)
+      setSpinnerSelection(productSpinner, selectedProduct)
+    }
+    refreshProducts()
+    familySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        refreshProducts()
+      }
+
+      override fun onNothingSelected(parent: AdapterView<*>?) {
+        refreshProducts()
+      }
+    }
+  }
+
+  private fun loadScans() {
+    val json = prefs.getString("scans", null) ?: return
+    val type = object : TypeToken<List<OfflineScan>>() {}.type
+    val restored = runCatching {
+      gson.fromJson<List<OfflineScan>>(json, type)
+    }.getOrNull().orEmpty()
+    scans.clear()
+    scans.addAll(restored.distinctBy { it.serial })
+    currentIndex = scans.lastIndex
+  }
+
+  private fun saveScans() {
+    prefs.edit().putString("scans", gson.toJson(scans)).apply()
+  }
+
+  private fun timestampForCsv(): String {
+    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.FRANCE).format(Date())
+  }
+
+  private fun todayForProduct(): String {
+    return SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
+  }
+
+  private fun fileTimestamp(): String {
+    return SimpleDateFormat("yyyyMMdd_HHmmss", Locale.FRANCE).format(Date())
+  }
+
+  private fun dp(value: Int): Int {
+    return (value * resources.displayMetrics.density).toInt()
+  }
+
+}
+
+data class OfflineScan(
+  val serial: String,
+  val produit: String,
+  val statut: String,
+  val client: String,
+  val dateFab: String,
+  val commentaire: String,
+  val scannedAt: String
+)
+
+enum class BatchStage {
+  SCANNING,
+  VERIFIED,
+  ASSIGNED
+}
+
+enum class ScannerMode {
+  PRODUCTION_BATCH,
+  LOGISTICS
+}
+
+data class QualityEditor(
+  val serial: String,
+  val checkEditors: List<QualityCheckEditor>,
+  val commentInput: EditText,
+  val moveToStockInput: CheckBox,
+  val options: List<Pair<String, String>>,
+  val qualityStep: Int
+)
+
+data class QualityCheckEditor(
+  val rule: QualityRuleDto,
+  val spinner: Spinner
+)
+
+data class ProductAssignmentEditor(
+  val familySpinner: Spinner,
+  val productSpinner: Spinner
+)
+
+data class ManufacturingFinishEditor(
+  val serial: String,
+  val selectedInput: CheckBox,
+  val dateInput: EditText,
+  val orderInput: EditText,
+  val customEditors: List<CustomFieldEditor>
+)
+
+data class ManufacturingStockEditor(
+  val serial: String,
+  val selectedInput: CheckBox,
+  val customEditors: List<CustomFieldEditor>
+)
+
+data class CustomFieldEditor(
+  val fieldId: Int,
+  val input: EditText? = null,
+  val spinner: Spinner? = null
+)

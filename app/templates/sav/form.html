@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/public.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -10,7 +10,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("sav.title", "Demande SAV") }}</h1>
-      <p>{{ ui_edit("sav.subtitle", "Numéro de série :") }} <strong>{{ serial }}</strong></p>
+      <p>{{ ui_edit("sav.subtitle", "NumÃ©ro de sÃ©rie :") }} <strong>{{ serial }}</strong></p>
     </div>
   </div>
 
@@ -23,7 +23,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
         <div class="ds-field">
-          <label>{{ ui_edit("sav.serial", "Numéro de série") }}</label>
+          <label>{{ ui_edit("sav.serial", "NumÃ©ro de sÃ©rie") }}</label>
           <input name="serial" value="{{ serial }}" readonly style="opacity:.7;cursor:default">
         </div>
         <div class="ds-field">
@@ -35,7 +35,7 @@
           <input type="email" name="email" maxlength="190" required>
         </div>
         <div class="ds-field">
-          <label>{{ ui_edit("sav.phone", "Téléphone") }}</label>
+          <label>{{ ui_edit("sav.phone", "TÃ©lÃ©phone") }}</label>
           <input name="telephone" maxlength="50">
         </div>
         <div class="hidden" aria-hidden="true">
@@ -43,7 +43,7 @@
           <input name="website" tabindex="-1" autocomplete="off">
         </div>
         <div class="ds-field" style="margin-bottom:22px">
-          <label>{{ ui_edit("sav.problem", "Problème rencontré") }}</label>
+          <label>{{ ui_edit("sav.problem", "ProblÃ¨me rencontrÃ©") }}</label>
           <textarea name="probleme" minlength="10" maxlength="2000" required rows="5"></textarea>
         </div>
 

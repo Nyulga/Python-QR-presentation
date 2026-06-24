@@ -1,21 +1,21 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/admin.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>Journal des bugs</h1>
-      <p>Exceptions non gérées capturées depuis l'intranet et le miroir public. Les secrets sont rédigés avant persistance.</p>
+      <p>Exceptions non gÃ©rÃ©es capturÃ©es depuis l'intranet et le miroir public. Les secrets sont rÃ©digÃ©s avant persistance.</p>
     </div>
     <div class="ds-ph-actions">
-      <span class="ds-badge">{{ total }} entrée(s){% if entries %} — {{ total - (entries | selectattr('resolved') | list | length) }} non résolue(s){% endif %}</span>
-      <form method="post" action="/admin/bugs/purge" data-confirm="Supprimer toutes les entrées du journal ? Cette action est irréversible.">
+      <span class="ds-badge">{{ total }} entrÃ©e(s){% if entries %} â€” {{ total - (entries | selectattr('resolved') | list | length) }} non rÃ©solue(s){% endif %}</span>
+      <form method="post" action="/admin/bugs/purge" data-confirm="Supprimer toutes les entrÃ©es du journal ? Cette action est irrÃ©versible.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
           <span class="material-symbols-rounded" aria-hidden="true">delete_sweep</span>
@@ -34,7 +34,7 @@
 
   <div class="ds-panel">
 
-    {# ── Barre de filtres ── #}
+    {# â”€â”€ Barre de filtres â”€â”€ #}
     <form class="bugs-filter-bar" method="get" action="/admin/bugs">
       <select name="source">
         <option value="" {% if not source_filter %}selected{% endif %}>Toutes sources</option>
@@ -43,22 +43,22 @@
       </select>
       <label class="check-row">
         <input type="checkbox" name="only_unresolved" value="1" {% if only_unresolved %}checked{% endif %}>
-        Non résolues seulement
+        Non rÃ©solues seulement
       </label>
-      <input type="text" name="q" value="{{ q_filter }}" placeholder="Chercher chemin / exception / message…" maxlength="100" style="flex:1;min-width:180px">
+      <input type="text" name="q" value="{{ q_filter }}" placeholder="Chercher chemin / exception / messageâ€¦" maxlength="100" style="flex:1;min-width:180px">
       <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
         <span class="material-symbols-rounded" aria-hidden="true">search</span>
         Filtrer
       </button>
       {% if source_filter or q_filter or only_unresolved %}
-        <a href="/admin/bugs" class="ds-btn ds-btn-ghost ds-btn-sm">Réinitialiser</a>
+        <a href="/admin/bugs" class="ds-btn ds-btn-ghost ds-btn-sm">RÃ©initialiser</a>
       {% endif %}
     </form>
 
     {% if not entries %}
       <div class="pg-alert-ok">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-        Aucune entrée dans le journal{% if source_filter or q_filter or only_unresolved %} pour ces filtres{% endif %}.
+        Aucune entrÃ©e dans le journal{% if source_filter or q_filter or only_unresolved %} pour ces filtres{% endif %}.
       </div>
     {% else %}
       <div class="pg-table-wrap">
@@ -68,10 +68,10 @@
               <th>#</th>
               <th>Date</th>
               <th>Source</th>
-              <th>Méthode / Chemin</th>
+              <th>MÃ©thode / Chemin</th>
               <th>Exception</th>
               <th>Message</th>
-              <th>État</th>
+              <th>Ã‰tat</th>
               <th></th>
             </tr>
           </thead>
@@ -87,13 +87,13 @@
                 </td>
                 <td>
                   {% if entry.method %}<code class="method-tag">{{ entry.method }}</code>{% endif %}
-                  <span class="ds-muted-sm">{{ entry.path or "—" }}</span>
+                  <span class="ds-muted-sm">{{ entry.path or "â€”" }}</span>
                 </td>
-                <td style="font-family:var(--font-mono);font-size:12.5px">{{ entry.exc_type or "—" }}</td>
-                <td class="ds-muted-sm">{{ (entry.message or "")[:120] }}{% if (entry.message or "") | length > 120 %}…{% endif %}</td>
+                <td style="font-family:var(--font-mono);font-size:12.5px">{{ entry.exc_type or "â€”" }}</td>
+                <td class="ds-muted-sm">{{ (entry.message or "")[:120] }}{% if (entry.message or "") | length > 120 %}â€¦{% endif %}</td>
                 <td>
                   {% if entry.resolved %}
-                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>RÃ©solue</span>
                   {% else %}
                     <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Ouverte</span>
                   {% endif %}
@@ -106,7 +106,7 @@
                       <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Rouvrir</button>
                     {% else %}
                       <input type="hidden" name="resolved" value="1">
-                      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">Résoudre</button>
+                      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">RÃ©soudre</button>
                     {% endif %}
                   </form>
                 </td>
@@ -119,15 +119,15 @@
       {% if total_pages > 1 %}
         <nav class="pg-pager" aria-label="Pagination journal bugs">
           {% if page > 1 %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page-1) }}">Précédent</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page-1) }}">PrÃ©cÃ©dent</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Précédent</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">PrÃ©cÃ©dent</span>
           {% endif %}
           <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if page < total_pages %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page+1) }}">Suivant</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Suivant</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Suivant</span>
           {% endif %}
         </nav>
       {% endif %}

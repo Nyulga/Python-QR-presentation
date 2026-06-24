@@ -1,10 +1,13 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
+{% endblock %}
 
 {% macro custom_field_input(field, base_name, current_value) -%}
   {% if field.field_type == "select" and field.options %}
     {% set manual_value = current_value and current_value not in field.options %}
     <select name="{{ base_name }}_select" data-custom-choice data-manual-field="{{ base_name }}_manual">
-      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
+      <option value="">{{ ui_text("catalog.not_filled", "Non renseignÃ©") }}</option>
       {% for option in field.options %}
         <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
       {% endfor %}
@@ -21,16 +24,16 @@
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("manufacturing.title", "Fin fabrication") }}</h1>
-      <p>{{ ui_edit("manufacturing.subtitle", "Valide la fiche fin de fabrication après contrôle qualité OK, avant toute entrée en stock.") }}</p>
+      <p>{{ ui_edit("manufacturing.subtitle", "Valide la fiche fin de fabrication aprÃ¨s contrÃ´le qualitÃ© OK, avant toute entrÃ©e en stock.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality">
         <span class="material-symbols-rounded" aria-hidden="true">verified</span>
-        {{ ui_edit("manufacturing.back_quality", "Contrôle qualité") }}
+        {{ ui_edit("manufacturing.back_quality", "ContrÃ´le qualitÃ©") }}
       </a>
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/logistique">
         <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
@@ -46,28 +49,28 @@
     </div>
   {% endif %}
 
-  {# ── KPI rapides ── #}
+  {# â”€â”€ KPI rapides â”€â”€ #}
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px">
-    <a class="ds-kpi" href="#pending_table" style="--c:#bd7d1f;text-decoration:none">
+    <a class="ds-kpi" href="#pending_table" style="--c:var(--warn);text-decoration:none">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">assignment</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_pending }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("manufacturing.pending_count", "Fiches à remplir") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("manufacturing.pending_count", "Fiches Ã  remplir") }}</div>
       </div>
     </a>
-    <a class="ds-kpi" href="#manufacturing_stock" style="--c:#1f9d6b;text-decoration:none">
+    <a class="ds-kpi" href="#manufacturing_stock" style="--c:var(--ok-icon);text-decoration:none">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_ready_stock }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("manufacturing.ready_stock_count", "Prêts à entrer en stock") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("manufacturing.ready_stock_count", "PrÃªts Ã  entrer en stock") }}</div>
       </div>
     </a>
   </div>
 
-  {# ══════════════════ SECTION 1 : Fiches à remplir ══════════════════ #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• SECTION 1 : Fiches Ã  remplir â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   <div id="pending_table" class="ds-panel">
     <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("manufacturing.pending_section", "Fiches fin de fabrication à remplir") }}</span>
+      <span class="ds-panel-head-title">{{ ui_edit("manufacturing.pending_section", "Fiches fin de fabrication Ã  remplir") }}</span>
       {% if total_pending %}<span class="ds-badge">{{ total_pending }}</span>{% endif %}
     </div>
 
@@ -76,7 +79,7 @@
       <div class="pg-toolbar-field" style="flex:2;max-width:340px">
         <label for="mfgQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
         <input id="mfgQ" name="q" value="{{ query }}"
-               placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, statut...') }}" maxlength="100">
+               placeholder="{{ ui_text('products.search_placeholder', 'NumÃ©ro, sous-ensemble, statut...') }}" maxlength="100">
       </div>
       <div class="pg-toolbar-field">
         <label for="mfgFamily">{{ ui_edit("products.family_filter", "Produit") }}</label>
@@ -94,7 +97,7 @@
           {% for category in product_categories %}
             <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}"
                     {% if category.id == product_type_filter %}selected{% endif %}>
-              {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+              {% if category.family_name %}{{ category.family_name }} â€” {% endif %}{{ category.nom }}
             </option>
           {% endfor %}
         </select>
@@ -113,7 +116,7 @@
     {% if not pending_products %}
       <div class="pg-alert-ok">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-        {{ ui_edit("manufacturing.empty_pending", "Aucune fiche fin de fabrication à remplir avec ces filtres.") }}
+        {{ ui_edit("manufacturing.empty_pending", "Aucune fiche fin de fabrication Ã  remplir avec ces filtres.") }}
       </div>
     {% else %}
       <form method="post" action="/fin-fabrication/save">
@@ -145,8 +148,8 @@
           <table class="pg-table manufacturing-table">
             <thead>
               <tr>
-                <th>{{ ui_edit("logistique.select", "Sélection") }}</th>
-                <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+                <th>{{ ui_edit("logistique.select", "SÃ©lection") }}</th>
+                <th>{{ ui_edit("quality.serial", "NumÃ©ro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
                 <th>{{ ui_edit("settings.fields.date_fab", "Date fab.") }}</th>
@@ -163,7 +166,7 @@
                   <td>
                     <label class="pg-check-row">
                       <input type="checkbox" name="serial[]" value="{{ product.serial }}">
-                      <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                      <span class="sr-only">{{ ui_edit("logistique.select", "SÃ©lection") }}</span>
                     </label>
                   </td>
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
@@ -196,18 +199,18 @@
     {% endif %}
   </div>
 
-  {# ══════════════════ SECTION 2 : Entrée en stock ══════════════════ #}
+  {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• SECTION 2 : EntrÃ©e en stock â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   <div id="manufacturing_stock" class="ds-panel">
     <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("manufacturing.stock_title", "Entrée en stock") }}</span>
-      {% if total_ready_stock %}<span class="ds-badge">{{ total_ready_stock }} {{ ui_edit("manufacturing.ready_stock_count", "prêts") }}</span>{% endif %}
+      <span class="ds-panel-head-title">{{ ui_edit("manufacturing.stock_title", "EntrÃ©e en stock") }}</span>
+      {% if total_ready_stock %}<span class="ds-badge">{{ total_ready_stock }} {{ ui_edit("manufacturing.ready_stock_count", "prÃªts") }}</span>{% endif %}
     </div>
-    <p style="padding:12px 20px 0;font-size:13px;color:var(--text-muted);margin:0">{{ ui_edit("manufacturing.stock_subtitle", "Ces produits ont une fiche fin de fabrication validée. Renseigne les champs logistiques puis mets-les en stock.") }}</p>
+    <p style="padding:12px 20px 0;font-size:13px;color:var(--text-muted);margin:0">{{ ui_edit("manufacturing.stock_subtitle", "Ces produits ont une fiche fin de fabrication validÃ©e. Renseigne les champs logistiques puis mets-les en stock.") }}</p>
 
     {% if not ready_stock_products %}
       <div class="pg-alert-ok">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-        {{ ui_edit("manufacturing.empty_stock", "Aucun produit prêt à mettre en stock avec ces filtres.") }}
+        {{ ui_edit("manufacturing.empty_stock", "Aucun produit prÃªt Ã  mettre en stock avec ces filtres.") }}
       </div>
     {% else %}
       <form method="post" action="/fin-fabrication/stock">
@@ -231,8 +234,8 @@
           <table class="pg-table manufacturing-table">
             <thead>
               <tr>
-                <th>{{ ui_edit("logistique.select", "Sélection") }}</th>
-                <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+                <th>{{ ui_edit("logistique.select", "SÃ©lection") }}</th>
+                <th>{{ ui_edit("quality.serial", "NumÃ©ro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
                 <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre fab.") }}</th>
@@ -247,7 +250,7 @@
                   <td>
                     <label class="pg-check-row">
                       <input type="checkbox" name="serial[]" value="{{ product.serial }}">
-                      <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                      <span class="sr-only">{{ ui_edit("logistique.select", "SÃ©lection") }}</span>
                     </label>
                   </td>
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
@@ -275,15 +278,15 @@
       {% if total_pages > 1 %}
         <nav class="pg-pager" aria-label="{{ ui_text('manufacturing.pagination_label', 'Pagination fin fabrication') }}">
           {% if has_previous_page %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/fin-fabrication', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/fin-fabrication', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</span>
           {% endif %}
           <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if has_next_page %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/fin-fabrication', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
           {% endif %}
         </nav>
       {% endif %}

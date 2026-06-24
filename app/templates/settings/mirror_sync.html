@@ -1,17 +1,17 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/settings.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("mirror.title", "Synchronisation SQL miroir") }}</h1>
-      <p>{{ ui_edit("mirror.subtitle", "Copie uniquement les jeux de données autorisés vers une deuxième base SQL.") }}</p>
+      <p>{{ ui_edit("mirror.subtitle", "Copie uniquement les jeux de donnÃ©es autorisÃ©s vers une deuxiÃ¨me base SQL.") }}</p>
     </div>
   </div>
 
@@ -27,7 +27,7 @@
 
     <div style="display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start">
 
-      {# ── Colonne gauche : configuration ── #}
+      {# â”€â”€ Colonne gauche : configuration â”€â”€ #}
       <div class="ds-stack">
 
         <div class="ds-panel">
@@ -37,11 +37,11 @@
           <div style="padding:18px">
             {% if mirror_configured %}
               <div class="mirror-config-info">
-                <strong>{{ ui_edit("mirror.env_ready", "Base miroir configurée dans .env") }}</strong>
+                <strong>{{ ui_edit("mirror.env_ready", "Base miroir configurÃ©e dans .env") }}</strong>
                 <div class="mirror-target-grid">
                   <span>{{ ui_edit("mirror.target_type", "Type de cible") }}</span>
                   <strong>{% if mirror_target.is_external %}{{ ui_edit("mirror.target_external", "Base SQL externe") }}{% else %}{{ ui_edit("mirror.target_internal", "Base SQL locale / Docker") }}{% endif %}</strong>
-                  <span>{{ ui_edit("mirror.target_host", "Hôte") }}</span>
+                  <span>{{ ui_edit("mirror.target_host", "HÃ´te") }}</span>
                   <strong>{{ mirror_target.host }}</strong>
                   <span>{{ ui_edit("mirror.target_port", "Port") }}</span>
                   <strong>{{ mirror_target.port }}</strong>
@@ -50,7 +50,7 @@
                   <span>{{ ui_edit("mirror.target_user", "Utilisateur") }}</span>
                   <strong>{{ mirror_target.user }}</strong>
                   <span>{{ ui_edit("mirror.public_base_url", "URL publique") }}</span>
-                  <strong>{{ mirror_target.public_base_url or "—" }}</strong>
+                  <strong>{{ mirror_target.public_base_url or "â€”" }}</strong>
                 </div>
               </div>
             {% else %}
@@ -67,7 +67,7 @@
 
             <div class="qr-link-box">
               <h3>{{ ui_edit("mirror.qr_link_section", "Lien QR public") }}</h3>
-              <p>{{ ui_edit("mirror.qr_link_help", "Les QR codes pointent vers l'URL publique définie dans l'onglet Fiche publique.") }}</p>
+              <p>{{ ui_edit("mirror.qr_link_help", "Les QR codes pointent vers l'URL publique dÃ©finie dans l'onglet Fiche publique.") }}</p>
               <div>
                 <strong style="font-size:13px;color:var(--ink)">{{ qr_preview_url }}</strong><br>
                 <code>{{ qr_template }}</code>
@@ -82,9 +82,9 @@
           </div>
           <div style="padding:18px">
             <div class="mirror-last-status">
-              <strong>{{ sync_settings.last_status or "Jamais lancé" }}</strong>
+              <strong>{{ sync_settings.last_status or "Jamais lancÃ©" }}</strong>
               {% if sync_settings.last_message %}
-                <p>{{ sync_settings.last_run_at }} — {{ sync_settings.last_message }}</p>
+                <p>{{ sync_settings.last_run_at }} â€” {{ sync_settings.last_message }}</p>
               {% endif %}
               {% if sync_settings.last_counts %}
                 <p>{{ sync_settings.last_counts }}</p>
@@ -106,21 +106,21 @@
 
       </div>
 
-      {# ── Colonne droite : mapping ── #}
+      {# â”€â”€ Colonne droite : mapping â”€â”€ #}
       <div class="ds-panel">
         <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("mirror.mapping_title", "Champs synchronisés vers la BD miroir") }}</span>
+          <span class="ds-panel-head-title">{{ ui_edit("mirror.mapping_title", "Champs synchronisÃ©s vers la BD miroir") }}</span>
         </div>
         <div class="ds-panel-row-lg">
-          <p style="font-size:13px;color:var(--text-muted);margin:0 0 20px">{{ ui_edit("mirror.mapping_help", "Par table miroir, choisis les colonnes répliquées. Les clés (numéro de série) sont toujours synchronisées.") }}</p>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 20px">{{ ui_edit("mirror.mapping_help", "Par table miroir, choisis les colonnes rÃ©pliquÃ©es. Les clÃ©s (numÃ©ro de sÃ©rie) sont toujours synchronisÃ©es.") }}</p>
 
-          {# ── Table : fiche publique ── #}
+          {# â”€â”€ Table : fiche publique â”€â”€ #}
           <div class="mirror-table-card" data-mirror-table>
             <div class="mirror-table-head">
               <span class="mirror-table-icon" style="--c: var(--ok-icon);">QR</span>
               <span class="mirror-table-name">mirror_public_product_sheets</span>
               <span class="ds-muted-sm">{{ ui_edit("mirror.table_product_sheet", "Fiche publique produit") }}</span>
-              <span class="ds-badge mirror-count" data-mirror-count>—</span>
+              <span class="ds-badge mirror-count" data-mirror-count>â€”</span>
             </div>
             <div class="mirror-col-grid">
               {% for key, field in public_fields.items() %}
@@ -129,7 +129,7 @@
                     <input type="hidden" name="public_fields[]" value="{{ key }}">
                     <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
-                    <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+                    <span class="ds-badge mirror-lock">ðŸ”’ {{ ui_edit("mirror.key_badge", "ClÃ©") }}</span>
                   {% else %}
                     <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
@@ -151,10 +151,10 @@
             </div>
           </div>
 
-          {# Aperçu fiche publique #}
+          {# AperÃ§u fiche publique #}
           <div class="preview-card">
-            <h3>{{ ui_edit("mirror.public_preview", "Aperçu fiche publique") }}</h3>
-            <p>{{ ui_edit("mirror.public_preview_live", "Aperçu fictif mis à jour en direct selon les cases cochées.") }}</p>
+            <h3>{{ ui_edit("mirror.public_preview", "AperÃ§u fiche publique") }}</h3>
+            <p>{{ ui_edit("mirror.public_preview_live", "AperÃ§u fictif mis Ã  jour en direct selon les cases cochÃ©es.") }}</p>
             <div class="public-sheet-preview" data-preview-group="public">
               {% for row in public_preview_rows %}
                 <div class="public-preview-row {% if not row.selected %}hidden{% endif %}"
@@ -164,17 +164,17 @@
                   <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ row.source }}</code></small>
                 </div>
               {% endfor %}
-              <p class="muted {% if public_preview_rows | selectattr('selected') | list %}hidden{% endif %}" data-preview-empty>{{ ui_edit("mirror.no_preview_field", "Aucun champ public sélectionné.") }}</p>
+              <p class="muted {% if public_preview_rows | selectattr('selected') | list %}hidden{% endif %}" data-preview-empty>{{ ui_edit("mirror.no_preview_field", "Aucun champ public sÃ©lectionnÃ©.") }}</p>
             </div>
           </div>
 
-          {# ── Table : bundles publics ── #}
+          {# â”€â”€ Table : bundles publics â”€â”€ #}
           <div class="mirror-table-card" data-mirror-table style="margin-top:24px">
             <div class="mirror-table-head">
               <span class="mirror-table-icon" style="--c: var(--info);">BDL</span>
               <span class="mirror-table-name">mirror_public_bundles</span>
               <span class="ds-muted-sm">{{ ui_edit("mirror.table_bundles", "Bundles publics") }}</span>
-              <span class="ds-badge mirror-count" data-mirror-count>—</span>
+              <span class="ds-badge mirror-count" data-mirror-count>â€”</span>
             </div>
             <div class="mirror-col-grid">
               {% for key, field in public_bundle_fields.items() %}
@@ -183,7 +183,7 @@
                     <input type="hidden" name="public_bundle_fields[]" value="{{ key }}">
                     <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
-                    <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+                    <span class="ds-badge mirror-lock">ðŸ”’ {{ ui_edit("mirror.key_badge", "ClÃ©") }}</span>
                   {% else %}
                     <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
@@ -196,7 +196,7 @@
             </div>
           </div>
 
-          {# Aperçu bundle public #}
+          {# AperÃ§u bundle public #}
           {% set bundle_samples = {
             "product_serial": "MUZA0042",
             "product_family": "MUZA",
@@ -207,12 +207,12 @@
             "client": "Innled",
             "date_fab": "13/06/2026",
             "quality_resultat": "Conforme",
-            "quality_progress": "8 / 8 étape(s)",
+            "quality_progress": "8 / 8 Ã©tape(s)",
             "quality_updated_at": "13/06/2026 14:20"
           } %}
           <div class="preview-card">
-            <h3>{{ ui_edit("mirror.bundle_preview", "Aperçu fiche bundle publique") }}</h3>
-            <p>{{ ui_edit("mirror.bundle_preview_live", "Colonnes affichées dans le tableau des produits d'un bundle public. Aperçu fictif en direct.") }}</p>
+            <h3>{{ ui_edit("mirror.bundle_preview", "AperÃ§u fiche bundle publique") }}</h3>
+            <p>{{ ui_edit("mirror.bundle_preview_live", "Colonnes affichÃ©es dans le tableau des produits d'un bundle public. AperÃ§u fictif en direct.") }}</p>
             <div class="public-sheet-preview" data-preview-group="bundle">
               {% for key, field in public_bundle_fields.items() %}
                 <div class="public-preview-row {% if not (key in public_sheet_settings.bundle_fields or field.required) %}hidden{% endif %}"
@@ -222,7 +222,7 @@
                   <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></small>
                 </div>
               {% endfor %}
-              <p class="muted hidden" data-preview-empty>{{ ui_edit("mirror.no_preview_bundle_field", "Aucune colonne bundle sélectionnée.") }}</p>
+              <p class="muted hidden" data-preview-empty>{{ ui_edit("mirror.no_preview_bundle_field", "Aucune colonne bundle sÃ©lectionnÃ©e.") }}</p>
             </div>
           </div>
 

@@ -1,11 +1,14 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from "_chips.html" import status_chip %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.0.1">
+{% endblock %}
 
 {% macro custom_field_input(field, base_name, current_value) -%}
   {% if field.field_type == "select" and field.options %}
     {% set manual_value = current_value and current_value not in field.options %}
     <select name="{{ base_name }}_select" data-custom-choice data-manual-field="{{ base_name }}_manual">
-      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
+      <option value="">{{ ui_text("catalog.not_filled", "Non renseignÃ©") }}</option>
       {% for option in field.options %}
         <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
       {% endfor %}
@@ -24,7 +27,7 @@
   {% if field.options or field.key == "client" %}
     {% set manual_value = field.key != "client" and current_value and current_value not in field.options %}
     <select name="{{ base_name }}_select" data-custom-choice data-manual-field="logi-{{ field.key }}-{{ serial }}-manual">
-      <option value="">{{ ui_text("catalog.not_filled", "Non renseigné") }}</option>
+      <option value="">{{ ui_text("catalog.not_filled", "Non renseignÃ©") }}</option>
       {% for option in field.options %}
         <option value="{{ option }}" {% if option == current_value %}selected{% endif %}>{{ option }}</option>
       {% endfor %}
@@ -48,11 +51,11 @@
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("logistique.title", "Logistique") }}</h1>
-      <p>{{ ui_edit("logistique.subtitle", "Produits disponibles en stock, prêts pour expédition ou regroupement en bundle.") }}</p>
+      <p>{{ ui_edit("logistique.subtitle", "Produits disponibles en stock, prÃªts pour expÃ©dition ou regroupement en bundle.") }}</p>
     </div>
   </div>
 
@@ -65,7 +68,7 @@
 
   <div style="display:grid;grid-template-columns:1fr 300px;gap:22px;align-items:start">
 
-    {# ══════════════════ PANNEAU STOCK ══════════════════ #}
+    {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• PANNEAU STOCK â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
     <div class="ds-panel">
       <div class="ds-panel-head">
         <span class="ds-panel-head-title">{{ ui_edit("logistique.stock_panel_title", "Produits en stock") }}</span>
@@ -77,7 +80,7 @@
         <div class="pg-toolbar-field" style="flex:2;max-width:300px">
           <label for="logiQ">{{ ui_edit("products.search_label", "Recherche") }}</label>
           <input id="logiQ" name="q" value="{{ query }}"
-                 placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, client...') }}" maxlength="100">
+                 placeholder="{{ ui_text('products.search_placeholder', 'NumÃ©ro, sous-ensemble, client...') }}" maxlength="100">
         </div>
         <div class="pg-toolbar-field">
           <label for="logiFamily">{{ ui_edit("products.family_filter", "Produit") }}</label>
@@ -95,7 +98,7 @@
             {% for category in product_categories %}
               <option value="{{ category.id }}" data-family-id="{{ category.family_id or 0 }}"
                       {% if category.id == product_type_filter %}selected{% endif %}>
-                {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+                {% if category.family_name %}{{ category.family_name }} â€” {% endif %}{{ category.nom }}
               </option>
             {% endfor %}
           </select>
@@ -122,19 +125,19 @@
 
           {# Actions de lot #}
           <div class="pg-batch" style="background:rgba(7,27,59,.03)">
-            <div class="pg-batch-title">{{ ui_edit("logistique.order_number", "Numéro de commande") }}</div>
+            <div class="pg-batch-title">{{ ui_edit("logistique.order_number", "NumÃ©ro de commande") }}</div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <input name="order_number" placeholder="{{ ui_text('logistique.order_number_ph', 'CMD-2026-001') }}"
                      maxlength="150" required
                      style="height:40px;padding:0 12px;font-size:13.5px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;flex:1;max-width:260px">
               <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
                 <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
-                {{ ui_edit("logistique.create_bundle", "Créer un Bundle") }}
+                {{ ui_edit("logistique.create_bundle", "CrÃ©er un Bundle") }}
               </button>
               <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit" formaction="/logistique/ship"
-                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Expédier les produits sélectionnés ?') }}">
+                      data-confirm="{{ ui_text('logistique.ship_confirm', 'ExpÃ©dier les produits sÃ©lectionnÃ©s ?') }}">
                 <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
-                {{ ui_edit("logistique.ship", "Expédier sans bundle") }}
+                {{ ui_edit("logistique.ship", "ExpÃ©dier sans bundle") }}
               </button>
               {% if logistique_fields or logistique_system_fields %}
                 <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" formaction="/logistique/fields/save" formnovalidate>
@@ -148,7 +151,7 @@
           {# Champs fixes en lot #}
           {% if logistique_system_fields %}
             <div class="pg-batch">
-              <div class="pg-batch-title">{{ ui_edit("logistique.system_batch_title", "Champs fixes à appliquer à la sélection") }}</div>
+              <div class="pg-batch-title">{{ ui_edit("logistique.system_batch_title", "Champs fixes Ã  appliquer Ã  la sÃ©lection") }}</div>
               <div class="pg-batch-grid">
                 {% for field in logistique_system_fields %}
                   <div>
@@ -179,8 +182,8 @@
             <table class="pg-table">
               <thead>
                 <tr>
-                  <th>{{ ui_edit("logistique.select", "Sél.") }}</th>
-                  <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+                  <th>{{ ui_edit("logistique.select", "SÃ©l.") }}</th>
+                  <th>{{ ui_edit("quality.serial", "NumÃ©ro") }}</th>
                   <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                   <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
                   <th>{{ ui_edit("settings.fields.ordre_fabrication", "OF") }}</th>
@@ -197,7 +200,7 @@
                     <td>
                       <label class="pg-check-row">
                         <input type="checkbox" name="serial[]" value="{{ product.serial }}">
-                        <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                        <span class="sr-only">{{ ui_edit("logistique.select", "SÃ©lection") }}</span>
                       </label>
                     </td>
                     <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
@@ -222,28 +225,28 @@
         {% if total_pages > 1 %}
           <nav class="pg-pager" aria-label="Pagination logistique">
             {% if has_previous_page %}
-              <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+              <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</a>
             {% else %}
-              <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+              <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "PrÃ©cÃ©dent") }}</span>
             {% endif %}
             <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
             {% if has_next_page %}
               <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/logistique', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
             {% else %}
-              <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+              <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
             {% endif %}
           </nav>
         {% endif %}
       {% endif %}
     </div>
 
-    {# ══════════════════ PANNEAU BUNDLES ══════════════════ #}
+    {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• PANNEAU BUNDLES â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
     <div class="ds-panel">
       <div class="ds-panel-head">
-        <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles récents") }}</span>
+        <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles rÃ©cents") }}</span>
       </div>
       {% if not bundles %}
-        <p style="padding:20px;font-size:13px;color:var(--text-muted)">{{ ui_edit("logistique.bundles_empty", "Aucun bundle créé pour l'instant.") }}</p>
+        <p style="padding:20px;font-size:13px;color:var(--text-muted)">{{ ui_edit("logistique.bundles_empty", "Aucun bundle crÃ©Ã© pour l'instant.") }}</p>
       {% else %}
         <div class="pg-table-wrap">
           <table class="pg-table">

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -41,188 +41,193 @@
   {# ══════════════════════════════════════════════════════════════════ #}
   {% if article_catalog_mode %}
 
-    {# Guide de flux #}
-    <div class="catalog-guide">
-      <div>
-        <strong>1</strong>
-        <span>{{ ui_edit("catalog.guide_family_title", "Produit (famille)") }}</span>
-        <small>{{ ui_edit("catalog.guide_family_help", "L'ensemble complet : Muza, Technopar 4, Eve…") }}</small>
-      </div>
-      <div>
-        <strong>2</strong>
-        <span>{{ ui_edit("catalog.guide_article_title", "Sous-ensemble") }}</span>
-        <small>{{ ui_edit("catalog.guide_article_help", "L'élément fabriqué dans ce Produit : Caisson Muza, Tête Muza…") }}</small>
-      </div>
-      <div>
-        <strong>3</strong>
-        <span>{{ ui_edit("catalog.guide_serial_title", "Affecter un n° de série") }}</span>
-        <small>{{ ui_edit("catalog.guide_serial_help", "Scanner ou saisir le numéro de série.") }}</small>
-      </div>
-      <div>
-        <strong>4</strong>
-        <span>{{ ui_edit("catalog.guide_fields_title", "Remplir la fiche") }}</span>
-        <small>{{ ui_edit("catalog.guide_fields_help", "Statut, emplacement, classes, date…") }}</small>
-      </div>
-    </div>
+    <div class="rules-shell">
 
-    <div class="catalog-flow">
+      {# ── Panneau gauche : liste des Produits ── #}
+      {% include "partials/rules_context.html" %}
 
-      {# ── Étape 1 : Produits (familles) ── #}
-      <details class="catalog-step-card" open>
-        <summary>
-          <span>
-            <strong>{{ ui_edit("catalog.product_families", "Produits") }}</strong>
-            <span class="muted">{{ ui_edit("catalog.family_step_help", "Niveau le plus haut. Exemples : Muza, Technopar 4, Eve.") }}</span>
-          </span>
-          <span class="ds-badge">{{ ui_edit("catalog.step_1", "Étape 1") }}</span>
-        </summary>
-        <div>
-          <form method="post" action="/products/categories">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {# ── Zone de travail ── #}
+      <div class="rules-workspace">
 
-            <div class="reference-list">
-              {% for family in product_families %}
-                <div class="reference-row">
-                  <input type="hidden" name="family_id[]" value="{{ family.id }}">
-                  <input name="family_name_{{ family.id }}" value="{{ family.name }}" maxlength="120" aria-label="{{ ui_text('catalog.family_input_aria', 'Nom du Produit') }}">
-                  <button
-                    class="ds-btn ds-btn-red ds-btn-sm"
-                    type="submit"
-                    formaction="/products/families/delete"
-                    name="family_id"
-                    value="{{ family.id }}"
-                    data-confirm="{{ ui_text('catalog.delete_family_confirm', 'Supprimer ce Produit s il ne contient aucun sous-ensemble ?') }}"
-                  >{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
+        {# ── Onglets de navigation ── #}
+        <div class="rules-tabs">
+          <a class="rules-tabs__item"
+             href="/products/create?product_family_id={{ rules_selected_family_id }}"
+             {% if rules_active_tab == "structure" %}aria-current="page"{% endif %}>
+            <span class="rules-tabs__num">1</span>
+            {{ ui_edit("rules.tab_structure", "Structure") }}
+          </a>
+          <a class="rules-tabs__item"
+             href="/products/attributes?product_family_id={{ rules_selected_family_id }}"
+             {% if rules_active_tab == "internal" %}aria-current="page"{% endif %}>
+            <span class="rules-tabs__num">2</span>
+            {{ ui_edit("rules.tab_internal", "Fiche interne") }}
+          </a>
+          <a class="rules-tabs__item"
+             href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}"
+             {% if rules_active_tab == "quality" %}aria-current="page"{% endif %}>
+            <span class="rules-tabs__num">3</span>
+            {{ ui_edit("rules.tab_quality", "Règles QC") }}
+          </a>
+          <a class="rules-tabs__item"
+             href="/settings/public-product-sheet?product_family_id={{ rules_selected_family_id }}"
+             {% if rules_active_tab == "public" %}aria-current="page"{% endif %}>
+            <span class="rules-tabs__num">4</span>
+            {{ ui_edit("rules.tab_public", "Fiche publique") }}
+          </a>
+        </div>
+
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">
+              {% if rules_selected_family %}{{ rules_selected_family.name }}
+              {% else %}{{ ui_edit("catalog.product_families", "Produits") }}{% endif %}
+            </span>
+            <span class="rules-scope-badge">{{ ui_edit("rules.scope_product", "Produit sélectionné") }}</span>
+          </div>
+          <div class="ds-panel-row-lg">
+
+            {# ── Formulaire principal : renommer + gérer les sous-ensembles ── #}
+            {% if rules_selected_family %}
+            <form method="post" action="/products/categories">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+
+              {# Renommer le Produit sélectionné #}
+              <div class="rules-work-section">
+                <h3>{{ ui_edit("catalog.product_families", "Produit") }}</h3>
+                <input type="hidden" name="family_id[]" value="{{ rules_selected_family.id }}">
+                <div class="row" style="align-items:center;gap:8px">
+                  <input name="family_name_{{ rules_selected_family.id }}"
+                         value="{{ rules_selected_family.name }}"
+                         maxlength="120">
+                  <button class="ds-btn ds-btn-red ds-btn-sm"
+                          type="submit"
+                          formaction="/products/families/delete"
+                          name="family_id"
+                          value="{{ rules_selected_family.id }}"
+                          data-confirm="{{ ui_text('catalog.delete_family_confirm', 'Supprimer ce Produit s il ne contient aucun sous-ensemble ?') }}">
+                    {{ ui_edit("catalog.delete_button", "Supprimer") }}
+                  </button>
                 </div>
-              {% endfor %}
-            </div>
-
-            <div class="catalog-pane-add" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
-              <label>{{ ui_edit("catalog.add_family_label", "Ajouter un Produit") }}</label>
-              <div class="row">
-                <input name="new_family_name" placeholder="{{ ui_text('catalog.add_family_placeholder', 'Exemple : Muza, Technopar 4, Eve') }}" maxlength="120">
-                <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("catalog.save_families", "Enregistrer les Produits") }}</button>
               </div>
-            </div>
-          </form>
-        </div>
-      </details>
 
-      {# ── Étape 2 : Sous-ensembles par Produit ── #}
-      <details class="catalog-step-card" open>
-        <summary>
-          <span>
-            <strong>{{ ui_edit("catalog.product_subclasses", "Sous-ensembles par Produit") }}</strong>
-            <span class="muted">{{ ui_edit("catalog.articles_step_help", "Les éléments fabriqués et contrôlés dans chaque Produit.") }}</span>
-          </span>
-          <span class="ds-badge">{{ ui_edit("catalog.step_2", "Étape 2") }}</span>
-        </summary>
-        <div>
-          <form method="post" action="/products/categories">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-            <div class="md" data-md>
-              <nav class="md-list">
-                <div class="md-list-head">{{ ui_edit("catalog.product_families", "Produits") }}</div>
-                {% for family in product_families %}
-                  <button type="button" class="md-go" data-md-go="fam-{{ family.id }}">
-                    <span class="md-go-t">{{ family.name }}</span>
-                  </button>
-                {% endfor %}
-                {% set unclassified_nav = namespace(count=0) %}
-                {% for category in product_categories %}
-                  {% if not category.family_id and category.nom != unassigned_product %}{% set unclassified_nav.count = unclassified_nav.count + 1 %}{% endif %}
-                {% endfor %}
-                {% if unclassified_nav.count > 0 %}
-                  <button type="button" class="md-go" data-md-go="fam-none">
-                    <span class="md-go-t">{{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}</span>
-                    <span class="ds-badge">{{ unclassified_nav.count }}</span>
-                  </button>
-                {% endif %}
-              </nav>
-
-              <div class="md-detail">
-                {% for family in product_families %}
-                  {% set family_counter = namespace(count=0) %}
-                  <section class="md-pane" data-md-pane="fam-{{ family.id }}">
-                    <div class="md-pane-head"><h2>{{ family.name }}</h2></div>
-                    <div class="reference-list compact-list">
-                      {% for category in product_categories %}
-                        {% if category.family_id == family.id and category.nom != unassigned_product %}
-                          {% set family_counter.count = family_counter.count + 1 %}
-                          <div class="reference-row catalog-article-row">
-                            <input type="hidden" name="category_id[]" value="{{ category.id }}">
-                            <input name="category_name_{{ category.id }}" value="{{ category.nom }}" maxlength="150" aria-label="{{ ui_text('catalog.article_input_aria', 'Nom du sous-ensemble') }}">
-                            <input type="hidden" name="category_family_id_{{ category.id }}" value="{{ category.family_id or '' }}">
-                            <button
-                              class="ds-btn ds-btn-red ds-btn-sm"
-                              type="submit"
-                              formaction="/products/categories/delete"
-                              name="category_id"
-                              value="{{ category.id }}"
-                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'
-                            >{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
-                          </div>
-                        {% endif %}
-                      {% endfor %}
-                      {% if family_counter.count == 0 %}
-                        <p class="ds-muted-sm">{{ ui_edit("catalog.no_articles_in_family", "Aucun sous-ensemble rattaché à ce Produit pour le moment.") }}</p>
-                      {% endif %}
-                    </div>
-                    <div class="catalog-pane-add">
-                      <label>{{ ui_edit("catalog.add_article_in_product", "Ajouter un sous-ensemble à") }} {{ family.name }}</label>
-                      <div class="row">
-                        <input name="new_category_name_{{ family.id }}" placeholder="{{ ui_text('catalog.new_article_placeholder', 'Exemple : Caisson Muza') }}" maxlength="150">
-                        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("catalog.add_article_button", "Ajouter") }}</button>
+              {# Sous-ensembles du Produit sélectionné #}
+              {% set sel_subsets = rules_subsets_by_family.get(rules_selected_family_id, []) %}
+              <div class="rules-work-section">
+                <h3>{{ ui_edit("catalog.product_subclasses", "Sous-ensembles") }}</h3>
+                {% if sel_subsets %}
+                  <div class="reference-list compact-list">
+                    {% for category in sel_subsets %}
+                      <div class="reference-row catalog-article-row">
+                        <input type="hidden" name="category_id[]" value="{{ category.id }}">
+                        <input name="category_name_{{ category.id }}"
+                               value="{{ category.nom }}"
+                               maxlength="150"
+                               aria-label="{{ ui_text('catalog.article_input_aria', 'Nom du sous-ensemble') }}">
+                        <input type="hidden" name="category_family_id_{{ category.id }}" value="{{ category.family_id }}">
+                        <button class="ds-btn ds-btn-red ds-btn-sm"
+                                type="submit"
+                                formaction="/products/categories/delete"
+                                name="category_id"
+                                value="{{ category.id }}"
+                                data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'>
+                          {{ ui_edit("catalog.delete_button", "Supprimer") }}
+                        </button>
                       </div>
-                    </div>
-                  </section>
-                {% endfor %}
-
-                {% set unclassified_counter = namespace(count=0) %}
-                {% for category in product_categories %}
-                  {% if not category.family_id and category.nom != unassigned_product %}
-                    {% set unclassified_counter.count = unclassified_counter.count + 1 %}
-                  {% endif %}
-                {% endfor %}
-                {% if unclassified_counter.count > 0 %}
-                  <section class="md-pane" data-md-pane="fam-none">
-                    <div class="md-pane-head"><h2>{{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}</h2></div>
-                    <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px">{{ ui_edit("catalog.unclassified_articles_help", "À rattacher à un Produit pour que les opérateurs aient un choix clair.") }}</p>
-                    <div class="reference-list compact-list">
-                      {% for category in product_categories %}
-                        {% if not category.family_id and category.nom != unassigned_product %}
-                          <div class="reference-row catalog-article-row">
-                            <input type="hidden" name="category_id[]" value="{{ category.id }}">
-                            <input name="category_name_{{ category.id }}" value="{{ category.nom }}" maxlength="150">
-                            <select name="category_family_id_{{ category.id }}" aria-label="{{ ui_text('catalog.family_link_aria', 'Produit de rattachement') }}">
-                              <option value="">{{ ui_text("catalog.no_family_option", "Sans Produit") }}</option>
-                              {% for family_option in product_families %}
-                                <option value="{{ family_option.id }}">{{ family_option.name }}</option>
-                              {% endfor %}
-                            </select>
-                            <button
-                              class="ds-btn ds-btn-red ds-btn-sm"
-                              type="submit"
-                              formaction="/products/categories/delete"
-                              name="category_id"
-                              value="{{ category.id }}"
-                              data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'
-                            >{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
-                          </div>
-                        {% endif %}
-                      {% endfor %}
-                    </div>
-                  </section>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <p class="ds-muted-sm">{{ ui_edit("catalog.no_articles_in_family", "Aucun sous-ensemble rattaché à ce Produit pour le moment.") }}</p>
                 {% endif %}
+                <div class="catalog-pane-add">
+                  <label>{{ ui_edit("catalog.add_article_in_product", "Ajouter un sous-ensemble à") }} {{ rules_selected_family.name }}</label>
+                  <div class="row">
+                    <input name="new_category_name_{{ rules_selected_family_id }}"
+                           placeholder="{{ ui_text('catalog.new_article_placeholder', 'Exemple : Caisson Muza') }}"
+                           maxlength="150">
+                    <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("catalog.add_article_button", "Ajouter") }}</button>
+                  </div>
+                </div>
               </div>
-            </div>
 
-          </form>
+              {# Sous-ensembles non classés #}
+              {% set unclassified_counter = namespace(count=0) %}
+              {% for category in product_categories %}
+                {% if not category.family_id and category.nom != unassigned_product %}
+                  {% set unclassified_counter.count = unclassified_counter.count + 1 %}
+                {% endif %}
+              {% endfor %}
+              {% if unclassified_counter.count > 0 %}
+                <div class="rules-work-section">
+                  <h3>
+                    {{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}
+                    <span class="ds-badge">{{ unclassified_counter.count }}</span>
+                  </h3>
+                  <p class="ds-muted-sm">{{ ui_edit("catalog.unclassified_articles_help", "À rattacher à un Produit pour que les opérateurs aient un choix clair.") }}</p>
+                  <div class="reference-list compact-list">
+                    {% for category in product_categories %}
+                      {% if not category.family_id and category.nom != unassigned_product %}
+                        <div class="reference-row catalog-article-row">
+                          <input type="hidden" name="category_id[]" value="{{ category.id }}">
+                          <input name="category_name_{{ category.id }}" value="{{ category.nom }}" maxlength="150">
+                          <select name="category_family_id_{{ category.id }}"
+                                  aria-label="{{ ui_text('catalog.family_link_aria', 'Produit de rattachement') }}">
+                            <option value="">{{ ui_text("catalog.no_family_option", "Sans Produit") }}</option>
+                            {% for family_option in product_families %}
+                              <option value="{{ family_option.id }}">{{ family_option.name }}</option>
+                            {% endfor %}
+                          </select>
+                          <button class="ds-btn ds-btn-red ds-btn-sm"
+                                  type="submit"
+                                  formaction="/products/categories/delete"
+                                  name="category_id"
+                                  value="{{ category.id }}"
+                                  data-confirm='{{ ui_text("catalog.delete_article_confirm", "Supprimer ce sous-ensemble si aucun numéro ne l utilise ?") }}'>
+                            {{ ui_edit("catalog.delete_button", "Supprimer") }}
+                          </button>
+                        </div>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+
+              <div class="r-actions">
+                <button class="ds-btn ds-btn-gold" type="submit">
+                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                  {{ ui_edit("catalog.save_families", "Enregistrer les modifications") }}
+                </button>
+              </div>
+            </form>
+            {% else %}
+              <div class="ds-alert ds-alert-warn">
+                <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                <span>{{ ui_edit("rules.no_family_hint", "Crée un premier Produit ci-dessous pour commencer.") }}</span>
+              </div>
+            {% endif %}
+
+            {# ── Formulaire secondaire : créer un nouveau Produit ── #}
+            <form method="post" action="/products/categories"
+                  class="rules-work-section rules-work-section--calm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+              <h3>{{ ui_edit("catalog.add_family_label", "Ajouter un Produit") }}</h3>
+              <div class="row">
+                <input name="new_family_name"
+                       placeholder="{{ ui_text('catalog.add_family_placeholder', 'Exemple : Muza, Technopar 4, Eve') }}"
+                       maxlength="120">
+                <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("catalog.save_families", "Créer") }}</button>
+              </div>
+            </form>
+
+          </div>
         </div>
-      </details>
 
-    </div>
+      </div>{# /rules-workspace #}
+    </div>{# /rules-shell #}
+
+    {% include "partials/rules_save_bar.html" %}
 
   {# ══════════════════════════════════════════════════════════════════ #}
   {# MODE AFFECTATION                                                   #}

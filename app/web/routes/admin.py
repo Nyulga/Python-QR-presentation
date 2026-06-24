@@ -86,7 +86,7 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
         request,
         "admin/index.html",
         {
-            "title": "Administration produit",
+            "title": "Accueil",
             "user": user,
             "role": user.role,
             "is_admin": is_admin,

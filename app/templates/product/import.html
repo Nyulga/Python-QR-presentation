@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -10,7 +10,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("import.title", "Importer un CSV") }}</h1>
-      <p>{{ ui_edit("import.subtitle", "Importe le fichier CSV créé par l'application mobile APSYS QR.") }}</p>
+      <p>{{ ui_edit("import.subtitle", "Importe le fichier CSV crÃ©Ã© par l'application mobile APSYS QR.") }}</p>
     </div>
   </div>
 
@@ -25,7 +25,7 @@
 
     <div class="ds-panel">
       <div class="ds-panel-head">
-        <span class="ds-panel-head-title">{{ ui_edit("import.form_title", "Fichier à importer") }}</span>
+        <span class="ds-panel-head-title">{{ ui_edit("import.form_title", "Fichier Ã  importer") }}</span>
       </div>
       <div class="ds-panel-body">
         <form method="post" action="/products/import" enctype="multipart/form-data">
@@ -37,7 +37,7 @@
           </div>
 
           <div class="ds-field">
-            <label for="default_product">{{ ui_edit("import.default_product", "Produit par défaut si la colonne produit est vide") }}</label>
+            <label for="default_product">{{ ui_edit("import.default_product", "Produit par dÃ©faut si la colonne produit est vide") }}</label>
             <select id="default_product" name="default_product">
               <option value="">{{ ui_text("import.default_product_none", "Utiliser uniquement le produit du CSV") }}</option>
               {% for category in categories %}
@@ -60,33 +60,33 @@
 
 </div>
 
-{# ── Modal résultat import ── #}
+{# â”€â”€ Modal rÃ©sultat import â”€â”€ #}
 {% if summary %}
   <div class="modal-overlay active" id="import-result-modal">
     <div class="modal-card" style="max-width:700px;width:95vw">
       <a class="modal-close" href="/products" aria-label="{{ ui_text('import.close', 'Fermer') }}">&times;</a>
-      <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin:0 0 20px">{{ ui_edit("import.result_title", "Récap import CSV") }}</h2>
+      <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin:0 0 20px">{{ ui_edit("import.result_title", "RÃ©cap import CSV") }}</h2>
 
       <div class="import-result-stats">
-        <div class="ds-kpi" style="--c:#5b6b7a">
+        <div class="ds-kpi" style="--c:var(--neutral)">
           <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">list</span></div>
           <div class="ds-kpi-body">
             <div class="ds-kpi-value">{{ summary.total }}</div>
             <div class="ds-kpi-label">{{ ui_edit("import.kpi_total", "Lignes lues") }}</div>
           </div>
         </div>
-        <div class="ds-kpi" style="--c:#1f9d6b">
+        <div class="ds-kpi" style="--c:var(--ok-icon)">
           <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></div>
           <div class="ds-kpi-body">
             <div class="ds-kpi-value">{{ summary.saved }}</div>
-            <div class="ds-kpi-label">{{ ui_edit("import.kpi_saved", "Importées") }}</div>
+            <div class="ds-kpi-label">{{ ui_edit("import.kpi_saved", "ImportÃ©es") }}</div>
           </div>
         </div>
-        <div class="ds-kpi" style="--c:#dc2626">
+        <div class="ds-kpi" style="--c:var(--danger)">
           <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">cancel</span></div>
           <div class="ds-kpi-body">
             <div class="ds-kpi-value">{{ summary.rejected }}</div>
-            <div class="ds-kpi-label">{{ ui_edit("import.kpi_rejected", "Refusées") }}</div>
+            <div class="ds-kpi-label">{{ ui_edit("import.kpi_rejected", "RefusÃ©es") }}</div>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@
           <thead>
             <tr>
               <th>{{ ui_edit("quality.serial", "Serial") }}</th>
-              <th>{{ ui_edit("import.result_state", "État") }}</th>
+              <th>{{ ui_edit("import.result_state", "Ã‰tat") }}</th>
               <th>{{ ui_edit("import.result_message", "Message") }}</th>
             </tr>
           </thead>
@@ -106,9 +106,9 @@
                 <td style="font-family:var(--font-mono);font-size:13px">{{ result.serial or "" }}</td>
                 <td>
                   {% if result.status == "saved" %}
-                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ ui_edit("import.status_saved", "Importé") }}</span>
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ ui_edit("import.status_saved", "ImportÃ©") }}</span>
                   {% else %}
-                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>{{ ui_edit("import.status_rejected", "Refusé") }}</span>
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>{{ ui_edit("import.status_rejected", "RefusÃ©") }}</span>
                   {% endif %}
                 </td>
                 <td class="ds-muted-sm">{{ result.message or "" }}</td>

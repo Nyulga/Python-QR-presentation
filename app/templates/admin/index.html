@@ -1,7 +1,7 @@
 ﻿{% extends "base.html" %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/dashboard.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/dashboard.css?v=2.0.1">
 {% endblock %}
 
 {% block content %}
@@ -43,27 +43,33 @@
   <div class="dash-kpi-panel">
     <div class="dash-kpi-label">{{ ui_edit("dashboard.quick_view", "Vue rapide") }}</div>
     <div class="dash-kpi-row">
-      <a class="dash-kpi-item" href="{{ path('/products', q=unassigned_product) }}" class="dash-kpi--orange">
+      <a class="dash-kpi-item dash-kpi--orange" href="{{ path('/products', q=unassigned_product) }}">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">tag</span></span>
         <div class="dash-kpi-num">{{ stats.non_affecte }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.unassigned", "Non affectés") }}</div>
       </a>
-      <a class="dash-kpi-item" href="{{ path('/products', q='Stock') }}" class="dash-kpi--ok">
+      <a class="dash-kpi-item dash-kpi--ok" href="{{ path('/products', q='Stock') }}">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></span>
         <div class="dash-kpi-num">{{ stats.stock }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.stock", "En stock") }}</div>
       </a>
-      <a class="dash-kpi-item" href="{{ path('/products', q='SAV') }}" class="dash-kpi--warn">
+      <a class="dash-kpi-item dash-kpi--warn" href="{{ path('/products', q='SAV') }}">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">build</span></span>
         <div class="dash-kpi-num">{{ stats.sav }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.sav", "En SAV") }}</div>
       </a>
-      <a class="dash-kpi-item" href="/serials/manage" class="dash-kpi--danger">
+      <a class="dash-kpi-item dash-kpi--danger" href="/serials/manage">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">delete</span></span>
         <div class="dash-kpi-num">{{ stats.corbeille }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.trash", "Corbeille") }}</div>
       </a>
-      <a class="dash-kpi-item" href="/quality/passed" class="dash-kpi--ok">
+      <a class="dash-kpi-item dash-kpi--ok" href="/quality/passed">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></span>
         <div class="dash-kpi-num">{{ quality_stats.ok }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.qc_ok", "Contrôles OK") }}</div>
       </a>
-      <a class="dash-kpi-item" href="/quality" class="dash-kpi--danger">
+      <a class="dash-kpi-item dash-kpi--danger" href="/quality">
+        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">warning</span></span>
         <div class="dash-kpi-num">{{ quality_stats.a_traiter }}</div>
         <div class="dash-kpi-txt">{{ ui_edit("dashboard.qc_to_do", "QC à traiter") }}</div>
       </a>
@@ -167,7 +173,7 @@
             {{ ui_edit("dashboard.no_active_product", "Aucun produit actif trouvé pour ce numéro.") }}
           </div>
           {% if is_admin %}
-            <a class="ds-btn ds-btn-green ds-btn-sm" href="{{ path('/products/create', sn=serial_recherche) }}" class="dash-search-create">{{ ui_edit("dashboard.create_assign", "Créer / affecter ce numéro") }}</a>
+            <a class="ds-btn ds-btn-green ds-btn-sm dash-search-create" href="{{ path('/products/create', sn=serial_recherche) }}">{{ ui_edit("dashboard.create_assign", "Créer / affecter ce numéro") }}</a>
           {% endif %}
         {% endif %}
       </div>

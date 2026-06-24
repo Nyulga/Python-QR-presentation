@@ -1,32 +1,32 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
 <div class="gen-wrap">
 
-  {# ── Page header ── #}
+  {# â”€â”€ Page header â”€â”€ #}
   <div class="gen-ph">
     <div>
-      <h1>{{ ui_edit("serial.generate_title", "Générer des numéros") }}</h1>
-      <p>{{ ui_edit("serial.generate_subtitle", "Création de numéros de série et de QR codes pour de nouveaux produits.") }}</p>
+      <h1>{{ ui_edit("serial.generate_title", "GÃ©nÃ©rer des numÃ©ros") }}</h1>
+      <p>{{ ui_edit("serial.generate_subtitle", "CrÃ©ation de numÃ©ros de sÃ©rie et de QR codes pour de nouveaux produits.") }}</p>
     </div>
   </div>
 
-  {# ── Deux colonnes ── #}
+  {# â”€â”€ Deux colonnes â”€â”€ #}
   <div class="gen-layout">
 
-    {# ──────────────────── PANNEAU GAUCHE : formulaire ──────────────────── #}
+    {# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PANNEAU GAUCHE : formulaire â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
     <div class="gen-panel">
       <div class="gen-panel-body">
-        <div class="gen-section-title">{{ ui_edit("serial.params_title", "Paramètres de génération") }}</div>
+        <div class="gen-section-title">{{ ui_edit("serial.params_title", "ParamÃ¨tres de gÃ©nÃ©ration") }}</div>
 
         {% if last_serial_preview %}
           <div class="gen-alert-info">
             <span class="material-symbols-rounded" style="font-size:18px;flex-shrink:0" aria-hidden="true">info</span>
-            {{ ui_text("serial.last_generated_label", "Dernier numéro généré") }} : <strong>{{ last_serial_preview }}</strong>
+            {{ ui_text("serial.last_generated_label", "Dernier numÃ©ro gÃ©nÃ©rÃ©") }} : <strong>{{ last_serial_preview }}</strong>
           </div>
         {% endif %}
 
@@ -47,23 +47,23 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <div class="gen-field">
-            <label for="prefixeInput">{{ ui_edit("serial.prefix", "Préfixe") }}</label>
+            <label for="prefixeInput">{{ ui_edit("serial.prefix", "PrÃ©fixe") }}</label>
             <input type="text" name="prefixe" id="prefixeInput" placeholder="AA" required>
           </div>
 
           <div class="gen-field">
-            <label for="startNumberInput">{{ ui_edit("serial.start_number", "Numéro de départ") }}</label>
+            <label for="startNumberInput">{{ ui_edit("serial.start_number", "NumÃ©ro de dÃ©part") }}</label>
             <input type="text" name="numero_depart" id="startNumberInput" placeholder="0000001" required>
           </div>
 
           <div class="gen-field" style="margin-bottom:18px">
-            <label for="serialQuantite">{{ ui_edit("serial.quantity", "Quantité") }}</label>
+            <label for="serialQuantite">{{ ui_edit("serial.quantity", "QuantitÃ©") }}</label>
             <input id="serialQuantite" type="number" name="quantite" placeholder="{{ quantity_placeholder }}" min="1" max="5000" required>
           </div>
 
           <button class="gen-btn-gold" type="submit">
             <span class="material-symbols-rounded" style="font-size:19px" aria-hidden="true">tag</span>
-            {{ ui_edit("serial.generate_button", "Générer les numéros") }}
+            {{ ui_edit("serial.generate_button", "GÃ©nÃ©rer les numÃ©ros") }}
           </button>
         </form>
 
@@ -72,13 +72,13 @@
           <div class="gen-divider">
             <a class="gen-btn-ghost" href="/serials/export-last">
               <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">download</span>
-              {{ ui_edit("serial.export_last", "Exporter la dernière génération en XLS") }} ({{ last_count }})
+              {{ ui_edit("serial.export_last", "Exporter la derniÃ¨re gÃ©nÃ©ration en XLS") }} ({{ last_count }})
             </a>
             <form class="gen-export-row" method="get" action="/serials/export-last-labels">
-              <input type="text" name="produit" placeholder="Nom produit (ex: MUZA)" maxlength="18" aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
+              <input type="text" name="produit" placeholder="Nom produit (ex: MUZA)" maxlength="18" aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les Ã©tiquettes') }}">
               <button class="gen-btn-violet" type="submit">
                 <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">label</span>
-                {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
+                {{ ui_edit("serial.export_labels", "Ã‰tiquettes L6008") }}
               </button>
             </form>
           </div>
@@ -86,16 +86,16 @@
       </div>
     </div>
 
-    {# ──────────────────── PANNEAU DROIT : résultats / stats ──────────────────── #}
+    {# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PANNEAU DROIT : rÃ©sultats / stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #}
     <div class="gen-panel">
       {% if result %}
         <div class="gen-panel-head">
-          <span class="gen-panel-head-title">{{ ui_edit("serial.result", "Numéros générés") }}</span>
+          <span class="gen-panel-head-title">{{ ui_edit("serial.result", "NumÃ©ros gÃ©nÃ©rÃ©s") }}</span>
           <span class="gen-badge">{{ result | length }}</span>
         </div>
         <div class="gen-qr-grid">
           {% for row in result %}
-            <a class="gen-qr-card" href="{{ row.url }}" target="_blank" rel="noopener" title="{{ row.serial }} — {{ row.produit }}">
+            <a class="gen-qr-card" href="{{ row.url }}" target="_blank" rel="noopener" title="{{ row.serial }} â€” {{ row.produit }}">
               <span class="gen-qr-icon">
                 <span class="material-symbols-rounded" style="font-size:40px;color:var(--ink)" aria-hidden="true">qr_code_2</span>
               </span>
@@ -132,7 +132,7 @@
           </div>
         </div>
         <p class="gen-hint">
-          {{ ui_text("serial.format_hint", "La longueur de la partie numérique finale est conservée.") }}
+          {{ ui_text("serial.format_hint", "La longueur de la partie numÃ©rique finale est conservÃ©e.") }}
           Exemples : <strong>AA00001</strong>, <strong>AA000014</strong>, <strong>AAA0001</strong>.
         </p>
       {% endif %}

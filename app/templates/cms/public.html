@@ -1,14 +1,17 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from "_chips.html" import status_chip %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/cms.css?v=2.0.1">
+{% endblock %}
 
 {% block content %}
 <div class="pg">
 
-  {# ── En-tête ── #}
+  {# â”€â”€ En-tÃªte â”€â”€ #}
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("cms_public.title", "CMS site public") }}</h1>
-      <p>{{ ui_edit("cms_public.subtitle", "Gestion du site public innled.fr : publication des numéros de série.") }}</p>
+      <p>{{ ui_edit("cms_public.subtitle", "Gestion du site public innled.fr : publication des numÃ©ros de sÃ©rie.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/cms/intranet">{{ ui_edit("nav.cms_intranet", "CMS intranet") }}</a>
@@ -22,51 +25,51 @@
     </div>
   {% endif %}
 
-  {# ── KPIs ── #}
+  {# â”€â”€ KPIs â”€â”€ #}
   <div style="display:flex;gap:14px;margin-bottom:22px;flex-wrap:wrap">
-    <div class="ds-kpi" style="--c:#1f9d6b">
+    <div class="ds-kpi" style="--c:var(--ok-icon)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">public</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_published }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("cms_public.kpi_published", "Numéros publiés") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("cms_public.kpi_published", "NumÃ©ros publiÃ©s") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#e8843a">
+    <div class="ds-kpi" style="--c:var(--orange)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">visibility_off</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_hidden }}</div>
-        <div class="ds-kpi-label">{{ ui_edit("cms_public.kpi_hidden", "Numéros masqués") }}</div>
+        <div class="ds-kpi-label">{{ ui_edit("cms_public.kpi_hidden", "NumÃ©ros masquÃ©s") }}</div>
       </div>
     </div>
   </div>
 
   <div class="ds-alert ds-alert-info">
     <span class="material-symbols-rounded" aria-hidden="true">info</span>
-    <span>{{ ui_edit("cms_public.scope", "Le site public ne contient pour le moment que l'affichage des numéros de série. Les autres contenus (pages, articles) seront ajoutés plus tard.") }}</span>
+    <span>{{ ui_edit("cms_public.scope", "Le site public ne contient pour le moment que l'affichage des numÃ©ros de sÃ©rie. Les autres contenus (pages, articles) seront ajoutÃ©s plus tard.") }}</span>
   </div>
 
-  {# ── Liste des numéros ── #}
+  {# â”€â”€ Liste des numÃ©ros â”€â”€ #}
   <div class="ds-panel">
     <div class="ds-panel-head">
-      <span class="ds-panel-head-title">{{ ui_edit("cms_public.list_title", "Numéros de série publiés") }}</span>
+      <span class="ds-panel-head-title">{{ ui_edit("cms_public.list_title", "NumÃ©ros de sÃ©rie publiÃ©s") }}</span>
     </div>
-    <p style="padding:14px 20px 0;font-size:13px;color:var(--text-muted);margin:0">{{ ui_edit("cms_public.list_help", "Masquer un numéro l'exclut de la base miroir publique à la prochaine synchronisation. La sélection des champs publics se fait dans Sync SQL.") }}</p>
+    <p style="padding:14px 20px 0;font-size:13px;color:var(--text-muted);margin:0">{{ ui_edit("cms_public.list_help", "Masquer un numÃ©ro l'exclut de la base miroir publique Ã  la prochaine synchronisation. La sÃ©lection des champs publics se fait dans Sync SQL.") }}</p>
 
     {% if not items %}
       <div class="pg-alert-ok">
         <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-        {{ ui_edit("cms_public.empty", "Aucun produit actif à publier.") }}
+        {{ ui_edit("cms_public.empty", "Aucun produit actif Ã  publier.") }}
       </div>
     {% else %}
       <div class="pg-table-wrap">
         <table class="pg-table">
           <thead>
             <tr>
-              <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+              <th>{{ ui_edit("quality.serial", "NumÃ©ro") }}</th>
               <th>{{ ui_edit("cms_public.public_url", "URL publique") }}</th>
               <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
               <th>{{ ui_edit("dashboard.status_label", "Statut") }}</th>
-              <th>{{ ui_edit("cms_public.visibility", "Visibilité") }}</th>
+              <th>{{ ui_edit("cms_public.visibility", "VisibilitÃ©") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,14 +77,14 @@
               <tr>
                 <td><a class="pg-serial-link" href="{{ path('/products/create', sn=item.serial) }}">{{ item.serial }}</a></td>
                 <td style="font-family:var(--font-mono);font-size:12.5px;color:var(--text-muted)">{{ item.public_url }}</td>
-                <td>{{ item.product_family }}{% if item.produit %} — {{ item.produit }}{% endif %}</td>
+                <td>{{ item.product_family }}{% if item.produit %} â€” {{ item.produit }}{% endif %}</td>
                 <td>{{ status_chip(item.statut) }}</td>
                 <td>
                   <form method="post" action="/cms/public/visibility" style="display:flex;align-items:center;gap:8px">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="serial" value="{{ item.serial }}">
                     {% if item.hidden %}
-                      <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>{{ ui_edit("cms_public.hidden", "Masqué") }}</span>
+                      <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>{{ ui_edit("cms_public.hidden", "MasquÃ©") }}</span>
                       <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("cms_public.publish", "Publier") }}</button>
                     {% else %}
                       <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ ui_edit("cms_public.visible", "Visible") }}</span>
@@ -97,13 +100,13 @@
     {% endif %}
   </div>
 
-  {# ── Champs publics ── #}
+  {# â”€â”€ Champs publics â”€â”€ #}
   <div class="ds-panel">
     <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("cms_public.fields_title", "Champs visibles sur la page publique") }}</span>
     </div>
     <div class="ds-panel-row">
-      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("cms_public.fields_help", "La sélection des champs publics et leur mapping vers la base miroir se configurent dans la Synchronisation SQL ; les médias par produit dans la Fiche publique.") }}</p>
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("cms_public.fields_help", "La sÃ©lection des champs publics et leur mapping vers la base miroir se configurent dans la Synchronisation SQL ; les mÃ©dias par produit dans la Fiche publique.") }}</p>
       <div class="ds-flex-wrap">
         <a class="ds-btn ds-btn-gold ds-btn-sm" href="/settings/mirror-sync">{{ ui_edit("nav.mirror_sync", "Sync SQL") }}</a>
         <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/public-product-sheet">{{ ui_edit("nav.public_product_sheet", "Fiche publique") }}</a>
