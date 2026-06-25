@@ -26,6 +26,7 @@ from app.domain.constants import (
 )
 from app.domain.repositories import (
     AppSettingRepository,
+    BundleRepository,
     CategoryRepository,
     ProductAlertRepository,
     ProductFieldRepository,
@@ -110,12 +111,16 @@ async def products(
     product_family: str = "",
     product_type: str = "",
     page: int = 1,
+    view: str = "",
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
     is_admin = user.role in ADMIN_ROLES
+    # Vue "bundles" : l'onglet Produits permet aussi de consulter les bundles
+    # créés (accès direct, sans passer par la page Logistique). (v2.4.0)
+    bundles_view = str(view or "").strip().lower() == "bundles"
     settings_repo = AppSettingRepository(db)
     field_repo = ProductFieldRepository(db)
     products_repo = ProductRepository(db)
@@ -158,6 +163,8 @@ async def products(
             "user": user,
             "is_admin": is_admin,
             "message": msg,
+            "bundles_view": bundles_view,
+            "bundles": BundleRepository(db).list_bundles(200) if bundles_view else [],
             "products": product_rows,
             "product_labels": product_labels,
             "custom_fields": custom_fields,

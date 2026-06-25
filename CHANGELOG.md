@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0
+
+Refonte du volet d'expédition logistique (rail d'actions à droite, champs tous obligatoires, fusion de l'enregistrement dans les actions) + accès direct aux bundles depuis l'onglet Produits.
+
+- **Rail d'actions à droite** (`logistique/index.html`) : le tableau de stock occupe la colonne gauche ; à droite, un **rail collant** regroupe le récap de **sélection en direct** (produits cochés, retrait au clic), le **numéro de commande**, les **champs fixes / valeurs communes** à appliquer, un indicateur de complétude live, puis les boutons. JS CSP-safe `app/static/js/logistique-rail.js` ; les contrôles du tableau et du rail partagent le même formulaire via l'attribut `form="logiForm"` (pas de formulaires imbriqués).
+- **Bouton « Enregistrer champs » supprimé** : sa fonction est **fusionnée dans les deux actions**. *Créer un bundle* et *Expédier sans bundle* enregistrent d'abord les champs (système + personnalisés), puis exécutent l'action. Tronc commun `_prepare_logistique_action()` dans `app/web/routes/logistique.py`.
+- **Création de bundle → statut Expédié** : créer un bundle passe désormais aussi les produits en `Expedie` (comme l'expédition simple), via `set_emplacement`.
+- **Tous les champs affichés obligatoires (validation bloquante serveur)** : pour les deux actions, il faut une sélection, le **numéro de commande** ET **chaque champ affiché** du volet (système + personnalisés). Sinon l'opération est refusée avec la liste des champs manquants (`_missing_all_logistique_fields`, plus seulement les champs marqués « requis »). L'indicateur live du rail guide la saisie ; le serveur reste l'autorité (gère lot vs valeur par ligne). Boutons aux **couleurs conservées** (vert / or) et toujours visibles.
+- **Accès aux bundles depuis l'onglet Produits** : nouveau bouton **« Voir les bundles »** (`/products?view=bundles`) qui bascule la liste vers les bundles (n° · commande · nb produits · date · lien détail) sans passer par Logistique. Route `products` étendue (`view`), `BundleRepository.list_bundles`.
+
 ## 2.3.0
 
 Recalibrage du générateur d'étiquettes Avery L6008 (QR plus grand et fiable, grille fidèle au gabarit) + choix du nom produit dans une liste de familles ou en saisie libre.

@@ -1,0 +1,88 @@
+/* Rail logistique (v2.4.0) — sélection en direct + indicateur de complétude.
+   Le rail liste les produits cochés et signale ce qu'il reste à remplir.
+   La validation BLOQUANTE complète (tous les champs affichés) reste faite
+   côté serveur ; ici on guide l'utilisateur (sélection + numéro de commande).
+
+   NB : les cases et le numéro de commande sont rattachés au formulaire via
+   l'attribut form="logiForm" mais ne sont pas des descendants DOM du <form>.
+   On interroge donc le document, pas le <form>. */
+(function () {
+  "use strict";
+  if (!document.querySelector("[data-logi-form]")) return;
+
+  var selsum = document.querySelector("[data-logi-selsum]");
+  var ready = document.querySelector("[data-logi-ready]");
+  var order = document.getElementById("logiOrder");
+  var selectAll = document.querySelector("[data-logi-all]");
+
+  function boxes() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('input[name="serial[]"]')
+    );
+  }
+  function selected() {
+    return boxes().filter(function (b) { return b.checked; });
+  }
+
+  function render() {
+    var sel = selected();
+    var n = sel.length;
+
+    if (selsum) {
+      if (!n) {
+        selsum.innerHTML = '<p class="logi-sel-empty">Aucun produit sélectionné</p>';
+      } else {
+        selsum.innerHTML = sel.map(function (b) {
+          var s = b.value;
+          return '<span class="logi-sel-tag">' + s +
+            '<button type="button" data-logi-unsel="' + s + '" aria-label="Retirer ' + s + '">&times;</button></span>';
+        }).join("");
+      }
+    }
+
+    var hasOrder = order && order.value.trim() !== "";
+    if (ready) {
+      var miss = [];
+      if (!n) miss.push("au moins un produit");
+      if (!hasOrder) miss.push("le numéro de commande");
+      if (miss.length) {
+        ready.className = "logi-ready logi-ready-no";
+        ready.textContent = "À compléter : " + miss.join(", ") +
+          ". Tous les champs affichés sont aussi requis (vérifiés à la validation).";
+      } else {
+        ready.className = "logi-ready logi-ready-yes";
+        ready.textContent = n + " produit" + (n > 1 ? "s" : "") +
+          " prêt" + (n > 1 ? "s" : "") + " — les champs sont vérifiés à la validation.";
+      }
+    }
+
+    var counters = document.querySelectorAll("[data-logi-count]");
+    Array.prototype.forEach.call(counters, function (el) { el.textContent = n; });
+
+    if (selectAll) {
+      var all = boxes();
+      selectAll.checked = all.length > 0 && n === all.length;
+      selectAll.indeterminate = n > 0 && n < all.length;
+    }
+  }
+
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.name === "serial[]") { render(); return; }
+    if (selectAll && t === selectAll) {
+      boxes().forEach(function (b) { b.checked = selectAll.checked; });
+      render();
+    }
+  });
+  if (order) order.addEventListener("input", render);
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-logi-unsel]");
+    if (!btn) return;
+    var value = btn.getAttribute("data-logi-unsel");
+    boxes().forEach(function (b) { if (b.value === value) b.checked = false; });
+    render();
+  });
+
+  render();
+})();

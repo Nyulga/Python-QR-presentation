@@ -14,3 +14,35 @@
 .bundle-info-row strong { color:var(--ink); font-weight:700; }
 .bundle-info-row code { font-family:var(--font-mono); font-size:12.5px; color:var(--text-muted); }
 @media (max-width: 860px) { .bundle-detail-grid { grid-template-columns: 1fr; } }
+
+/* ── Rail d'actions logistique (v2.4.0) ─────────────────────────────────────────────────
+   Tableau de stock à gauche, rail d'actions collant à droite (sélection live +
+   champs obligatoires + boutons Créer un bundle / Expédier). */
+.logi-grid { display:grid; grid-template-columns:1fr 340px; gap:22px; align-items:start; }
+.logi-rail { display:flex; flex-direction:column; gap:22px; }
+.logi-action-card { position:sticky; top:16px; }
+.logi-action-body { display:flex; flex-direction:column; gap:14px; padding:16px 18px; }
+
+.logi-sel { display:flex; flex-wrap:wrap; gap:6px; min-height:30px; }
+.logi-sel-empty { margin:0; font-size:12.5px; font-style:italic; color:var(--text-muted); }
+.logi-sel-tag { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+  color:var(--ink); background:var(--field-bg); border:1px solid var(--border); border-radius:20px; padding:4px 6px 4px 11px; }
+.logi-sel-tag button { border:0; background:transparent; color:var(--text-muted); font-size:15px;
+  line-height:1; cursor:pointer; padding:0 4px; border-radius:50%; }
+.logi-sel-tag button:hover { color:var(--danger); }
+
+.logi-field { display:flex; flex-direction:column; gap:4px; }
+.logi-field > label { font-size:12px; font-weight:600; color:var(--ink); }
+.logi-field input, .logi-field select { width:100%; }
+.logi-field-group { display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px dashed var(--border); }
+.logi-field-group-title { margin:0; font-size:11.5px; font-weight:700; letter-spacing:.02em; color:var(--text-muted); }
+
+.logi-ready { font-size:11.5px; line-height:1.45; border-radius:10px; padding:9px 11px; border:1px solid transparent; }
+.logi-ready-no { background:var(--alert-warn-bg); border-color:var(--alert-warn-border); color:var(--alert-warn-text); }
+.logi-ready-yes { background:var(--alert-ok-bg); border-color:var(--alert-ok-border); color:var(--alert-ok-text); }
+
+.logi-actions { display:flex; flex-direction:column; gap:8px; }
+.logi-actions .ds-btn { width:100%; justify-content:center; }
+.logi-action-note { margin:0; font-size:11px; line-height:1.5; color:var(--text-muted); }
+
+@media (max-width: 1080px) { .logi-grid { grid-template-columns:1fr; } .logi-action-card { position:static; } }

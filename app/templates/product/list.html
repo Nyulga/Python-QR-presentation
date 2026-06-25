@@ -14,6 +14,17 @@
       <h1>{{ ui_edit("products.title", "Liste des produits") }}</h1>
     </div>
     <div class="ds-ph-actions">
+      {% if bundles_view %}
+        <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products">
+          <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+          {{ ui_edit("products.view_products", "Voir les produits") }}
+        </a>
+      {% else %}
+        <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products?view=bundles">
+          <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+          {{ ui_edit("products.view_bundles", "Voir les bundles") }}
+        </a>
+      {% endif %}
       <a class="ds-btn ds-btn-gold ds-btn-sm" href="/products/import">
         <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
         {{ ui_edit("products.import_csv", "Importer CSV") }}
@@ -34,6 +45,43 @@
     </div>
   {% endif %}
 
+  {% if bundles_view %}
+  {# ── Vue bundles (accès direct depuis l'onglet Produits, v2.4.0) ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles") }}</span>
+      <span class="ds-badge">{{ bundles | length }}</span>
+    </div>
+    {% if not bundles %}
+      <p style="padding:20px;font-size:13px;color:var(--text-muted)">{{ ui_edit("logistique.bundles_empty", "Aucun bundle créé pour l'instant.") }}</p>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>{{ ui_edit("logistique.bundle_serial", "Bundle") }}</th>
+              <th>{{ ui_edit("logistique.bundle_order_number", "Commande") }}</th>
+              <th>{{ ui_edit("logistique.bundle_items", "Produits") }}</th>
+              <th>{{ ui_edit("quality.created_at", "Date") }}</th>
+              <th>{{ ui_edit("products.edit_button", "Détail") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bundle in bundles %}
+              <tr>
+                <td><a class="pg-serial-link" href="/logistique/bundle/{{ bundle.serial }}">{{ bundle.serial }}</a></td>
+                <td style="font-size:12.5px">{{ bundle.label }}</td>
+                <td style="text-align:center"><span class="ds-badge">{{ bundle.item_count }}</span></td>
+                <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ bundle.created_at | local_datetime }}</td>
+                <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bundle/{{ bundle.serial }}">{{ ui_edit("products.edit_button", "Détail") }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+  {% else %}
   {# ── Panel principal ── #}
   <div class="ds-panel">
 
@@ -194,5 +242,6 @@
     {% endif %}
 
   </div>{# /ds-panel #}
+  {% endif %}{# /bundles_view #}
 </div>{# /pg #}
 {% endblock %}
