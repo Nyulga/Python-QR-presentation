@@ -2,3 +2,42 @@
    (quality/index.html, quality/passed.html, manufacturing/finish.html)
    Contenu : tableau QC, badges etat, fiche fin fabrication.
    Maquette : qualiteDesk, finfabPage (handoff §4.4/4.5). */
+
+/* Tableau controle qualite */
+.quality-table { font-size: 13px; }
+.quality-table th,
+.quality-table td { padding: 8px 10px; vertical-align: top; }
+.quality-table select { min-width: 110px; max-width: 100%; }
+.quality-table textarea { min-width: 150px; min-height: 56px; }
+
+/* Ligne en attente de traitement */
+.quality-row-alert { background: var(--danger-faint); }
+
+/* Liste et item de controle */
+.quality-check-list { display: grid; gap: 8px; min-width: 180px; }
+.quality-check-item {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(110px, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+
+/* Badges bloquant / non bloquant */
+.qc-blocking-badge,
+.qc-nonblocking-badge {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 3px 7px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 800;
+}
+.qc-blocking-badge    { background: var(--danger-pale); color: var(--danger-dark); }
+.qc-nonblocking-badge { background: var(--info-pale);   color: var(--info-dark); }
+
+/* Tableau fin fabrication (manufacturing/finish.html) */
+.manufacturing-table input,
+.manufacturing-table select,
+.manufacturing-table textarea { min-width: 150px; }
+.manufacturing-table input[type="date"] { min-width: 145px; }

@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -27,14 +27,14 @@
 
   {# ── KPIs ── #}
   <div style="display:flex;gap:14px;margin-bottom:22px;flex-wrap:wrap">
-    <div class="ds-kpi" style="--c:#1f9d6b">
+    <div class="ds-kpi" style="--c:var(--ok-icon)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_actifs }}</div>
         <div class="ds-kpi-label">{{ ui_edit("serial.active_products", "Produits actifs") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#e8843a">
+    <div class="ds-kpi" style="--c:var(--orange)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">delete</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ total_corbeille }}</div>

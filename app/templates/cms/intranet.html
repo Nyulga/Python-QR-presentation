@@ -1,10 +1,10 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% set status_labels = {"published": "Publié", "draft": "Brouillon", "scheduled": "Planifié", "archived": "Archivé"} %}
 {% set type_labels   = {"page": "Page", "article": "Article", "document": "Document", "bloc": "Bloc"} %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/cms.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/cms.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -36,28 +36,28 @@
 
   {# ── KPIs ── #}
   <div class="cms-kpi-row">
-    <div class="ds-kpi" style="--c:#1f9d6b">
+    <div class="ds-kpi" style="--c:var(--ok-icon)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">public</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.published }}</div>
         <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_published", "Contenus publiés") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#5b6b7a">
+    <div class="ds-kpi" style="--c:var(--neutral)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">draft</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.draft }}</div>
         <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_draft", "Brouillons") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#2563eb">
+    <div class="ds-kpi" style="--c:var(--info)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">schedule</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ counts.scheduled }}</div>
         <div class="ds-kpi-label">{{ ui_edit("cms_intranet.kpi_scheduled", "Planifiés") }}</div>
       </div>
     </div>
-    <div class="ds-kpi" style="--c:#e8843a">
+    <div class="ds-kpi" style="--c:var(--orange)">
       <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">photo_library</span></div>
       <div class="ds-kpi-body">
         <div class="ds-kpi-value">{{ media_count }}</div>

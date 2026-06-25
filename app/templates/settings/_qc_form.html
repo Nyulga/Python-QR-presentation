@@ -8,6 +8,7 @@
 <form method="post" action="/settings/quality-controls">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="product_name" value="{{ target_name }}">
+  <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
 
   <div class="qc-step-stack">
     {% for step in step_groups %}
@@ -15,7 +16,7 @@
         <div class="qc-step-header">
           <div>
             <h3>{{ ui_edit("quality.step_prefix", "Étape QC") }} : {{ ui_edit("quality.step_label", "Étape") }} {{ step.step_order }} — {{ step.step_name }}</h3>
-            <p style="font-size:12.5px;color:var(--text-muted);margin:2px 0 0">{{ ui_edit("quality.step_order_help", "Ordre d'exécution") }} : {{ step.step_order }}. {{ ui_edit("quality.step_validation_help", "Le produit passe à l'étape suivante seulement quand cette étape est validée.") }}</p>
+            <p class="r-field-help">{{ ui_edit("quality.step_order_help", "Ordre d'exécution") }} : {{ step.step_order }}. {{ ui_edit("quality.step_validation_help", "Le produit passe à l'étape suivante seulement quand cette étape est validée.") }}</p>
           </div>
           <span class="ds-badge">{{ step.rules|length }} {{ ui_edit("quality.controls_count_label", "contrôle(s)") }}</span>
         </div>
@@ -56,7 +57,7 @@
 
   <section class="qc-add-card">
     <h3>{{ ui_edit("quality.add_step_or_control", "Ajouter un contrôle ou créer une étape supplémentaire") }}</h3>
-    <p style="font-size:13px;color:var(--text-muted);margin:4px 0 14px">{{ ui_edit("quality.add_step_help", "Pour créer une étape 2, mets ordre étape = 2, donne un nom à l'étape, puis ajoute au moins un contrôle. Même principe pour les étapes suivantes.") }}</p>
+    <p class="r-hint">{{ ui_edit("quality.add_step_help", "Pour créer une étape 2, mets ordre étape = 2, donne un nom à l'étape, puis ajoute au moins un contrôle. Même principe pour les étapes suivantes.") }}</p>
     <div class="grid compact-grid">
       <div>
         <label>{{ ui_edit("quality.rule_step_order", "Ordre étape") }}</label>
@@ -84,7 +85,7 @@
     </div>
   </section>
 
-  <div style="margin-top:16px">
+  <div class="r-actions">
     <button class="ds-btn ds-btn-gold" type="submit">
       <span class="material-symbols-rounded" aria-hidden="true">save</span>
       {{ ui_edit("quality.save_product_rule", "Enregistrer la règle QC") }} : {{ qc_target.display_name }}

@@ -467,6 +467,17 @@ def ensure_quality_control_schema() -> None:
                 "entry_stage",
                 "entry_stage VARCHAR(30) NOT NULL DEFAULT 'general' AFTER show_in_table",
             )
+            # v2.2.0 : la visibilité sur la fiche interne (is_active) redevient un choix
+            # par champ (bascule afficher/masquer). On NE force donc PLUS is_active au
+            # démarrage, sinon un champ masqué volontairement réapparaîtrait à chaque
+            # redémarrage. Seul show_in_table reste normalisé à 1 : l'affichage réel des
+            # colonnes est piloté dans l'onglet Produits, pas par cette colonne.
+            connection.execute(
+                text(
+                    "UPDATE product_custom_fields SET show_in_table = 1 "
+                    "WHERE show_in_table = 0"
+                )
+            )
             connection.execute(
                 text(
                     """

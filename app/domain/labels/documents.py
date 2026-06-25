@@ -1,71 +1,23 @@
-"""Generation de documents PDF : planches d'etiquettes Avery (QR) et fiche de
-fin de fabrication recapitulative.
+"""Autres documents PDF : fiche de fin de fabrication (A4 recapitulatif) et
+etiquette(s) de bundle Avery J8165.
 
-Grilles mesurees sur les gabarits Avery fournis :
-- L6008 (etiquettes serie) : 7 colonnes x 27 lignes, pas 28 x 10 mm.
-- J8165 (etiquettes bundle/colis) : 2 colonnes x 4 lignes, 99,1 x 67,7 mm.
+Comportement inchange par rapport a l'ancien module ``labels.py`` ; seule
+l'etiquette serie L6008 a ete recalibree (cf. ``renderer.py``). Le QR du bundle
+reutilise desormais le rendu vectoriel central (``qr.draw_qr``).
 """
 
 from __future__ import annotations
 
 import io
-from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from reportlab.graphics import renderPDF
-from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-# --- Grille Avery L6008 (etiquettes serie) ---
-L6008_COLS = 7
-L6008_ROWS = 27
-L6008_COL0 = 11.5 * mm
-L6008_ROW0_TOP = 12.0 * mm
-L6008_COL_PITCH = 28.0 * mm
-L6008_ROW_PITCH = 10.0 * mm
-L6008_CELL_W = 25.4 * mm
-L6008_CELL_H = 10.0 * mm
+from app.domain.labels.qr import draw_qr
 
-# --- Mise en page d'une etiquette L6008 (gabarit "inaltérable" Avery) ---
-# Toutes les positions sont mesurees sur le gabarit fourni. ``top`` = distance
-# en mm depuis le bord HAUT de la cellule ; ``x`` = decalage depuis le bord
-# GAUCHE de la cellule. Seuls le QR, le numero de serie et le champ texte libre
-# varient ; le reste (CE, logo innled, symbole DEEE, "innled.fr" vertical) est
-# fixe et reproduit a l'identique.
-_LABEL_ASSET_DIR = Path(__file__).resolve().parent.parent / "static" / "labels"
-
-# Pictogrammes fixes : (fichier, x_off mm, top mm, largeur mm, hauteur mm)
-_L6008_FIXED_ART: tuple[tuple[str, float, float, float, float], ...] = (
-    ("innled-logo.png", 5.13, 2.28, 7.88, 2.23),
-    ("ce.png", 0.2, 2.7, 3.8, 2.7),
-    ("weee.png", 0.7, 6.8, 3.4, 3.6),
-)
-
-# Champ texte libre (emplacement du "MUZA®" sur le gabarit)
-_L6008_TEXT_X = 5.45
-_L6008_TEXT_BASELINE_TOP = 7.55
-_L6008_TEXT_SIZE = 6.0
-
-# Numero de serie (variable)
-_L6008_SERIAL_X = 4.83
-_L6008_SERIAL_BASELINE_TOP = 9.95
-_L6008_SERIAL_SIZE = 6.0
-
-# QR code (variable)
-_L6008_QR_X = 14.35
-_L6008_QR_TOP = 3.02
-_L6008_QR_SIZE = 6.77
-
-# "innled.fr" vertical sur le bord gauche de chaque etiquette
-_L6008_VERT_X = -1.4
-_L6008_VERT_BOTTOM = 0.45
-_L6008_VERT_SIZE = 6.0
-
-# --- Grille Avery J8165 (etiquettes bundle) ---
+# --- Grille Avery J8165 (etiquettes bundle/colis) : 2 colonnes x 4 lignes ---
 J8165_COLS = 2
 J8165_ROWS = 4
 J8165_COL0 = 4.65 * mm
@@ -74,147 +26,6 @@ J8165_COL_PITCH = 101.6 * mm
 J8165_ROW_PITCH = 67.7 * mm
 J8165_CELL_W = 99.1 * mm
 J8165_CELL_H = 67.7 * mm
-
-
-def _draw_qr(
-    c: canvas.Canvas, data: str, x: float, y: float, size: float, border: int = 4
-) -> None:
-    qr = QrCodeWidget(data or "", barLevel="M", barBorder=border)
-    bounds = qr.getBounds()
-    width = (bounds[2] - bounds[0]) or 1
-    height = (bounds[3] - bounds[1]) or 1
-    drawing = Drawing(size, size, transform=[size / width, 0, 0, size / height, 0, 0])
-    drawing.add(qr)
-    renderPDF.draw(drawing, c, x, y)
-
-
-def _load_label_asset(filename: str) -> ImageReader | None:
-    path = _LABEL_ASSET_DIR / filename
-    if not path.exists():
-        return None
-    return ImageReader(str(path))
-
-
-def _draw_l6008_label(
-    pdf: canvas.Canvas,
-    cell_left: float,
-    cell_bottom: float,
-    serial: str,
-    qr_url: str,
-    free_text: str,
-    brand_text: str,
-    assets: dict[str, ImageReader | None],
-) -> None:
-    """Dessine une etiquette L6008 fidele au gabarit inaltérable."""
-
-    cell_top = cell_bottom + L6008_CELL_H
-
-    # Pictogrammes fixes (logo innled, CE, DEEE).
-    for filename, x_off, top, width_mm, height_mm in _L6008_FIXED_ART:
-        art = assets.get(filename)
-        if art is None:
-            continue
-        pdf.drawImage(
-            art,
-            cell_left + x_off * mm,
-            cell_top - (top + height_mm) * mm,
-            width=width_mm * mm,
-            height=height_mm * mm,
-            mask="auto",
-            preserveAspectRatio=True,
-        )
-
-    # "innled.fr" vertical sur le bord gauche.
-    if brand_text:
-        pdf.saveState()
-        pdf.setFillGray(0)
-        pdf.setFont("Helvetica", _L6008_VERT_SIZE)
-        pdf.translate(cell_left + _L6008_VERT_X * mm, cell_bottom + _L6008_VERT_BOTTOM * mm)
-        pdf.rotate(90)
-        pdf.drawString(0, 0, brand_text)
-        pdf.restoreState()
-
-    # QR code (variable). Zone de silence reduite (1 module) : l'etiquette
-    # offre deja une marge blanche autour, et cela rapproche le rendu du gabarit.
-    _draw_qr(
-        pdf,
-        qr_url,
-        cell_left + _L6008_QR_X * mm,
-        cell_top - (_L6008_QR_TOP + _L6008_QR_SIZE) * mm,
-        _L6008_QR_SIZE * mm,
-        border=1,
-    )
-
-    # Champ texte libre (emplacement du "MUZA®").
-    pdf.setFillGray(0)
-    if free_text:
-        pdf.setFont("Helvetica", _L6008_TEXT_SIZE)
-        pdf.drawString(
-            cell_left + _L6008_TEXT_X * mm,
-            cell_top - _L6008_TEXT_BASELINE_TOP * mm,
-            free_text,
-        )
-
-    # Numero de serie (variable).
-    pdf.setFont("Helvetica-Bold", _L6008_SERIAL_SIZE)
-    pdf.drawString(
-        cell_left + _L6008_SERIAL_X * mm,
-        cell_top - _L6008_SERIAL_BASELINE_TOP * mm,
-        serial,
-    )
-
-
-def serial_labels_pdf(
-    serials: list[str],
-    product_name: str,
-    url_for_serial: Callable[[str], str],
-    brand_text: str = "innled.fr",
-) -> bytes:
-    """Planche Avery L6008 fidele au gabarit inaltérable.
-
-    Elements fixes reproduits a l'identique : marquage CE, logo innled, symbole
-    DEEE (poubelle barree) et "innled.fr" vertical. Seuls le QR code, le numero
-    de serie et le champ texte libre (``product_name``, a l'emplacement du
-    "MUZA®" du gabarit) varient d'une etiquette a l'autre.
-    """
-
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=A4)
-    page_height = A4[1]
-    per_page = L6008_COLS * L6008_ROWS
-    # Champ texte libre : le symbole (R) est ajoute automatiquement, comme sur
-    # le gabarit ("MUZA(R)").
-    base_text = str(product_name or "").strip()[:14]
-    free_text = f"{base_text}®" if base_text else ""
-    assets = {filename: _load_label_asset(filename) for filename, *_ in _L6008_FIXED_ART}
-
-    for index, serial in enumerate(serials):
-        slot = index % per_page
-        if index and slot == 0:
-            pdf.showPage()
-        col = slot % L6008_COLS
-        row = slot // L6008_COLS
-        cell_left = L6008_COL0 + col * L6008_COL_PITCH
-        cell_bottom = page_height - (L6008_ROW0_TOP + row * L6008_ROW_PITCH) - L6008_CELL_H
-
-        _draw_l6008_label(
-            pdf,
-            cell_left,
-            cell_bottom,
-            serial,
-            url_for_serial(serial),
-            free_text,
-            brand_text,
-            assets,
-        )
-
-    if not serials:
-        pdf.setFont("Helvetica", 10)
-        pdf.drawString(20 * mm, page_height - 20 * mm, "Aucun numero de serie.")
-    pdf.showPage()
-    pdf.save()
-    return buffer.getvalue()
-
 
 # --- Fiche de fin de fabrication (document A4 recapitulatif) ---
 # Colonnes du tableau : (cle de ligne, libelle entete, largeur mm, gras).
@@ -379,7 +190,7 @@ def bundle_label_pdf(
         cell_bottom = page_height - (J8165_ROW0_TOP + row * J8165_ROW_PITCH) - J8165_CELL_H
 
         qr_size = 42 * mm
-        _draw_qr(
+        draw_qr(
             pdf,
             qr_url,
             cell_left + 6 * mm,

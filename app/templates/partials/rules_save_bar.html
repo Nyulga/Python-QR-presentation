@@ -1,0 +1,17 @@
+{# Barre de sauvegarde sticky commune aux 4 pages Règles.
+   Contexte requis : rules_selected_family (peut être None).
+   JS inline : détecte les modifications, soumet le bon formulaire,
+   avertit si navigation avec modifications non sauvegardées. #}
+<div class="rules-sticky-bar" id="rules-save-bar" aria-hidden="true" aria-live="polite">
+  <p class="rules-sticky-bar__msg">
+    Configuration
+    <strong>{{ rules_selected_family.name if rules_selected_family else "—" }}</strong>
+    · Modifications non enregistrées
+  </p>
+  <button type="button" class="ds-btn ds-btn-gold" id="rules-save-trigger">
+    <span class="material-symbols-rounded" aria-hidden="true">save</span>
+    {{ ui_text("rules.save_bar_button", "Enregistrer les modifications") }}
+  </button>
+</div>
+{# v2.1.2 : script externalise (la CSP `script-src 'self'` bloque l'inline). #}
+<script src="/static/js/rules-save-bar.js?v=2.1.2"></script>

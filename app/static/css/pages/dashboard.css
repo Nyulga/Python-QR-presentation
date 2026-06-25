@@ -5,18 +5,18 @@
 
 /* ── Hero (bandeau navy en haut du dashboard) ────────────────────────────── */
 .dash-hero {
-  background: var(--sidebar-grad);
+  background: var(--hero-grad);
   padding: 40px 36px 70px;
   position: relative;
-  overflow: hidden;
 }
 .dash-hero::after {
   content: '';
   position: absolute;
-  bottom: -2px; left: 0; right: 0;
+  bottom: 0; left: 0; right: 0;
   height: 44px;
   background: var(--cream);
   border-radius: 44px 44px 0 0;
+  pointer-events: none;
 }
 .dash-hero-inner {
   display: flex;
@@ -35,10 +35,10 @@
   color: var(--gold);
   margin-bottom: 14px;
 }
-.dash-hero h1 {
+body:not(.login-page) .dash-hero h1 {
   font-size: 40px;
   font-weight: 900;
-  color: #fff;
+  color: var(--on-dark);
   line-height: 1.12;
   letter-spacing: -.03em;
   margin: 0 0 12px;
@@ -73,7 +73,7 @@
   position: absolute;
   right: 36px;
   top: 60px;
-  background: #fff;
+  background: var(--card);
   border-radius: 14px;
   border: 1px solid var(--border);
   box-shadow: var(--sh-panel);
@@ -92,7 +92,7 @@
 }
 .dash-hero-meta details form button { margin-top: 10px; }
 .dash-hero-version { font-size: 13px; color: rgba(255,255,255,.55); font-weight: 600; }
-.dash-hero-v { font-size: 30px; font-weight: 900; color: #fff; letter-spacing: -.03em; line-height: 1; }
+.dash-hero-v { font-size: 30px; font-weight: 900; color: var(--on-dark); letter-spacing: -.03em; line-height: 1; }
 .dash-hero-station { font-size: 12px; color: rgba(255,255,255,.4); font-weight: 600; }
 .dash-hero-alert {
   margin-top: 16px;
@@ -101,18 +101,18 @@
   border: 1px solid rgba(16,185,129,.4);
   border-radius: 10px;
   font-size: 13px;
-  color: #d1fae5;
+  color: var(--ok-pale);
   font-weight: 600;
 }
 
 /* ── Corps page ─────────────────────────────────────────────────────────── */
 .dash-body { padding: var(--pad-app); }
 
-/* ── KPI row ────────────────────────────────────────────────────────────── */
+/* ── KPI row (kpiCircle) ─────────────────────────────────────────────────── */
 .dash-kpi-panel {
   background: var(--card);
   border-radius: 18px;
-  border: 1px solid rgba(7,27,59,.07);
+  border: 1px solid var(--border);
   box-shadow: var(--sh-panel);
   margin-bottom: 22px;
 }
@@ -132,21 +132,38 @@
 .dash-kpi-item {
   flex: 1;
   min-width: 0;
-  padding: 18px 20px;
-  border-right: 1px solid rgba(7,27,59,.08);
+  padding: 18px 4px;
+  border-right: 1px solid var(--border);
   text-decoration: none;
   transition: background .12s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
 }
 .dash-kpi-item:last-child { border-right: 0; }
 .dash-kpi-item:hover { background: rgba(7,27,59,.02); }
+.dash-kpi-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid var(--c, var(--neutral));
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.dash-kpi-circle .material-symbols-rounded {
+  font-size: 24px;
+  color: var(--c, var(--neutral));
+}
 .dash-kpi-num {
-  font-size: 28px;
-  font-weight: 900;
+  font-size: 30px;
+  font-weight: 800;
   letter-spacing: -.03em;
   line-height: 1;
   color: var(--c, var(--ink));
 }
-.dash-kpi-txt { font-size: 12.5px; font-weight: 600; color: #46566b; margin-top: 6px; }
+.dash-kpi-txt { font-size: 13px; font-weight: 600; color: var(--text-sub); text-align: center; line-height: 1.25; }
 
 /* Couleurs KPI — reliées aux tokens, pas de hex en dur dans les templates */
 .dash-kpi--orange { --c: var(--orange); }
@@ -180,7 +197,7 @@
 .dash-panel-head-title { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
 .dash-badge {
   font-size: 11.5px; font-weight: 800;
-  color: #a9772a;
+  color: var(--gold-badge-text);
   background: rgba(217,168,67,.16);
   border: 1px solid rgba(217,168,67,.4);
   border-radius: var(--r-pill);
@@ -269,8 +286,8 @@
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 800;
-  color: #fff;
-  background: linear-gradient(180deg, #2f6fe0, #1b51c4);
+  color: var(--on-dark);
+  background: var(--btn-blue-grad);
   cursor: pointer;
   white-space: nowrap;
   display: flex; align-items: center; gap: 7px;
@@ -287,7 +304,7 @@
   border: 1px solid rgba(251,191,36,.4);
   border-radius: 11px;
   font-size: 13px;
-  color: #92400e;
+  color: var(--warn-dark);
   margin-top: 14px;
   display: flex; align-items: center; gap: 8px;
 }
@@ -360,7 +377,7 @@
   display: flex; align-items: center; gap: 8px;
 }
 .dash-admin-badge {
-  font-size: 10.5px; font-weight: 800; color: #fff;
+  font-size: 10.5px; font-weight: 800; color: var(--on-dark);
   background: var(--danger); border-radius: var(--r-pill);
   padding: 2px 8px;
 }

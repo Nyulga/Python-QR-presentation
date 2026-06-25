@@ -6,7 +6,7 @@
 /* ── Extrait de logistique\bundle.html ─────────────────────────────────────────────────── */
 .bundle-detail-grid { display:grid; grid-template-columns:300px 1fr; gap:22px; align-items:start; }
 .bundle-qr-card { display:flex; flex-direction:column; align-items:center; gap:12px; padding:20px; }
-.bundle-qr-card img { border:1px solid var(--border); border-radius:12px; padding:8px; background:#fff; }
+.bundle-qr-card img { border:1px solid var(--border); border-radius:12px; padding:8px; background:var(--card); }
 .bundle-qr-label-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .bundle-info-rows { display:flex; flex-direction:column; gap:6px; padding:16px 20px; }
 .bundle-info-row { display:grid; grid-template-columns:160px 1fr; gap:4px 12px; font-size:13.5px; }

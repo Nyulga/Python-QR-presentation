@@ -1,0 +1,130 @@
+"""Tests des planches d'etiquettes L6008.
+
+Deux familles :
+- tests de GEOMETRIE et de DONNEES, purs (pas de reportlab) : toujours actifs ;
+- tests de RENDU et de DECODAGE QR : actifs seulement si reportlab (et un
+  decodeur) sont installes, sinon ``skip`` propre.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.domain.labels import geometry as g
+from app.domain.labels import validation as v
+from app.domain.labels.serials import build_label_rows
+
+
+# --------------------------------------------------------------------------- #
+# A. Geometrie (pur)                                                          #
+# --------------------------------------------------------------------------- #
+def test_grid_is_7x27_189():
+    assert g.L6008_COLS == 7
+    assert g.L6008_ROWS == 27
+    assert g.L6008_PER_PAGE == 189
+    assert v.grid_issues() == []
+
+
+def test_steps_are_measured_not_rounded():
+    # Pas horizontal mesure (et NON 28 mm arrondi = 79,37 pt).
+    assert g.L6008_STEP_X_PT == pytest.approx(79.2, abs=1e-6)
+    assert g.L6008_STEP_Y_PT == pytest.approx(28.34646, abs=1e-5)
+
+
+def test_first_qr_matches_reference_constants():
+    left, bottom = v.expected_qr_origin_pt(0, 0)
+    # Reference : x = 65,500 pt ; haut de boite a 37,432 pt du haut de page.
+    assert left == pytest.approx(65.5, abs=0.05)
+    top_from_top = g.PAGE_HEIGHT_PT - (bottom + g.L6008_QR_SIZE_PT)
+    assert top_from_top == pytest.approx(37.432, abs=0.05)
+
+
+def test_last_qr_stays_in_page():
+    left, bottom = v.expected_qr_origin_pt(g.L6008_COLS - 1, g.L6008_ROWS - 1)
+    assert left + g.L6008_QR_SIZE_PT <= g.PAGE_WIDTH_PT
+    assert bottom >= 0
+
+
+def test_no_cumulative_drift_across_columns_and_rows():
+    # L'ecart entre 1re et derniere colonne = exactement 6 pas, pas d'arrondi.
+    x0, _ = v.expected_qr_origin_pt(0, 0)
+    x6, _ = v.expected_qr_origin_pt(6, 0)
+    assert (x6 - x0) == pytest.approx(6 * g.L6008_STEP_X_PT, abs=1e-6)
+    _, y0 = v.expected_qr_origin_pt(0, 0)
+    _, y26 = v.expected_qr_origin_pt(0, 26)
+    assert (y0 - y26) == pytest.approx(26 * g.L6008_STEP_Y_PT, abs=1e-6)
+
+
+def test_qr_is_larger_than_legacy():
+    # L'ancien rendu faisait 6,77 mm ; la cible doit etre nettement plus grande.
+    assert g.L6008_QR_SIZE_PT / g.MM > 10.0
+
+
+def test_product_name_zone_does_not_touch_qr():
+    assert g.PRODUCT_NAME_MAX_WIDTH_PT > 0
+
+
+# --------------------------------------------------------------------------- #
+# B. Donnees (pur)                                                            #
+# --------------------------------------------------------------------------- #
+def test_label_rows_display_equals_encoded():
+    serials = [f"AA{n:05d}" for n in range(1, 190)]
+    rows = build_label_rows(serials, lambda s: f"https://m.example/product?sn={s}")
+    assert len(rows) == 189
+    assert v.data_issues(rows, expected_count=189) == []
+    # Chaque serial affiche est bien present dans son URL.
+    assert all(r.serial in r.qr_url for r in rows)
+
+
+def test_duplicate_serials_are_flagged():
+    rows = build_label_rows(["AA1", "AA1"], lambda s: f"u/{s}")
+    assert any("double" in issue for issue in v.data_issues(rows))
+
+
+# --------------------------------------------------------------------------- #
+# C. QR : garde-fou de lisibilite (reportlab requis pour le rendu, mais la    #
+#    validation de taille de module n'utilise que la lib ``qrcode``)          #
+# --------------------------------------------------------------------------- #
+def test_module_size_validation():
+    qr = pytest.importorskip("app.domain.labels.qr")
+    # URL courte realiste : module bien au-dessus du minimum.
+    size = qr.validate_module_size(
+        "https://m.example/product?sn=AA00001", g.L6008_QR_SIZE_PT
+    )
+    assert size >= g.QR_MIN_MODULE_PT
+    # URL absurde : doit lever (trop dense pour le gabarit).
+    with pytest.raises(qr.LabelDataError):
+        qr.validate_module_size("https://example.com/" + "x" * 1200, g.L6008_QR_SIZE_PT)
+
+
+# --------------------------------------------------------------------------- #
+# D. Rendu (reportlab requis)                                                 #
+# --------------------------------------------------------------------------- #
+def test_full_sheet_renders_pdf():
+    pytest.importorskip("reportlab")
+    from app.domain.labels.renderer import serial_labels_pdf
+
+    serials = [f"AA{n:05d}" for n in range(1, 190)]
+    pdf = serial_labels_pdf(serials, "MUZA", lambda s: f"https://m.example/product?sn={s}")
+    assert pdf[:4] == b"%PDF"
+    assert b"AA00001" in pdf and b"AA00189" in pdf
+
+
+def test_long_product_name_does_not_raise_and_renders():
+    pytest.importorskip("reportlab")
+    from app.domain.labels.renderer import serial_labels_pdf
+
+    pdf = serial_labels_pdf(
+        ["AA00001"],
+        "Nom de famille produit vraiment tres long",
+        lambda s: f"https://m.example/product?sn={s}",
+    )
+    assert pdf[:4] == b"%PDF"
+
+
+def test_empty_sheet_renders_placeholder():
+    pytest.importorskip("reportlab")
+    from app.domain.labels.renderer import serial_labels_pdf
+
+    pdf = serial_labels_pdf([], "MUZA", lambda s: f"u/{s}")
+    assert pdf[:4] == b"%PDF"

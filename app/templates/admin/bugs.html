@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/admin.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -121,13 +121,13 @@
           {% if page > 1 %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page-1) }}">Précédent</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Précédent</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Précédent</span>
           {% endif %}
           <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if page < total_pages %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/bugs', source=source_filter, q=q_filter, only_unresolved='1' if only_unresolved else '', page=page+1) }}">Suivant</a>
           {% else %}
-            <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">Suivant</span>
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Suivant</span>
           {% endif %}
         </nav>
       {% endif %}

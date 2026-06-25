@@ -98,13 +98,14 @@ def _public_sheet_preview_rows(
     db: Session,
     selected_fields: list[str],
     selected_custom_field_ids: list[int],
+    product_family_id: int = 0,
 ) -> list[dict[str, Any]]:
     """Construit un apercu sans injecter de HTML ni de champs libres utilisateur."""
 
     products = ProductRepository(db)
     field_repo = ProductFieldRepository(db)
     sample_product = None
-    first_row = products.active_list(limit=1)
+    first_row = products.active_list(limit=1, product_family_id=product_family_id)
     if first_row:
         sample_product = products.detail_by_serial(str(first_row[0]["serial"]))
     quality = (
@@ -167,3 +168,30 @@ def _public_sheet_preview_rows(
             }
         )
     return rows
+
+
+def resolve_rules_family_context(
+    categories_repo: CategoryRepository,
+    raw_family_id: object,
+) -> dict:
+    """Contexte de famille partagé par les 4 pages Règles.
+
+    Sélectionne la première famille si l'ID est absent ou invalide.
+    """
+    families = categories_repo.family_rows()
+    fid = filter_int(raw_family_id)
+    family_ids = {int(f["id"]) for f in families}
+    if fid not in family_ids:
+        fid = int(families[0]["id"]) if families else 0
+    selected = next((f for f in families if int(f["id"]) == fid), None)
+    subsets_by_family: dict[int, list] = {}
+    for cat in categories_repo.category_payload():
+        if cat.get("family_id"):
+            fam_id = int(cat["family_id"])
+            subsets_by_family.setdefault(fam_id, []).append(cat)
+    return {
+        "rules_families": families,
+        "rules_selected_family_id": fid,
+        "rules_selected_family": selected,
+        "rules_subsets_by_family": subsets_by_family,
+    }

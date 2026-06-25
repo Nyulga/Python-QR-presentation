@@ -30,8 +30,10 @@ from app.domain.mirror_sync import MirrorSyncService
 from app.domain.services import build_serial_url
 
 from app.web.routes.common import (
+    filter_int,
     redirect_to,
     require_web_user,
+    resolve_rules_family_context,
     _public_sheet_preview_rows,
 )
 
@@ -161,6 +163,12 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
     public_sheet_settings["fields"] = selected_fields
     public_sheet_settings["custom_field_ids"] = selected_custom_ids
     public_sheet_settings["bundle_fields"] = selected_bundle_fields
+    # v2.1.2 : la page Sync SQL est globale (pas de selecteur de famille). On resout
+    # la famille par defaut pour l'apercu de la fiche publique. Sans ca, selected_family_id
+    # n'etait pas defini -> NameError 500 sur GET /settings/mirror-sync (cf. journal des bugs).
+    selected_family_id = resolve_rules_family_context(
+        CategoryRepository(db), 0
+    )["rules_selected_family_id"]
     return render(
         request,
         "settings/mirror_sync.html",
@@ -174,7 +182,7 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             "public_bundle_fields": MirrorSyncService.PUBLIC_BUNDLE_FIELDS,
             "custom_fields": ProductFieldRepository(db).active_fields(),
             "public_sheet_settings": public_sheet_settings,
-            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids),
+            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
             "qr_preview_url": build_serial_url(
                 "TT0002",
                 settings.base_url,
@@ -256,14 +264,10 @@ async def settings_public_product_sheet(
     if isinstance(user, RedirectResponse):
         return user
     categories_repo = CategoryRepository(db)
-    families = categories_repo.family_rows()
-    selected_family_id = int(product_family_id or 0)
-    if not selected_family_id and families:
-        selected_family_id = int(families[0]["id"])
-    selected_family = next(
-        (family for family in families if int(family["id"]) == selected_family_id),
-        None,
-    )
+    rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
+    selected_family_id = rules_ctx["rules_selected_family_id"]
+    selected_family = rules_ctx["rules_selected_family"]
+    families = rules_ctx["rules_families"]
     service = MirrorSyncService(db, settings)
     settings_repo = AppSettingRepository(db)
     public_sheet_settings = settings_repo.public_product_sheet_settings()
@@ -281,6 +285,8 @@ async def settings_public_product_sheet(
             "user": user,
             "role": user.role,
             "message": msg,
+            **rules_ctx,
+            "rules_active_tab": "public",
             "is_superadmin": user.role == "superadmin",
             "public_base_url_value": settings_repo.get(settings_repo.PUBLIC_BASE_URL, ""),
             "public_base_url_effective": settings_repo.public_base_url(settings.mirror_base_url),
@@ -289,7 +295,7 @@ async def settings_public_product_sheet(
             "selected_family_id": selected_family_id,
             "selected_family": selected_family,
             "public_assets": service.public_asset_statuses(selected_family_id),
-            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids),
+            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
             "mirror_configured": bool(settings.mirror_database_url),
             "mirror_target": {
                 "host": settings.mirror_db_host,
@@ -314,10 +320,11 @@ async def settings_public_base_url_save(request: Request, db: Session = Depends(
     settings_repo.set_public_base_url(value, user)
     ProductLogger(db).log(user, "*", "public_base_url_updated", None, {"value": value})
     db.commit()
-    return redirect_to(
-        "/settings/public-product-sheet",
-        msg="URL publique mise a jour. Les nouveaux QR codes l'utilisent.",
-    )
+    fid = filter_int(form.get("product_family_id", 0))
+    base_url_rp: dict = {"msg": "URL publique mise a jour. Les nouveaux QR codes l'utilisent."}
+    if fid:
+        base_url_rp["product_family_id"] = fid
+    return redirect_to("/settings/public-product-sheet", **base_url_rp)
 
 
 @router.post("/settings/public-product-sheet", name="settings_public_product_sheet_save")
@@ -375,14 +382,23 @@ async def settings_public_product_sheet_save(request: Request, db: Session = Dep
 
 
 @router.get("/settings/quality-controls", name="settings_quality_controls")
-async def settings_quality_controls(request: Request, msg: str = "", db: Session = Depends(get_db)):
+async def settings_quality_controls(
+    request: Request,
+    msg: str = "",
+    product_family_id: int | str = 0,
+    db: Session = Depends(get_db),
+):
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
     categories_repo = CategoryRepository(db)
     categories = categories_repo.operator_categories()
     product_categories = categories_repo.category_payload()
-    quality_targets = _quality_target_rows(categories_repo)
+    rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
+    fid = rules_ctx["rules_selected_family_id"]
+    all_quality_targets = _quality_target_rows(categories_repo)
+    # Filtrer sur la famille sélectionnée + ses sous-ensembles uniquement
+    quality_targets = [t for t in all_quality_targets if t["product_family_id"] == fid]
     rules_repo = QualityControlRuleRepository(db)
     if rules_repo.ensure_defaults_for_products(product_categories, user):
         db.commit()
@@ -408,6 +424,8 @@ async def settings_quality_controls(request: Request, msg: str = "", db: Session
             "title": "Regles QC",
             "user": user,
             "role": user.role,
+            **rules_ctx,
+            "rules_active_tab": "quality",
             "categories": categories,
             "product_categories": product_categories,
             "product_category_tree": categories_repo.category_tree(),
@@ -482,7 +500,11 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
         {"product": product_name, "changed": updated, "new_rule": bool(new_label)},
     )
     db.commit()
-    return redirect_to("/settings/quality-controls", msg=f"Regles QC mises a jour pour {product_name}.")
+    fid = filter_int(form.get("product_family_id", 0))
+    qc_rp: dict = {"msg": f"Regles QC mises a jour pour {product_name}."}
+    if fid:
+        qc_rp["product_family_id"] = fid
+    return redirect_to("/settings/quality-controls", **qc_rp)
 
 
 @router.post("/settings/quality-controls/delete", name="settings_quality_controls_delete")
@@ -497,9 +519,15 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
     except ValueError:
         rule_id = 0
     deleted, label = QualityControlRuleRepository(db).delete_rule(rule_id)
+    fid = filter_int(form.get("product_family_id", 0))
+    def _redir_qc(msg: str) -> RedirectResponse:
+        p: dict = {"msg": msg}
+        if fid:
+            p["product_family_id"] = fid
+        return redirect_to("/settings/quality-controls", **p)
     if deleted:
         ProductLogger(db).log(user, "*", "quality_rule_deleted", {"label": label}, None)
         db.commit()
-        return redirect_to("/settings/quality-controls", msg=f"Controle QC {label} supprime.")
+        return _redir_qc(f"Controle QC {label} supprime.")
     db.rollback()
-    return redirect_to("/settings/quality-controls", msg="Controle QC introuvable.")
+    return _redir_qc("Controle QC introuvable.")

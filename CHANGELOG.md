@@ -1,5 +1,90 @@
 # Changelog
 
+## 2.3.0
+
+Recalibrage du générateur d'étiquettes Avery L6008 (QR plus grand et fiable, grille fidèle au gabarit) + choix du nom produit dans une liste de familles ou en saisie libre.
+
+- **QR code nettement agrandi et fiabilisé** : la boîte QR passe de **6,77 mm à 10,80 mm** (mesure exacte du gabarit de référence : 30,625 pt, à x = 65,5 pt / 37,432 pt du haut pour la 1re cellule). Le QR reste **vectoriel** (jamais bitmap, jamais redimensionné après coup), avec **zone de silence ≥ 4 modules** et un **fond blanc explicite**. À 6,77 mm un module faisait ~0,23 mm (sous le seuil de lisibilité 0,25 mm) ; à 10,80 mm il est à ~0,37 mm. Garde-fou : si l'URL encodée est trop longue pour rester lisible, la génération **lève une erreur explicite** plutôt que produire une étiquette douteuse (`LabelDataError`).
+- **Grille fidèle au gabarit** : pas horizontal **79,2 pt** (et non 28 mm arrondis), pas vertical 28,34646 pt (10 mm), 7 colonnes × 27 lignes = **189 emplacements**, lecture gauche→droite puis haut→bas, **sans décalage cumulatif** sur les colonnes/lignes. Le numéro imprimé et le numéro encodé proviennent toujours de la même source (identiques).
+- **Typographie alignée sur la référence** : la référence est composée en Arial ; le rendu utilise **Liberation Sans** (clone métriquement identique, libre), installée via le paquet `fonts-liberation` dans l'image Docker, avec **repli automatique sur Helvetica** si absente. Le nom produit s'ajuste sur une seule ligne (réduction légère puis troncature) pour **ne jamais mordre sur le QR** ni les pictogrammes.
+- **Nom produit = liste des familles OU saisie libre** : sur la page « Générer des numéros », le champ texte libre du nom imprimé devient un champ avec **liste déroulante des familles produit** (`<datalist>`, conforme CSP) tout en autorisant la **saisie libre**. Le symbole `®` est ajouté automatiquement (de façon idempotente), comme sur le gabarit.
+- **Séparation des responsabilités** : l'ancien fichier `app/domain/labels.py` devient un paquet `app/domain/labels/` — `geometry.py` (constantes/coordonnées, sans reportlab), `qr.py` (QR vectoriel + contrôle de lisibilité), `fonts.py` (polices), `renderer.py` (planche L6008), `documents.py` (fiche de fin de fabrication + bundle J8165), `serials.py` (préparation des données), `validation.py` (contrôles de non-régression). Les imports publics (`serial_labels_pdf`, `manufacturing_finish_sheet_pdf`, `bundle_label_pdf`) restent inchangés ; l'endpoint, le nom de fichier PDF et le flux UI ne changent pas. Le QR du bundle réutilise le rendu vectoriel central.
+- **Tests** : `tests/test_labels_geometry.py` — géométrie (7×27×189, 1er/dernier QR, absence de dérive et de débordement, QR > 10 mm), données (189 serials uniques, affiché == encodé), garde-fou de densité QR, et rendu PDF (planche complète, nom long, planche vide). Les tests de rendu se *skippent* proprement si reportlab/qrcode sont absents.
+
+## 2.2.0
+
+Fiche interne : tableau unique « Informations standard » (maquette v2 — bascules + aperçu live) et champs obligatoires par étape (web + mobile).
+
+- **Tableau unifié « Informations standard »** : la page « Personnalisation fiche produit interne » présente désormais un seul tableau en **deux colonnes** (maquette `apsys-qr-regles-maquette-v2`) — à gauche la liste des champs, à droite l'**aperçu de la fiche mis à jour immédiatement**. Les informations standard natives (numéro de série, produit, statut, client, date/ordre de fabrication) restent **verrouillées** (fonctionnement inchangé : seuls leurs choix rapides et leur étape de saisie sont modifiables). On peut **ajouter de nouvelles informations standard** sur le même principe que les anciennes « complémentaires » : nom, étape de remplissage (*fiche générale / logistique / fin de fabrication*), éléments d'un menu déroulant (sinon **champ libre** par défaut).
+- **Bascule afficher/masquer par champ** (réintroduite, comme la maquette) : chaque champ ajouté a un interrupteur « afficher sur la fiche interne » (= `is_active`). Un champ masqué n'apparaît pas sur la fiche et n'est pas exigé. Les champs natifs verrouillés restent toujours visibles. Front : input caché `field_active_<id>` (1/0) synchronisé par la bascule ; back : lecture dans `ProductCatalogService.save_attribute_classes()` (fin du forçage `is_active=True`).
+- **Ordre par glisser-déposer** : les champs ajoutés se réordonnent à la souris (poignées), le `sort_order` est renuméroté côté client (`field_order_<id>`). JS externalisé conforme CSP : `app/static/js/attributes-sheet.js`.
+- **Champs obligatoires par étape (web ET mobile)** : un champ rattaché à l'étape **Fin de fabrication** ou **Logistique** doit être rempli pour valider l'étape correspondante. Règle métier dans `ProductFieldRepository.required_fields()` / `missing_required_labels()`. Points de blocage :
+  - *Fin de fabrication* (étape `production`) → `POST /fin-fabrication/save` (web) et `POST /mobile/manufacturing/save` (mobile).
+  - *Logistique* (étape `logistique`) → à l'**expédition** et à la **création de bundle** (web `/logistique/ship`, `/logistique/bundle/create` ; mobile `/mobile/ship`, `/mobile/bundle/create`), au même endroit que le contrôle « client » existant. L'entrée en stock n'est pas bloquée (les champs logistiques se remplissent ensuite).
+- **Normalisation démarrage** : `core/database.py` ne force plus `is_active=1` (sinon un champ masqué volontairement réapparaîtrait à chaque redémarrage) ; seul `show_in_table=1` reste normalisé (les colonnes se règlent dans l'onglet Produits).
+- **Libellés** : `DEFAULT_UI_TEXT_GROUPS` mis à jour (titre du tableau → « Informations standard », aperçu, nouveaux libellés de bascule/étapes/aide), en ASCII. Cache-bust `pages/products.css?v=2.2.0`.
+
+## 2.1.3
+
+Correctif d'encodage global (accents/mojibake) + correctif de mise en page de la page de connexion.
+
+- **Accents corrompus (mojibake) dans toute l'application** : 26 templates contenaient des chaînes en double encodage UTF-8 (octets UTF-8 relus en cp1252 puis ré-encodés en UTF-8) → affichage de `Ã©` au lieu de `é`, `contrÃ´le qualitÃ©`, `Â·`, box-drawing `â”€` dans les commentaires, emoji `ðŸ”’`, etc. Réparation par remappage des séquences mojibake vers leurs octets d'origine puis décodage UTF-8 strict (ne touche ni l'ASCII ni les accents déjà corrects) : **603 remplacements** sur 26 fichiers, 0 séquence restante. Les sources Python/JS/CSS étaient déjà saines. Visible notamment sur la page d'accueil (« contrôle qualité », « APSYS QR · v… ») et le Journal des bugs.
+- **Mise en page cassée de la page d'accueil / connexion** : `app.css` conservait les règles `.login-card` / `.login-form-col` de l'**ancienne** maquette (carte unique de 940px en grille 2 colonnes, `min-height:520px`). La maquette actuelle (`home.html`) structure la grille via `.login-frame` ; `.login-card` n'est plus que l'enveloppe du formulaire (`max-width:400px`, définie dans `pages/login.css`). Le sélecteur `body.login-page .login-card` (spécificité plus forte) écrasait `login.css` → carte blanche vide de 520px et titre/sous-titre/formulaire placés en colonnes (chevauchement « Bienvenue » + « Pensez à bien… »). Correctif : suppression des 3 blocs périmés (`.login-card`/`.login-form-col` + overrides media 760/980/820px) dans `app.css`. Cache-bust `app.css?v=2.1.3`, `pages/login.css?v=2.1.3`.
+
+## 2.1.2
+
+Correctif majeur de mise en page (colonnes inversées) + correctif CSP.
+
+- **Colonnes inversées (LE « affichage cassé »)** : dans `.rules-shell` (grille `264px + 1fr`), l'auto-placement de la grille plaçait la liste des produits (`.rules-side`, 1er enfant) dans la colonne large et compressait l'espace de travail (`.rules-workspace`) à 264px → zone de travail inutilisable. Diagnostiqué par inspection navigateur : `side.left=634 / width=654` vs `workspace.left=350 / width=264` (inversé malgré l'ordre DOM correct, sans `order`/`grid-column`/`rtl`). Correctif : placement **explicite** dans `components.css` — `.rules-shell > .rules-side { grid-column: 1 }` (étroite), `.rules-shell > .rules-workspace { grid-column: 2 }` (large). Cache-bust `components.css?v=2.1.2`.
+
+- **Violation CSP (`script-src 'self'`)** : `partials/rules_save_bar.html` contenait le **seul** script inline du projet (logique de la barre de sauvegarde sticky des 4 pages Règles). La CSP définie dans `app/core/middleware.py` bloquait son exécution → erreur console `Executing inline script violates… 'script-src 'self''` et barre « Enregistrer les modifications » inopérante. Script **externalisé** dans `app/static/js/rules-save-bar.js` (chargé via `<script src>`, conforme `'self'`), avec garde `DOMContentLoaded`. Aucun autre script/handler inline dans les templates (vérifié).
+- **Crash page Sync SQL (`NameError`)** : `GET /settings/mirror-sync` levait `name 'selected_family_id' is not defined` (visible dans le Journal des bugs) → erreur 500. La variable, ajoutée en 2.0.2 à `_public_sheet_preview_rows()`, n'était pas résolue dans cette route (contrairement à `public-product-sheet` et `quality-controls`). Correctif : résolution de la famille par défaut via `resolve_rules_family_context(CategoryRepository(db), 0)` avant le rendu (`app/web/routes/settings.py`).
+- **Note** : ces correctifs n'affectent pas la grille de mise en page (`.rules-shell` est en `display:grid` et fonctionne — confirmé par inspection navigateur).
+
+## 2.1.1
+
+Correctifs de la fusion 2.1.0 — les modifications n'apparaissaient pas à l'écran (deux couches masquaient le template).
+
+- **Libellés figés (cause racine)** : le dictionnaire `DEFAULT_UI_TEXT_GROUPS` (`app/domain/repositories/settings.py`) contenait encore l'ancien vocabulaire (« Champs fixes », « Champs complementaires », ancien sous-titre). Or `ui_edit(clé, défaut)` n'utilise le défaut du template **que si la clé est absente** de ce dictionnaire → l'ancien libellé gagnait toujours. Bloc `attributes.*` réécrit comme **source de vérité unique** (nouveau vocabulaire, toutes les clés de la page, clés mortes supprimées : `available_on_sheet`, `show_in_table`, `save_fixed`, `new_field*`, `delete_field*`, `fixed_help`, `preview_help`, `yes`). Non accentué (fichier ASCII pur → pas de mojibake).
+- **Mise en page cassée (cache navigateur)** : la chaîne de cache-bust `components.css?v=2.1.0` n'avait jamais changé pendant les multiples redéploiements → le navigateur servait une feuille de style périmée et la grille `.rules-shell` ne s'appliquait plus. Cache-bust avancé : `components.css?v=2.1.1`, `app.css?v=2.1.1`, `pages/products.css?v=2.1.1`. Aucun changement de règle CSS (la grille était correcte).
+
+## 2.1.0
+
+Fusion de la page « Personnalisation fiche interne » — une seule liste « Informations de la fiche produit ».
+
+- **Liste unifiée** : les anciens blocs « Champs fixes » et « Classes » sont réunis dans un seul panneau « Informations de la fiche produit » → sous-bloc **Informations standard** (verrouillées, en premier) puis **Informations complémentaires** (ajoutables).
+- **Renommage** : « Champs fixes » → « Informations standard » ; « Classes » → « Informations complémentaires » ; « Nouvelle classe » → « Ajouter une information ».
+- **Simplification saisie** : retrait des cases « Disponible sur la fiche » et « Afficher comme colonne du tableau ». Toute information définie est désormais toujours présente sur la fiche ; le filtrage des **colonnes** se règle dans l'onglet **Produits**. Back-end : `is_active` et `show_in_table` forcés à `True` dans `ProductCatalogService.save_attribute_classes()` (création + mise à jour).
+- **Aucune fusion de stockage** : les champs standard (`emplacement`, `client`, `date_fab`, `ordre_fabrication`) restent des réglages applicatifs structurels (couplés à la page Logistique et aux colonnes du tableau Produits) ; les champs complémentaires restent en base. Deux formulaires distincts conservés (SRP) — `id` des champs et noms de champs POST inchangés (tableau Produits préservé).
+- **Normalisation données** : au démarrage (`core/database.py`), `UPDATE product_custom_fields SET is_active=1, show_in_table=1 WHERE is_active=0 OR show_in_table=0` — bascule les informations complémentaires héritées sur « toujours visibles » ; idempotent (no-op une fois normalisé, sans marqueur).
+- **CSS** : ajout des utilitaires `.r-subtitle` et `.r-separator` dans `components.css` (tokens existants) ; cache-bust `components.css?v=2.1.0`.
+
+## 2.0.2
+
+Consolidation module RÈGLES — correction données cross-famille, layout QC, barre de sauvegarde.
+
+- **Bug critique** : `_public_sheet_preview_rows()` filtre désormais par `product_family_id` — fin du mélange de données entre familles (ex: "Article non créé" affichait MUZA).
+- **Layout QC** : `.qc-scope-md` passe en `grid-template-columns: 1fr` (nav horizontale en haut, formulaire en dessous) ; `min-height: 0` sur la nav — supprime la grande zone vide.
+- **Barre de sauvegarde sticky** : `partials/rules_save_bar.html` inclus dans les 4 pages Règles — détecte les modifications, soumet le bon formulaire, avertit avant navigation.
+- **Nettoyage inline styles** : remplacement de `style="…"` par `.r-hint`, `.r-field-help`, `.r-actions`, `.ds-muted-sm` dans les 4 templates + `_qc_form.html`.
+- **État vide aperçu fiche publique** : message explicite si aucun champ sélectionné au lieu d'un bloc vide.
+
+## 2.0.1
+
+Refonte de l'onglet RÈGLES — panneau familial sticky + navigation 4 onglets unifiée.
+
+- **Panneau gauche sticky** : liste des Produits (familles) avec sous-ensembles ; sélection persistée via `?product_family_id=` sur les 4 pages.
+- **4 onglets unifiés** : Structure (`/products/create`), Fiche interne (`/products/attributes`), Règles QC (`/settings/quality-controls`), Fiche publique (`/settings/public-product-sheet`).
+- **Helper partagé** `resolve_rules_family_context()` dans `common.py` — résolution famille + sous-ensembles pour les 4 routes.
+- **QC filtré par famille** : `quality_targets` restreints à la famille sélectionnée ; master-detail horizontal `.qc-scope-md`.
+- **Scope badges** : "Produit sélectionné", "Portée globale", "Commun au produit", "Spécifique au sous-ensemble", "Ce Produit".
+- **CSS** : `.rules-shell`, `.rules-side`, `.rules-tabs`, `.rules-scope-badge`, `.rules-workspace` — responsive 960 px.
+- **Correctifs CSS** : `color: var(--on-dark)` restauré sur `.dash-hero h1` et `.login-brand-hero h1` (spécificité body class) ; grille 2 colonnes `.login-card` préservée.
+
+## 2.0.0
+
+Architecture CSS externalisée, refonte visuelle complète, module CMS et nettoyage CSS −70 %.
+
 ## 1.26.0
 
 Architecture CSS externalisée — zéro bloc `<style>` dans les templates, polices 100 % offline.

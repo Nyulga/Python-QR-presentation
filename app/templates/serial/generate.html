@@ -1,7 +1,7 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=1.26.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
 {%- endblock -%}
 
 {% block content %}
@@ -74,8 +74,15 @@
               <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">download</span>
               {{ ui_edit("serial.export_last", "Exporter la dernière génération en XLS") }} ({{ last_count }})
             </a>
+            {# Nom imprime sur les etiquettes : liste des familles produit OU saisie libre (datalist). #}
             <form class="gen-export-row" method="get" action="/serials/export-last-labels">
-              <input type="text" name="produit" placeholder="Nom produit (ex: MUZA)" maxlength="18" aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
+              <input type="text" name="produit" list="productFamilyOptions"
+                     placeholder="{{ ui_text('serial.label_product_placeholder', 'Famille produit ou saisie libre') }}"
+                     maxlength="40" autocomplete="off"
+                     aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
+              <datalist id="productFamilyOptions">
+                {% for family in product_families %}<option value="{{ family }}"></option>{% endfor %}
+              </datalist>
               <button class="gen-btn-violet" type="submit">
                 <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">label</span>
                 {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}

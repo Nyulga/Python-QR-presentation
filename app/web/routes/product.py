@@ -42,6 +42,7 @@ from app.web.routes.common import (
     filter_int,
     redirect_to,
     require_web_user,
+    resolve_rules_family_context,
     _remember_login_redirect,
     _public_feature_requires_login,
 )
@@ -401,24 +402,26 @@ async def product_categories_save(request: Request, db: Session = Depends(get_db
     )
     result = catalog.save_product_categories(form, user)
     db.commit()
+    fid = filter_int(form.get("product_family_id", 0))
     blocked = result["blocked"]
     suffix = f" Suppression bloquee pour : {', '.join(blocked)}." if blocked else ""
-    return redirect_to(
-        "/products/create",
-        msg=(
-            "Referentiel mis a jour. "
-            f"{result['renamed_families']} Produit(s) renomme(s). "
-            f"{result['renamed_products']} sous-ensemble(s) rattache(s) renomme(s). "
-            f"{result['deleted']} sous-ensemble(s) supprime(s).{suffix}"
-            if result["renamed_families"]
-            or result["new_family"]
-            or result["renamed_products"]
-            or result["new_category"]
-            or result["deleted"]
-            or blocked
-            else "Aucune modification detectee."
-        ),
+    msg_text = (
+        "Referentiel mis a jour. "
+        f"{result['renamed_families']} Produit(s) renomme(s). "
+        f"{result['renamed_products']} sous-ensemble(s) rattache(s) renomme(s). "
+        f"{result['deleted']} sous-ensemble(s) supprime(s).{suffix}"
+        if result["renamed_families"]
+        or result["new_family"]
+        or result["renamed_products"]
+        or result["new_category"]
+        or result["deleted"]
+        or blocked
+        else "Aucune modification detectee."
     )
+    redirect_params: dict = {"msg": msg_text}
+    if fid:
+        redirect_params["product_family_id"] = fid
+    return redirect_to("/products/create", **redirect_params)
 
 
 @router.post("/products/categories/delete", name="product_category_delete")
@@ -438,19 +441,22 @@ async def product_category_delete(request: Request, db: Session = Depends(get_db
         ProductCatalogService._to_int(form.get("category_id", "0")),
         user,
     )
+    fid = filter_int(form.get("product_family_id", 0))
+    def _redir_create(msg: str) -> RedirectResponse:
+        p: dict = {"msg": msg}
+        if fid:
+            p["product_family_id"] = fid
+        return redirect_to("/products/create", **p)
     if result["deleted"]:
         db.commit()
-        return redirect_to("/products/create", msg=f"Sous-ensemble {result['label']} supprime.")
+        return _redir_create(f"Sous-ensemble {result['label']} supprime.")
     db.rollback()
     if result["label"] and result["usage_count"]:
-        return redirect_to(
-            "/products/create",
-            msg=(
-                f"Suppression impossible : {result['label']} "
-                f"est utilisee par {result['usage_count']} produit(s)."
-            ),
+        return _redir_create(
+            f"Suppression impossible : {result['label']} "
+            f"est utilisee par {result['usage_count']} produit(s)."
         )
-    return redirect_to("/products/create", msg="Sous-ensemble introuvable.")
+    return _redir_create("Sous-ensemble introuvable.")
 
 
 @router.post("/products/families/delete", name="product_family_delete")
@@ -500,10 +506,12 @@ async def product_classes_save(request: Request, db: Session = Depends(get_db)):
     )
     changed = catalog.save_attribute_classes(form, user)
     db.commit()
-    return redirect_to(
-        _product_settings_redirect(form),
-        msg=f"Champs du tableau mis a jour : {changed} modification(s).",
-    )
+    fid = filter_int(form.get("product_family_id", 0))
+    target = _product_settings_redirect(form)
+    rp: dict = {"msg": f"Champs du tableau mis a jour : {changed} modification(s)."}
+    if fid and target != "/products":
+        rp["product_family_id"] = fid
+    return redirect_to(target, **rp)
 
 
 @router.post("/products/classes/delete", name="product_class_delete")
@@ -523,19 +531,23 @@ async def product_class_delete(request: Request, db: Session = Depends(get_db)):
         ProductCatalogService._to_int(form.get("field_id", "0")),
         user,
     )
+    fid = filter_int(form.get("product_family_id", 0))
+    target = _product_settings_redirect(form)
+    def _redir_attr(msg: str) -> RedirectResponse:
+        p: dict = {"msg": msg}
+        if fid and target != "/products":
+            p["product_family_id"] = fid
+        return redirect_to(target, **p)
     if result["deleted"]:
         db.commit()
-        return redirect_to(_product_settings_redirect(form), msg=f"Champ {result['label']} supprime.")
+        return _redir_attr(f"Champ {result['label']} supprime.")
     db.rollback()
     if result["label"] and result["usage_count"]:
-        return redirect_to(
-            _product_settings_redirect(form),
-            msg=(
-                f"Suppression impossible : le champ {result['label']} "
-                f"est utilise par {result['usage_count']} produit(s)."
-            ),
+        return _redir_attr(
+            f"Suppression impossible : le champ {result['label']} "
+            f"est utilise par {result['usage_count']} produit(s)."
         )
-    return redirect_to(_product_settings_redirect(form), msg="Champ introuvable.")
+    return _redir_attr("Champ introuvable.")
 
 
 @router.post("/products/system-attributes", name="product_system_attributes_save")
@@ -564,11 +576,21 @@ async def product_system_attributes_save(request: Request, db: Session = Depends
     settings_repo.set_product_system_field_stages(stages, user)
     ProductLogger(db).log(user, "*", "product_system_attributes_updated", None, options)
     db.commit()
-    return redirect_to(_product_settings_redirect(form), msg="Champs de fiche mis a jour.")
+    fid = filter_int(form.get("product_family_id", 0))
+    target = _product_settings_redirect(form)
+    rp: dict = {"msg": "Champs de fiche mis a jour."}
+    if fid and target != "/products":
+        rp["product_family_id"] = fid
+    return redirect_to(target, **rp)
 
 
 @router.get("/products/attributes", name="product_attributes")
-async def product_attributes(request: Request, msg: str = "", db: Session = Depends(get_db)):
+async def product_attributes(
+    request: Request,
+    msg: str = "",
+    product_family_id: int | str = 0,
+    db: Session = Depends(get_db),
+):
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
@@ -598,6 +620,7 @@ async def product_attributes(request: Request, msg: str = "", db: Session = Depe
         }
         for field in all_fields
     ]
+    rules_ctx = resolve_rules_family_context(CategoryRepository(db), product_family_id)
     return render(
         request,
         "product/attributes.html",
@@ -606,6 +629,8 @@ async def product_attributes(request: Request, msg: str = "", db: Session = Depe
             "user": user,
             "role": user.role,
             "message": msg,
+            **rules_ctx,
+            "rules_active_tab": "internal",
             "product_labels": product_labels,
             "system_attribute_fields": [
                 {
@@ -625,7 +650,13 @@ async def product_attributes(request: Request, msg: str = "", db: Session = Depe
 
 
 @router.get("/products/create", name="product_create")
-async def product_create(request: Request, sn: str = "", msg: str = "", db: Session = Depends(get_db)):
+async def product_create(
+    request: Request,
+    sn: str = "",
+    msg: str = "",
+    product_family_id: int | str = 0,
+    db: Session = Depends(get_db),
+):
     serial = normalize_serial(sn)
     required_roles = SCAN_ROLES if serial else ADMIN_ROLES
     user = require_web_user(request, db, required_roles)
@@ -690,6 +721,8 @@ async def product_create(request: Request, sn: str = "", msg: str = "", db: Sess
             "product_categories": categories.all_rows(),
             "product_category_tree": categories.category_tree(),
             "unassigned_product": UNASSIGNED_PRODUCT,
+            **(resolve_rules_family_context(categories, product_family_id) if not serial else {}),
+            "rules_active_tab": "structure",
         },
     )
 

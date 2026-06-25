@@ -136,6 +136,13 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
             "/logistique",
             msg=f"Client obligatoire avant expedition. Renseigne-le pour : {', '.join(missing[:10])}.",
         )
+    missing_fields = _serials_missing_logistique_fields(db, serials, products)
+    if missing_fields:
+        db.rollback()
+        return redirect_to(
+            "/logistique",
+            msg=f"Champ(s) logistique obligatoire(s) non rempli(s) avant expedition pour : {', '.join(missing_fields[:10])}.",
+        )
     count = products.set_emplacement(serials, "Expedie", user)
     ProductLogger(db).log(
         user,
@@ -200,6 +207,24 @@ def _serials_without_client(serials, products):  # type: ignore[no-untyped-def]
     """Numeros selectionnes qui n'ont toujours pas de client (apres application)."""
     rows = {row["serial"]: row for row in products.active_by_serials(serials)}
     return [s for s in serials if not str(rows.get(s, {}).get("client") or "").strip()]
+
+
+def _serials_missing_logistique_fields(db, serials, products):  # type: ignore[no-untyped-def]
+    """Numeros dont un champ obligatoire de l'etape "logistique" est vide (v2.2.0).
+
+    Meme logique de blocage que le controle "client" : on valide l'etape logistique
+    (expedition / bundle) seulement si les champs personnalises rattaches a cette
+    etape sont renseignes. On s'appuie sur la valeur deja enregistree pour le produit.
+    """
+    field_repo = ProductFieldRepository(db)
+    rows = {row["serial"]: row for row in products.active_by_serials(serials)}
+    missing: list[str] = []
+    for serial in serials:
+        product_id = rows.get(serial, {}).get("id")
+        existing = field_repo.values_for_product(int(product_id)) if product_id else {}
+        if field_repo.missing_required_labels("logistique", {}, existing):
+            missing.append(serial)
+    return missing
 
 
 def _order_number_from_form(form) -> str:  # type: ignore[no-untyped-def]
@@ -273,6 +298,13 @@ async def logistique_bundle_create(request: Request, db: Session = Depends(get_d
         return redirect_to(
             "/logistique",
             msg=f"Client obligatoire avant de creer un bundle. Renseigne-le pour : {', '.join(missing[:10])}.",
+        )
+    missing_fields = _serials_missing_logistique_fields(db, serials, products)
+    if missing_fields:
+        db.rollback()
+        return redirect_to(
+            "/logistique",
+            msg=f"Champ(s) logistique obligatoire(s) non rempli(s) avant le bundle pour : {', '.join(missing_fields[:10])}.",
         )
     bundle = BundleRepository(db).create_bundle(serials, order_number, user)
     if bundle is None:

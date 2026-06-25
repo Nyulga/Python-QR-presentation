@@ -253,6 +253,42 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         new_values = self.values_for_product(product_id)
         return old_values, new_values, old_values != new_values
 
+    def required_fields(self, entry_stage: str) -> list[dict[str, Any]]:
+        """Champs OBLIGATOIRES pour valider une etape de saisie (v2.2.0).
+
+        Regle metier : tout champ actif (= affiche sur la fiche interne) rattache
+        a l'etape "logistique" ou "production" (fin de fabrication) doit etre rempli
+        pour pouvoir valider cette etape, cote web comme cote mobile. L'etape
+        "general" n'impose aucun blocage. Un champ masque (is_active=False) n'est
+        ni affiche ni exige.
+        """
+        if self._clean_entry_stage(entry_stage) not in ("logistique", "production"):
+            return []
+        return self.active_fields(entry_stage)
+
+    def missing_required_labels(
+        self,
+        entry_stage: str,
+        submitted: dict[int, str],
+        existing: dict[int, str] | None = None,
+    ) -> list[str]:
+        """Libelles des champs obligatoires encore vides pour cette etape.
+
+        Un champ est satisfait si une valeur non vide est soumise dans la requete
+        courante OU si une valeur a deja ete enregistree pour ce produit.
+        """
+        stored = existing or {}
+        missing: list[str] = []
+        for field in self.required_fields(entry_stage):
+            field_id = int(field["id"])
+            value = (
+                str(submitted.get(field_id) or "").strip()
+                or str(stored.get(field_id) or "").strip()
+            )
+            if not value:
+                missing.append(field["label"])
+        return missing
+
     def _unique_field_key(self, label: str) -> str:
         base = self._slug(label)[:72] or "champ"
         candidate = base

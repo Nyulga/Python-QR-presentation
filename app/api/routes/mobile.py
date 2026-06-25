@@ -81,6 +81,25 @@ def _serials_without_client(serials: list[str], products: ProductRepository) -> 
     return [serial for serial in serials if not str(rows.get(serial, {}).get("client") or "").strip()]
 
 
+def _serials_missing_logistique_fields(
+    serials: list[str], products: ProductRepository, db: Session
+) -> list[str]:
+    """Numeros dont un champ obligatoire de l'etape "logistique" est vide (v2.2.0).
+
+    Meme blocage que la web app (expedition / bundle) : on s'appuie sur la valeur
+    deja enregistree pour le produit.
+    """
+    field_repo = ProductFieldRepository(db)
+    rows = {row["serial"]: row for row in products.active_by_serials(serials)}
+    missing: list[str] = []
+    for serial in serials:
+        product_id = rows.get(serial, {}).get("id")
+        existing = field_repo.values_for_product(int(product_id)) if product_id else {}
+        if field_repo.missing_required_labels("logistique", {}, existing):
+            missing.append(serial)
+    return missing
+
+
 def _manufacturing_payload(
     request: Request,
     user,
@@ -192,6 +211,15 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
             errors.append(f"{serial} : produit introuvable.")
             continue
         old_snapshot = product_dict(old_product)
+        # v2.2.0 : meme blocage que la web app — un champ obligatoire (etape
+        # "fin de fabrication") vide empeche la validation de la fiche.
+        custom_values = _custom_values_from_item(item, production_fields)
+        missing = fields.missing_required_labels(
+            "production", custom_values, fields.values_for_product(old_product.id)
+        )
+        if missing:
+            errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")
+            continue
         changed = products.finalize_manufacturing_sheet(serial, date_fab, ordre_fabrication, user)
         if not changed:
             errors.append(f"{serial} : fiche refusee, controle qualite OK obligatoire.")
@@ -199,7 +227,6 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
 
         db.flush()
         product = products.find_active_by_serial(serial)
-        custom_values = _custom_values_from_item(item, production_fields)
         custom_old, custom_new, custom_changed = (
             fields.save_values(product.id, custom_values, user)
             if product and custom_values
@@ -265,6 +292,8 @@ async def mobile_manufacturing_stock(request: Request, db: Session = Depends(get
             continue
 
         custom_values = _custom_values_from_item(item, logistique_fields)
+        # NB v2.2.0 : voir web manufacturing_stock_save — les champs obligatoires
+        # "logistique" sont exiges a l'expedition/au bundle, pas a l'entree en stock.
         custom_old, custom_new, custom_changed = (
             fields.save_values(product.id, custom_values, user) if custom_values else ({}, {}, False)
         )
@@ -315,6 +344,13 @@ async def mobile_bundle_create(request: Request, db: Session = Depends(get_db)):
             "message": f"Client obligatoire pour : {', '.join(missing[:10])}.",
             "csrf_token": csrf_token(request),
         }
+    missing_fields = _serials_missing_logistique_fields(serials, products, db)
+    if missing_fields:
+        return {
+            "status": "error",
+            "message": f"Champ(s) logistique obligatoire(s) non rempli(s) pour : {', '.join(missing_fields[:10])}.",
+            "csrf_token": csrf_token(request),
+        }
     bundle = BundleRepository(db).create_bundle(serials, order_number, user)
     if bundle is None:
         return {
@@ -357,6 +393,13 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
         return {
             "status": "error",
             "message": f"Client obligatoire pour : {', '.join(missing[:10])}.",
+            "csrf_token": csrf_token(request),
+        }
+    missing_fields = _serials_missing_logistique_fields(serials, products, db)
+    if missing_fields:
+        return {
+            "status": "error",
+            "message": f"Champ(s) logistique obligatoire(s) non rempli(s) pour : {', '.join(missing_fields[:10])}.",
             "csrf_token": csrf_token(request),
         }
     count = products.set_emplacement(serials, "Expedie", user)

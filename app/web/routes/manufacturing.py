@@ -175,13 +175,24 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
             continue
         old_product = products.find_active_by_serial(serial)
         old_snapshot = product_dict(old_product)
+        # v2.2.0 : blocage si un champ obligatoire (rattache a l'etape
+        # "fin de fabrication") n'est pas rempli. On accepte la valeur soumise
+        # dans ce lot OU une valeur deja enregistree pour ce produit.
+        custom_values = _custom_values_for_product(form, production_fields, serial)
+        missing = field_repo.missing_required_labels(
+            "production",
+            custom_values,
+            field_repo.values_for_product(old_product.id) if old_product else {},
+        )
+        if missing:
+            errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")
+            continue
         changed = products.finalize_manufacturing_sheet(serial, date_fab, ordre_fabrication, user)
         if not changed:
             errors.append(f"{serial} : fiche non validee, verifie que le controle qualite est OK.")
             continue
         db.flush()
         product = products.find_active_by_serial(serial)
-        custom_values = _custom_values_for_product(form, production_fields, serial)
         custom_old, custom_new, custom_changed = (
             field_repo.save_values(product.id, custom_values, user)
             if product and custom_values
@@ -293,6 +304,10 @@ async def manufacturing_stock_save(request: Request, db: Session = Depends(get_d
             row_prefix="stock_custom_field",
             batch_prefix="stock_batch_custom_field",
         )
+        # NB v2.2.0 : les champs obligatoires de l'etape "logistique" ne sont PAS
+        # exiges ici (l'entree en stock precede la phase logistique ; ces champs
+        # se remplissent ensuite sur la page Logistique). Le blocage logistique est
+        # applique a l'expedition/au bundle, comme le controle "client" existant.
         custom_old, custom_new, custom_changed = (
             field_repo.save_values(old_product.id, custom_values, user)
             if old_product and custom_values

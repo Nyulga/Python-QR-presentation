@@ -1,5 +1,9 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from "_chips.html" import status_chip %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+{% endblock %}
 
 {% block content %}
 <div class="pg">
@@ -178,13 +182,13 @@
         {% if has_previous_page %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
         {% else %}
-          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
         {% endif %}
         <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
         {% if has_next_page %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
         {% else %}
-          <span class="ds-btn ds-btn-ghost ds-btn-sm" class="pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
         {% endif %}
       </nav>
     {% endif %}

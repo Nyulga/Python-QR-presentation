@@ -256,8 +256,14 @@ class ProductCatalogService:
                     "field_type": "select",
                     "options_text": self._options_text(form, field_id),
                     "sort_order": self._to_int(form.get(f"field_order_{field_id}", "0")),
-                    "is_active": form.get(f"field_active_{field_id}") == "1",
-                    "show_in_table": form.get(f"field_show_table_{field_id}") == "1",
+                    # v2.2.0 : la visibilité sur la fiche interne redevient un choix
+                    # (bascule de la maquette). `is_active` = champ affiché sur la fiche
+                    # ET exigé aux étapes logistique/fin de fabrication. La bascule est
+                    # portée par un input caché `field_active_<id>` (1/0) synchronisé en JS ;
+                    # par sécurité, valeur absente => visible (on ne masque pas par accident).
+                    # `show_in_table` reste ON : l'affichage des colonnes se règle dans l'onglet Produits.
+                    "is_active": self._is_truthy(form.get(f"field_active_{field_id}", "1")),
+                    "show_in_table": True,
                     "entry_stage": str(form.get(f"field_entry_stage_{field_id}", "general")).strip(),
                 }
             )
@@ -272,8 +278,11 @@ class ProductCatalogService:
                 user,
                 "select",
                 new_options,
-                form.get("new_field_active", "1") == "1",
-                form.get("new_field_show_table", "") == "1",
+                # v2.2.0 : visibilité fiche interne (is_active) choisie à la création
+                # via `new_field_active` (par défaut visible). show_in_table reste ON
+                # (colonnes gérées dans l'onglet Produits).
+                self._is_truthy(form.get("new_field_active", "1")),
+                True,
                 str(form.get("new_field_entry_stage", "general")).strip(),
             )
             changed += 1
@@ -310,6 +319,11 @@ class ProductCatalogService:
             return int(str(value or "0").strip() or "0")
         except ValueError:
             return 0
+
+    @staticmethod
+    def _is_truthy(value: Any) -> bool:
+        """Interprète une bascule de formulaire (input caché 1/0)."""
+        return str(value or "").strip().lower() not in ("", "0", "false", "off", "no")
 
     @staticmethod
     def _options_text(form: Any, field_id: int) -> str:

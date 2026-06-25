@@ -124,7 +124,6 @@
 .import-result-stats .ds-kpi { flex:1; min-width:100px; }
 
 /* ── Extrait de product\show.html ─────────────────────────────────────────────────── */
-{# ── Vue interne uniquement (la vue publique mirror_public a son propre CSS dans app.css) ── #}
 .show-wrap { max-width: 560px; margin: 0 auto; padding: var(--pad-app); }
 .show-field-grid { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; font-size:13.5px; }
 .show-field-grid th { color:var(--text-muted); font-weight:600; text-align:left; padding:0; }
@@ -137,7 +136,7 @@
 .gen-ph h1  { margin:0 0 4px; font-size:30px; font-weight:800; color:var(--ink); letter-spacing:-.02em; }
 .gen-ph p   { margin:0; font-size:14px; color:var(--text-muted); max-width:620px; }
 .gen-layout { display:grid; grid-template-columns:380px 1fr; gap:22px; align-items:start; }
-.gen-panel  { background:#fff; border-radius:18px; border:1px solid rgba(7,27,59,.07); box-shadow:0 22px 48px -34px rgba(7,27,59,.5); }
+.gen-panel  { background:var(--card); border-radius:18px; border:1px solid rgba(7,27,59,.07); box-shadow:0 22px 48px -34px rgba(7,27,59,.5); }
 .gen-panel-body { padding:22px; }
 .gen-section-title { font-size:18px; font-weight:800; color:var(--ink); margin-bottom:16px; }
 .gen-field  { margin-bottom:14px; }
@@ -146,36 +145,109 @@
 .gen-field select { width:100%; height:44px; padding:0 12px; font-size:14px; font-family:inherit; border:1.5px solid var(--field-border); border-radius:11px; background:var(--field-bg); outline:none; color:var(--text); box-sizing:border-box; }
 .gen-row    { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .gen-btn-gold { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; height:46px; border:0; border-radius:12px; font-family:inherit; font-size:13.5px; font-weight:800; color:var(--on-gold); cursor:pointer; background:var(--gold-grad); box-shadow:0 10px 22px -10px rgba(201,162,78,.5); }
-.gen-btn-ghost { display:inline-flex; align-items:center; gap:6px; height:38px; padding:0 14px; border:1.5px solid var(--field-border); border-radius:10px; font-family:inherit; font-size:12.5px; font-weight:700; color:var(--ink); text-decoration:none; background:#f7f9fc; white-space:nowrap; }
-.gen-btn-ghost:hover { background:#edf0f5; }
+.gen-btn-ghost { display:inline-flex; align-items:center; gap:6px; height:38px; padding:0 14px; border:1.5px solid var(--field-border); border-radius:10px; font-family:inherit; font-size:12.5px; font-weight:700; color:var(--ink); text-decoration:none; background:var(--surface-subtle); white-space:nowrap; }
+.gen-btn-ghost:hover { background:var(--surface-subtle-hover); }
 .gen-divider { margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; }
 .gen-export-row { display:flex; gap:8px; }
 .gen-export-row input { flex:1; height:42px; padding:0 12px; font-size:13px; font-family:inherit; border:1.5px solid var(--field-border); border-radius:11px; background:var(--field-bg); outline:none; color:var(--text); }
-.gen-btn-violet { display:inline-flex; align-items:center; gap:6px; height:42px; padding:0 14px; border:0; border-radius:11px; font-family:inherit; font-size:12.5px; font-weight:800; color:#fff; cursor:pointer; background:linear-gradient(180deg,#9d7ee8,#7c5cd0); white-space:nowrap; }
+.gen-btn-violet { display:inline-flex; align-items:center; gap:6px; height:42px; padding:0 14px; border:0; border-radius:11px; font-family:inherit; font-size:12.5px; font-weight:800; color:var(--on-dark); cursor:pointer; background:var(--btn-violet-grad); white-space:nowrap; }
 .gen-panel-head { display:flex; align-items:center; justify-content:space-between; padding:18px 20px 14px; border-bottom:1px solid var(--border); }
 .gen-panel-head-title { font-size:18px; font-weight:800; color:var(--ink); letter-spacing:-.01em; }
-.gen-badge  { font-size:11.5px; font-weight:800; color:#a9772a; background:rgba(217,168,67,.16); border:1px solid rgba(217,168,67,.4); border-radius:999px; padding:4px 11px; }
+.gen-badge  { font-size:11.5px; font-weight:800; color:var(--gold-badge-text); background:rgba(217,168,67,.16); border:1px solid rgba(217,168,67,.4); border-radius:999px; padding:4px 11px; }
 .gen-qr-grid { padding:16px 18px; display:grid; grid-template-columns:repeat(5,1fr); gap:12px; }
 .gen-qr-card { display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px; border-radius:13px; border:1px solid rgba(7,27,59,.08); background:var(--field-bg); text-decoration:none; transition:border-color .15s; }
 .gen-qr-card:hover { border-color:rgba(7,27,59,.2); }
-.gen-qr-icon { width:58px; height:58px; border-radius:10px; display:grid; place-items:center; background:#fff; border:1px solid rgba(7,27,59,.12); }
+.gen-qr-icon { width:58px; height:58px; border-radius:10px; display:grid; place-items:center; background:var(--card); border:1px solid rgba(7,27,59,.12); }
 .gen-qr-label { font-size:13px; font-weight:800; color:var(--ink); text-align:center; }
 .gen-stats  { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:rgba(7,27,59,.06); }
-.gen-stat   { background:#fff; padding:24px 22px; }
+.gen-stat   { background:var(--card); padding:24px 22px; }
 .gen-stat:first-child { border-radius:0 0 0 18px; }
 .gen-stat:last-child  { border-radius:0 0 18px 0; }
 .gen-stat-num { font-size:36px; font-weight:900; color:var(--ink); letter-spacing:-.03em; line-height:1; }
 .gen-stat-lbl { font-size:13px; color:var(--text-muted); margin-top:6px; font-weight:600; }
 .gen-hint   { padding:18px 20px; border-top:1px solid var(--border); font-size:13px; color:var(--text-muted-2); line-height:1.55; margin:0; }
-.gen-hint strong { color:#3d4d63; }
-.gen-alert-info    { background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.4); border-radius:11px; padding:11px 14px; margin-bottom:16px; font-size:13px; color:#92400e; display:flex; align-items:center; gap:8px; }
-.gen-alert-success { background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.35); border-radius:11px; padding:11px 14px; margin-bottom:16px; font-size:13px; color:#065f46; display:flex; align-items:center; gap:8px; }
+.gen-hint strong { color:var(--text); }
+.gen-alert-info    { background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.4); border-radius:11px; padding:11px 14px; margin-bottom:16px; font-size:13px; color:var(--warn-dark); display:flex; align-items:center; gap:8px; }
+.gen-alert-success { background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.35); border-radius:11px; padding:11px 14px; margin-bottom:16px; font-size:13px; color:var(--ok-dark); display:flex; align-items:center; gap:8px; }
 .gen-alert-error   { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.3); border-radius:11px; padding:11px 14px; margin-bottom:16px; }
-.gen-alert-error ul { margin:0; padding:0 0 0 18px; font-size:13px; color:#991b1b; }
+.gen-alert-error ul { margin:0; padding:0 0 0 18px; font-size:13px; color:var(--danger-dark); }
 .gen-result-actions { padding:0 18px 18px; display:flex; gap:10px; flex-wrap:wrap; }
 @media (max-width: 900px) {
   .gen-wrap   { padding:20px 16px 40px; }
   .gen-ph h1  { font-size:24px; }
   .gen-layout { grid-template-columns:1fr; }
   .gen-qr-grid { grid-template-columns:repeat(2,1fr); }
+}
+
+/* ── RÈGLES workspace — Structure + Fiche interne ───────────────────────── */
+.rules-workspace { min-width: 0; }
+.rules-work-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.rules-work-section:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.rules-work-section h3 { font-size: 15px; font-weight: 800; color: var(--ink); margin: 0 0 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rules-work-section--calm { background: rgba(7,27,59,.02); border-radius: 12px; padding: 14px 16px; margin-top: 16px; border: 1px dashed var(--border); }
+.rules-subsection { margin-top: 14px; }
+.rules-subsection > label { display: block; font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+
+/* ── Fiche interne v2.2.0 — tableau unifié à bascule + aperçu live ──────────
+   Deux colonnes (gauche = champs, droite = aperçu), inspirées de la maquette
+   apsys-qr-regles-maquette-v2. Tokens de l'app (pas de couleurs en dur sauf
+   le vert de la bascule active). */
+.fi-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(280px,.85fr); gap: 20px; align-items: start; }
+.fi-col { min-width: 0; }
+.fi-col-head { margin-bottom: 10px; }
+.fi-col-head b { display: block; color: var(--ink); font-size: 14px; font-weight: 800; }
+.fi-col-head span { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+/* Liste des champs */
+.fi-list { display: flex; flex-direction: column; }
+.fi-row { border: 1px solid var(--border); border-radius: 12px; background: var(--card, #fff); margin-bottom: 8px; }
+.fi-row.is-locked { background: rgba(7,27,59,.02); }
+.fi-row.is-off { opacity: .62; }
+.fi-row.is-dragging { opacity: .4; outline: 1px dashed var(--field-border); }
+.fi-row__head { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto auto; gap: 10px; align-items: center; padding: 11px 13px; }
+.fi-row__main { min-width: 0; }
+.fi-row__main strong { display: block; color: var(--ink); font-size: 13px; font-weight: 800; }
+.fi-row__main span { display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+
+/* Bascule afficher/masquer (bouton ou span verrouillé) */
+.fi-toggle { position: relative; width: 36px; height: 20px; border-radius: 999px; border: 0; padding: 0; background: #cfd8e3; cursor: pointer; transition: background .18s ease; flex: 0 0 auto; }
+.fi-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .18s ease; }
+.fi-toggle.on { background: linear-gradient(180deg,#1aa563,#0b7a46); }
+.fi-toggle.on::after { left: 19px; }
+.fi-toggle.is-locked { cursor: default; opacity: .85; }
+
+.fi-lock { font-size: 16px; color: var(--text-faint, #9aa6b6); }
+.fi-handle { color: var(--text-faint, #9aa6b6); font-weight: 900; font-size: 15px; cursor: grab; user-select: none; }
+.fi-link { border: 0; background: none; color: var(--info, #2563eb); font-size: 11.5px; font-weight: 800; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
+
+/* Éditeur repliable (l'attribut [hidden] gère l'affichage) */
+.fi-edit { padding: 12px 13px 14px; border-top: 1px dashed var(--border); }
+.fi-edit > label { display: block; font-size: 12px; font-weight: 700; color: var(--ink); margin: 10px 0 6px; }
+.fi-edit > label:first-child { margin-top: 2px; }
+.fi-edit input, .fi-edit select, .fi-edit textarea { width: 100%; }
+.fi-edit .muted { font-size: 11px; color: var(--text-muted); margin: 6px 0 0; }
+.fi-edit textarea { min-height: 70px; resize: vertical; }
+
+.fi-add-btn { display: inline-flex; align-items: center; gap: 7px; margin: 4px 0 12px; padding: 9px 13px; border: 1px dashed var(--field-border); border-radius: 11px; background: var(--field-bg); color: var(--ink); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.fi-add-btn:hover { border-color: var(--ink); }
+.fi-new { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
+
+/* Aperçu live de la fiche */
+.fi-col--preview { position: sticky; top: 86px; }
+.fi-preview { border-radius: 13px; overflow: hidden; border: 1px solid var(--border); background: var(--field-bg); }
+.fi-preview__top { padding: 14px 15px; background: linear-gradient(120deg,#0c2747,#16487f,#0c2747); color: #fff; }
+.fi-preview__top small { display: block; font-size: 9px; letter-spacing: .08em; color: rgba(255,255,255,.7); }
+.fi-preview__top b { font-size: 15px; }
+.fi-preview__card { background: var(--card, #fff); padding: 6px 13px; }
+.fi-prow { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.fi-prow:last-child { border-bottom: 0; }
+.fi-prow span { color: var(--text-muted); }
+.fi-prow strong { color: var(--ink); }
+.fi-prow.is-hidden { opacity: .4; }
+.fi-prow.is-hidden strong { font-weight: 600; font-style: italic; }
+.fi-preview__caption { font-size: 11px; color: var(--text-muted); margin: 10px 2px 0; line-height: 1.45; }
+
+@media (max-width: 980px) {
+  .fi-grid { grid-template-columns: 1fr; }
+  .fi-col--preview { position: static; }
 }

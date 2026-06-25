@@ -87,6 +87,11 @@ async def serials_generate(
     width = max(int(largeur or 7), 1)
     products = ProductRepository(db)
     last_generation = SerialGenerationRepository(db).last_for_user(user)
+    # Familles produit proposees pour le nom imprime sur les etiquettes
+    # (liste deroulante + saisie libre via <datalist>).
+    product_families = [
+        row["name"] for row in CategoryRepository(db).family_rows() if row.get("name")
+    ]
     return render(
         request,
         "serial/generate.html",
@@ -94,6 +99,7 @@ async def serials_generate(
             "title": "Generateur de numeros",
             "user": user,
             "role": user.role,
+            "product_families": product_families,
             "prefix": "",
             "width": width,
             "next_number_raw": "",
