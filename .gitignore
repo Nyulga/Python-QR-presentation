@@ -37,3 +37,9 @@ local.properties
 keystore.properties
 gradle.properties.local
 google-services.json
+
+# Copies redondantes archivées (rangement 2026-06-25)
+_ARCHIVE/
+
+# Doc de coordination interne — ne jamais publier (IP NAS, deploy)
+CLAUDE_TO_CODEX.md
