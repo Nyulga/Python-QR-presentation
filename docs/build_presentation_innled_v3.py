@@ -704,7 +704,7 @@ def build_story() -> list:
             [
                 "La base principale contient des informations internes : utilisateurs, logs complets, commentaires, statuts de fabrication et donnees d'exploitation. Ces donnees ne doivent pas etre visibles depuis Internet.",
                 "La base miroir est une deuxieme base SQL. Elle ne recoit que les champs selectionnes par le superadmin dans l'onglet de synchronisation. Le site public utilise un compte SQL en lecture seule.",
-                "Le QR code pointe vers une URL publique comme https://votre-nom.ddns.net/product?sn=TT0002 ou, plus tard, sav.votre-domaine.fr. Cette URL ouvre uniquement la mini-application publique.",
+                "Le QR code pointe vers une URL publique comme https://your-public-domain.example/product?sn=TT0002 ou, plus tard, sav.votre-domaine.fr. Cette URL ouvre uniquement la mini-application publique.",
             ]
         )
     )
