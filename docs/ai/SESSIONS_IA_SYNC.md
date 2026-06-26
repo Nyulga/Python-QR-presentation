@@ -20,10 +20,10 @@
 
 ### Session A — Protocole SKILL.md / Audit technique
 - Périmètre : application du `SKILL.md`, audit technique (A01→A29) et corrections par lots, hygiène dépôt.
-- **Branche dédiée : `session-a-audit`** (poussée sur `origin`). Contient UNIQUEMENT mon travail (origin/main + 5 commits, aucun fichier de B).
-- État : **Lot 2 d'audit terminé** (`69069c9`). Prochain : Lot 3 (P1 infra : A07 HTTPS, A08 HSTS, A09 Argon2).
+- **Branche dédiée : `session-a-audit`** (poussée sur `origin`). Contient UNIQUEMENT mon travail (origin/main + 6 commits, aucun fichier de B).
+- État : **Lot 4 d'audit terminé** (`5c4821c`). Prochain : Lot 5 (P2 refactor, nécessite Opus).
 - Mémoire : `docs/ai/PROJECT_MEMORY.md`.
-- Dernière maj : 2026-06-26.
+- Dernière maj : 2026-06-27.
 
 #### Journal d'avancement (Session A)
 - 2026-06-26 — Consolidation v2.5.0→v2.6.1 (déjà sur `origin/main` @ `d37268d`).
@@ -31,7 +31,9 @@
 - 2026-06-26 — **Lot 1 d'audit** : A01 magic bytes (`mirror_sync.py`), A02 export streaming (`product.py`, `web/routes/serial.py`), A05 (`Dockerfile`) + 10 tests purs. Aucune régression.
 - 2026-06-26 — `SKILL.md` versé au dépôt ; ce canal de coordination créé ; travail isolé sur `session-a-audit`.
 - 2026-06-26 — **Lot 2 d'audit** : A14 email-validator (sav.py), A12 UniqueConstraint (models.py), A26 logs admin (users.py). 19 tests purs. Commit `69069c9`.
-- ➡️ Prochain : Lot 3 (P1 infra) — A07/A08/A09 headers sécurité, démarrage sur feu vert utilisateur.
+- 2026-06-26 — **Lot 3 d'audit** : A07 service backup MariaDB (docker-compose.yml), A08 contrainte workers Dockerfile. Commit `21e696e`.
+- 2026-06-27 — **Lot 4 d'audit** : A03 tests intégration upserts (testcontainers, auto-skip sans Docker), A17 8 tests sécurité/permissions (no-lifespan SQLite). Suite : 95 passés / 4 skippés. Commit `5c4821c`.
+- ➡️ Prochain : Lot 5 (P2 refactor — Opus) — A04 MirrorSyncService god class, A09/A16 dedup upsert, A11 Alembic migrations.
 
 ### Session B — Mission Directus → CMS natif (raccourcis)
 - Périmètre : remplacement natif de Directus, **Lot 1 = raccourcis personnels** (puis libellés, filtrage permissions, retrait Directus).
@@ -50,7 +52,7 @@
 | `app/domain/mirror_sync.py` | A | A01 (commité — verrou levé) |
 | `app/domain/repositories/product.py` | A | A02 (commité — verrou levé) |
 | `app/web/routes/serial.py` | A | A02 (commité — verrou levé) |
-| `app/web/routes/sav.py` · `app/domain/models.py` · `app/web/routes/users.py` | A | Lot 2 d'audit (à venir) |
+| `app/web/routes/sav.py` · `app/domain/models.py` · `app/web/routes/users.py` | A | Lot 2 d'audit (commité — verrou levé) |
 | `app/domain/shortcuts.py` · `app/domain/repositories/shortcuts.py` | B | Raccourcis (non commité) |
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
