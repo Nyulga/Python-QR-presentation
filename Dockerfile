@@ -38,6 +38,7 @@ EXPOSE 8000
 FROM base AS public
 RUN rm -rf /app/app/static_internal
 USER apsys
+# A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
 CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10"]
 
 # ---------------------------------------------------------------------------
@@ -46,4 +47,5 @@ CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "-
 # ---------------------------------------------------------------------------
 FROM base AS intranet
 USER apsys
+# A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10"]

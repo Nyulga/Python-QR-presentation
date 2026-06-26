@@ -2,17 +2,21 @@
 
 A14 : validation email renforcée (sav.py) — pattern testé sans déclencher la config app
 A12 : UniqueConstraint modèle ProductCustomFieldValue (models.py)
-A26 : logger stdlib présent dans users.py
+A26 : logger stdlib présent dans users.py (inspection de code source)
 """
 
 from __future__ import annotations
 
-import logging
+import pathlib
 import re
 
+import pytest
+from sqlalchemy import UniqueConstraint
+
+from app.domain.models import ProductCustomFieldValue
 
 # ---------------------------------------------------------------------------
-# A14 — Validation email : on réplique le pattern pour tester sans import app
+# A14 — Validation email : on réplique le pattern pour tester sans import app.
 # Le vrai pattern vit dans app.web.routes.sav._EMAIL_RE / _PHONE_RE.
 # ---------------------------------------------------------------------------
 
@@ -69,12 +73,6 @@ class TestPhoneValidator:
 # app.domain.models n'a pas de dépendance sur la config/db app — import direct OK.
 # ---------------------------------------------------------------------------
 
-import pytest
-from sqlalchemy import UniqueConstraint
-
-from app.domain.models import ProductCustomFieldValue
-
-
 class TestProductCustomFieldValueUniqueConstraint:
     def test_table_args_has_unique_constraint(self):
         args = getattr(ProductCustomFieldValue, "__table_args__", ())
@@ -84,8 +82,10 @@ class TestProductCustomFieldValueUniqueConstraint:
     def test_unique_constraint_covers_product_and_field(self):
         args = getattr(ProductCustomFieldValue, "__table_args__", ())
         for c in args:
-            if isinstance(c, UniqueConstraint) and \
-                    c.name == "uq_product_custom_field_values_product_field":
+            if (
+                isinstance(c, UniqueConstraint)
+                and c.name == "uq_product_custom_field_values_product_field"
+            ):
                 col_names = [col.key for col in c.columns]
                 assert "product_id" in col_names
                 assert "field_id" in col_names
@@ -99,9 +99,9 @@ class TestProductCustomFieldValueUniqueConstraint:
 # app.web.routes.* sans démarrer la config app. On inspecte le code source directement.
 # ---------------------------------------------------------------------------
 
-import pathlib
-
-_USERS_SRC = (pathlib.Path(__file__).parent.parent / "app" / "web" / "routes" / "users.py").read_text(encoding="utf-8")
+_USERS_SRC = (
+    pathlib.Path(__file__).parent.parent / "app" / "web" / "routes" / "users.py"
+).read_text(encoding="utf-8")
 
 
 class TestUsersAuditLogging:
