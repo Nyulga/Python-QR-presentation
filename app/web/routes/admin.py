@@ -38,6 +38,7 @@ from app.domain.repositories import (
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    UserShortcutRepository,
     product_dict,
 )
 from app.domain.services import ProductCatalogService, RolePolicy
@@ -47,6 +48,7 @@ from app.web.routes.common import (
     require_web_user,
     _selected_category,
 )
+from app.web.routes.shortcuts import resolve_shortcut_urls
 
 router = APIRouter()
 settings = get_settings()
@@ -82,6 +84,12 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
     is_admin = user.role in ADMIN_ROLES
     product_alerts = ProductAlertRepository(db).open_missing_article_alerts(20) if is_admin else []
     product_logger = ProductLogger(db)
+    # Raccourcis personnels visibles de l'utilisateur (barre du tableau de bord).
+    # Filtrés par droits effectifs dans le repository ; jamais d'URL libre. Les
+    # chemins sont résolus par nom de route (filet : route absente => écartée).
+    user_shortcuts = resolve_shortcut_urls(
+        request, UserShortcutRepository(db).get_visible(user.id, user.role)
+    )
     return render(
         request,
         "admin/index.html",
@@ -90,6 +98,7 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
             "user": user,
             "role": user.role,
             "is_admin": is_admin,
+            "user_shortcuts": user_shortcuts,
             "message": msg,
             "stats": products.stats(),
             "quality_stats": quality_controls.stats(),

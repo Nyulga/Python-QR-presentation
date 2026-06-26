@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.0
+
+CMS natif (Lot 1) — **raccourcis personnels du tableau de bord** (première brique du remplacement de Directus par une personnalisation native).
+
+- **Raccourcis personnels par utilisateur** : chaque utilisateur compose sa barre de raccourcis sur le tableau de bord (`/admin`) — ajouter/retirer, renommer, réordonner, masquer, puis restaurer les valeurs par défaut, via la page **« Mes raccourcis »** (`/raccourcis`). Les préférences persistent après déconnexion/reconnexion.
+- **Registre officiel sécurisé** : les raccourcis proviennent d'une **liste blanche** (`app/domain/shortcuts.py`, domaine pur) — clé technique stable → nom de route → permission → libellé par défaut → icône. **Aucune URL libre** : l'utilisateur ne choisit qu'une clé du registre ; le serveur revalide systématiquement (clé connue, droits effectifs du rôle, libellé borné et échappé). Un raccourci devenu hors droits est **filtré automatiquement**.
+- **Sans nouvelle table ni migration** : les préférences réutilisent la table existante `user_dashboard_layouts` (préfixe `user_shortcuts:`), comme les dispositions de modules et de colonnes. Les chemins sont résolus par **nom de route** (`request.url_path_for`), jamais en dur.
+- **Tests** : `tests/test_shortcuts.py` (18 tests purs, sans base) — intégrité du registre, filtrage par rôle, validation (clé inconnue / URL ou HTML injecté / doublon / bornes), résolution d'affichage, retrait automatique d'un raccourci inaccessible.
+
 ## 2.6.1
 
 Recalage des étiquettes série L6008 sur le gabarit Avery officiel.

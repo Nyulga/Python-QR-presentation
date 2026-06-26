@@ -9,8 +9,15 @@
 
 ## Dernière mise à jour
 - Date : 2026-06-26
-- ⚠️ Mission désormais portée sur le **checkout principal `main` à jour** (`D:/New project`, @ `27c7195`, v2.6.1, mémoires séparées). Le worktree historique `zen-mirzakhani-3a3037` est resté à `61a349f` (AVANT consolidation) → **obsolète** : à rebaser sur `main` ou retirer avant toute reprise dedans, sinon il reconclura à tort que des travaux « manquent ».
-- État : **Étape 1 (audit) terminée ; arbitrage de périmètre REÇU ; plan 4 lots validé. AUCUN code écrit.** Prêt à démarrer le Lot 1.
+- Branche de travail : **`feat/cms-natif-raccourcis`** (créée depuis `main` @ `27c7195`). Worktree `zen-mirzakhani-3a3037` (@ `61a349f`) laissé de côté/ignoré (décision utilisateur).
+- État : **Étape 1 (audit) terminée + Lot 1 (raccourcis) IMPLÉMENTÉ et testé, NON commité, NON poussé.** Prochain : commit du Lot 1 puis Lot 2 (hiérarchie libellés).
+- Version bumpée **2.6.1 → 2.7.0** (feature).
+
+## Lot 1 — Raccourcis personnels : FAIT (2026-06-26)
+- Créé : `app/domain/shortcuts.py` (registre pur, liste blanche clé→route→permission→icône→libellé, validation anti-URL/HTML, filtrage rôle), `app/domain/repositories/shortcuts.py` (`UserShortcutRepository`, réutilise table `user_dashboard_layouts` préfixe `user_shortcuts:` = AUCUNE migration), `app/web/routes/shortcuts.py` (`/raccourcis` GET + `/raccourcis/save` + `/raccourcis/reset`, CSRF, helper `resolve_shortcut_urls` via `request.url_path_for`), `app/templates/shortcuts/manage.html`, `tests/test_shortcuts.py` (18 tests purs).
+- Modifié : `repositories/__init__.py` (export), `web/routes/__init__.py` (router), `web/routes/admin.py` (carte raccourcis dans contexte dashboard), `templates/admin/index.html` (carte « Mes raccourcis »), `templates/base.html` (lien nav), `CHANGELOG`/`pyproject`/`__init__` (2.7.0).
+- Tests : **76 passés** (+18) ; 6 échecs / 13 erreurs = baseline environnementale inchangée (MariaDB/SQLite/PDF). Ruff `app/` clean.
+- Limite assumée (à noter pour plus tard) : pas de drag-drop (ordre = champ numérique) ; icône non choisie par l'utilisateur (fixée au registre) ; ordre/visibilité testés au niveau domaine (persistance MySQL non testable en local sans MariaDB).
 
 ## Objectif de la mission
 - Remplacer le besoin couvert par Directus par une personnalisation **native** dans APSYS QR, puis retirer Directus proprement.
@@ -20,7 +27,7 @@
 - **Directus = rien d'actif / juste installé** côté NAS → **aucune migration de données** ; seulement une **sauvegarde de précaution** avant retrait.
 
 ## Plan validé — 4 lots (détail dans le compte rendu de session ; ordre additif → point chaud → retrait)
-- **Lot 1 — Raccourcis personnels** (manque le plus net, additif, 0 régression) : registre interne (clé→route→permission→icône→libellé) + prefs par user (pattern `UserDashboardLayout`) + endpoints + widget dashboard + tests purs. NOUVEAU `app/domain/shortcuts.py`.
+- **Lot 1 — Raccourcis personnels** ✅ FAIT (cf. section ci-dessus).
 - **Lot 2 — Hiérarchie de libellés** perso > rôle > global > défaut : étend `ui_texts` (aujourd'hui global). POINT CHAUD = `templating._load_ui_texts` (chemin de tous les rendus) + cache. Clé technique JAMAIS modifiée.
 - **Lot 3 — Filtrage widgets par permissions** : vérifier/durcir (`ALLOWED_MODULES` n'a pas de champ permission aujourd'hui) ; retrait auto d'un widget devenu inaccessible.
 - **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
@@ -41,8 +48,8 @@
 - Le retrait Directus touche de l'**infra outward non versionnée** (NAS) : sauvegarde obligatoire (§14) avant tout ; commandes fournies mais non exécutées par l'agent.
 
 ## Prochaine étape exacte
-- Première action : **démarrer le Lot 1 (raccourcis personnels)** sur une **branche feature à partir de `main` à jour** (ne pas travailler sur `main`, ne pas reprendre le worktree obsolète sans rebase). En attente du « go » utilisateur.
-- Fichiers à créer/ouvrir : NOUVEAU `app/domain/shortcuts.py` (registre pur) ; `app/domain/repositories/layout.py` (pattern de prefs à réutiliser) ; route web dédiée + template/JS dashboard ; NOUVEAU `tests/test_shortcuts.py`.
-- Tests à lancer : tests purs du registre (clé inconnue/URL libre refusées, permission requise) ; baseline `pytest -q` connue (cf. `PROJECT_MEMORY.md`, MariaDB absent en local).
-- Contraintes : aucune URL libre, validation serveur stricte, filtrage par permissions effectives, libellés bornés/échappés (anti-injection).
-- Rien n'est poussé : 9 commits locaux, ne pas pousser sans accord explicite + remote/branche précisés.
+- Première action : **commiter le Lot 1** sur `feat/cms-natif-raccourcis` (en attente du « go » utilisateur ; rien n'est commité ni poussé). Puis valider en conditions réelles (intranet + MariaDB) car la persistance n'est pas testable en local.
+- Ensuite : **Lot 2 — hiérarchie de libellés perso > rôle > global > défaut** (POINT CHAUD `templating._load_ui_texts` + cache ; clé technique jamais modifiée). Fichiers à ouvrir : `app/domain/repositories/settings.py` (bloc `ui_texts`), `app/core/templating.py`, route/UI admin.
+- Tests à lancer : `tests/test_shortcuts.py` + baseline `pytest -q` (MariaDB absent en local → 6 échecs/13 erreurs environnementaux attendus).
+- Contraintes Lot 2 : aucune clé technique modifiée, résolution en cascade testée, retour à la valeur héritée.
+- Rien n'est poussé : ne pas pousser sans accord explicite + remote/branche précisés.

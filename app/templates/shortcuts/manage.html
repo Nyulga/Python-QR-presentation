@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{#
+  Page « Mes raccourcis » — personnalisation de la barre de raccourcis du
+  tableau de bord (module CMS natif). Un seul formulaire serveur, sans JS
+  fragile : chaque raccourci autorisé au rôle est listé avec son état (épinglé,
+  visible, ordre, libellé). La validation de fond est faite côté serveur
+  (registre + UserShortcutRepository) ; ici on se contente d'afficher/saisir.
+  Aucune URL libre n'est manipulée : seules des clés du registre circulent.
+#}
+{% set icon_map = {
+  "home": "home", "box": "inventory_2", "tag": "tag", "check": "verified_user",
+  "factory": "factory", "truck": "local_shipping", "users": "group",
+  "settings": "settings", "sliders": "tune", "globe": "public", "clock": "history"
+} %}
+
+{% macro shortcut_row(key, icon, default_label, enabled, visible, label, position) %}
+  <tr>
+    <td>
+      <label class="ds-flex-wrap" style="align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" name="enabled" value="{{ key }}" {% if enabled %}checked{% endif %}>
+        <span class="nav-icon" aria-hidden="true">
+          <span class="material-symbols-rounded">{{ icon_map.get(icon, "bookmark") }}</span>
+        </span>
+        <span>{{ default_label }}</span>
+      </label>
+    </td>
+    <td>
+      <input type="text" name="label_{{ key }}" value="{{ label }}" maxlength="40"
+             placeholder="{{ default_label }}" aria-label="Libellé personnalisé pour {{ default_label }}">
+    </td>
+    <td style="text-align:center">
+      <input type="number" name="pos_{{ key }}" value="{{ position }}" min="1" max="99" step="1"
+             style="width:64px" aria-label="Position de {{ default_label }}">
+    </td>
+    <td style="text-align:center">
+      <input type="checkbox" name="visible_{{ key }}" {% if visible %}checked{% endif %}
+             aria-label="Afficher {{ default_label }} sur le tableau de bord">
+    </td>
+  </tr>
+{% endmacro %}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("shortcuts.title", "Mes raccourcis") }}</h1>
+      <p>{{ ui_edit("shortcuts.subtitle", "Composez votre barre de raccourcis personnelle du tableau de bord.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin">{{ ui_edit("nav.home", "Accueil") }}</a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-alert ds-alert-info">
+    <span class="material-symbols-rounded" aria-hidden="true">info</span>
+    <span>{{ ui_edit("shortcuts.help", "Cochez les raccourcis à épingler, renommez-les, donnez-leur un ordre et choisissez ceux à afficher. Seuls les raccourcis autorisés pour votre rôle sont proposés.") }}</span>
+  </div>
+
+  <form method="post" action="/raccourcis/save">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("shortcuts.pinned_title", "Raccourcis épinglés") }}</span>
+      </div>
+      {% if not current_shortcuts %}
+        <p style="padding:14px 20px;color:var(--text-muted);margin:0">{{ ui_edit("shortcuts.pinned_empty", "Aucun raccourci épinglé pour le moment.") }}</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>{{ ui_edit("shortcuts.col_shortcut", "Raccourci") }}</th>
+                <th>{{ ui_edit("shortcuts.col_label", "Libellé personnalisé") }}</th>
+                <th style="text-align:center">{{ ui_edit("shortcuts.col_order", "Ordre") }}</th>
+                <th style="text-align:center">{{ ui_edit("shortcuts.col_visible", "Affiché") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in current_shortcuts %}
+                {{ shortcut_row(item.key, item.icon, item.default_label, true, item.visible, item.custom_label, loop.index) }}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if available_shortcuts %}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ ui_edit("shortcuts.available_title", "Ajouter un raccourci") }}</span>
+        </div>
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>{{ ui_edit("shortcuts.col_shortcut", "Raccourci") }}</th>
+                <th>{{ ui_edit("shortcuts.col_label", "Libellé personnalisé") }}</th>
+                <th style="text-align:center">{{ ui_edit("shortcuts.col_order", "Ordre") }}</th>
+                <th style="text-align:center">{{ ui_edit("shortcuts.col_visible", "Affiché") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in available_shortcuts %}
+                {{ shortcut_row(item.key, item.icon, item.default_label, false, true, "", "") }}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="ds-flex-wrap" style="gap:10px;margin-top:6px">
+      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("shortcuts.save", "Enregistrer") }}</button>
+    </div>
+  </form>
+
+  <form method="post" action="/raccourcis/reset" style="margin-top:12px"
+        onsubmit="return confirm('Réinitialiser vos raccourcis aux valeurs par défaut ?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("shortcuts.reset", "Restaurer les raccourcis par défaut") }}</button>
+  </form>
+
+</div>
+{% endblock %}

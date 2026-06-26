@@ -36,6 +36,41 @@
   </div>
 </div>
 
+{# ── Mes raccourcis ──
+   Barre de raccourcis personnels (module CMS natif). Les raccourcis et leur
+   ordre/visibilité viennent de UserShortcutRepository (filtrés par droits) ;
+   chaque lien est résolu via son nom de route, jamais une URL libre. #}
+{% set sc_icons = {
+  "home": "home", "box": "inventory_2", "tag": "tag", "check": "verified_user",
+  "factory": "factory", "truck": "local_shipping", "users": "group",
+  "settings": "settings", "sliders": "tune", "globe": "public", "clock": "history"
+} %}
+<div class="dash-shortcuts" style="margin:0 0 18px">
+  <div class="ds-panel">
+    <div class="ds-panel-head" style="display:flex;align-items:center;justify-content:space-between">
+      <span class="ds-panel-head-title">{{ ui_edit("dashboard.shortcuts_title", "Mes raccourcis") }}</span>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/raccourcis">
+        <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+        {{ ui_edit("dashboard.shortcuts_customize", "Personnaliser") }}
+      </a>
+    </div>
+    <div class="ds-panel-row">
+      {% if user_shortcuts %}
+        <div class="ds-flex-wrap" style="gap:10px">
+          {% for sc in user_shortcuts %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ sc.url }}">
+              <span class="material-symbols-rounded" aria-hidden="true">{{ sc_icons.get(sc.icon, "bookmark") }}</span>
+              {{ sc.label }}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="margin:0;color:var(--text-muted);font-size:13px">{{ ui_edit("dashboard.shortcuts_empty", "Aucun raccourci épinglé. Cliquez sur « Personnaliser » pour en ajouter.") }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
 {# ── Corps ── #}
 <div class="dash-body">
 
