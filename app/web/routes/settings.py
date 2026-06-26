@@ -218,12 +218,14 @@ async def settings_mirror_sync_save(request: Request, db: Session = Depends(get_
     selected_bundle_fields = service.clean_public_bundle_fields(
         [str(value) for value in form.getlist("public_bundle_fields[]")]
     )
+    bundle_show_order_number = str(form.get("bundle_show_order_number", "")).strip() == "1"
     datasets = ["public_product_sheet"]
     settings_repo.set_public_product_sheet_settings(
         selected_fields,
         selected_custom_ids,
         selected_bundle_fields,
         user,
+        bundle_show_order_number=bundle_show_order_number,
     )
     settings_repo.set_mirror_sync_settings(enabled, datasets, user)
     message = "Configuration de synchronisation enregistree."
@@ -247,6 +249,7 @@ async def settings_mirror_sync_save(request: Request, db: Session = Depends(get_
             "public_fields": selected_fields,
             "public_custom_field_ids": selected_custom_ids,
             "public_bundle_fields": selected_bundle_fields,
+            "bundle_show_order_number": bundle_show_order_number,
         },
     )
     db.commit()

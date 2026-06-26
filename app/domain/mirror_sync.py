@@ -413,6 +413,7 @@ class MirrorSyncService:
         app_settings = AppSettingRepository(self.source_db)
         public_settings = app_settings.public_product_sheet_settings()
         bundle_fields = self.clean_public_bundle_fields(public_settings.get("bundle_fields", []))
+        show_order_number = bool(public_settings.get("bundle_show_order_number", True))
         visible_fields = [
             {
                 "key": field,
@@ -487,7 +488,7 @@ class MirrorSyncService:
 
             payload = {
                 "serial": bundle["serial"],
-                "label": bundle.get("label") or "",
+                "label": (bundle.get("label") or "") if show_order_number else "",
                 "family_ids": family_ids,
                 "visible_fields": visible_fields,
                 "items": public_items,
@@ -496,7 +497,7 @@ class MirrorSyncService:
                 {
                     "id": int(bundle["id"]),
                     "serial": bundle["serial"],
-                    "label": bundle.get("label") or None,
+                    "label": (bundle.get("label") or None) if show_order_number else None,
                     "payload_json": json.dumps(payload, ensure_ascii=False),
                 }
             )

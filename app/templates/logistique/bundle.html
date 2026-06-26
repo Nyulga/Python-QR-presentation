@@ -21,6 +21,16 @@
         <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
         {{ ui_edit("bundle.back", "Retour Logistique") }}
       </a>
+      {% if is_admin %}
+        <form method="post" action="/logistique/bundle/{{ bundle.serial }}/delete"
+              data-confirm="{{ ui_text('bundle.delete_confirm', 'Supprimer ce bundle ? Les produits restent expédiés, seul le regroupement est supprimé.') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+            {{ ui_edit("bundle.delete", "Supprimer le bundle") }}
+          </button>
+        </form>
+      {% endif %}
     </div>
   </div>
 

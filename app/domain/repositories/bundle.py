@@ -70,6 +70,25 @@ class BundleRepository:
             for bundle in rows
         ]
 
+    def delete_bundle(self, serial: str) -> dict[str, Any] | None:
+        """Supprime un bundle et ses items. Ne touche pas aux produits (ils restent
+        a leur statut/emplacement courant, p.ex. Expedie). Renvoie un resume du
+        bundle supprime ou None s'il est introuvable."""
+        bundle = self.db.scalar(select(Bundle).where(Bundle.serial == str(serial or "").strip()))
+        if bundle is None:
+            return None
+        item_count = int(
+            self.db.scalar(
+                select(func.count()).select_from(BundleItem).where(BundleItem.bundle_id == bundle.id)
+            )
+            or 0
+        )
+        info = {"id": bundle.id, "serial": bundle.serial, "label": bundle.label or "", "item_count": item_count}
+        self.db.query(BundleItem).filter(BundleItem.bundle_id == bundle.id).delete(synchronize_session=False)
+        self.db.delete(bundle)
+        self.db.flush()
+        return info
+
     def find_by_serial(self, serial: str) -> dict[str, Any] | None:
         bundle = self.db.scalar(select(Bundle).where(Bundle.serial == str(serial or "").strip()))
         if bundle is None:

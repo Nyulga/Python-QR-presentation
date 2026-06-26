@@ -64,6 +64,7 @@
               <th>{{ ui_edit("logistique.bundle_items", "Produits") }}</th>
               <th>{{ ui_edit("quality.created_at", "Date") }}</th>
               <th>{{ ui_edit("products.edit_button", "Détail") }}</th>
+              {% if is_admin %}<th></th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -74,6 +75,15 @@
                 <td style="text-align:center"><span class="ds-badge">{{ bundle.item_count }}</span></td>
                 <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ bundle.created_at | local_datetime }}</td>
                 <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bundle/{{ bundle.serial }}">{{ ui_edit("products.edit_button", "Détail") }}</a></td>
+                {% if is_admin %}
+                  <td>
+                    <form method="post" action="/logistique/bundle/{{ bundle.serial }}/delete"
+                          data-confirm="{{ ui_text('bundle.delete_confirm', 'Supprimer ce bundle ? Les produits restent expédiés, seul le regroupement est supprimé.') }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("bundle.delete", "Supprimer") }}</button>
+                    </form>
+                  </td>
+                {% endif %}
               </tr>
             {% endfor %}
           </tbody>

@@ -402,6 +402,30 @@ async def logistique_bundle(request: Request, serial: str, msg: str = "", db: Se
     )
 
 
+@router.post("/logistique/bundle/{serial}/delete", name="logistique_bundle_delete")
+async def logistique_bundle_delete(request: Request, serial: str, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    info = BundleRepository(db).delete_bundle(clean)
+    if info is None:
+        return redirect_to("/products", view="bundles", msg="Bundle introuvable.")
+    # Les produits restent a leur statut/emplacement courant : on ne defait que le
+    # regroupement. La fiche publique du bundle disparaitra a la prochaine sync miroir.
+    ProductLogger(db).log(
+        user,
+        info["serial"],
+        "bundle_deleted",
+        {"label": info["label"], "item_count": info["item_count"]},
+        None,
+    )
+    db.commit()
+    return redirect_to("/products", view="bundles", msg=f"Bundle {info['serial']} supprime.")
+
+
 @router.get("/logistique/bundle/{serial}/qr.svg", name="logistique_bundle_qr")
 async def logistique_bundle_qr(request: Request, serial: str, db: Session = Depends(get_db)):
     user = require_web_user(request, db, SCAN_ROLES)

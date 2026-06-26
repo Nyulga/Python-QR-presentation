@@ -62,6 +62,7 @@ class AppSettingRepository:
             "emplacement",
             "date_fab",
         ],
+        "bundle_show_order_number": True,
     }
     DEFAULT_PRODUCT_FIELD_LABELS = {
         "serial": "Serial",
@@ -713,6 +714,9 @@ class AppSettingRepository:
             settings["bundle_fields"] = list(
                 self.DEFAULT_PUBLIC_PRODUCT_SHEET_SETTINGS["bundle_fields"]
             )
+        settings["bundle_show_order_number"] = bool(
+            settings.get("bundle_show_order_number", True)
+        )
         return settings
 
     def set_public_product_sheet_settings(
@@ -721,6 +725,7 @@ class AppSettingRepository:
         custom_field_ids: list[int],
         bundle_fields: list[str],
         user: User,
+        bundle_show_order_number: bool = True,
     ) -> None:
         clean_custom_ids: list[int] = []
         for value in custom_field_ids:
@@ -742,6 +747,7 @@ class AppSettingRepository:
                 for value in bundle_fields
                 if str(value or "").strip()
             ],
+            "bundle_show_order_number": bool(bundle_show_order_number),
         }
         self.set(self.PUBLIC_PRODUCT_SHEET_SETTINGS, json.dumps(clean, ensure_ascii=False), user)
 

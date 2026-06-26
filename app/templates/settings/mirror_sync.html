@@ -193,7 +193,15 @@
                   {% endif %}
                 </label>
               {% endfor %}
+              {# En-tete du bundle (pas une colonne produit) : numero de commande #}
+              <label class="mirror-col is-sensitive" title="bundles.label">
+                <code class="mirror-col-name">order_number</code>
+                <span class="mirror-col-label">{{ ui_edit("mirror.bundle_order_number", "Numéro de commande (en-tête)") }}</span>
+                <input type="checkbox" class="toggle-input" name="bundle_show_order_number" value="1"
+                       {% if public_sheet_settings.bundle_show_order_number %}checked{% endif %}>
+              </label>
             </div>
+            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_edit("mirror.bundle_order_number_help", "Si décoché, le numéro de commande n'est plus exposé sur la fiche bundle publique (prend effet à la prochaine synchronisation).") }}</p>
           </div>
 
           {# Aperçu bundle public #}
