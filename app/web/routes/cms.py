@@ -3,10 +3,8 @@
 - CMS site **public** (`/cms/public`) : gestion de la publication des numeros de
   serie sur le site public innled.fr (visibilite par numero). Un numero masque
   est exclu de la base miroir a la prochaine synchronisation.
-- CMS site **intranet** (`/cms/intranet`) : portail editorial interne. La gestion
-  des contenus est assuree par le CMS Directus integre ; le module editorial
-  natif (tableau de bord, contenus, editeur riche, mediatheque) est prevu dans
-  une iteration ulterieure.
+- CMS site **intranet** (`/cms/intranet`) : portail editorial interne (contenus,
+  editeur riche, mediatheque — gere nativement en base).
 
 Reserve au superadmin (coherent avec la Synchronisation SQL).
 """
@@ -60,7 +58,6 @@ async def cms_intranet(
             "user": user,
             "role": user.role,
             "message": msg,
-            "directus_admin_url": settings.directus_admin_url,
             "counts": counts,
             "contents": contents,
             "total_contents": len(contents),

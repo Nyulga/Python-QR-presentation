@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.10.0
+
+CMS natif (Lot 4) — **retrait contrôlé de Directus** (app uniquement ; commandes NAS ci-dessous).
+
+- **`config.py`** : champ `directus_admin_url` (+ variables d'env `APSYS_DIRECTUS_ADMIN_URL` / `DIRECTUS_ADMIN_URL`) supprimés. La variable d'env sera ignorée si elle subsiste dans un `.env` existant.
+- **`templating.py`** : injection de `directus_admin_url` dans le contexte de base retirée (+ import `get_settings` devenu inutile retiré).
+- **`web/routes/cms.py`** : référence `settings.directus_admin_url` retirée du contexte rendu et docstring mis à jour.
+- **`templates/cms/intranet.html`** : bloc `{% if directus_admin_url %}` (bouton « Ouvrir Directus ») supprimé.
+- **Docs archivées** : `docs/DIRECTUS_CMS_COLLECTIONS.md` et `docs/DIRECTUS_CMS_DEPLOYMENT.md` déplacés dans `docs/archive/` (conservés pour référence, non utilisés).
+- **NAS (commandes à exécuter manuellement — non exécutées par l'agent)** :
+  1. Sauvegarde à froid : `docker compose -f docker-compose.directus.yml stop && tar czf backups/directus-migration/$(date +%F)/directus-full.tar.gz directus/ .env.directus`
+  2. Dump SQL : `docker exec apsys-directus-db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" apsys_directus_cms' > backups/directus-migration/$(date +%F)/directus_cms.sql`
+  3. Retrait du stack : `docker compose -f docker-compose.directus.yml down`
+  4. Retirer `DIRECTUS_ADMIN_URL` du `.env` de l'app QR si présent (sinon ignoré).
+
 ## 2.9.0
 
 CMS natif (Lot 3) — **filtrage des widgets de page par permissions effectives de l'utilisateur**.

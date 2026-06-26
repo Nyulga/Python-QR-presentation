@@ -8,10 +8,10 @@
 > dupliquer ici. Aucun secret/IP/domaine réel : dépôt public.
 
 ## Dernière mise à jour
-- Date : 2026-06-26
+- Date : 2026-06-27
 - Branche de travail : **`feat/cms-natif-raccourcis`** (créée depuis `main` @ `27c7195`). Worktree `zen-mirzakhani-3a3037` (@ `61a349f`) laissé de côté/ignoré (décision utilisateur).
-- État : **Lot 1 COMMITÉ** @ `eaba7cc` (v2.7.0). **Lot 2a (hiérarchie libellés) IMPLÉMENTÉ et testé, NON commité, NON poussé** (v2.8.0). Prochain : commit Lot 2a, puis Lot 2b (édition par rôle) ou Lot 3.
-- Versions : 2.6.1 → **2.7.0** (Lot 1) → **2.8.0** (Lot 2a). 2.7.1 réservé à session A. NB : j'ai sauté 2.7.1 exprès.
+- État : **Lots 1, 2a, 2b, 3 COMMITÉS** sur `feat/cms-natif-raccourcis` (NON poussés) : `eaba7cc` (Lot 1, v2.7.0), `9ce2d48` (Lot 2a), `6d67977` (Lot 2b, v2.8.0), `914c39b` (Lot 3, v2.9.0). Prochain : **Lot 4 (retrait Directus, Sonnet)**.
+- Versions : 2.6.1 → **2.7.0** (Lot 1) → **2.8.0** (Lots 2a+2b) → **2.9.0** (Lot 3). 2.7.1 réservé à session A.
 - **Stratégie modèle (économie tokens, décidée avec l'utilisateur)** : Lot 2 = **Opus** (point chaud `_load_ui_texts`/cache, sécurité clé technique) ; Lots 3-4 = **Sonnet** (audit + suppressions mécaniques, risque faible). Pas de sous-agents (cold start plus cher que inline ici).
 - Coordination : commits d'audit de session A isolés sur `origin/session-a-audit` ; ne pas les reprendre. Version 2.7.1 réservée à session A.
 
@@ -25,7 +25,8 @@
 - Créé : `app/domain/ui_texts.py` (pur : `clean_overlay` + `resolve` cascade, validation par clés autorisées), `app/web/routes/ui_texts.py` (`/mes-libelles` GET + save + reset, CSRF, SCAN_ROLES), `app/templates/settings/user_ui_texts.html`, `tests/test_ui_texts.py` (8 tests purs).
 - Modifié : `app/domain/repositories/settings.py` (surcouches rôle=`ui_texts_role:<role>` app_setting + user=`user_dashboard_layouts` page `user_ui_texts:labels` ; `resolved_ui_texts(user,role)` avec **cache (rôle,user) TTL 5s purgé à l'écriture** ; `inherited_ui_texts`, `user_ui_texts`, `set/reset_user_ui_texts`, `set_role_ui_texts` ; `invalidate_ui_texts_cache` purge aussi le cache résolu ; import `delete`/`UserDashboardLayout`/`ui_texts` resolver), `app/core/templating.py` (`_load_ui_texts(user)` → cascade ; `render()` lit l'user AVANT), `web/routes/__init__.py` (router), `base.html` (lien nav), `CHANGELOG`/`pyproject`/`__init__` (2.8.0).
 - Cascade : défaut < global < rôle < utilisateur. Clé technique jamais modifiée. Compat totale (sans surcouche = comportement global actuel).
-- Limite/à faire : **Lot 2b** = UI d'édition par rôle (espace admin superadmin) ; la persistance MySQL (upsert/app_setting) non testable en local sans MariaDB → valider sur intranet.
+- **Lot 2b FAIT** (`6d67977`) : `/settings/libelles-roles` (superadmin) édite la surcouche rôle ; nouveau `role_ui_texts.html`, accesseur `role_ui_texts(role)`, routes dans `web/routes/ui_texts.py`, lien nav superadmin. Réutilise cascade+validation 2a. Piège `route_path` double-`?` évité (params, pas dans le chemin).
+- Persistance MySQL (upserts/app_setting) non testable en local sans MariaDB → valider sur intranet.
 
 ## Objectif de la mission
 - Remplacer le besoin couvert par Directus par une personnalisation **native** dans APSYS QR, puis retirer Directus proprement.
@@ -35,10 +36,10 @@
 - **Directus = rien d'actif / juste installé** côté NAS → **aucune migration de données** ; seulement une **sauvegarde de précaution** avant retrait.
 
 ## Plan validé — 4 lots (détail dans le compte rendu de session ; ordre additif → point chaud → retrait)
-- **Lot 1 — Raccourcis personnels** ✅ FAIT (cf. section ci-dessus).
-- **Lot 2a — Hiérarchie de libellés** (cascade lecture + libellés perso utilisateur) ✅ FAIT (cf. section ci-dessus). **Lot 2b** = édition par rôle (admin), à faire.
-- **Lot 3 — Filtrage widgets par permissions** : vérifier/durcir (`ALLOWED_MODULES` n'a pas de champ permission aujourd'hui) ; retrait auto d'un widget devenu inaccessible.
-- **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
+- **Lot 1 — Raccourcis personnels** ✅ FAIT (`eaba7cc`, v2.7.0).
+- **Lot 2a — Hiérarchie de libellés** ✅ FAIT (`9ce2d48`). **Lot 2b — Libellés par rôle** ✅ FAIT (`6d67977`, v2.8.0).
+- **Lot 3 — Filtrage widgets par permissions** ✅ FAIT (`914c39b`, v2.9.0). `MODULE_REQUIRED_ROLES` + `allowed_for_role()` + propagation rôle dans `get/save/validate/default_layout` + correction bug wipe-on-unknown + 16 tests purs.
+- **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton CMS + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
 
 ## Résultat d'audit (Étape 1) — déterminant
 - **Directus dans le code applicatif tracké = lien admin externe UNIQUEMENT** : setting `directus_admin_url` (`config.py`, env `APSYS_DIRECTUS_ADMIN_URL`/`DIRECTUS_ADMIN_URL`, vide par défaut) → injecté dans tous les templates (`templating.py`) + bouton « Ouvrir Directus » dans `templates/cms/intranet.html`. **L'app QR ne contacte JAMAIS Directus** (confirmé : commentaire config + absence d'appel HTTP). Classement : **B/D** (remplaçable / résidu sans impact runtime app).

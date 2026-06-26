@@ -9,7 +9,6 @@ from markupsafe import Markup, escape
 from starlette.requests import Request
 
 from app import __version__
-from app.core.config import get_settings
 from app.core.dates import format_local_datetime
 from app.core.security import csrf_token
 
@@ -140,7 +139,6 @@ def render(request: Request, template_name: str, context: dict | None = None):
         "ui_texts": _load_ui_texts(user),
         "app_version": __version__,
         "sync_status_label": _load_sync_status_label(),
-        "directus_admin_url": get_settings().directus_admin_url,
     }
     if context:
         base_context.update(context)
