@@ -9,12 +9,21 @@
 
 ## Dernière mise à jour
 - Date : 2026-06-26
-- Worktree : `Claude repo/.claude/worktrees/zen-mirzakhani-3a3037` (branche `claude/zen-mirzakhani-3a3037` @ `61a349f`).
-- État : **Étape 1 (audit/cartographie) terminée, AUCUN code écrit.** En attente d'arbitrage de périmètre.
+- ⚠️ Mission désormais portée sur le **checkout principal `main` à jour** (`D:/New project`, @ `27c7195`, v2.6.1, mémoires séparées). Le worktree historique `zen-mirzakhani-3a3037` est resté à `61a349f` (AVANT consolidation) → **obsolète** : à rebaser sur `main` ou retirer avant toute reprise dedans, sinon il reconclura à tort que des travaux « manquent ».
+- État : **Étape 1 (audit) terminée ; arbitrage de périmètre REÇU ; plan 4 lots validé. AUCUN code écrit.** Prêt à démarrer le Lot 1.
 
 ## Objectif de la mission
-- Évaluer le remplacement de Directus par un CMS/personnalisation **natif** dans l'app APSYS QR.
-- Décision bloquante en attente : ce que Directus fait *réellement* encore côté NAS, et si le besoin = combler les manques identifiés OU autre chose.
+- Remplacer le besoin couvert par Directus par une personnalisation **native** dans APSYS QR, puis retirer Directus proprement.
+
+## Arbitrage reçu (2026-06-26)
+- **Périmètre = combler les 3 manques réels uniquement** (pas de rebuild : l'essentiel existe déjà, cf. audit). Sans duplication (SKILL.md §14/§22).
+- **Directus = rien d'actif / juste installé** côté NAS → **aucune migration de données** ; seulement une **sauvegarde de précaution** avant retrait.
+
+## Plan validé — 4 lots (détail dans le compte rendu de session ; ordre additif → point chaud → retrait)
+- **Lot 1 — Raccourcis personnels** (manque le plus net, additif, 0 régression) : registre interne (clé→route→permission→icône→libellé) + prefs par user (pattern `UserDashboardLayout`) + endpoints + widget dashboard + tests purs. NOUVEAU `app/domain/shortcuts.py`.
+- **Lot 2 — Hiérarchie de libellés** perso > rôle > global > défaut : étend `ui_texts` (aujourd'hui global). POINT CHAUD = `templating._load_ui_texts` (chemin de tous les rendus) + cache. Clé technique JAMAIS modifiée.
+- **Lot 3 — Filtrage widgets par permissions** : vérifier/durcir (`ALLOWED_MODULES` n'a pas de champ permission aujourd'hui) ; retrait auto d'un widget devenu inaccessible.
+- **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
 
 ## Résultat d'audit (Étape 1) — déterminant
 - **Directus dans le code applicatif tracké = lien admin externe UNIQUEMENT** : setting `directus_admin_url` (`config.py`, env `APSYS_DIRECTUS_ADMIN_URL`/`DIRECTUS_ADMIN_URL`, vide par défaut) → injecté dans tous les templates (`templating.py`) + bouton « Ouvrir Directus » dans `templates/cms/intranet.html`. **L'app QR ne contacte JAMAIS Directus** (confirmé : commentaire config + absence d'appel HTTP). Classement : **B/D** (remplaçable / résidu sans impact runtime app).
@@ -32,7 +41,8 @@
 - Le retrait Directus touche de l'**infra outward non versionnée** (NAS) : sauvegarde obligatoire (§14) avant tout ; commandes fournies mais non exécutées par l'agent.
 
 ## Prochaine étape exacte
-- Première action : **obtenir l'arbitrage de périmètre** — savoir ce que Directus fait réellement encore côté NAS et si le besoin = combler les 3 manques OU autre chose.
-- Fichiers à ouvrir si reprise : `app/domain/repositories/layout.py`, `app/core/templating.py`, `app/domain/repositories/settings.py` (bloc `ui_texts`), `app/web/routes/cms.py`, `docs/DIRECTUS_CMS_COLLECTIONS.md`.
-- Tests à lancer : `.venv/Scripts/python.exe -m pytest -q` (baseline connue, cf. `PROJECT_MEMORY.md`).
-- Critère de fin Étape 1 : périmètre validé + plan par lots approuvé.
+- Première action : **démarrer le Lot 1 (raccourcis personnels)** sur une **branche feature à partir de `main` à jour** (ne pas travailler sur `main`, ne pas reprendre le worktree obsolète sans rebase). En attente du « go » utilisateur.
+- Fichiers à créer/ouvrir : NOUVEAU `app/domain/shortcuts.py` (registre pur) ; `app/domain/repositories/layout.py` (pattern de prefs à réutiliser) ; route web dédiée + template/JS dashboard ; NOUVEAU `tests/test_shortcuts.py`.
+- Tests à lancer : tests purs du registre (clé inconnue/URL libre refusées, permission requise) ; baseline `pytest -q` connue (cf. `PROJECT_MEMORY.md`, MariaDB absent en local).
+- Contraintes : aucune URL libre, validation serveur stricte, filtrage par permissions effectives, libellés bornés/échappés (anti-injection).
+- Rien n'est poussé : 9 commits locaux, ne pas pousser sans accord explicite + remote/branche précisés.
