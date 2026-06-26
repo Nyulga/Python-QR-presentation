@@ -25,7 +25,9 @@ RUN addgroup --system apsys \
   && mkdir -p /app/backups \
   && chown -R apsys:apsys /app
 
-EXPOSE 8000 8080
+# Port unique de l'application (intranet sur 8000, miroir public sur 8081 via son
+# propre compose). Le 8080 historique n'etait mappe nulle part (port fantome).
+EXPOSE 8000
 
 # ---------------------------------------------------------------------------
 # Image PUBLIQUE : on supprime PHYSIQUEMENT les assets internes de l'easter egg
