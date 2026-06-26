@@ -58,7 +58,8 @@
 ## Travail en cours — Session A (protocole SKILL.md + audit technique)
 - Branche `main`, worktree `Claude repo/Claude repo`. Consolidation v2.5.0→v2.6.1 **commitée** (cf. « Lot terminé — Assainissement »).
 - **Étiquettes L6008 NON revertées** : `AVERY_L6008_MM` bien présent sur `main` (commit `b403878`). L'ancienne note « reverté » était une fausse conclusion de la session B (worktree à `61a349f`, *avant* ce travail).
-- Lot suivant **prévu mais en pause** (choix utilisateur 2026-06-26) : re-vérifier l'audit technique (A01→A29) contre l'arbre v2.6.1, puis plan de correction par lots.
+- **Re-vérification de l'audit A01→A29 contre v2.6.1 : TERMINÉE (2026-06-26).** 25 constats encore valides, **A19 et A23 résolus/périmés**, A18 partiel (seul l'index `emplacement` manque ; `updated_by_user_id` déjà indexé), A25 nuancé (`compatibility.css` est référencé dans `base.html`, pas mort). P0 réels = **A01** (MIME magic bytes), **A02** (export sans limite). A05 (EXPOSE 8080) trivial.
+- Plan de correction proposé (en attente de choix utilisateur) — voir « Prochaine étape ».
 
 ## Changements récents
 - 7 commits sur `main` : `9fe060b` (gitignore) → `0f99505` (release 2.6.1) → `910893c` (réconciliation mémoire). Code easter-egg / manufacturing / logistique-bundle / labels figé ; `.gitignore` durci ; mémoires créées (`PROJECT_MEMORY.md` + `MISSION_DIRECTUS_CMS.md`).
@@ -66,11 +67,16 @@
 
 ## Risques et dette technique
 - **Filet de tests local faible** : sans MariaDB, 13 erreurs + plusieurs échecs (cf. baseline). Valider les corrections d'audit par tests ciblés purs + revue manuelle.
-- **Dette d'audit** : 29 anomalies A01→A29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`, encore dans le worktree B). P0 = A01 (MIME magic bytes), A02 (export sans limite), A05 (EXPOSE 8080).
+- **Dette d'audit** (re-vérifiée 2026-06-26) : 25 constats valides sur 29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`, encore dans le worktree B). Résolus : A19 (build_serial_url unique), A23 (healthcheck public présent). Partiel : A18 (index `emplacement`). Nuancé : A25.
 - **Coordination multi-sessions** : résolue par mémoires séparées (convention ci-dessus) ; rester vigilant à tout nouvel écrasement de ce fichier.
 - Couverture documentaire FR : modules historiques à documenter progressivement (SKILL.md §18.7).
 
 ## Prochaine étape exacte (session A)
-- **En pause sur demande utilisateur.** À la reprise : re-vérifier l'audit anomalie par anomalie contre v2.6.1, puis proposer un plan par lots.
-  - Fichiers à ouvrir : `app/domain/mirror_sync.py` (A01/A04/A15), `app/domain/repositories/product.py` (A02/A13/A16), `Dockerfile` (A05), `app/web/routes/sav.py` (A14), `tests/conftest.py` (A03).
-  - Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline : 58 / 6 / 13).
+- Re-vérification faite. **En attente du choix de lot à démarrer.** Plan proposé :
+  - **Lot 1 (P0, sûr)** : A01 magic bytes (`mirror_sync._validate_public_asset_file`) + A02 export streaming (`product.export_rows`) + A05 EXPOSE 8080 (`Dockerfile`). Testable par tests purs.
+  - **Lot 2 (P1, quick wins)** : A14 email-validator (`sav.py`), A12 UniqueConstraint modèle (`models.py`), A26 logs delete/reset users (`users.py`), A10 doc.
+  - **Lot 3 (P1, infra outward)** : A07 service backup mariadb, A08 doc `--workers 1`, A22 pin `mariadb:11.4.x` (commandes fournies, non exécutées).
+  - **Lot 4 (tests)** : A03/A17 (testcontainers MariaDB) — gros, débloque le filet de tests.
+  - **Lot 5 (P2 refactor)** : A04 découpe mirror_sync, A09/A16 dédup upsert, A11 alembic, A21 dummy_verify, A06 date_fab, A13, A15.
+  - **Lot 6 (P3)** : A20, A24, A25, A27, A28, A29, A18 (index emplacement).
+- Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline : 58 / 6 / 13).
