@@ -66,11 +66,18 @@
               <span>{{ ui_edit("nav.quality", "Controle qualite") }}</span>
             </a>
 
-            <a href="/fin-fabrication" class="nav-item {% if request.url.path.startswith('/fin-fabrication') %}active{% endif %}">
+            <a href="/fin-fabrication" class="nav-item {% if request.url.path == '/fin-fabrication' %}active{% endif %}">
               <span class="nav-icon nav-icon-finfab" aria-hidden="true">
                 <span class="material-symbols-rounded">description</span>
               </span>
               <span>{{ ui_edit("nav.manufacturing_finish", "Fin fabrication") }}</span>
+            </a>
+
+            <a href="/fin-fabrication/fiches" class="nav-item {% if request.url.path.startswith('/fin-fabrication/fiches') %}active{% endif %}">
+              <span class="nav-icon nav-icon-finfab" aria-hidden="true">
+                <span class="material-symbols-rounded">folder_open</span>
+              </span>
+              <span>{{ ui_edit("nav.manufacturing_sheets", "Fiches fin fab.") }}</span>
             </a>
 
             <a href="/logistique" class="nav-item {% if request.url.path.startswith('/logistique') %}active{% endif %}">
@@ -292,6 +299,8 @@
   {% endif %}
   {% if user %}
     <script src="/static/js/app-customizer.js?v=20260612-4"></script>
+    {# Easter egg intranet : assets internes, jamais charges cote public. #}
+    {% include "partials/easter_egg.html" %}
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

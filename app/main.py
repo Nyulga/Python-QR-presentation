@@ -38,6 +38,10 @@ from app.web.routes import router as web_router
 settings = get_settings()
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
+# Assets internes (easter egg T-Rex) : montes UNIQUEMENT cote intranet et
+# physiquement absents de l'image publique (cf. Dockerfile, etage "public").
+# L'application publique ne monte jamais ce repertoire -> 404 garanti.
+INTERNAL_STATIC_DIR = APP_DIR / "static_internal"
 configure_logging()
 logger = logging.getLogger(__name__)
 
@@ -91,6 +95,12 @@ if settings.cors_origins:
     )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+if INTERNAL_STATIC_DIR.is_dir():
+    app.mount(
+        "/internal-static",
+        StaticFiles(directory=INTERNAL_STATIC_DIR),
+        name="internal-static",
+    )
 app.include_router(api_router)
 app.include_router(web_router)
 

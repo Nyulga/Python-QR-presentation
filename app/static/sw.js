@@ -1,12 +1,11 @@
-const CACHE_VERSION = "apsys-qr-python-v12-20260521";
+const CACHE_VERSION = "apsys-qr-python-v13-20260626";
 const APP_SHELL = [
   "/",
   "/offline",
   "/manifest.json",
   "/static/css/app.css?v=20260521-2",
   "/static/js/app.js?v=20260521-2",
-  "/static/icons/icon.svg",
-  "/static/media/t-rex.gif"
+  "/static/icons/icon.svg"
 ];
 
 self.addEventListener("install", event => {

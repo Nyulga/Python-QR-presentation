@@ -1,4 +1,8 @@
-FROM python:3.12-slim
+# ---------------------------------------------------------------------------
+# Etage commun. L'easter egg (app/static_internal/) y est present : il sert a
+# l'image intranet et est retire de l'image publique a l'etage "public".
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -20,7 +24,24 @@ RUN addgroup --system apsys \
   && adduser --system --ingroup apsys apsys \
   && mkdir -p /app/backups \
   && chown -R apsys:apsys /app
-USER apsys
 
 EXPOSE 8000 8080
+
+# ---------------------------------------------------------------------------
+# Image PUBLIQUE : on supprime PHYSIQUEMENT les assets internes de l'easter egg
+# avant de figer l'image. Meme en connaissant une ancienne URL, le public
+# obtient un 404 (le repertoire n'existe pas et n'est de toute facon pas monte
+# par app.public_main). Construire avec: target=public.
+# ---------------------------------------------------------------------------
+FROM base AS public
+RUN rm -rf /app/app/static_internal
+USER apsys
+CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10"]
+
+# ---------------------------------------------------------------------------
+# Image INTRANET (cible par defaut : c'est le dernier etage, donc `build: .`
+# sans target produit l'intranet, comportement historique inchange).
+# ---------------------------------------------------------------------------
+FROM base AS intranet
+USER apsys
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10"]

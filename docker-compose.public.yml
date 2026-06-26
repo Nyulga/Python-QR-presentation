@@ -4,7 +4,11 @@
 
 services:
   apsys-qr-public:
-    build: .
+    build:
+      context: .
+      # Image publique : l'etage "public" supprime physiquement les assets
+      # internes (easter egg). Cf. Dockerfile.
+      target: public
     container_name: apsys-qr-public
     restart: unless-stopped
     env_file: .env.public

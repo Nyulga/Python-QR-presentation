@@ -1,0 +1,7 @@
+{# Easter egg T-Rex — INTRANET UNIQUEMENT.
+   Inclus exclusivement depuis base.html a l'interieur du garde {% if user %},
+   donc jamais rendu pour un visiteur public (user vaut None cote public).
+   Les assets vivent sous /internal-static, monte uniquement par app/main.py et
+   absent de l'image publique : aucune fuite possible cote public. #}
+<link rel="stylesheet" href="/internal-static/easter-egg.css?v=2.5.1">
+<script src="/internal-static/easter-egg.js?v=2.5.1" defer></script>
