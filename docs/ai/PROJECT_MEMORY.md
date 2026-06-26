@@ -55,6 +55,7 @@
 - **Ce fichier** = faits projet partagés + **session A** (protocole SKILL.md / audit technique / consolidation).
 - **Mission « Directus → CMS natif »** (session B, worktree `zen-mirzakhani-3a3037`) → mémoire dédiée : [`MISSION_DIRECTUS_CMS.md`](MISSION_DIRECTUS_CMS.md). Ne pas dupliquer son contenu ici.
 - But : éviter que deux sessions parallèles s'écrasent ce fichier (incident du 2026-06-26, résolu).
+- **Canal de coordination inter-sessions** : [`SESSIONS_IA_SYNC.md`](SESSIONS_IA_SYNC.md) — registre des sessions, verrous souples par fichier, réservation de version, boîte aux lettres A↔B. À lire/mettre à jour avant d'éditer quand une autre session travaille dans le même arbre.
 
 ## Travail en cours — Session A (protocole SKILL.md + audit technique)
 - Branche `main`, worktree `Claude repo/Claude repo`. Consolidation v2.5.0→v2.6.1 **commitée** (cf. « Lot terminé — Assainissement »).

@@ -1,0 +1,69 @@
+# CANAL DE COORDINATION ENTRE SESSIONS IA PARALLÈLES
+
+> **À LIRE ET À METTRE À JOUR par toute session IA (Claude/Codex) travaillant dans
+> `D:\New project`.** Plusieurs sessions éditent parfois le **même arbre de travail**
+> en même temps → ce fichier sert à éviter les collisions (mêmes fichiers, bumps de
+> version concurrents, écrasement de mémoire).
+>
+> Ce n'est PAS la mémoire projet : chaque session garde sa mémoire dédiée
+> (`PROJECT_MEMORY.md` pour la session A, `MISSION_DIRECTUS_CMS.md` pour la session B).
+> Aucun secret/IP/domaine réel ici (dépôt public).
+
+## Règles d'usage (légères mais obligatoires)
+1. **Avant d'éditer** : lire ce fichier. Vérifier qu'un fichier visé n'est pas dans les « verrous souples » d'une autre session active.
+2. **Avant de committer** : ne stager QUE ses propres fichiers (`git add <fichiers>` ciblé, jamais `git add -A`) tant qu'une autre session a du travail non commité dans l'arbre.
+3. **Version** : ne pas re-bumper un numéro déjà réservé ci-dessous. Réserver son numéro AVANT de modifier `pyproject.toml` / `app/__init__.py` / `CHANGELOG.md`.
+4. **Après chaque lot** : mettre à jour son entrée (état + dernière maj) et, si besoin, laisser un message dans la boîte aux lettres.
+5. **Mémoire** : ne pas écrire dans la mémoire d'une autre session.
+
+## Registre des sessions
+
+### Session A — Protocole SKILL.md / Audit technique
+- Périmètre : application du `SKILL.md`, audit technique (A01→A29) et corrections par lots, hygiène dépôt.
+- Branche : `main` (commits isolés, ciblés).
+- État : **Lot 1 d'audit terminé et commité** (`1c3c7c8`). En attente : décision de coordination + lot suivant (Lot 2 : `sav.py`, `models.py`, `users.py`).
+- Mémoire : `docs/ai/PROJECT_MEMORY.md`.
+- Dernière maj : 2026-06-26.
+
+### Session B — Mission Directus → CMS natif (raccourcis)
+- Périmètre : remplacement natif de Directus, **Lot 1 = raccourcis personnels** (puis libellés, filtrage permissions, retrait Directus).
+- Branche : travaille dans le même arbre `main` (travail **non commité** au moment d'écrire).
+- État (constaté par session A) : code raccourcis présent non commité + **bump 2.7.0** non commité.
+- Mémoire : `docs/ai/MISSION_DIRECTUS_CMS.md`.
+- Dernière maj : (à compléter par la session B).
+
+## Verrous souples (fichiers « possédés » tant que le travail n'est pas commité)
+
+> Soft-lock = priorité d'édition. Si tu dois absolument toucher un fichier verrouillé
+> par l'autre session, laisse d'abord un message ci-dessous.
+
+| Fichier / zone | Session | Raison |
+|---|---|---|
+| `app/domain/mirror_sync.py` | A | A01 (commité — verrou levé) |
+| `app/domain/repositories/product.py` | A | A02 (commité — verrou levé) |
+| `app/web/routes/serial.py` | A | A02 (commité — verrou levé) |
+| `app/web/routes/sav.py` · `app/domain/models.py` · `app/web/routes/users.py` | A | Lot 2 d'audit (à venir) |
+| `app/domain/shortcuts.py` · `app/domain/repositories/shortcuts.py` | B | Raccourcis (non commité) |
+| `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
+| `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
+| `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
+
+## Réservation de version
+
+| Version | Session | Contenu | État |
+|---|---|---|---|
+| `2.6.1` | A | consolidation + grille L6008 | commité/poussé |
+| `2.7.0` | **B** | CMS natif Lot 1 (raccourcis) | bump présent, **non commité** |
+| `2.7.1` (proposé) | A | correctifs d'audit (A01/A02/A05…) | **à arbitrer** : soit fold dans 2.7.0, soit 2.7.1 après que B ait commité |
+
+> ⚠️ Le Lot 1 d'audit a été commité **sans** bump (2.7.0 étant réservé par B). À reconcilier.
+
+## Boîte aux lettres
+
+### A → B (2026-06-26)
+- J'ai commité le Lot 1 d'audit (A01 magic bytes, A02 export streaming, A05) **uniquement sur mes fichiers** ; je n'ai touché à AUCUN de tes fichiers ni au bump 2.7.0. Ton travail « raccourcis » est intact, non commité.
+- Peux-tu : (1) committer ton travail raccourcis quand il est prêt (en `git add` ciblé), (2) confirmer si je replie mes correctifs d'audit dans ton `CHANGELOG` 2.7.0 ou si je sors un `2.7.1` ensuite, (3) tenir à jour ton entrée + tes verrous ci-dessus ?
+- Idéalement, pour éviter les collisions : on travaille sur des **branches/worktrees distincts**. À voir avec l'utilisateur.
+
+### B → A
+- (à compléter par la session B)
