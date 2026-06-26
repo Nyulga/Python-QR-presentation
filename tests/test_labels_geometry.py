@@ -33,10 +33,12 @@ def test_steps_are_measured_not_rounded():
 
 def test_first_qr_matches_reference_constants():
     left, bottom = v.expected_qr_origin_pt(0, 0)
-    # Reference : x = 65,500 pt ; haut de boite a 37,432 pt du haut de page.
-    assert left == pytest.approx(65.5, abs=0.05)
+    # Derive du gabarit officiel Avery (AVERY_L6008_MM) : marge gauche 8,48 mm +
+    # decalage QR 41,5 pt => x ~= 65,54 pt ; marge haute 13,50 mm => haut de boite
+    # a ~37,34 pt du haut de page.
+    assert left == pytest.approx(65.54, abs=0.05)
     top_from_top = g.PAGE_HEIGHT_PT - (bottom + g.L6008_QR_SIZE_PT)
-    assert top_from_top == pytest.approx(37.432, abs=0.05)
+    assert top_from_top == pytest.approx(37.34, abs=0.05)
 
 
 def test_last_qr_stays_in_page():
@@ -53,6 +55,29 @@ def test_no_cumulative_drift_across_columns_and_rows():
     _, y0 = v.expected_qr_origin_pt(0, 0)
     _, y26 = v.expected_qr_origin_pt(0, 26)
     assert (y0 - y26) == pytest.approx(26 * g.L6008_STEP_Y_PT, abs=1e-6)
+
+
+def test_print_registration_offset_is_zero_pure_template():
+    # Le PDF est un gabarit pur : aucun calage imprimante n'est encode dedans.
+    # Le decalage de registration (~0,6 mm sur le bizhub C258) se regle cote
+    # imprimante (Image Shift du pilote), pas dans le PDF.
+    assert g.L6008_PRINT_OFFSET_X_PT == 0.0
+    assert g.L6008_PRINT_OFFSET_Y_PT == 0.0
+
+
+def test_print_offset_keeps_all_labels_within_page():
+    # Apres correction de calage, aucune etiquette ne sort de la page.
+    from app.domain.labels import geometry as geo
+
+    for col in (0, geo.L6008_COLS - 1):
+        for row in (0, geo.L6008_ROWS - 1):
+            left, bottom = geo.cell_origin_pt(col, row)
+            left -= geo.L6008_PRINT_OFFSET_X_PT
+            bottom += geo.L6008_PRINT_OFFSET_Y_PT
+            assert left >= 0
+            assert bottom >= 0
+            assert left + geo.L6008_CELL_W_PT <= geo.PAGE_WIDTH_PT
+            assert bottom + geo.L6008_CELL_H_PT <= geo.PAGE_HEIGHT_PT
 
 
 def test_qr_is_larger_than_legacy():

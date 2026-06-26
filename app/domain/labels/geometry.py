@@ -25,24 +25,41 @@ from __future__ import annotations
 # independant de reportlab.lib.units.
 MM: float = 72.0 / 25.4
 
-# --- Page ---
-# A4 standard. Le gabarit de reference utilise 596 x 842 (arrondi), l'ecart
-# avec l'A4 exact (<0,7 pt) est imperceptible et l'A4 exact est le bon format
-# physique pour les planches Avery imprimees a 100 %.
-PAGE_WIDTH_PT: float = 595.2756  # 210 mm
-PAGE_HEIGHT_PT: float = 841.8898  # 297 mm
+# --- Gabarit officiel Avery L6008 (SOURCE DE VERITE UNIQUE) ---
+# Valeurs extraites du fichier de reference Avery `Avery-Etiquette-L6008.avery`
+# (gabarit officiel), exprimees en MILLIMETRES et utilisees telles quelles.
+# TOUTE la grille ci-dessous en est derivee par conversion mm -> points : ne plus
+# coder de constante de grille en points en dur, tout ajuster ICI.
+AVERY_L6008_MM: dict[str, float] = {
+    "page_width": 210.0,
+    "page_height": 297.0,
+    "columns": 7,
+    "rows": 27,
+    "label_width": 25.4,
+    "label_height": 10.0,
+    "left_margin": 8.48,
+    "top_margin": 13.50,
+    "horizontal_pitch": 27.94,
+    "vertical_pitch": 10.0,
+    "horizontal_gap": 2.54,
+    "vertical_gap": 0.0,
+}
 
-# --- Grille L6008 (etiquettes serie) ---
-L6008_COLS: int = 7
-L6008_ROWS: int = 27
+# --- Page A4 (= dimensions du gabarit, impression a 100 %) ---
+PAGE_WIDTH_PT: float = AVERY_L6008_MM["page_width"] * MM  # 210 mm
+PAGE_HEIGHT_PT: float = AVERY_L6008_MM["page_height"] * MM  # 297 mm
+
+# --- Grille L6008 (etiquettes serie), DERIVEE du gabarit officiel ---
+L6008_COLS: int = int(AVERY_L6008_MM["columns"])
+L6008_ROWS: int = int(AVERY_L6008_MM["rows"])
 L6008_PER_PAGE: int = L6008_COLS * L6008_ROWS  # 189
 
-L6008_COL0_X_PT: float = 24.0  # bord gauche de la cellule col 0
-L6008_TOP_MARGIN_PT: float = 38.36  # haut de page -> bord haut de la cellule row 0
-L6008_STEP_X_PT: float = 79.2  # pas horizontal mesure (NE PAS arrondir a 28 mm)
-L6008_STEP_Y_PT: float = 28.34646  # pas vertical mesure (= 10,00 mm)
-L6008_CELL_W_PT: float = 72.0  # = 25,40 mm
-L6008_CELL_H_PT: float = 28.34646  # = 10,00 mm
+L6008_COL0_X_PT: float = AVERY_L6008_MM["left_margin"] * MM  # bord gauche cellule col 0 (8,48 mm)
+L6008_TOP_MARGIN_PT: float = AVERY_L6008_MM["top_margin"] * MM  # haut page -> bord haut cellule row 0 (13,50 mm)
+L6008_STEP_X_PT: float = AVERY_L6008_MM["horizontal_pitch"] * MM  # pas horizontal (25,4 + 2,54 gap = 27,94 mm)
+L6008_STEP_Y_PT: float = AVERY_L6008_MM["vertical_pitch"] * MM  # pas vertical (10 mm, gap nul)
+L6008_CELL_W_PT: float = AVERY_L6008_MM["label_width"] * MM  # 25,40 mm
+L6008_CELL_H_PT: float = AVERY_L6008_MM["label_height"] * MM  # 10,00 mm
 
 # Decalage horizontal applique a TOUT le contenu d'une etiquette (textes,
 # pictos, QR) sans toucher a la grille. Le gabarit cale le contenu sur le bord
@@ -50,6 +67,18 @@ L6008_CELL_H_PT: float = 28.34646  # = 10,00 mm
 # contenu (72 pt), on recentre legerement vers la droite. Valeur a ajuster si
 # besoin apres un test d'impression reel.
 L6008_CONTENT_X_SHIFT_PT: float = 4.0
+
+# --- Correction de calage (registration) imprimante ---
+# Decalage applique a TOUT le contenu au rendu (renderer.py), SANS toucher au
+# gabarit. Le PDF reste un GABARIT PUR (offset 0) : on n'y encode plus de calage
+# propre a une imprimante donnee. Le decalage de registration (~0,6 mm sur le
+# bizhub C258) se regle desormais cote imprimante, via la fonction "Image Shift /
+# Decalage image" du pilote Konica Minolta (en mm, par machine) -- exactement
+# comme l'assistant de calibrage d'Avery. Ces deux constantes restent disponibles
+# si on devait un jour recaler dans le PDF lui-meme (convention : X negatif = vers
+# la droite, Y negatif = vers le bas).
+L6008_PRINT_OFFSET_X_PT: float = 0.0
+L6008_PRINT_OFFSET_Y_PT: float = 0.0
 
 # --- Boite QR (variable) ---
 # Mesuree sur la reference : carre blanc + QR vectoriel de 30,625 pt place a

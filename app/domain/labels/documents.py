@@ -1,18 +1,23 @@
 """Autres documents PDF : fiche de fin de fabrication (A4 recapitulatif) et
 etiquette(s) de bundle Avery J8165.
 
-Comportement inchange par rapport a l'ancien module ``labels.py`` ; seule
-l'etiquette serie L6008 a ete recalibree (cf. ``renderer.py``). Le QR du bundle
-reutilise desormais le rendu vectoriel central (``qr.draw_qr``).
+La fiche de fin de fabrication est un recapitulatif **groupe par famille**
+(dans l'esprit "une feuille par famille" du classeur Excel historique), avec le
+nom du sous-ensemble par produit et des **colonnes dynamiques** pour les champs
+"production" definis dans Personnalisation fiche interne. L'en-tete porte le
+logo Innled de l'application (et non celui de l'Excel). Le QR du bundle reutilise
+le rendu vectoriel central (``qr.draw_qr``).
 """
 
 from __future__ import annotations
 
 import io
+from pathlib import Path
 from typing import Any
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from app.domain.labels.qr import draw_qr
@@ -27,19 +32,13 @@ J8165_ROW_PITCH = 67.7 * mm
 J8165_CELL_W = 99.1 * mm
 J8165_CELL_H = 67.7 * mm
 
-# --- Fiche de fin de fabrication (document A4 recapitulatif) ---
-# Colonnes du tableau : (cle de ligne, libelle entete, largeur mm, gras).
-_FINISH_SHEET_COLUMNS: tuple[tuple[str, str, float, bool], ...] = (
-    ("index", "N", 10.0, False),
-    ("serial", "Numero de serie", 38.0, True),
-    ("product_family", "Produit", 34.0, False),
-    ("produit", "Sous-ensemble", 40.0, False),
-    ("date_fab", "Date fab.", 26.0, False),
-    ("ordre_fabrication", "Ordre fab.", 32.0, False),
-)
+# --- Fiche de fin de fabrication (document A4, groupe par famille) ---
 _FINISH_SHEET_MARGIN = 15.0 * mm
-_FINISH_SHEET_ROW_H = 7.0 * mm
-_FINISH_SHEET_ROWS_PER_PAGE = 30
+_FINISH_SHEET_ROW_H = 6.4 * mm
+# Largeur utile en mm (A4 = 210 mm, marges 15 mm de chaque cote).
+_FINISH_USABLE_MM = 180.0
+# Logo Innled deja utilise par les planches d'etiquettes (rendu coherent).
+_FINISH_ASSET_DIR = Path(__file__).resolve().parent.parent.parent / "static" / "labels"
 
 
 def _truncate_to_width(pdf: canvas.Canvas, text: str, font: str, size: float, max_w: float) -> str:
@@ -52,66 +51,84 @@ def _truncate_to_width(pdf: canvas.Canvas, text: str, font: str, size: float, ma
     return text + ellipsis
 
 
-def _draw_finish_sheet_header(
-    pdf: canvas.Canvas,
-    page_height: float,
-    *,
-    title: str,
-    meta_lines: list[str],
-    page_no: int,
-    total_pages: int,
-) -> float:
-    """Dessine le bandeau de page et retourne l'ordonnee (y) de depart du tableau."""
+def _load_finish_logo() -> ImageReader | None:
+    path = _FINISH_ASSET_DIR / "innled-logo.png"
+    if not path.exists():
+        return None
+    try:
+        return ImageReader(str(path))
+    except Exception:  # pragma: no cover - logo absent/illisible : on s'en passe
+        return None
 
-    left = _FINISH_SHEET_MARGIN
-    top = page_height - _FINISH_SHEET_MARGIN
-    pdf.setFillGray(0)
-    pdf.setFont("Helvetica-Bold", 16)
-    pdf.drawString(left, top - 6 * mm, title)
-    pdf.setFont("Helvetica", 9)
-    pdf.drawRightString(
-        A4[0] - _FINISH_SHEET_MARGIN, top - 6 * mm, f"Page {page_no}/{total_pages}"
-    )
-    y = top - 12 * mm
-    pdf.setFont("Helvetica", 9)
-    for line in meta_lines:
-        pdf.drawString(left, y, line)
-        y -= 5 * mm
-    y -= 2 * mm
-    # Entete du tableau
-    pdf.setFont("Helvetica-Bold", 8)
-    pdf.setFillGray(0.15)
-    x = left
-    for _key, header, width_mm, _bold in _FINISH_SHEET_COLUMNS:
-        pdf.drawString(x + 1.5 * mm, y, header)
-        x += width_mm * mm
-    pdf.setFillGray(0)
-    line_y = y - 2 * mm
-    pdf.setLineWidth(0.6)
-    pdf.line(left, line_y, left + sum(c[2] for c in _FINISH_SHEET_COLUMNS) * mm, line_y)
-    return line_y - _FINISH_SHEET_ROW_H
+
+def _finish_columns(fields: list[dict[str, Any]]) -> list[tuple[str, str, float, bool]]:
+    """Colonnes du tableau : (cle, entete, largeur mm, gras).
+
+    Colonnes fixes + une colonne par champ "production" (largeur repartie sur la
+    place restante).
+    """
+
+    base_before: list[tuple[str, str, float, bool]] = [
+        ("index", "N", 9.0, False),
+        ("serial", "Numero de serie", 33.0, True),
+        ("sous_ensemble", "Sous-ensemble", 34.0, False),
+    ]
+    base_after: list[tuple[str, str, float, bool]] = [
+        ("date_fab", "Date fab.", 22.0, False),
+        ("ordre_fabrication", "Ordre fab.", 28.0, False),
+    ]
+    columns = list(base_before)
+    count = len(fields)
+    if count:
+        fixed = sum(col[2] for col in base_before + base_after)
+        avail = max(18.0, _FINISH_USABLE_MM - fixed)
+        per = max(16.0, min(40.0, avail / count))
+        for field in fields:
+            columns.append((f"v_{int(field['id'])}", str(field.get("label") or ""), per, False))
+    columns.extend(base_after)
+    return columns
+
+
+def _finish_cell_value(key: str, row: dict[str, Any], row_no: int) -> str:
+    if key == "index":
+        return str(row_no)
+    if key.startswith("v_"):
+        return str((row.get("values") or {}).get(key[2:], "") or "")
+    return str(row.get(key) or "")
 
 
 def manufacturing_finish_sheet_pdf(
     rows: list[dict[str, Any]],
     *,
+    fields: list[dict[str, Any]] | None = None,
     title: str = "Fiche de fin de fabrication",
+    sheet_serial: str = "",
     ordre_fabrication: str = "",
     date_fab: str = "",
     generated_by: str = "",
     generated_at: str = "",
 ) -> bytes:
-    """Document A4 recapitulant les produits traites dans un lot de fin de fabrication.
+    """Document A4 recapitulant un lot de fin de fabrication, groupe par famille.
 
-    Chaque ``row`` peut contenir : ``serial``, ``product_family``, ``produit``,
-    ``date_fab``, ``ordre_fabrication``. Les colonnes manquantes sont laissees vides.
+    ``rows`` : une entree par produit, ``{"serial", "product_family",
+    "sous_ensemble", "date_fab", "ordre_fabrication", "values": {str(field_id):
+    valeur}}``. ``fields`` : champs "production" (ordre des colonnes), chacun
+    ``{"id", "label"}``.
     """
 
+    fields = fields or []
+    columns = _finish_columns(fields)
+    table_w_mm = sum(col[2] for col in columns)
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
-    page_height = A4[1]
+    page_w, page_h = A4
+    logo = _load_finish_logo()
+    left = _FINISH_SHEET_MARGIN
+    bottom_limit = _FINISH_SHEET_MARGIN + 6 * mm
 
     meta_lines: list[str] = []
+    if sheet_serial:
+        meta_lines.append(f"Fiche : {sheet_serial}")
     if ordre_fabrication:
         meta_lines.append(f"Ordre de fabrication : {ordre_fabrication}")
     if date_fab:
@@ -121,49 +138,111 @@ def manufacturing_finish_sheet_pdf(
         suffix = " - ".join(part for part in (generated_by, generated_at) if part)
         meta_lines.append(f"Genere par : {suffix}")
 
-    total_pages = max(1, (len(rows) + _FINISH_SHEET_ROWS_PER_PAGE - 1) // _FINISH_SHEET_ROWS_PER_PAGE)
+    def draw_page_header() -> float:
+        top = page_h - _FINISH_SHEET_MARGIN
+        if logo is not None:
+            logo_w = 30 * mm
+            logo_h = 12 * mm
+            try:
+                iw, ih = logo.getSize()
+                if iw:
+                    logo_h = logo_w * ih / iw
+            except Exception:  # pragma: no cover
+                pass
+            pdf.drawImage(
+                logo,
+                page_w - _FINISH_SHEET_MARGIN - logo_w,
+                top - logo_h,
+                width=logo_w,
+                height=logo_h,
+                mask="auto",
+                preserveAspectRatio=True,
+            )
+        pdf.setFillGray(0)
+        pdf.setFont("Helvetica-Bold", 16)
+        pdf.drawString(left, top - 6 * mm, title)
+        y = top - 14 * mm
+        pdf.setFont("Helvetica", 9)
+        for line in meta_lines:
+            pdf.drawString(left, y, line)
+            y -= 5 * mm
+        return y - 2 * mm
+
+    def draw_table_header(y: float) -> float:
+        pdf.setFont("Helvetica-Bold", 7.5)
+        pdf.setFillGray(0.15)
+        x = left
+        for _key, header, width_mm, _bold in columns:
+            pdf.drawString(
+                x + 1.2 * mm, y,
+                _truncate_to_width(pdf, header, "Helvetica-Bold", 7.5, (width_mm - 2) * mm),
+            )
+            x += width_mm * mm
+        pdf.setFillGray(0)
+        line_y = y - 2 * mm
+        pdf.setLineWidth(0.6)
+        pdf.line(left, line_y, left + table_w_mm * mm, line_y)
+        return line_y - _FINISH_SHEET_ROW_H
 
     if not rows:
-        _draw_finish_sheet_header(
-            pdf, page_height, title=title, meta_lines=meta_lines, page_no=1, total_pages=1
-        )
+        y = draw_page_header()
         pdf.setFont("Helvetica", 10)
-        pdf.drawString(_FINISH_SHEET_MARGIN, page_height / 2, "Aucun produit dans ce lot.")
+        pdf.drawString(left, y - 10 * mm, "Aucun produit dans cette fiche.")
         pdf.showPage()
         pdf.save()
         return buffer.getvalue()
 
-    for page_index in range(total_pages):
-        page_no = page_index + 1
-        y = _draw_finish_sheet_header(
-            pdf, page_height, title=title, meta_lines=meta_lines,
-            page_no=page_no, total_pages=total_pages,
-        )
-        page_rows = rows[
-            page_index * _FINISH_SHEET_ROWS_PER_PAGE : (page_index + 1) * _FINISH_SHEET_ROWS_PER_PAGE
-        ]
-        for offset, row in enumerate(page_rows):
-            absolute_index = page_index * _FINISH_SHEET_ROWS_PER_PAGE + offset + 1
-            x = _FINISH_SHEET_MARGIN
-            for key, _header, width_mm, bold in _FINISH_SHEET_COLUMNS:
-                value = str(absolute_index) if key == "index" else str(row.get(key) or "")
-                pdf.setFont("Helvetica-Bold" if bold else "Helvetica", 8)
-                cell = _truncate_to_width(
-                    pdf, value, "Helvetica-Bold" if bold else "Helvetica", 8, (width_mm - 3) * mm
+    # Regroupement par famille en preservant l'ordre d'apparition.
+    groups: list[tuple[str, list[dict[str, Any]]]] = []
+    index_of: dict[str, int] = {}
+    for row in rows:
+        family = str(row.get("product_family") or "").strip() or "Sans famille"
+        if family not in index_of:
+            index_of[family] = len(groups)
+            groups.append((family, []))
+        groups[index_of[family]][1].append(row)
+
+    y = draw_page_header()
+    row_no = 0
+    for family, family_rows in groups:
+        if y < bottom_limit + 16 * mm:
+            pdf.showPage()
+            y = draw_page_header()
+        pdf.setFillGray(0)
+        pdf.setFont("Helvetica-Bold", 10)
+        pdf.drawString(left, y, f"Famille : {family}  ({len(family_rows)})")
+        y -= 6 * mm
+        y = draw_table_header(y)
+        for row in family_rows:
+            if y < bottom_limit:
+                pdf.showPage()
+                y = draw_page_header()
+                pdf.setFont("Helvetica-Bold", 10)
+                pdf.drawString(left, y, f"Famille : {family} (suite)")
+                y -= 6 * mm
+                y = draw_table_header(y)
+            row_no += 1
+            x = left
+            for key, _header, width_mm, bold in columns:
+                font = "Helvetica-Bold" if bold else "Helvetica"
+                value = _finish_cell_value(key, row, row_no)
+                pdf.setFont(font, 7.5)
+                pdf.drawString(
+                    x + 1.2 * mm, y,
+                    _truncate_to_width(pdf, value, font, 7.5, (width_mm - 2) * mm),
                 )
-                pdf.drawString(x + 1.5 * mm, y, cell)
                 x += width_mm * mm
             y -= _FINISH_SHEET_ROW_H
             pdf.setLineWidth(0.2)
             pdf.setStrokeGray(0.85)
             pdf.line(
-                _FINISH_SHEET_MARGIN, y + _FINISH_SHEET_ROW_H - 2 * mm,
-                _FINISH_SHEET_MARGIN + sum(c[2] for c in _FINISH_SHEET_COLUMNS) * mm,
-                y + _FINISH_SHEET_ROW_H - 2 * mm,
+                left, y + _FINISH_SHEET_ROW_H - 2 * mm,
+                left + table_w_mm * mm, y + _FINISH_SHEET_ROW_H - 2 * mm,
             )
             pdf.setStrokeGray(0)
-        pdf.showPage()
+        y -= 3 * mm
 
+    pdf.showPage()
     pdf.save()
     return buffer.getvalue()
 

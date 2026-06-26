@@ -164,6 +164,10 @@ def serial_labels_pdf(
             pdf.showPage()
         col, grid_row = g.col_row_for_slot(g.slot_for_index(index))
         cell_left, cell_bottom = g.cell_origin_pt(col, grid_row, g.PAGE_HEIGHT_PT)
+        # Correction de calage imprimante : remonter toute l'etiquette de 1,6 mm
+        # vers le haut et vers la gauche (cf. geometry.L6008_PRINT_OFFSET_*).
+        cell_left -= g.L6008_PRINT_OFFSET_X_PT
+        cell_bottom += g.L6008_PRINT_OFFSET_Y_PT
         _draw_l6008_label(
             pdf,
             cell_left,
