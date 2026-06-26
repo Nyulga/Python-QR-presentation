@@ -1236,7 +1236,13 @@ class ProductRepository(AbstractProductRepository):
         )
         return int(result.rowcount or 0)
 
-    def upsert_admin(self, data: dict[str, Any]) -> None:
+    def _upsert_product(self, data: dict[str, Any]) -> None:
+        """Insert/maj d'un produit par sériel (INSERT ... ON DUPLICATE KEY UPDATE).
+
+        A09/A16 : tronc commun de ``upsert_admin`` / ``upsert_operator``, dont la
+        requête était identique. Les règles propres aux rôles (champs autorisés,
+        produit non affecté, etc.) restent appliquées en amont par les routes.
+        """
         assignment = self._assignment_values(data)
         stmt = mysql_insert(Product).values(
             serial=data["serial"],
@@ -1272,41 +1278,11 @@ class ProductRepository(AbstractProductRepository):
         )
         self.db.execute(stmt)
 
+    def upsert_admin(self, data: dict[str, Any]) -> None:
+        self._upsert_product(data)
+
     def upsert_operator(self, data: dict[str, Any]) -> None:
-        assignment = self._assignment_values(data)
-        stmt = mysql_insert(Product).values(
-            serial=data["serial"],
-            product_family_id=assignment["product_family_id"],
-            sous_ensemble_id=assignment["sous_ensemble_id"],
-            produit=assignment["produit"],
-            statut=data["statut"],
-            emplacement=data.get("emplacement") or None,
-            client=data.get("client") or None,
-            date_fab=data.get("date_fab") or None,
-            ordre_fabrication=data.get("ordre_fabrication") or None,
-            commentaire=data.get("commentaire") or None,
-            updated_by=data.get("updated_by"),
-            created_by_user_id=data.get("user_id"),
-            updated_by_user_id=data.get("user_id"),
-            updated_at=func.now(),
-            deleted_at=None,
-        )
-        stmt = stmt.on_duplicate_key_update(
-            product_family_id=stmt.inserted.product_family_id,
-            sous_ensemble_id=stmt.inserted.sous_ensemble_id,
-            produit=stmt.inserted.produit,
-            statut=stmt.inserted.statut,
-            emplacement=stmt.inserted.emplacement,
-            client=stmt.inserted.client,
-            date_fab=stmt.inserted.date_fab,
-            ordre_fabrication=stmt.inserted.ordre_fabrication,
-            commentaire=stmt.inserted.commentaire,
-            updated_by=stmt.inserted.updated_by,
-            updated_by_user_id=stmt.inserted.updated_by_user_id,
-            updated_at=func.now(),
-            deleted_at=None,
-        )
-        self.db.execute(stmt)
+        self._upsert_product(data)
 
     def soft_delete_by_serial(self, serial: str, user: User) -> int:
         result = self.db.execute(
