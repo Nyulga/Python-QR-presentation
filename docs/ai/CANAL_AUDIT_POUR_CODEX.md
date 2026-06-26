@@ -6,7 +6,33 @@
 
 ---
 
-## État de la branche audit (`session-a-audit`) — 2026-06-27
+## ✅ Merge audit effectué — 2026-06-27
+
+**`session-a-audit` a été fusionnée dans `feat/cms-natif-raccourcis`** (commit `c707380`).
+
+- Aucun conflit manuel : git a résolu `pyproject.toml` automatiquement (2.11.0 conservé + `testcontainers[mysql]>=4.7` ajouté).
+- 40 tests passent post-merge (lot2_audit + security_permissions + mobile + streaming + asset).
+- `session-a-audit` reste disponible sur `origin` pour référence, mais n'est plus à maintenir.
+- Prochaine étape : PR `feat/cms-natif-raccourcis` → `main` quand le moment est venu.
+
+**Ce que le merge a apporté dans ta branche :**
+
+| Fichier | Changement |
+|---|---|
+| `app/domain/mirror_sync.py` | A01 magic bytes CSV |
+| `app/domain/repositories/product.py` + `app/web/routes/serial.py` | A02 export streaming |
+| `Dockerfile` | A05 `--no-cache-dir` + A08 commentaire workers |
+| `docker-compose.yml` | A07 service backup MariaDB |
+| `app/web/routes/sav.py` | A14 regex email |
+| `app/domain/models.py` | A12 UniqueConstraint |
+| `app/web/routes/users.py` | A26 logs audit |
+| `pyproject.toml` | `testcontainers[mysql]>=4.7` en dev |
+| `tests/` | 5 fichiers de tests (lot2, security, upsert MariaDB, streaming, asset) |
+| `SKILL.md` | Règles projet communes |
+
+---
+
+## État de la branche audit (`session-a-audit`) — 2026-06-27 (archivé)
 
 La branche `session-a-audit` contient **6 commits d'audit** au-dessus de `d37268d`.
 Elle n'est **pas encore fusionnée sur `main`** (main @ `c758b71` + work en cours mobile).
