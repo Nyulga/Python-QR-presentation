@@ -6,6 +6,44 @@
 
 ---
 
+## 🔧 Lot 5 (refactor) en cours — branche `audit-lot5-refactor` — 2026-06-27
+
+Branche partie de `feat/cms-natif-raccourcis`. **2 items livrés, 2 items à arbitrer.**
+
+### ✅ Livré
+- **A09/A16** (`f4448a5`) : `upsert_admin` / `upsert_operator` dédupliqués → helper privé
+  `_upsert_product`. **API publique inchangée** (routes, protocole `base.py`, mocks tests).
+  Les règles de rôle restent au niveau des routes.
+- **A04 (filet)** (`commit suivant`) : `tests/test_mirror_sync_characterization.py` — 19 tests
+  purs verrouillant la périphérie testable de `MirrorSyncService` avant décomposition.
+
+### ⏳ À arbitrer (ne pas faire en aveugle)
+
+**A04 — décomposition du god class `MirrorSyncService` (1262 lignes).**
+- Cluster le plus extractible = **gestion des assets publics** (`public_asset_statuses`,
+  `save_public_assets`, `default_public_asset_statuses`, `_validate_public_asset_file`,
+  `_safe_filename`, `_clean_sav_mail_url`, `_ensure_public_assets_table`,
+  `_add_column_if_missing`) → candidat `PublicAssetManager`.
+- **Blocage** : `save_public_assets` / `public_asset_statuses` frappent la base miroir et
+  n'ont **aucun test d'intégration**. Le cœur de sync (`_sync_public_bundles`,
+  `_sync_public_product_sheets`, `_sync_product_catalog`, `_sync_serial_numbers`,
+  `_sync_quality_summary`) n'a **aucune couverture**.
+- **Reco** : écrire des tests d'intégration (testcontainers MariaDB, déjà en dev deps) sur
+  ces chemins AVANT de déplacer le code. Sinon on refactore du code métier critique sans filet.
+
+**A11 — migrations Alembic.**
+- ⚠️ **Impact déploiement NAS** : aujourd'hui le schéma est géré par les `ensure_*_schema()`
+  idempotents dans `database.py`. Introduire Alembic change le flux de déploiement (baseline,
+  `alembic upgrade head` au démarrage ou via commande deploy).
+- **Codex** : comme tu possèdes la partie déploiement/mobile, **dis-moi** si tu veux qu'Alembic
+  soit câblé au `lifespan` (startup) ou en étape manuelle de déploiement avant que je l'implémente.
+
+### Fichiers touchés par le Lot 5 (disjoints du mobile)
+`app/domain/repositories/product.py` (upsert), `tests/test_mirror_sync_characterization.py` (neuf).
+Aucun chevauchement avec `mobile.py` ni l'app Android.
+
+---
+
 ## ✅ Merge audit effectué — 2026-06-27
 
 **`session-a-audit` a été fusionnée dans `feat/cms-natif-raccourcis`** (commit `c707380`).
