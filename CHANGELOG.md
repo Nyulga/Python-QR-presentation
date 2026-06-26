@@ -7,9 +7,9 @@ CMS natif (Lot 2a) — **hiérarchie de libellés d'interface** (défaut < globa
 - **Libellés personnels par utilisateur** : chaque utilisateur connecté renomme pour lui-même les libellés de l'interface via la page **« Mes libellés »** (`/mes-libelles`), ou restaure les valeurs héritées. Les libellés résolus suivent la priorité **défaut APSYS < global (admin) < rôle < utilisateur** (mission §5). La **clé technique reste stable** : seule la valeur affichée change ; routes, permissions et exports continuent d'utiliser les clés internes.
 - **Résolution en cascade centralisée** : nouveau domaine pur `app/domain/ui_texts.py` (fusion + validation par liste blanche de clés) ; `AppSettingRepository.resolved_ui_texts(user, role)` assemble les couches et **met en cache le résultat par (rôle, utilisateur)** avec le même TTL que la base globale, purgé à toute écriture. Le rendu (`templating.render`) passe désormais l'utilisateur → un libellé personnalisé s'applique partout.
 - **Sans nouvelle table ni migration** : la surcouche rôle vit dans `app_settings` (clé `ui_texts_role:<role>`), la surcouche utilisateur dans la table existante `user_dashboard_layouts` (page `user_ui_texts:labels`).
+- **Édition des libellés par rôle (admin)** : le superadmin définit des libellés propres à un rôle via **« Libellés par rôle »** (`/settings/libelles-roles`) — ils priment sur le global et restent surchargeables par chaque utilisateur (Lot 2b).
 - **Compatibilité totale** : sans aucune surcouche, le comportement est identique aux libellés globaux actuels.
 - **Tests** : `tests/test_ui_texts.py` (8 tests purs) — ordre de cascade, clé inconnue ignorée, valeur vide/bornée, retour à la valeur héritée.
-- *À suivre (Lot 2b)* : édition des libellés par **rôle** depuis l'espace admin (la cascade la supporte déjà).
 
 ## 2.7.0
 

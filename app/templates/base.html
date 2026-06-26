@@ -179,6 +179,13 @@
                 <span>{{ ui_edit("nav.users", "Utilisateurs") }}</span>
               </a>
 
+              <a href="/settings/libelles-roles" class="nav-item {% if request.url.path.startswith('/settings/libelles-roles') %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">
+                  <span class="material-symbols-rounded">translate</span>
+                </span>
+                <span>{{ ui_edit("nav.role_ui_texts", "Libellés par rôle") }}</span>
+              </a>
+
               <a href="/admin/bugs" class="nav-item {% if request.url.path.startswith('/admin/bugs') %}active{% endif %}">
                 <span class="nav-icon nav-icon-bugs" aria-hidden="true">
                   <span class="material-symbols-rounded">bug_report</span>

@@ -980,6 +980,11 @@ class AppSettingRepository:
 
         return self._user_ui_texts_raw(int(user_id)) if user_id else {}
 
+    def role_ui_texts(self, role: str) -> dict[str, str]:
+        """Surcouche de libellés PROPRE à un rôle (ses overrides seuls)."""
+
+        return self._role_ui_texts_raw(str(role or ""))
+
     def product_field_labels(self) -> dict[str, str]:
         raw = self.get(self.PRODUCT_FIELD_LABELS, "")
         labels = dict(self.DEFAULT_PRODUCT_FIELD_LABELS)
