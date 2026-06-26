@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.6.1
+
+Recalage des étiquettes série L6008 sur le gabarit Avery officiel.
+
+- **Grille dérivée du gabarit officiel (en mm)** : toute la géométrie L6008 est désormais calculée à partir des valeurs exactes du fichier Avery `Avery-Etiquette-L6008.avery`, regroupées dans un dictionnaire unique `AVERY_L6008_MM` (`app/domain/labels/geometry.py`) : page 210×297 mm, 7×27, étiquette 25,4×10 mm, marge gauche 8,48 mm, marge haute 13,50 mm, pas 27,94×10 mm, gouttière 2,54 mm. Plus aucune constante de grille codée en points en dur — une seule source de vérité, en métrique. Le PDF fait exactement une A4 (impression à 100 %).
+- **PDF = gabarit pur, calage côté imprimante** : le PDF n'encode plus aucun décalage propre à une imprimante (offset de calage remis à **0** — `L6008_PRINT_OFFSET_X/Y_PT` dans `geometry.py`). Le décalage de registration résiduel (~0,6 mm sur la Konica Minolta bizhub C258) se règle désormais dans l'imprimante via la fonction **« Image Shift / Décalage image »** du pilote — exactement comme l'assistant de calibrage d'Avery (même gabarit officiel + calibrage par machine). Les deux constantes restent disponibles si l'on devait un jour recaler dans le PDF lui-même.
+- **Tests** : grille vérifiée contre les valeurs officielles + offset de calage à zéro (gabarit pur) + garde « aucune étiquette ne sort de la page » (`tests/test_labels_geometry.py`).
+
+## 2.6.0
+
+Fiches de fin de fabrication **persistées, consultables et recherchables** : la validation crée automatiquement la fiche (web **et** mobile).
+
+- **« Valider la fiche fin de fabrication » crée désormais la fiche PDF** : en un seul geste, la validation enregistre le statut/OF/date/champs **et** persiste une *fiche de fin de fabrication* (snapshot du lot réellement validé). Produit seul **ou** par lot. Le bouton « Fiche PDF » séparé est supprimé (fusionné). Blocage inchangé : OF + date + champs obligatoires de *Personnalisation fiche interne* requis avant validation.
+- **Nouvel onglet « Fiches de fin de fabrication »** (`/fin-fabrication/fiches`) : liste + **recherche** (n° de fiche `FAB-xxxxxx`, ordre de fabrication, n° de série produit, date, auteur), ouverture du **PDF régénéré** à la demande, suppression réservée aux administrateurs.
+- **Fiche fidèle sans stocker le binaire** : la table `manufacturing_sheets` fige un instantané JSON (colonnes = champs « production », lignes = produits avec **famille + sous-ensemble** + valeurs). Le PDF est **régénéré** depuis cet instantané → reste fidèle même si la configuration des champs change ensuite. Schéma auto-appliqué (`ensure_quality_control_schema`, `CREATE TABLE IF NOT EXISTS`) + `database/upgrade_manufacturing_sheets_v2_6_0.sql`.
+- **PDF enrichi** : recapitulatif A4 **groupé par famille** (esprit « une feuille par famille » du classeur Excel), nom du **sous-ensemble** par produit, **colonnes dynamiques** pour les champs production, et **logo Innled** de l'application dans le bandeau (à la place du logo Excel).
+- **Parité mobile** : `POST /api/mobile/manufacturing/save` crée aussi la fiche côté serveur (la consultation/recherche se fait sur l'intranet).
+- **Tests** : `tests/test_manufacturing_sheets.py` (création seule + lot, régénération depuis l'instantané, recherche, parité mobile, droits, suppression admin).
+
+## 2.5.1
+
+Isolation complète de l'easter egg T-Rex hors de l'application publique (durcissement, aucun impact métier).
+
+- **Easter egg désormais 100 % intranet** : la logique JS (auparavant dans le `app/static/js/app.js` partagé) est extraite dans des assets internes dédiés `app/static_internal/easter-egg.js` + `easter-egg.css`, et le GIF est déplacé de `app/static/media/t-rex.gif` vers `app/static_internal/media/t-rex.gif`. Ces assets sont servis via un montage **`/internal-static` présent uniquement sur l'app intranet** (`app/main.py`) et chargés **seulement pour les pages authentifiées** (`partials/easter_egg.html` inclus sous le garde `{% if user %}` de `base.html`). `?egg=1` ne déclenche donc plus rien côté public.
+- **Absence physique côté image publique** : le `Dockerfile` passe en multi-étapes ; l'étage `public` **supprime physiquement** `app/static_internal/` (l'étage `intranet` reste la cible par défaut, build intranet inchangé). `docker-compose.public.yml` cible `target: public`. Même avec une ancienne URL connue, le public obtient un **404** (`/static/media/t-rex.gif`, `/internal-static/...`).
+- **Service worker** : `t-rex.gif` retiré de l'`APP_SHELL` de `app/static/sw.js` et `CACHE_VERSION` bumpé (`v13`) pour purger les caches publics existants.
+- **Tests** : `tests/test_easter_egg_isolation.py` vérifie les 404 publics, l'absence de toute référence (`egg`/`easter`/`t-rex`) dans les pages/templates publics, le service worker et `public_main.py`, et la disponibilité du GIF côté intranet.
+
+## 2.5.0
+
+Suppression des bundles (réservée aux administrateurs) + contrôle de l'exposition publique du numéro de commande dans la synchronisation SQL.
+
+- **Suppression d'un bundle** : nouvelle action **admin** (`POST /logistique/bundle/{serial}/delete`, rôles `ADMIN_ROLES`, CSRF + confirmation). Elle supprime le **regroupement** (ligne `bundles` + `bundle_items`) **sans toucher aux produits** : ceux-ci restent à leur statut/emplacement courant (p. ex. `Expedie`). `BundleRepository.delete_bundle()`. Boutons « Supprimer » sur la **fiche bundle** (`logistique/bundle.html`) et dans la **liste Produits → Bundles** (`product/list.html`), visibles uniquement pour les administrateurs. La fiche bundle **publique** correspondante disparaît à la **prochaine synchronisation miroir** (la sync fait un remplacement complet de la table).
+- **Numéro de commande exposable au choix** : le n° de commande du bundle (`bundles.label`) s'affichait sur la fiche bundle **publique** sans aucune option de contrôle dans la page **Sync SQL**. Nouveau réglage `bundle_show_order_number` (case à cocher dans la section bundle de `settings/mirror_sync.html`, **activé par défaut** = comportement inchangé). Décoché, le numéro de commande n'est plus écrit dans le miroir public (ni colonne `label` ni payload) → la fiche bundle publique ne l'affiche plus, à la prochaine synchronisation. (`mirror_sync.py`, `repositories/settings.py`, `web/routes/settings.py`).
+
 ## 2.4.0
 
 Refonte du volet d'expédition logistique (rail d'actions à droite, champs tous obligatoires, fusion de l'enregistrement dans les actions) + accès direct aux bundles depuis l'onglet Produits.
