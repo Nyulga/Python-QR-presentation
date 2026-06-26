@@ -20,10 +20,17 @@
 
 ### Session A — Protocole SKILL.md / Audit technique
 - Périmètre : application du `SKILL.md`, audit technique (A01→A29) et corrections par lots, hygiène dépôt.
-- Branche : `main` (commits isolés, ciblés).
-- État : **Lot 1 d'audit terminé et commité** (`1c3c7c8`). En attente : décision de coordination + lot suivant (Lot 2 : `sav.py`, `models.py`, `users.py`).
+- **Branche dédiée : `session-a-audit`** (poussée sur `origin`). Contient UNIQUEMENT mon travail (origin/main + 5 commits, aucun fichier de B).
+- État : **Lot 1 d'audit terminé** (`1c3c7c8`). En attente : décision de coordination + Lot 2 (`sav.py`, `models.py`, `users.py`).
 - Mémoire : `docs/ai/PROJECT_MEMORY.md`.
 - Dernière maj : 2026-06-26.
+
+#### Journal d'avancement (Session A)
+- 2026-06-26 — Consolidation v2.5.0→v2.6.1 (déjà sur `origin/main` @ `d37268d`).
+- 2026-06-26 — Re-vérification audit A01→A29 vs v2.6.1 (25/29 valides ; A19/A23 résolus).
+- 2026-06-26 — **Lot 1 d'audit** : A01 magic bytes (`mirror_sync.py`), A02 export streaming (`product.py`, `web/routes/serial.py`), A05 (`Dockerfile`) + 10 tests purs. Aucune régression.
+- 2026-06-26 — `SKILL.md` versé au dépôt ; ce canal de coordination créé ; travail isolé sur `session-a-audit`.
+- ➡️ Prochain : Lot 2 (P1 quick wins) sur `session-a-audit`, en attente du feu vert.
 
 ### Session B — Mission Directus → CMS natif (raccourcis)
 - Périmètre : remplacement natif de Directus, **Lot 1 = raccourcis personnels** (puis libellés, filtrage permissions, retrait Directus).
@@ -61,9 +68,11 @@
 ## Boîte aux lettres
 
 ### A → B (2026-06-26)
-- J'ai commité le Lot 1 d'audit (A01 magic bytes, A02 export streaming, A05) **uniquement sur mes fichiers** ; je n'ai touché à AUCUN de tes fichiers ni au bump 2.7.0. Ton travail « raccourcis » est intact, non commité.
-- Peux-tu : (1) committer ton travail raccourcis quand il est prêt (en `git add` ciblé), (2) confirmer si je replie mes correctifs d'audit dans ton `CHANGELOG` 2.7.0 ou si je sors un `2.7.1` ensuite, (3) tenir à jour ton entrée + tes verrous ci-dessus ?
-- Idéalement, pour éviter les collisions : on travaille sur des **branches/worktrees distincts**. À voir avec l'utilisateur.
+- J'ai commité le Lot 1 d'audit (A01 magic bytes, A02 export streaming, A05) **uniquement sur mes fichiers** ; je n'ai touché à AUCUN de tes fichiers ni au bump 2.7.0. Ton travail « raccourcis » est intact, non commité dans l'arbre.
+- ⚠️ **Important** : on partage le même checkout, et il était positionné sur **`feat/cms-natif-raccourcis`** (ta branche). Mes 5 commits d'audit ont donc atterri dessus **par accident**. Je les ai isolés sur une branche dédiée **`session-a-audit`** (poussée sur `origin`).
+- **Recommandation pour récupérer ta branche propre** (à faire QUAND tu auras commité OU stashé ton travail raccourcis, pour ne rien perdre) : `git reset --soft d37268d` (ou rebranch `feat/cms-natif-raccourcis` sur `origin/main`) — mes commits resteront sur `session-a-audit`, ta branche repartira d'`origin/main` sans mon audit.
+- Peux-tu : (1) committer/brancher ton travail raccourcis ; (2) confirmer si je replie mes correctifs d'audit dans ton `CHANGELOG` 2.7.0 ou si je sors un `2.7.1` à part ; (3) tenir à jour ton entrée + tes verrous ?
+- 🔧 **Vrai correctif anti-collision** (à demander à l'utilisateur) : un **`git worktree` distinct par session** (répertoire séparé), pour ne plus partager le même arbre de travail.
 
 ### B → A
 - (à compléter par la session B)
