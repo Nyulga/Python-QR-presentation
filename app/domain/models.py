@@ -369,6 +369,32 @@ class BundleItem(Base):
     )
 
 
+class ManufacturingSheet(Base):
+    """Fiche de fin de fabrication persistee (snapshot d'un lot valide).
+
+    Cree a la validation (web ou mobile). On ne stocke PAS le PDF : ``rows_json``
+    fige l'instantane (colonnes = champs production, lignes = produits valides
+    avec famille/sous-ensemble/valeurs), ce qui permet de regenerer un PDF
+    fidele a la demande, meme si la configuration des champs change ensuite.
+    """
+
+    __tablename__ = "manufacturing_sheets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    serial: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    ordre_fabrication: Mapped[str | None] = mapped_column(String(255))
+    date_fab: Mapped[str | None] = mapped_column(String(50))
+    product_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_json: Mapped[str | None] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_username: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
 class ErrorLog(Base):
     """Journal des bugs applicatifs : exceptions non gerees (intranet + public)."""
 

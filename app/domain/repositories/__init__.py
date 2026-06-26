@@ -25,6 +25,7 @@ from app.domain.repositories.layout import (
     TableColumnLayoutRepository,
 )
 from app.domain.repositories.logger import ProductLogger
+from app.domain.repositories.manufacturing_sheet import ManufacturingSheetRepository
 from app.domain.repositories.product import (
     ProductAlertRepository,
     ProductFieldRepository,
@@ -52,6 +53,7 @@ __all__ = [
     "AppSettingRepository",
     "CategoryRepository",
     "ErrorLogRepository",
+    "ManufacturingSheetRepository",
     "PageModuleLayoutRepository",
     "ProductAlertRepository",
     "ProductFieldRepository",

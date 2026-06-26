@@ -20,6 +20,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    ManufacturingSheetRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -192,6 +193,7 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
     saved = 0
     errors: list[str] = []
     serials: list[str] = []
+    validated: list[tuple[str, str, str]] = []
 
     for item in items:
         if not isinstance(item, dict):
@@ -241,10 +243,48 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
         )
         if custom_changed:
             logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        validated.append((serial, date_fab, ordre_fabrication))
         saved += 1
+
+    # v2.6.0 : parite avec la web app — la validation cree aussi la fiche de fin
+    # de fabrication persistee (snapshot du lot reellement valide).
+    sheet_serial = ""
+    if validated:
+        enriched = {
+            row["serial"]: row
+            for row in products.active_by_serials([serial for serial, _, _ in validated])
+        }
+        field_ids = [int(field["id"]) for field in production_fields]
+        entries: list[dict] = []
+        for serial, item_date_fab, item_ordre in validated:
+            row = enriched.get(serial)
+            if not row:
+                continue
+            final_values = fields.values_for_product(int(row["id"]))
+            entries.append(
+                {
+                    "serial": serial,
+                    "product_family": row.get("product_family") or "",
+                    "sous_ensemble": row.get("produit") or "",
+                    "date_fab": item_date_fab,
+                    "ordre_fabrication": item_ordre,
+                    "values": {str(fid): str(final_values.get(fid, "") or "") for fid in field_ids},
+                }
+            )
+        if entries:
+            sheet = ManufacturingSheetRepository(db).create_from_entries(
+                fields=production_fields, entries=entries, user=user
+            )
+            if sheet is not None:
+                sheet_serial = sheet.serial
+                logger.log(
+                    user, sheet_serial, "manufacturing_sheet_created", None, {"count": len(entries)}
+                )
 
     db.commit()
     message = f"{saved} fiche(s) fin de fabrication validee(s)."
+    if sheet_serial:
+        message += f" Fiche {sheet_serial} creee."
     return _manufacturing_payload(
         request,
         user,

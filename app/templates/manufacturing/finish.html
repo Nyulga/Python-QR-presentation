@@ -35,6 +35,10 @@
         <span class="material-symbols-rounded" aria-hidden="true">verified</span>
         {{ ui_edit("manufacturing.back_quality", "Contrôle qualité") }}
       </a>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/fin-fabrication/fiches">
+        <span class="material-symbols-rounded" aria-hidden="true">folder_open</span>
+        {{ ui_edit("manufacturing.open_sheets", "Fiches de fin de fabrication") }}
+      </a>
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/logistique">
         <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
         {{ ui_edit("manufacturing.open_logistics", "Logistique") }}
@@ -190,10 +194,9 @@
             <span class="material-symbols-rounded" aria-hidden="true">save</span>
             {{ ui_edit("manufacturing.save_sheet", "Valider la fiche fin de fabrication") }}
           </button>
-          <button class="ds-btn ds-btn-ghost" type="submit" formaction="/fin-fabrication/sheet.pdf" formtarget="_blank">
-            <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
-            {{ ui_edit("manufacturing.sheet_pdf", "Fiche PDF") }}
-          </button>
+          <span class="pg-actions-hint" style="font-size:12px;color:var(--text-muted)">
+            {{ ui_edit("manufacturing.save_creates_sheet", "La validation crée automatiquement la fiche PDF (consultable dans « Fiches de fin de fabrication »).") }}
+          </span>
         </div>
       </form>
     {% endif %}

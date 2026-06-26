@@ -12,6 +12,9 @@ STOCK_STATUS = "Stock"
 MISSING_ARTICLE_CHOICE = "Article non cree"
 MISSING_ARTICLE_SENTINEL = "__missing_article__"
 
+# Prefixe du numero de serie d'une fiche de fin de fabrication persistee.
+MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
+
 ADMIN_ROLES = ("superadmin", "admin")
 SCAN_ROLES = ("superadmin", "admin", "operateur")
 

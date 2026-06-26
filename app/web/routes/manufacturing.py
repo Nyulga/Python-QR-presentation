@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -16,12 +16,35 @@ from app.domain.constants import ADMIN_ROLES, FINISHED_MANUFACTURING_STATUS, SCA
 from app.domain.labels import manufacturing_finish_sheet_pdf
 from app.domain.repositories import (
     CategoryRepository,
+    ManufacturingSheetRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
     product_dict,
 )
 from app.web.routes.common import filter_int, redirect_to, require_web_user
+
+MANUFACTURING_SHEETS_PER_PAGE = 100
+
+
+def _sheet_entry(
+    row: dict[str, Any],
+    serial: str,
+    date_fab: str,
+    ordre_fabrication: str,
+    field_ids: list[int],
+    values: dict[int, str],
+) -> dict[str, Any]:
+    """Construit une ligne d'instantane pour la fiche persistee."""
+
+    return {
+        "serial": serial,
+        "product_family": row.get("product_family") or "",
+        "sous_ensemble": row.get("produit") or "",
+        "date_fab": date_fab,
+        "ordre_fabrication": ordre_fabrication,
+        "values": {str(fid): str(values.get(fid, "") or "") for fid in field_ids},
+    }
 
 router = APIRouter()
 
@@ -155,9 +178,11 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
     field_repo = ProductFieldRepository(db)
     logger = ProductLogger(db)
     production_fields = field_repo.active_fields("production")
+    field_ids = [int(field["id"]) for field in production_fields]
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
     saved = 0
     errors: list[str] = []
+    validated_entries: list[dict[str, Any]] = []
     batch_date = str(form.get("batch_date_fab", "")).strip()
     batch_order = str(form.get("batch_ordre_fabrication", "")).strip()
 
@@ -202,67 +227,117 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
         logger.log(user, serial, "manufacturing_sheet_completed", old_snapshot, products.find_active_by_serial(serial))
         if custom_changed:
             logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        # Instantane pour la fiche persistee : valeurs finales enregistrees.
+        final_values = field_repo.values_for_product(product.id) if product else {}
+        validated_entries.append(
+            _sheet_entry(row, serial, date_fab, ordre_fabrication, field_ids, final_values)
+        )
         saved += 1
 
+    # v2.6.0 : la validation cree AUSSI la fiche de fin de fabrication persistee
+    # (snapshot du lot reellement valide), consultable dans l'onglet dedie.
+    sheet_serial = ""
+    if validated_entries:
+        sheet = ManufacturingSheetRepository(db).create_from_entries(
+            fields=production_fields,
+            entries=validated_entries,
+            user=user,
+            ordre_fabrication=batch_order,
+            date_fab=batch_date,
+        )
+        if sheet is not None:
+            sheet_serial = sheet.serial
+            logger.log(
+                user,
+                sheet_serial,
+                "manufacturing_sheet_created",
+                None,
+                {"count": len(validated_entries), "ordre_fabrication": batch_order},
+            )
+
     db.commit()
-    suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
-    return redirect_to(
-        "/fin-fabrication",
-        msg=f"{saved} fiche(s) fin de fabrication validee(s).{suffix}",
-    )
+    msg = f"{saved} fiche(s) fin de fabrication validee(s)."
+    if sheet_serial:
+        msg += f" Fiche {sheet_serial} creee."
+    if errors:
+        msg += f" Erreurs : {' | '.join(errors)}"
+    return redirect_to("/fin-fabrication", msg=msg)
 
 
-@router.post("/fin-fabrication/sheet.pdf", name="manufacturing_finish_sheet_pdf")
-async def manufacturing_finish_sheet(request: Request, db: Session = Depends(get_db)):
-    """Genere le PDF recapitulatif (fiche de fin de fabrication) du lot selectionne."""
+@router.get("/fin-fabrication/fiches", name="manufacturing_sheets")
+async def manufacturing_sheets(
+    request: Request,
+    q: str = "",
+    msg: str = "",
+    db: Session = Depends(get_db),
+):
+    """Onglet de consultation/recherche des fiches de fin de fabrication."""
 
-    form = await request.form()
-    verify_csrf(request, form)
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
+    search_query = str(q or "").strip()[:100]
+    sheets = ManufacturingSheetRepository(db).search(search_query, MANUFACTURING_SHEETS_PER_PAGE)
+    return render(
+        request,
+        "manufacturing/sheets.html",
+        {
+            "title": "Fiches de fin de fabrication",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "message": msg,
+            "query": search_query,
+            "sheets": sheets,
+        },
+    )
 
-    serials = _selected_serials(form.getlist("serial[]"))
-    if not serials:
-        return redirect_to("/fin-fabrication", msg="Selectionne au moins un produit pour la fiche.")
 
-    products = ProductRepository(db)
-    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
-    batch_date = str(form.get("batch_date_fab", "")).strip()
-    batch_order = str(form.get("batch_ordre_fabrication", "")).strip()
+@router.get("/fin-fabrication/fiches/{serial}.pdf", name="manufacturing_sheet_pdf")
+async def manufacturing_sheet_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
+    """Regenere le PDF d'une fiche persistee a partir de son instantane fige."""
 
-    pdf_rows: list[dict[str, Any]] = []
-    for serial in serials:
-        row = rows_by_serial.get(serial)
-        if not row:
-            continue
-        pdf_rows.append(
-            {
-                "serial": serial,
-                "product_family": row.get("product_family") or "",
-                "produit": row.get("produit") or "",
-                "date_fab": (batch_date or row.get("date_fab") or ""),
-                "ordre_fabrication": (batch_order or row.get("ordre_fabrication") or ""),
-            }
-        )
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    sheet = ManufacturingSheetRepository(db).find_by_serial(clean)
+    if sheet is None:
+        return redirect_to("/fin-fabrication/fiches", msg="Fiche introuvable.")
 
+    created_at = sheet.get("created_at")
+    generated_at = created_at.strftime("%d/%m/%Y %H:%M") if hasattr(created_at, "strftime") else ""
     pdf_bytes = manufacturing_finish_sheet_pdf(
-        pdf_rows,
-        ordre_fabrication=batch_order,
-        date_fab=batch_date,
-        generated_by=user.username,
-        generated_at=datetime.now().strftime("%d/%m/%Y %H:%M"),
+        sheet["rows"],
+        fields=sheet["fields"],
+        sheet_serial=sheet["serial"],
+        ordre_fabrication=sheet.get("ordre_fabrication") or "",
+        date_fab=sheet.get("date_fab") or "",
+        generated_by=sheet.get("created_by") or "",
+        generated_at=generated_at,
     )
-    ProductLogger(db).log(
-        user, "*", "manufacturing_finish_sheet_pdf", None, {"serials": serials, "count": len(pdf_rows)}
-    )
-    db.commit()
-    filename = f"fiche-fin-fabrication-{date.today().isoformat()}.pdf"
+    filename = f"fiche-fin-fabrication-{sheet['serial']}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@router.post("/fin-fabrication/fiches/{serial}/delete", name="manufacturing_sheet_delete")
+async def manufacturing_sheet_delete(request: Request, serial: str, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    info = ManufacturingSheetRepository(db).delete(clean)
+    if info is None:
+        return redirect_to("/fin-fabrication/fiches", msg="Fiche introuvable.")
+    ProductLogger(db).log(user, info["serial"], "manufacturing_sheet_deleted", info, None)
+    db.commit()
+    return redirect_to("/fin-fabrication/fiches", msg=f"Fiche {info['serial']} supprimee.")
 
 
 @router.post("/fin-fabrication/stock", name="manufacturing_stock_save")

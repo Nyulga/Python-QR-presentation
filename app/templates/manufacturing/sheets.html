@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("manufacturing_sheets.title", "Fiches de fin de fabrication") }}</h1>
+      <p>{{ ui_edit("manufacturing_sheets.subtitle", "Fiches créées automatiquement à la validation. Recherche par numéro de fiche, ordre de fabrication, série produit, date ou auteur.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-green ds-btn-sm" href="/fin-fabrication">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("manufacturing_sheets.back", "Fin fabrication") }}
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+
+  {# ── Recherche ── #}
+  <form method="get" action="/fin-fabrication/fiches" class="pg-toolbar" style="margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap">
+    <input type="search" name="q" value="{{ query }}" maxlength="100"
+           placeholder="{{ ui_text('manufacturing_sheets.search_placeholder', 'Fiche, OF, n° de série, date, auteur…') }}"
+           style="flex:1;min-width:220px">
+    <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+      <span class="material-symbols-rounded" aria-hidden="true">search</span>
+      {{ ui_edit("manufacturing_sheets.search", "Rechercher") }}
+    </button>
+    {% if query %}
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/fin-fabrication/fiches">
+        {{ ui_edit("manufacturing_sheets.reset", "Réinitialiser") }}
+      </a>
+    {% endif %}
+  </form>
+
+  {# ── Liste ── #}
+  {% if sheets %}
+    <div class="ds-panel">
+      <table class="ds-table">
+        <thead>
+          <tr>
+            <th>{{ ui_edit("manufacturing_sheets.col_serial", "Fiche") }}</th>
+            <th>{{ ui_edit("manufacturing_sheets.col_order", "Ordre de fabrication") }}</th>
+            <th>{{ ui_edit("manufacturing_sheets.col_date", "Date fab.") }}</th>
+            <th>{{ ui_edit("manufacturing_sheets.col_count", "Produits") }}</th>
+            <th>{{ ui_edit("manufacturing_sheets.col_author", "Créée par") }}</th>
+            <th>{{ ui_edit("manufacturing_sheets.col_created", "Créée le") }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sheet in sheets %}
+            <tr>
+              <td><strong>{{ sheet.serial }}</strong></td>
+              <td>{{ sheet.ordre_fabrication }}</td>
+              <td>{{ sheet.date_fab }}</td>
+              <td>{{ sheet.product_count }}</td>
+              <td>{{ sheet.created_by }}</td>
+              <td>{{ sheet.created_at.strftime("%d/%m/%Y %H:%M") if sheet.created_at and sheet.created_at.strftime is defined else sheet.created_at }}</td>
+              <td style="white-space:nowrap;text-align:right">
+                <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/fin-fabrication/fiches/{{ sheet.serial }}.pdf" target="_blank">
+                  <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
+                  {{ ui_edit("manufacturing_sheets.open_pdf", "PDF") }}
+                </a>
+                {% if is_admin %}
+                  <form method="post" action="/fin-fabrication/fiches/{{ sheet.serial }}/delete" style="display:inline"
+                        data-confirm="{{ ui_text('manufacturing_sheets.delete_confirm', 'Supprimer cette fiche de fin de fabrication ? (les produits ne sont pas modifiés)') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+                      <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                      {{ ui_edit("manufacturing_sheets.delete", "Supprimer") }}
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
+      {% if query %}
+        {{ ui_edit("manufacturing_sheets.empty_search", "Aucune fiche ne correspond à cette recherche.") }}
+      {% else %}
+        {{ ui_edit("manufacturing_sheets.empty", "Aucune fiche de fin de fabrication pour le moment. Valide une fin de fabrication pour en créer une.") }}
+      {% endif %}
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}
