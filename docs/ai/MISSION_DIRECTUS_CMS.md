@@ -10,7 +10,7 @@
 ## Dernière mise à jour
 - Date : 2026-06-27
 - Branche de travail : **`feat/cms-natif-raccourcis`** (créée depuis `main` @ `27c7195`). Worktree `zen-mirzakhani-3a3037` (@ `61a349f`) laissé de côté/ignoré (décision utilisateur).
-- État : **Lots 1, 2a, 2b, 3 COMMITÉS** sur `feat/cms-natif-raccourcis` (NON poussés) : `eaba7cc` (Lot 1, v2.7.0), `9ce2d48` (Lot 2a), `6d67977` (Lot 2b, v2.8.0), `914c39b` (Lot 3, v2.9.0). Prochain : **Lot 4 (retrait Directus, Sonnet)**.
+- État : **MISSION COMPLÈTE — Lots 1-4 COMMITÉS** sur `feat/cms-natif-raccourcis` (NON poussés) : `eaba7cc` (v2.7.0), `9ce2d48`+`6d67977` (v2.8.0), `914c39b` (v2.9.0), `c758b71` (v2.10.0). **Prochain : fusionner avec main (et session A) — décision et timing à confirmer avec l'utilisateur.**
 - Versions : 2.6.1 → **2.7.0** (Lot 1) → **2.8.0** (Lots 2a+2b) → **2.9.0** (Lot 3). 2.7.1 réservé à session A.
 - **Stratégie modèle (économie tokens, décidée avec l'utilisateur)** : Lot 2 = **Opus** (point chaud `_load_ui_texts`/cache, sécurité clé technique) ; Lots 3-4 = **Sonnet** (audit + suppressions mécaniques, risque faible). Pas de sous-agents (cold start plus cher que inline ici).
 - Coordination : commits d'audit de session A isolés sur `origin/session-a-audit` ; ne pas les reprendre. Version 2.7.1 réservée à session A.
@@ -39,7 +39,7 @@
 - **Lot 1 — Raccourcis personnels** ✅ FAIT (`eaba7cc`, v2.7.0).
 - **Lot 2a — Hiérarchie de libellés** ✅ FAIT (`9ce2d48`). **Lot 2b — Libellés par rôle** ✅ FAIT (`6d67977`, v2.8.0).
 - **Lot 3 — Filtrage widgets par permissions** ✅ FAIT (`914c39b`, v2.9.0). `MODULE_REQUIRED_ROLES` + `allowed_for_role()` + propagation rôle dans `get/save/validate/default_layout` + correction bug wipe-on-unknown + 16 tests purs.
-- **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton CMS + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
+- **Lot 4 — Retrait Directus** ✅ FAIT (`c758b71`, v2.10.0). App : retrait `directus_admin_url` (config + templating + cms.py + template) ; docs archivés (`docs/archive/`). NAS : commandes de sauvegarde+teardown documentées dans CHANGELOG (§2.10.0), à exécuter manuellement.
 
 ## Résultat d'audit (Étape 1) — déterminant
 - **Directus dans le code applicatif tracké = lien admin externe UNIQUEMENT** : setting `directus_admin_url` (`config.py`, env `APSYS_DIRECTUS_ADMIN_URL`/`DIRECTUS_ADMIN_URL`, vide par défaut) → injecté dans tous les templates (`templating.py`) + bouton « Ouvrir Directus » dans `templates/cms/intranet.html`. **L'app QR ne contacte JAMAIS Directus** (confirmé : commentaire config + absence d'appel HTTP). Classement : **B/D** (remplaçable / résidu sans impact runtime app).

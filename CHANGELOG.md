@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.11.0
+
+**Logistique mobile — parité complète avec le web + endpoint contexte.**
+
+- **Nouveau `GET /api/mobile/logistique/context?sns=...`** : retourne pour un lot de sériels les produits, les champs fixes logistique (labels, options), les champs personnalisés logistique affichés (doublons de champs système exclus), et les valeurs déjà enregistrées par produit. L'app Android l'appelle avant d'afficher l'écran logistique.
+- **`POST /api/mobile/bundle/create` — comportement aligné web** : crée le bundle *puis* passe tous les produits en `Expedie` (avant seul le bundle était créé). La réponse inclut désormais `shipped` (nombre de produits expédiés) et `public_url`.
+- **Validation logistique unifiée (`_prepare_mobile_logistique_action`)** : tronc commun bundle + ship — numéro de commande obligatoire, application de tous les champs fixes logistique (batch → ligne) et de tous les champs personnalisés logistique, `db.flush()` + vérification parité web (`_missing_all_logistique_fields`) puis `db.rollback()` si champ manquant. Tous les champs affichés sont obligatoires (champs fixes *et* personnalisés), identique au comportement web v2.4.0.
+- **Compatibilité ascendante** : `order_number` prioritaire, `label` lu en fallback (ancienne app 0.9.22). Champs envoyés par lot (`system_fields`, `custom_fields`) ou par ligne (`items[].system_fields`, `items[].custom_fields`).
+- **Fix robustesse** : extraction des sériels dans `_prepare_mobile_logistique_action` via `_mobile_serials()` (gère array JSON *et* string CSV) — cohérent avec `GET /mobile/logistique/context`.
+- **Tests** : `tests/test_mobile_logistique.py` (3 tests, pattern no-lifespan SQLite) — contexte filtre les doublons de champs système, ship applique `system_fields.client`, bundle bloque si champ manquant puis expédie quand tout est rempli.
+- **Android 0.9.23** : `logisticsContext()`, `SystemFieldDto`, `MobileLogisticsContextResponse`, nouveaux champs `BundleCreateRequest`/`ShipRequest`, champ `shipped` dans la réponse bundle. `versionCode` 33.
+
 ## 2.10.0
 
 CMS natif (Lot 4) — **retrait contrôlé de Directus** (app uniquement ; commandes NAS ci-dessous).

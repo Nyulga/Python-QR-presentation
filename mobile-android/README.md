@@ -4,8 +4,8 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.22`
-- `versionCode`: `32`
+- `versionName`: `0.9.23`
+- `versionCode`: `33`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
 
 ## Debug intranet
@@ -22,7 +22,7 @@ connecte au meme reseau local/Wi-Fi que le NAS.
 7. Verifier que les numeros inconnus sont ecartes et affiches a l'operateur.
 8. Tester le workflow QC : etapes dynamiques, controles bloquants/non bloquants, puis choix du statut final si tout est OK.
 9. Verifier que le passage en `Stock` renseigne aussi `Emplacement = Stock` et rend le produit visible en Logistique.
-10. Tester le bouton `Scan logistique` : seuls les produits avec `Emplacement = Stock` sont acceptes, puis proposer bundle ou expedition sans bundle.
+10. Tester le bouton `Scan logistique` : seuls les produits avec `Emplacement = Stock` sont acceptes, charger les champs logistique, puis proposer bundle ou expedition sans bundle.
 11. Verifier le nouveau style Atelier compact : ecran de connexion, menu, scanner, tableau de bord, listes produits et controle qualite.
 
 ## Release
@@ -74,6 +74,13 @@ Ne jamais versionner :
 - `GET /api/mobile/products`
 - `POST /api/mobile/product/trash`
 - `GET /api/mobile/product/history`
+- `GET /api/mobile/manufacturing`
+- `POST /api/mobile/manufacturing/save`
+- `POST /api/mobile/manufacturing/stock`
+- `GET /api/mobile/logistique/context`
+- `POST /api/mobile/bundle/create`
+- `POST /api/mobile/ship`
+- `GET /api/mobile/bundle/list`
 - `GET /api/mobile/quality`
 - `POST /api/mobile/quality/save`
 - `GET /api/mobile/serials/generate`

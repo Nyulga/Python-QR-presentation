@@ -48,6 +48,9 @@ interface ApsysApi {
   @POST("api/mobile/manufacturing/stock")
   suspend fun stockManufacturing(@Body request: ManufacturingStockRequest): Response<ResponseBody>
 
+  @GET("api/mobile/logistique/context")
+  suspend fun logisticsContext(@Query("sns") serials: String = ""): Response<ResponseBody>
+
   @GET("api/mobile/quality")
   suspend fun quality(
     @Query("sn") serial: String = "",
@@ -228,19 +231,24 @@ data class ProductTrashRequest(
 data class BundleCreateRequest(
   @SerializedName("csrf_token") val csrfToken: String,
   val serials: List<String>,
-  @SerializedName("order_number") val orderNumber: String = ""
+  @SerializedName("order_number") val orderNumber: String = "",
+  @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
 )
 
 data class ShipRequest(
   @SerializedName("csrf_token") val csrfToken: String,
   val serials: List<String>,
-  @SerializedName("order_number") val orderNumber: String = ""
+  @SerializedName("order_number") val orderNumber: String = "",
+  @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
 )
 
 data class BundleCreateResponse(
   val status: String = "",
   val serial: String = "",
   val count: Int = 0,
+  val shipped: Int = 0,
   @SerializedName("public_url") val publicUrl: String = "",
   val message: String? = null,
   @SerializedName("csrf_token") val csrfToken: String? = null
@@ -450,6 +458,12 @@ data class CustomFieldDto(
   val options: List<String>? = null
 )
 
+data class SystemFieldDto(
+  val key: String,
+  val label: String? = null,
+  val options: List<String>? = null
+)
+
 data class MobileProductsResponse(
   @SerializedName("csrf_token") val csrfToken: String? = null,
   @SerializedName("is_admin") val isAdmin: Boolean = false,
@@ -471,6 +485,15 @@ data class MobileManufacturingResponse(
   @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
   @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
   @SerializedName("stock_status") val stockStatus: String? = null
+)
+
+data class MobileLogisticsContextResponse(
+  @SerializedName("csrf_token") val csrfToken: String? = null,
+  val products: List<ProductDto>? = null,
+  @SerializedName("logistique_fields") val logistiqueFields: List<CustomFieldDto>? = null,
+  @SerializedName("logistique_system_fields") val logistiqueSystemFields: List<SystemFieldDto>? = null,
+  @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
+  @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null
 )
 
 data class MobileHistoryResponse(
