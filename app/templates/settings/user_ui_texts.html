@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{#
+  Page « Mes libellés » — personnalisation des libellés d'interface au niveau
+  utilisateur (hiérarchie défaut < global < rôle < utilisateur). Un seul
+  formulaire serveur : chaque champ override personnel un libellé connu. Laisser
+  un champ vide = hériter de la valeur affichée en repère (placeholder).
+  La validation de fond (clés connues, bornes) est faite côté serveur.
+#}
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <h1>{{ ui_edit("user_ui_texts.title", "Mes libellés") }}</h1>
+      <p>{{ ui_edit("user_ui_texts.subtitle", "Renommez pour vous-même les libellés de l'interface. Laisser vide = valeur héritée.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin">{{ ui_edit("nav.home", "Accueil") }}</a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-alert ds-alert-info">
+    <span class="material-symbols-rounded" aria-hidden="true">info</span>
+    <span>{{ ui_edit("user_ui_texts.help", "Ces libellés ne changent l'affichage que pour vous. Les clés techniques, routes et permissions ne sont jamais modifiées.") }}</span>
+  </div>
+
+  <form method="post" action="/mes-libelles/save">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    {% for group in ui_text_groups %}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">{{ group.name }}</span>
+        </div>
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>{{ ui_edit("user_ui_texts.col_inherited", "Libellé hérité") }}</th>
+                <th>{{ ui_edit("user_ui_texts.col_custom", "Mon libellé") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in group.items %}
+                <tr>
+                  <td>
+                    <span>{{ item.inherited }}</span>
+                    <span style="display:block;font-size:11px;color:var(--text-muted);font-family:var(--font-mono)">{{ item.key }}</span>
+                  </td>
+                  <td>
+                    <input type="text" name="t_{{ item.key }}" value="{{ item.value }}" maxlength="180"
+                           placeholder="{{ item.inherited }}"
+                           aria-label="Libellé personnel pour {{ item.key }}" style="width:100%">
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endfor %}
+
+    <div class="ds-flex-wrap" style="gap:10px;margin-top:6px">
+      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("user_ui_texts.save", "Enregistrer mes libellés") }}</button>
+    </div>
+  </form>
+
+  <form method="post" action="/mes-libelles/reset" style="margin-top:12px"
+        onsubmit="return confirm('Réinitialiser tous vos libellés personnels ?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("user_ui_texts.reset", "Restaurer les libellés hérités") }}</button>
+  </form>
+
+</div>
+{% endblock %}

@@ -10,14 +10,22 @@
 ## Dernière mise à jour
 - Date : 2026-06-26
 - Branche de travail : **`feat/cms-natif-raccourcis`** (créée depuis `main` @ `27c7195`). Worktree `zen-mirzakhani-3a3037` (@ `61a349f`) laissé de côté/ignoré (décision utilisateur).
-- État : **Étape 1 (audit) terminée + Lot 1 (raccourcis) IMPLÉMENTÉ et testé, NON commité, NON poussé.** Prochain : commit du Lot 1 puis Lot 2 (hiérarchie libellés).
-- Version bumpée **2.6.1 → 2.7.0** (feature).
+- État : **Lot 1 COMMITÉ** @ `eaba7cc` (v2.7.0). **Lot 2a (hiérarchie libellés) IMPLÉMENTÉ et testé, NON commité, NON poussé** (v2.8.0). Prochain : commit Lot 2a, puis Lot 2b (édition par rôle) ou Lot 3.
+- Versions : 2.6.1 → **2.7.0** (Lot 1) → **2.8.0** (Lot 2a). 2.7.1 réservé à session A. NB : j'ai sauté 2.7.1 exprès.
+- **Stratégie modèle (économie tokens, décidée avec l'utilisateur)** : Lot 2 = **Opus** (point chaud `_load_ui_texts`/cache, sécurité clé technique) ; Lots 3-4 = **Sonnet** (audit + suppressions mécaniques, risque faible). Pas de sous-agents (cold start plus cher que inline ici).
+- Coordination : commits d'audit de session A isolés sur `origin/session-a-audit` ; ne pas les reprendre. Version 2.7.1 réservée à session A.
 
 ## Lot 1 — Raccourcis personnels : FAIT (2026-06-26)
 - Créé : `app/domain/shortcuts.py` (registre pur, liste blanche clé→route→permission→icône→libellé, validation anti-URL/HTML, filtrage rôle), `app/domain/repositories/shortcuts.py` (`UserShortcutRepository`, réutilise table `user_dashboard_layouts` préfixe `user_shortcuts:` = AUCUNE migration), `app/web/routes/shortcuts.py` (`/raccourcis` GET + `/raccourcis/save` + `/raccourcis/reset`, CSRF, helper `resolve_shortcut_urls` via `request.url_path_for`), `app/templates/shortcuts/manage.html`, `tests/test_shortcuts.py` (18 tests purs).
 - Modifié : `repositories/__init__.py` (export), `web/routes/__init__.py` (router), `web/routes/admin.py` (carte raccourcis dans contexte dashboard), `templates/admin/index.html` (carte « Mes raccourcis »), `templates/base.html` (lien nav), `CHANGELOG`/`pyproject`/`__init__` (2.7.0).
 - Tests : **76 passés** (+18) ; 6 échecs / 13 erreurs = baseline environnementale inchangée (MariaDB/SQLite/PDF). Ruff `app/` clean.
 - Limite assumée (à noter pour plus tard) : pas de drag-drop (ordre = champ numérique) ; icône non choisie par l'utilisateur (fixée au registre) ; ordre/visibilité testés au niveau domaine (persistance MySQL non testable en local sans MariaDB).
+
+## Lot 2a — Hiérarchie de libellés : FAIT (2026-06-26, NON commité)
+- Créé : `app/domain/ui_texts.py` (pur : `clean_overlay` + `resolve` cascade, validation par clés autorisées), `app/web/routes/ui_texts.py` (`/mes-libelles` GET + save + reset, CSRF, SCAN_ROLES), `app/templates/settings/user_ui_texts.html`, `tests/test_ui_texts.py` (8 tests purs).
+- Modifié : `app/domain/repositories/settings.py` (surcouches rôle=`ui_texts_role:<role>` app_setting + user=`user_dashboard_layouts` page `user_ui_texts:labels` ; `resolved_ui_texts(user,role)` avec **cache (rôle,user) TTL 5s purgé à l'écriture** ; `inherited_ui_texts`, `user_ui_texts`, `set/reset_user_ui_texts`, `set_role_ui_texts` ; `invalidate_ui_texts_cache` purge aussi le cache résolu ; import `delete`/`UserDashboardLayout`/`ui_texts` resolver), `app/core/templating.py` (`_load_ui_texts(user)` → cascade ; `render()` lit l'user AVANT), `web/routes/__init__.py` (router), `base.html` (lien nav), `CHANGELOG`/`pyproject`/`__init__` (2.8.0).
+- Cascade : défaut < global < rôle < utilisateur. Clé technique jamais modifiée. Compat totale (sans surcouche = comportement global actuel).
+- Limite/à faire : **Lot 2b** = UI d'édition par rôle (espace admin superadmin) ; la persistance MySQL (upsert/app_setting) non testable en local sans MariaDB → valider sur intranet.
 
 ## Objectif de la mission
 - Remplacer le besoin couvert par Directus par une personnalisation **native** dans APSYS QR, puis retirer Directus proprement.
@@ -28,7 +36,7 @@
 
 ## Plan validé — 4 lots (détail dans le compte rendu de session ; ordre additif → point chaud → retrait)
 - **Lot 1 — Raccourcis personnels** ✅ FAIT (cf. section ci-dessus).
-- **Lot 2 — Hiérarchie de libellés** perso > rôle > global > défaut : étend `ui_texts` (aujourd'hui global). POINT CHAUD = `templating._load_ui_texts` (chemin de tous les rendus) + cache. Clé technique JAMAIS modifiée.
+- **Lot 2a — Hiérarchie de libellés** (cascade lecture + libellés perso utilisateur) ✅ FAIT (cf. section ci-dessus). **Lot 2b** = édition par rôle (admin), à faire.
 - **Lot 3 — Filtrage widgets par permissions** : vérifier/durcir (`ALLOWED_MODULES` n'a pas de champ permission aujourd'hui) ; retrait auto d'un widget devenu inaccessible.
 - **Lot 4 — Retrait Directus** : app = retirer `directus_admin_url` + bouton + nettoyage docstring + archiver docs ; NAS = commandes de sauvegarde+teardown FOURNIES (non exécutées). Sauvegarde vérifiée AVANT toute suppression (§14).
 

@@ -59,14 +59,27 @@ def route_path(path: str, **params: object) -> str:
     return f"{path}?{urlencode(cleaned, doseq=True)}"
 
 
-def _load_ui_texts() -> dict[str, str]:
+def _load_ui_texts(user: object | None = None) -> dict[str, str]:
+    """Charge les libellés d'interface pour le rendu.
+
+    Si un utilisateur est connecté, applique la cascade défaut < global < rôle <
+    utilisateur (``resolved_ui_texts``) ; sinon (pages publiques/connexion),
+    renvoie les libellés globaux. Toute erreur (DB indisponible) retombe sur les
+    valeurs par défaut pour ne jamais casser un rendu.
+    """
+
     try:
         from app.core.database import SessionLocal
         from app.domain.repositories import AppSettingRepository
 
         db = SessionLocal()
         try:
-            return AppSettingRepository(db).ui_texts()
+            repo = AppSettingRepository(db)
+            if user is None:
+                return repo.ui_texts()
+            user_id = getattr(user, "id", None)
+            role = getattr(user, "role", None)
+            return repo.resolved_ui_texts(user_id, role)
         finally:
             db.close()
     except Exception:
@@ -117,18 +130,20 @@ def _load_sync_status_label() -> str:
 
 
 def render(request: Request, template_name: str, context: dict | None = None):
+    # L'utilisateur (s'il existe) est lu AVANT le chargement des libellés : la
+    # cascade défaut < global < rôle < utilisateur en dépend.
+    user = (context or {}).get("user")
     base_context = {
         "request": request,
         "csrf_token": csrf_token(request),
         "path": route_path,
-        "ui_texts": _load_ui_texts(),
+        "ui_texts": _load_ui_texts(user),
         "app_version": __version__,
         "sync_status_label": _load_sync_status_label(),
         "directus_admin_url": get_settings().directus_admin_url,
     }
     if context:
         base_context.update(context)
-    user = base_context.get("user")
     user_role = getattr(user, "role", None)
     base_context["ui_customizer_enabled"] = bool(user is not None)
     base_context["inline_ui_edit_enabled"] = bool(user_role in {"superadmin", "admin"})

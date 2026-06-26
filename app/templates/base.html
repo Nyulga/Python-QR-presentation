@@ -197,6 +197,13 @@
               <span>{{ ui_edit("nav.shortcuts", "Mes raccourcis") }}</span>
             </a>
 
+            <a href="/mes-libelles" class="nav-item {% if request.url.path == '/mes-libelles' %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">edit_note</span>
+              </span>
+              <span>{{ ui_edit("nav.user_ui_texts", "Mes libellés") }}</span>
+            </a>
+
             <a href="/password" class="nav-item {% if request.url.path == '/password' %}active{% endif %}">
               <span class="nav-icon nav-icon-password" aria-hidden="true">
                 <span class="material-symbols-rounded">lock</span>
