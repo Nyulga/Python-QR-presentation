@@ -8,8 +8,8 @@
 ## Dernière mise à jour
 - Date : 2026-06-26
 - Branche : `main`
-- Dernier commit utile : `0f99505 chore(release): consolider la version 2.6.1` (HEAD). Arbre **propre**, rien poussé (commits locaux).
-- État général : en cours — arbre assaini (travail v2.5.0→v2.6.1 enfin commité). **Prochain lot : re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1.**
+- Dernier commit : `chore(memory): séparer les mémoires par mission` (HEAD), suite de `0f99505 chore(release): consolider la version 2.6.1`. Arbre **propre**, rien poussé (commits locaux).
+- État général : en cours — arbre assaini (v2.5.0→v2.6.1 commité), mémoires séparées par session. **Lot suivant (re-vérification de l'audit) en pause sur demande utilisateur.**
 
 ## Lot terminé — Assainissement de l'arbre (2026-06-26)
 - Le HEAD git était resté à `v2.4.0` (`61a349f`) alors que le code était en `v2.6.1` : tout le travail v2.5.0→v2.6.1 (easter egg, fiches fabrication, étiquettes L6008, suppression bundle + option n° commande public) était **non commité**.
@@ -50,43 +50,27 @@
 - **Versioning** : bump à chaque changement (`pyproject.toml` + `app/__init__.py` + `CHANGELOG.md`, + CSS asset si front). Coordination Codex : maj `CLAUDE_TO_CODEX.md` pour les missions back-end.
 - **Grille étiquettes L6008** = gabarit Avery officiel (`AVERY_L6008_MM`). Ne JAMAIS modifier la grille pour « corriger » un décalage d'impression : c'est un problème de calage imprimante, pas de gabarit.
 
-## Travail en cours — ⚠️ DEUX sessions parallèles partagent cette mémoire
-> Deux worktrees actifs se sont écrasé mutuellement ce fichier. **Source de vérité = le
-> CODE puis Git** (SKILL.md §7), pas cette note. Vérifier avant d'agir.
+## Mémoires séparées par mission (convention 2026-06-26)
+- **Ce fichier** = faits projet partagés + **session A** (protocole SKILL.md / audit technique / consolidation).
+- **Mission « Directus → CMS natif »** (session B, worktree `zen-mirzakhani-3a3037`) → mémoire dédiée : [`MISSION_DIRECTUS_CMS.md`](MISSION_DIRECTUS_CMS.md). Ne pas dupliquer son contenu ici.
+- But : éviter que deux sessions parallèles s'écrasent ce fichier (incident du 2026-06-26, résolu).
 
-### Session A — protocole SKILL.md + audit technique (worktree `Claude repo/Claude repo`, branche `main`)
-- Consolidation v2.5.0→v2.6.1 **commitée** : cf. section « Lot terminé — Assainissement » plus haut (HEAD `0f99505`).
-- **Le chantier étiquettes L6008 N'A PAS été reverté.** Vérifié : `app/domain/labels/geometry.py` sur `main` contient bien `AVERY_L6008_MM` (commit `b403878`). La note « reverté » (ancienne) venait de la session B dont le worktree est resté à `61a349f`, *avant* ce travail → fausse conclusion.
-- Prochain lot : **re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1**.
-
-### Session B — mission Directus → CMS natif (worktree `zen-mirzakhani-3a3037` @ `61a349f`)
-- Étape 1 (audit/cartographie) terminée, **aucun code écrit**, en attente d'arbitrage de périmètre. Findings ci-dessous conservés (utiles, indépendants de la version).
-
-### Résultat d'audit Directus (Étape 1, session B) — déterminant
-- **Directus dans le code applicatif tracké = lien admin externe UNIQUEMENT** : setting `directus_admin_url` (`config.py`, env `APSYS_DIRECTUS_ADMIN_URL`/`DIRECTUS_ADMIN_URL`, vide par défaut) → injecté dans tous les templates (`templating.py`) + bouton « Ouvrir Directus » dans `templates/cms/intranet.html`. **L'app QR ne contacte JAMAIS Directus** (confirmé par commentaire config + absence d'appel HTTP). Classement : **B/D** (remplaçable / résidu sans impact runtime app).
-- **Directus n'est dans AUCUN docker-compose tracké** (`docker-compose.yml`, `docker-compose.public.yml`). Il tourne depuis un dossier `directus/` **gitignoré** (db/uploads/extensions + `.env.directus.example` + extension `bootstrap-cms.mjs`), déployé séparément sur le NAS (doc `docs/DIRECTUS_CMS_DEPLOYMENT.md`, collections dans `docs/DIRECTUS_CMS_COLLECTIONS.md`). Retrait = infra outward (commandes fournies, non exécutées) + sauvegarde.
-- **L'essentiel du module natif demandé EXISTE DÉJÀ** (risque majeur de duplication SKILL.md §14) :
-  - *Libellés personnalisables* : `ui_text`/`ui_edit` (`templating.py`) + `AppSettingRepository` (`UI_TEXTS`, `default_ui_texts`/`DEFAULT_UI_TEXT_GROUPS` = registre à clés whitelistées, cache, validation longueur). ⚠️ **GLOBAL uniquement** — pas de hiérarchie perso > rôle > global (gap vs mission §5).
-  - *Dashboard/widgets par utilisateur* : `PageModuleLayoutRepository` (`layout.py`) = registre `ALLOWED_MODULES` par page (liste blanche), grille 12 col, visibilité/ordre/position/taille, `get/save/reset_layout`, validation (refuse module inconnu/doublon/hors page), stocké dans table `UserDashboardLayout`. Couvre largement mission §6/§8.
-  - *Colonnes de tableaux par utilisateur* : `TableColumnLayoutRepository` (idem, + `ui_key` par colonne).
-  - *Mode personnalisation* : flags `ui_customizer_enabled` (tout user connecté) / `inline_ui_edit_enabled` (superadmin/admin) déjà posés dans `render()`.
-  - *CMS éditorial* (ce que Directus faisait) : déjà natif via `CmsContentRepository`/`CmsMediaRepository` (contenus + médiathèque en base) — cf. `web/routes/cms.py`.
-- **Vrais manques vs mission** : (1) hiérarchie de libellés perso/rôle/global ; (2) concept **raccourcis (shortcuts)** = INEXISTANT (aucun registre) ; (3) à VÉRIFIER : filtrage des modules/widgets par permissions effectives de l'utilisateur (§6 fin, §8).
+## Travail en cours — Session A (protocole SKILL.md + audit technique)
+- Branche `main`, worktree `Claude repo/Claude repo`. Consolidation v2.5.0→v2.6.1 **commitée** (cf. « Lot terminé — Assainissement »).
+- **Étiquettes L6008 NON revertées** : `AVERY_L6008_MM` bien présent sur `main` (commit `b403878`). L'ancienne note « reverté » était une fausse conclusion de la session B (worktree à `61a349f`, *avant* ce travail).
+- Lot suivant **prévu mais en pause** (choix utilisateur 2026-06-26) : re-vérifier l'audit technique (A01→A29) contre l'arbre v2.6.1, puis plan de correction par lots.
 
 ## Changements récents
-- **Session A** : 6 commits de consolidation v2.5.0→v2.6.1 sur `main` (`9fe060b`→`0f99505`, cf. « Lot terminé »). Code applicatif easter-egg / manufacturing / logistique-bundle / labels figé ; `.gitignore` durci ; mémoire projet créée.
-- **Session B** : audit en lecture seule (aucun fichier applicatif modifié).
-- Contrats API/UI impactés : aucun. Migrations / données : table `manufacturing_sheets` (auto-créée via `ensure_*_schema`, déjà en prod via tarballs v2.6.0).
+- 7 commits sur `main` : `9fe060b` (gitignore) → `0f99505` (release 2.6.1) → `910893c` (réconciliation mémoire). Code easter-egg / manufacturing / logistique-bundle / labels figé ; `.gitignore` durci ; mémoires créées (`PROJECT_MEMORY.md` + `MISSION_DIRECTUS_CMS.md`).
+- Contrats API/UI : aucun cassé. Données : table `manufacturing_sheets` (auto-créée via `ensure_*_schema`, déjà en prod via tarballs v2.6.0).
 
 ## Risques et dette technique
-- **Coordination multi-sessions** : deux worktrees écrivent ce même fichier → risque d'écrasement. À arbitrer avec l'utilisateur (brancher/isoler les mémoires ou les sessions).
 - **Filet de tests local faible** : sans MariaDB, 13 erreurs + plusieurs échecs (cf. baseline). Valider les corrections d'audit par tests ciblés purs + revue manuelle.
-- **Dette d'audit** : 29 anomalies A01→A29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`), P0 = A01 (MIME magic bytes), A02 (export sans limite), A05 (EXPOSE 8080).
-- **Mission Directus (session B)** : éviter la duplication (`layout.py`/`ui_text`/CMS natif existent déjà, SKILL.md §14) ; retrait Directus = infra outward NAS (sauvegarde + commandes fournies non exécutées).
+- **Dette d'audit** : 29 anomalies A01→A29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`, encore dans le worktree B). P0 = A01 (MIME magic bytes), A02 (export sans limite), A05 (EXPOSE 8080).
+- **Coordination multi-sessions** : résolue par mémoires séparées (convention ci-dessus) ; rester vigilant à tout nouvel écrasement de ce fichier.
 - Couverture documentaire FR : modules historiques à documenter progressivement (SKILL.md §18.7).
 
-## Prochaine étape exacte
-- **Session A (active ici)** : re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1, anomalie par anomalie, puis proposer un plan de correction par lots.
+## Prochaine étape exacte (session A)
+- **En pause sur demande utilisateur.** À la reprise : re-vérifier l'audit anomalie par anomalie contre v2.6.1, puis proposer un plan par lots.
   - Fichiers à ouvrir : `app/domain/mirror_sync.py` (A01/A04/A15), `app/domain/repositories/product.py` (A02/A13/A16), `Dockerfile` (A05), `app/web/routes/sav.py` (A14), `tests/conftest.py` (A03).
-  - Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline connue : 58 passés / 6 échecs / 13 erreurs).
-- **Session B (en attente)** : arbitrage de périmètre Directus → CMS natif (combler 3 manques : hiérarchie libellés, raccourcis, filtrage par permissions ; OU autre).
+  - Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline : 58 / 6 / 13).
