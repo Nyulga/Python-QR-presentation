@@ -8,8 +8,22 @@
 ## Dernière mise à jour
 - Date : 2026-06-26
 - Branche : `main`
-- Dernier commit utile : `61a349f feat(logistique): rail d'actions V2 (v2.4.0)` (HEAD) ; modifs locales non commitées en cours (étiquettes L6008 v2.6.1).
-- État général : en cours — lot « calage étiquettes L6008 » terminé côté code, en attente de validation par impression réelle.
+- Dernier commit utile : `0f99505 chore(release): consolider la version 2.6.1` (HEAD). Arbre **propre**, rien poussé (commits locaux).
+- État général : en cours — arbre assaini (travail v2.5.0→v2.6.1 enfin commité). **Prochain lot : re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1.**
+
+## Lot terminé — Assainissement de l'arbre (2026-06-26)
+- Le HEAD git était resté à `v2.4.0` (`61a349f`) alors que le code était en `v2.6.1` : tout le travail v2.5.0→v2.6.1 (easter egg, fiches fabrication, étiquettes L6008, suppression bundle + option n° commande public) était **non commité**.
+- Découpé en 6 commits feature par feature : `9fe060b` gitignore, `89a018c` easter-egg, `3262b6d` manufacturing, `286f386` logistique/bundle, `b403878` labels, `0f99505` release+mémoire.
+- `.gitignore` durci : tarballs/zip, PDF/PNG de release racine, dossiers de travail, `apsys-qr-release-secrets/`, et surtout `deploy-v2.0.0-nas.sh` (**contenait l'IP NAS 192.168.x.x + /volume1** — jamais versionné, dépôt public).
+- Audit technique disponible : `docs/ai/AUDIT_TECHNIQUE_2026-06-26.md` (à intégrer ; vit pour l'instant dans le worktree `zen-mirzakhani-3a3037`). 29 anomalies (A01→A29). Spot-checks A01/A02/A05/A14 confirmés présents sur v2.6.1.
+
+## Baseline de tests réelle (corrigée — l'ancienne note la sous-estimait)
+- `.venv/Scripts/python.exe -m pytest -q` → **58 passés, 6 échecs, 13 erreurs** (~98 s).
+- Les **13 erreurs** (`test_api_auth`, `test_api_product`) + `test_web_smoke` bootent l'app complète (lifespan) → tentent de joindre **MariaDB 127.0.0.1** absent en local → `RuntimeError: Base MariaDB inaccessible`. **Environnemental**, pas une régression.
+- Échecs `test_repositories`/`test_services` sur SQLite = dialecte (cf. audit **A03** : upserts MySQL non testables sur SQLite).
+- `test_labels_geometry::test_full_sheet_renders_pdf` = échec **pré-existant** connu (flux PDF compressé).
+- ⚠️ Conséquence : **pas de filet de tests fiable en local sans MariaDB**. Toute correction d'audit devra être validée avec prudence (tests ciblés purs + revue manuelle).
+- Ruff : **4 erreurs résiduelles** (baseline tolérée, surtout dans `docs/build_*.py` — imports inutilisés, hors app).
 
 ## Projet
 - Objectif principal : application interne **APSYS / Innled QR** — gestion produits, numéros de série, étiquettes QR, logistique/bundles, fabrication, miroir public.
@@ -36,12 +50,19 @@
 - **Versioning** : bump à chaque changement (`pyproject.toml` + `app/__init__.py` + `CHANGELOG.md`, + CSS asset si front). Coordination Codex : maj `CLAUDE_TO_CODEX.md` pour les missions back-end.
 - **Grille étiquettes L6008** = gabarit Avery officiel (`AVERY_L6008_MM`). Ne JAMAIS modifier la grille pour « corriger » un décalage d'impression : c'est un problème de calage imprimante, pas de gabarit.
 
-## Travail en cours
-- Objectif actuel : **Mission Directus → CMS natif** (Étape 1 : audit/cartographie terminé, en attente d'arbitrage de périmètre avant tout dev).
-- État : **audit terminé, AUCUN code écrit**. Question de périmètre bloquante posée à l'utilisateur.
-- Note : le chantier étiquettes L6008 (offset, grille mm) a été **annulé/reverté** par l'utilisateur — `geometry.py`/`test_labels_geometry.py` sont revenus à l'état d'origine (points mesurés en dur, pas de `AVERY_L6008_MM`, pas de `PRINT_OFFSET`). Ne pas réappliquer sans demande explicite.
+## Travail en cours — ⚠️ DEUX sessions parallèles partagent cette mémoire
+> Deux worktrees actifs se sont écrasé mutuellement ce fichier. **Source de vérité = le
+> CODE puis Git** (SKILL.md §7), pas cette note. Vérifier avant d'agir.
 
-### Résultat d'audit Directus (Étape 1) — déterminant
+### Session A — protocole SKILL.md + audit technique (worktree `Claude repo/Claude repo`, branche `main`)
+- Consolidation v2.5.0→v2.6.1 **commitée** : cf. section « Lot terminé — Assainissement » plus haut (HEAD `0f99505`).
+- **Le chantier étiquettes L6008 N'A PAS été reverté.** Vérifié : `app/domain/labels/geometry.py` sur `main` contient bien `AVERY_L6008_MM` (commit `b403878`). La note « reverté » (ancienne) venait de la session B dont le worktree est resté à `61a349f`, *avant* ce travail → fausse conclusion.
+- Prochain lot : **re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1**.
+
+### Session B — mission Directus → CMS natif (worktree `zen-mirzakhani-3a3037` @ `61a349f`)
+- Étape 1 (audit/cartographie) terminée, **aucun code écrit**, en attente d'arbitrage de périmètre. Findings ci-dessous conservés (utiles, indépendants de la version).
+
+### Résultat d'audit Directus (Étape 1, session B) — déterminant
 - **Directus dans le code applicatif tracké = lien admin externe UNIQUEMENT** : setting `directus_admin_url` (`config.py`, env `APSYS_DIRECTUS_ADMIN_URL`/`DIRECTUS_ADMIN_URL`, vide par défaut) → injecté dans tous les templates (`templating.py`) + bouton « Ouvrir Directus » dans `templates/cms/intranet.html`. **L'app QR ne contacte JAMAIS Directus** (confirmé par commentaire config + absence d'appel HTTP). Classement : **B/D** (remplaçable / résidu sans impact runtime app).
 - **Directus n'est dans AUCUN docker-compose tracké** (`docker-compose.yml`, `docker-compose.public.yml`). Il tourne depuis un dossier `directus/` **gitignoré** (db/uploads/extensions + `.env.directus.example` + extension `bootstrap-cms.mjs`), déployé séparément sur le NAS (doc `docs/DIRECTUS_CMS_DEPLOYMENT.md`, collections dans `docs/DIRECTUS_CMS_COLLECTIONS.md`). Retrait = infra outward (commandes fournies, non exécutées) + sauvegarde.
 - **L'essentiel du module natif demandé EXISTE DÉJÀ** (risque majeur de duplication SKILL.md §14) :
@@ -53,17 +74,19 @@
 - **Vrais manques vs mission** : (1) hiérarchie de libellés perso/rôle/global ; (2) concept **raccourcis (shortcuts)** = INEXISTANT (aucun registre) ; (3) à VÉRIFIER : filtrage des modules/widgets par permissions effectives de l'utilisateur (§6 fin, §8).
 
 ## Changements récents
-- Fichiers créés : `docs/ai/PROJECT_MEMORY.md`.
-- Aucun fichier applicatif modifié dans cette mission (audit en lecture seule).
-- Contrats API/UI impactés : aucun. Migrations / données : aucune.
+- **Session A** : 6 commits de consolidation v2.5.0→v2.6.1 sur `main` (`9fe060b`→`0f99505`, cf. « Lot terminé »). Code applicatif easter-egg / manufacturing / logistique-bundle / labels figé ; `.gitignore` durci ; mémoire projet créée.
+- **Session B** : audit en lecture seule (aucun fichier applicatif modifié).
+- Contrats API/UI impactés : aucun. Migrations / données : table `manufacturing_sheets` (auto-créée via `ensure_*_schema`, déjà en prod via tarballs v2.6.0).
 
 ## Risques et dette technique
-- **Risque #1 (duplication)** : construire un « CMS natif » from scratch dupliquerait `layout.py` + `ui_text` + CMS éditorial. À éviter (SKILL.md §14/§22) → cibler uniquement les vrais manques.
-- Le retrait Directus touche de l'**infra outward non versionnée** (NAS) : sauvegarde obligatoire (§14) avant tout, commandes fournies mais non exécutées par l'agent.
+- **Coordination multi-sessions** : deux worktrees écrivent ce même fichier → risque d'écrasement. À arbitrer avec l'utilisateur (brancher/isoler les mémoires ou les sessions).
+- **Filet de tests local faible** : sans MariaDB, 13 erreurs + plusieurs échecs (cf. baseline). Valider les corrections d'audit par tests ciblés purs + revue manuelle.
+- **Dette d'audit** : 29 anomalies A01→A29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`), P0 = A01 (MIME magic bytes), A02 (export sans limite), A05 (EXPOSE 8080).
+- **Mission Directus (session B)** : éviter la duplication (`layout.py`/`ui_text`/CMS natif existent déjà, SKILL.md §14) ; retrait Directus = infra outward NAS (sauvegarde + commandes fournies non exécutées).
 - Couverture documentaire FR : modules historiques à documenter progressivement (SKILL.md §18.7).
 
 ## Prochaine étape exacte
-- Première action : **obtenir l'arbitrage de périmètre** (question posée) — savoir ce que Directus fait réellement encore côté NAS et si le besoin = combler les 3 manques OU autre chose.
-- Fichiers à ouvrir si reprise : `app/domain/repositories/layout.py`, `app/core/templating.py`, `app/domain/repositories/settings.py` (bloc `ui_texts`), `app/web/routes/cms.py`, `docs/DIRECTUS_CMS_COLLECTIONS.md`.
-- Tests à lancer : `.venv/Scripts/python.exe -m pytest -q` (baseline avant toute modif).
-- Critère de fin Étape 1 : périmètre validé + plan par lots approuvé.
+- **Session A (active ici)** : re-vérifier l'audit technique 2026-06-26 contre l'arbre v2.6.1, anomalie par anomalie, puis proposer un plan de correction par lots.
+  - Fichiers à ouvrir : `app/domain/mirror_sync.py` (A01/A04/A15), `app/domain/repositories/product.py` (A02/A13/A16), `Dockerfile` (A05), `app/web/routes/sav.py` (A14), `tests/conftest.py` (A03).
+  - Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline connue : 58 passés / 6 échecs / 13 erreurs).
+- **Session B (en attente)** : arbitrage de périmètre Directus → CMS natif (combler 3 manques : hiérarchie libellés, raccourcis, filtrage par permissions ; OU autre).
