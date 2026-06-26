@@ -43,3 +43,26 @@ _ARCHIVE/
 
 # Doc de coordination interne — ne jamais publier (IP NAS, deploy)
 CLAUDE_TO_CODEX.md
+
+# --- Artefacts de build / release (jamais versionnés, dépôt public) ---
+*.tar.gz
+*.zip
+# PDF de release/test à la RACINE uniquement (les PDF de docs/ restent suivis)
+/apsys-etiquettes-*.pdf
+/apsys-qr-etiquettes-*.pdf
+/label_crop_check.png
+/ref_label_crop.png
+
+# --- Dossiers de travail / copies locales (hors source applicative) ---
+/Claude repo/
+/Python-QR-Code/
+/odysseus/
+/odysseus-main-analysis/
+/github-publish-python-qr-code/
+# Secrets de release — ne JAMAIS versionner
+/apsys-qr-release-secrets/
+
+# --- Scripts/outils locaux (infra ou ponctuels, hors dépôt public) ---
+# Contient l'IP NAS et /volume1/... :
+/deploy-v2.0.0-nas.sh
+/fix_mojibake.py
