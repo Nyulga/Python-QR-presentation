@@ -21,6 +21,39 @@ from app.core.security import normalize_serial
 from app.domain.repositories import AppSettingRepository
 
 
+def sniff_asset_content_type(content: bytes) -> str | None:
+    """Devine le vrai type MIME d'un fichier d'après ses *magic bytes*.
+
+    Le ``Content-Type`` annoncé par le client HTTP n'est pas fiable : n'importe qui
+    peut déclarer ``image/jpeg`` pour un fichier HTML/exécutable. On inspecte donc
+    les premiers octets réels du contenu. Couvre les types autorisés pour les assets
+    publics (cf. ``MirrorSyncService.PUBLIC_ASSETS`` : images, PDF, vidéos).
+
+    Renvoie le MIME détecté, ou ``None`` si la signature est inconnue.
+    """
+    if not content:
+        return None
+    header = bytes(content[:16])
+    if header.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if header.startswith(b"GIF87a") or header.startswith(b"GIF89a"):
+        return "image/gif"
+    # WebP : conteneur RIFF avec la marque "WEBP" à l'octet 8.
+    if header.startswith(b"RIFF") and header[8:12] == b"WEBP":
+        return "image/webp"
+    if header.startswith(b"%PDF-"):
+        return "application/pdf"
+    # MP4 / ISO-BMFF : la boîte "ftyp" se trouve aux octets 4-8.
+    if header[4:8] == b"ftyp":
+        return "video/mp4"
+    # WebM / Matroska : en-tête EBML.
+    if header.startswith(b"\x1aE\xdf\xa3"):
+        return "video/webm"
+    return None
+
+
 class MirrorSyncService:
     """Copie par lots avec liste blanche stricte de jeux de donnees."""
 
@@ -858,11 +891,23 @@ class MirrorSyncService:
         config = self.PUBLIC_ASSETS[key]
         content = file_payload.get("content") or b""
         content_type = str(file_payload.get("content_type") or "").split(";")[0].strip().lower()
-        if content_type not in config["allowed_content_types"]:
+        allowed = config["allowed_content_types"]
+        if content_type not in allowed:
             return False, f"Type de fichier refuse pour {config['label']}."
         if len(content) > int(config["max_bytes"]):
             max_mb = max(1, int(config["max_bytes"]) // (1024 * 1024))
             return False, f"Fichier trop volumineux pour {config['label']} ({max_mb} Mo max)."
+        # Sécurité (audit A01) : le Content-Type déclaré est falsifiable. On vérifie
+        # que les *magic bytes* réels du fichier correspondent bien au type annoncé
+        # ET autorisé, pour empêcher d'uploader p.ex. un HTML déguisé en image qui
+        # serait ensuite servi côté public.
+        if allowed:
+            sniffed = sniff_asset_content_type(content)
+            if sniffed is None or sniffed not in allowed or sniffed != content_type:
+                return False, (
+                    f"Contenu du fichier incoherent avec son type pour {config['label']} "
+                    "(signature invalide)."
+                )
         return True, ""
 
     @staticmethod
