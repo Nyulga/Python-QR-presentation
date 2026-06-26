@@ -190,6 +190,12 @@ class ProductCustomField(Base):
 
 class ProductCustomFieldValue(Base):
     __tablename__ = "product_custom_field_values"
+    __table_args__ = (
+        UniqueConstraint(
+            "product_id", "field_id",
+            name="uq_product_custom_field_values_product_field",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     product_id: Mapped[int] = mapped_column(

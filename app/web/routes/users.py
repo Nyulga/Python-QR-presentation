@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.exc import IntegrityError
@@ -29,6 +30,7 @@ from app.web.routes.common import (
 
 router = APIRouter()
 settings = get_settings()
+_logger = logging.getLogger(__name__)
 
 @router.get("/users", name="users")
 async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
@@ -103,6 +105,10 @@ async def users_reset_password(request: Request, db: Session = Depends(get_db)):
 
     users_repository.update_password(target.id, new_password)
     db.commit()
+    _logger.warning(
+        "password_reset actor=%s target=%s (id=%s)",
+        user.username, target.username, target.id,
+    )
     return redirect_to("/users", msg=f"Mot de passe reinitialise pour {target.username}.")
 
 
@@ -129,6 +135,7 @@ async def users_delete(request: Request, db: Session = Depends(get_db)):
         return redirect_to("/users", msg="Impossible de supprimer le dernier superadmin.")
 
     deleted_username = target.username
+    deleted_id = target.id
     users_repository.delete_by_id(target.id)
     try:
         db.commit()
@@ -141,4 +148,8 @@ async def users_delete(request: Request, db: Session = Depends(get_db)):
                 "Change plutot son mot de passe ou son role."
             ),
         )
+    _logger.warning(
+        "user_deleted actor=%s deleted=%s (id=%s)",
+        user.username, deleted_username, deleted_id,
+    )
     return redirect_to("/users", msg=f"Compte {deleted_username} supprime.")

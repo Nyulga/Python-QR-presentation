@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -33,6 +34,10 @@ router = APIRouter()
 settings = get_settings()
 
 sav_limiter = RateLimiter(settings.sav_attempts_per_window, settings.sav_window_seconds)
+
+# RFC 5321 pratique : local-part @ domaine . tld≥2 char. Rejette les formes triviales.
+_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
+_PHONE_RE = re.compile(r"[0-9 +().\-]{0,50}")
 
 
 @router.get("/sav", name="sav")
@@ -73,9 +78,9 @@ async def sav_submit(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Demande SAV trop longue.")
     if len(problem) < 10:
         raise HTTPException(status_code=400, detail="Description SAV trop courte.")
-    if "@" not in email or "." not in email:
+    if not _EMAIL_RE.fullmatch(email):
         raise HTTPException(status_code=400, detail="Adresse email invalide.")
-    if phone and not __import__("re").fullmatch(r"[0-9 +().-]{0,50}", phone):
+    if phone and not _PHONE_RE.fullmatch(phone):
         raise HTTPException(status_code=400, detail="Telephone invalide.")
     if not ProductRepository(db).find_active_by_serial(serial):
         raise HTTPException(status_code=404, detail="Numero de serie introuvable.")
