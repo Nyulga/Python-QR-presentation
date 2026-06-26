@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.0
+
+CMS natif (Lot 3) — **filtrage des widgets de page par permissions effectives de l'utilisateur**.
+
+- **`MODULE_REQUIRED_ROLES` (domaine pur)** : registre de restrictions par rôle ajouté à `PageModuleLayoutRepository`. Miroir des protections de routes existantes — les pages déjà protégées (catalogue, génération/gestion de sériels, réglages QC, utilisateurs) ont leurs modules assortis des mêmes rôles requis (`ADMIN_ROLES` ou `superadmin` uniquement).
+- **`allowed_for_role(page, role)`** : nouvelle classmethod qui retourne le sous-ensemble de modules accessible pour un rôle donné. Module absent du registre de restrictions = accessible à tous les rôles. `role=None` = rétrocompatibilité totale (aucun filtrage).
+- **`default_layout(page, role=None)`, `validate_layout(page, raw, role=None)`, `get_layout(user_id, page, role=None)`, `save_layout(user_id, page, raw, role=None)`** : chaque méthode propage le rôle pour garantir qu'un utilisateur ne voit que les modules qui lui sont autorisés, y compris lors du chargement d'un layout persisté après un changement de rôle.
+- **Correction bug « wipe on unknown »** : un module inconnu ou inaccessible dans un layout persisté est désormais **ignoré silencieusement** (plus de remise à zéro de toute la personnalisation de l'utilisateur). Seul un format invalide (pas une liste) déclenche encore une erreur fatale.
+- **API `/api/page-layout`** (get / save / reset) : les trois endpoints transmettent désormais `user.role` au repo — le layout retourné ne peut plus contenir de module hors portée du rôle.
+- **Tests** : `tests/test_layout_modules.py` (16 tests purs, sans base) — filtrage par rôle, défaut vide pour rôle non autorisé, skip silencieux module inconnu/doublon/inaccessible, erreur fatale sur format invalide, rétrocompatibilité `role=None`.
+
 ## 2.8.0
 
 CMS natif (Lot 2a) — **hiérarchie de libellés d'interface** (défaut < global < rôle < utilisateur).
