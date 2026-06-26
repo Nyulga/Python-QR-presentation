@@ -21,7 +21,7 @@
 ### Session A — Protocole SKILL.md / Audit technique
 - Périmètre : application du `SKILL.md`, audit technique (A01→A29) et corrections par lots, hygiène dépôt.
 - **Branche dédiée : `session-a-audit`** (poussée sur `origin`). Contient UNIQUEMENT mon travail (origin/main + 5 commits, aucun fichier de B).
-- État : **Lot 1 d'audit terminé** (`1c3c7c8`). En attente : décision de coordination + Lot 2 (`sav.py`, `models.py`, `users.py`).
+- État : **Lot 2 d'audit terminé** (`69069c9`). Prochain : Lot 3 (P1 infra : A07 HTTPS, A08 HSTS, A09 Argon2).
 - Mémoire : `docs/ai/PROJECT_MEMORY.md`.
 - Dernière maj : 2026-06-26.
 
@@ -30,7 +30,8 @@
 - 2026-06-26 — Re-vérification audit A01→A29 vs v2.6.1 (25/29 valides ; A19/A23 résolus).
 - 2026-06-26 — **Lot 1 d'audit** : A01 magic bytes (`mirror_sync.py`), A02 export streaming (`product.py`, `web/routes/serial.py`), A05 (`Dockerfile`) + 10 tests purs. Aucune régression.
 - 2026-06-26 — `SKILL.md` versé au dépôt ; ce canal de coordination créé ; travail isolé sur `session-a-audit`.
-- ➡️ Prochain : Lot 2 (P1 quick wins) sur `session-a-audit`, en attente du feu vert.
+- 2026-06-26 — **Lot 2 d'audit** : A14 email-validator (sav.py), A12 UniqueConstraint (models.py), A26 logs admin (users.py). 19 tests purs. Commit `69069c9`.
+- ➡️ Prochain : Lot 3 (P1 infra) — A07/A08/A09 headers sécurité, démarrage sur feu vert utilisateur.
 
 ### Session B — Mission Directus → CMS natif (raccourcis)
 - Périmètre : remplacement natif de Directus, **Lot 1 = raccourcis personnels** (puis libellés, filtrage permissions, retrait Directus).
