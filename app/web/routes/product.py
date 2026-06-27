@@ -744,6 +744,7 @@ async def product_history(request: Request, sn: str = "", db: Session = Depends(
         raise HTTPException(status_code=400, detail="Numero de serie invalide.")
     product = ProductRepository(db).detail_by_serial(serial)
     logs = ProductLogger(db).recent_for_serial(serial, 100)
+    quality_history = QualityControlRepository(db).history_for_serial(serial, 100)
     return render(
         request,
         "product/history.html",
@@ -753,5 +754,6 @@ async def product_history(request: Request, sn: str = "", db: Session = Depends(
             "serial": serial,
             "product": product,
             "logs": logs,
+            "quality_history": quality_history,
         },
     )

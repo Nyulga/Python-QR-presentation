@@ -266,6 +266,40 @@ class QualityControl(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class QualityControlHistory(Base):
+    """Historique des contrôles qualité (audit A27).
+
+    ``controles_qualite`` ne garde qu'une ligne par numéro de série (``serial``
+    UNIQUE) : un re-contrôle écrase le précédent. Cette table conserve un
+    instantané à chaque enregistrement (``event="saved"``) et avant chaque
+    réinitialisation (``event="reset"``), pour ne plus perdre la trace des
+    contrôles successifs. Append-only : jamais de mise à jour en place.
+    """
+
+    __tablename__ = "controles_qualite_historique"
+    __table_args__ = (
+        Index("idx_cq_hist_serial", "serial"),
+        Index("idx_cq_hist_recorded_at", "recorded_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    serial: Mapped[str] = mapped_column(String(100), nullable=False)
+    event: Mapped[str] = mapped_column(String(20), nullable=False, default="saved")
+    resultat: Mapped[str] = mapped_column(String(20), nullable=False)
+    controle_visuel: Mapped[str] = mapped_column(String(20), nullable=False)
+    controle_fonctionnel: Mapped[str] = mapped_column(String(20), nullable=False)
+    controle_etiquette: Mapped[str] = mapped_column(String(20), nullable=False)
+    details_json: Mapped[str | None] = mapped_column(Text)
+    current_step: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    total_steps: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    completed_steps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    commentaire: Mapped[str | None] = mapped_column(Text)
+    updated_by: Mapped[str | None] = mapped_column(String(100))
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
 class QualityControlRule(Base):
     __tablename__ = "quality_control_rules"
 

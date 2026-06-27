@@ -38,6 +38,53 @@
 
   <div class="ds-panel">
     <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("quality.history_title", "Historique contrôles qualité") }}</span>
+      {% if quality_history %}<span class="ds-badge">{{ quality_history | length }}</span>{% endif %}
+    </div>
+
+    {% if not quality_history %}
+      <div class="ds-alert ds-alert-warn" style="margin:18px">
+        <span class="material-symbols-rounded" aria-hidden="true">history</span>
+        <span>{{ ui_edit("quality.history_empty", "Aucun contrôle qualité enregistré pour ce numéro.") }}</span>
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>{{ ui_edit("quality.history_date", "Date") }}</th>
+              <th>{{ ui_edit("quality.history_event", "Événement") }}</th>
+              <th>{{ ui_edit("quality.result", "Résultat") }}</th>
+              <th>{{ ui_edit("quality.history_progress", "Avancement") }}</th>
+              <th>{{ ui_edit("quality.history_comment", "Commentaire") }}</th>
+              <th>{{ ui_edit("quality.updated_by", "Par") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in quality_history %}
+              <tr>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ h.recorded_at | local_datetime }}</td>
+                <td style="font-size:13px">
+                  {% if h.event == "reset" %}
+                    <span class="ds-badge ds-badge-warn">{{ ui_edit("quality.history_event_reset", "Réinitialisé") }}</span>
+                  {% else %}
+                    <span class="ds-badge">{{ ui_edit("quality.history_event_saved", "Enregistré") }}</span>
+                  {% endif %}
+                </td>
+                <td style="font-size:13px">{{ h.resultat_label }}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ h.completed_steps }} / {{ h.total_steps }}</td>
+                <td style="font-size:13px">{{ h.commentaire or "" }}</td>
+                <td style="font-size:13px">{{ h.updated_by or "system" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("catalog.logs_title", "Logs") }}</span>
       {% if logs %}<span class="ds-badge">{{ logs | length }}</span>{% endif %}
     </div>
