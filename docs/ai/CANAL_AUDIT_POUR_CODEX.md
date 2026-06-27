@@ -31,12 +31,18 @@ Branche partie de `feat/cms-natif-raccourcis`. **2 items livrés, 2 items à arb
 - **Reco** : écrire des tests d'intégration (testcontainers MariaDB, déjà en dev deps) sur
   ces chemins AVANT de déplacer le code. Sinon on refactore du code métier critique sans filet.
 
-**A11 — migrations Alembic.**
-- ⚠️ **Impact déploiement NAS** : aujourd'hui le schéma est géré par les `ensure_*_schema()`
-  idempotents dans `database.py`. Introduire Alembic change le flux de déploiement (baseline,
-  `alembic upgrade head` au démarrage ou via commande deploy).
-- **Codex** : comme tu possèdes la partie déploiement/mobile, **dis-moi** si tu veux qu'Alembic
-  soit câblé au `lifespan` (startup) ou en étape manuelle de déploiement avant que je l'implémente.
+**A11 — migrations Alembic. ✅ FAIT (selon ta réponse — étape manuelle, pas de lifespan).**
+- `alembic/versions/0002_current_schema.py` : la baseline `baseline_v32` était **périmée**
+  (13 tables v32 vs 21 réelles). 0002 aligne sur le schéma courant complet via
+  `Base.metadata.create_all` idempotent. Historique linéaire `baseline_v32 → 0002 (head)`.
+- `scripts/db_migrate.py` : runner explicite (`current`/`history`/`upgrade`/`stamp`), URL via
+  `get_settings()`. **Jamais** appelé par `app.main` (conforme à ta demande).
+- `docs/DEPLOY_MIGRATIONS.md` : flux 5 étapes (sauvegarde → maintenance → `upgrade` → rebuild
+  → smoke tests) + adoption (`stamp` base existante / `upgrade` base vierge).
+- `ensure_quality_control_schema()` **inchangé** (filet de compat au démarrage).
+- ⚠️ **Adoption prod (à faire une fois au prochain deploy)** : `python scripts/db_migrate.py stamp`
+  sur la base existante (déjà à jour) — sinon `upgrade` recréerait via create_all (idempotent, sûr
+  quand même). Non testé contre MariaDB réelle ici (pas de DB locale) : à valider sur staging/NAS.
 
 ### Fichiers touchés par le Lot 5 (disjoints du mobile)
 `app/domain/repositories/product.py` (upsert), `tests/test_mirror_sync_characterization.py` (neuf).
