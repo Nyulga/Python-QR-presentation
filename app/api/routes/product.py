@@ -31,7 +31,11 @@ from app.domain.constants import (
     UNASSIGNED_STATUS,
     is_missing_article_choice,
 )
-from app.domain.product_save import ProductSaveService, ProductStockTransitionError
+from app.domain.product_save import (
+    ProductSaveCommand,
+    ProductSaveService,
+    ProductStockTransitionError,
+)
 from app.domain.repositories import (
     CategoryRepository,
     ProductAlertRepository,
@@ -227,7 +231,6 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
 
     products = ProductRepository(db)
     categories = CategoryRepository(db)
-    quality_controls = QualityControlRepository(db)
     logger = ProductLogger(db)
     serial = normalize_serial(data.get("serial", ""))
     if not serial or not is_valid_serial(serial):
@@ -326,56 +329,6 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     except ProductStockTransitionError as exc:
         raise ApiError(409, exc.message) from None
 
-    if policy.is_admin:
-        products.upsert_admin(
-            {
-                "serial": serial,
-                "produit": product_name,
-                "sous_ensemble_id": product_category_id,
-                "product_family_id": requested_family_id or None,
-                "statut": status_value,
-                "emplacement": emplacement_value,
-                "client": client_value,
-                "date_fab": date_fab_value,
-                "ordre_fabrication": ordre_fabrication_value,
-                "commentaire": str(data.get("commentaire") or "").strip(),
-                "updated_by": user.username,
-                "user_id": user.id,
-            }
-        )
-        message = "Produit enregistre."
-    else:
-        if product_name == UNASSIGNED_PRODUCT:
-            raise ApiError(403, "Action refusee pour ce role.")
-        products.upsert_operator(
-            {
-                "serial": serial,
-                "produit": product_name,
-                "sous_ensemble_id": product_category_id,
-                "product_family_id": requested_family_id or None,
-                "statut": status_value,
-                "emplacement": emplacement_value,
-                "client": client_value,
-                "date_fab": date_fab_value,
-                "ordre_fabrication": ordre_fabrication_value,
-                "commentaire": str(data.get("commentaire") or "").strip(),
-                "updated_by": user.username,
-                "user_id": user.id,
-            }
-        )
-        message = "Produit cree / mis a jour par operateur."
-
-    db.flush()
-    db.expire_all()
-    new = products.find_active_by_serial(serial)
-    product_was_reassigned = bool(old_snapshot and old_snapshot.get("produit") != product_name)
-    if old and old_snapshot and old_snapshot.get("produit") == UNASSIGNED_PRODUCT:
-        action = "assigned"
-    else:
-        action = "updated" if old else "created"
-    if product_was_reassigned:
-        quality_controls.reset_for_serial(serial, user)
-    logger.log(user, serial, action, old_snapshot, new)
     field_repo = ProductFieldRepository(db)
     custom_payload = data.get("custom_fields")
     custom_form_values: dict[int, str] = {}
@@ -387,13 +340,25 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
         if not value:
             value = str(data.get(f"custom_field_{field_id}", "")).strip()
         custom_form_values[field_id] = value
-    custom_old, custom_new, custom_changed = (
-        field_repo.save_values(new.id, custom_form_values, user) if new else ({}, {}, False)
+
+    result = ProductSaveService(db).persist(
+        ProductSaveCommand(
+            serial=serial,
+            product_name=product_name,
+            product_category_id=product_category_id,
+            product_family_id=requested_family_id or None,
+            status_value=status_value,
+            emplacement_value=emplacement_value,
+            client_value=client_value,
+            date_fab_value=date_fab_value,
+            ordre_fabrication_value=ordre_fabrication_value,
+            commentaire=str(data.get("commentaire") or "").strip(),
+            is_admin=policy.is_admin,
+            user=user,
+            custom_form_values=custom_form_values,
+        )
     )
-    if custom_changed:
-        logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
-    db.commit()
-    return mobile_product_payload(request, user, db, serial, message)
+    return mobile_product_payload(request, user, db, serial, result.message)
 
 
 @router.get("/mobile/products", name="api_mobile_products")
