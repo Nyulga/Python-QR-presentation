@@ -14,8 +14,13 @@
   (aujourd'hui `controles_qualite.serial` UNIQUE → un re-contrôle écrase le précédent). Tâche
   Claude (modèle + migration + capture). Périmètre en cours de cadrage.
 - **A09 phase 2** : à faire **à deux** si besoin (Claude + Codex, test-first testcontainers).
-- **A28** (CSP `unsafe-inline`) / **A29** (bundler) : **reportés** (P3, coût/bénéfice faible pour
-  un intranet ~10 users).
+- **A28** (CSP `unsafe-inline`) : **reporté** (confirmé). Chiffré : 220 attributs `style=` inline
+  dans 31 templates, 0 bloc `<style>`. `script-src` est déjà `'self'` (vraie défense XSS) → retrait
+  de `style-src 'unsafe-inline'` = gain marginal pour ~220 conversions non validables sans run app.
+  À ne planifier que si ouverture publique.
+- **A29** (bundler) : **reporté** (P3, gain nul pour intranet ~10 users).
+- **A25** ✅ FAIT (`256907f`) : `compatibility.css` vérifié (pas mort, 41 alias consommés par
+  app.css) ; 44 alias sans usage retirés. Zéro effet visuel.
 
 ## 📨 A15 — Proposition pour Codex : DDL miroir → migrations (infra, ton domaine)
 
