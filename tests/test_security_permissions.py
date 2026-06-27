@@ -44,6 +44,10 @@ def sec_client(monkeypatch):
     monkeypatch.setenv("APSYS_SECRET_KEY", "temporary-test-secret-key-that-is-long-enough")
     monkeypatch.setenv("APSYS_ALLOWED_HOSTS", "testserver,localhost,127.0.0.1")
     monkeypatch.setenv("APSYS_ALLOWED_NETWORKS", "127.0.0.0/8")
+    # Le .env du dépôt désactive le SAV public et impose l'authentification ;
+    # on rétablit l'accès public ici pour tester la validation du formulaire SAV.
+    monkeypatch.setenv("APSYS_REQUIRE_AUTHENTICATION", "false")
+    monkeypatch.setenv("APSYS_PUBLIC_SAV_ENABLED", "true")
 
     from app.core.database import get_db
     from app.domain.models import Base

@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
 from app.core.auth import current_user
-from app.core.config import get_settings
 from app.core.dates import format_local_datetime
 from app.core.security import (
     safe_redirect_target,
@@ -28,7 +27,6 @@ from app.domain.repositories import (
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.services import ProductCatalogService
 
-settings = get_settings()
 
 def redirect_to(path: str, **params: object) -> RedirectResponse:
     return RedirectResponse(route_path(path, **params), status_code=303)
@@ -61,8 +59,8 @@ def _remember_login_redirect(request: Request, target: str) -> None:
     request.session["login_error"] = "Connexion requise."
 
 
-def _public_feature_requires_login(enabled: bool) -> bool:
-    return settings.require_authentication or not enabled
+def _public_feature_requires_login(enabled: bool, require_authentication: bool) -> bool:
+    return require_authentication or not enabled
 
 
 def _selected_category(

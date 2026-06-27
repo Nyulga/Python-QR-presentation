@@ -83,7 +83,7 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
                 "login_error": login_error,
             },
         )
-    if not user and _public_feature_requires_login(settings.public_qr_enabled):
+    if not user and _public_feature_requires_login(settings.public_qr_enabled, settings.require_authentication):
         _remember_login_redirect(request, route_path("/product", sn=serial))
         return redirect_to("/")
 
