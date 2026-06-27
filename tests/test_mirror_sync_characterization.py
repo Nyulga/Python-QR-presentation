@@ -71,34 +71,6 @@ def test_public_value_none_becomes_empty_string():
     assert MirrorSyncService._public_value("ok") == "ok"
 
 
-def test_safe_filename_strips_paths_and_specials():
-    assert MirrorSyncService._safe_filename("/etc/passwd") == "passwd"
-    assert MirrorSyncService._safe_filename("C:\\windows\\evil.exe") == "evil.exe"
-    assert MirrorSyncService._safe_filename("a b@c#.pdf") == "a-b-c-.pdf"
-    assert MirrorSyncService._safe_filename("") == "asset"
-
-
-def test_safe_filename_truncates_to_160():
-    long_name = "x" * 500 + ".pdf"
-    assert len(MirrorSyncService._safe_filename(long_name)) == 160
-
-
-def test_clean_sav_mail_url_accepts_plain_email():
-    assert MirrorSyncService._clean_sav_mail_url("sav@example.com") == "mailto:sav@example.com"
-
-
-def test_clean_sav_mail_url_strips_existing_mailto_and_query():
-    assert (
-        MirrorSyncService._clean_sav_mail_url("mailto:sav@example.com?subject=x")
-        == "mailto:sav@example.com"
-    )
-
-
-def test_clean_sav_mail_url_rejects_invalid():
-    assert MirrorSyncService._clean_sav_mail_url("pas-un-email") == ""
-    assert MirrorSyncService._clean_sav_mail_url("") == ""
-
-
 def test_build_serial_url_uses_template_and_encodes_serial():
     url = MirrorSyncService._build_serial_url(
         "ab 0001",
@@ -117,28 +89,6 @@ def test_build_serial_url_falls_back_on_bad_template():
         mirror_base_url="https://public.example",
     )
     assert url == "https://public.example/product?sn=AB0001"
-
-
-# ---------------------------------------------------------------------------
-# Statuts d'assets par défaut (purs)
-# ---------------------------------------------------------------------------
-
-
-def test_default_public_asset_statuses_covers_all_assets_disabled():
-    statuses = MirrorSyncService.default_public_asset_statuses()
-    assert set(statuses) == set(MirrorSyncService.PUBLIC_ASSETS)
-    for key, status in statuses.items():
-        assert status["enabled"] is False
-        assert status["asset_key"] == key
-        assert status["has_file"] is False
-
-
-def test_default_public_asset_statuses_seeds_sav_templates_only_for_sav():
-    statuses = MirrorSyncService.default_public_asset_statuses()
-    assert statuses["sav_contact"]["mail_subject_template"] == (
-        MirrorSyncService.DEFAULT_SAV_MAIL_SUBJECT
-    )
-    assert statuses["photo"]["mail_subject_template"] == ""
 
 
 # ---------------------------------------------------------------------------

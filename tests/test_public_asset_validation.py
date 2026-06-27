@@ -1,13 +1,13 @@
 """Tests purs (sans base) de la validation des assets publics — audit A01.
 
 Vérifient que la détection par *magic bytes* (`sniff_asset_content_type`) et le
-durcissement de `_validate_public_asset_file` rejettent un fichier dont le contenu
+durcissement de `PublicAssetManager._validate_file` rejettent un fichier dont le contenu
 réel ne correspond pas au Content-Type déclaré (p.ex. HTML déguisé en image).
 """
 
 from types import SimpleNamespace
 
-from app.domain.mirror_sync import MirrorSyncService, sniff_asset_content_type
+from app.domain.public_assets import PublicAssetManager, sniff_asset_content_type
 
 # Échantillons minimaux : en-tête (magic bytes) + remplissage neutre.
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -41,8 +41,8 @@ def _validate(key: str, content: bytes, content_type: str):
     La méthode n'utilise que `self.PUBLIC_ASSETS` : un stub léger suffit, ce qui
     garde le test pur (aucune connexion base).
     """
-    stub = SimpleNamespace(PUBLIC_ASSETS=MirrorSyncService.PUBLIC_ASSETS)
-    return MirrorSyncService._validate_public_asset_file(
+    stub = SimpleNamespace(PUBLIC_ASSETS=PublicAssetManager.PUBLIC_ASSETS)
+    return PublicAssetManager._validate_file(
         stub, key, {"content": content, "content_type": content_type}
     )
 

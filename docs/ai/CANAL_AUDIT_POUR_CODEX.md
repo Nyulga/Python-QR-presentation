@@ -14,22 +14,55 @@ Branche partie de `feat/cms-natif-raccourcis`. **2 items livrés, 2 items à arb
 - **A09/A16** (`f4448a5`) : `upsert_admin` / `upsert_operator` dédupliqués → helper privé
   `_upsert_product`. **API publique inchangée** (routes, protocole `base.py`, mocks tests).
   Les règles de rôle restent au niveau des routes.
-- **A04 (filet)** (`commit suivant`) : `tests/test_mirror_sync_characterization.py` — 19 tests
-  purs verrouillant la périphérie testable de `MirrorSyncService` avant décomposition.
+- **A04 (filet)** (`740efcd`) : `tests/test_mirror_sync_characterization.py` — tests purs
+  verrouillant la périphérie testable de `MirrorSyncService` avant décomposition.
+- **A04 (décomposition) ✅ FAIT** : extraction du cluster **assets publics** dans un nouveau
+  module `app/domain/public_assets.py` → classe **`PublicAssetManager`**.
 
-### ⏳ À arbitrer (ne pas faire en aveugle)
+### ✅ A04 — décomposition du god class : FAIT
 
-**A04 — décomposition du god class `MirrorSyncService` (1262 lignes).**
-- Cluster le plus extractible = **gestion des assets publics** (`public_asset_statuses`,
-  `save_public_assets`, `default_public_asset_statuses`, `_validate_public_asset_file`,
-  `_safe_filename`, `_clean_sav_mail_url`, `_ensure_public_assets_table`,
-  `_add_column_if_missing`) → candidat `PublicAssetManager`.
-- **Blocage** : `save_public_assets` / `public_asset_statuses` frappent la base miroir et
-  n'ont **aucun test d'intégration**. Le cœur de sync (`_sync_public_bundles`,
-  `_sync_public_product_sheets`, `_sync_product_catalog`, `_sync_serial_numbers`,
-  `_sync_quality_summary`) n'a **aucune couverture**.
-- **Reco** : écrire des tests d'intégration (testcontainers MariaDB, déjà en dev deps) sur
-  ces chemins AVANT de déplacer le code. Sinon on refactore du code métier critique sans filet.
+`MirrorSyncService` (1262 l.) gardait deux responsabilités : (1) **synchronisation** des
+données vers la base miroir et (2) **gestion des assets publics** par famille. La 2e a été
+extraite.
+
+**Nouveau module `app/domain/public_assets.py`** :
+- `PublicAssetManager(settings)` : `statuses(family_id)` (ex-`public_asset_statuses`),
+  `save(updates, family_id)` (ex-`save_public_assets`), `default_statuses()` classmethod,
+  + helpers `_validate_file`, `_safe_filename`, `_clean_sav_mail_url`, `_ensure_table`,
+  `_add_column_if_missing`.
+- `sniff_asset_content_type` (magic bytes, audit A01) **déplacé ici** — c'est de la
+  validation d'asset.
+- `build_mirror_engine(settings)` : helper de connexion miroir **partagé** entre
+  `MirrorSyncService` et `PublicAssetManager` (seul point commun restant).
+- Constantes `PUBLIC_ASSETS`, `DEFAULT_SAV_MAIL_SUBJECT/HEADER` portées par `PublicAssetManager`.
+
+**Appelants migrés** (plus de façade, pas de shim sur `MirrorSyncService`) :
+- `app/web/routes/settings.py` : `PublicAssetManager(settings).statuses(...)` / `.save(...)`,
+  `PublicAssetManager.PUBLIC_ASSETS`.
+- `app/domain/public_mirror.py` : `PublicAssetManager.PUBLIC_ASSETS` / `.DEFAULT_SAV_MAIL_*`.
+- `MirrorSyncService` ne contient **plus** de code asset (gagne ~250 lignes) ; il garde la
+  synchro des données + `PUBLIC_FIELDS`/`PUBLIC_BUNDLE_FIELDS` (encore utilisés par
+  `common.py`, `settings.py`).
+
+**Tests** :
+- `tests/test_public_assets.py` (neuf) : 10 tests purs (helpers, statuts par défaut, gardes
+  sans base) **+ 5 tests d'intégration testcontainers MariaDB** couvrant `save`/`statuses`
+  roundtrip, normalisation mailto SAV, rejet email invalide, rejet fichier à signature
+  incohérente, conservation du fichier sur update (ON DUPLICATE KEY) — **ce sont les chemins
+  base miroir qui n'avaient AUCUNE couverture**.
+- `tests/test_public_asset_validation.py` & `tests/test_mirror_sync_characterization.py`
+  re-ciblés sur les bons modules.
+- ⚠️ Les 5 tests d'intégration sont **auto-skippés sans Docker** (comme `test_upsert_mariadb`).
+  Non exécutés ici (pas de Docker local) — **à faire tourner en CI/staging**.
+
+### ⏳ Reste possible (non bloquant, non démarré)
+
+Le **cœur de sync** (`_sync_public_bundles`, `_sync_public_product_sheets`,
+`_sync_product_catalog`, `_sync_serial_numbers`, `_sync_quality_summary`,
+`_sync_product_attributes`) reste dans `MirrorSyncService` et n'a toujours **aucun test
+d'intégration**. Une seconde phase pourrait extraire un `MirrorDataSync` / écrire des tests
+testcontainers sur `run`. Pas fait : c'est le cœur métier le plus risqué, à arbitrer
+ensemble (et idéalement à valider d'abord sur staging avec Docker).
 
 **A11 — migrations Alembic. ✅ FAIT (selon ta réponse — étape manuelle, pas de lifespan).**
 - `alembic/versions/0002_current_schema.py` : la baseline `baseline_v32` était **périmée**

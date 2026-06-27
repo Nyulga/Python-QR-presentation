@@ -16,7 +16,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
-from app.domain.mirror_sync import MirrorSyncService
+from app.domain.public_assets import PublicAssetManager
 
 
 @lru_cache(maxsize=1)
@@ -185,11 +185,11 @@ def _sav_mailto_url(base_url: str, row: dict[str, Any], product: dict[str, Any] 
         "quality_updated_at": str(values.get("quality_updated_at") or ""),
     }
     subject = _render_public_template(
-        str(row.get("mail_subject_template") or MirrorSyncService.DEFAULT_SAV_MAIL_SUBJECT),
+        str(row.get("mail_subject_template") or PublicAssetManager.DEFAULT_SAV_MAIL_SUBJECT),
         template_values,
     )
     header = _render_public_template(
-        str(row.get("mail_body_header_template") or MirrorSyncService.DEFAULT_SAV_MAIL_HEADER),
+        str(row.get("mail_body_header_template") or PublicAssetManager.DEFAULT_SAV_MAIL_HEADER),
         template_values,
     )
     lines = [
@@ -261,7 +261,7 @@ def read_public_assets(
     except SQLAlchemyError:
         return {}
     assets: dict[str, dict[str, Any]] = {}
-    allowed = MirrorSyncService.PUBLIC_ASSETS
+    allowed = PublicAssetManager.PUBLIC_ASSETS
     for row in rows:
         key = str(row.get("asset_key") or "")
         if key not in allowed:
@@ -300,7 +300,7 @@ def read_public_assets(
 def read_public_asset_content(product_family_id: int, asset_key: str) -> dict[str, Any] | None:
     """Lit le contenu binaire d'un asset public actif."""
 
-    if asset_key not in MirrorSyncService.PUBLIC_ASSETS:
+    if asset_key not in PublicAssetManager.PUBLIC_ASSETS:
         return None
     clean_family_id = max(0, int(product_family_id or 0))
     engine = mirror_public_engine()
