@@ -13,7 +13,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -460,49 +459,6 @@ class ErrorLog(Base):
     username: Mapped[str | None] = mapped_column(String(150))
     client_ip: Mapped[str | None] = mapped_column(String(64))
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
-    )
-
-
-class CmsContent(Base):
-    """Contenu editorial du CMS site intranet (page, article, document, bloc)."""
-
-    __tablename__ = "cms_contents"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
-    slug: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
-    content_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="page", server_default=text("'page'")
-    )
-    status: Mapped[str] = mapped_column(
-        String(20), nullable=False, default="draft", server_default=text("'draft'")
-    )
-    body: Mapped[str | None] = mapped_column(Text)
-    created_by_user_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL")
-    )
-    updated_by: Mapped[str | None] = mapped_column(String(100))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
-    )
-    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
-
-
-class CmsMedia(Base):
-    """Media de la mediatheque du CMS site intranet (image / document)."""
-
-    __tablename__ = "cms_media"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    filename: Mapped[str] = mapped_column(String(200), nullable=False)
-    content_type: Mapped[str] = mapped_column(
-        String(120), nullable=False, default="application/octet-stream"
-    )
-    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    content: Mapped[bytes | None] = mapped_column(LargeBinary)
-    uploaded_by: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
     )

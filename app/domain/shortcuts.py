@@ -96,8 +96,6 @@ _REGISTRY_LIST: tuple[ShortcutDef, ...] = (
     ShortcutDef("logistique.list", "logistique", "Logistique", "truck", SCAN_ROLES),
     ShortcutDef("users.list", "users", "Utilisateurs", "users", SUPERADMIN_ONLY),
     ShortcutDef("settings.interface", "settings_interface", "Personnalisation interface", "settings", SUPERADMIN_ONLY),
-    ShortcutDef("cms.intranet", "cms_intranet", "CMS intranet", "globe", SUPERADMIN_ONLY),
-    ShortcutDef("cms.public", "cms_public", "CMS site public", "globe", SUPERADMIN_ONLY),
 )
 
 # Index clé -> définition (accès O(1) et garantie d'unicité des clés).

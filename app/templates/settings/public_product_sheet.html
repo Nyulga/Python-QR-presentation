@@ -11,7 +11,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("public_sheet.title", "Personnalisation fiche produit public") }}</h1>
-      <p>{{ ui_edit("public_sheet.subtitle", "Configure les médias publics affichés selon le Produit scanné.") }}</p>
+      <p>{{ ui_help("public_sheet.subtitle", "Configure les médias publics affichés selon le Produit scanné.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/mirror-sync">{{ ui_edit("public_sheet.open_sync", "Sync SQL") }}</a>
@@ -32,7 +32,7 @@
         <span class="ds-panel-head-title">{{ ui_edit("public_sheet.base_url_title", "URL publique des fiches et QR codes") }}</span>
       </div>
       <div class="ds-panel-row-lg">
-        <p class="r-hint">{{ ui_edit("public_sheet.base_url_help", "Adresse vers laquelle pointent les QR codes générés et la fiche publique. Laisser vide pour utiliser la valeur du .env.") }}</p>
+        <p class="r-hint">{{ ui_help("public_sheet.base_url_help", "Adresse vers laquelle pointent les QR codes générés et la fiche publique. Laisser vide pour utiliser la valeur du .env.") }}</p>
         <form method="post" action="/settings/public-base-url">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
@@ -95,7 +95,7 @@
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/mirror-sync">{{ ui_edit("public_sheet.open_sync", "Sync SQL") }}</a>
         </div>
         <div class="ds-panel-row">
-          <p class="r-hint">{{ ui_edit("public_sheet.preview_help", "La fiche finale affichera uniquement les champs cochés dans Sync SQL et les médias de ce Produit.") }}</p>
+          <p class="r-hint">{{ ui_help("public_sheet.preview_help", "La fiche finale affichera uniquement les champs cochés dans Sync SQL et les médias de ce Produit.") }}</p>
           {%- set _selected_rows = public_preview_rows | selectattr("selected") | list -%}
           {% if _selected_rows %}
             <div class="public-sheet-preview">
@@ -191,7 +191,7 @@
                         <div class="ds-field">
                           <label>{{ ui_edit("public_sheet.media_mail_header", "En-tête du message") }}</label>
                           <textarea name="asset_{{ key }}_mail_header" maxlength="1000" rows="4">{{ asset.mail_body_header_template }}</textarea>
-                          <p class="r-field-help">{{ ui_edit("public_sheet.media_mail_help", "Variables disponibles : {serial}, {product}, {sous_ensemble}, {date_fab}, {quality_updated_at}.") }}</p>
+                          <p class="r-field-help">{{ ui_help("public_sheet.media_mail_help", "Variables disponibles : {serial}, {product}, {sous_ensemble}, {date_fab}, {quality_updated_at}.") }}</p>
                         </div>
                       {% else %}
                         <div class="ds-field">

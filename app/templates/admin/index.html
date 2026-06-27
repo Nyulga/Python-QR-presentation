@@ -12,7 +12,7 @@
     <div>
       <span class="dash-hero-eyebrow">{{ ui_edit("dashboard.focus_eyebrow", "Focus du jour") }}</span>
       <h1>{{ home_welcome_message }}</h1>
-      <p>{{ ui_edit("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
+      <p>{{ ui_help("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
       {% if message %}
         <div class="dash-hero-alert">{{ message }}</div>
       {% endif %}
@@ -225,7 +225,7 @@
         <span class="dash-alerts-head-title">{{ ui_edit("dashboard.alerts_missing_articles", "Sous-ensembles à créer") }}</span>
         <span class="dash-badge">{{ product_alerts|length }}</span>
       </div>
-      <p class="dash-alerts-help">{{ ui_edit("dashboard.alerts_missing_articles_help", "Ces alertes viennent des opérateurs quand le sous-ensemble n'existe pas encore.") }}</p>
+      <p class="dash-alerts-help">{{ ui_help("dashboard.alerts_missing_articles_help", "Ces alertes viennent des opérateurs quand le sous-ensemble n'existe pas encore.") }}</p>
       <table class="dash-alerts-table">
         <thead>
           <tr>
@@ -314,7 +314,7 @@
           <textarea name="serials_text" placeholder="{{ ui_text('quality.delete_history_placeholder', 'Numéros de série à nettoyer, séparés par espace, virgule ou point-virgule') }}"></textarea>
           <button class="ds-btn ds-btn-red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
         </div>
-        <p class="dash-cleanup-help">{{ ui_edit("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
+        <p class="dash-cleanup-help">{{ ui_help("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
       </form>
       <form class="dash-cleanup-form-secondary" method="post" action="/quality/history/delete"
             data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC ? Cette action est irréversible.') }}">

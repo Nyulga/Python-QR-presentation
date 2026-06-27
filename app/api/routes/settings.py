@@ -60,6 +60,23 @@ async def ui_text_save(request: Request, db: Session = Depends(get_db)):
     return {"saved": True, "key": key, "value": clean_value, "csrf_token": csrf_token(request)}
 
 
+@router.post("/ui-text/visibility", name="api_ui_text_visibility")
+async def ui_text_visibility(request: Request, db: Session = Depends(get_db)):
+    """Bascule la visibilité globale d'un texte explicatif (masquer/afficher)."""
+    data = await request_data(request)
+    verify_api_csrf(request, data)
+    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    key = str(data.get("key", "")).strip()
+    if not key:
+        raise ApiError(400, "Cle manquante.")
+    hidden = AppSettingRepository(db).toggle_ui_text_hidden(key, user)
+    ProductLogger(db).log(
+        user, "*", "ui_text_visibility_toggled", None, {"key": key, "hidden": hidden}
+    )
+    db.commit()
+    return {"key": key, "hidden": hidden, "csrf_token": csrf_token(request)}
+
+
 @router.get("/table-column-layout", name="api_table_column_layout_get")
 async def table_column_layout_get(
     request: Request,

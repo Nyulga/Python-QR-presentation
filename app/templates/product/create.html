@@ -21,9 +21,9 @@
       </h1>
       <p>
         {% if article_catalog_mode %}
-          {{ ui_edit("catalog.intro_catalog", "Configure les Produits, leurs sous-ensembles et les champs proposés aux opérateurs.") }}
+          {{ ui_help("catalog.intro_catalog", "Configure les Produits, leurs sous-ensembles et les champs proposés aux opérateurs.") }}
         {% else %}
-          {{ ui_edit("catalog.intro_assignment", "Le numéro de série vient de la génération, de la recherche ou du scan. Ici on lui affecte un Produit, un sous-ensemble et ses champs de fiche.") }}
+          {{ ui_help("catalog.intro_assignment", "Le numéro de série vient de la génération, de la recherche ou du scan. Ici on lui affecte un Produit, un sous-ensemble et ses champs de fiche.") }}
         {% endif %}
       </p>
     </div>
@@ -164,7 +164,7 @@
                     {{ ui_edit("catalog.unclassified_articles_title", "Sous-ensembles sans Produit") }}
                     <span class="ds-badge">{{ unclassified_counter.count }}</span>
                   </h3>
-                  <p class="ds-muted-sm">{{ ui_edit("catalog.unclassified_articles_help", "À rattacher à un Produit pour que les opérateurs aient un choix clair.") }}</p>
+                  <p class="ds-muted-sm">{{ ui_help("catalog.unclassified_articles_help", "À rattacher à un Produit pour que les opérateurs aient un choix clair.") }}</p>
                   <div class="reference-list compact-list">
                     {% for category in product_categories %}
                       {% if not category.family_id and category.nom != unassigned_product %}
@@ -203,7 +203,7 @@
             {% else %}
               <div class="ds-alert ds-alert-warn">
                 <span class="material-symbols-rounded" aria-hidden="true">info</span>
-                <span>{{ ui_edit("rules.no_family_hint", "Crée un premier Produit ci-dessous pour commencer.") }}</span>
+                <span>{{ ui_help("rules.no_family_hint", "Crée un premier Produit ci-dessous pour commencer.") }}</span>
               </div>
             {% endif %}
 
@@ -272,7 +272,7 @@
               <div style="margin-bottom:16px">
                 <label style="font-size:13px;font-weight:700;color:var(--text-muted);display:block;margin-bottom:4px">{{ product_labels.get("serial", "Numéro de série") }}</label>
                 <div class="assign-readonly">{{ product.serial if product else serial_recherche }}</div>
-                <p class="ds-field-help">{{ ui_edit("catalog.serial_readonly_help", "Le numéro n'est pas saisi manuellement dans cette fiche.") }}</p>
+                <p class="ds-field-help">{{ ui_help("catalog.serial_readonly_help", "Le numéro n'est pas saisi manuellement dans cette fiche.") }}</p>
               </div>
 
               <div class="ds-field">
@@ -312,7 +312,7 @@
               <div class="ds-field">
                 <label>{{ ui_edit("catalog.statut_label", "Statut") }}</label>
                 <input class="readonly-field" value="{{ (product.statut if product and product.statut else '') or 'Non affecté' }}" readonly>
-                <p class="ds-field-help">{{ ui_edit("catalog.statut_help", "Étape automatique : Non affecté puis Contrôle qualité puis Fin de fabrication.") }}</p>
+                <p class="ds-field-help">{{ ui_help("catalog.statut_help", "Étape automatique : Non affecté puis Contrôle qualité puis Fin de fabrication.") }}</p>
               </div>
 
               {% for field in system_attribute_fields %}
@@ -320,7 +320,7 @@
                   <label>{{ field.label }}</label>
                   {% if field.key == "emplacement" %}
                     <input class="readonly-field" value="{{ (product.get('emplacement') if product else '') or 'Automatique' }}" readonly>
-                    <p class="ds-field-help">{{ ui_edit("catalog.emplacement_help", "Emplacement automatisé : il est défini par l'entrée en stock (page Fin de fabrication), pas saisi ici.") }}</p>
+                    <p class="ds-field-help">{{ ui_help("catalog.emplacement_help", "Emplacement automatisé : il est défini par l'entrée en stock (page Fin de fabrication), pas saisi ici.") }}</p>
                   {% elif field.key == "date_fab" %}
                     <input type="date" name="date_fab" value="{{ date_fab_value }}" min="{{ year_start_iso }}" max="{{ today_iso }}">
                   {% else %}

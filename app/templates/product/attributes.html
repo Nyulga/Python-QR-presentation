@@ -11,7 +11,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("attributes.title", "Personnalisation fiche produit interne") }}</h1>
-      <p>{{ ui_edit("attributes.subtitle", "Définis les informations qui composent la fiche produit interne. Leur affichage en colonnes se règle dans l'onglet Produits.") }}</p>
+      <p>{{ ui_help("attributes.subtitle", "Définis les informations qui composent la fiche produit interne. Leur affichage en colonnes se règle dans l'onglet Produits.") }}</p>
     </div>
   </div>
 
@@ -82,7 +82,7 @@
           <div class="fi-col">
             <div class="fi-col-head">
               <b>{{ ui_edit("attributes.list_title", "Champs affichés dans la fiche interne") }}</b>
-              <span>{{ ui_edit("attributes.list_hint", "Active, masque ou réordonne ; l'aperçu se met à jour à droite.") }}</span>
+              <span>{{ ui_help("attributes.list_hint", "Active, masque ou réordonne ; l'aperçu se met à jour à droite.") }}</span>
             </div>
 
             {# ── Bloc verrouillé : informations standard natives ──
@@ -122,7 +122,7 @@
                         <option value="production" {% if field.stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
                         <option value="logistique" {% if field.stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
                       </select>
-                      <p class="muted">{{ ui_edit("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
+                      <p class="muted">{{ ui_help("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
 
                       <label>{{ ui_edit("attributes.quick_choices", "Choix rapides (menu déroulant)") }}</label>
                       <div class="reference-list compact-list">
@@ -148,7 +148,7 @@
             </form>
 
             <hr class="r-separator">
-            <p class="r-hint">{{ ui_edit("attributes.added_help", "Ajoute de nouvelles informations standard sur le même principe : choisis où elles se remplissent, ajoute des éléments pour un menu déroulant (sinon le champ reste libre).") }}</p>
+            <p class="r-hint">{{ ui_help("attributes.added_help", "Ajoute de nouvelles informations standard sur le même principe : choisis où elles se remplissent, ajoute des éléments pour un menu déroulant (sinon le champ reste libre).") }}</p>
 
             {# ── Bloc ajoutable : nouvelles informations standard ── #}
             <form method="post" action="/products/classes">
@@ -196,7 +196,7 @@
                         <option value="production" {% if field.entry_stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
                         <option value="logistique" {% if field.entry_stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
                       </select>
-                      <p class="muted">{{ ui_edit("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
+                      <p class="muted">{{ ui_help("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
 
                       <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
                       <div class="reference-list compact-list">
@@ -208,7 +208,7 @@
                         {% endfor %}
                       </div>
                       <input name="field_new_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter un élément, ex: V4') }}" maxlength="80">
-                      <p class="muted">{{ ui_edit("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
+                      <p class="muted">{{ ui_help("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
 
                       <div class="actions reference-actions r-actions">
                         <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("attributes.save_elements", "Enregistrer les éléments") }}</button>
@@ -237,11 +237,11 @@
                   <option value="production" selected>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
                   <option value="logistique">{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
                 </select>
-                <p class="muted">{{ ui_edit("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
+                <p class="muted">{{ ui_help("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
 
                 <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
                 <textarea name="new_field_options" placeholder="{{ ui_text('attributes.elements_placeholder', 'Rouge\nBleu\nVert') }}"></textarea>
-                <p class="muted">{{ ui_edit("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
+                <p class="muted">{{ ui_help("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
 
                 {# Nouveau champ visible par défaut (bascule afficher/masquer = is_active). #}
                 <input type="hidden" name="new_field_active" value="1">
@@ -283,7 +283,7 @@
                 {% endfor %}
               </div>
             </div>
-            <p class="fi-preview__caption">{{ ui_edit("attributes.preview_caption", "Les champs activés sont visibles dans cet ordre sur toutes les fiches. Ce réglage ne modifie pas les données déjà saisies.") }}</p>
+            <p class="fi-preview__caption">{{ ui_help("attributes.preview_caption", "Les champs activés sont visibles dans cet ordre sur toutes les fiches. Ce réglage ne modifie pas les données déjà saisies.") }}</p>
           </div>
 
         </div>{# /fi-grid #}

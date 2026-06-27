@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.15.0
+
+**Textes explicatifs : modifiables ET masquables (admin/superadmin via l'engrenage).**
+
+- Nouveau helper de template **`ui_help(key, default)`** : un texte explicatif éditable (crayon, comme un libellé) **et masquable** (œil 👁 dans l'engrenage).
+- **Masquage global et réversible** : un admin masque un texte explicatif → invisible pour **tout le monde** ; en mode personnalisation, l'admin le revoit en grisé/barré et peut le réafficher. Stockage `ui_hidden_texts` (clé app_settings), endpoint `POST /api/ui-text/visibility`.
+- **44 textes explicatifs convertis** en `ui_help` sur 18 pages (sous-titres de page, aides, hints, intros, légendes). Les libellés/badges (nav, boutons, colonnes, badges de portée) restent en `ui_edit` (renommables mais non masquables).
+- JS : l'engrenage affiche un œil à côté du crayon pour les textes `data-ui-help` ; CSS `.ui-hide-eye` / `.is-help-hidden`.
+
+## 2.14.0
+
+**Renommage des libellés repensé (engrenage) + libellés globaux.**
+
+- **Édition par crayon** : en mode personnalisation (engrenage), admin/superadmin voient un **crayon ✏️ à côté de chaque libellé** ; cliquer sur le crayon rend *ce* libellé éditable (au lieu de rendre tous les libellés éditables d'un coup). Sauvegarde inchangée (`POST /api/ui-text`).
+- **Libellés globaux** : un renommage par un admin/superadmin s'applique désormais **à tout le monde** (le rendu n'applique plus la cascade par rôle / par utilisateur — `_load_ui_texts` renvoie les libellés globaux).
+- **Suppression des pages de libellés par rôle et par utilisateur** : routes `/settings/libelles-roles` et `/mes-libelles`, templates associés, liens de navigation et router retirés.
+- **Opérateur** : conserve la personnalisation du tableau produit (colonnes), des modules et des raccourcis ; il ne peut plus renommer les libellés (aucun libellé éditable ne lui est exposé).
+- Note : les helpers de cascade rôle/utilisateur de `AppSettingRepository` (`resolved_ui_texts`, `set_role_ui_texts`, `set_user_ui_texts`…) ne sont plus appelés (à élaguer dans un lot ultérieur).
+
+## 2.13.0
+
+**Suppression des modules CMS (intranet + site public).**
+
+- Retrait complet du **CMS site intranet** (`/cms/intranet`) et du **CMS site public** (`/cms/public`) — jugés inutiles. Supprimés : routes `web/routes/cms.py`, templates `templates/cms/`, `static/js/cms-editor.js`, `static/css/pages/cms.css`, repo `repositories/cms.py`, modèles `CmsContent`/`CmsMedia`, liens de navigation, raccourcis CMS, création des tables au démarrage.
+- La fonction « masquer un numéro de série du site public » (`cms_public_hidden_serials`) est retirée, y compris son filtrage dans `MirrorSyncService` (la sync miroir ne filtre plus de numéros masqués).
+- Migration Alembic `0005_drop_cms_tables` : `DROP` des tables `cms_contents` / `cms_media`.
+- **Non touché** : `/settings/public-product-sheet` (configuration réelle des fiches publiques QR) et l'outil de personnalisation (engrenage).
+
 ## 2.12.1
 
 **Correctif : erreur 500 sur les pages de libellés (CMS natif).**

@@ -88,13 +88,89 @@
     }
   }
 
-  function enableTextEditing(active) {
-    document.querySelectorAll("[data-ui-edit-key]").forEach((node) => {
-      node.setAttribute("contenteditable", active && canEditText ? "true" : "false");
-      node.setAttribute("spellcheck", "false");
-      node.setAttribute("role", active && canEditText ? "textbox" : "text");
-      node.classList.toggle("is-editing-enabled", active && canEditText);
+  // Édition des libellés (admin/superadmin) : l'engrenage fait apparaître un
+  // crayon a cote de chaque libellé ; on n'edite qu'apres avoir clique sur le
+  // crayon (plus d'edition « inline » directe de tous les libellés a la fois).
+  const editPencils = [];
+
+  function pencilAnchor(label) {
+    // Insere le crayon HORS d'un <a>/<button> pour ne pas imbriquer un bouton
+    // dans un element interactif (et ne pas declencher la navigation au clic).
+    const interactive = label.closest("a, button");
+    return interactive && interactive !== label ? interactive : label;
+  }
+
+  function showEditPencils(active) {
+    if (!active || !canEditText) {
+      removeEditPencils();
+      return;
+    }
+    document.querySelectorAll("[data-ui-edit-key]").forEach((label) => {
+      if (label._uiPencil) return;
+      const pencil = document.createElement("button");
+      pencil.type = "button";
+      pencil.className = "ui-edit-pencil";
+      pencil.title = "Renommer ce libelle";
+      pencil.setAttribute("aria-label", "Renommer ce libelle");
+      pencil.textContent = "✏️"; // ✏️
+      pencil._uiTarget = label;
+      label._uiPencil = pencil;
+      pencilAnchor(label).after(pencil);
+      editPencils.push(pencil);
+
+      // Textes explicatifs (data-ui-help) : oeil de masquage en plus du crayon.
+      if (label.hasAttribute("data-ui-help")) {
+        const eye = document.createElement("button");
+        eye.type = "button";
+        eye.className = "ui-hide-eye";
+        eye._uiTarget = label;
+        eye._refresh = function () {
+          const isHidden = label.classList.contains("is-help-hidden");
+          eye.textContent = isHidden ? "🙈" : "👁️";
+          eye.title = isHidden ? "Reafficher ce texte" : "Masquer ce texte";
+          eye.setAttribute("aria-label", eye.title);
+        };
+        eye._refresh();
+        label._uiEye = eye;
+        pencil.after(eye);
+        editPencils.push(eye);
+      }
     });
+  }
+
+  function removeEditPencils() {
+    while (editPencils.length) {
+      const control = editPencils.pop();
+      if (control._uiTarget) {
+        delete control._uiTarget._uiPencil;
+        delete control._uiTarget._uiEye;
+      }
+      control.remove();
+    }
+    document.querySelectorAll("[data-ui-edit-key].is-ui-editing").forEach((node) => {
+      node.setAttribute("contenteditable", "false");
+      node.classList.remove("is-ui-editing");
+    });
+  }
+
+  function startEditing(label) {
+    if (!canEditText || !label) return;
+    label.setAttribute("contenteditable", "true");
+    label.setAttribute("spellcheck", "false");
+    label.classList.add("is-ui-editing");
+    label.focus();
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+
+  function stopEditing(label) {
+    label.setAttribute("contenteditable", "false");
+    label.classList.remove("is-ui-editing");
   }
 
   function saveText(node) {
@@ -537,11 +613,38 @@
   }
 
   document.addEventListener("blur", (event) => {
-    const node = event.target.closest ? event.target.closest("[data-ui-edit-key]") : null;
-    if (enabled && canEditText && node) saveText(node);
+    const node = event.target.closest ? event.target.closest("[data-ui-edit-key].is-ui-editing") : null;
+    if (enabled && canEditText && node) {
+      saveText(node).finally(() => stopEditing(node));
+    }
   }, true);
 
   document.addEventListener("click", (event) => {
+    const pencil = event.target.closest ? event.target.closest(".ui-edit-pencil") : null;
+    if (enabled && pencil && pencil._uiTarget) {
+      event.preventDefault();
+      event.stopPropagation();
+      startEditing(pencil._uiTarget);
+      return;
+    }
+
+    const eye = event.target.closest ? event.target.closest(".ui-hide-eye") : null;
+    if (enabled && eye && eye._uiTarget) {
+      event.preventDefault();
+      event.stopPropagation();
+      const label = eye._uiTarget;
+      const key = label.dataset.uiEditKey || "";
+      if (!key) return;
+      jsonPost("/api/ui-text/visibility", { key })
+        .then((data) => {
+          label.classList.toggle("is-help-hidden", !!data.hidden);
+          if (eye._refresh) eye._refresh();
+          setStatus(data.hidden ? "Texte masque" : "Texte reaffiche", "ok");
+        })
+        .catch((error) => setStatus(error.message || "Erreur masquage", "error"));
+      return;
+    }
+
     const restoreButton = event.target.closest ? event.target.closest("[data-page-module-restore]") : null;
     if (enabled && restoreButton) {
       event.preventDefault();
@@ -577,12 +680,12 @@
       return;
     }
 
-    const editable = event.target.closest ? event.target.closest("[data-ui-edit-key]") : null;
-    if (!enabled || !canEditText || !editable) return;
-    if (editable.closest("a, button")) {
+    // En cours d'edition d'un libellé dans un lien/bouton : on bloque la
+    // navigation pour pouvoir saisir le texte.
+    const editing = event.target.closest ? event.target.closest("[data-ui-edit-key].is-ui-editing") : null;
+    if (enabled && editing && editing.closest("a, button")) {
       event.preventDefault();
       event.stopPropagation();
-      editable.focus();
     }
   }, true);
 
@@ -602,7 +705,7 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    const node = event.target.closest ? event.target.closest("[data-ui-edit-key]") : null;
+    const node = event.target.closest ? event.target.closest("[data-ui-edit-key].is-ui-editing") : null;
     if (!enabled || !canEditText || !node) return;
     if (event.key === "Enter") {
       event.preventDefault();
@@ -697,7 +800,7 @@
     button.addEventListener("click", () => {
       enabled = !enabled;
       document.body.classList.toggle("ui-customize-active", enabled);
-      enableTextEditing(enabled);
+      showEditPencils(enabled);
       enableColumnDragging(enabled);
       enablePageLayout(enabled);
       button.textContent = enabled ? bar.dataset.disableLabel : bar.dataset.enableLabel;

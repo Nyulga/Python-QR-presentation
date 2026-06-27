@@ -45,7 +45,7 @@
   <div class="ds-ph">
     <div>
       <h1>{{ ui_edit("shortcuts.title", "Mes raccourcis") }}</h1>
-      <p>{{ ui_edit("shortcuts.subtitle", "Composez votre barre de raccourcis personnelle du tableau de bord.") }}</p>
+      <p>{{ ui_help("shortcuts.subtitle", "Composez votre barre de raccourcis personnelle du tableau de bord.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin">{{ ui_edit("nav.home", "Accueil") }}</a>
@@ -61,7 +61,7 @@
 
   <div class="ds-alert ds-alert-info">
     <span class="material-symbols-rounded" aria-hidden="true">info</span>
-    <span>{{ ui_edit("shortcuts.help", "Cochez les raccourcis à épingler, renommez-les, donnez-leur un ordre et choisissez ceux à afficher. Seuls les raccourcis autorisés pour votre rôle sont proposés.") }}</span>
+    <span>{{ ui_help("shortcuts.help", "Cochez les raccourcis à épingler, renommez-les, donnez-leur un ordre et choisissez ceux à afficher. Seuls les raccourcis autorisés pour votre rôle sont proposés.") }}</span>
   </div>
 
   <form method="post" action="/raccourcis/save">
