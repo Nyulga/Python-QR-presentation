@@ -7,7 +7,10 @@
 - **Historique QC (audit A27)** : nouvelle table `controles_qualite_historique` (append-only). `controles_qualite` ne gardait qu'une ligne par numéro de série — un re-contrôle écrasait le précédent sans trace. Désormais chaque enregistrement (`event="saved"`) et chaque réinitialisation (`event="reset"`, instantané pris **avant** l'écrasement) est conservé. Affiché dans **Historique produit** (`/products/history`), panneau « Historique contrôles qualité », du plus récent au plus ancien. Le nettoyage « reset test » (`delete_history` / `delete_all_history`) efface aussi l'historique correspondant. Révision Alembic `0004` + filet de création au démarrage.
 - **Index `emplacement` (A18)** : `idx_serial_number_emplacement` (filtres stock). Révision Alembic `0003`.
 - **Perf liste QC (A13)** : `quality_candidates` pousse tout le filtre métier en SQL (plus de post-filtre Python sur `limit×2`).
-- **Mutualisation web/mobile (A09 phase 1)** : validation de passage en stock partagée via `ProductSaveService.resolve_stock_transition` (mêmes contrôles et messages web + mobile).
+- **Mutualisation web/mobile (A09 phase 1)** : validation de passage en stock partagée via `ProductSaveService.resolve_stock_transition` (mêmes contrôles et messages web + mobile). Phase 2 (cœur upsert) : fondation `ProductSaveCommand` / `persist` + filet testcontainers, câblage des routes à venir.
+- **Migrations base miroir (A15)** : environnement Alembic dédié `alembic/mirror/` + runner `scripts/mirror_migrate.py` (le DDL des tables miroir sort du runtime ; filet inline conservé en transition).
+- **Intervalle de sync miroir configurable (A24)** : `APSYS_MIRROR_SYNC_INTERVAL_HOURS` (défaut 24 h, plancher 60 s) au lieu d'un délai codé en dur.
+- **Nettoyage CSS (A25)** : `compatibility.css` élagué (44 alias morts retirés, 41 encore utilisés conservés).
 - **Doc sécurité (A10)** : `/api/product` documenté — accès anonyme uniquement si `require_authentication=false` ET `public_qr_enabled=true` (défaut : login requis).
 - **Fix verrou SAV public** : `sav.py` lit `public_sav_enabled` / `require_authentication` par requête (plus de settings figé à l'import).
 

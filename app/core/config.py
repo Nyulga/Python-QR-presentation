@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     mirror_db_user: str = ""
     mirror_db_pass: str = ""
     mirror_public_base_url: str = ""
+    # A24 : intervalle de la synchronisation miroir automatique (heures). Défaut 24h.
+    mirror_sync_interval_hours: float = 24.0
 
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(
