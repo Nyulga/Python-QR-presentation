@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.13.0
+
+**Suppression des modules CMS (intranet + site public).**
+
+- Retrait complet du **CMS site intranet** (`/cms/intranet`) et du **CMS site public** (`/cms/public`) — jugés inutiles. Supprimés : routes `web/routes/cms.py`, templates `templates/cms/`, `static/js/cms-editor.js`, `static/css/pages/cms.css`, repo `repositories/cms.py`, modèles `CmsContent`/`CmsMedia`, liens de navigation, raccourcis CMS, création des tables au démarrage.
+- La fonction « masquer un numéro de série du site public » (`cms_public_hidden_serials`) est retirée, y compris son filtrage dans `MirrorSyncService` (la sync miroir ne filtre plus de numéros masqués).
+- Migration Alembic `0005_drop_cms_tables` : `DROP` des tables `cms_contents` / `cms_media`.
+- **Non touché** : `/settings/public-product-sheet` (configuration réelle des fiches publiques QR) et l'outil de personnalisation (engrenage).
+
 ## 2.12.1
 
 **Correctif : erreur 500 sur les pages de libellés (CMS natif).**

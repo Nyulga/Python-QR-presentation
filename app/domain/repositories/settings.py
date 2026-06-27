@@ -27,7 +27,6 @@ class AppSettingRepository:
     PRODUCT_FIELD_LABELS = "product_field_labels"
     PRODUCT_SYSTEM_FIELD_OPTIONS = "product_system_field_options"
     PRODUCT_SYSTEM_FIELD_STAGES = "product_system_field_stages"
-    CMS_PUBLIC_HIDDEN_SERIALS = "cms_public_hidden_serials"
     UI_TEXTS = "ui_texts"
     MIRROR_SYNC_SETTINGS = "mirror_sync_settings"
     PUBLIC_PRODUCT_SHEET_SETTINGS = "public_product_sheet_settings"
@@ -1045,46 +1044,6 @@ class AppSettingRepository:
             value = str(stages.get(key, default)).strip()
             clean[key] = value if value in self.SYSTEM_FIELD_STAGES else default
         self.set(self.PRODUCT_SYSTEM_FIELD_STAGES, json.dumps(clean, ensure_ascii=False), user)
-
-    def cms_public_hidden_serials(self) -> list[str]:
-        """Numeros de serie masques de la publication publique (CMS site public)."""
-        raw = self.get(self.CMS_PUBLIC_HIDDEN_SERIALS, "")
-        if not raw:
-            return []
-        try:
-            parsed = json.loads(raw)
-        except json.JSONDecodeError:
-            return []
-        if not isinstance(parsed, list):
-            return []
-        seen: list[str] = []
-        for value in parsed:
-            serial = str(value or "").strip().upper()
-            if serial and serial not in seen:
-                seen.append(serial)
-        return seen
-
-    def set_cms_public_hidden_serials(self, serials: list[str], user: User) -> None:
-        clean: list[str] = []
-        for value in serials:
-            serial = str(value or "").strip().upper()
-            if serial and serial not in clean:
-                clean.append(serial)
-        self.set(self.CMS_PUBLIC_HIDDEN_SERIALS, json.dumps(clean, ensure_ascii=False), user)
-
-    def toggle_cms_public_hidden_serial(self, serial: str, user: User) -> bool:
-        """Bascule la visibilite publique d'un numero. Retourne True si masque."""
-        clean_serial = str(serial or "").strip().upper()
-        if not clean_serial:
-            return False
-        hidden = self.cms_public_hidden_serials()
-        if clean_serial in hidden:
-            hidden = [s for s in hidden if s != clean_serial]
-            self.set_cms_public_hidden_serials(hidden, user)
-            return False
-        hidden.append(clean_serial)
-        self.set_cms_public_hidden_serials(hidden, user)
-        return True
 
     def set_product_field_labels(self, labels: dict[str, str], user: User) -> None:
         clean: dict[str, str] = {}

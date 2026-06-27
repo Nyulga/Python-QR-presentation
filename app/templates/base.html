@@ -158,20 +158,6 @@
             <span class="nav-group-label">{{ ui_edit("nav.group_admin", "ADMINISTRATION") }}</span>
 
             {% if user.role == "superadmin" %}
-              <a href="/cms/intranet" class="nav-item {% if request.url.path.startswith('/cms/intranet') %}active{% endif %}">
-                <span class="nav-icon nav-icon-cms" aria-hidden="true">
-                  <span class="material-symbols-rounded">dashboard_customize</span>
-                </span>
-                <span>{{ ui_edit("nav.cms_intranet", "CMS site intranet") }}</span>
-              </a>
-
-              <a href="/cms/public" class="nav-item {% if request.url.path.startswith('/cms/public') %}active{% endif %}">
-                <span class="nav-icon nav-icon-cms-public" aria-hidden="true">
-                  <span class="material-symbols-rounded">language</span>
-                </span>
-                <span>{{ ui_edit("nav.cms_public", "CMS site public") }}</span>
-              </a>
-
               <a href="/users" class="nav-item {% if request.url.path == '/users' %}active{% endif %}">
                 <span class="nav-icon nav-icon-users" aria-hidden="true">
                   <span class="material-symbols-rounded">group</span>
@@ -316,7 +302,6 @@
   {% if user and page_body_class != "login-page" %}
     <script src="/static/js/mobile-nav.js?v=20260616-1"></script>
     <script src="/static/js/sync-mapping.js?v=20260617-1"></script>
-    <script src="/static/js/cms-editor.js?v=20260617-1"></script>
   {% endif %}
   {% if user %}
     <script src="/static/js/app-customizer.js?v=20260612-4"></script>
