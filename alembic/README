@@ -1,11 +1,30 @@
 Migrations Alembic du schema APSYS QR Intranet.
 
-- La revision "baseline_v32" marque l'etat du schema database/schema_mysql_v32.sql
-  (plus les scripts upgrade_*.sql deja appliques en production) comme point de
-  depart. Elle ne modifie rien.
-- Sur une base existante deja a jour, executer une seule fois :
-      alembic stamp head
-- Pour creer une nouvelle migration :
+Procedure de deploiement complete : voir docs/DEPLOY_MIGRATIONS.md.
+
+Revisions
+- "baseline_v32" : ancre historique = etat database/schema_mysql_v32.sql
+  (+ scripts upgrade_*.sql deja appliques). Ne modifie rien.
+- "0002_current_schema" : aligne sur le schema courant complet via
+  Base.metadata.create_all (idempotent). Source de verite = app/domain/models.py.
+
+Principes (audit A11)
+- Les migrations ne sont JAMAIS lancees au demarrage de l'app (pas dans
+  app.main / lifespan) : etape de deploiement explicite via scripts/db_migrate.py.
+- ensure_quality_control_schema() est conserve comme filet de compatibilite au
+  demarrage (reconcilie index/charset/colonnes bas niveau).
+- L'URL de base vient de get_settings().database_url (alembic/env.py), pas de
+  alembic.ini : aucun secret en dur.
+
+Commandes
+- Adoption d'une base deja a jour (une fois) :
+      python scripts/db_migrate.py stamp
+- Base vierge / appliquer les migrations :
+      python scripts/db_migrate.py upgrade
+- Etat / historique :
+      python scripts/db_migrate.py current
+      python scripts/db_migrate.py history
+- Nouvelle migration :
       alembic revision --autogenerate -m "description"
-- Pour appliquer :
-      alembic upgrade head
+  (relire le fichier genere : l'autogenerate ne capture pas toujours les
+   index/charset/FK bas niveau.)
