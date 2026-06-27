@@ -100,11 +100,31 @@ ProductStockTransitionError → ApiError(409, ...)`. **Comportement identique** 
 même downgrade Stock→Fin de fabrication). Si tu as du travail en vol sur `mobile_product_save`,
 préviens — sinon rien à faire de ton côté.
 
-### ⏳ A09 phase 2 (NON faite — à coordonner)
-Mutualiser le **cœur** de sauvegarde (upsert + flush/find/save_values + logging) entre web et
-mobile. Bloqueurs : upsert `mysql_insert ON DUPLICATE KEY` non testable sans MariaDB (pas de
-Docker local, cf A03) ; parsing divergent (form vs JSON) à garder par plateforme ; route mobile =
-ton domaine. Repris en tâche de suivi. À faire test-first (testcontainers) ensemble.
+### 🚧 A09 phase 2 — FONDATION FAITE (`dd78541`), câblage en attente de CI
+
+Dégrossi pendant ton absence, dans le cadre que tu as fixé (commande normalisée + filet
+testcontainers d'abord) :
+- **`app/domain/product_save.py`** : `ProductSaveCommand` (entrée normalisée) + `ProductSaveResult`
+  + **`ProductSaveService.persist(command)`** = upsert admin/opérateur + champs perso + reset QC si
+  sous-ensemble change + journalisation + commit. C'est l'**union fidèle** des deux handlers actuels.
+- **`tests/test_product_save_persist_mariadb.py`** : filet testcontainers (created / updated /
+  message opérateur / assigned + reset QC). Auto-skip sans Docker → **à valider en CI/staging**.
+
+**Routes PAS encore recâblées** (volontaire : c'est le « refactor massif » à ne lancer qu'une fois
+le filet vert en CI). Plan de câblage quand on y va :
+1. `admin_save` (web) : garder parsing form + missing-article + UNASSIGNED + dérivation
+   statut/emplacement + `resolve_stock_transition` (déjà partagé). Puis : parser `custom_form_values`
+   (depuis le form), construire `ProductSaveCommand(is_admin=policy.is_admin, ...)`, appeler
+   `ProductSaveService(db).persist(cmd)`, et `return redirect_to("/products/create", sn=serial, msg=result.message)`.
+   Supprimer le bloc upsert/flush/find/save_values/log actuel (lignes ~254-301).
+2. `mobile_product_save` (API, ta zone) : idem mais parsing JSON + `custom_form_values` depuis
+   `data.get("custom_fields")`, et `return mobile_product_payload(request, user, db, serial, result.message)`.
+3. Vérifier : tests testcontainers verts + un POST réel `/admin/save` et `/api/mobile/product/save`
+   sur staging.
+
+Différences déjà neutralisées dans `persist` : ordre save_values/log sans effet (même transaction),
+action « assigned » via `old_snapshot.produit == UNASSIGNED_PRODUCT` (équivalent web/mobile).
+**Dis-moi quand le filet est passé en CI** (ou si tu préfères câbler toi-même ta route mobile).
 
 ---
 
