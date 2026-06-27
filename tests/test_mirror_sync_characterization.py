@@ -14,6 +14,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from app.domain.mirror_sync import MirrorSyncService
+from app.domain.services import build_serial_url
 
 
 # ---------------------------------------------------------------------------
@@ -71,8 +72,10 @@ def test_public_value_none_becomes_empty_string():
     assert MirrorSyncService._public_value("ok") == "ok"
 
 
+# A19 : `build_serial_url` (app.domain.services) est l'unique implémentation ;
+# MirrorSyncService l'utilise désormais directement (plus de `_build_serial_url`).
 def test_build_serial_url_uses_template_and_encodes_serial():
-    url = MirrorSyncService._build_serial_url(
+    url = build_serial_url(
         "ab 0001",
         "https://intra.example",
         "{mirror_base_url}/product?sn={serial_url}",
@@ -82,7 +85,7 @@ def test_build_serial_url_uses_template_and_encodes_serial():
 
 
 def test_build_serial_url_falls_back_on_bad_template():
-    url = MirrorSyncService._build_serial_url(
+    url = build_serial_url(
         "AB0001",
         "https://intra.example",
         "{cle_inconnue}",

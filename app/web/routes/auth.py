@@ -16,6 +16,7 @@ from app.core.security import (
     validate_password_strength,
     verify_csrf,
     verify_password,
+    verify_password_or_dummy,
 )
 from app.core.templating import render
 from app.domain.repositories import (
@@ -53,7 +54,10 @@ async def login(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse(failure_redirect, status_code=303)
 
     user = UserRepository(db).find_by_username(username)
-    if user and verify_password(password, user.password_hash):
+    # A21 : verify systématique (hash factice si compte inconnu) avant le test,
+    # pour ne pas révéler par le temps de réponse qu'un identifiant n'existe pas.
+    password_ok = verify_password_or_dummy(password, user.password_hash if user else None)
+    if user and password_ok:
         rotate_session(request, user.id, user.session_version)
         return RedirectResponse(success_redirect, status_code=303)
 

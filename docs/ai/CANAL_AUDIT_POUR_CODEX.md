@@ -6,6 +6,38 @@
 
 ---
 
+## 🔧 Lot 6 (durcissement ponctuel) — branche `audit-lot5-refactor` — 2026-06-27
+
+**A19, A20, A21 livrés. A22 déjà en place (rien à faire).**
+
+- **A21 — énumération d'utilisateurs au login** : nouveau `verify_password_or_dummy`
+  (`app/core/security.py`) — exécute toujours une vérif Argon2 (hash factice si compte
+  inconnu) pour que le temps de réponse ne révèle pas l'existence d'un identifiant.
+  Appliqué à `app/api/routes/auth.py` (login mobile) et `app/web/routes/auth.py` (login web).
+  Le verify est désormais **toujours** appelé avant le test (plus de court-circuit
+  `if not user or ...`).
+- **A20 — fuite de version sur `/health`** : la clé `version` est retirée des payloads
+  `/health` (intranet `app/main.py` + public `app/public_main.py`, branches ok et 503).
+  Le footer `app_version` des pages publiques est laissé tel quel (décision UI, hors scope).
+- **A19 — duplication `build_serial_url`** : `MirrorSyncService._build_serial_url` supprimé ;
+  le service utilise désormais `app.domain.services.build_serial_url` (source unique). Import
+  `quote` retiré de `mirror_sync.py`. Pas d'import circulaire (services ↛ mirror_sync).
+- **A22 — pin image MariaDB** : déjà fait (`docker-compose.yml` épingle `mariadb:11.4` sur
+  les deux services, Lot 3 infra). Rien à changer.
+
+**Tests** : `tests/test_lot6_audit.py` (neuf) — A21 (3 tests purs Argon2) + A20 (`/health`
+sans `version`, client no-lifespan). `tests/test_mirror_sync_characterization.py` re-cible
+`build_serial_url`. ruff clean.
+
+⚠️ **Bug de test pré-existant repéré** (PAS une régression — vérifié identique sur baseline) :
+3 tests SAV de `tests/test_security_permissions.py` (honeypot / email) passent en suite
+complète mais échouent en isolation (401 au lieu de 400). Cause : `app/web/routes/sav.py`
+capture `settings = get_settings()` **au niveau module** → insensible au `cache_clear()` +
+env des fixtures selon l'ordre d'import. Correctif suggéré : lire `public_sav_enabled` par
+requête (`Depends(get_settings)`) ou recharger le module dans la fixture. Tâche séparée.
+
+---
+
 ## 🔧 Lot 5 (refactor) en cours — branche `audit-lot5-refactor` — 2026-06-27
 
 Branche partie de `feat/cms-natif-raccourcis`. **2 items livrés, 2 items à arbitrer.**

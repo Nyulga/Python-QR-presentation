@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from urllib.parse import quote
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +18,7 @@ from app.core.config import Settings
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository
+from app.domain.services import build_serial_url
 
 
 class MirrorSyncService:
@@ -329,29 +329,6 @@ class MirrorSyncService:
         target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)
         return len(rows)
 
-    @staticmethod
-    def _build_serial_url(
-        serial: str,
-        base_url: str,
-        template: str,
-        *,
-        mirror_base_url: str = "",
-    ) -> str:
-        clean_serial = normalize_serial(serial)
-        clean_base_url = str(base_url or "").rstrip("/")
-        clean_mirror_base_url = str(mirror_base_url or "").rstrip("/")
-        clean_template = (template or "{mirror_base_url}/product?sn={serial_url}").strip()
-        values = {
-            "base_url": clean_base_url,
-            "mirror_base_url": clean_mirror_base_url,
-            "serial": clean_serial,
-            "serial_url": quote(clean_serial),
-        }
-        try:
-            return clean_template.format_map(values)
-        except (KeyError, ValueError):
-            return "{mirror_base_url}/product?sn={serial_url}".format_map(values)
-
     def _clear_legacy_tables(self, target) -> None:
         for table_name in self.LEGACY_MIRROR_TABLES:
             exists = target.execute(
@@ -549,7 +526,7 @@ class MirrorSyncService:
                 "id": row["id"],
                 "serial": row["serial"],
                 "product_family_id": row.get("product_family_id"),
-                "qr_url": self._build_serial_url(
+                "qr_url": build_serial_url(
                     str(row.get("serial") or ""),
                     self.settings.base_url,
                     qr_template,

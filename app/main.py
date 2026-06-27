@@ -152,11 +152,10 @@ async def health():
             {
                 "status": "error",
                 "database": "unreachable",
-                "version": __version__,
             },
             status_code=503,
         )
-    return {"status": "ok", "database": "ok", "version": __version__}
+    return {"status": "ok", "database": "ok"}
 
 
 @app.get("/manifest.json", include_in_schema=False)
