@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.12.1
+
+**Correctif : erreur 500 sur les pages de libellés (CMS natif).**
+
+- `GET /settings/libelles-roles` et `GET /mes-libelles` renvoyaient une 500 (`TypeError: 'builtin_function_or_method' object is not iterable`). Cause : les templates itéraient `group.items` où `group` est un dict — Jinja résolvait `.items` comme la **méthode** `dict.items` au lieu de la clé. Corrigé en accès explicite `group['items']` dans `role_ui_texts.html` et `user_ui_texts.html`. Détecté sur le banc de test local.
+
 ## 2.12.0
 
 **Historique des contrôles qualité + durcissement d'audit.**
