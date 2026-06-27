@@ -24,7 +24,11 @@ pytest_plugins = ["conftest_mariadb"]
 
 @pytest.fixture()
 def user(mariadb_session):
-    u = User(username="audit-a09", password_hash="x", role="admin")
+    # Username unique : persist() commit, et le conteneur MariaDB est partagé
+    # entre les tests (pas de rollback du commit) → éviter le doublon de username.
+    import uuid
+
+    u = User(username=f"audit-a09-{uuid.uuid4().hex[:8]}", password_hash="x", role="admin")
     mariadb_session.add(u)
     mariadb_session.flush()
     return u

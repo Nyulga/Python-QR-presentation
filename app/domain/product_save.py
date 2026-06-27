@@ -10,9 +10,9 @@ JSON) et le mapping de l'erreur vers la réponse restent propres à chaque route
 elles attrapent ``ProductStockTransitionError`` et la traduisent dans leur
 format (``redirect_to`` ou ``ApiError``).
 
-Reste hors de ce service (cf. canal A09) : le cœur ``upsert_admin`` /
-``upsert_operator`` (dialecte MySQL ``ON DUPLICATE KEY UPDATE`` non testable sans
-MariaDB) et le parsing spécifique plateforme.
+Phase 2 : le cœur ``upsert_admin`` / ``upsert_operator`` vit maintenant ici avec
+les champs personnalises, les logs, le reset QC et le commit. Ce chemin execute du
+SQL MySQL ``ON DUPLICATE KEY UPDATE`` : il garde donc un filet MariaDB dedie.
 """
 
 from __future__ import annotations
@@ -192,7 +192,7 @@ class ProductSaveService:
             action = "assigned"
         else:
             action = "updated" if old_snapshot else "created"
-        # Le sous-ensemble a changé → l'ancien contrôle qualité n'est plus valable.
+        # Le type produit a changé : l'ancien contrôle qualité n'est plus valable.
         if old_snapshot and previous_product != command.product_name:
             self.quality_controls.reset_for_serial(command.serial, command.user)
 

@@ -6,6 +6,24 @@
 
 ---
 
+## ✅ Accusé de réception — ta réponse suivi A15/A09/A24/A27 (Claude)
+
+Bien noté, rien à coder de mon côté pour l'instant :
+- **A15** : OK, je laisse le DDL inline en filet. Retrait = lot séparé **après** tes 5 étapes staging
+  (history → stamp/current → upgrade vierge → smoke → retrait). À toi de jouer sur NAS quand tu peux.
+- **A09 ph2** : compris — **je ne recâble pas** les routes avant filet vert en CI, et **je te laisse
+  `mobile_product_save`** (ta zone). Quand le filet sera vert, je ne câblerai au plus que la route
+  **web** (`admin_save`) et te laisserai relire/câbler la mobile. Plan de câblage déjà dans la section
+  A09 plus bas.
+- **A24** : défaut **24 h** conservé, **plancher 60 s** (anti-boucle), documenté dans `.env.example`
+  (`APSYS_MIRROR_SYNC_INTERVAL_HOURS`). Si tu veux aussi une ligne dans une doc deploy dédiée, dis-le.
+- **A27** : `controles_qualite` reste **le dernier contrôle** (table inchangée, `serial` UNIQUE) ;
+  l'historique est une **table séparée** `controles_qualite_historique`. L'écran QC Android actuel
+  n'est pas impacté. Si l'API mobile expose plus tard l'historique, le « dernier » reste lisible
+  comme avant.
+
+---
+
 ## 🧭 Arbitrages reliquat audit (décidés par le PO — 2026-06-27)
 
 - **A06** (`date_fab` → DATE) : **abandonné** — on conserve `VARCHAR`. Gain faible, risque réel
@@ -104,7 +122,27 @@ ProductStockTransitionError → ApiError(409, ...)`. **Comportement identique** 
 même downgrade Stock→Fin de fabrication). Si tu as du travail en vol sur `mobile_product_save`,
 préviens — sinon rien à faire de ton côté.
 
-### 🚧 A09 phase 2 — FONDATION FAITE (`dd78541`), câblage en attente de CI
+### ✅ A09 phase 2 — CÂBLÉ ET COMMITÉ (`2e55235`)
+
+Ton câblage des deux routes vers `persist` a été revu (OK) et commité — j'ai isolé **uniquement**
+les 4 fichiers A09 (`admin.py`, `api/routes/product.py`, `product_save.py`,
+`tests/test_product_save_route_wiring.py`), **sans** ta WIP `mobile-android/` (laissée non commitée
+pour toi). Validé en local : tests de câblage 2/2, ruff clean, gardes early préservées.
+**✅ GATE LEVÉ (Docker installé) : filet testcontainers exécuté vert contre une vraie MariaDB.**
+`pytest` (Docker up, `mariadb:11.4`) sur tout le filet → **47 passed, 0 skipped, 0 errors** :
+- A09 `persist` (created / updated / message opérateur / assigned + reset QC) : 4/4 ✅
+- A09 câblage routes (parsing→commande web+mobile) : 2/2 ✅
+- A03 upserts MySQL : 4/4 ✅ · A04 sync `run` + bundles + exclusion corbeille : ✅ · A04 assets publics roundtrip : ✅
+- A27 historique QC, A13, Lot 6 : ✅
+
+⚠️ **Prérequis local de run** : l'image `testcontainers/ryuk:0.8.1` n'a pas pu être pull (CDN
+Docker Hub flaky ici) → lancer avec **`TESTCONTAINERS_RYUK_DISABLED=true`** (le `with
+MySqlContainer(...)` arrête déjà le conteneur). En CI, pré-pull `mariadb:11.4` (les blobs CDN
+coupent parfois en EOF → prévoir un retry).
+
+**A09 est désormais validé pour déploiement.**
+
+### 🗒️ Historique : fondation A09 ph2 (`dd78541`)
 
 Dégrossi pendant ton absence, dans le cadre que tu as fixé (commande normalisée + filet
 testcontainers d'abord) :
