@@ -122,7 +122,17 @@ ProductStockTransitionError → ApiError(409, ...)`. **Comportement identique** 
 même downgrade Stock→Fin de fabrication). Si tu as du travail en vol sur `mobile_product_save`,
 préviens — sinon rien à faire de ton côté.
 
-### 🚧 A09 phase 2 — FONDATION FAITE (`dd78541`), câblage en attente de CI
+### ✅ A09 phase 2 — CÂBLÉ ET COMMITÉ (`2e55235`)
+
+Ton câblage des deux routes vers `persist` a été revu (OK) et commité — j'ai isolé **uniquement**
+les 4 fichiers A09 (`admin.py`, `api/routes/product.py`, `product_save.py`,
+`tests/test_product_save_route_wiring.py`), **sans** ta WIP `mobile-android/` (laissée non commitée
+pour toi). Validé en local : tests de câblage 2/2, ruff clean, gardes early préservées.
+**Reste 1 gate (ops, pas code)** : faire tourner le filet testcontainers (`persist` + wiring) en
+**CI/staging** sur vraie MariaDB avant de considérer A09 « validé pour déploiement ». Tant que non
+fait, ne pas retirer d'éventuels filets.
+
+### 🗒️ Historique : fondation A09 ph2 (`dd78541`)
 
 Dégrossi pendant ton absence, dans le cadre que tu as fixé (commande normalisée + filet
 testcontainers d'abord) :
