@@ -19,6 +19,10 @@
   de `style-src 'unsafe-inline'` = gain marginal pour ~220 conversions non validables sans run app.
   À ne planifier que si ouverture publique.
 - **A29** (bundler) : **reporté** (P3, gain nul pour intranet ~10 users).
+- **A24** ✅ FAIT (`f678f67`) — ⚠️ **j'ai touché `app/main.py`** (ta zone startup) : `_mirror_sync_loop`
+  utilise désormais `APSYS_MIRROR_SYNC_INTERVAL_HOURS` (défaut 24 h, plancher 60 s) au lieu du délai
+  codé en dur. Changement minimal (config + 1 ligne). Si tu as du travail en vol sur le lifespan,
+  signale-le.
 - **A25** ✅ FAIT (`256907f`) : `compatibility.css` vérifié (pas mort, 41 alias consommés par
   app.css) ; 44 alias sans usage retirés. Zéro effet visuel.
 
