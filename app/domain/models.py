@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -103,6 +104,12 @@ class UserDashboardLayout(Base):
 
 class Product(Base):
     __tablename__ = "Serial_Number"
+    # Audit A18 : index sur emplacement (filtres stock_list/count_stock par
+    # emplacement == "Stock"). updated_by n'est PAS indexe : il n'est utilise
+    # qu'en LIKE '%...%' (joker en tete) qu'un index B-tree ne peut pas servir.
+    __table_args__ = (
+        Index("idx_serial_number_emplacement", "emplacement"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     serial: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)

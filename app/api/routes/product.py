@@ -62,6 +62,10 @@ product_limiter = RateLimiter(
 
 @router.get("/product", name="api_product")
 async def api_product(request: Request, sn: str = "", db: Session = Depends(get_db)):
+    # Auth (audit A10) : l'acces anonyme n'est possible QUE si le login est desactive
+    # (require_authentication=false) ET le QR public active (public_qr_enabled=true).
+    # Dans ce mode vitrine, la reponse n'expose que serial/produit/statut/date_fab,
+    # derriere le rate limit + la liste blanche reseau. Defaut sur : login requis.
     if (settings.require_authentication or not settings.public_qr_enabled) and not current_user(request, db):
         raise ApiError(401, "Connexion requise.")
 

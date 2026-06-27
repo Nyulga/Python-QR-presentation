@@ -21,6 +21,7 @@ from app.domain.repositories.base import (
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     MISSING_ARTICLE_CHOICE,
+    MISSING_ARTICLE_SENTINEL,
     QUALITY_OK,
     QUALITY_IN_PROGRESS_STATUS,
     STOCK_STATUS,
@@ -756,6 +757,10 @@ class ProductRepository(AbstractProductRepository):
         return [by_serial[serial] for serial in serials if serial in by_serial]
 
     def quality_candidates(self, limit: int = 50) -> list[dict[str, Any]]:
+        # A13 : filtre métier entièrement en SQL (équivalent de
+        # is_missing_article_choice), donc plus de post-filtre Python ni de
+        # surcharge `limit×2` : la requête renvoie directement les bonnes lignes.
+        clean_limit = max(1, int(limit or 50))
         rows = self.db.execute(
             select(
                 Product,
@@ -771,23 +776,23 @@ class ProductRepository(AbstractProductRepository):
             .where(
                 Product.deleted_at.is_(None),
                 Product.produit != UNASSIGNED_PRODUCT,
+                Product.produit != MISSING_ARTICLE_SENTINEL,
                 Product.produit.notlike("Article non cr%"),
+                Product.produit.notlike("Sous-ensemble non cr%"),
                 (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
-            .limit(max(1, int(limit or 50)) * 2)
+            .limit(clean_limit)
         ).all()
         candidates = []
         for product, _quality, category_id, category_name, family_name, family_id in rows:
-            if is_missing_article_choice(product.produit):
-                continue
             payload = product_dict(product) or {}
             payload["product_family"] = family_name or ""
             payload["product_family_id"] = family_id
             payload["sous_ensemble_id"] = category_id
             payload["produit"] = category_name or product.produit
             candidates.append(payload)
-        return candidates[: max(1, int(limit or 50))]
+        return candidates
 
     @staticmethod
     def _quality_list_criteria(
