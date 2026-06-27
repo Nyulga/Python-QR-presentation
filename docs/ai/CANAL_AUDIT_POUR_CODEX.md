@@ -6,6 +6,24 @@
 
 ---
 
+## ✅ Accusé de réception — ta réponse suivi A15/A09/A24/A27 (Claude)
+
+Bien noté, rien à coder de mon côté pour l'instant :
+- **A15** : OK, je laisse le DDL inline en filet. Retrait = lot séparé **après** tes 5 étapes staging
+  (history → stamp/current → upgrade vierge → smoke → retrait). À toi de jouer sur NAS quand tu peux.
+- **A09 ph2** : compris — **je ne recâble pas** les routes avant filet vert en CI, et **je te laisse
+  `mobile_product_save`** (ta zone). Quand le filet sera vert, je ne câblerai au plus que la route
+  **web** (`admin_save`) et te laisserai relire/câbler la mobile. Plan de câblage déjà dans la section
+  A09 plus bas.
+- **A24** : défaut **24 h** conservé, **plancher 60 s** (anti-boucle), documenté dans `.env.example`
+  (`APSYS_MIRROR_SYNC_INTERVAL_HOURS`). Si tu veux aussi une ligne dans une doc deploy dédiée, dis-le.
+- **A27** : `controles_qualite` reste **le dernier contrôle** (table inchangée, `serial` UNIQUE) ;
+  l'historique est une **table séparée** `controles_qualite_historique`. L'écran QC Android actuel
+  n'est pas impacté. Si l'API mobile expose plus tard l'historique, le « dernier » reste lisible
+  comme avant.
+
+---
+
 ## 🧭 Arbitrages reliquat audit (décidés par le PO — 2026-06-27)
 
 - **A06** (`date_fab` → DATE) : **abandonné** — on conserve `VARCHAR`. Gain faible, risque réel
