@@ -27,6 +27,7 @@ from app.domain.repositories import (
     QualityControlRuleRepository,
 )
 from app.domain.mirror_sync import MirrorSyncService
+from app.domain.public_assets import PublicAssetManager
 from app.domain.services import build_serial_url
 
 from app.web.routes.common import (
@@ -297,7 +298,7 @@ async def settings_public_product_sheet(
             "families": families,
             "selected_family_id": selected_family_id,
             "selected_family": selected_family,
-            "public_assets": service.public_asset_statuses(selected_family_id),
+            "public_assets": PublicAssetManager(settings).statuses(selected_family_id),
             "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
             "mirror_configured": bool(settings.mirror_database_url),
             "mirror_target": {
@@ -352,10 +353,9 @@ async def settings_public_product_sheet_save(request: Request, db: Session = Dep
         return redirect_to("/settings/public-product-sheet", msg="Aucun Produit configure.")
     asset_updates = {
         key: await _public_asset_update_from_form(form, key)
-        for key in MirrorSyncService.PUBLIC_ASSETS
+        for key in PublicAssetManager.PUBLIC_ASSETS
     }
-    service = MirrorSyncService(db, settings)
-    assets_ok, assets_message = service.save_public_assets(asset_updates, product_family_id)
+    assets_ok, assets_message = PublicAssetManager(settings).save(asset_updates, product_family_id)
     if not assets_ok:
         return redirect_to(
             "/settings/public-product-sheet",

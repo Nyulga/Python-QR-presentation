@@ -18,17 +18,16 @@ from app.core.security import (
 from app.core.templating import render
 from app.domain.constants import (
     ADMIN_ROLES,
-    FINISHED_MANUFACTURING_STATUS,
     MISSING_ARTICLE_CHOICE,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
     SCAN_ROLES,
-    STOCK_STATUS,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
     is_missing_article_choice,
 )
+from app.domain.product_save import ProductSaveService, ProductStockTransitionError
 from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
@@ -37,7 +36,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
-    QualityControlRuleRepository,
+    UserShortcutRepository,
     product_dict,
 )
 from app.domain.services import ProductCatalogService, RolePolicy
@@ -47,6 +46,7 @@ from app.web.routes.common import (
     require_web_user,
     _selected_category,
 )
+from app.web.routes.shortcuts import resolve_shortcut_urls
 
 router = APIRouter()
 settings = get_settings()
@@ -82,6 +82,12 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
     is_admin = user.role in ADMIN_ROLES
     product_alerts = ProductAlertRepository(db).open_missing_article_alerts(20) if is_admin else []
     product_logger = ProductLogger(db)
+    # Raccourcis personnels visibles de l'utilisateur (barre du tableau de bord).
+    # Filtrés par droits effectifs dans le repository ; jamais d'URL libre. Les
+    # chemins sont résolus par nom de route (filet : route absente => écartée).
+    user_shortcuts = resolve_shortcut_urls(
+        request, UserShortcutRepository(db).get_visible(user.id, user.role)
+    )
     return render(
         request,
         "admin/index.html",
@@ -90,6 +96,7 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
             "user": user,
             "role": user.role,
             "is_admin": is_admin,
+            "user_shortcuts": user_shortcuts,
             "message": msg,
             "stats": products.stats(),
             "quality_stats": quality_controls.stats(),
@@ -210,37 +217,21 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
     emplacement_value = emplacement_input or (old.emplacement if old else "")
     ordre_fabrication_value = _product_system_value(form, "ordre_fabrication", system_options)
 
-    wants_stock = status_value == STOCK_STATUS or emplacement_input == STOCK_STATUS
-    if wants_stock:
-        quality = quality_controls.find_by_serial(serial)
-        if not QualityControlRuleRepository(db).product_ready_for_stock_ids(
-            product_category_id or (old.sous_ensemble_id if old else None),
-            product_family_id or (old.product_family_id if old else None),
-            quality,
-            product_name,
-        ):
-            return redirect_to(
-                "/products/create",
-                sn=serial,
-                msg="Stock refuse : tous les controles qualite doivent etre termines et OK.",
-            )
-        current_status = old.statut if old else ""
-        if current_status not in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}:
-            return redirect_to(
-                "/products/create",
-                sn=serial,
-                msg="Stock refuse : la fiche fin de fabrication doit d'abord etre remplie.",
-            )
-        effective_date_fab = date_fab_value or (old.date_fab if old else "")
-        effective_order = ordre_fabrication_value or (old.ordre_fabrication if old else "")
-        if not effective_date_fab or not effective_order:
-            return redirect_to(
-                "/products/create",
-                sn=serial,
-                msg="Stock refuse : date de fabrication et ordre de fabrication sont obligatoires.",
-            )
-        if status_value == STOCK_STATUS:
-            status_value = FINISHED_MANUFACTURING_STATUS
+    # A09 : validation stock partagée web/mobile (cf. app/domain/product_save.py).
+    try:
+        status_value = ProductSaveService(db).resolve_stock_transition(
+            serial=serial,
+            product_name=product_name,
+            status_value=status_value,
+            emplacement_input=emplacement_input,
+            product_category_id=product_category_id,
+            product_family_id=product_family_id,
+            date_fab_value=date_fab_value,
+            ordre_fabrication_value=ordre_fabrication_value,
+            old=old,
+        )
+    except ProductStockTransitionError as exc:
+        return redirect_to("/products/create", sn=serial, msg=exc.message)
 
     if policy.is_admin:
         products.upsert_admin(

@@ -31,6 +31,7 @@ from app.domain.constants import (
     UNASSIGNED_STATUS,
     is_missing_article_choice,
 )
+from app.domain.product_save import ProductSaveService, ProductStockTransitionError
 from app.domain.repositories import (
     CategoryRepository,
     ProductAlertRepository,
@@ -62,6 +63,10 @@ product_limiter = RateLimiter(
 
 @router.get("/product", name="api_product")
 async def api_product(request: Request, sn: str = "", db: Session = Depends(get_db)):
+    # Auth (audit A10) : l'acces anonyme n'est possible QUE si le login est desactive
+    # (require_authentication=false) ET le QR public active (public_qr_enabled=true).
+    # Dans ce mode vitrine, la reponse n'expose que serial/produit/statut/date_fab,
+    # derriere le rate limit + la liste blanche reseau. Defaut sur : login requis.
     if (settings.require_authentication or not settings.public_qr_enabled) and not current_user(request, db):
         raise ApiError(401, "Connexion requise.")
 
@@ -305,34 +310,21 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     date_fab_value = str(data.get("date_fab") or "").strip()
     ordre_fabrication_value = str(data.get("ordre_fabrication") or "").strip()
 
-    wants_stock = status_value == STOCK_STATUS or emplacement_input == STOCK_STATUS
-    if wants_stock:
-        quality = quality_controls.find_by_serial(serial)
-        if not QualityControlRuleRepository(db).product_ready_for_stock_ids(
-            product_category_id or (old.sous_ensemble_id if old else None),
-            requested_family_id or (old.product_family_id if old else None),
-            quality,
-            product_name,
-        ):
-            raise ApiError(
-                409,
-                "Stock refuse : tous les controles qualite doivent etre termines et OK.",
-            )
-        current_status = old.statut if old else ""
-        if current_status not in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}:
-            raise ApiError(
-                409,
-                "Stock refuse : la fiche fin de fabrication doit d'abord etre remplie.",
-            )
-        effective_date_fab = date_fab_value or (old.date_fab if old else "")
-        effective_order = ordre_fabrication_value or (old.ordre_fabrication if old else "")
-        if not effective_date_fab or not effective_order:
-            raise ApiError(
-                409,
-                "Stock refuse : date de fabrication et ordre de fabrication sont obligatoires.",
-            )
-        if status_value == STOCK_STATUS:
-            status_value = FINISHED_MANUFACTURING_STATUS
+    # A09 : validation stock partagée web/mobile (cf. app/domain/product_save.py).
+    try:
+        status_value = ProductSaveService(db).resolve_stock_transition(
+            serial=serial,
+            product_name=product_name,
+            status_value=status_value,
+            emplacement_input=emplacement_input,
+            product_category_id=product_category_id,
+            product_family_id=requested_family_id,
+            date_fab_value=date_fab_value,
+            ordre_fabrication_value=ordre_fabrication_value,
+            old=old,
+        )
+    except ProductStockTransitionError as exc:
+        raise ApiError(409, exc.message) from None
 
     if policy.is_admin:
         products.upsert_admin(

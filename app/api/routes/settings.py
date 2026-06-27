@@ -124,7 +124,7 @@ async def page_layout_get(
     repository = PageModuleLayoutRepository(db)
     return {
         "page": page_name,
-        "layout": repository.get_layout(user.id, page_name),
+        "layout": repository.get_layout(user.id, page_name, user.role),
         "csrf_token": csrf_token(request),
     }
 
@@ -139,6 +139,7 @@ async def page_layout_save(request: Request, db: Session = Depends(get_db)):
         user.id,
         page_name,
         data.get("layout"),
+        user.role,
     )
     if errors:
         raise ApiError(400, "Disposition de page invalide : " + " ".join(errors))
@@ -158,6 +159,6 @@ async def page_layout_reset(request: Request, db: Session = Depends(get_db)):
     return {
         "reset": True,
         "page": page_name,
-        "layout": repository.default_layout(page_name),
+        "layout": repository.default_layout(page_name, user.role),
         "csrf_token": csrf_token(request),
     }

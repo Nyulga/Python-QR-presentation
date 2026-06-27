@@ -13,7 +13,7 @@ from app.core.rate_limit import RateLimiter
 from app.core.security import (
     ApiError,
     rotate_session,
-    verify_password,
+    verify_password_or_dummy,
 )
 from app.domain.repositories import (
     CategoryRepository,
@@ -44,7 +44,9 @@ async def mobile_login(request: Request, db: Session = Depends(get_db)):
         raise ApiError(429, "Trop de tentatives. Reessaie dans quelques minutes.")
 
     user = UserRepository(db).find_by_username(username)
-    if not user or not verify_password(password, user.password_hash):
+    # A21 : vérification toujours exécutée (hash factice si compte inconnu) pour
+    # ne pas révéler l'existence d'un identifiant par le temps de réponse.
+    if not verify_password_or_dummy(password, user.password_hash if user else None):
         raise ApiError(401, "Identifiants incorrects.")
     if user.role not in ("superadmin", "admin", "operateur"):
         raise ApiError(403, "Acces refuse.")

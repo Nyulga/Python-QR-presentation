@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Iterator
 from typing import Any
 
 from sqlalchemy import case, delete, func, or_, select, update
@@ -20,6 +21,7 @@ from app.domain.repositories.base import (
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     MISSING_ARTICLE_CHOICE,
+    MISSING_ARTICLE_SENTINEL,
     QUALITY_OK,
     QUALITY_IN_PROGRESS_STATUS,
     STOCK_STATUS,
@@ -755,6 +757,10 @@ class ProductRepository(AbstractProductRepository):
         return [by_serial[serial] for serial in serials if serial in by_serial]
 
     def quality_candidates(self, limit: int = 50) -> list[dict[str, Any]]:
+        # A13 : filtre métier entièrement en SQL (équivalent de
+        # is_missing_article_choice), donc plus de post-filtre Python ni de
+        # surcharge `limit×2` : la requête renvoie directement les bonnes lignes.
+        clean_limit = max(1, int(limit or 50))
         rows = self.db.execute(
             select(
                 Product,
@@ -770,23 +776,23 @@ class ProductRepository(AbstractProductRepository):
             .where(
                 Product.deleted_at.is_(None),
                 Product.produit != UNASSIGNED_PRODUCT,
+                Product.produit != MISSING_ARTICLE_SENTINEL,
                 Product.produit.notlike("Article non cr%"),
+                Product.produit.notlike("Sous-ensemble non cr%"),
                 (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
-            .limit(max(1, int(limit or 50)) * 2)
+            .limit(clean_limit)
         ).all()
         candidates = []
         for product, _quality, category_id, category_name, family_name, family_id in rows:
-            if is_missing_article_choice(product.produit):
-                continue
             payload = product_dict(product) or {}
             payload["product_family"] = family_name or ""
             payload["product_family_id"] = family_id
             payload["sous_ensemble_id"] = category_id
             payload["produit"] = category_name or product.produit
             candidates.append(payload)
-        return candidates[: max(1, int(limit or 50))]
+        return candidates
 
     @staticmethod
     def _quality_list_criteria(
@@ -1235,7 +1241,13 @@ class ProductRepository(AbstractProductRepository):
         )
         return int(result.rowcount or 0)
 
-    def upsert_admin(self, data: dict[str, Any]) -> None:
+    def _upsert_product(self, data: dict[str, Any]) -> None:
+        """Insert/maj d'un produit par sériel (INSERT ... ON DUPLICATE KEY UPDATE).
+
+        A09/A16 : tronc commun de ``upsert_admin`` / ``upsert_operator``, dont la
+        requête était identique. Les règles propres aux rôles (champs autorisés,
+        produit non affecté, etc.) restent appliquées en amont par les routes.
+        """
         assignment = self._assignment_values(data)
         stmt = mysql_insert(Product).values(
             serial=data["serial"],
@@ -1271,41 +1283,11 @@ class ProductRepository(AbstractProductRepository):
         )
         self.db.execute(stmt)
 
+    def upsert_admin(self, data: dict[str, Any]) -> None:
+        self._upsert_product(data)
+
     def upsert_operator(self, data: dict[str, Any]) -> None:
-        assignment = self._assignment_values(data)
-        stmt = mysql_insert(Product).values(
-            serial=data["serial"],
-            product_family_id=assignment["product_family_id"],
-            sous_ensemble_id=assignment["sous_ensemble_id"],
-            produit=assignment["produit"],
-            statut=data["statut"],
-            emplacement=data.get("emplacement") or None,
-            client=data.get("client") or None,
-            date_fab=data.get("date_fab") or None,
-            ordre_fabrication=data.get("ordre_fabrication") or None,
-            commentaire=data.get("commentaire") or None,
-            updated_by=data.get("updated_by"),
-            created_by_user_id=data.get("user_id"),
-            updated_by_user_id=data.get("user_id"),
-            updated_at=func.now(),
-            deleted_at=None,
-        )
-        stmt = stmt.on_duplicate_key_update(
-            product_family_id=stmt.inserted.product_family_id,
-            sous_ensemble_id=stmt.inserted.sous_ensemble_id,
-            produit=stmt.inserted.produit,
-            statut=stmt.inserted.statut,
-            emplacement=stmt.inserted.emplacement,
-            client=stmt.inserted.client,
-            date_fab=stmt.inserted.date_fab,
-            ordre_fabrication=stmt.inserted.ordre_fabrication,
-            commentaire=stmt.inserted.commentaire,
-            updated_by=stmt.inserted.updated_by,
-            updated_by_user_id=stmt.inserted.updated_by_user_id,
-            updated_at=func.now(),
-            deleted_at=None,
-        )
-        self.db.execute(stmt)
+        self._upsert_product(data)
 
     def soft_delete_by_serial(self, serial: str, user: User) -> int:
         result = self.db.execute(
@@ -1394,11 +1376,27 @@ class ProductRepository(AbstractProductRepository):
         result = self.db.execute(delete(Product).where(Product.deleted_at.is_not(None)))
         return int(result.rowcount or 0)
 
-    def export_rows(self, include_trash: bool = False, only_unassigned: bool = False) -> list[dict[str, Any]]:
+    def export_rows_iter(
+        self,
+        include_trash: bool = False,
+        only_unassigned: bool = False,
+        batch_size: int = 1000,
+    ) -> Iterator[dict[str, Any]]:
+        """Itère les lignes d'export produit **par lots**, sans tout charger en RAM.
+
+        Lit la base par paquets via ``LIMIT/OFFSET`` (taille ``batch_size``) au lieu
+        d'un seul ``.all()`` global : sur une base de plusieurs dizaines de milliers
+        de produits, cela évite de matérialiser toutes les lignes ORM d'un coup
+        (risque d'``OOM`` sur le conteneur NAS à mémoire limitée). Chaque objet ORM
+        est détaché de la session après usage pour borner la mémoire.
+
+        Pré-condition : aucune. Effet de bord : lecture seule (aucune écriture base).
+        À consommer en flux (``StreamingResponse``) pour les gros exports.
+        """
         criteria = [Product.deleted_at.is_not(None) if include_trash else Product.deleted_at.is_(None)]
         if only_unassigned:
             criteria.append(Product.produit == UNASSIGNED_PRODUCT)
-        rows = self.db.execute(
+        base_stmt = (
             select(
                 Product,
                 Category.id.label("category_id"),
@@ -1410,16 +1408,35 @@ class ProductRepository(AbstractProductRepository):
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .where(*criteria)
             .order_by(Product.id.asc())
-        ).all()
-        exports: list[dict[str, Any]] = []
-        for product, category_id, category_name, family_name, family_id in rows:
-            payload = product_dict(product) or {}
-            payload["product_family"] = family_name or ""
-            payload["product_family_id"] = family_id
-            payload["sous_ensemble_id"] = category_id
-            payload["produit"] = category_name or product.produit
-            exports.append(payload)
-        return exports
+        )
+        size = max(1, int(batch_size))
+        offset = 0
+        while True:
+            rows = self.db.execute(base_stmt.limit(size).offset(offset)).all()
+            if not rows:
+                break
+            for product, category_id, category_name, family_name, family_id in rows:
+                payload = product_dict(product) or {}
+                payload["product_family"] = family_name or ""
+                payload["product_family_id"] = family_id
+                payload["sous_ensemble_id"] = category_id
+                payload["produit"] = category_name or product.produit
+                # Détache l'objet ORM : la mémoire ne croît pas avec le nombre de lots.
+                self.db.expunge(product)
+                yield payload
+            if len(rows) < size:
+                break
+            offset += size
+
+    def export_rows(self, include_trash: bool = False, only_unassigned: bool = False) -> list[dict[str, Any]]:
+        """Version matérialisée d'``export_rows_iter`` (liste complète en mémoire).
+
+        Conservée pour les appelants qui ont besoin de toute la liste d'un bloc
+        (p.ex. l'export mobile renvoyé en JSON, dont le contrat Android attend le
+        contenu complet). Pour les exports navigateur volumineux, préférer
+        ``export_rows_iter`` + ``StreamingResponse``.
+        """
+        return list(self.export_rows_iter(include_trash, only_unassigned))
 
 
 class ProductAlertRepository(AbstractProductAlertRepository):

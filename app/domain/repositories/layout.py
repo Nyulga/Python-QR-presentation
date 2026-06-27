@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
+from app.domain.constants import ADMIN_ROLES
 from app.domain.models import (
     UserDashboardLayout,
 )
@@ -89,6 +90,35 @@ class PageModuleLayoutRepository:
         },
     }
 
+    # Restrictions par rôle — clé absente = aucune restriction (tout rôle connecté).
+    # Miroir des protections de routes existantes (ADMIN_ROLES / superadmin).
+    MODULE_REQUIRED_ROLES: dict[str, dict[str, tuple[str, ...]]] = {
+        "catalog": {
+            "catalog_products": ADMIN_ROLES,
+            "catalog_system_attributes": ADMIN_ROLES,
+            "catalog_attribute_classes": ADMIN_ROLES,
+        },
+        "serial_generate": {
+            "serial_header": ADMIN_ROLES,
+            "serial_form": ADMIN_ROLES,
+            "serial_result": ADMIN_ROLES,
+            "serial_errors": ADMIN_ROLES,
+        },
+        "serial_manage": {
+            "serial_manage_header": ADMIN_ROLES,
+            "serial_trash_actions": ADMIN_ROLES,
+            "serial_restore_actions": ADMIN_ROLES,
+        },
+        "quality_settings": {
+            "quality_settings_header": ADMIN_ROLES,
+            "quality_settings_rules": ADMIN_ROLES,
+        },
+        "users": {
+            "users_form": ("superadmin",),
+            "users_list": ("superadmin",),
+        },
+    }
+
     def __init__(self, db: Session) -> None:
         self.db = db
 
@@ -104,10 +134,28 @@ class PageModuleLayoutRepository:
         return cls.ALLOWED_MODULES.get(str(page_name or "").strip()[:60], {})
 
     @classmethod
-    def default_layout(cls, page_name: str) -> list[dict[str, Any]]:
+    def allowed_for_role(cls, page_name: str, role: str | None) -> dict[str, dict[str, Any]]:
+        """Modules accessibles pour cette page et ce rôle.
+
+        Un module absent de MODULE_REQUIRED_ROLES est accessible à tous les rôles.
+        """
+        all_modules = cls.allowed_for_page(page_name)
+        if not role:
+            return all_modules
+        page_restrictions = cls.MODULE_REQUIRED_ROLES.get(str(page_name or "").strip()[:60], {})
+        if not page_restrictions:
+            return all_modules
+        return {
+            mid: defaults
+            for mid, defaults in all_modules.items()
+            if mid not in page_restrictions or role in page_restrictions[mid]
+        }
+
+    @classmethod
+    def default_layout(cls, page_name: str, role: str | None = None) -> list[dict[str, Any]]:
         return cls._pack_layout([
             {"id": module_id, **defaults, "visible": True}
-            for module_id, defaults in cls.allowed_for_page(page_name).items()
+            for module_id, defaults in cls.allowed_for_role(page_name, role).items()
         ])
 
     @classmethod
@@ -159,11 +207,25 @@ class PageModuleLayoutRepository:
         return packed + hidden
 
     @classmethod
-    def validate_layout(cls, page_name: str, raw_layout: Any) -> tuple[list[dict[str, Any]], list[str]]:
-        allowed = cls.allowed_for_page(page_name)
-        if not allowed:
+    def validate_layout(
+        cls, page_name: str, raw_layout: Any, role: str | None = None
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        """Valide et nettoie un layout.
+
+        Les modules inconnus ou inaccessibles pour le rôle sont silencieusement
+        ignorés (pas d'erreur) — ils ne peuvent donc pas provoquer une remise à zéro
+        complète du layout personnalisé de l'utilisateur.
+        Seuls les problèmes de format (pas une liste) restent des erreurs fatales.
+        """
+        # "Page non personnalisable" = la page n'existe pas du tout dans le registre.
+        # Si la page existe mais que le rôle n'a accès à aucun module, on retourne
+        # une liste vide sans erreur (accès silencieusement restreint).
+        if not cls.allowed_for_page(page_name):
             return [], ["Page non personnalisable."]
-        defaults = cls.default_layout(page_name)
+        allowed = cls.allowed_for_role(page_name, role)
+        if not allowed:
+            return [], []
+        defaults = cls.default_layout(page_name, role)
         defaults_by_id = {item["id"]: item for item in defaults}
         if not isinstance(raw_layout, list):
             return defaults, ["Format de disposition invalide."]
@@ -173,15 +235,12 @@ class PageModuleLayoutRepository:
         seen: set[str] = set()
         for raw_item in raw_layout[: cls.MAX_MODULES]:
             if not isinstance(raw_item, dict):
-                errors.append("Un module est invalide.")
-                continue
+                continue  # item malformé — ignoré silencieusement
             module_id = str(raw_item.get("id", "")).strip()
             if module_id not in allowed:
-                errors.append(f"Module inconnu refuse : {module_id or 'vide'}.")
-                continue
+                continue  # module inconnu ou inaccessible pour ce rôle — ignoré
             if module_id in seen:
-                errors.append(f"Module en doublon refuse : {module_id}.")
-                continue
+                continue  # doublon — ignoré
             seen.add(module_id)
             default = defaults_by_id[module_id]
             w = _bounded_int(raw_item.get("w"), 1, cls.COLUMNS, int(default["w"]))
@@ -204,7 +263,9 @@ class PageModuleLayoutRepository:
                 cleaned.append(dict(default))
         return cls._pack_layout(cleaned), errors
 
-    def get_layout(self, user_id: int, page_name: str) -> list[dict[str, Any]]:
+    def get_layout(
+        self, user_id: int, page_name: str, role: str | None = None
+    ) -> list[dict[str, Any]]:
         row = self.db.scalar(
             select(UserDashboardLayout)
             .where(
@@ -214,21 +275,22 @@ class PageModuleLayoutRepository:
             .limit(1)
         )
         if row is None:
-            return self.default_layout(page_name)
+            return self.default_layout(page_name, role)
         try:
             raw_layout = json.loads(row.layout_json)
         except json.JSONDecodeError:
-            return self.default_layout(page_name)
-        layout, errors = self.validate_layout(page_name, raw_layout)
-        return self.default_layout(page_name) if errors else layout
+            return self.default_layout(page_name, role)
+        layout, errors = self.validate_layout(page_name, raw_layout, role)
+        return self.default_layout(page_name, role) if errors else layout
 
     def save_layout(
         self,
         user_id: int,
         page_name: str,
         raw_layout: Any,
+        role: str | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        layout, errors = self.validate_layout(page_name, raw_layout)
+        layout, errors = self.validate_layout(page_name, raw_layout, role)
         if errors:
             return layout, errors
         stmt = mysql_insert(UserDashboardLayout).values(

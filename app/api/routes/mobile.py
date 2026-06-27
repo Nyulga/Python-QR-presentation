@@ -38,6 +38,15 @@ from app.api.routes.helpers import (
 router = APIRouter()
 settings = get_settings()
 
+_LOGISTIQUE_SYSTEM_LABELS = frozenset({
+    "serial", "numero", "numeroserie", "produit", "soussemble", "sousensemble",
+    "ordrefabrication", "client", "statut", "emplacement", "fiche",
+})
+
+
+def _norm_label(value: str) -> str:
+    return "".join(char for char in str(value or "").lower() if char.isalnum())
+
 
 def _bundle_public_url(db: Session, bundle_serial: str) -> str:
     base = AppSettingRepository(db).public_base_url(settings.mirror_base_url) or settings.base_url
@@ -77,28 +86,214 @@ def _order_number_from_data(data: dict[str, object]) -> str:
     return str(data.get("order_number") or data.get("label") or "").strip()[:150]
 
 
-def _serials_without_client(serials: list[str], products: ProductRepository) -> list[str]:
-    rows = {row["serial"]: row for row in products.active_by_serials(serials)}
-    return [serial for serial in serials if not str(rows.get(serial, {}).get("client") or "").strip()]
+def _logistique_system_fields(settings_repo: AppSettingRepository) -> list[dict[str, object]]:
+    """Champs fixes a remplir dans l'etape logistique, comme sur l'interface web."""
+    options = settings_repo.product_system_field_options()
+    stages = settings_repo.product_system_field_stages()
+    labels = settings_repo.product_field_labels()
+    return [
+        {"key": key, "label": labels.get(key, key), "options": options.get(key, [])}
+        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
+        if key == "client" or stages.get(key) == "logistique"
+    ]
 
 
-def _serials_missing_logistique_fields(
-    serials: list[str], products: ProductRepository, db: Session
-) -> list[str]:
-    """Numeros dont un champ obligatoire de l'etape "logistique" est vide (v2.2.0).
+def _logistique_displayed_custom_fields(db: Session) -> list[dict[str, object]]:
+    """Champs personnalises logistique affiches : les doublons de champs fixes sont exclus."""
+    return [
+        field for field in ProductFieldRepository(db).active_fields("logistique")
+        if _norm_label(str(field.get("label", ""))) not in _LOGISTIQUE_SYSTEM_LABELS
+    ]
 
-    Meme blocage que la web app (expedition / bundle) : on s'appuie sur la valeur
-    deja enregistree pour le produit.
-    """
+
+def _dict_payload(value: object) -> dict[object, object]:
+    return value if isinstance(value, dict) else {}
+
+
+def _field_payload_value(payload: dict[object, object], key: str | int) -> str:
+    return str(payload.get(str(key), payload.get(key, "")) or "").strip()
+
+
+def _mobile_items_by_serial(data: dict[str, object]) -> dict[str, dict[str, object]]:
+    items = data.get("items")
+    if not isinstance(items, list):
+        return {}
+    result: dict[str, dict[str, object]] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        serial = normalize_serial(item.get("serial", ""))
+        if serial:
+            result[serial] = item
+    return result
+
+
+def _mobile_system_value(
+    data: dict[str, object],
+    item: dict[str, object],
+    key: str,
+) -> str:
+    """Valeur d'un champ fixe mobile : valeur de lot prioritaire, puis valeur ligne."""
+    batch_fields = _dict_payload(data.get("system_fields"))
+    row_fields = _dict_payload(item.get("system_fields"))
+    value = _field_payload_value(batch_fields, key) or _field_payload_value(row_fields, key)
+    if not value and key == "client":
+        value = str(data.get("client") or item.get("client") or "").strip()
+    return value[:500]
+
+
+def _mobile_custom_values(
+    data: dict[str, object],
+    item: dict[str, object],
+    fields: list[dict[str, object]],
+) -> dict[int, str]:
+    """Valeurs personnalisees envoyees par le mobile, en conservant l'existant si absent."""
+    batch_fields = _dict_payload(data.get("custom_fields"))
+    row_fields = _dict_payload(item.get("custom_fields"))
+    values: dict[int, str] = {}
+    for field in fields:
+        field_id = int(field["id"])
+        value = (
+            _field_payload_value(batch_fields, field_id)
+            or _field_payload_value(row_fields, field_id)
+            or str(data.get(f"custom_field_{field_id}", "") or "").strip()
+            or str(item.get(f"custom_field_{field_id}", "") or "").strip()
+        )
+        if value:
+            values[field_id] = value
+    return values
+
+
+def _apply_mobile_logistique_fields(
+    data: dict[str, object],
+    serials: list[str],
+    db: Session,
+    products: ProductRepository,
+    user,
+) -> None:
+    """Applique les champs logistique recus avant validation expedition/bundle."""
+    items_by_serial = _mobile_items_by_serial(data)
+    system_fields = _logistique_system_fields(AppSettingRepository(db))
+    custom_fields = _logistique_displayed_custom_fields(db)
+    field_repo = ProductFieldRepository(db)
+    logger = ProductLogger(db)
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+
+    for serial in serials:
+        item = items_by_serial.get(serial, {})
+        for field in system_fields:
+            key = str(field["key"])
+            value = _mobile_system_value(data, item, key)
+            if value:
+                products.set_system_field(serial, key, value, user)
+
+        product = rows_by_serial.get(serial)
+        if not product:
+            continue
+        values = _mobile_custom_values(data, item, custom_fields)
+        if not values:
+            continue
+        old, new, changed = field_repo.save_values(int(product["id"]), values, user)
+        if changed:
+            logger.log(user, serial, "custom_fields_updated", old, new)
+
+
+def _missing_all_logistique_fields(
+    db: Session,
+    serials: list[str],
+    products: ProductRepository,
+) -> dict[str, list[str]]:
+    """Champs logistique encore vides apres application : tous sont obligatoires."""
+    settings_repo = AppSettingRepository(db)
+    sys_fields = _logistique_system_fields(settings_repo)
+    custom_fields = _logistique_displayed_custom_fields(db)
     field_repo = ProductFieldRepository(db)
     rows = {row["serial"]: row for row in products.active_by_serials(serials)}
-    missing: list[str] = []
+    result: dict[str, list[str]] = {}
     for serial in serials:
-        product_id = rows.get(serial, {}).get("id")
-        existing = field_repo.values_for_product(int(product_id)) if product_id else {}
-        if field_repo.missing_required_labels("logistique", {}, existing):
-            missing.append(serial)
-    return missing
+        row = rows.get(serial, {})
+        missing: list[str] = []
+        for field in sys_fields:
+            if not str(row.get(str(field["key"])) or "").strip():
+                missing.append(str(field["label"]))
+        if custom_fields and row.get("id"):
+            existing = field_repo.values_for_product(int(row["id"]))
+            for field in custom_fields:
+                if not str(existing.get(int(field["id"])) or "").strip():
+                    missing.append(str(field["label"]))
+        if missing:
+            result[serial] = missing
+    return result
+
+
+def _mobile_logistique_error(request: Request, message: str) -> dict[str, object]:
+    return {"status": "error", "message": message, "csrf_token": csrf_token(request)}
+
+
+def _prepare_mobile_logistique_action(
+    request: Request,
+    data: dict[str, object],
+    db: Session,
+    user,
+    action_word: str,
+) -> tuple[list[str], str, ProductRepository, dict[str, object] | None]:
+    """Tronc commun mobile : applique les champs, puis valide la parite web."""
+    serials = _mobile_serials(data.get("serials"))
+    products = ProductRepository(db)
+    if not serials:
+        return serials, "", products, _mobile_logistique_error(
+            request, "Aucun produit selectionne."
+        )
+
+    order_number = _order_number_from_data(data)
+    if not order_number:
+        return serials, "", products, _mobile_logistique_error(
+            request, "Numero de commande obligatoire."
+        )
+
+    _apply_mobile_logistique_fields(data, serials, db, products, user)
+    db.flush()
+    missing = _missing_all_logistique_fields(db, serials, products)
+    if missing:
+        db.rollback()
+        labels = sorted({label for labels in missing.values() for label in labels})
+        return serials, order_number, products, _mobile_logistique_error(
+            request,
+            (
+                f"Tous les champs logistique sont obligatoires avant de {action_word}. "
+                f"Champ(s) manquant(s) : {', '.join(labels[:6])} "
+                f"pour {', '.join(list(missing.keys())[:10])}."
+            ),
+        )
+    return serials, order_number, products, None
+
+
+def _logistique_context_payload(
+    request: Request,
+    user,
+    db: Session,
+    serials: list[str],
+) -> dict[str, object]:
+    products = ProductRepository(db)
+    fields = ProductFieldRepository(db)
+    rows = products.active_by_serials(serials) if serials else []
+    values_by_product = fields.values_for_products([int(row["id"]) for row in rows])
+    payload = mobile_base_payload(request, user, CategoryRepository(db))
+    payload.update(
+        {
+            "products": rows,
+            "logistique_fields": _logistique_displayed_custom_fields(db),
+            "logistique_system_fields": _logistique_system_fields(AppSettingRepository(db)),
+            "custom_values": {
+                row["serial"]: {
+                    str(field_id): value
+                    for field_id, value in values_by_product.get(int(row["id"]), {}).items()
+                }
+                for row in rows
+            },
+        }
+    )
+    return payload
 
 
 def _manufacturing_payload(
@@ -356,60 +551,45 @@ async def mobile_manufacturing_stock(request: Request, db: Session = Depends(get
     )
 
 
+@router.get("/mobile/logistique/context", name="api_mobile_logistique_context")
+async def mobile_logistique_context(request: Request, sns: str = "", db: Session = Depends(get_db)):
+    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    return _logistique_context_payload(request, user, db, _mobile_serials(sns))
+
+
 @router.post("/mobile/bundle/create", name="api_mobile_bundle_create")
 async def mobile_bundle_create(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
-    serials = [normalize_serial(value) for value in (data.get("serials") or [])]
-    serials = list(dict.fromkeys(s for s in serials if s))
-    if not serials:
-        return {
-            "status": "error",
-            "message": "Aucun produit selectionne.",
-            "csrf_token": csrf_token(request),
-        }
-    order_number = _order_number_from_data(data)
-    if not order_number:
-        return {
-            "status": "error",
-            "message": "Numero de commande obligatoire.",
-            "csrf_token": csrf_token(request),
-        }
-    products = ProductRepository(db)
-    missing = _serials_without_client(serials, products)
-    if missing:
-        return {
-            "status": "error",
-            "message": f"Client obligatoire pour : {', '.join(missing[:10])}.",
-            "csrf_token": csrf_token(request),
-        }
-    missing_fields = _serials_missing_logistique_fields(serials, products, db)
-    if missing_fields:
-        return {
-            "status": "error",
-            "message": f"Champ(s) logistique obligatoire(s) non rempli(s) pour : {', '.join(missing_fields[:10])}.",
-            "csrf_token": csrf_token(request),
-        }
+    serials, order_number, products, error = _prepare_mobile_logistique_action(
+        request, data, db, user, "creer un bundle"
+    )
+    if error is not None:
+        return error
+
     bundle = BundleRepository(db).create_bundle(serials, order_number, user)
     if bundle is None:
-        return {
-            "status": "error",
-            "message": "Creation du bundle impossible.",
-            "csrf_token": csrf_token(request),
-        }
+        return _mobile_logistique_error(request, "Creation du bundle impossible.")
+    shipped = products.set_emplacement(serials, "Expedie", user)
     ProductLogger(db).log(
         user,
         bundle.serial,
         "bundle_created",
         None,
-        {"products": serials, "count": len(serials), "order_number": order_number},
+        {
+            "products": serials,
+            "count": len(serials),
+            "order_number": order_number,
+            "shipped": shipped,
+        },
     )
     db.commit()
     return {
         "status": "ok",
         "serial": bundle.serial,
         "count": len(serials),
+        "shipped": shipped,
         "public_url": _bundle_public_url(db, bundle.serial),
         "csrf_token": csrf_token(request),
     }
@@ -420,28 +600,12 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
-    serials = [normalize_serial(value) for value in (data.get("serials") or [])]
-    serials = list(dict.fromkeys(s for s in serials if s))
-    if not serials:
-        return {"status": "error", "message": "Aucun produit selectionne.", "csrf_token": csrf_token(request)}
-    order_number = _order_number_from_data(data)
-    if not order_number:
-        return {"status": "error", "message": "Numero de commande obligatoire.", "csrf_token": csrf_token(request)}
-    products = ProductRepository(db)
-    missing = _serials_without_client(serials, products)
-    if missing:
-        return {
-            "status": "error",
-            "message": f"Client obligatoire pour : {', '.join(missing[:10])}.",
-            "csrf_token": csrf_token(request),
-        }
-    missing_fields = _serials_missing_logistique_fields(serials, products, db)
-    if missing_fields:
-        return {
-            "status": "error",
-            "message": f"Champ(s) logistique obligatoire(s) non rempli(s) pour : {', '.join(missing_fields[:10])}.",
-            "csrf_token": csrf_token(request),
-        }
+    serials, order_number, products, error = _prepare_mobile_logistique_action(
+        request, data, db, user, "expedier"
+    )
+    if error is not None:
+        return error
+
     count = products.set_emplacement(serials, "Expedie", user)
     if count:
         ProductLogger(db).log(

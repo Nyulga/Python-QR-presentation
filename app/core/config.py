@@ -9,7 +9,7 @@ from functools import lru_cache
 from typing import Annotated, Any
 from urllib.parse import quote_plus
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 CsvList = Annotated[list[str], NoDecode]
@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     mirror_db_user: str = ""
     mirror_db_pass: str = ""
     mirror_public_base_url: str = ""
+    # A24 : intervalle de la synchronisation miroir automatique (heures). Défaut 24h.
+    mirror_sync_interval_hours: float = 24.0
 
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(
@@ -78,14 +80,6 @@ class Settings(BaseSettings):
     require_authentication: bool = False
     public_qr_enabled: bool = True
     public_sav_enabled: bool = True
-
-    # Lien optionnel "CMS interne" (Directus) affiche seulement au superadmin.
-    # Vide par defaut => aucun lien affiche, aucun impact. Module 100% separe :
-    # l'app QR ne contacte jamais Directus, elle ouvre juste cette URL en lien.
-    directus_admin_url: str = Field(
-        default="",
-        validation_alias=AliasChoices("APSYS_DIRECTUS_ADMIN_URL", "DIRECTUS_ADMIN_URL"),
-    )
 
     # Journalisation / capture des bugs (voir app/core/logging.py).
     log_level: str = "INFO"

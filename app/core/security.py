@@ -84,6 +84,28 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return password_context.verify(password, candidate)
 
 
+# Hash Argon2 factice (audit A21) : permet d'exécuter une vérification même
+# quand le compte n'existe pas, afin que le temps de réponse du login ne révèle
+# pas l'existence d'un identifiant (énumération d'utilisateurs). Calculé une fois
+# au chargement du module, sur un secret aléatoire jamais utilisable.
+_DUMMY_PASSWORD_HASH = password_context.hash(secrets.token_urlsafe(16))
+
+
+def verify_password_or_dummy(password: str, stored_hash: str | None) -> bool:
+    """Vérifie le mot de passe en temps quasi constant vis-à-vis de l'existence du compte.
+
+    Si ``stored_hash`` est absent (utilisateur inconnu), on exécute tout de même
+    une vérification Argon2 contre un hash factice puis on renvoie ``False`` : le
+    coût de calcul est comparable à celui d'un vrai compte, ce qui neutralise le
+    canal temporel d'énumération (audit A21).
+    """
+
+    if not stored_hash:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
+        return False
+    return verify_password(password, stored_hash)
+
+
 def csrf_token(request: Request) -> str:
     token = request.session.get("csrf_token")
     if not isinstance(token, str) or not token:

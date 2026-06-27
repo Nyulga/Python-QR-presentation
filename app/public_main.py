@@ -166,7 +166,7 @@ async def health():
     engine = mirror_public_engine()
     if engine is None:
         return JSONResponse(
-            {"status": "error", "database": "mirror_not_configured", "version": __version__},
+            {"status": "error", "database": "mirror_not_configured"},
             status_code=503,
         )
     try:
@@ -174,10 +174,10 @@ async def health():
             connection.execute(text("SELECT 1"))
     except SQLAlchemyError:
         return JSONResponse(
-            {"status": "error", "database": "mirror_unreachable", "version": __version__},
+            {"status": "error", "database": "mirror_unreachable"},
             status_code=503,
         )
-    return {"status": "ok", "database": "mirror_ok", "version": __version__}
+    return {"status": "ok", "database": "mirror_ok"}
 
 
 @app.get("/product", include_in_schema=False)

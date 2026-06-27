@@ -45,6 +45,29 @@ services:
       retries: 5
       start_period: 30s
 
+  # A07 : dump quotidien compressé, rétention 7 jours. Premier dump au démarrage du conteneur.
+  apsys-backup:
+    image: mariadb:11.4
+    container_name: apsys-qr-backup
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - app-backups:/backups
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          mariadb-dump -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" \
+            | gzip > /backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz \
+            && find /backups -name '*.sql.gz' -mtime +7 -delete \
+            && echo "Backup OK $$(date)";
+          sleep 86400;
+        done
+
 volumes:
   db-data:
   app-backups:

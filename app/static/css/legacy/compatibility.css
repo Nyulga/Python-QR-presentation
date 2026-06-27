@@ -6,6 +6,10 @@
 
    REGLE : supprimer chaque alias des que l'ecran concerne est migre.
    Ne jamais ajouter de styles ici — uniquement des alias de variables.
+
+   Audit A25 (2026-06-27) : fichier VERIFIE, pas mort — 41 alias encore consommes
+   par app.css (legacy). 44 alias sans aucun usage (css/html/js) ont ete retires.
+   Suppression complete du fichier = fin de la migration app.css (lots CSS).
    ============================================================================= */
 
 :root {
@@ -14,18 +18,8 @@
      GROUPE 1 — Navy sidebar
      Dependants : tous les ecrans (shell). Retrait : Lot 1 (migration shell.css)
      ------------------------------------------------------------------------- */
-  --innled-navy-950: var(--navy-900);
   --innled-navy-900: var(--navy-900);
-  --innled-navy-850: var(--navy-800);
   --innled-navy-800: var(--navy-800);
-  --innled-navy-700: var(--navy-700);
-  --color-sidebar-start: var(--navy-700);
-  --color-sidebar-end:   var(--navy-900);
-  --sidebar-start:       var(--navy-700);
-  --sidebar-end:         var(--navy-900);
-  --sidebar-active:      var(--gold-deep);
-  --sidebar-hover:       rgba(255, 255, 255, 0.08);
-  --color-sidebar-hover: rgba(255, 255, 255, 0.08);
 
   /* -------------------------------------------------------------------------
      GROUPE 2 — Marque (brand) — app.css lignes 186, 370, 427, 437, 796, 1154, 1284, 3106
@@ -46,17 +40,10 @@
   --blue:               var(--info);
   --muted:              var(--text-muted);
   --line:               var(--border);
-  --amber-soft:         color-mix(in srgb, var(--warn) 12%, var(--card));
-  --blue-soft:          color-mix(in srgb, var(--info) 12%, var(--card));
-  --green-soft:         color-mix(in srgb, var(--ok-icon) 12%, var(--card));
-  --red-soft:           color-mix(in srgb, var(--danger) 8%, var(--card));
   --innled-blue:        var(--info);
   --gold-dark:          var(--gold-deep);
-  --color-primary-soft: color-mix(in srgb, var(--info) 12%, var(--card));
   --color-danger-soft:  color-mix(in srgb, var(--danger) 8%, var(--card));
   --color-success-soft: color-mix(in srgb, var(--ok-icon) 12%, var(--card));
-  --color-warning-soft: color-mix(in srgb, var(--warn) 12%, var(--card));
-  --color-surface-soft: var(--cream);
   --surface-soft:       var(--cream);
 
   /* -------------------------------------------------------------------------
@@ -64,9 +51,7 @@
      Dependants : cartes legacy app.css.
      Retrait : Lot 1-2 (migration shell + dashboard)
      ------------------------------------------------------------------------- */
-  --shadow-card:  var(--sh-card);
   --shadow-soft:  var(--sh-panel);
-  --shadow-navy:  var(--sh-frame);
 
   /* -------------------------------------------------------------------------
      GROUPE 5 — Rayons (ancienne nomenclature)
@@ -78,7 +63,6 @@
   --radius-md:  var(--r-field);
   --radius-lg:  var(--r-panel);
   --radius-xl:  28px;
-  --sidebar-width: var(--sidebar-w);
 
   /* -------------------------------------------------------------------------
      GROUPE 6 — Or / creme
@@ -87,14 +71,9 @@
      ------------------------------------------------------------------------- */
   --innled-gold:       var(--gold);
   --innled-gold-light: var(--gold-light);
-  --innled-gold-soft:  color-mix(in srgb, var(--gold) 14%, var(--card));
   --innled-gold-dark:  var(--gold-deep);
-  --innled-cream:      var(--cream);
   --innled-cream-2:    var(--card);
   --innled-bg:         var(--cream-bg);
-  --bg-app:            var(--cream-bg);
-  --bg-main:           var(--cream);
-  --innled-white:      var(--card);
 
   /* -------------------------------------------------------------------------
      GROUPE 7 — Texte
@@ -104,7 +83,6 @@
   --innled-text:       var(--ink);
   --innled-text-soft:  var(--text-muted);
   --innled-text-muted: var(--text-faint);
-  --text-main:         var(--ink);
   --color-text:        var(--ink);
   --color-text-muted:  var(--text-muted);
 
@@ -114,12 +92,9 @@
      Retrait : Lot 1
      ------------------------------------------------------------------------- */
   --innled-border:      var(--border-strong);
-  --innled-border-soft: var(--border);
   --color-border:       var(--field-border);
-  --border-color:       var(--field-border);
   --surface:            var(--card);
   --color-surface:      var(--card);
-  --color-bg:           var(--cream-bg);
   --bg:                 var(--cream-bg);
 
   /* -------------------------------------------------------------------------
@@ -128,29 +103,14 @@
      Retrait : Lot 3-6
      ------------------------------------------------------------------------- */
   --innled-success:      var(--ok-icon);
-  --innled-success-soft: color-mix(in srgb, var(--ok-icon) 12%, var(--card));
   --innled-danger:       var(--danger);
-  --innled-danger-soft:  color-mix(in srgb, var(--danger) 8%, var(--card));
   --innled-warning:      var(--warn);
-  --innled-warning-soft: color-mix(in srgb, var(--warn) 12%, var(--card));
-  --color-success:       var(--ok-icon);
-  --color-danger:        var(--danger);
-  --color-warning:       var(--warn);
-  --success:             var(--ok-icon);
-  --success-soft:        color-mix(in srgb, var(--ok-icon) 12%, var(--card));
-  --danger-soft:         color-mix(in srgb, var(--danger) 8%, var(--card));
-  --warning-soft:        color-mix(in srgb, var(--warn) 12%, var(--card));
-  --primary:             var(--info);
-  --primary-dark:        var(--navy-700);
   --color-primary:       var(--info);
-  --color-primary-dark:  var(--navy-700);
 
   /* -------------------------------------------------------------------------
      GROUPE 10 — Layout divers (app.css variables de grille)
      Dependants : grilles module app.css.
      Retrait : Lot 1 (suppression regles app.css inutilisees)
      ------------------------------------------------------------------------- */
-  --module-grid-row: auto;
-  --flat-gap:        0px;
   --flat-rule:       none;
 }

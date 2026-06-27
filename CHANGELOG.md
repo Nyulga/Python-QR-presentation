@@ -1,5 +1,77 @@
 # Changelog
 
+## 2.12.0
+
+**Historique des contrôles qualité + durcissement d'audit.**
+
+- **Historique QC (audit A27)** : nouvelle table `controles_qualite_historique` (append-only). `controles_qualite` ne gardait qu'une ligne par numéro de série — un re-contrôle écrasait le précédent sans trace. Désormais chaque enregistrement (`event="saved"`) et chaque réinitialisation (`event="reset"`, instantané pris **avant** l'écrasement) est conservé. Affiché dans **Historique produit** (`/products/history`), panneau « Historique contrôles qualité », du plus récent au plus ancien. Le nettoyage « reset test » (`delete_history` / `delete_all_history`) efface aussi l'historique correspondant. Révision Alembic `0004` + filet de création au démarrage.
+- **Index `emplacement` (A18)** : `idx_serial_number_emplacement` (filtres stock). Révision Alembic `0003`.
+- **Perf liste QC (A13)** : `quality_candidates` pousse tout le filtre métier en SQL (plus de post-filtre Python sur `limit×2`).
+- **Mutualisation web/mobile (A09 phase 1)** : validation de passage en stock partagée via `ProductSaveService.resolve_stock_transition` (mêmes contrôles et messages web + mobile). Phase 2 (cœur upsert) : fondation `ProductSaveCommand` / `persist` + filet testcontainers, câblage des routes à venir.
+- **Migrations base miroir (A15)** : environnement Alembic dédié `alembic/mirror/` + runner `scripts/mirror_migrate.py` (le DDL des tables miroir sort du runtime ; filet inline conservé en transition).
+- **Intervalle de sync miroir configurable (A24)** : `APSYS_MIRROR_SYNC_INTERVAL_HOURS` (défaut 24 h, plancher 60 s) au lieu d'un délai codé en dur.
+- **Nettoyage CSS (A25)** : `compatibility.css` élagué (44 alias morts retirés, 41 encore utilisés conservés).
+- **Doc sécurité (A10)** : `/api/product` documenté — accès anonyme uniquement si `require_authentication=false` ET `public_qr_enabled=true` (défaut : login requis).
+- **Fix verrou SAV public** : `sav.py` lit `public_sav_enabled` / `require_authentication` par requête (plus de settings figé à l'import).
+
+## 2.11.0
+
+**Logistique mobile — parité complète avec le web + endpoint contexte.**
+
+- **Nouveau `GET /api/mobile/logistique/context?sns=...`** : retourne pour un lot de sériels les produits, les champs fixes logistique (labels, options), les champs personnalisés logistique affichés (doublons de champs système exclus), et les valeurs déjà enregistrées par produit. L'app Android l'appelle avant d'afficher l'écran logistique.
+- **`POST /api/mobile/bundle/create` — comportement aligné web** : crée le bundle *puis* passe tous les produits en `Expedie` (avant seul le bundle était créé). La réponse inclut désormais `shipped` (nombre de produits expédiés) et `public_url`.
+- **Validation logistique unifiée (`_prepare_mobile_logistique_action`)** : tronc commun bundle + ship — numéro de commande obligatoire, application de tous les champs fixes logistique (batch → ligne) et de tous les champs personnalisés logistique, `db.flush()` + vérification parité web (`_missing_all_logistique_fields`) puis `db.rollback()` si champ manquant. Tous les champs affichés sont obligatoires (champs fixes *et* personnalisés), identique au comportement web v2.4.0.
+- **Compatibilité ascendante** : `order_number` prioritaire, `label` lu en fallback (ancienne app 0.9.22). Champs envoyés par lot (`system_fields`, `custom_fields`) ou par ligne (`items[].system_fields`, `items[].custom_fields`).
+- **Fix robustesse** : extraction des sériels dans `_prepare_mobile_logistique_action` via `_mobile_serials()` (gère array JSON *et* string CSV) — cohérent avec `GET /mobile/logistique/context`.
+- **Tests** : `tests/test_mobile_logistique.py` (3 tests, pattern no-lifespan SQLite) — contexte filtre les doublons de champs système, ship applique `system_fields.client`, bundle bloque si champ manquant puis expédie quand tout est rempli.
+- **Android 0.9.23** : `logisticsContext()`, `SystemFieldDto`, `MobileLogisticsContextResponse`, nouveaux champs `BundleCreateRequest`/`ShipRequest`, champ `shipped` dans la réponse bundle. `versionCode` 33.
+
+## 2.10.0
+
+CMS natif (Lot 4) — **retrait contrôlé de Directus** (app uniquement ; commandes NAS ci-dessous).
+
+- **`config.py`** : champ `directus_admin_url` (+ variables d'env `APSYS_DIRECTUS_ADMIN_URL` / `DIRECTUS_ADMIN_URL`) supprimés. La variable d'env sera ignorée si elle subsiste dans un `.env` existant.
+- **`templating.py`** : injection de `directus_admin_url` dans le contexte de base retirée (+ import `get_settings` devenu inutile retiré).
+- **`web/routes/cms.py`** : référence `settings.directus_admin_url` retirée du contexte rendu et docstring mis à jour.
+- **`templates/cms/intranet.html`** : bloc `{% if directus_admin_url %}` (bouton « Ouvrir Directus ») supprimé.
+- **Docs archivées** : `docs/DIRECTUS_CMS_COLLECTIONS.md` et `docs/DIRECTUS_CMS_DEPLOYMENT.md` déplacés dans `docs/archive/` (conservés pour référence, non utilisés).
+- **NAS (commandes à exécuter manuellement — non exécutées par l'agent)** :
+  1. Sauvegarde à froid : `docker compose -f docker-compose.directus.yml stop && tar czf backups/directus-migration/$(date +%F)/directus-full.tar.gz directus/ .env.directus`
+  2. Dump SQL : `docker exec apsys-directus-db sh -c 'mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" apsys_directus_cms' > backups/directus-migration/$(date +%F)/directus_cms.sql`
+  3. Retrait du stack : `docker compose -f docker-compose.directus.yml down`
+  4. Retirer `DIRECTUS_ADMIN_URL` du `.env` de l'app QR si présent (sinon ignoré).
+
+## 2.9.0
+
+CMS natif (Lot 3) — **filtrage des widgets de page par permissions effectives de l'utilisateur**.
+
+- **`MODULE_REQUIRED_ROLES` (domaine pur)** : registre de restrictions par rôle ajouté à `PageModuleLayoutRepository`. Miroir des protections de routes existantes — les pages déjà protégées (catalogue, génération/gestion de sériels, réglages QC, utilisateurs) ont leurs modules assortis des mêmes rôles requis (`ADMIN_ROLES` ou `superadmin` uniquement).
+- **`allowed_for_role(page, role)`** : nouvelle classmethod qui retourne le sous-ensemble de modules accessible pour un rôle donné. Module absent du registre de restrictions = accessible à tous les rôles. `role=None` = rétrocompatibilité totale (aucun filtrage).
+- **`default_layout(page, role=None)`, `validate_layout(page, raw, role=None)`, `get_layout(user_id, page, role=None)`, `save_layout(user_id, page, raw, role=None)`** : chaque méthode propage le rôle pour garantir qu'un utilisateur ne voit que les modules qui lui sont autorisés, y compris lors du chargement d'un layout persisté après un changement de rôle.
+- **Correction bug « wipe on unknown »** : un module inconnu ou inaccessible dans un layout persisté est désormais **ignoré silencieusement** (plus de remise à zéro de toute la personnalisation de l'utilisateur). Seul un format invalide (pas une liste) déclenche encore une erreur fatale.
+- **API `/api/page-layout`** (get / save / reset) : les trois endpoints transmettent désormais `user.role` au repo — le layout retourné ne peut plus contenir de module hors portée du rôle.
+- **Tests** : `tests/test_layout_modules.py` (16 tests purs, sans base) — filtrage par rôle, défaut vide pour rôle non autorisé, skip silencieux module inconnu/doublon/inaccessible, erreur fatale sur format invalide, rétrocompatibilité `role=None`.
+
+## 2.8.0
+
+CMS natif (Lot 2a) — **hiérarchie de libellés d'interface** (défaut < global < rôle < utilisateur).
+
+- **Libellés personnels par utilisateur** : chaque utilisateur connecté renomme pour lui-même les libellés de l'interface via la page **« Mes libellés »** (`/mes-libelles`), ou restaure les valeurs héritées. Les libellés résolus suivent la priorité **défaut APSYS < global (admin) < rôle < utilisateur** (mission §5). La **clé technique reste stable** : seule la valeur affichée change ; routes, permissions et exports continuent d'utiliser les clés internes.
+- **Résolution en cascade centralisée** : nouveau domaine pur `app/domain/ui_texts.py` (fusion + validation par liste blanche de clés) ; `AppSettingRepository.resolved_ui_texts(user, role)` assemble les couches et **met en cache le résultat par (rôle, utilisateur)** avec le même TTL que la base globale, purgé à toute écriture. Le rendu (`templating.render`) passe désormais l'utilisateur → un libellé personnalisé s'applique partout.
+- **Sans nouvelle table ni migration** : la surcouche rôle vit dans `app_settings` (clé `ui_texts_role:<role>`), la surcouche utilisateur dans la table existante `user_dashboard_layouts` (page `user_ui_texts:labels`).
+- **Édition des libellés par rôle (admin)** : le superadmin définit des libellés propres à un rôle via **« Libellés par rôle »** (`/settings/libelles-roles`) — ils priment sur le global et restent surchargeables par chaque utilisateur (Lot 2b).
+- **Compatibilité totale** : sans aucune surcouche, le comportement est identique aux libellés globaux actuels.
+- **Tests** : `tests/test_ui_texts.py` (8 tests purs) — ordre de cascade, clé inconnue ignorée, valeur vide/bornée, retour à la valeur héritée.
+
+## 2.7.0
+
+CMS natif (Lot 1) — **raccourcis personnels du tableau de bord** (première brique du remplacement de Directus par une personnalisation native).
+
+- **Raccourcis personnels par utilisateur** : chaque utilisateur compose sa barre de raccourcis sur le tableau de bord (`/admin`) — ajouter/retirer, renommer, réordonner, masquer, puis restaurer les valeurs par défaut, via la page **« Mes raccourcis »** (`/raccourcis`). Les préférences persistent après déconnexion/reconnexion.
+- **Registre officiel sécurisé** : les raccourcis proviennent d'une **liste blanche** (`app/domain/shortcuts.py`, domaine pur) — clé technique stable → nom de route → permission → libellé par défaut → icône. **Aucune URL libre** : l'utilisateur ne choisit qu'une clé du registre ; le serveur revalide systématiquement (clé connue, droits effectifs du rôle, libellé borné et échappé). Un raccourci devenu hors droits est **filtré automatiquement**.
+- **Sans nouvelle table ni migration** : les préférences réutilisent la table existante `user_dashboard_layouts` (préfixe `user_shortcuts:`), comme les dispositions de modules et de colonnes. Les chemins sont résolus par **nom de route** (`request.url_path_for`), jamais en dur.
+- **Tests** : `tests/test_shortcuts.py` (18 tests purs, sans base) — intégrité du registre, filtrage par rôle, validation (clé inconnue / URL ou HTML injecté / doublon / bornes), résolution d'affichage, retrait automatique d'un raccourci inaccessible.
+
 ## 2.6.1
 
 Recalage des étiquettes série L6008 sur le gabarit Avery officiel.

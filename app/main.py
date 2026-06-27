@@ -136,10 +136,13 @@ def _run_mirror_sync_once() -> None:
 
 
 async def _mirror_sync_loop() -> None:
+    # A24 : intervalle configurable (APSYS_MIRROR_SYNC_INTERVAL_HOURS, défaut 24h).
+    # Plancher à 60 s pour éviter une boucle serrée si la valeur est nulle/négative.
+    interval_seconds = max(60, int(settings.mirror_sync_interval_hours * 3600))
     await asyncio.sleep(60)
     while True:
         await asyncio.to_thread(_run_mirror_sync_once)
-        await asyncio.sleep(24 * 60 * 60)
+        await asyncio.sleep(interval_seconds)
 
 
 @app.get("/health", include_in_schema=False)
@@ -152,11 +155,10 @@ async def health():
             {
                 "status": "error",
                 "database": "unreachable",
-                "version": __version__,
             },
             status_code=503,
         )
-    return {"status": "ok", "database": "ok", "version": __version__}
+    return {"status": "ok", "database": "ok"}
 
 
 @app.get("/manifest.json", include_in_schema=False)

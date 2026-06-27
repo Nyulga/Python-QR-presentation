@@ -733,7 +733,40 @@ class MainActivity : AppCompatActivity() {
       return
     }
     showNativeLoading("Actions logistique") { showLogisticsActions() }
-    nativeContent.removeAllViews()
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().logisticsContext(serials.joinToString(",")),
+            MobileLogisticsContextResponse::class.java
+          )
+        }
+      }
+
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { response ->
+          updateCsrf(response.csrfToken)
+          response.products.orEmpty().forEach { product ->
+            product.serial?.takeIf { it.isNotBlank() }?.let { serial -> batchProducts[serial] = product }
+          }
+          renderLogisticsActions(serials, response)
+        }
+        .onFailure {
+          renderLogisticsActions(serials, MobileLogisticsContextResponse())
+          addText(
+            it.localizedMessage ?: "Champs logistique indisponibles, controle serveur conserve.",
+            textSize = 13f,
+            bold = true
+          )
+        }
+    }
+  }
+
+  private fun renderLogisticsActions(
+    serials: List<String>,
+    context: MobileLogisticsContextResponse
+  ) {
     addText("${serials.size} produit(s) en stock selectionne(s).", textSize = 16f, bold = true)
     serials.forEach { serial ->
       val product = batchProducts[serial]
@@ -747,40 +780,121 @@ class MainActivity : AppCompatActivity() {
       addText("Date : ${product?.dateFab.orEmpty()}  |  OF : ${product?.ordreFabrication.orEmpty()}", card, 13f)
     }
 
-    val existingClients = serials
-      .mapNotNull { batchProducts[it]?.client?.trim()?.takeIf { value -> value.isNotBlank() } }
-      .distinct()
-    val clientChoices = listOf("") + cleanOptions(activeClientOptions + existingClients)
-    if (clientChoices.size == 1) {
-      addText(
-        "Aucun client configure dans les choix fixes. Ajoute les clients dans la personnalisation des champs fixes.",
-        textSize = 13f,
-        bold = true
-      )
+    addSection("Champs logistique du lot")
+    val systemFields = context.logistiqueSystemFields.orEmpty().ifEmpty {
+      listOf(SystemFieldDto("client", "Client", activeClientOptions))
     }
-    val clientSpinner = addSpinner(
-      "Client pour le lot",
-      clientChoices,
-      existingClients.singleOrNull().orEmpty()
-    )
+    val systemEditors = systemFields.map { field -> addSystemFieldEditor(field, serials, context) }
+    val customEditors = context.logistiqueFields.orEmpty().map { field ->
+      addCustomFieldEditor(field, commonCustomValue(serials, field.id, context), nativeContent, "Lot - ")
+    }
     val orderNumberInput = addInput("Numero de commande")
 
     addButton("Creer un bundle", primary = true) {
       createBundleFromBatch(
         orderNumberInput.text?.toString().orEmpty(),
-        selected(clientSpinner)
+        systemValuesFromEditors(systemEditors),
+        customValuesFromEditors(customEditors)
       )
     }
     addButton("Expedier sans bundle", primary = true) {
       shipBatch(
-        selected(clientSpinner),
+        systemValuesFromEditors(systemEditors),
+        customValuesFromEditors(customEditors),
         orderNumberInput.text?.toString().orEmpty()
       )
     }
     addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
   }
 
-  private fun createBundleFromBatch(orderNumber: String = "", client: String = "") {
+  private fun addSystemFieldEditor(
+    field: SystemFieldDto,
+    serials: List<String>,
+    context: MobileLogisticsContextResponse
+  ): SystemFieldEditor {
+    val label = field.label.orEmpty().ifBlank { field.key }
+    val existingValues = serials
+      .map { productSystemValue(batchProducts[it], field.key).trim() }
+      .filter { it.isNotBlank() }
+      .distinct()
+    val rawOptions = mutableListOf<String>()
+    rawOptions.addAll(field.options.orEmpty())
+    rawOptions.addAll(context.systemFieldOptions?.get(field.key).orEmpty())
+    if (field.key == "client") {
+      rawOptions.addAll(activeClientOptions)
+      if (rawOptions.isEmpty() && existingValues.isEmpty()) {
+        addText(
+          "Aucun client configure dans les choix fixes. Ajoute les clients dans la personnalisation des champs fixes.",
+          textSize = 13f,
+          bold = true
+        )
+      }
+    }
+    rawOptions.addAll(existingValues)
+    val selectedValue = commonSystemValue(serials, field.key)
+    val options = cleanOptions(rawOptions)
+    return if (options.isNotEmpty()) {
+      SystemFieldEditor(
+        field.key,
+        spinner = addSpinner("$label pour le lot", listOf("") + options, selectedValue)
+      )
+    } else {
+      SystemFieldEditor(field.key, input = addInput("$label pour le lot", selectedValue))
+    }
+  }
+
+  private fun productSystemValue(product: ProductDto?, key: String): String {
+    return when (key) {
+      "client" -> product?.client.orEmpty()
+      "emplacement" -> product?.emplacement.orEmpty()
+      "date_fab" -> product?.dateFab.orEmpty()
+      "ordre_fabrication" -> product?.ordreFabrication.orEmpty()
+      else -> ""
+    }
+  }
+
+  private fun commonSystemValue(serials: List<String>, key: String): String {
+    val values = serials.map { productSystemValue(batchProducts[it], key).trim() }
+    if (values.isEmpty() || values.any { it.isBlank() }) {
+      return ""
+    }
+    return values.first().takeIf { value -> values.all { it == value } }.orEmpty()
+  }
+
+  private fun commonCustomValue(
+    serials: List<String>,
+    fieldId: Int,
+    context: MobileLogisticsContextResponse
+  ): String {
+    val values = serials.map { serial ->
+      context.customValues?.get(serial)?.get(fieldId.toString()).orEmpty().trim()
+    }
+    if (values.isEmpty() || values.any { it.isBlank() }) {
+      return ""
+    }
+    return values.first().takeIf { value -> values.all { it == value } }.orEmpty()
+  }
+
+  private fun systemEditorValue(editor: SystemFieldEditor): String {
+    return editor.spinner?.let { selected(it) }
+      ?: editor.input?.text?.toString().orEmpty()
+  }
+
+  private fun systemValuesFromEditors(editors: List<SystemFieldEditor>): Map<String, String> {
+    return editors.associate { it.key to systemEditorValue(it).trim() }
+      .filterValues { it.isNotBlank() }
+  }
+
+  private fun customValuesFromEditors(editors: List<CustomFieldEditor>): Map<String, String> {
+    return editors.associate { it.fieldId.toString() to customEditorValue(it).trim() }
+      .filterValues { it.isNotBlank() }
+  }
+
+  private fun createBundleFromBatch(
+    orderNumber: String = "",
+    systemFields: Map<String, String> = emptyMap(),
+    customFields: Map<String, String> = emptyMap()
+  ) {
     val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
     if (serials.isEmpty()) {
       showLogisticsMessage("Aucun produit verifie dans le lot")
@@ -791,7 +905,9 @@ class MainActivity : AppCompatActivity() {
       showLogisticsMessage("Numero de commande obligatoire")
       return
     }
-    val missingClients = missingClientSerials(serials, client)
+    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
+    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
+    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
     if (missingClients.isNotEmpty()) {
       showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
       return
@@ -802,13 +918,14 @@ class MainActivity : AppCompatActivity() {
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
-          val csrf = saveLogisticsClientIfNeeded(serials, client, activeCsrfToken)
           readJson(
             api().createBundle(
               BundleCreateRequest(
-                csrfToken = csrf,
+                csrfToken = activeCsrfToken,
                 serials = serials,
-                orderNumber = cleanOrderNumber
+                orderNumber = cleanOrderNumber,
+                systemFields = cleanSystemFields,
+                customFields = cleanCustomFields
               )
             ),
             BundleCreateResponse::class.java
@@ -820,7 +937,9 @@ class MainActivity : AppCompatActivity() {
           updateCsrf(response.csrfToken)
           renderScans()
           if (response.status == "ok") {
-            finishBatchLot("Bundle ${response.serial} cree (${response.count} produit(s)).\n${response.publicUrl}")
+            finishBatchLot(
+              "Bundle ${response.serial} cree (${response.count} produit(s), ${response.shipped} expedie(s)).\n${response.publicUrl}"
+            )
           } else {
             showLogisticsMessage(response.message ?: "Creation du bundle impossible")
           }
@@ -832,7 +951,11 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun shipBatch(client: String = "", orderNumber: String = "") {
+  private fun shipBatch(
+    systemFields: Map<String, String> = emptyMap(),
+    customFields: Map<String, String> = emptyMap(),
+    orderNumber: String = ""
+  ) {
     val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
     if (serials.isEmpty()) {
       showLogisticsMessage("Aucun produit verifie dans le lot")
@@ -843,7 +966,9 @@ class MainActivity : AppCompatActivity() {
       showLogisticsMessage("Numero de commande obligatoire")
       return
     }
-    val missingClients = missingClientSerials(serials, client)
+    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
+    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
+    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
     if (missingClients.isNotEmpty()) {
       showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
       return
@@ -854,13 +979,14 @@ class MainActivity : AppCompatActivity() {
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
-          val csrf = saveLogisticsClientIfNeeded(serials, client, activeCsrfToken)
           readJson(
             api().shipProducts(
               ShipRequest(
-                csrfToken = csrf,
+                csrfToken = activeCsrfToken,
                 serials = serials,
-                orderNumber = cleanOrderNumber
+                orderNumber = cleanOrderNumber,
+                systemFields = cleanSystemFields,
+                customFields = cleanCustomFields
               )
             ),
             ShipResponse::class.java
@@ -3122,6 +3248,12 @@ data class ManufacturingStockEditor(
   val serial: String,
   val selectedInput: CheckBox,
   val customEditors: List<CustomFieldEditor>
+)
+
+data class SystemFieldEditor(
+  val key: String,
+  val input: EditText? = null,
+  val spinner: Spinner? = null
 )
 
 data class CustomFieldEditor(

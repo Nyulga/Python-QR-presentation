@@ -603,6 +603,33 @@ def ensure_quality_control_schema() -> None:
                 "idx_controles_resultat_serial",
                 "(resultat, serial)",
             )
+            # A27 : historique append-only des controles qualite (un instantane par
+            # enregistrement / reinitialisation), car controles_qualite n'en garde qu'un.
+            connection.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS controles_qualite_historique (
+                      id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                      serial VARCHAR(100) NOT NULL,
+                      event VARCHAR(20) NOT NULL DEFAULT 'saved',
+                      resultat VARCHAR(20) NOT NULL,
+                      controle_visuel VARCHAR(20) NOT NULL,
+                      controle_fonctionnel VARCHAR(20) NOT NULL,
+                      controle_etiquette VARCHAR(20) NOT NULL,
+                      details_json TEXT NULL DEFAULT NULL,
+                      current_step INT NOT NULL DEFAULT 1,
+                      total_steps INT NOT NULL DEFAULT 1,
+                      completed_steps INT NOT NULL DEFAULT 0,
+                      commentaire TEXT NULL DEFAULT NULL,
+                      updated_by VARCHAR(100) NULL DEFAULT NULL,
+                      recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                      PRIMARY KEY (id),
+                      KEY idx_cq_hist_serial (serial),
+                      KEY idx_cq_hist_recorded_at (recorded_at)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                    """
+                )
+            )
             connection.execute(
                 text(
                     """

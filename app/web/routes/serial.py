@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Iterable, Iterator
 from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
-from starlette.responses import PlainTextResponse, RedirectResponse, Response
+from starlette.responses import (
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -353,42 +359,68 @@ def _xls_table(headers: list[str], data_rows: list[list[object]]) -> str:
     return buffer.getvalue()
 
 
+def _xls_stream(
+    rows: Iterable[dict[str, Any]],
+    headers: list[str],
+    db: Session,
+    last_only: bool = False,
+) -> Iterator[str]:
+    """Génère le document XLS (table HTML) **en flux**, ligne par ligne.
+
+    Couplé à ``ProductRepository.export_rows_iter`` (lecture base par lots), cet
+    export ne garde en mémoire ni la liste complète des produits ni tout le HTML :
+    chaque ligne est rendue puis cédée immédiatement au client. Évite l'OOM sur
+    les très gros exports (cf. audit A02). Lecture seule.
+    """
+    yield (
+        "﻿"
+        '<html><head><meta charset="utf-8">'
+        "<style>table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px}</style>"
+        "</head><body><table><thead><tr>"
+    )
+    for header in headers:
+        yield f"<th>{_xls_cell(header)}</th>"
+    yield "</tr></thead><tbody>"
+    for row in rows:
+        if last_only:
+            cells: list[object] = [
+                row.get("serial", ""),
+                row.get("produit", ""),
+                row.get("statut", ""),
+                _serial_url(str(row.get("serial", "")), db),
+            ]
+        else:
+            cells = [
+                row.get("serial", ""),
+                row.get("produit", ""),
+                row.get("statut", ""),
+                row.get("client", ""),
+                row.get("date_fab", ""),
+                row.get("commentaire", ""),
+                row.get("updated_by", ""),
+                format_local_datetime(row.get("created_at", "")),
+                format_local_datetime(row.get("updated_at", "")),
+                format_local_datetime(row.get("deleted_at", "")),
+                _serial_url(str(row.get("serial", "")), db),
+            ]
+        yield "<tr>" + "".join(f"<td>{_xls_cell(value)}</td>" for value in cells) + "</tr>"
+    yield "</tbody></table></body></html>"
+
+
 def _xls_response(
     filename: str,
-    rows: list[dict[str, Any]],
+    rows: Iterable[dict[str, Any]],
     headers: list[str],
     db: Session,
     last_only: bool = False,
 ) -> Response:
-    data_rows: list[list[object]] = []
-    for row in rows:
-        if last_only:
-            data_rows.append(
-                [
-                    row.get("serial", ""),
-                    row.get("produit", ""),
-                    row.get("statut", ""),
-                    _serial_url(str(row.get("serial", "")), db),
-                ]
-            )
-        else:
-            data_rows.append(
-                [
-                    row.get("serial", ""),
-                    row.get("produit", ""),
-                    row.get("statut", ""),
-                    row.get("client", ""),
-                    row.get("date_fab", ""),
-                    row.get("commentaire", ""),
-                    row.get("updated_by", ""),
-                    format_local_datetime(row.get("created_at", "")),
-                    format_local_datetime(row.get("updated_at", "")),
-                    format_local_datetime(row.get("deleted_at", "")),
-                    _serial_url(str(row.get("serial", "")), db),
-                ]
-            )
-    return Response(
-        _xls_table(headers, data_rows),
+    """Réponse d'export XLS en **streaming** (cf. ``_xls_stream``).
+
+    ``rows`` peut être un itérateur paresseux (``export_rows_iter``) : le document
+    est produit et envoyé au fil de l'eau, sans matérialisation globale.
+    """
+    return StreamingResponse(
+        _xls_stream(rows, headers, db, last_only),
         media_type="application/vnd.ms-excel; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
@@ -409,9 +441,11 @@ async def serials_export(
     filename = "apsys_qr_corbeille.xls" if include_trash else "apsys_qr_produits_actifs.xls"
     if only_unassigned:
         filename = "apsys_qr_numeros_non_affectes.xls"
+    # Export en streaming, alimenté par une lecture base par lots : ne charge ni
+    # toute la table ni tout le document en mémoire (audit A02).
     return _xls_response(
         filename,
-        ProductRepository(db).export_rows(include_trash, only_unassigned),
+        ProductRepository(db).export_rows_iter(include_trash, only_unassigned),
         [
             "Serial",
             "Produit",

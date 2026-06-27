@@ -1,6 +1,6 @@
-Innled QR Mobile v0.9.22 PYTHON NAS
+Innled QR Mobile v0.9.23 PYTHON NAS
 
-Date : 2026-06-12
+Date : 2026-06-26
 
 Objectif :
 - Version de test terrain synchronisee avec le deploiement NAS Innled QR v1.18.2.
@@ -42,10 +42,12 @@ Objectif :
 - Le passage mobile en Stock renseigne uniquement Emplacement = Stock et conserve le statut Fin de fabrication.
 - Nouveau bouton Scan logistique : verification Statut = Fin de fabrication et Emplacement = Stock, puis choix Creer un bundle ou Expedier sans bundle.
 - Le controle qualite mobile ne propose plus le stock direct : il renvoie vers la fiche fin fabrication de l'intranet.
+- Logistique mobile alignee sur Python : chargement des champs logistique affiches, envoi des champs fixes/personnalises, validation serveur de tous les champs obligatoires.
+- Creation de bundle mobile alignee sur le web : le bundle cree passe aussi les produits en Expedie.
 
 Version Android :
-- versionName 0.9.22
-- versionCode 32
+- versionName 0.9.23
+- versionCode 33
 
 Utilisation debug :
 1. Ouvrir mobile-android dans Android Studio.

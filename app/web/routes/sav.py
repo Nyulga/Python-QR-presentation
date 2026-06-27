@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.auth import current_user
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.rate_limit import RateLimiter
 from app.core.uow import transaction
@@ -34,18 +35,31 @@ settings = get_settings()
 
 sav_limiter = RateLimiter(settings.sav_attempts_per_window, settings.sav_window_seconds)
 
+# RFC 5321 pratique : local-part @ domaine . tld≥2 char. Rejette les formes triviales.
+_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
+_PHONE_RE = re.compile(r"[0-9 +().\-]{0,50}")
+
 
 @router.get("/sav", name="sav")
-async def sav_form(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    if _public_feature_requires_login(settings.public_sav_enabled) and not current_user(request, db):
+async def sav_form(
+    request: Request,
+    sn: str = "",
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    if _public_feature_requires_login(settings.public_sav_enabled, settings.require_authentication) and not current_user(request, db):
         _remember_login_redirect(request, route_path("/sav", sn=normalize_serial(sn)))
         return redirect_to("/")
     return render(request, "sav/form.html", {"title": "Demande SAV", "serial": normalize_serial(sn)})
 
 
 @router.post("/sav", name="sav_submit")
-async def sav_submit(request: Request, db: Session = Depends(get_db)):
-    if _public_feature_requires_login(settings.public_sav_enabled) and not current_user(request, db):
+async def sav_submit(
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    if _public_feature_requires_login(settings.public_sav_enabled, settings.require_authentication) and not current_user(request, db):
         raise HTTPException(status_code=401, detail="Connexion requise.")
 
     form = await request.form()
@@ -73,9 +87,9 @@ async def sav_submit(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Demande SAV trop longue.")
     if len(problem) < 10:
         raise HTTPException(status_code=400, detail="Description SAV trop courte.")
-    if "@" not in email or "." not in email:
+    if not _EMAIL_RE.fullmatch(email):
         raise HTTPException(status_code=400, detail="Adresse email invalide.")
-    if phone and not __import__("re").fullmatch(r"[0-9 +().-]{0,50}", phone):
+    if phone and not _PHONE_RE.fullmatch(phone):
         raise HTTPException(status_code=400, detail="Telephone invalide.")
     if not ProductRepository(db).find_active_by_serial(serial):
         raise HTTPException(status_code=404, detail="Numero de serie introuvable.")

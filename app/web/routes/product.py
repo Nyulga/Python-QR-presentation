@@ -83,7 +83,7 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
                 "login_error": login_error,
             },
         )
-    if not user and _public_feature_requires_login(settings.public_qr_enabled):
+    if not user and _public_feature_requires_login(settings.public_qr_enabled, settings.require_authentication):
         _remember_login_redirect(request, route_path("/product", sn=serial))
         return redirect_to("/")
 
@@ -744,6 +744,7 @@ async def product_history(request: Request, sn: str = "", db: Session = Depends(
         raise HTTPException(status_code=400, detail="Numero de serie invalide.")
     product = ProductRepository(db).detail_by_serial(serial)
     logs = ProductLogger(db).recent_for_serial(serial, 100)
+    quality_history = QualityControlRepository(db).history_for_serial(serial, 100)
     return render(
         request,
         "product/history.html",
@@ -753,5 +754,6 @@ async def product_history(request: Request, sn: str = "", db: Session = Depends(
             "serial": serial,
             "product": product,
             "logs": logs,
+            "quality_history": quality_history,
         },
     )

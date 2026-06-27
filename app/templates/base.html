@@ -179,6 +179,13 @@
                 <span>{{ ui_edit("nav.users", "Utilisateurs") }}</span>
               </a>
 
+              <a href="/settings/libelles-roles" class="nav-item {% if request.url.path.startswith('/settings/libelles-roles') %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">
+                  <span class="material-symbols-rounded">translate</span>
+                </span>
+                <span>{{ ui_edit("nav.role_ui_texts", "Libellés par rôle") }}</span>
+              </a>
+
               <a href="/admin/bugs" class="nav-item {% if request.url.path.startswith('/admin/bugs') %}active{% endif %}">
                 <span class="nav-icon nav-icon-bugs" aria-hidden="true">
                   <span class="material-symbols-rounded">bug_report</span>
@@ -189,6 +196,20 @@
                 {% endif %}
               </a>
             {% endif %}
+
+            <a href="/raccourcis" class="nav-item {% if request.url.path == '/raccourcis' %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">bookmark</span>
+              </span>
+              <span>{{ ui_edit("nav.shortcuts", "Mes raccourcis") }}</span>
+            </a>
+
+            <a href="/mes-libelles" class="nav-item {% if request.url.path == '/mes-libelles' %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">edit_note</span>
+              </span>
+              <span>{{ ui_edit("nav.user_ui_texts", "Mes libellés") }}</span>
+            </a>
 
             <a href="/password" class="nav-item {% if request.url.path == '/password' %}active{% endif %}">
               <span class="nav-icon nav-icon-password" aria-hidden="true">
