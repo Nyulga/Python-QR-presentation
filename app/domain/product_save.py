@@ -17,12 +17,24 @@ MariaDB) et le parsing spécifique plateforme.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from typing import Any
+
 from sqlalchemy.orm import Session
 
-from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_STATUS
+from app.domain.constants import (
+    FINISHED_MANUFACTURING_STATUS,
+    STOCK_STATUS,
+    UNASSIGNED_PRODUCT,
+)
+from app.domain.models import User
 from app.domain.repositories import (
+    ProductFieldRepository,
+    ProductLogger,
+    ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    product_dict,
 )
 
 
@@ -32,6 +44,40 @@ class ProductStockTransitionError(Exception):
     def __init__(self, message: str) -> None:
         self.message = message
         super().__init__(message)
+
+
+@dataclass
+class ProductSaveCommand:
+    """Commande normalisée de sauvegarde produit (audit A09 phase 2).
+
+    Construite par chaque route APRÈS son parsing spécifique (formulaire web vs
+    JSON mobile) et la dérivation statut/emplacement. Le service ``persist`` ne
+    voit plus la plateforme : il applique le cœur métier identique aux deux.
+    """
+
+    serial: str
+    product_name: str
+    product_category_id: int | None
+    product_family_id: int | None
+    status_value: str
+    emplacement_value: str
+    client_value: str
+    date_fab_value: str
+    ordre_fabrication_value: str
+    commentaire: str
+    is_admin: bool
+    user: User
+    custom_form_values: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass
+class ProductSaveResult:
+    """Résultat de ``persist`` — la route formate sa réponse (redirect / JSON)."""
+
+    action: str  # "created" | "updated" | "assigned"
+    message: str
+    old_snapshot: dict[str, Any] | None
+    custom_changed: bool
 
 
 class ProductSaveService:
@@ -94,3 +140,71 @@ class ProductSaveService:
         if status_value == STOCK_STATUS:
             return FINISHED_MANUFACTURING_STATUS
         return status_value
+
+    def persist(self, command: ProductSaveCommand) -> ProductSaveResult:
+        """Applique le cœur de sauvegarde produit, identique web et mobile (A09).
+
+        Upsert (admin/opérateur) + valeurs de champs personnalisés + journalisation
+        (action, réinitialisation QC si le sous-ensemble change) + commit. Le
+        parsing d'entrée et le formatage de la réponse restent dans les routes.
+
+        ⚠️ L'upsert utilise ``INSERT … ON DUPLICATE KEY UPDATE`` (dialecte MySQL) :
+        à valider en intégration MariaDB/testcontainers (pas exécutable sur SQLite).
+        """
+        products = ProductRepository(self.db)
+        old = products.find_active_by_serial(command.serial)
+        old_snapshot = product_dict(old) if old else None
+
+        data = {
+            "serial": command.serial,
+            "produit": command.product_name,
+            "sous_ensemble_id": command.product_category_id,
+            "product_family_id": command.product_family_id or None,
+            "statut": command.status_value,
+            "emplacement": command.emplacement_value,
+            "ordre_fabrication": command.ordre_fabrication_value,
+            "client": command.client_value,
+            "date_fab": command.date_fab_value,
+            "commentaire": command.commentaire,
+            "updated_by": command.user.username,
+            "user_id": command.user.id,
+        }
+        if command.is_admin:
+            products.upsert_admin(data)
+            message = "Produit enregistre."
+        else:
+            products.upsert_operator(data)
+            message = "Produit cree / mis a jour par operateur."
+
+        self.db.flush()
+        self.db.expire_all()
+        new = products.find_active_by_serial(command.serial)
+
+        field_repo = ProductFieldRepository(self.db)
+        custom_old, custom_new, custom_changed = (
+            field_repo.save_values(new.id, command.custom_form_values, command.user)
+            if new
+            else ({}, {}, False)
+        )
+
+        previous_product = old_snapshot.get("produit") if old_snapshot else None
+        if old_snapshot and previous_product == UNASSIGNED_PRODUCT:
+            action = "assigned"
+        else:
+            action = "updated" if old_snapshot else "created"
+        # Le sous-ensemble a changé → l'ancien contrôle qualité n'est plus valable.
+        if old_snapshot and previous_product != command.product_name:
+            self.quality_controls.reset_for_serial(command.serial, command.user)
+
+        logger = ProductLogger(self.db)
+        logger.log(command.user, command.serial, action, old_snapshot, new)
+        if custom_changed:
+            logger.log(command.user, command.serial, "custom_fields_updated", custom_old, custom_new)
+        self.db.commit()
+
+        return ProductSaveResult(
+            action=action,
+            message=message,
+            old_snapshot=old_snapshot,
+            custom_changed=custom_changed,
+        )
