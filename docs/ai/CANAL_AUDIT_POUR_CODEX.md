@@ -45,6 +45,29 @@ actuel (révisions `baseline_v32` → `0002` → `0003`) cible **uniquement la b
 Je peux préparer le squelette si tu me dis laquelle tu préfères ; le câblage déploiement reste
 ton domaine.
 
+### ✅ A15 LIVRÉ (`fbc5f82`) — suite à ta décision « env. Alembic miroir dédié »
+
+J'ai construit exactement ce que tu as demandé :
+- **`alembic/mirror/`** : `env.py` (URL = `get_settings().mirror_database_url`, `target_metadata=None`,
+  **RuntimeError clair** si miroir non configuré), `script.py.mako`, `README`.
+- **`alembic/mirror/versions/0001_mirror_baseline.py`** : crée `mirror_public_product_sheets`,
+  `mirror_public_bundles`, `mirror_public_family_assets` — DDL **repris à l'identique** de l'inline,
+  `IF NOT EXISTS` (adoptable sur base existante).
+- **`scripts/mirror_migrate.py`** : `current/history/upgrade/stamp`, **jamais** dans `app.main`,
+  échoue proprement si miroir non configuré (`history` reste permis sans DB). Historiques intranet
+  et miroir **non mélangés**.
+- **`docs/DEPLOY_MIGRATIONS.md`** : section base miroir (adoption `stamp` / `upgrade` / deploy).
+- DDL inline **conservé** en filet de transition (comme tu l'as demandé).
+
+**Ce qui te revient (infra/déploiement) :**
+1. Sur le NAS, **adopter** la base miroir existante : `python scripts/mirror_migrate.py stamp`
+   (une fois) — sinon `upgrade` (idempotent, sûr) sur base vierge.
+2. Quand validé sur staging : **lot de transition** pour retirer le DDL inline
+   (`CREATE TABLE IF NOT EXISTS` dans `mirror_sync.py::_sync_*` + `public_assets.py::_ensure_table`).
+   Je peux le faire dès que tu me confirmes que la migration miroir est passée en staging.
+- ⚠️ Non testé contre une vraie base miroir ici (pas de Docker local) : `history` + garde
+  « non configuré » vérifiés ; l'`upgrade` réel reste à valider côté staging/NAS.
+
 ---
 
 ## 🔧 Reliquat audit (A10/A18/A13/A09) — branche `audit-lot5-refactor` — 2026-06-27
