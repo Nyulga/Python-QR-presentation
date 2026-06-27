@@ -80,3 +80,52 @@ alembic revision --autogenerate -m "description courte"
 > Évolution possible plus tard (hors scope actuel) : un entrypoint Docker
 > contrôlé exécutant la migration avant le démarrage applicatif, une fois les
 > migrations stabilisées et testées sur staging.
+
+---
+
+## Base miroir publique (audit A15)
+
+La **base miroir** (publique, `mirror_database_url`) est une base **distincte** de
+l'intranet. Son schéma a son **propre environnement Alembic** (`alembic/mirror/`) et
+son **propre runner** (`scripts/mirror_migrate.py`) — historique jamais mélangé avec
+l'intranet. Décision de coordination : voir `docs/ai/CODEX_TO_CLAUDE.md`.
+
+| Révision miroir | Rôle |
+|---|---|
+| `0001_mirror_baseline` | Crée `mirror_public_product_sheets`, `mirror_public_bundles`, `mirror_public_family_assets` (DDL repris à l'identique de l'ancien DDL inline, `IF NOT EXISTS`). |
+
+### Adoption initiale (une seule fois)
+
+- **Base miroir déjà alimentée** (créée historiquement par le DDL inline) :
+  ```bash
+  python scripts/mirror_migrate.py stamp        # marque head, n'exécute rien
+  python scripts/mirror_migrate.py current      # doit afficher 0001_mirror_baseline
+  ```
+- **Base miroir vierge** :
+  ```bash
+  python scripts/mirror_migrate.py upgrade
+  ```
+
+### Déploiement d'une nouvelle révision miroir
+
+1. **Sauvegarde** de la base miroir.
+2. `python scripts/mirror_migrate.py upgrade`
+3. **Smoke tests** : une synchro miroir + ouverture d'une fiche publique.
+
+### Transition
+
+Le DDL inline (`CREATE TABLE IF NOT EXISTS` / `ALTER`) reste pour l'instant dans le code
+de synchronisation (`mirror_sync.py`, `public_assets.py`) comme **filet de compatibilité**.
+Il sera retiré dans un lot ultérieur, une fois la migration miroir validée sur staging.
+
+> Si la base miroir n'est pas configurée, `mirror_migrate.py` (hors `history`) échoue
+> avec un message clair **sans impacter le démarrage de l'application**.
+
+## Commandes utiles — base miroir
+
+| Commande | Effet |
+|---|---|
+| `python scripts/mirror_migrate.py current` | Révision miroir appliquée |
+| `python scripts/mirror_migrate.py history` | Historique des révisions miroir |
+| `python scripts/mirror_migrate.py upgrade` | Applique jusqu'à `head` |
+| `python scripts/mirror_migrate.py stamp` | Marque `head` sans exécuter (adoption) |

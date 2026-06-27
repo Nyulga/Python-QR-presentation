@@ -1,0 +1,31 @@
+Migrations Alembic de la BASE MIROIR publique (audit A15).
+
+Environnement SEPARE de l'intranet (../README) : la base miroir est une base
+distincte (get_settings().mirror_database_url). Historique et revisions ne sont
+JAMAIS melanges avec l'intranet.
+
+Procedure de deploiement : voir docs/DEPLOY_MIGRATIONS.md (section base miroir).
+
+Revisions
+- "0001_mirror_baseline" : cree mirror_public_product_sheets,
+  mirror_public_bundles, mirror_public_family_assets (DDL repris a l'identique de
+  l'ancien DDL inline). Idempotent (CREATE TABLE IF NOT EXISTS).
+
+Principes
+- Les tables miroir n'ont pas de modele ORM : schema gere en SQL explicite dans
+  les revisions (target_metadata = None, pas d'autogenerate).
+- Jamais lance par app.main / lifespan : etape de deploiement explicite via
+  scripts/mirror_migrate.py.
+- Si la base miroir n'est pas configuree, le runner echoue avec un message clair
+  sans impacter l'application.
+- Filet de transition : le DDL inline (CREATE/ALTER) reste dans le code de sync
+  le temps de valider la migration miroir, puis sera retire (lot suivant).
+
+Commandes
+- Adoption d'une base miroir deja alimentee (une fois) :
+      python scripts/mirror_migrate.py stamp
+- Base miroir vierge / appliquer :
+      python scripts/mirror_migrate.py upgrade
+- Etat / historique :
+      python scripts/mirror_migrate.py current
+      python scripts/mirror_migrate.py history
