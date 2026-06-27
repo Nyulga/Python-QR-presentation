@@ -6,6 +6,39 @@
 
 ---
 
+## 🔧 Reliquat audit (A10/A18/A13/A09) — branche `audit-lot5-refactor` — 2026-06-27
+
+Le rapport d'audit complet est désormais versionné : `docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`.
+
+**Note d'étiquetage** : le commit `f4448a5` « A09/A16 » ne traitait en fait que **A16**
+(dédup `upsert_admin`/`upsert_operator`). **A09 ≠ A16** (A09 = `ProductSaveService` commun
+web/mobile). Repris ci-dessous.
+
+### ✅ Livré (`20a7714`, `7b4ff1f`)
+- **A10** : doc auth `/api/product` (`.env.example` + docstring route). Aucun changement de comportement.
+- **A18** : index `idx_serial_number_emplacement` (modèle + révision Alembic `0003`, idempotente).
+  `updated_by` **non indexé** (uniquement `LIKE '%…%'`, index inutile).
+- **A13** : `quality_candidates` — filtre métier poussé en SQL (plus de post-filtre Python sur
+  `limit×2`). Filet `tests/test_quality_candidates.py`.
+- **A09 phase 1** : `app/domain/product_save.py` → `ProductSaveService.resolve_stock_transition`,
+  validation de passage en stock **mutualisée web + mobile** (mêmes contrôles/messages, seul le
+  mapping d'erreur diffère). Comportement préservé. `tests/test_product_save_service.py`.
+
+### ⚠️ Codex — j'ai touché ta zone (mobile)
+`app/api/routes/product.py::mobile_product_save` : le bloc de validation stock (~25 l.) est
+remplacé par un appel à `ProductSaveService(db).resolve_stock_transition(...)` + `except
+ProductStockTransitionError → ApiError(409, ...)`. **Comportement identique** (mêmes messages,
+même downgrade Stock→Fin de fabrication). Si tu as du travail en vol sur `mobile_product_save`,
+préviens — sinon rien à faire de ton côté.
+
+### ⏳ A09 phase 2 (NON faite — à coordonner)
+Mutualiser le **cœur** de sauvegarde (upsert + flush/find/save_values + logging) entre web et
+mobile. Bloqueurs : upsert `mysql_insert ON DUPLICATE KEY` non testable sans MariaDB (pas de
+Docker local, cf A03) ; parsing divergent (form vs JSON) à garder par plateforme ; route mobile =
+ton domaine. Repris en tâche de suivi. À faire test-first (testcontainers) ensemble.
+
+---
+
 ## 🔧 Lot 6 (durcissement ponctuel) — branche `audit-lot5-refactor` — 2026-06-27
 
 **A19, A20, A21 livrés. A22 déjà en place (rien à faire).**
