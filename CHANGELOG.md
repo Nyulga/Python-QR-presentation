@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.14.0
+
+**Renommage des libellés repensé (engrenage) + libellés globaux.**
+
+- **Édition par crayon** : en mode personnalisation (engrenage), admin/superadmin voient un **crayon ✏️ à côté de chaque libellé** ; cliquer sur le crayon rend *ce* libellé éditable (au lieu de rendre tous les libellés éditables d'un coup). Sauvegarde inchangée (`POST /api/ui-text`).
+- **Libellés globaux** : un renommage par un admin/superadmin s'applique désormais **à tout le monde** (le rendu n'applique plus la cascade par rôle / par utilisateur — `_load_ui_texts` renvoie les libellés globaux).
+- **Suppression des pages de libellés par rôle et par utilisateur** : routes `/settings/libelles-roles` et `/mes-libelles`, templates associés, liens de navigation et router retirés.
+- **Opérateur** : conserve la personnalisation du tableau produit (colonnes), des modules et des raccourcis ; il ne peut plus renommer les libellés (aucun libellé éditable ne lui est exposé).
+- Note : les helpers de cascade rôle/utilisateur de `AppSettingRepository` (`resolved_ui_texts`, `set_role_ui_texts`, `set_user_ui_texts`…) ne sont plus appelés (à élaguer dans un lot ultérieur).
+
 ## 2.13.0
 
 **Suppression des modules CMS (intranet + site public).**

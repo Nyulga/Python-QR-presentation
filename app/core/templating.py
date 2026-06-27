@@ -61,10 +61,10 @@ def route_path(path: str, **params: object) -> str:
 def _load_ui_texts(user: object | None = None) -> dict[str, str]:
     """Charge les libellés d'interface pour le rendu.
 
-    Si un utilisateur est connecté, applique la cascade défaut < global < rôle <
-    utilisateur (``resolved_ui_texts``) ; sinon (pages publiques/connexion),
-    renvoie les libellés globaux. Toute erreur (DB indisponible) retombe sur les
-    valeurs par défaut pour ne jamais casser un rendu.
+    Libellés **globaux** (défaut < global) pour tout le monde : un admin/superadmin
+    renomme un libellé via l'engrenage et le changement s'applique à tous les
+    utilisateurs (plus de cascade par rôle / par utilisateur). Toute erreur (DB
+    indisponible) retombe sur les valeurs par défaut pour ne jamais casser un rendu.
     """
 
     try:
@@ -73,12 +73,7 @@ def _load_ui_texts(user: object | None = None) -> dict[str, str]:
 
         db = SessionLocal()
         try:
-            repo = AppSettingRepository(db)
-            if user is None:
-                return repo.ui_texts()
-            user_id = getattr(user, "id", None)
-            role = getattr(user, "role", None)
-            return repo.resolved_ui_texts(user_id, role)
+            return AppSettingRepository(db).ui_texts()
         finally:
             db.close()
     except Exception:

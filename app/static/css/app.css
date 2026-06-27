@@ -918,6 +918,43 @@ body.ui-customize-active .app-customizer-bar .app-customizer-status {
   display: inline;
 }
 
+/* Renommage des libelles via l'engrenage : crayon a cote de chaque libelle,
+   visible seulement quand le mode personnalisation est actif. */
+.ui-edit-pencil {
+  display: none;
+}
+body.ui-customize-active .ui-edit-pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-left: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  opacity: .6;
+  border-radius: 4px;
+}
+body.ui-customize-active .ui-edit-pencil:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, .06);
+}
+[data-ui-edit-key].is-ui-editing {
+  outline: 2px solid var(--brand, #1f4e7a);
+  outline-offset: 2px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .92);
+  cursor: text;
+  min-width: 2ch;
+}
+[data-ui-edit-key].is-save-error {
+  outline: 2px solid var(--danger, #b3261e);
+  outline-offset: 2px;
+}
+
 .reference-card > summary strong,
 .reference-card h3 {
   color: var(--brand-dark);
