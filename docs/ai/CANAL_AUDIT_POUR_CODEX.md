@@ -87,14 +87,25 @@ extraite.
 - ⚠️ Les 5 tests d'intégration sont **auto-skippés sans Docker** (comme `test_upsert_mariadb`).
   Non exécutés ici (pas de Docker local) — **à faire tourner en CI/staging**.
 
-### ⏳ Reste possible (non bloquant, non démarré)
+### ✅ A04 phase 2 — filet d'intégration `run` + retrait code mort : FAIT
 
-Le **cœur de sync** (`_sync_public_bundles`, `_sync_public_product_sheets`,
-`_sync_product_catalog`, `_sync_serial_numbers`, `_sync_quality_summary`,
-`_sync_product_attributes`) reste dans `MirrorSyncService` et n'a toujours **aucun test
-d'intégration**. Une seconde phase pourrait extraire un `MirrorDataSync` / écrire des tests
-testcontainers sur `run`. Pas fait : c'est le cœur métier le plus risqué, à arbitrer
-ensemble (et idéalement à valider d'abord sur staging avec Docker).
+- **Filet d'intégration** : `tests/test_mirror_sync_run_integration.py` (neuf) couvre
+  `run(["public_product_sheet"])` de bout en bout — sync fiche produit, exclusion des
+  produits en corbeille (`deleted_at`), sync bundle, garde sans base miroir. Un seul
+  conteneur MariaDB sert de source ET de miroir ; seeding via l'ORM ; défauts
+  `AppSettingRepository` suffisants. **4 tests, auto-skip sans Docker** (1 garde tourne
+  partout) — **à exécuter en CI/staging**.
+- **Code mort supprimé** : `_sync_product_catalog`, `_sync_serial_numbers`,
+  `_sync_quality_summary`, `_sync_product_attributes` (−215 l.) — **aucun appelant**
+  (vérifié sur tout le dépôt) ; vestiges de l'ancienne approche de sync vers les
+  `LEGACY_MIRROR_TABLES` que le code efface déjà via `_clear_legacy_tables`.
+
+**Bilan A04** : `MirrorSyncService` passe de **1262 → 699 lignes**. Après extraction des
+assets (phase 1, `PublicAssetManager`) + retrait du code mort, il a une **responsabilité
+unique** : synchroniser les données source → tables miroir. Ce n'est plus un god class. Un
+découpage supplémentaire (ex. séparer bundles / fiches) serait du sur-engineering pour un
+gain marginal et **non validable sans Docker** — **non fait volontairement**. Si tu veux
+pousser plus loin, le filet `run` est en place : valide-le d'abord en CI.
 
 **A11 — migrations Alembic. ✅ FAIT (selon ta réponse — étape manuelle, pas de lifespan).**
 - `alembic/versions/0002_current_schema.py` : la baseline `baseline_v32` était **périmée**

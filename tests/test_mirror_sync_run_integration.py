@@ -1,0 +1,192 @@
+"""Filet d'intégration de MirrorSyncService.run (audit A04, phase 2).
+
+Le cœur de synchronisation (`run` → `_sync_public_product_sheets` /
+`_sync_public_bundles`) frappe la base et n'avait **aucune couverture**. Ce
+module verrouille son comportement de bout en bout AVANT toute décomposition
+ultérieure du god class.
+
+Stratégie : un unique conteneur MariaDB (testcontainers) sert à la fois de base
+**source** (tables intranet seedées via l'ORM) et de base **miroir** (les tables
+``mirror_*`` y sont créées à la demande par `run`). Les paramètres par défaut de
+``AppSettingRepository`` suffisent (aucune ligne ``app_settings`` requise).
+
+Auto-skip si Docker est absent (cf. conftest_mariadb.py).
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import text
+
+pytest_plugins = ["conftest_mariadb"]
+
+
+def _settings(mirror_url: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        mirror_database_url=mirror_url,
+        db_connect_timeout_seconds=10,
+        base_url="https://intra.example",
+        mirror_base_url="https://public.example",
+    )
+
+
+# Tables nettoyées entre chaque test : source (intranet) + miroir.
+_SOURCE_TABLES = (
+    "bundle_items",
+    "bundles",
+    "controles_qualite",
+    "Serial_Number",
+    "sous_ensemble_produit",
+    "product_families",
+    "app_settings",
+)
+_MIRROR_TABLES = (
+    "mirror_public_product_sheets",
+    "mirror_public_bundles",
+)
+
+
+@pytest.fixture()
+def sync_env(mariadb_engine, mariadb_session):
+    """Base source+miroir vierge + service prêt à synchroniser.
+
+    Repart d'un état propre : vide les tables source et supprime les tables
+    miroir (recréées par `run`).
+    """
+    from app.domain.mirror_sync import MirrorSyncService
+
+    mirror_url = mariadb_engine.url.render_as_string(hide_password=False)
+    with mariadb_engine.begin() as conn:
+        conn.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+        for table in _SOURCE_TABLES:
+            conn.execute(text(f"DELETE FROM {table}"))
+        for table in _MIRROR_TABLES:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
+
+    service = MirrorSyncService(mariadb_session, _settings(mirror_url))
+    yield service, mariadb_session, mariadb_engine
+
+    with mariadb_engine.begin() as conn:
+        conn.execute(text("SET FOREIGN_KEY_CHECKS=0"))
+        for table in _SOURCE_TABLES:
+            conn.execute(text(f"DELETE FROM {table}"))
+        for table in _MIRROR_TABLES:
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
+
+
+def _seed_family_and_product(session, *, serial: str, statut: str = "Stock", deleted: bool = False):
+    from app.domain.models import Category, Product, ProductFamily, utc_now
+
+    family = ProductFamily(name="Muza")
+    session.add(family)
+    session.flush()
+    category = Category(nom="Caisson Muza", family_id=family.id)
+    session.add(category)
+    session.flush()
+    product = Product(
+        serial=serial,
+        product_family_id=family.id,
+        sous_ensemble_id=category.id,
+        produit="Caisson Muza",
+        statut=statut,
+        deleted_at=utc_now() if deleted else None,
+    )
+    session.add(product)
+    session.flush()
+    return family, category, product
+
+
+def test_run_syncs_active_product_sheet(sync_env):
+    service, session, engine = sync_env
+    _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_product_sheets"] == 1
+
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT serial, product_family, statut, qr_url, payload_json "
+                "FROM mirror_public_product_sheets"
+            )
+        ).mappings().first()
+    assert row is not None
+    assert row["serial"] == "AA0001"
+    assert row["product_family"] == "Muza"
+    assert row["statut"] == "Stock"
+    # qr_url construit via build_serial_url (template par défaut + base publique).
+    assert "AA0001" in row["qr_url"]
+    assert "Muza" in row["payload_json"]
+
+
+def test_run_excludes_soft_deleted_products(sync_env):
+    service, session, engine = sync_env
+    # Un produit actif + un produit en corbeille (deleted_at) sur la même famille.
+    from app.domain.models import Product, utc_now
+
+    family, category, _ = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    session.add(
+        Product(
+            serial="AA0002",
+            product_family_id=family.id,
+            sous_ensemble_id=category.id,
+            produit="Caisson Muza",
+            statut="Stock",
+            deleted_at=utc_now(),
+        )
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+
+    assert result["status"] == "ok", result
+    # Seul AA0001 est publié : AA0002 (deleted_at non nul) est exclu.
+    assert result["counts"]["mirror_public_product_sheets"] == 1
+    with engine.connect() as conn:
+        serials = [
+            r["serial"]
+            for r in conn.execute(text("SELECT serial FROM mirror_public_product_sheets")).mappings()
+        ]
+    assert serials == ["AA0001"]
+
+
+def test_run_syncs_bundle(sync_env):
+    service, session, engine = sync_env
+    from app.domain.models import Bundle, BundleItem
+
+    _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    bundle = Bundle(serial="BND-0001", label="CMD-001")
+    session.add(bundle)
+    session.flush()
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="AA0001"))
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_bundles"] == 1
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT serial, label, payload_json FROM mirror_public_bundles")
+        ).mappings().first()
+    assert row is not None
+    assert row["serial"] == "BND-0001"
+    assert row["label"] == "CMD-001"
+    # Le payload du bundle contient le produit rattaché.
+    assert "AA0001" in row["payload_json"]
+
+
+def test_run_errors_without_mirror_database():
+    """Garde : pas de base miroir configurée → statut error, pas de crash."""
+    from app.domain.mirror_sync import MirrorSyncService
+
+    service = MirrorSyncService(None, _settings(""))
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "error"
