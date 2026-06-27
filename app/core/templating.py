@@ -44,7 +44,37 @@ def ui_edit(context, key: str, default: str = "") -> Markup:  # type: ignore[no-
     return Markup(str(escape(value)))
 
 
+@pass_context
+def ui_help(context, key: str, default: str = "") -> Markup:  # type: ignore[no-untyped-def]
+    """Texte explicatif éditable ET masquable (admin/superadmin).
+
+    - admin/superadmin : toujours émis dans un span éditable (crayon) marqué
+      ``data-ui-help`` (oeil de masquage via l'engrenage) ; classe
+      ``is-help-hidden`` si actuellement masqué (révélé en grisé en mode perso).
+    - autres utilisateurs : texte masqué -> rien ; sinon texte simple.
+    """
+    value = ui_text(context, key, default)
+    hidden = key in (context.get("ui_hidden_texts") or set())
+    if context.get("inline_ui_edit_enabled"):
+        classes = "ui-editable-text ui-help-text"
+        if hidden:
+            classes += " is-help-hidden"
+        return Markup(
+            '<span class="' + classes + '" data-ui-edit-key="'
+            + str(escape(key))
+            + '" data-ui-edit-default="'
+            + str(escape(default))
+            + '" data-ui-help>'
+            + str(escape(value))
+            + "</span>"
+        )
+    if hidden:
+        return Markup("")
+    return Markup(str(escape(value)))
+
+
 templates.env.globals["ui_edit"] = ui_edit
+templates.env.globals["ui_help"] = ui_help
 
 
 def route_path(path: str, **params: object) -> str:
@@ -123,6 +153,21 @@ def _load_sync_status_label() -> str:
     return "Synchro SQL : local"
 
 
+def _load_hidden_ui_texts() -> set[str]:
+    """Clés des textes explicatifs masqués globalement (vide si DB indisponible)."""
+    try:
+        from app.core.database import SessionLocal
+        from app.domain.repositories import AppSettingRepository
+
+        db = SessionLocal()
+        try:
+            return AppSettingRepository(db).hidden_ui_texts()
+        finally:
+            db.close()
+    except Exception:
+        return set()
+
+
 def render(request: Request, template_name: str, context: dict | None = None):
     # L'utilisateur (s'il existe) est lu AVANT le chargement des libellés : la
     # cascade défaut < global < rôle < utilisateur en dépend.
@@ -132,6 +177,7 @@ def render(request: Request, template_name: str, context: dict | None = None):
         "csrf_token": csrf_token(request),
         "path": route_path,
         "ui_texts": _load_ui_texts(user),
+        "ui_hidden_texts": _load_hidden_ui_texts(),
         "app_version": __version__,
         "sync_status_label": _load_sync_status_label(),
     }

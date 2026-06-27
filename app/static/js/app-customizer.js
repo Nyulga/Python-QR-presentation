@@ -117,14 +117,35 @@
       label._uiPencil = pencil;
       pencilAnchor(label).after(pencil);
       editPencils.push(pencil);
+
+      // Textes explicatifs (data-ui-help) : oeil de masquage en plus du crayon.
+      if (label.hasAttribute("data-ui-help")) {
+        const eye = document.createElement("button");
+        eye.type = "button";
+        eye.className = "ui-hide-eye";
+        eye._uiTarget = label;
+        eye._refresh = function () {
+          const isHidden = label.classList.contains("is-help-hidden");
+          eye.textContent = isHidden ? "🙈" : "👁️";
+          eye.title = isHidden ? "Reafficher ce texte" : "Masquer ce texte";
+          eye.setAttribute("aria-label", eye.title);
+        };
+        eye._refresh();
+        label._uiEye = eye;
+        pencil.after(eye);
+        editPencils.push(eye);
+      }
     });
   }
 
   function removeEditPencils() {
     while (editPencils.length) {
-      const pencil = editPencils.pop();
-      if (pencil._uiTarget) delete pencil._uiTarget._uiPencil;
-      pencil.remove();
+      const control = editPencils.pop();
+      if (control._uiTarget) {
+        delete control._uiTarget._uiPencil;
+        delete control._uiTarget._uiEye;
+      }
+      control.remove();
     }
     document.querySelectorAll("[data-ui-edit-key].is-ui-editing").forEach((node) => {
       node.setAttribute("contenteditable", "false");
@@ -604,6 +625,23 @@
       event.preventDefault();
       event.stopPropagation();
       startEditing(pencil._uiTarget);
+      return;
+    }
+
+    const eye = event.target.closest ? event.target.closest(".ui-hide-eye") : null;
+    if (enabled && eye && eye._uiTarget) {
+      event.preventDefault();
+      event.stopPropagation();
+      const label = eye._uiTarget;
+      const key = label.dataset.uiEditKey || "";
+      if (!key) return;
+      jsonPost("/api/ui-text/visibility", { key })
+        .then((data) => {
+          label.classList.toggle("is-help-hidden", !!data.hidden);
+          if (eye._refresh) eye._refresh();
+          setStatus(data.hidden ? "Texte masque" : "Texte reaffiche", "ok");
+        })
+        .catch((error) => setStatus(error.message || "Erreur masquage", "error"));
       return;
     }
 

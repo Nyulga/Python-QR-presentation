@@ -28,6 +28,7 @@ class AppSettingRepository:
     PRODUCT_SYSTEM_FIELD_OPTIONS = "product_system_field_options"
     PRODUCT_SYSTEM_FIELD_STAGES = "product_system_field_stages"
     UI_TEXTS = "ui_texts"
+    HIDDEN_UI_TEXTS = "ui_hidden_texts"
     MIRROR_SYNC_SETTINGS = "mirror_sync_settings"
     PUBLIC_PRODUCT_SHEET_SETTINGS = "public_product_sheet_settings"
     PUBLIC_BASE_URL = "public_base_url_override"
@@ -842,6 +843,34 @@ class AppSettingRepository:
         self.set(self.UI_TEXTS, json.dumps(texts, ensure_ascii=False), user)
         self.invalidate_ui_texts_cache()
         return True, clean_value
+
+    def hidden_ui_texts(self) -> set[str]:
+        """Clés des textes explicatifs masqués globalement (admin)."""
+        raw = self.get(self.HIDDEN_UI_TEXTS, "")
+        if not raw:
+            return set()
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return set()
+        if not isinstance(parsed, list):
+            return set()
+        return {str(value).strip() for value in parsed if str(value).strip()}
+
+    def toggle_ui_text_hidden(self, key: str, user: User) -> bool:
+        """Masque / réaffiche un texte explicatif (global). Retourne True si masqué."""
+        clean_key = str(key or "").strip()
+        if not clean_key:
+            return False
+        hidden = self.hidden_ui_texts()
+        if clean_key in hidden:
+            hidden.discard(clean_key)
+            is_hidden = False
+        else:
+            hidden.add(clean_key)
+            is_hidden = True
+        self.set(self.HIDDEN_UI_TEXTS, json.dumps(sorted(hidden), ensure_ascii=False), user)
+        return is_hidden
 
     # --- Surcouches de libellés : rôle et utilisateur (hiérarchie §5) --- #
     def _role_ui_texts_raw(self, role: str) -> dict[str, str]:

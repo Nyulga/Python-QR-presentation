@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.15.0
+
+**Textes explicatifs : modifiables ET masquables (admin/superadmin via l'engrenage).**
+
+- Nouveau helper de template **`ui_help(key, default)`** : un texte explicatif éditable (crayon, comme un libellé) **et masquable** (œil 👁 dans l'engrenage).
+- **Masquage global et réversible** : un admin masque un texte explicatif → invisible pour **tout le monde** ; en mode personnalisation, l'admin le revoit en grisé/barré et peut le réafficher. Stockage `ui_hidden_texts` (clé app_settings), endpoint `POST /api/ui-text/visibility`.
+- **44 textes explicatifs convertis** en `ui_help` sur 18 pages (sous-titres de page, aides, hints, intros, légendes). Les libellés/badges (nav, boutons, colonnes, badges de portée) restent en `ui_edit` (renommables mais non masquables).
+- JS : l'engrenage affiche un œil à côté du crayon pour les textes `data-ui-help` ; CSS `.ui-hide-eye` / `.is-help-hidden`.
+
 ## 2.14.0
 
 **Renommage des libellés repensé (engrenage) + libellés globaux.**

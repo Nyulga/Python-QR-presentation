@@ -11,7 +11,7 @@
     <div>
       <h1>{{ ui_edit("quality.sheet_title", "Contrôle qualité à traiter") }}</h1>
       {% if not single_serial %}
-        <p>{{ ui_edit("quality.pending_help", "Tous les produits sans contrôle qualité valide.") }}</p>
+        <p>{{ ui_help("quality.pending_help", "Tous les produits sans contrôle qualité valide.") }}</p>
       {% endif %}
     </div>
     <div class="ds-ph-actions">
@@ -60,7 +60,7 @@
             </div>
             <button class="ds-btn ds-btn-red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
           </div>
-          <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)">{{ ui_edit("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
+          <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)">{{ ui_help("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
         </form>
         <form style="margin-top:12px" method="post" action="/quality/history/delete"
               data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC ? Action irréversible.') }}">

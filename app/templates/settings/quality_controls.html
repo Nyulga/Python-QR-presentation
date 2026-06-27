@@ -78,7 +78,7 @@
             {% set qc_family_targets = quality_targets | selectattr("scope", "equalto", "product") | list %}
             {% set qc_subset_targets = quality_targets | selectattr("scope", "equalto", "subset") | list %}
 
-            <p class="r-hint">{{ ui_edit("quality.settings_logic_help", "La logique est : Produit complet → Sous-ensemble → étapes ordonnées → contrôles. Les contrôles du Produit complet s'ajoutent à ceux du sous-ensemble scanné.") }}</p>
+            <p class="r-hint">{{ ui_help("quality.settings_logic_help", "La logique est : Produit complet → Sous-ensemble → étapes ordonnées → contrôles. Les contrôles du Produit complet s'ajoutent à ceux du sous-ensemble scanné.") }}</p>
 
             <div class="qc-scope-md" data-md>
               <nav class="md-list">
@@ -118,7 +118,7 @@
                       <h2>{{ fam_target.display_name }}</h2>
                       <span class="rules-scope-badge">{{ ui_edit("rules.scope_common", "Commun au produit") }}</span>
                     </div>
-                    <p class="r-hint">{{ ui_edit("quality.product_scope_help", "Contrôle commun à tous les sous-ensembles de ce Produit.") }}</p>
+                    <p class="r-hint">{{ ui_help("quality.product_scope_help", "Contrôle commun à tous les sous-ensembles de ce Produit.") }}</p>
                     {% set qc_target = fam_target %}
                     {% include "settings/_qc_form.html" %}
                   </section>
