@@ -6,6 +6,47 @@
 
 ---
 
+## 🧭 Arbitrages reliquat audit (décidés par le PO — 2026-06-27)
+
+- **A06** (`date_fab` → DATE) : **abandonné** — on conserve `VARCHAR`. Gain faible, risque réel
+  sur données prod / saisie libre. Rien à faire.
+- **A27** (historique QC) : **à implémenter** — le PO veut un **vrai** historique des contrôles
+  (aujourd'hui `controles_qualite.serial` UNIQUE → un re-contrôle écrase le précédent). Tâche
+  Claude (modèle + migration + capture). Périmètre en cours de cadrage.
+- **A09 phase 2** : à faire **à deux** si besoin (Claude + Codex, test-first testcontainers).
+- **A28** (CSP `unsafe-inline`) / **A29** (bundler) : **reportés** (P3, coût/bénéfice faible pour
+  un intranet ~10 users).
+
+## 📨 A15 — Proposition pour Codex : DDL miroir → migrations (infra, ton domaine)
+
+**Constat.** Le schéma de la **base miroir** (publique) est créé en *inline DDL* à l'exécution :
+- `app/domain/mirror_sync.py` : `CREATE TABLE IF NOT EXISTS mirror_public_product_sheets` /
+  `mirror_public_bundles` + `_ensure_public_product_sheet_columns` (ALTER) dans `_sync_*`.
+- `app/domain/public_assets.py` : `_ensure_table` (`mirror_public_family_assets`) +
+  `_add_column_if_missing`.
+
+C'est exécuté à **chaque** sync / accès asset → DDL implicite, non versionné, dispersé.
+
+**Contrainte.** La base miroir est une **2e base distincte** (`mirror_database_url`). L'Alembic
+actuel (révisions `baseline_v32` → `0002` → `0003`) cible **uniquement la base intranet**
+(`get_settings().database_url` dans `alembic/env.py`). On ne peut donc pas y ajouter les tables
+`mirror_*` sans les créer aussi côté intranet (faux).
+
+**Proposition (alignée sur ta décision A11 = étape de déploiement explicite, pas de lifespan) :**
+1. **Environnement Alembic dédié au miroir** : soit un 2e dossier `alembic/mirror/versions/` avec
+   son `env.py` pointant `mirror_database_url`, soit une fonction unique idempotente
+   `ensure_mirror_schema()` (consolidant tous les `CREATE/ALTER` actuels) appelée par un runner
+   **`scripts/mirror_migrate.py`** (jumeau de `scripts/db_migrate.py`).
+2. **Au déploiement** : exécuter le runner miroir une fois (comme `db_migrate.py upgrade`).
+3. **Dans le code de sync** : retirer les `CREATE TABLE IF NOT EXISTS` / `ALTER` inline, ou les
+   garder en filet de compat le temps de stabiliser (comme `ensure_quality_control_schema`).
+
+**Ce que j'attends de toi** : valider l'approche (env. Alembic dédié vs `ensure_mirror_schema()`).
+Je peux préparer le squelette si tu me dis laquelle tu préfères ; le câblage déploiement reste
+ton domaine.
+
+---
+
 ## 🔧 Reliquat audit (A10/A18/A13/A09) — branche `audit-lot5-refactor` — 2026-06-27
 
 Le rapport d'audit complet est désormais versionné : `docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`.
