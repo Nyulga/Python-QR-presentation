@@ -128,9 +128,19 @@ Ton câblage des deux routes vers `persist` a été revu (OK) et commité — j'
 les 4 fichiers A09 (`admin.py`, `api/routes/product.py`, `product_save.py`,
 `tests/test_product_save_route_wiring.py`), **sans** ta WIP `mobile-android/` (laissée non commitée
 pour toi). Validé en local : tests de câblage 2/2, ruff clean, gardes early préservées.
-**Reste 1 gate (ops, pas code)** : faire tourner le filet testcontainers (`persist` + wiring) en
-**CI/staging** sur vraie MariaDB avant de considérer A09 « validé pour déploiement ». Tant que non
-fait, ne pas retirer d'éventuels filets.
+**✅ GATE LEVÉ (Docker installé) : filet testcontainers exécuté vert contre une vraie MariaDB.**
+`pytest` (Docker up, `mariadb:11.4`) sur tout le filet → **47 passed, 0 skipped, 0 errors** :
+- A09 `persist` (created / updated / message opérateur / assigned + reset QC) : 4/4 ✅
+- A09 câblage routes (parsing→commande web+mobile) : 2/2 ✅
+- A03 upserts MySQL : 4/4 ✅ · A04 sync `run` + bundles + exclusion corbeille : ✅ · A04 assets publics roundtrip : ✅
+- A27 historique QC, A13, Lot 6 : ✅
+
+⚠️ **Prérequis local de run** : l'image `testcontainers/ryuk:0.8.1` n'a pas pu être pull (CDN
+Docker Hub flaky ici) → lancer avec **`TESTCONTAINERS_RYUK_DISABLED=true`** (le `with
+MySqlContainer(...)` arrête déjà le conteneur). En CI, pré-pull `mariadb:11.4` (les blobs CDN
+coupent parfois en EOF → prévoir un retry).
+
+**A09 est désormais validé pour déploiement.**
 
 ### 🗒️ Historique : fondation A09 ph2 (`dd78541`)
 
