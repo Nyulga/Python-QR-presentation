@@ -214,10 +214,23 @@ baseline explicite restent à traiter (Phase 2).
 
 | Item | État |
 |---|---|
+| Commits atomiques (§10 mission) | ✅ 5 commits sur branche `hardening/alembic-production` (pas de merge main, pas de push) |
+| Validation depuis un clone propre (§9.3 mission) | ✅ fait — voir ci-dessous |
 | Création effective des comptes SQL séparés sur l'instance | ⛔ au provisionnement (template fourni) |
-| Tests d'intégration base vierge isolée en CI (`COMPOSE_PROJECT_NAME=apsys_qr_clean_test`) | ⛔ à faire |
-| Validation depuis un clone propre (§9.3 mission) | ⛔ à faire avant mise en prod |
-| Commits atomiques (§10 mission) | ⛔ à faire |
+| Tests d'intégration base vierge isolée en CI (automatisé) | ⛔ à faire (le test manuel isolé ci-dessous est concluant) |
+
+### Validation clone propre (§9.3) — ✅ concluante
+
+Clone de la branche dans un répertoire isolé (fichiers **versionnés uniquement**),
+`.env` régénéré depuis le modèle, projet Docker isolé `apsys_qr_clean_test` :
+
+- Clone **sans** `.env` ni `docker-entrypoint.sh` (confirme qu'aucun fichier
+  gitignored n'est requis pour build/run).
+- `docker compose build` OK (image construite depuis le seul versionné).
+- `migrate upgrade` → `0001_initial_production_schema` · `validate-schema` VALIDE
+  · `seed-reference-data` 4/8/7.
+- `apsys-qr` démarre, valide le schéma (aucun DDL au boot), `/health` = 200.
+- Environnement de test détruit (`down -v`) après coup ; aucun impact sur le bench.
 
 > Test fragile `test_full_sheet_renders_pdf` : ✅ réparé (assertions fiables :
 > structure PDF + volume vs planche vide). Stub `FakeProduct` (test_services) :
