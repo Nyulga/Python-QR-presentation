@@ -360,16 +360,18 @@
    le padding de .page-content (14px 28px). Rendu dans base.html.
    =========================================================================== */
 .rules-band {
-  position: relative; overflow: hidden;
+  position: relative;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   margin: -14px -28px 22px; padding: 34px 30px;
   background: var(--hero-grad);
 }
-/* Filigrane NN innled en fond du bandeau (blanc translucide). */
+/* Filigrane NN innled : borné par la hauteur du bandeau (top/bottom) pour ne
+   jamais déborder — SANS overflow:hidden sur le bandeau, sinon le menu déroulant
+   famille (qui dépasse sous le bandeau) est coupé. */
 .rules-band::after {
-  content: ""; position: absolute; top: 50%; right: 26px; transform: translateY(-50%);
-  width: 280px; height: 184px; z-index: 0; pointer-events: none;
-  background: url('/static/icons/innled-watermark-nn.png') no-repeat center / contain;
+  content: ""; position: absolute; top: 10px; bottom: 10px; right: 26px; width: 240px;
+  z-index: 0; pointer-events: none;
+  background: url('/static/icons/innled-watermark-nn.png') no-repeat center right / contain;
   filter: brightness(0) invert(1);
   opacity: .07;
 }

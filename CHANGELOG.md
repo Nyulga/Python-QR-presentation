@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.22.1
+
+- **Fix** : le menu déroulant du sélecteur de famille était coupé par le `overflow:hidden` ajouté au bandeau (pour le filigrane NN). Filigrane désormais borné par la hauteur du bandeau (top/bottom), sans `overflow:hidden` → le menu s'affiche complètement.
+
 ## 2.22.0
 
 **Sync SQL : épuration de l'écran.**
