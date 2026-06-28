@@ -108,13 +108,36 @@ def test_save_errors_when_mirror_not_configured():
 # ---------------------------------------------------------------------------
 
 
+# Schéma de la table miroir = baseline Alembic miroir (alembic/mirror/versions/
+# 0001_mirror_baseline). Depuis la mission prod, le manager ne crée PLUS la table
+# (plus de DDL au runtime) : c'est la migration qui la pose. La fixture reproduit
+# donc ce DDL pour simuler une base miroir migrée.
+_MIRROR_FAMILY_ASSETS_DDL = """
+CREATE TABLE mirror_public_family_assets (
+  product_family_id INT NOT NULL DEFAULT 0,
+  asset_key VARCHAR(80) NOT NULL,
+  enabled TINYINT(1) NOT NULL DEFAULT 0,
+  title VARCHAR(120) NOT NULL,
+  filename VARCHAR(180) NULL,
+  content_type VARCHAR(100) NULL,
+  content LONGBLOB NULL,
+  external_url TEXT NULL,
+  mail_subject_template TEXT NULL,
+  mail_body_header_template TEXT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (product_family_id, asset_key),
+  KEY idx_mirror_public_family_assets_family (product_family_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+"""
+
+
 @pytest.fixture()
 def asset_manager(mariadb_engine):
     """PublicAssetManager pointant la base miroir = conteneur MariaDB de test.
 
-    Le conteneur sert ici de **base miroir** : la table
-    ``mirror_public_family_assets`` est créée à la demande par le manager.
-    Chaque test repart d'une table propre.
+    Le conteneur sert de **base miroir migrée** : la fixture pose la table
+    ``mirror_public_family_assets`` (DDL = baseline Alembic miroir), car le
+    manager ne fait plus de DDL au runtime. Chaque test repart d'une table propre.
     """
     from sqlalchemy import text
 
@@ -126,6 +149,7 @@ def asset_manager(mariadb_engine):
     )
     with mariadb_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS mirror_public_family_assets"))
+        conn.execute(text(_MIRROR_FAMILY_ASSETS_DDL))
     yield PublicAssetManager(settings_stub)
     with mariadb_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS mirror_public_family_assets"))

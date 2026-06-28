@@ -47,13 +47,61 @@ _MIRROR_TABLES = (
     "mirror_public_bundles",
 )
 
+# Schéma miroir = baseline Alembic miroir (alembic/mirror/versions/0001). Depuis
+# la mission prod, `run` ne crée plus les tables miroir (plus de DDL au runtime) :
+# la migration les pose. La fixture reproduit ce DDL pour simuler une base migrée.
+_MIRROR_DDL = (
+    """
+    CREATE TABLE mirror_public_product_sheets (
+      id INT NOT NULL PRIMARY KEY,
+      serial VARCHAR(100) NOT NULL,
+      product_family_id INT NULL,
+      qr_url TEXT NULL,
+      product_family VARCHAR(120) NULL,
+      sous_ensemble VARCHAR(150) NULL,
+      statut VARCHAR(100) NULL,
+      client VARCHAR(150) NULL,
+      date_fab VARCHAR(50) NULL,
+      commentaire TEXT NULL,
+      created_at DATETIME NULL,
+      updated_at DATETIME NULL,
+      quality_resultat VARCHAR(20) NULL,
+      quality_progress VARCHAR(50) NULL,
+      quality_updated_at DATETIME NULL,
+      custom_values_json LONGTEXT NULL,
+      payload_json LONGTEXT NULL,
+      visible_fields_json LONGTEXT NOT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mirror_public_product_sheets_serial (serial),
+      KEY idx_mirror_public_product_sheets_statut (statut)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE mirror_public_bundles (
+      id INT NOT NULL PRIMARY KEY,
+      serial VARCHAR(100) NOT NULL,
+      label VARCHAR(150) NULL,
+      payload_json LONGTEXT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mirror_public_bundles_serial (serial)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+)
+
+
+def _reset_mirror_schema(conn) -> None:
+    for table in _MIRROR_TABLES:
+        conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    for ddl in _MIRROR_DDL:
+        conn.execute(text(ddl))
+
 
 @pytest.fixture()
 def sync_env(mariadb_engine, mariadb_session):
     """Base source+miroir vierge + service prêt à synchroniser.
 
-    Repart d'un état propre : vide les tables source et supprime les tables
-    miroir (recréées par `run`).
+    Repart d'un état propre : vide les tables source et (re)pose les tables
+    miroir via leur DDL de baseline (le service ne les crée plus).
     """
     from app.domain.mirror_sync import MirrorSyncService
 
@@ -62,8 +110,7 @@ def sync_env(mariadb_engine, mariadb_session):
         conn.execute(text("SET FOREIGN_KEY_CHECKS=0"))
         for table in _SOURCE_TABLES:
             conn.execute(text(f"DELETE FROM {table}"))
-        for table in _MIRROR_TABLES:
-            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        _reset_mirror_schema(conn)
         conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
 
     service = MirrorSyncService(mariadb_session, _settings(mirror_url))
