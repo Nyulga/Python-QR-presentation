@@ -1,0 +1,30 @@
+-- ============================================================
+-- Provisionnement des comptes SQL APSYS QR (production neuve).
+-- MODÈLE versionné : remplacer les mots de passe <...> avant exécution.
+-- NE JAMAIS committer la version remplie avec de vrais secrets.
+-- Voir docs/database/SQL_PRIVILEGES_MODEL.md.
+-- ============================================================
+
+-- Bases (créées vides ; le schéma est posé par Alembic via le service migrate).
+CREATE DATABASE IF NOT EXISTS apsys_qr        CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS apsys_qr_mirror CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- 1) Application intranet : DML uniquement, AUCUN DDL.
+CREATE USER IF NOT EXISTS 'apsys_qr_app'@'%' IDENTIFIED BY '<mdp-app>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr.* TO 'apsys_qr_app'@'%';
+
+-- 2) Migrations base principale : DDL + DML.
+CREATE USER IF NOT EXISTS 'apsys_qr_migrator'@'%' IDENTIFIED BY '<mdp-migrator>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON apsys_qr.* TO 'apsys_qr_migrator'@'%';
+
+-- 3) Écriture miroir + migrations miroir : DDL + DML sur la base miroir seule.
+CREATE USER IF NOT EXISTS 'apsys_qr_mirror_writer'@'%' IDENTIFIED BY '<mdp-mirror-writer>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON apsys_qr_mirror.* TO 'apsys_qr_mirror_writer'@'%';
+
+-- 4) Application publique : LECTURE SEULE sur le miroir, aucun accès au principal.
+CREATE USER IF NOT EXISTS 'apsys_qr_public_reader'@'%' IDENTIFIED BY '<mdp-public-reader>';
+GRANT SELECT ON apsys_qr_mirror.* TO 'apsys_qr_public_reader'@'%';
+
+FLUSH PRIVILEGES;

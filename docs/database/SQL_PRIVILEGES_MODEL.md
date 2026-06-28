@@ -1,0 +1,49 @@
+# Modèle de privilèges SQL — APSYS QR
+
+Séparation des comptes MariaDB par responsabilité. Aucun compte applicatif ne
+détient de droit DDL : le schéma n'évolue que par le compte de migration, lancé
+explicitement (service `migrate` / `mirror-migrate`).
+
+## Comptes
+
+| Compte | Usage | Base(s) | Droits |
+|---|---|---|---|
+| `apsys_qr_app` | Application intranet (`apsys-qr`) | principale | `SELECT, INSERT, UPDATE, DELETE` — **aucun DDL** |
+| `apsys_qr_migrator` | Service `migrate` | principale | DDL complet (`CREATE, ALTER, DROP, INDEX, REFERENCES`) + DML |
+| `apsys_qr_mirror_writer` | Synchro intranet → miroir + service `mirror-migrate` | miroir | DDL + DML sur la base miroir uniquement |
+| `apsys_qr_public_reader` | Application publique (`apsys-qr-public`) | miroir | `SELECT` uniquement |
+
+### Règles
+
+1. L'application intranet (`apsys_qr_app`) **ne peut pas** modifier le schéma :
+   si une migration manque, elle est détectée par le validateur read-only
+   (`app/core/schema_validation.py`) et l'app refuse de démarrer.
+2. Le compte public (`apsys_qr_public_reader`) **n'a aucun accès** à la base
+   principale, et seulement `SELECT` sur les tables miroir.
+3. Le compte miroir (`apsys_qr_mirror_writer`) **n'a aucun accès** à la base
+   principale.
+4. Les mots de passe ne sont jamais en clair dans Git : injectés au
+   provisionnement via variables d'environnement / secrets.
+
+## Provisionnement
+
+Template SQL : [`database/provisioning/01_create_accounts.sql.example`](../../database/provisioning/01_create_accounts.sql.example).
+
+Appliquer une fois, sur une instance neuve, en remplaçant les mots de passe par
+des valeurs fortes (ou en les injectant) :
+
+```bash
+# Exemple (adapter l'injection des mots de passe à votre orchestration) :
+mariadb -u root -p < database/provisioning/01_create_accounts.sql
+```
+
+> ⚠️ Le mapping `.env` (`APSYS_DB_USER`, `APSYS_MIRROR_DB_USER`, etc.) doit
+> correspondre à ces comptes. Voir `.env.production.example` et
+> `.env.public.production.example`.
+
+## État actuel (transition)
+
+À ce jour, le `.env` de banc local utilise un compte unique (`apsys_qr`). La
+séparation ci-dessus est le **modèle cible de production neuve**. La bascule se
+fait au provisionnement de la nouvelle instance ; aucune donnée historique n'est
+reprise.

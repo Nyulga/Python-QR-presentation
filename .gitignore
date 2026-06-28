@@ -3,6 +3,8 @@
 !.env.example
 !.env.public.example
 !.env.directus.example
+!.env.production.example
+!.env.public.production.example
 *.env
 
 # --- Module CMS interne Directus (donnees runtime, jamais versionnees) ---
