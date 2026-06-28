@@ -389,6 +389,7 @@ async def settings_quality_controls(
     request: Request,
     msg: str = "",
     product_family_id: int | str = 0,
+    category_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -420,6 +421,24 @@ async def settings_quality_controls(
         )
         for target in quality_targets
     }
+    # Cible affichée (refonte design) : « Produit complet » (portée famille) ou un
+    # sous-ensemble choisi via les chips. Défaut = Produit complet.
+    try:
+        selected_cat = int(str(category_id or 0))
+    except ValueError:
+        selected_cat = 0
+    qc_family_target = next((t for t in quality_targets if t["scope"] == "product"), None)
+    qc_subset_targets = [t for t in quality_targets if t["scope"] == "subset"]
+    qc_selected = None
+    if selected_cat:
+        qc_selected = next(
+            (t for t in qc_subset_targets if t["sous_ensemble_id"] == selected_cat), None
+        )
+    # Défaut : 1er sous-ensemble (plan déjà peuplé via les contrôles par défaut) ;
+    # « Produit complet » (portée famille, souvent vide au départ) reste accessible
+    # en chip. Si aucun sous-ensemble, on retombe sur la portée famille.
+    if qc_selected is None:
+        qc_selected = qc_subset_targets[0] if qc_subset_targets else qc_family_target
     return render(
         request,
         "settings/quality_controls.html",
@@ -433,6 +452,9 @@ async def settings_quality_controls(
             "product_categories": product_categories,
             "product_category_tree": categories_repo.category_tree(),
             "quality_targets": quality_targets,
+            "qc_family_target": qc_family_target,
+            "qc_subset_targets": qc_subset_targets,
+            "qc_selected": qc_selected,
             "rules_by_product": rules_by_target,
             "step_groups_by_product": step_groups_by_target,
             "message": msg,
@@ -480,19 +502,43 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
         if rules_repo.update_rule(rule_id, label, sort_order, step_order, step_name, is_blocking):
             updated += 1
 
-    new_label = str(form.get("new_rule_label", "")).strip()
-    if new_label:
+    # Nouveaux contrôles ajoutés dans des étapes existantes (un par étape, refonte
+    # design : « + Ajouter un contrôle » dans chaque carte d'étape). Noms uniques
+    # par étape (add_ctrl_*__<ordre_étape>) pour éviter toute collision de champ.
+    seen_add: set[str] = set()
+    for key in form.keys():
+        if not key.startswith("add_ctrl_label__") or key in seen_add:
+            continue
+        seen_add.add(key)
+        suffix = key[len("add_ctrl_label__"):]
+        ctrl_label = str(form.get(key, "")).strip()
+        if not ctrl_label:
+            continue
         try:
-            new_order = int(str(form.get("new_rule_order", "0") or "0"))
+            ctrl_step_order = int(suffix)
         except ValueError:
-            new_order = 0
+            ctrl_step_order = 1
         try:
-            new_step_order = int(str(form.get("new_rule_step_order", "1") or "1"))
+            ctrl_order = int(str(form.get(f"add_ctrl_order__{suffix}", "0") or "0"))
         except ValueError:
-            new_step_order = 1
-        new_step_name = str(form.get("new_rule_step_name", "")).strip()
-        new_is_blocking = str(form.get("new_rule_blocking", "")).strip() == "1"
-        if rules_repo.add_rule(product_name, new_label, new_order, user, new_step_order, new_step_name, new_is_blocking):
+            ctrl_order = 0
+        ctrl_step_name = str(form.get(f"add_ctrl_stepname__{suffix}", "")).strip()
+        ctrl_blocking = str(form.get(f"add_ctrl_blocking__{suffix}", "")).strip() == "1"
+        if rules_repo.add_rule(
+            product_name, ctrl_label, ctrl_order, user, ctrl_step_order, ctrl_step_name, ctrl_blocking
+        ):
+            updated += 1
+
+    # Nouvelle étape QC (« + Ajouter une étape QC ») : crée son premier contrôle.
+    new_step_label = str(form.get("add_step_label", "")).strip()
+    if new_step_label:
+        try:
+            ns_order = int(str(form.get("add_step_order", "1") or "1"))
+        except ValueError:
+            ns_order = 1
+        ns_name = str(form.get("add_step_name", "")).strip()
+        ns_blocking = str(form.get("add_step_blocking", "")).strip() == "1"
+        if rules_repo.add_rule(product_name, new_step_label, 1, user, ns_order, ns_name, ns_blocking):
             updated += 1
 
     ProductLogger(db).log(
@@ -500,13 +546,16 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
         "*",
         "quality_rules_updated",
         None,
-        {"product": product_name, "changed": updated, "new_rule": bool(new_label)},
+        {"product": product_name, "changed": updated, "new_rule": bool(new_step_label)},
     )
     db.commit()
     fid = filter_int(form.get("product_family_id", 0))
+    cat = filter_int(form.get("category_id", 0))
     qc_rp: dict = {"msg": f"Regles QC mises a jour pour {product_name}."}
     if fid:
         qc_rp["product_family_id"] = fid
+    if cat:
+        qc_rp["category_id"] = cat
     return redirect_to("/settings/quality-controls", **qc_rp)
 
 
@@ -523,10 +572,13 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
         rule_id = 0
     deleted, label = QualityControlRuleRepository(db).delete_rule(rule_id)
     fid = filter_int(form.get("product_family_id", 0))
+    cat = filter_int(form.get("category_id", 0))
     def _redir_qc(msg: str) -> RedirectResponse:
         p: dict = {"msg": msg}
         if fid:
             p["product_family_id"] = fid
+        if cat:
+            p["category_id"] = cat
         return redirect_to("/settings/quality-controls", **p)
     if deleted:
         ProductLogger(db).log(user, "*", "quality_rule_deleted", {"label": label}, None)

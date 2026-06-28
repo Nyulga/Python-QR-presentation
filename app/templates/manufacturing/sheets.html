@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 
+{% set page_band_title_key = "manufacturing_sheets.title" %}
+{% set page_band_title_default = "Fiches de fin de fabrication" %}
+
 {% block content %}
 <div class="pg">
 
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("manufacturing_sheets.title", "Fiches de fin de fabrication") }}</h1>
       <p>{{ ui_help("manufacturing_sheets.subtitle", "Fiches créées automatiquement à la validation. Recherche par numéro de fiche, ordre de fabrication, série produit, date ou auteur.") }}</p>
     </div>
     <div class="ds-ph-actions">

@@ -16,8 +16,8 @@ android {
     applicationId = "com.apsystech.qrscanner"
     minSdk = 23
     targetSdk = 35
-    versionCode = 33
-    versionName = "0.9.23"
+    versionCode = 34
+    versionName = "0.9.24"
   }
 
   buildFeatures {
@@ -28,6 +28,8 @@ android {
     debug {
       isDebuggable = true
       buildConfigField("String", "API_BASE_URL", "\"http://192.168.0.10:8000/\"")
+      buildConfigField("String", "BUILD_CHANNEL", "\"debug\"")
+      buildConfigField("Boolean", "OFFLINE_DEMO", "false")
       manifestPlaceholders["cleartextTrafficPermitted"] = "true"
     }
     release {
@@ -35,11 +37,24 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       buildConfigField("String", "API_BASE_URL", "\"${releaseApiBaseUrl.get()}\"")
+      buildConfigField("String", "BUILD_CHANNEL", "\"release\"")
+      buildConfigField("Boolean", "OFFLINE_DEMO", "false")
       manifestPlaceholders["cleartextTrafficPermitted"] = "false"
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),
         "proguard-rules.pro"
       )
+    }
+    create("ultraDebug") {
+      initWith(getByName("debug"))
+      matchingFallbacks += listOf("debug")
+      applicationIdSuffix = ".ultradebug"
+      versionNameSuffix = "-ultra-debug"
+      isDebuggable = true
+      buildConfigField("String", "API_BASE_URL", "\"http://127.0.0.1:8000/\"")
+      buildConfigField("String", "BUILD_CHANNEL", "\"ultraDebug\"")
+      buildConfigField("Boolean", "OFFLINE_DEMO", "true")
+      manifestPlaceholders["cleartextTrafficPermitted"] = "true"
     }
     create("intranetRelease") {
       initWith(getByName("release"))
@@ -49,6 +64,8 @@ android {
       isShrinkResources = false
       signingConfig = signingConfigs.getByName("debug")
       buildConfigField("String", "API_BASE_URL", "\"${intranetApiBaseUrl.get()}\"")
+      buildConfigField("String", "BUILD_CHANNEL", "\"intranetRelease\"")
+      buildConfigField("Boolean", "OFFLINE_DEMO", "false")
       manifestPlaceholders["cleartextTrafficPermitted"] = "true"
     }
   }

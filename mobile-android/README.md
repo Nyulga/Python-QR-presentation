@@ -4,9 +4,31 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.23`
-- `versionCode`: `33`
+- `versionName`: `0.9.24`
+- `versionCode`: `34`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
+
+## Variantes disponibles
+
+- `debug` : APK de test connecte au NAS debug, avec champ URL visible.
+- `release` : APK release non debuggable, HTTP clair interdit, URL HTTPS fournie au build.
+- `ultraDebug` : APK autonome de test visuel/terrain, sans connexion NAS ni login. Il ouvre une session `demo`, affiche les ecrans natifs avec donnees locales et simule les flux production/logistique.
+- `intranetRelease` : variante non debug signee avec la cle debug Android locale pour tests NAS HTTP.
+
+Commandes utiles :
+
+```powershell
+.\gradlew.bat assembleDebug
+.\gradlew.bat assembleUltraDebug
+.\gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://votre-domaine.example/
+.\gradlew.bat assembleIntranetRelease
+```
+
+APKs generes :
+
+- `app/build/outputs/apk/debug/app-debug.apk`
+- `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`
+- `app/build/outputs/apk/release/app-release-unsigned.apk`
 
 ## Debug intranet
 
@@ -23,7 +45,21 @@ connecte au meme reseau local/Wi-Fi que le NAS.
 8. Tester le workflow QC : etapes dynamiques, controles bloquants/non bloquants, puis choix du statut final si tout est OK.
 9. Verifier que le passage en `Stock` renseigne aussi `Emplacement = Stock` et rend le produit visible en Logistique.
 10. Tester le bouton `Scan logistique` : seuls les produits avec `Emplacement = Stock` sont acceptes, charger les champs logistique, puis proposer bundle ou expedition sans bundle.
-11. Verifier le nouveau style Atelier compact : ecran de connexion, menu, scanner, tableau de bord, listes produits et controle qualite.
+11. Verifier le nouvel accueil atelier natif : KPI, scanner production/logistique, taches terrain et acces Plus.
+12. Verifier que l'application ne charge pas le site web Python : elle consomme uniquement les endpoints API mobile.
+
+
+## Ultra debug autonome
+
+La variante `ultraDebug` est faite pour tester rapidement sur telephone sans NAS :
+
+1. Installer `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`.
+2. L'application demarre directement en session locale `demo`.
+3. Tester l'accueil atelier, les listes produits demo, QC demo, logistique demo et l'onglet Plus.
+4. Ouvrir le scanner production ou logistique : un lot demo est precharge pour pouvoir tester les boutons meme sans QR reel.
+5. Les actions sensibles affichent un resultat simule et ne font aucun appel reseau.
+
+Ce mode ne remplace pas les tests NAS : il sert seulement a valider le rendu, la navigation et les parcours natifs.
 
 ## Release
 

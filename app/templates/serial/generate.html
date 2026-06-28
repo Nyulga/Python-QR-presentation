@@ -1,7 +1,10 @@
 ﻿{% extends "base.html" %}
 
+{% set page_band_title_key = "serial.generate_title" %}
+{% set page_band_title_default = "Générer des numéros" %}
+
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
 
 {% block content %}
@@ -10,7 +13,6 @@
   {# ── Page header ── #}
   <div class="gen-ph">
     <div>
-      <h1>{{ ui_edit("serial.generate_title", "Générer des numéros") }}</h1>
       <p>{{ ui_edit("serial.generate_subtitle", "Création de numéros de série et de QR codes pour de nouveaux produits.") }}</p>
     </div>
   </div>

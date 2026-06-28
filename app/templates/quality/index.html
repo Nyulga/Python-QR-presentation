@@ -1,4 +1,7 @@
 ﻿{% extends "base.html" %}
+
+{% set page_band_title_key = "quality.sheet_title" %}
+{% set page_band_title_default = "Contrôle qualité à traiter" %}
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
 {% endblock %}
@@ -9,7 +12,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("quality.sheet_title", "Contrôle qualité à traiter") }}</h1>
       {% if not single_serial %}
         <p>{{ ui_help("quality.pending_help", "Tous les produits sans contrôle qualité valide.") }}</p>
       {% endif %}

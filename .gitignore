@@ -66,3 +66,11 @@ CLAUDE_TO_CODEX.md
 # Contient l'IP NAS et /volume1/... :
 /deploy-v2.0.0-nas.sh
 /fix_mojibake.py
+/deploy-local.ps1
+/move-to-d.ps1
+
+# --- Maquettes design (contiennent le domaine public) — hors dépôt public ---
+/docs/mockups/
+
+# --- Doc banc local (contient le mot de passe du banc) ---
+/docs/BANC-TEST-LOCAL.md

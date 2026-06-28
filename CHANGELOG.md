@@ -1,5 +1,137 @@
 # Changelog
 
+## 2.22.1
+
+- **Fix** : le menu déroulant du sélecteur de famille était coupé par le `overflow:hidden` ajouté au bandeau (pour le filigrane NN). Filigrane désormais borné par la hauteur du bandeau (top/bottom), sans `overflow:hidden` → le menu s'affiche complètement.
+
+## 2.22.0
+
+**Sync SQL : épuration de l'écran.**
+
+- **Aperçus retirés** : « Aperçu fiche publique » et « Aperçu fiche bundle publique » supprimés de la page.
+- **Champs synchronisés** : on n'affiche plus le **nom technique** de la colonne (serial, product_family, custom_x, order_number…) ; seul le **libellé français** reste visible (devenu le texte principal de chaque case).
+
+## 2.21.7
+
+- Tableau **Traçabilité interne** : libellés (colonne bleue) en **texte blanc** ; les valeurs (fond clair) restent en noir.
+
+## 2.21.6
+
+- Tableau **Traçabilité interne** : colonne des libellés en **bleu bandeau** (remplace le dégradé marron/doré), **texte en noir**.
+
+## 2.21.5
+
+- Tableau **Traçabilité interne** : tout le tableau en bleu bandeau, **texte entièrement blanc** (libellés + valeurs).
+
+## 2.21.4
+
+- Formulaire d'édition produit : carte principale renommée **« Informations »**.
+- Tableau **Traçabilité interne** recoloré : colonne des libellés en **bleu bandeau** (texte blanc lisible) au lieu du dégradé doré.
+
+## 2.21.3
+
+**Fiche produit : cohérence lecture ↔ édition.**
+
+- **Formulaire d'édition** (`/products/create?sn=`) habillé du **même visuel** que la fiche interne : bandeau bleu avec retour, n° de série + badges **statut** et **Conforme**, sous-titre famille · sous-ensemble. L'ancien en-tête interne est retiré (titre porté par le bandeau).
+- **Bouton « Demande SAV » retiré** de la fiche en lecture (`/product?sn=`) ; il ne reste que **Modifier**, qui ouvre la même fiche en mode éditable.
+
+## 2.21.2
+
+**Fiche produit interne refaite (`/product?sn=`).**
+
+- Nouvelle mise en page selon le design : bandeau bleu avec **retour Produits**, **n° de série** + badges **statut** et **Conforme**, sous-titre famille · sous-ensemble.
+- Colonne principale : carte **Informations** (date fab., ordre de fab., **champs perso** globaux + spécifiques du sous-ensemble avec leurs valeurs, commentaire) + carte **Contrôle qualité** (résultat global + détail par contrôle avec son statut).
+- Colonne latérale : boutons **Modifier** (vers la fiche d'affectation) et **Demande SAV**, + carte **Traçabilité** (12 derniers évènements du produit, libellés FR).
+- Route enrichie (détail produit, contrôle qualité, journaux, valeurs des champs perso). La **vue publique** (base miroir) est inchangée.
+
+## 2.21.1
+
+**Chrome : bandeau agrandi + filigrane NN, dark mode affiné, titres dédupliqués.**
+
+- **Bandeau agrandi** (padding 34px, titre 30px) et **filigrane NN innled** en fond (`innled-watermark-nn.png`, blanc translucide) ; le logo à gauche est retiré au profit du filigrane.
+- **Titres dédupliqués** : les pages non refaites (Produits, Contrôle qualité, Utilisateurs, Logistique, Fin fabrication, Générer, Corbeille, Historique, Import, Fiches, Mes raccourcis, Sync SQL, Mot de passe, Journal des bugs) n'affichent plus leur ancien titre interne — il est remonté dans le bandeau (libellé éditable conservé). Sous-titres et actions inchangés.
+- **Dark mode affiné** : jetons sémantiques (succès/avertissement/erreur/info), or et liens lisibles sur fond sombre ; contraste de la topbar (pastille version, avatar, bordure) corrigé.
+
+## 2.21.0
+
+**Chrome unifié : bandeau bleu sur toutes les pages, logo, dark mode.**
+
+- **Bandeau bleu commun à toutes les pages intranet** : rendu par `base.html` (logo innled + titre de la page, + sous-titre et sélecteur de famille sur les pages Règles). Auparavant réservé aux 4 pages Règles. CSS déplacé dans `shell.css` (global) ; `partials/rules_header.html` supprimé, sélecteur extrait dans `partials/rules_famsel.html`.
+- **Logo innled dans le bandeau** de chaque page (cliquable → Accueil).
+- **Accueil** : « Focus du jour » (message + engrenage d'édition) déplacé dans le bandeau bleu commun ; le reste du tableau de bord inchangé.
+- **Mode sombre** : bouton **Sombre/Clair** dans la topbar, mémorisé par navigateur (localStorage), appliqué avant le paint (aucun flash, CSP-safe via `theme-init.js`). Thème dérivé des jetons de design (`:root[data-theme="dark"]` dans `tokens.css`) — surfaces/textes/bordures ; sidebar, bandeau navy et or de marque conservés. Premier jet, à affiner.
+- **Topbar crème** confirmée sur toutes les pages (déjà globale) ; en mode sombre elle suit le thème.
+
+## 2.20.0
+
+**Champs spécifiques : obligatoires à leur étape (enforcement).**
+
+- Un champ **spécifique à un sous-ensemble** marqué *Fin de production* ou *Logistique* devient **obligatoire** pour valider l'étape correspondante, au même titre que les champs globaux — côté **web** (Fin de fabrication, Logistique) et **mobile** (fin de fabrication, expédition/bundle).
+- La valeur se saisit sur la **fiche produit** (mode affectation) ; si elle est vide, la validation de l'étape est bloquée avec le libellé du champ manquant.
+- Repo : `required_fields(entry_stage, category_id=None)` et `missing_required_labels(..., category_id=None)` deviennent scoppés par sous-ensemble (défaut inchangé = champs globaux). Les appels Fin de fab. / Logistique / mobile passent désormais le `sous_ensemble_id` du produit.
+
+## 2.19.0
+
+**Fiche publique : refonte design (page 4).**
+
+- **Page Fiche publique refaite** selon le design : bandeau navy + **sélecteur de famille**, stepper / panneau gauche / barre de sauvegarde flottante / panneau « Base publique cible » retirés ; sidebar inchangée.
+- **Carte URL publique** (superadmin) épurée : champ + bouton « Enregistrer l'URL » sur une ligne, rappel « Actuellement utilisée … (depuis le .env) ».
+- **Médias & ressources** (badge famille + « Ce produit ») : liste à gauche (Photo, Document technique, Vidéo, Bouton SAV) avec pastille **Affiché / Masqué**, éditeur à droite (case « Afficher sur la fiche publique », Libellé public, Fichier public stylé, Fichier actuel, vignette **Aperçu**). Master-detail réutilisé (CSP-safe, sans inline-JS).
+- **Aperçu de la fiche publique** (badge « Portée globale ») affiché en **cartes** (Numéro de série / Produit / Sous-ensemble / Client …).
+- Barre d'actions : **Enregistrer la fiche publique** + **Voir le site public** (vers l'URL publique effective).
+- Aucun changement back-end : routes `/settings/public-product-sheet` et `/settings/public-base-url` inchangées.
+
+## 2.18.0
+
+**Règles QC : refonte design (page 3).**
+
+- **Page Règles QC refaite** selon le design : bandeau navy + **sélecteur de famille** (comme les autres pages Règles), stepper retiré (nav par sidebar), sidebar inchangée.
+- **Sélection de la cible par chips** : « Produit complet » (portée famille, commune à tous les sous-ensembles) + une chip par **sous-ensemble**. La cible sélectionnée affiche son **plan QC** (étapes & contrôles) ; défaut = Produit complet.
+- **Cartes d'étape** conformes à la maquette : badge n° d'étape, titre, « Ordre d'exécution … validée avant de passer à la suite », pastille « N contrôle(s) », tableau (Ordre ét. / Nom étape / Contrôle / Ordre ctrl / Bloquant / Action).
+- **Ajout granulaire** : « + Ajouter un contrôle » dans chaque carte d'étape et « + Ajouter une étape QC » (avec son premier contrôle), via disclosures natives (CSP-safe). Tout est enregistré d'un coup avec **« Enregistrer le plan »** — le back-end accepte désormais plusieurs ajouts par enregistrement (un nouveau contrôle par étape + une nouvelle étape).
+- Route `/settings/quality-controls` : nouveau paramètre `category_id` (cible affichée) propagé dans les redirections d'enregistrement/suppression.
+
+## 2.17.1
+
+**Fiche interne — ajustements après revue (retours PO).**
+
+- **Ajout d'information retiré du bloc global** : on ne crée plus d'« information standard » hors sous-ensemble. L'ajout (`+ Ajouter une information`) n'apparaît désormais que sur un **sous-ensemble** sélectionné. Le bloc global ne montre les anciens champs globaux que s'il en reste à gérer (affichage/ordre).
+- **Chips de sous-ensembles agrandies** à la même taille que les boutons d'action (hauteur 46 px, même police/rayon que `Enregistrer`).
+
+## 2.17.0
+
+**Fiche interne : refonte design (page 2) + champs spécifiques par sous-ensemble.**
+
+- **Nouveau : champs propres à chaque sous-ensemble.** En plus des « Informations standard » (globales, communes à tous les sous-ensembles), chaque sous-ensemble peut avoir ses **propres champs**. Modèle : colonne `product_custom_fields.category_id` (NULL = global, sinon = sous-ensemble), FK `ON DELETE CASCADE`. Migration Alembic `0006` + schéma SQL d'init mis à jour.
+- **Page Personnalisation fiche interne refaite** selon le design : bandeau navy + **sélecteur de famille**, bloc **Informations standard** (badge *Portée globale*), nouveau bloc **Informations spécifiques** (badge *Par sous-ensemble*) avec **chips de sous-ensembles** ; l'**aperçu live** combine champs globaux + spécifiques du sous-ensemble choisi. Stepper retiré (nav par sidebar) ; sidebar inchangée.
+- Repo `ProductFieldRepository` : `active_fields(entry_stage, category_id)` (global, ou global+spécifique d'un sous-ensemble), `global_fields()`, `fields_for_category()` ; `add(category_id)`. `table_fields()` reste global. Comportement existant inchangé (tous les champs actuels sont globaux).
+- **Champs spécifiques : même logique d'étape que les standards** (Fiche générale / Fin de production / Logistique) — sélecteur d'étape rétabli sur le bloc spécifique.
+- **Saisie + affichage** des champs spécifiques sur la **fiche produit** (`/products/create` mode affectation) : un produit affiche, en plus des champs globaux, les champs propres à son sous-ensemble (section « Informations spécifiques ») ; sauvegarde via `/admin/save`.
+- **Défaut famille** : les pages Règles n'ouvrent plus « Article non créé » par défaut mais la 1ʳᵉ vraie famille (`resolve_rules_family_context`).
+- **Fix** : un champ d'étape *Logistique* n'apparaît plus sur la page **Fin de fabrication** (le template `manufacturing/finish.html` affichait à tort les champs logistiques dans le sous-bloc « Mettre en stock »). Les champs logistiques ne sont plus rendus sur Fin de fabrication.
+- À suivre : enforcement « champ obligatoire à l'étape » pour les champs spécifiques (production/logistique) sur les validations Fin de fab. / Logistique / mobile.
+
+## 2.16.1
+
+**Référentiel — ajustements après revue (retours PO).**
+
+- **Sélecteur « Famille de produit » retiré** du bandeau (doublon inutile sur cette page ; le partial `rules_header.html` le rend désormais conditionnel via `rules_header_family_select`).
+- **Filtre produit/sous-ensemble retiré** (et `referentiel.js` supprimé).
+- **« Article non créé » verrouillé** : catégorie système non dépliable pour gestion, aucun ajout de sous-ensemble (garde sa logique de sélection par l'opérateur).
+- **Carte « Sous-ensembles sans produit » retirée** (plus de sous-ensemble hors produit).
+- **Bandeau navy : titre + sous-titre forcés en blanc** (battait la règle globale `body:not() h1` qui les rendait sombres/illisibles).
+
+## 2.16.0
+
+**Refonte de la page Référentiel produits (mode catalogue) selon le nouveau design.**
+
+- **Bandeau navy commun aux pages Règles** (`partials/rules_header.html`) : titre + sous-titre (`ui_edit`/`ui_help`) et **sélecteur de famille** déroulant (dropdown natif `<details>`, navigue dans l'onglet courant). Pleine largeur (annule le padding de `.page-content`).
+- **Liste accordéon des produits** : chaque produit est une carte dépliable (`<details>`, la famille sélectionnée est ouverte). Aperçu : avatar, nom, « N sous-ensembles · réf. NOM », bouton **Déplier**.
+- **Sous-ensembles en chips** (nom + croix de suppression) + champ « Ajouter un sous-ensemble ». **Renommer / Supprimer le produit** via un tiroir (`<details>`).
+- **Carte « Créer un produit »** (accent or) en tête + **filtre client** (`referentiel.js`) sur nom de produit et de sous-ensemble.
+- **Stepper retiré** de la page (navigation entre pages Règles via la sidebar). Le **mode affectation** (`?sn=`) est inchangé. Sidebar et menus inchangés.
+- Aucun changement back-end : réutilise les routes catalogue existantes (`/products/categories`, `…/delete`, `/products/families/delete`) et le contexte `resolve_rules_family_context`. Marqueurs `ui_edit`/`ui_help` (engrenage) préservés.
+
 ## 2.15.0
 
 **Textes explicatifs : modifiables ET masquables (admin/superadmin via l'engrenage).**

@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 
+{% set page_band_title_key = "catalog.title" %}
+{% set page_band_title_default = "Référentiel produits" %}
+{% set page_band_subtitle_key = "quality.band_help" %}
+{% set page_band_subtitle_default = "Règles QC — étapes & contrôles." %}
+{% set page_band_family_select = True %}
+
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.2">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
 
 {% block content %}
-<div class="pg">
 
-  {# ── En-tête ── #}
-  <div class="ds-ph">
-    <div>
-      <h1>{{ ui_edit("quality.settings_title", "Règles de contrôle qualité") }}</h1>
-      <p>{{ ui_edit("quality.settings_subtitle", "Configure les étapes et contrôles demandés pour un Produit complet ou pour un sous-ensemble.") }}</p>
-    </div>
-  </div>
+<div class="ref-body">
 
   {% if message %}
     <div class="ds-alert ds-alert-success">
@@ -22,140 +22,42 @@
     </div>
   {% endif %}
 
-  <div class="rules-shell">
+  {% if not quality_targets %}
+    <div class="ds-alert ds-alert-warn">
+      <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+      <span>{{ ui_edit("quality.no_product_subclass", "Aucun Produit ou sous-ensemble actif pour cette famille.") }}</span>
+    </div>
+  {% else %}
 
-    {# ── Panneau gauche : liste des Produits ── #}
-    {% include "partials/rules_context.html" %}
+    {# ── Sélecteur de cible : Produit complet + sous-ensembles ── #}
+    <div class="fi-subset-chips">
+      {% if qc_family_target %}
+        <a class="fi-subset-chip{% if qc_selected and qc_selected.target_name == qc_family_target.target_name %} is-active{% endif %}"
+           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}&category_id=0">{{ ui_edit('quality.scope_product_chip', 'Produit complet') }}</a>
+      {% endif %}
+      {% for target in qc_subset_targets %}
+        <a class="fi-subset-chip{% if qc_selected and qc_selected.sous_ensemble_id == target.sous_ensemble_id %} is-active{% endif %}"
+           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}&category_id={{ target.sous_ensemble_id }}">{{ target.display_name }}</a>
+      {% endfor %}
+    </div>
 
-    {# ── Zone de travail ── #}
-    <div class="rules-workspace">
-
-      {# ── Onglets de navigation ── #}
-      <div class="rules-tabs">
-        <a class="rules-tabs__item"
-           href="/products/create?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "structure" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">1</span>
-          {{ ui_edit("rules.tab_structure", "Structure") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/products/attributes?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "internal" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">2</span>
-          {{ ui_edit("rules.tab_internal", "Fiche interne") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "quality" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">3</span>
-          {{ ui_edit("rules.tab_quality", "Règles QC") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/public-product-sheet?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "public" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">4</span>
-          {{ ui_edit("rules.tab_public", "Fiche publique") }}
-        </a>
+    {% if qc_selected %}
+      {# ── En-tête de la cible sélectionnée ── #}
+      <div class="qcx-head">
+        <h2>{{ qc_selected.display_name }}</h2>
+        {% if qc_selected.scope == 'subset' %}
+          {% if qc_selected.family_name %}<span class="qcx-crumb">{{ qc_selected.family_name }} / {{ qc_selected.display_name }}</span>{% endif %}
+          <span class="rules-scope-badge rules-scope-badge--gold">{{ ui_edit("rules.scope_subset", "Spécifique au sous-ensemble") }}</span>
+        {% else %}
+          <span class="rules-scope-badge">{{ ui_edit("rules.scope_common", "Commun au produit") }}</span>
+        {% endif %}
       </div>
 
-      {# ── Règles QC ── #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("quality.settings_rule_class", "Règles QC") }}</span>
-          {% if rules_selected_family %}
-            <span class="ds-badge">{{ rules_selected_family.name }}</span>
-          {% endif %}
-        </div>
-        <div class="ds-panel-row-lg">
+      {% set qc_target = qc_selected %}
+      {% include "settings/_qc_form.html" %}
+    {% endif %}
 
-          {% if not quality_targets %}
-            <div class="ds-alert ds-alert-warn">
-              <span class="material-symbols-rounded" aria-hidden="true">warning</span>
-              <span>{{ ui_edit("quality.no_product_subclass", "Aucun Produit ou sous-ensemble actif pour ce Produit.") }}</span>
-            </div>
-          {% else %}
+  {% endif %}
 
-            {% set qc_family_targets = quality_targets | selectattr("scope", "equalto", "product") | list %}
-            {% set qc_subset_targets = quality_targets | selectattr("scope", "equalto", "subset") | list %}
-
-            <p class="r-hint">{{ ui_help("quality.settings_logic_help", "La logique est : Produit complet → Sous-ensemble → étapes ordonnées → contrôles. Les contrôles du Produit complet s'ajoutent à ceux du sous-ensemble scanné.") }}</p>
-
-            <div class="qc-scope-md" data-md>
-              <nav class="md-list">
-
-                {# Bouton : Produit complet #}
-                {% if qc_family_targets %}
-                  {% set fam_target = qc_family_targets[0] %}
-                  {% set fam_rules = rules_by_product.get(fam_target.target_name, []) %}
-                  {% set fam_steps = step_groups_by_product.get(fam_target.target_name, []) %}
-                  <button type="button" class="md-go" data-md-go="prod-{{ rules_selected_family_id }}">
-                    <span class="md-go-t">{{ ui_edit("quality.flow_class", "Produit complet") }}</span>
-                    <span class="md-go-s">{{ fam_steps|length }}é / {{ fam_rules|length }}c</span>
-                    <span class="pg-chip pg-chip-ok" style="font-size:11px;padding:2px 8px;flex-shrink:0"><span class="pg-chip-dot"></span>{{ ui_edit("quality.product_scope", "Produit complet") }}</span>
-                  </button>
-                {% endif %}
-
-                {# Boutons : sous-ensembles #}
-                {% for target in qc_subset_targets %}
-                  {% set sub_steps = step_groups_by_product.get(target.target_name, []) %}
-                  {% set sub_rules = rules_by_product.get(target.target_name, []) %}
-                  <button type="button" class="md-go" data-md-go="sub-{{ target.sous_ensemble_id }}">
-                    <span class="md-go-t">{{ target.display_name }}</span>
-                    <span class="md-go-s">{{ sub_steps|length }}é / {{ sub_rules|length }}c</span>
-                    <span class="pg-chip pg-chip-gray" style="font-size:11px;padding:2px 8px;flex-shrink:0"><span class="pg-chip-dot"></span>{{ ui_edit("quality.subset_scope", "Sous-ensemble") }}</span>
-                  </button>
-                {% endfor %}
-
-              </nav>
-
-              <div class="md-detail">
-
-                {# Volet Produit complet #}
-                {% if qc_family_targets %}
-                  {% set fam_target = qc_family_targets[0] %}
-                  <section class="md-pane" data-md-pane="prod-{{ rules_selected_family_id }}">
-                    <div class="md-pane-head">
-                      <h2>{{ fam_target.display_name }}</h2>
-                      <span class="rules-scope-badge">{{ ui_edit("rules.scope_common", "Commun au produit") }}</span>
-                    </div>
-                    <p class="r-hint">{{ ui_help("quality.product_scope_help", "Contrôle commun à tous les sous-ensembles de ce Produit.") }}</p>
-                    {% set qc_target = fam_target %}
-                    {% include "settings/_qc_form.html" %}
-                  </section>
-                {% endif %}
-
-                {# Volets sous-ensembles #}
-                {% for target in qc_subset_targets %}
-                  <section class="md-pane" data-md-pane="sub-{{ target.sous_ensemble_id }}">
-                    <div class="md-pane-head">
-                      {% if qc_family_targets %}
-                        <button type="button" class="ds-btn ds-btn-ghost ds-btn-sm" data-md-go="prod-{{ rules_selected_family_id }}">
-                          <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
-                          {{ target.family_name or ui_text("quality.back_to_product", "Retour au Produit") }}
-                        </button>
-                      {% endif %}
-                      <h2>{{ target.display_name }}</h2>
-                      {% if target.family_name %}
-                        <span class="ds-muted-sm">{{ target.family_name }} / {{ target.display_name }}</span>
-                      {% endif %}
-                      <span class="rules-scope-badge">{{ ui_edit("rules.scope_subset", "Spécifique au sous-ensemble") }}</span>
-                    </div>
-                    {% set qc_target = target %}
-                    {% include "settings/_qc_form.html" %}
-                  </section>
-                {% endfor %}
-
-              </div>
-            </div>
-
-          {% endif %}
-        </div>
-      </div>
-
-    </div>{# /rules-workspace #}
-  </div>{# /rules-shell #}
-
-  {% include "partials/rules_save_bar.html" %}
-
-</div>
+</div>{# /ref-body #}
 {% endblock %}

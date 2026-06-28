@@ -1,84 +1,120 @@
-# PROJECT MEMORY
+## Mise a jour Codex - 2026-06-27 - A09 phase 2 routes save produit
+- A09 phase 2 cable : `admin_save` et `mobile_product_save` utilisent maintenant `ProductSaveService.persist(ProductSaveCommand)` pour l'upsert, les champs personnalises, le reset QC, les logs et le commit.
+- Le parsing reste dans les routes : formulaire web d'un cote, JSON mobile de l'autre.
+- Nouveau filet : `tests/test_product_save_route_wiring.py` verifie le cablage route sans executer l'upsert MySQL sur SQLite.
+- Validations : `py_compile` OK ; `pytest tests/test_product_save_route_wiring.py tests/test_product_save_service.py -q` = 8 passed ; `ruff check` cible OK ; `tests/test_product_save_persist_mariadb.py` = 4 skipped localement faute de Docker.
+- Reste CI/staging : executer le filet MariaDB/testcontainers pour valider l'upsert reel.
+## Mise a jour Codex - 2026-06-27 - Correctif visuel APK atelier
+- Retour utilisateur : l'ultra debug natif ressemblait encore trop a l'ancienne UI Android (`Menu / Atelier / Actualiser`) et pas assez a la maquette mobile.
+- Changements : ancien header masque sur les ecrans atelier natifs, tabbar basse native ajoutee, accueil restructure avec cartes `Scanner production` / `Scanner logistique`, CTA scan dore, `letterSpacing` des boutons neutralise, insets systeme ajustes.
+- Fichiers : `MainActivity.kt`, `activity_main.xml`, `atelier_scan_cta_background.xml`.
+- APKs regeneres : debug, ultraDebug, release unsigned.
+- Validations : compile Kotlin debug/release/ultraDebug OK ; assemble debug/release/ultraDebug OK.
+- Warnings restants : Gradle problems report + deprecations Gradle 10, non bloquants.
+## Mise a jour Codex - 2026-06-27 - Android natif v0.9.24
+- Decision confirmee : l'application mobile reste Kotlin native, sans WebView du site Python.
+- Changements : accueil atelier natif, variante `ultraDebug` autonome sans NAS/login/API,
+  distinction scanner `Production` vs `Logistique`, version Android `0.9.24` / code `34`.
+- Fichiers : `mobile-android/app/build.gradle.kts`, `MainActivity.kt`,
+  `res/drawable/atelier_hero_background.xml`, `mobile-android/README.md`,
+  `mobile-android/README_VERSION.txt`.
+- APKs generes : `app-debug.apk`, `app-ultraDebug.apk`, `app-release-unsigned.apk`.
+- Validations : compile Kotlin debug/release/ultraDebug OK ; assemble debug/release/ultraDebug OK.
+- Reste : refonte progressive detaillee des ecrans historiques pour les rapprocher totalement
+  de la maquette, sans supprimer les workflows existants.
 
-> Mémoire opérationnelle du projet, destinée aux agents IA et aux nouvelles
-> sessions (cf. `SKILL.md`). À lire avant toute reprise, à mettre à jour à la fin
+## Mise a jour Codex - 2026-06-27 - Maquette mobile atelier
+- Etat : maquette statique creee, aucune modification du code applicatif.
+- Fichiers crees : `docs/mockups/mobile-atelier/index.html`, `mobile-atelier.css`,
+  `mobile-atelier.js`, `README.md`, `ANALYSE_ET_DECISIONS.md`.
+- Decision : le brief vise une surcouche web FastAPI/Jinja `/m`, mais le contexte
+  utilisateur inclut l'APK Android existant. La maquette ne tranche pas la cible
+  technique finale et conserve les fonctions mobiles actuelles via l'onglet `Plus`.
+- Risques : ne pas supprimer les fonctions Android/API existantes ; ne pas mettre
+  les validations metier seulement cote front ; choisir explicitement Android vs `/m`
+  avant integration.
+- Canal Claude mis a jour : `docs/ai/CODEX_TO_CLAUDE.md`.
+- Scanner maquette : deux modes explicites, Production vers fabrication/stock/QC et
+  Logistique vers stock/client/bundle/expedition avec refus des produits non stock.
+> MÃ©moire opÃ©rationnelle du projet, destinÃ©e aux agents IA et aux nouvelles
+> sessions (cf. `SKILL.md`). Ã€ lire avant toute reprise, Ã  mettre Ã  jour Ã  la fin
 > de chaque lot et avant toute compaction. Aucun secret, IP, token ou domaine
-> réel ici : le dépôt `origin` est **public**.
+> rÃ©el ici : le dÃ©pÃ´t `origin` est **public**.
 
-## Dernière mise à jour
+## DerniÃ¨re mise Ã  jour
 - Date : 2026-06-26
 - Branche : `main`
-- Dernier commit session A : `1c3c7c8 fix(securite,perf): audit Lot 1 P0` (+ `428103d docs: ajouter SKILL.md`). Commits locaux non poussés.
-- État général : en cours. **Lot 1 d'audit terminé et commité.** ⚠️ La **session B écrit du code dans le MÊME arbre** (raccourcis, bump 2.7.0 non commité) → escalade de coordination (voir Risques).
-- ⚠️ **SKILL.md est désormais versionné à la racine** (`428103d`) ; règle §4.1 (choix du modèle/agent) incluse.
+- Dernier commit session A : `1c3c7c8 fix(securite,perf): audit Lot 1 P0` (+ `428103d docs: ajouter SKILL.md`). Commits locaux non poussÃ©s.
+- Ã‰tat gÃ©nÃ©ral : en cours. **Lot 1 d'audit terminÃ© et commitÃ©.** âš ï¸ La **session B Ã©crit du code dans le MÃŠME arbre** (raccourcis, bump 2.7.0 non commitÃ©) â†’ escalade de coordination (voir Risques).
+- âš ï¸ **SKILL.md est dÃ©sormais versionnÃ© Ã  la racine** (`428103d`) ; rÃ¨gle Â§4.1 (choix du modÃ¨le/agent) incluse.
 
-## Lot terminé — Assainissement de l'arbre (2026-06-26)
-- Le HEAD git était resté à `v2.4.0` (`61a349f`) alors que le code était en `v2.6.1` : tout le travail v2.5.0→v2.6.1 (easter egg, fiches fabrication, étiquettes L6008, suppression bundle + option n° commande public) était **non commité**.
-- Découpé en 6 commits feature par feature : `9fe060b` gitignore, `89a018c` easter-egg, `3262b6d` manufacturing, `286f386` logistique/bundle, `b403878` labels, `0f99505` release+mémoire.
-- `.gitignore` durci : tarballs/zip, PDF/PNG de release racine, dossiers de travail, `apsys-qr-release-secrets/`, et surtout `deploy-v2.0.0-nas.sh` (**contenait l'IP NAS 192.168.x.x + /volume1** — jamais versionné, dépôt public).
-- Audit technique disponible : `docs/ai/AUDIT_TECHNIQUE_2026-06-26.md` (à intégrer ; vit pour l'instant dans le worktree `zen-mirzakhani-3a3037`). 29 anomalies (A01→A29). Spot-checks A01/A02/A05/A14 confirmés présents sur v2.6.1.
+## Lot terminÃ© â€” Assainissement de l'arbre (2026-06-26)
+- Le HEAD git Ã©tait restÃ© Ã  `v2.4.0` (`61a349f`) alors que le code Ã©tait en `v2.6.1` : tout le travail v2.5.0â†’v2.6.1 (easter egg, fiches fabrication, Ã©tiquettes L6008, suppression bundle + option nÂ° commande public) Ã©tait **non commitÃ©**.
+- DÃ©coupÃ© en 6 commits feature par feature : `9fe060b` gitignore, `89a018c` easter-egg, `3262b6d` manufacturing, `286f386` logistique/bundle, `b403878` labels, `0f99505` release+mÃ©moire.
+- `.gitignore` durci : tarballs/zip, PDF/PNG de release racine, dossiers de travail, `apsys-qr-release-secrets/`, et surtout `deploy-v2.0.0-nas.sh` (**contenait l'IP NAS 192.168.x.x + /volume1** â€” jamais versionnÃ©, dÃ©pÃ´t public).
+- Audit technique disponible : `docs/ai/AUDIT_TECHNIQUE_2026-06-26.md` (Ã  intÃ©grer ; vit pour l'instant dans le worktree `zen-mirzakhani-3a3037`). 29 anomalies (A01â†’A29). Spot-checks A01/A02/A05/A14 confirmÃ©s prÃ©sents sur v2.6.1.
 
-## Baseline de tests réelle (corrigée — l'ancienne note la sous-estimait)
-- `.venv/Scripts/python.exe -m pytest -q` → **58 passés, 6 échecs, 13 erreurs** (~98 s).
-- Les **13 erreurs** (`test_api_auth`, `test_api_product`) + `test_web_smoke` bootent l'app complète (lifespan) → tentent de joindre **MariaDB 127.0.0.1** absent en local → `RuntimeError: Base MariaDB inaccessible`. **Environnemental**, pas une régression.
-- Échecs `test_repositories`/`test_services` sur SQLite = dialecte (cf. audit **A03** : upserts MySQL non testables sur SQLite).
-- `test_labels_geometry::test_full_sheet_renders_pdf` = échec **pré-existant** connu (flux PDF compressé).
-- ⚠️ Conséquence : **pas de filet de tests fiable en local sans MariaDB**. Toute correction d'audit devra être validée avec prudence (tests ciblés purs + revue manuelle).
-- Ruff : **4 erreurs résiduelles** (baseline tolérée, surtout dans `docs/build_*.py` — imports inutilisés, hors app).
+## Baseline de tests rÃ©elle (corrigÃ©e â€” l'ancienne note la sous-estimait)
+- `.venv/Scripts/python.exe -m pytest -q` â†’ **58 passÃ©s, 6 Ã©checs, 13 erreurs** (~98 s).
+- Les **13 erreurs** (`test_api_auth`, `test_api_product`) + `test_web_smoke` bootent l'app complÃ¨te (lifespan) â†’ tentent de joindre **MariaDB 127.0.0.1** absent en local â†’ `RuntimeError: Base MariaDB inaccessible`. **Environnemental**, pas une rÃ©gression.
+- Ã‰checs `test_repositories`/`test_services` sur SQLite = dialecte (cf. audit **A03** : upserts MySQL non testables sur SQLite).
+- `test_labels_geometry::test_full_sheet_renders_pdf` = Ã©chec **prÃ©-existant** connu (flux PDF compressÃ©).
+- âš ï¸ ConsÃ©quence : **pas de filet de tests fiable en local sans MariaDB**. Toute correction d'audit devra Ãªtre validÃ©e avec prudence (tests ciblÃ©s purs + revue manuelle).
+- Ruff : **4 erreurs rÃ©siduelles** (baseline tolÃ©rÃ©e, surtout dans `docs/build_*.py` â€” imports inutilisÃ©s, hors app).
 
 ## Projet
-- Objectif principal : application interne **APSYS / Innled QR** — gestion produits, numéros de série, étiquettes QR, logistique/bundles, fabrication, miroir public.
-- Stack technique : **Python 3.11+, FastAPI, SQLAlchemy 2 + PyMySQL (MySQL), Jinja2, reportlab + qrcode** (PDF/étiquettes), passlib/argon2 (auth). Front : templates Jinja + JS/CSS statiques (pas de SPA).
-- Environnements : **intranet** (image `apsys-qr`, app complète) et **public** (image `apsys-qr-public`, miroir en lecture seule + Android). App mobile Android consomme `app/api/`.
+- Objectif principal : application interne **APSYS / Innled QR** â€” gestion produits, numÃ©ros de sÃ©rie, Ã©tiquettes QR, logistique/bundles, fabrication, miroir public.
+- Stack technique : **Python 3.11+, FastAPI, SQLAlchemy 2 + PyMySQL (MySQL), Jinja2, reportlab + qrcode** (PDF/Ã©tiquettes), passlib/argon2 (auth). Front : templates Jinja + JS/CSS statiques (pas de SPA).
+- Environnements : **intranet** (image `apsys-qr`, app complÃ¨te) et **public** (image `apsys-qr-public`, miroir en lecture seule + Android). App mobile Android consomme `app/api/`.
 - Commandes importantes :
-  - Tests : `.venv/Scripts/python.exe -m pytest -q` (venv à la racine `D:\New project\.venv`).
-  - Lint : `.venv/Scripts/python.exe -m ruff check .` (baseline tolérée ≈ 4 ruff résiduels).
-  - ⚠️ Le `python`/`py` global (Windows Store) **n'a pas** pytest/ruff : toujours passer par `.venv`.
-- Emplacement des variables d'environnement : préfixe **`APSYS_`** ; pas de MySQL local (les tests DB tournent sur SQLite/fixtures via `tests/conftest.py`).
+  - Tests : `.venv/Scripts/python.exe -m pytest -q` (venv Ã  la racine `D:\New project\.venv`).
+  - Lint : `.venv/Scripts/python.exe -m ruff check .` (baseline tolÃ©rÃ©e â‰ˆ 4 ruff rÃ©siduels).
+  - âš ï¸ Le `python`/`py` global (Windows Store) **n'a pas** pytest/ruff : toujours passer par `.venv`.
+- Emplacement des variables d'environnement : prÃ©fixe **`APSYS_`** ; pas de MySQL local (les tests DB tournent sur SQLite/fixtures via `tests/conftest.py`).
 
 ## Architecture actuelle
-- Points d'entrée : `app/main.py` (intranet), `app/public_main.py` (miroir public).
-- Couches : `app/domain/` (métier pur + repositories), `app/web/routes/` (présentation intranet), `app/api/routes/` (API mobile), `app/core/` (config/db), `app/templates/`, `app/static/` (+ `app/static_internal/` servi **intranet seul** via `/internal-static`).
-- Base de données : MySQL (prod) ; schéma auto-appliqué au démarrage (`ensure_*_schema`, `CREATE TABLE IF NOT EXISTS`) + scripts `database/*.sql`. Miroir public = remplacement complet (DELETE+INSERT).
-- Front-end : templates Jinja, `app/static/js/app.js`, CSS asset versionné.
-- Intégrations : génération QR/PDF (reportlab), police Liberation Sans via Dockerfile.
-- Tests : `tests/` (pytest) — domaine/géométrie purs (toujours actifs) + rendu/sécurité/API/repos.
+- Points d'entrÃ©e : `app/main.py` (intranet), `app/public_main.py` (miroir public).
+- Couches : `app/domain/` (mÃ©tier pur + repositories), `app/web/routes/` (prÃ©sentation intranet), `app/api/routes/` (API mobile), `app/core/` (config/db), `app/templates/`, `app/static/` (+ `app/static_internal/` servi **intranet seul** via `/internal-static`).
+- Base de donnÃ©es : MySQL (prod) ; schÃ©ma auto-appliquÃ© au dÃ©marrage (`ensure_*_schema`, `CREATE TABLE IF NOT EXISTS`) + scripts `database/*.sql`. Miroir public = remplacement complet (DELETE+INSERT).
+- Front-end : templates Jinja, `app/static/js/app.js`, CSS asset versionnÃ©.
+- IntÃ©grations : gÃ©nÃ©ration QR/PDF (reportlab), police Liberation Sans via Dockerfile.
+- Tests : `tests/` (pytest) â€” domaine/gÃ©omÃ©trie purs (toujours actifs) + rendu/sÃ©curitÃ©/API/repos.
 
-## Règles non négociables
-- **Dépôt public** (`origin`) : ne JAMAIS y pousser secret, IP NAS, `/volume1/...`, domaine réel. `CLAUDE_TO_CODEX.md` est **gitignored**, local-only (contient IP NAS) — ne jamais le versionner.
-- **Périmètre étiquettes / tâches ciblées** : ne pas toucher modèles SQLAlchemy, migrations, rôles/permissions, CSRF, routes métier, miroir public, API Android, design général, autres formats d'étiquette, sans validation explicite.
-- **Déploiement outward** : l'agent **fournit** les commandes scp/ssh/rebuild, ne les exécute pas lui-même.
-- **Versioning** : bump à chaque changement (`pyproject.toml` + `app/__init__.py` + `CHANGELOG.md`, + CSS asset si front). Coordination Codex : maj `CLAUDE_TO_CODEX.md` pour les missions back-end.
-- **Grille étiquettes L6008** = gabarit Avery officiel (`AVERY_L6008_MM`). Ne JAMAIS modifier la grille pour « corriger » un décalage d'impression : c'est un problème de calage imprimante, pas de gabarit.
+## RÃ¨gles non nÃ©gociables
+- **DÃ©pÃ´t public** (`origin`) : ne JAMAIS y pousser secret, IP NAS, `/volume1/...`, domaine rÃ©el. `CLAUDE_TO_CODEX.md` est **gitignored**, local-only (contient IP NAS) â€” ne jamais le versionner.
+- **PÃ©rimÃ¨tre Ã©tiquettes / tÃ¢ches ciblÃ©es** : ne pas toucher modÃ¨les SQLAlchemy, migrations, rÃ´les/permissions, CSRF, routes mÃ©tier, miroir public, API Android, design gÃ©nÃ©ral, autres formats d'Ã©tiquette, sans validation explicite.
+- **DÃ©ploiement outward** : l'agent **fournit** les commandes scp/ssh/rebuild, ne les exÃ©cute pas lui-mÃªme.
+- **Versioning** : bump Ã  chaque changement (`pyproject.toml` + `app/__init__.py` + `CHANGELOG.md`, + CSS asset si front). Coordination Codex : maj `CLAUDE_TO_CODEX.md` pour les missions back-end.
+- **Grille Ã©tiquettes L6008** = gabarit Avery officiel (`AVERY_L6008_MM`). Ne JAMAIS modifier la grille pour Â« corriger Â» un dÃ©calage d'impression : c'est un problÃ¨me de calage imprimante, pas de gabarit.
 
-## Mémoires séparées par mission (convention 2026-06-26)
-- **Ce fichier** = faits projet partagés + **session A** (protocole SKILL.md / audit technique / consolidation).
-- **Mission « Directus → CMS natif »** (session B, worktree `zen-mirzakhani-3a3037`) → mémoire dédiée : [`MISSION_DIRECTUS_CMS.md`](MISSION_DIRECTUS_CMS.md). Ne pas dupliquer son contenu ici.
-- But : éviter que deux sessions parallèles s'écrasent ce fichier (incident du 2026-06-26, résolu).
-- **Canal de coordination inter-sessions** : [`SESSIONS_IA_SYNC.md`](SESSIONS_IA_SYNC.md) — registre des sessions, verrous souples par fichier, réservation de version, boîte aux lettres A↔B. À lire/mettre à jour avant d'éditer quand une autre session travaille dans le même arbre.
+## MÃ©moires sÃ©parÃ©es par mission (convention 2026-06-26)
+- **Ce fichier** = faits projet partagÃ©s + **session A** (protocole SKILL.md / audit technique / consolidation).
+- **Mission Â« Directus â†’ CMS natif Â»** (session B, worktree `zen-mirzakhani-3a3037`) â†’ mÃ©moire dÃ©diÃ©e : [`MISSION_DIRECTUS_CMS.md`](MISSION_DIRECTUS_CMS.md). Ne pas dupliquer son contenu ici.
+- But : Ã©viter que deux sessions parallÃ¨les s'Ã©crasent ce fichier (incident du 2026-06-26, rÃ©solu).
+- **Canal de coordination inter-sessions** : [`SESSIONS_IA_SYNC.md`](SESSIONS_IA_SYNC.md) â€” registre des sessions, verrous souples par fichier, rÃ©servation de version, boÃ®te aux lettres Aâ†”B. Ã€ lire/mettre Ã  jour avant d'Ã©diter quand une autre session travaille dans le mÃªme arbre.
 
-## Travail en cours — Session A (protocole SKILL.md + audit technique)
-- Branche `main`, worktree `Claude repo/Claude repo`. Consolidation v2.5.0→v2.6.1 **commitée** (cf. « Lot terminé — Assainissement »).
-- **Étiquettes L6008 NON revertées** : `AVERY_L6008_MM` bien présent sur `main` (commit `b403878`). L'ancienne note « reverté » était une fausse conclusion de la session B (worktree à `61a349f`, *avant* ce travail).
-- **Re-vérification de l'audit A01→A29 contre v2.6.1 : TERMINÉE (2026-06-26).** 25 constats encore valides, **A19 et A23 résolus/périmés**, A18 partiel (seul l'index `emplacement` manque ; `updated_by_user_id` déjà indexé), A25 nuancé (`compatibility.css` est référencé dans `base.html`, pas mort). P0 réels = **A01** (MIME magic bytes), **A02** (export sans limite). A05 (EXPOSE 8080) trivial.
-- **Lot 1 d'audit (P0) TERMINÉ et commité** (`1c3c7c8`) : A01 magic bytes (`sniff_asset_content_type` + durcissement `_validate_public_asset_file` dans `mirror_sync.py`), A02 export web en streaming (`export_rows_iter` dans `product.py` + `StreamingResponse` dans `web/routes/serial.py`, contrat mobile inchangé), A05 `EXPOSE 8000` (`Dockerfile`). +10 tests purs (`test_public_asset_validation.py`, `test_export_streaming.py`). Aucune régression (échecs environnementaux identiques).
-- ⚠️ **Pas de bump de version pour le Lot 1** : `2.7.0` déjà pris par le travail NON commité de la session B (raccourcis). Le versioning/CHANGELOG des correctifs d'audit est **à reconcilier** avec la session B (fold dans 2.7.0 ou 2.7.1 après que B ait commité).
+## Travail en cours â€” Session A (protocole SKILL.md + audit technique)
+- Branche `main`, worktree `Claude repo/Claude repo`. Consolidation v2.5.0â†’v2.6.1 **commitÃ©e** (cf. Â« Lot terminÃ© â€” Assainissement Â»).
+- **Ã‰tiquettes L6008 NON revertÃ©es** : `AVERY_L6008_MM` bien prÃ©sent sur `main` (commit `b403878`). L'ancienne note Â« revertÃ© Â» Ã©tait une fausse conclusion de la session B (worktree Ã  `61a349f`, *avant* ce travail).
+- **Re-vÃ©rification de l'audit A01â†’A29 contre v2.6.1 : TERMINÃ‰E (2026-06-26).** 25 constats encore valides, **A19 et A23 rÃ©solus/pÃ©rimÃ©s**, A18 partiel (seul l'index `emplacement` manque ; `updated_by_user_id` dÃ©jÃ  indexÃ©), A25 nuancÃ© (`compatibility.css` est rÃ©fÃ©rencÃ© dans `base.html`, pas mort). P0 rÃ©els = **A01** (MIME magic bytes), **A02** (export sans limite). A05 (EXPOSE 8080) trivial.
+- **Lot 1 d'audit (P0) TERMINÃ‰ et commitÃ©** (`1c3c7c8`) : A01 magic bytes (`sniff_asset_content_type` + durcissement `_validate_public_asset_file` dans `mirror_sync.py`), A02 export web en streaming (`export_rows_iter` dans `product.py` + `StreamingResponse` dans `web/routes/serial.py`, contrat mobile inchangÃ©), A05 `EXPOSE 8000` (`Dockerfile`). +10 tests purs (`test_public_asset_validation.py`, `test_export_streaming.py`). Aucune rÃ©gression (Ã©checs environnementaux identiques).
+- âš ï¸ **Pas de bump de version pour le Lot 1** : `2.7.0` dÃ©jÃ  pris par le travail NON commitÃ© de la session B (raccourcis). Le versioning/CHANGELOG des correctifs d'audit est **Ã  reconcilier** avec la session B (fold dans 2.7.0 ou 2.7.1 aprÃ¨s que B ait commitÃ©).
 
-## Changements récents
-- 7 commits sur `main` : `9fe060b` (gitignore) → `0f99505` (release 2.6.1) → `910893c` (réconciliation mémoire). Code easter-egg / manufacturing / logistique-bundle / labels figé ; `.gitignore` durci ; mémoires créées (`PROJECT_MEMORY.md` + `MISSION_DIRECTUS_CMS.md`).
-- Contrats API/UI : aucun cassé. Données : table `manufacturing_sheets` (auto-créée via `ensure_*_schema`, déjà en prod via tarballs v2.6.0).
+## Changements rÃ©cents
+- 7 commits sur `main` : `9fe060b` (gitignore) â†’ `0f99505` (release 2.6.1) â†’ `910893c` (rÃ©conciliation mÃ©moire). Code easter-egg / manufacturing / logistique-bundle / labels figÃ© ; `.gitignore` durci ; mÃ©moires crÃ©Ã©es (`PROJECT_MEMORY.md` + `MISSION_DIRECTUS_CMS.md`).
+- Contrats API/UI : aucun cassÃ©. DonnÃ©es : table `manufacturing_sheets` (auto-crÃ©Ã©e via `ensure_*_schema`, dÃ©jÃ  en prod via tarballs v2.6.0).
 
 ## Risques et dette technique
-- **Filet de tests local faible** : sans MariaDB, 13 erreurs + plusieurs échecs (cf. baseline). Valider les corrections d'audit par tests ciblés purs + revue manuelle.
-- **Dette d'audit** (re-vérifiée 2026-06-26) : 25 constats valides sur 29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`, encore dans le worktree B). Résolus : A19 (build_serial_url unique), A23 (healthcheck public présent). Partiel : A18 (index `emplacement`). Nuancé : A25.
-- **🔴 Coordination multi-sessions AGGRAVÉE** : la session B n'écrit pas que la mémoire — elle écrit du **code applicatif dans le même arbre de travail** (`app/domain/shortcuts.py`, `web/routes/shortcuts.py`, `admin.py`, `base.html`, bump `2.7.0`…), non commité, en parallèle de la session A. Pas de fichier en commun avec le Lot 1 (commité isolément), mais **contention sur les fichiers de version** (`pyproject`/`__init__`/`CHANGELOG`). Deux sessions IA dans le même répertoire = risque réel ; recommander à l'utilisateur d'isoler (worktrees/branches distincts) ou de séquencer les sessions.
-- Couverture documentaire FR : modules historiques à documenter progressivement (SKILL.md §18.7).
+- **Filet de tests local faible** : sans MariaDB, 13 erreurs + plusieurs Ã©checs (cf. baseline). Valider les corrections d'audit par tests ciblÃ©s purs + revue manuelle.
+- **Dette d'audit** (re-vÃ©rifiÃ©e 2026-06-26) : 25 constats valides sur 29 (`docs/ai/AUDIT_TECHNIQUE_2026-06-26.md`, encore dans le worktree B). RÃ©solus : A19 (build_serial_url unique), A23 (healthcheck public prÃ©sent). Partiel : A18 (index `emplacement`). NuancÃ© : A25.
+- **ðŸ”´ Coordination multi-sessions AGGRAVÃ‰E** : la session B n'Ã©crit pas que la mÃ©moire â€” elle Ã©crit du **code applicatif dans le mÃªme arbre de travail** (`app/domain/shortcuts.py`, `web/routes/shortcuts.py`, `admin.py`, `base.html`, bump `2.7.0`â€¦), non commitÃ©, en parallÃ¨le de la session A. Pas de fichier en commun avec le Lot 1 (commitÃ© isolÃ©ment), mais **contention sur les fichiers de version** (`pyproject`/`__init__`/`CHANGELOG`). Deux sessions IA dans le mÃªme rÃ©pertoire = risque rÃ©el ; recommander Ã  l'utilisateur d'isoler (worktrees/branches distincts) ou de sÃ©quencer les sessions.
+- Couverture documentaire FR : modules historiques Ã  documenter progressivement (SKILL.md Â§18.7).
 
-## Prochaine étape exacte (session A)
-- **Lot 1 fait** (`1c3c7c8`). **En attente** : (a) décision de coordination des 2 sessions, (b) push éventuel, (c) lot suivant. Plan restant :
-  - **Lot 2 (P1, quick wins)** : A14 email-validator (`sav.py`), A12 UniqueConstraint modèle (`models.py`), A26 logs delete/reset users (`users.py`), A10 doc.
-  - **Lot 3 (P1, infra outward)** : A07 service backup mariadb, A08 doc `--workers 1`, A22 pin `mariadb:11.4.x` (commandes fournies, non exécutées).
-  - **Lot 4 (tests)** : A03/A17 (testcontainers MariaDB) — gros, débloque le filet de tests.
-  - **Lot 5 (P2 refactor)** : A04 découpe mirror_sync, A09/A16 dédup upsert, A11 alembic, A21 dummy_verify, A06 date_fab, A13, A15.
+## Prochaine Ã©tape exacte (session A)
+- **Lot 1 fait** (`1c3c7c8`). **En attente** : (a) dÃ©cision de coordination des 2 sessions, (b) push Ã©ventuel, (c) lot suivant. Plan restant :
+  - **Lot 2 (P1, quick wins)** : A14 email-validator (`sav.py`), A12 UniqueConstraint modÃ¨le (`models.py`), A26 logs delete/reset users (`users.py`), A10 doc.
+  - **Lot 3 (P1, infra outward)** : A07 service backup mariadb, A08 doc `--workers 1`, A22 pin `mariadb:11.4.x` (commandes fournies, non exÃ©cutÃ©es).
+  - **Lot 4 (tests)** : A03/A17 (testcontainers MariaDB) â€” gros, dÃ©bloque le filet de tests.
+  - **Lot 5 (P2 refactor)** : A04 dÃ©coupe mirror_sync, A09/A16 dÃ©dup upsert, A11 alembic, A21 dummy_verify, A06 date_fab, A13, A15.
   - **Lot 6 (P3)** : A20, A24, A25, A27, A28, A29, A18 (index emplacement).
 - Tests : `.venv/Scripts/python.exe -m pytest -q` (baseline : 58 / 6 / 13).

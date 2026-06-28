@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+
+{% set page_band_title_key = "logistique.title" %}
+{% set page_band_title_default = "Logistique" %}
 {% from "_chips.html" import status_chip %}
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.4.0">
@@ -54,7 +57,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("logistique.title", "Logistique") }}</h1>
       <p>{{ ui_help("logistique.subtitle", "Produits disponibles en stock, prêts pour expédition ou regroupement en bundle.") }}</p>
     </div>
   </div>

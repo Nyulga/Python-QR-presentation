@@ -1,7 +1,10 @@
 ﻿{% extends "base.html" %}
 
+{% set page_band_title_key = "serial.manage_title" %}
+{% set page_band_title_default = "Gestion des numéros / corbeille" %}
+
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
 
 {% block content %}
@@ -10,7 +13,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("serial.manage_title", "Gestion des numéros / corbeille") }}</h1>
       <p>{{ ui_edit("serial.manage_subtitle", "Suppression logique, restauration, vidage définitif et export XLS.") }}</p>
     </div>
     <div class="ds-ph-actions">

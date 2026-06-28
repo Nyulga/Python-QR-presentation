@@ -16,6 +16,7 @@ from app.core.security import (
 from app.core.templating import route_path
 from app.domain.constants import (
     QUALITY_RESULT_LABELS,
+    is_missing_article_choice,
 )
 from app.domain.models import User
 from app.domain.repositories import (
@@ -180,7 +181,12 @@ def resolve_rules_family_context(
     fid = filter_int(raw_family_id)
     family_ids = {int(f["id"]) for f in families}
     if fid not in family_ids:
-        fid = int(families[0]["id"]) if families else 0
+        # Défaut : 1re vraie famille, en évitant le placeholder « Article non créé ».
+        default = next(
+            (f for f in families if not is_missing_article_choice(f["name"])),
+            families[0] if families else None,
+        )
+        fid = int(default["id"]) if default else 0
     selected = next((f for f in families if int(f["id"]) == fid), None)
     subsets_by_family: dict[int, list] = {}
     for cat in categories_repo.category_payload():

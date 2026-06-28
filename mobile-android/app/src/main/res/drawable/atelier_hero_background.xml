@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fond hero natif de l'accueil atelier mobile. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+  <gradient
+    android:startColor="#0C2747"
+    android:endColor="#16487F"
+    android:angle="135" />
+  <corners android:radius="16dp" />
+</shape>

@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+
+{% set page_band_title_key = "shortcuts.title" %}
+{% set page_band_title_default = "Mes raccourcis" %}
 {#
   Page « Mes raccourcis » — personnalisation de la barre de raccourcis du
   tableau de bord (module CMS natif). Un seul formulaire serveur, sans JS
@@ -44,7 +47,6 @@
 
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("shortcuts.title", "Mes raccourcis") }}</h1>
       <p>{{ ui_help("shortcuts.subtitle", "Composez votre barre de raccourcis personnelle du tableau de bord.") }}</p>
     </div>
     <div class="ds-ph-actions">

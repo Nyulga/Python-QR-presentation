@@ -69,6 +69,8 @@ class MainActivity : AppCompatActivity() {
   private lateinit var menuPanel: View
   private lateinit var scannerPanel: View
   private lateinit var webPanel: View
+  private lateinit var webHeaderBar: View
+  private lateinit var mobileTabBar: View
   private lateinit var loginSiteInput: EditText
   private lateinit var loginUsernameInput: EditText
   private lateinit var loginPasswordInput: EditText
@@ -166,7 +168,11 @@ class MainActivity : AppCompatActivity() {
     setupBackHandling()
     loadScans()
     renderScans()
-    showLoginScreen()
+    if (BuildConfig.OFFLINE_DEMO) {
+      startOfflineDemoSession()
+    } else {
+      showLoginScreen()
+    }
   }
 
   override fun onDestroy() {
@@ -182,6 +188,8 @@ class MainActivity : AppCompatActivity() {
     menuPanel = findViewById(R.id.menuPanel)
     scannerPanel = findViewById(R.id.scannerPanel)
     webPanel = findViewById(R.id.webPanel)
+    webHeaderBar = findViewById(R.id.webHeaderBar)
+    mobileTabBar = findViewById(R.id.mobileTabBar)
     loginSiteInput = findViewById(R.id.loginSiteInput)
     loginUsernameInput = findViewById(R.id.loginUsernameInput)
     loginPasswordInput = findViewById(R.id.loginPasswordInput)
@@ -210,6 +218,8 @@ class MainActivity : AppCompatActivity() {
     val root = findViewById<View>(R.id.rootLayout)
     val header = findViewById<View>(R.id.headerBar)
     val content = findViewById<View>(R.id.contentScroll)
+    val nativeScroll = findViewById<View>(R.id.nativeScroll)
+    val mobileTab = findViewById<View>(R.id.mobileTabBar)
     val webHeader = findViewById<View>(R.id.webHeaderBar)
     val login = findViewById<View>(R.id.loginPanel)
     val menu = findViewById<View>(R.id.menuPanel)
@@ -234,6 +244,14 @@ class MainActivity : AppCompatActivity() {
     val contentPaddingTop = content.paddingTop
     val contentPaddingRight = content.paddingRight
     val contentPaddingBottom = content.paddingBottom
+    val nativeScrollPaddingLeft = nativeScroll.paddingLeft
+    val nativeScrollPaddingTop = nativeScroll.paddingTop
+    val nativeScrollPaddingRight = nativeScroll.paddingRight
+    val nativeScrollPaddingBottom = nativeScroll.paddingBottom
+    val mobileTabPaddingLeft = mobileTab.paddingLeft
+    val mobileTabPaddingTop = mobileTab.paddingTop
+    val mobileTabPaddingRight = mobileTab.paddingRight
+    val mobileTabPaddingBottom = mobileTab.paddingBottom
 
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -267,6 +285,18 @@ class MainActivity : AppCompatActivity() {
         contentPaddingRight + bars.right,
         contentPaddingBottom + bars.bottom
       )
+      nativeScroll.setPadding(
+        nativeScrollPaddingLeft + bars.left,
+        nativeScrollPaddingTop + bars.top,
+        nativeScrollPaddingRight + bars.right,
+        nativeScrollPaddingBottom
+      )
+      mobileTab.setPadding(
+        mobileTabPaddingLeft + bars.left,
+        mobileTabPaddingTop,
+        mobileTabPaddingRight + bars.right,
+        mobileTabPaddingBottom + bars.bottom
+      )
       insets
     }
     ViewCompat.requestApplyInsets(root)
@@ -278,25 +308,44 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun setupActions() {
-    if (BuildConfig.DEBUG) {
-      loginSiteInput.visibility = View.VISIBLE
-      loginSiteInput.setText(prefs.getString("site_url", BuildConfig.API_BASE_URL))
-    } else {
+    if (BuildConfig.OFFLINE_DEMO) {
       loginSiteInput.visibility = View.GONE
-      loginSiteInput.setText(BuildConfig.API_BASE_URL)
-      prefs.edit().remove("site_url").apply()
-    }
-    loginUsernameInput.setText(prefs.getString("site_username", ""))
-    loginButton.setOnClickListener {
-      loginToSite(
-        configuredSiteUrl(),
-        loginUsernameInput.text?.toString().orEmpty(),
-        loginPasswordInput.text?.toString().orEmpty()
-      )
+      loginUsernameInput.visibility = View.GONE
+      loginPasswordInput.visibility = View.GONE
+      loginButton.text = "Ouvrir le mode ultra debug"
+      loginButton.setOnClickListener { startOfflineDemoSession() }
+    } else {
+      if (BuildConfig.DEBUG) {
+        loginSiteInput.visibility = View.VISIBLE
+        loginSiteInput.setText(prefs.getString("site_url", BuildConfig.API_BASE_URL))
+      } else {
+        loginSiteInput.visibility = View.GONE
+        loginSiteInput.setText(BuildConfig.API_BASE_URL)
+        prefs.edit().remove("site_url").apply()
+      }
+      loginUsernameInput.setText(prefs.getString("site_username", ""))
+      loginButton.setOnClickListener {
+        loginToSite(
+          configuredSiteUrl(),
+          loginUsernameInput.text?.toString().orEmpty(),
+          loginPasswordInput.text?.toString().orEmpty()
+        )
+      }
     }
     menuFromScannerButton.setOnClickListener { showMenuScreen() }
     webMenuButton.setOnClickListener { showMenuScreen() }
     webReloadButton.setOnClickListener { currentNativeScreen?.invoke() }
+    listOf(R.id.tabHomeButton, R.id.tabProductsButton, R.id.tabScanButton, R.id.tabQualityButton, R.id.tabPlusButton)
+      .map { findViewById<Button>(it) }
+      .forEach { button ->
+        button.isAllCaps = false
+        button.letterSpacing = 0f
+      }
+    findViewById<Button>(R.id.tabHomeButton).setOnClickListener { showAtelierHomeScreen() }
+    findViewById<Button>(R.id.tabProductsButton).setOnClickListener { openProductsScreen() }
+    findViewById<Button>(R.id.tabScanButton).setOnClickListener { showScannerScreen(ScannerMode.PRODUCTION_BATCH) }
+    findViewById<Button>(R.id.tabQualityButton).setOnClickListener { openQualityScreen() }
+    findViewById<Button>(R.id.tabPlusButton).setOnClickListener { openPlusScreen() }
     findViewById<Button>(R.id.menuScanButton).setOnClickListener {
       showScannerScreen(ScannerMode.PRODUCTION_BATCH)
     }
@@ -370,7 +419,9 @@ class MainActivity : AppCompatActivity() {
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
           when {
-            webPanel.visibility == View.VISIBLE -> showMenuScreen()
+            webPanel.visibility == View.VISIBLE -> {
+              if (webTitleText.text?.toString() == "Atelier") finish() else showMenuScreen()
+            }
             scannerPanel.visibility == View.VISIBLE -> showMenuScreen()
             menuPanel.visibility == View.VISIBLE -> finish()
             else -> finish()
@@ -386,21 +437,26 @@ class MainActivity : AppCompatActivity() {
     menuPanel.visibility = View.GONE
     scannerPanel.visibility = View.GONE
     webPanel.visibility = View.GONE
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.GONE
     loginPasswordInput.text?.clear()
     loginStatus.text = message
   }
 
   private fun showMenuScreen() {
+    if (BuildConfig.OFFLINE_DEMO || activeUsername.isNotBlank()) {
+      showAtelierHomeScreen()
+      return
+    }
+
     stopCamera()
     loginPanel.visibility = View.GONE
     menuPanel.visibility = View.VISIBLE
     scannerPanel.visibility = View.GONE
     webPanel.visibility = View.GONE
-    menuUserText.text = if (activeUsername.isBlank()) {
-      "Menu Innled QR"
-    } else {
-      "Connecte : $activeUsername ($activeRole)"
-    }
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.GONE
+    menuUserText.text = "Menu Innled QR"
     configureMenuForRole()
   }
 
@@ -412,6 +468,243 @@ class MainActivity : AppCompatActivity() {
     findViewById<Button>(R.id.menuUsersButton).visibility = if (isSuperAdmin) View.VISIBLE else View.GONE
   }
 
+
+  private fun startOfflineDemoSession() {
+    // Mode ultra debug : session locale volontairement sans NAS ni API distante.
+    ApiClient.clearCookies()
+    activeSiteUrl = ""
+    activeCsrfToken = "demo-csrf"
+    activeUsername = "demo"
+    activePassword = ""
+    activeRole = "superadmin"
+    activeStatuses = fallbackStatuses
+    activeClientOptions = listOf("Hotel Neptune", "Atelier demo", "Client test")
+    setSpinnerItems(productSpinner, fallbackProducts)
+    showAtelierHomeScreen()
+  }
+
+  private fun showAtelierHomeScreen() {
+    if (BuildConfig.OFFLINE_DEMO) {
+      showDemoNativeScreen("Atelier", { showAtelierHomeScreen() }) {
+        renderAtelierHome(demoDashboardResponse(), demo = true)
+      }
+      return
+    }
+
+    if (activeSiteUrl.isBlank()) {
+      showLoginScreen("Connecte-toi pour ouvrir l'atelier mobile")
+      return
+    }
+
+    loadNativeScreen(
+      "Atelier",
+      { showAtelierHomeScreen() },
+      MobileDashboardResponse::class.java,
+      { it.dashboard("") }
+    ) { response ->
+      updateCsrf(response.csrfToken)
+      activeClientOptions = cleanOptions(response.systemFieldOptions?.get("client"))
+      renderAtelierHome(response, demo = false)
+    }
+  }
+
+  private fun renderAtelierHome(response: MobileDashboardResponse, demo: Boolean) {
+    val hero = addCard().apply {
+      setBackgroundResource(R.drawable.atelier_hero_background)
+      setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+    addText("INNLED QR", hero, 11f, true).setTextColor(ContextCompat.getColor(this, R.color.apsys_gold_light))
+    addText("Atelier mobile", hero, 24f, true).setTextColor(ContextCompat.getColor(this, android.R.color.white))
+    addText(
+      if (demo) "Mode ultra debug local : aucune connexion NAS." else "Production, controle qualite et logistique terrain.",
+      hero,
+      13f,
+      false
+    ).setTextColor(ContextCompat.getColor(this, android.R.color.white))
+
+    addActionCard(
+      tag = "QR",
+      title = "Scanner production",
+      subtitle = "Lot fabrication, affectation et fin fabrication",
+      primary = true
+    ) { showScannerScreen(ScannerMode.PRODUCTION_BATCH) }
+    addActionCard(
+      tag = "EXP",
+      title = "Scanner logistique",
+      subtitle = "Stock vers client, bundle ou expedition"
+    ) { showScannerScreen(ScannerMode.LOGISTICS) }
+
+    addSection("Vue rapide")
+    addStatStrip(
+      listOf(
+        "Non affectes" to stat(response.stats, "non_affecte"),
+        "En stock" to stat(response.stats, "stock"),
+        "QC OK" to stat(response.qualityStats, "ok"),
+        "QC a traiter" to stat(response.qualityStats, "a_traiter")
+      )
+    )
+
+    addSection("Taches terrain")
+    addActionCard("FAB", "Fin fabrication", "Valider le lot et mettre en stock") { openManufacturingScreen() }
+    addActionCard("QC", "Controle qualite", "Executer ou reprendre les controles") { openQualityScreen() }
+    addActionCard("PRD", "Produits", "Rechercher une fiche et ses mouvements") { openProductsScreen() }
+    addActionCard("+", "Plus", "Numeros, exports, utilisateurs") { openPlusScreen() }
+  }
+
+  private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
+    currentNativeScreen = reload
+    stopCamera()
+    loginPanel.visibility = View.GONE
+    menuPanel.visibility = View.GONE
+    scannerPanel.visibility = View.GONE
+    webPanel.visibility = View.VISIBLE
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.VISIBLE
+    webTitleText.text = title
+    nativeContent.removeAllViews()
+    render()
+  }
+
+  private fun demoDashboardResponse(): MobileDashboardResponse {
+    return MobileDashboardResponse(
+      csrfToken = "demo-csrf",
+      isAdmin = true,
+      isSuperadmin = true,
+      categories = fallbackProducts,
+      statuses = fallbackStatuses,
+      stats = mapOf(
+        "actifs" to 186,
+        "non_affecte" to 18,
+        "stock" to 42,
+        "sav" to 2,
+        "corbeille" to 4
+      ),
+      qualityStats = mapOf("ok" to 126, "a_traiter" to 7),
+      qualityAlerts = demoProducts().filter { it.statut == "Controle qualite" },
+      systemFieldOptions = mapOf("client" to activeClientOptions)
+    )
+  }
+
+  private fun demoProducts(): List<ProductDto> {
+    return listOf(
+      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = "Stock", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = "Stock", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = "Controle qualite", emplacement = "Controle qualite", dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
+      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = "Expedie", emplacement = "Expedie", client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
+      ProductDto(serial = "T4-0004698", productFamily = "Embase T4", produit = "Embase T4", statut = "KO", emplacement = "SAV", dateFab = "2026-06-18", ordreFabrication = "OF-2375")
+    )
+  }
+
+  private fun demoProduct(serial: String): ProductDto? {
+    return demoProducts().firstOrNull { it.serial == serial }
+  }
+
+  private fun openProductsScreen() {
+    if (BuildConfig.OFFLINE_DEMO) showDemoProductsScreen() else showProductsScreen()
+  }
+
+  private fun openManufacturingScreen() {
+    if (BuildConfig.OFFLINE_DEMO) showDemoManufacturingScreen() else showManufacturingScreen()
+  }
+
+  private fun openQualityScreen() {
+    if (BuildConfig.OFFLINE_DEMO) showDemoQualityScreen() else showQualityScreen()
+  }
+
+  private fun openPlusScreen() {
+    if (BuildConfig.OFFLINE_DEMO) showDemoPlusScreen() else showSerialGenerateScreen()
+  }
+
+  private fun showDemoProductsScreen() {
+    showDemoNativeScreen("Produits", { showDemoProductsScreen() }) {
+      addSection("Liste produits demo")
+      demoProducts().forEach { product ->
+        val card = addCard()
+        addText(product.serial.orEmpty(), card, 16f, true)
+        addText("${product.produit.orEmpty()} - ${product.statut.orEmpty()}", card, 13f)
+        addText("Emplacement : ${product.emplacement.orEmpty().ifBlank { "non renseigne" }}", card, 12f)
+        addButton("Ouvrir la fiche", card, primary = true) { showDemoProductDetail(product.serial.orEmpty()) }
+      }
+    }
+  }
+
+  private fun showDemoProductDetail(serial: String) {
+    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = "Stock", emplacement = "Stock")
+    showDemoNativeScreen("Fiche produit", { showDemoProductDetail(serial) }) {
+      val card = addCard()
+      addText(product.serial.orEmpty(), card, 22f, true)
+      addText(product.produit.orEmpty().ifBlank { "Produit non renseigne" }, card, 15f, true)
+      addText("Statut : ${product.statut.orEmpty()} | Emplacement : ${product.emplacement.orEmpty()}", card, 13f)
+      addText("Client : ${product.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
+      addButton("Mouvement de stock", primary = true) { addText("Mouvement simule en ultra debug.", textSize = 14f, bold = true) }
+      addButton("Controle qualite") { showDemoQualityScreen(serial) }
+      addButton("Actions logistique") { showDemoLogisticsScreen(listOf(product.serial.orEmpty())) }
+    }
+  }
+
+  private fun showDemoManufacturingScreen() {
+    showDemoNativeScreen("Fin fabrication", { showDemoManufacturingScreen() }) {
+      addStatStrip(listOf("Fiches a remplir" to 2, "Prets stock" to 2))
+      addSection("Lot atelier demo")
+      listOf("T4-0004821", "T4-0004822").forEach { serial ->
+        val card = addCard()
+        addText(serial, card, 16f, true)
+        addText("Date fabrication : ${todayForProduct()} | OF : OF-2406", card, 13f)
+        addButton("Mettre en stock", card, primary = true) { addText("$serial passe en stock dans la simulation.", textSize = 14f, bold = true) }
+      }
+    }
+  }
+
+  private fun showDemoQualityScreen(serial: String = "") {
+    showDemoNativeScreen("Controle qualite", { showDemoQualityScreen(serial) }) {
+      val products = if (serial.isBlank()) demoProducts().filter { it.statut == "Controle qualite" } else listOfNotNull(demoProduct(serial))
+      if (products.isEmpty()) {
+        addText("Aucun controle qualite demo en attente.", textSize = 15f, bold = true)
+      }
+      products.forEach { product ->
+        val card = addCard()
+        addText(product.serial.orEmpty(), card, 18f, true)
+        addText("${product.produit.orEmpty()} - etape 2 / 5", card, 13f)
+        addText("Aspect visuel : OK", card, 13f)
+        addText("Intensite LED : 4980", card, 13f)
+        addText("Test tactile : a controler", card, 13f, true)
+        addButton("Valider etape demo", card, primary = true) { addText("Etape QC simulee : serveur non appele.", textSize = 14f, bold = true) }
+      }
+    }
+  }
+
+  private fun showDemoLogisticsScreen(serials: List<String> = listOf("T4-0004821", "T4-0004822")) {
+    showDemoNativeScreen("Logistique", { showDemoLogisticsScreen(serials) }) {
+      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == "Stock" && it.emplacement == "Stock" }
+      addText("${accepted.size} produit(s) stock acceptes pour expedition.", textSize = 16f, bold = true)
+      accepted.forEach { product ->
+        val card = addCard()
+        addText(product.serial.orEmpty(), card, 15f, true)
+        addText(product.produit.orEmpty(), card, 13f)
+      }
+      val clientInput = addInput("Client", "Hotel Neptune")
+      val orderInput = addInput("Commande", "CMD-8742")
+      addInput("Bon de livraison", "BL-2026-0627")
+      addInput("Transporteur", "Colissimo")
+      addButton("Creer bundle + expedier", primary = true) {
+        addText("Bundle demo cree pour ${clientInput.text} / ${orderInput.text}. Aucun serveur appele.", textSize = 14f, bold = true)
+      }
+      addButton("Expedier sans bundle") {
+        addText("Expedition demo simulee sans bundle.", textSize = 14f, bold = true)
+      }
+    }
+  }
+
+  private fun showDemoPlusScreen() {
+    showDemoNativeScreen("Plus", { showDemoPlusScreen() }) {
+      addSection("Fonctions conservees")
+      addButton("Generer numeros demo", primary = true) { addText("25 numeros demo generes localement.", textSize = 14f, bold = true) }
+      addButton("Exports demo") { addText("Export demo pret, sans ecriture serveur.", textSize = 14f, bold = true) }
+      addButton("Utilisateurs demo") { addText("operateur / admin / superadmin visibles en simulation.", textSize = 14f, bold = true) }
+      addButton("Mot de passe demo") { addText("Changement de mot de passe non envoye en ultra debug.", textSize = 14f, bold = true) }
+      addButton("Retour accueil") { showAtelierHomeScreen() }
+    }
+  }
   private fun showScannerScreen() {
     showScannerScreen(scannerMode)
   }
@@ -430,13 +723,18 @@ class MainActivity : AppCompatActivity() {
     menuPanel.visibility = View.GONE
     scannerPanel.visibility = View.VISIBLE
     webPanel.visibility = View.GONE
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.GONE
     scannerTitleText.text = when (scannerMode) {
       ScannerMode.PRODUCTION_BATCH -> "Scanner lot"
       ScannerMode.LOGISTICS -> "Scan logistique"
     }
     scanStatus.text = when (scannerMode) {
-      ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
-      ScannerMode.LOGISTICS -> "Scanne les produits a verifier en stock"
+      ScannerMode.PRODUCTION_BATCH -> "Mode production : scanne le lot atelier"
+      ScannerMode.LOGISTICS -> "Mode logistique : seuls les produits en Stock passent"
+    }
+    if (BuildConfig.OFFLINE_DEMO && scans.isEmpty()) {
+      seedDemoScansForMode()
     }
     renderScans()
     requestCameraIfNeeded()
@@ -573,6 +871,85 @@ class MainActivity : AppCompatActivity() {
     batchNeedsAssignmentSerials = emptySet()
   }
 
+
+  private fun seedDemoScansForMode() {
+    // Donnees de test chargees uniquement en ultra debug pour pouvoir tester sans QR ni NAS.
+    val serials = when (scannerMode) {
+      ScannerMode.PRODUCTION_BATCH -> listOf("T4-0004821", "SN-A-AFFECTER")
+      ScannerMode.LOGISTICS -> listOf("T4-0004821", "MUZA-000318")
+    }
+    scans.clear()
+    serials.forEach { serial ->
+      scans.add(
+        OfflineScan(
+          serial = serial,
+          produit = demoProduct(serial)?.produit.orEmpty(),
+          statut = demoProduct(serial)?.statut.orEmpty(),
+          client = demoProduct(serial)?.client.orEmpty(),
+          dateFab = todayForProduct(),
+          commentaire = "Demo ultra debug",
+          scannedAt = timestampForCsv()
+        )
+      )
+    }
+    currentIndex = scans.lastIndex
+    saveScans()
+  }
+
+  private fun handleDemoBatchPrimaryAction() {
+    if (scans.isEmpty()) {
+      scanStatus.text = "Aucun scan dans le lot demo"
+      return
+    }
+
+    if (scannerMode == ScannerMode.LOGISTICS) {
+      if (batchStage == BatchStage.SCANNING) {
+        batchProducts.clear()
+        batchRejectedReasons.clear()
+        scans.forEach { scan ->
+          val product = demoProduct(scan.serial)
+          if (product?.statut == "Stock" && product.emplacement == "Stock") {
+            batchProducts[scan.serial] = product
+          } else {
+            batchRejectedReasons[scan.serial] = "Refuse : ${product?.emplacement ?: "introuvable"}"
+          }
+        }
+        batchRejectedSerials = batchRejectedReasons.keys
+        batchStage = BatchStage.VERIFIED
+        renderScans()
+        scanStatus.text = "${verifiedBatchSerials().size} en stock / ${batchRejectedSerials.size} refuse(s)"
+      } else {
+        showDemoLogisticsScreen(verifiedBatchSerials())
+      }
+      return
+    }
+
+    when (batchStage) {
+      BatchStage.SCANNING -> {
+        batchProducts.clear()
+        batchNeedsAssignmentSerials = emptySet()
+        scans.forEach { scan ->
+          val product = demoProduct(scan.serial)
+          if (product == null) {
+            batchProducts[scan.serial] = ProductDto(serial = scan.serial, produit = "Sous-ensemble non affecte", statut = "Non affecte")
+            batchNeedsAssignmentSerials = batchNeedsAssignmentSerials + scan.serial
+          } else {
+            batchProducts[scan.serial] = product
+          }
+        }
+        batchRejectedSerials = emptySet()
+        batchStage = BatchStage.VERIFIED
+        renderScans()
+        scanStatus.text = "Lot production demo verifie : ${batchNeedsAssignmentSerials.size} a affecter"
+      }
+      BatchStage.VERIFIED -> {
+        batchStage = BatchStage.ASSIGNED
+        renderScans()
+        showDemoManufacturingScreen()
+      }
+      BatchStage.ASSIGNED -> showDemoQualityScreen()
+    }
+  }
   private fun handleScanWorkflow(serial: String) {
     scanStatus.text = "Analyse du numero : $serial"
     lifecycleScope.launch {
@@ -681,6 +1058,10 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun handleBatchPrimaryAction() {
+    if (BuildConfig.OFFLINE_DEMO) {
+      handleDemoBatchPrimaryAction()
+      return
+    }
     if (scannerMode == ScannerMode.LOGISTICS) {
       when (batchStage) {
         BatchStage.SCANNING -> verifyLogisticsBatch()
@@ -1571,7 +1952,7 @@ class MainActivity : AppCompatActivity() {
           setSpinnerItems(productSpinner, session.categories.ifEmpty { fallbackProducts })
           activeStatuses = session.statuses.ifEmpty { fallbackStatuses }
           activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))
-          showDashboardScreen()
+          showAtelierHomeScreen()
         }
         .onFailure { error ->
           loginStatus.text = error.localizedMessage ?: "Connexion impossible"
@@ -1641,6 +2022,9 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun api(): ApsysApi {
+    if (BuildConfig.OFFLINE_DEMO) {
+      throw IllegalStateException("Mode ultra debug : aucun serveur API n'est utilise")
+    }
     if (activeSiteUrl.isBlank()) {
       throw IllegalStateException("Connexion requise")
     }
@@ -1686,6 +2070,8 @@ class MainActivity : AppCompatActivity() {
     menuPanel.visibility = View.GONE
     scannerPanel.visibility = View.GONE
     webPanel.visibility = View.VISIBLE
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.VISIBLE
     webTitleText.text = title
     nativeContent.removeAllViews()
     addText("Chargement...", textSize = 15f, bold = true)
@@ -1838,6 +2224,53 @@ class MainActivity : AppCompatActivity() {
     return checkBox
   }
 
+  private fun addActionCard(
+    tag: String,
+    title: String,
+    subtitle: String,
+    parent: LinearLayout = nativeContent,
+    primary: Boolean = false,
+    onClick: () -> Unit
+  ): LinearLayout {
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      isClickable = true
+      isFocusable = true
+      setPadding(dp(14), dp(13), dp(14), dp(13))
+      setBackgroundResource(if (primary) R.drawable.atelier_scan_cta_background else R.drawable.atelier_card_background)
+      setOnClickListener { onClick() }
+    }
+    val badge = TextView(this).apply {
+      text = tag
+      gravity = Gravity.CENTER
+      textSize = 12f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+      setBackgroundResource(if (primary) R.drawable.atelier_soft_panel else R.drawable.control_background)
+    }
+    card.addView(
+      badge,
+      LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+    )
+    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    addText(title, texts, 15f, true).apply {
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+    }
+    addText(subtitle, texts, 12f, false).apply {
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+    }
+    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    parent.addView(
+      card,
+      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        topMargin = dp(9)
+        bottomMargin = dp(3)
+      }
+    )
+    return card
+  }
+
   private fun addButton(
     label: String,
     parent: LinearLayout = nativeContent,
@@ -1848,6 +2281,7 @@ class MainActivity : AppCompatActivity() {
       text = label
       isAllCaps = false
       textSize = 14f
+      letterSpacing = 0f
       minHeight = dp(52)
       minimumHeight = dp(52)
       cornerRadius = dp(7)

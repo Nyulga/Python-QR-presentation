@@ -1,0 +1,26 @@
+{# Sélecteur de famille (dropdown natif <details>) du bandeau des pages Règles.
+   Contexte attendu : rules_active_tab, rules_families, rules_selected_family,
+   rules_selected_family_id. Inclus depuis le bandeau global (base.html). #}
+{%- set _tab_paths = {
+  "structure": "/products/create",
+  "internal": "/products/attributes",
+  "quality": "/settings/quality-controls",
+  "public": "/settings/public-product-sheet"
+} -%}
+{%- set _tab_path = _tab_paths.get(rules_active_tab, "/products/create") -%}
+<details class="rules-famsel">
+  <summary>
+    <span class="rules-famsel__col">
+      <span class="rules-famsel__label">{{ ui_edit("rules.family_selector_label", "Famille de produit") }}</span>
+      <span class="rules-famsel__current">{{ rules_selected_family.name if rules_selected_family else "—" }}</span>
+    </span>
+    <span class="rules-famsel__caret material-symbols-rounded" aria-hidden="true">expand_more</span>
+  </summary>
+  <div class="rules-famsel__menu" role="menu">
+    {% for family in rules_families %}
+      <a class="rules-famsel__item{% if family.id | int == rules_selected_family_id %} is-current{% endif %}"
+         role="menuitem"
+         href="{{ _tab_path }}?product_family_id={{ family.id }}">{{ family.name }}</a>
+    {% endfor %}
+  </div>
+</details>

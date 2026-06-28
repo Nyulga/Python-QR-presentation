@@ -216,10 +216,24 @@ def _missing_all_logistique_fields(
         for field in sys_fields:
             if not str(row.get(str(field["key"])) or "").strip():
                 missing.append(str(field["label"]))
+        existing: dict[int, str] | None = None
         if custom_fields and row.get("id"):
             existing = field_repo.values_for_product(int(row["id"]))
             for field in custom_fields:
                 if not str(existing.get(int(field["id"])) or "").strip():
+                    missing.append(str(field["label"]))
+        # v2.19.0 : champs spécifiques (logistique) du sous-ensemble du produit,
+        # saisis sur la fiche → obligatoires avant expédition/bundle.
+        sous_id = row.get("sous_ensemble_id")
+        if sous_id and row.get("id"):
+            if existing is None:
+                existing = field_repo.values_for_product(int(row["id"]))
+            for field in field_repo.fields_for_category(int(sous_id)):
+                if (
+                    field.get("is_active")
+                    and field.get("entry_stage") == "logistique"
+                    and not str(existing.get(int(field["id"])) or "").strip()
+                ):
                     missing.append(str(field["label"]))
         if missing:
             result[serial] = missing
@@ -411,8 +425,12 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
         # v2.2.0 : meme blocage que la web app — un champ obligatoire (etape
         # "fin de fabrication") vide empeche la validation de la fiche.
         custom_values = _custom_values_from_item(item, production_fields)
+        # v2.19.0 : champs spécifiques (production) du sous-ensemble aussi exigés.
         missing = fields.missing_required_labels(
-            "production", custom_values, fields.values_for_product(old_product.id)
+            "production",
+            custom_values,
+            fields.values_for_product(old_product.id),
+            category_id=old_product.sous_ensemble_id,
         )
         if missing:
             errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")

@@ -204,10 +204,14 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
         # "fin de fabrication") n'est pas rempli. On accepte la valeur soumise
         # dans ce lot OU une valeur deja enregistree pour ce produit.
         custom_values = _custom_values_for_product(form, production_fields, serial)
+        # v2.19.0 : on inclut aussi les champs spécifiques au sous-ensemble du
+        # produit (saisis sur la fiche) → eux aussi obligatoires en fin de fab.
+        category_id = (old_product.sous_ensemble_id if old_product else None) or row.get("sous_ensemble_id")
         missing = field_repo.missing_required_labels(
             "production",
             custom_values,
             field_repo.values_for_product(old_product.id) if old_product else {},
+            category_id=category_id,
         )
         if missing:
             errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")

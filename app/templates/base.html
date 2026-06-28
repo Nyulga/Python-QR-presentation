@@ -7,16 +7,18 @@
   <meta name="theme-color" content="#06182f">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  {# Thème clair/sombre : appliqué avant le paint pour éviter tout flash (CSP-safe, fichier externe). #}
+  <script src="/static/js/theme-init.js?v=2.21.1"></script>
   {# --- Architecture CSS v1.19.3 ---
      Ordre obligatoire : fonts → tokens → reset → legacy → shell → components → responsive
      Les pages injectent leur CSS specifique via {% block head %}. #}
   <link rel="stylesheet" href="/static/css/fonts.css?v=2.0.1">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=2.0.1">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=2.21.1">
   <link rel="stylesheet" href="/static/css/reset.css?v=2.0.1">
   <link rel="stylesheet" href="/static/css/app.css?v=2.1.5">
   <link rel="stylesheet" href="/static/css/legacy/compatibility.css?v=2.0.1">
-  <link rel="stylesheet" href="/static/css/shell.css?v=2.0.1">
-  <link rel="stylesheet" href="/static/css/components.css?v=2.1.2">
+  <link rel="stylesheet" href="/static/css/shell.css?v=2.22.1">
+  <link rel="stylesheet" href="/static/css/components.css?v=2.22.0">
   <link rel="stylesheet" href="/static/css/responsive.css?v=2.0.1">
   <link rel="stylesheet" href="/static/css/mobile-nav.css?v=2.0.1">
   {% block head %}{% endblock %}
@@ -232,6 +234,15 @@
               <span>{{ ui_edit("chrome.version_label", "Version intranet") }}</span>
               <strong>v{{ app_version }}</strong>
             </div>
+            <button class="topbar-theme" type="button"
+                    data-theme-toggle
+                    data-label-dark="{{ ui_text('chrome.theme_dark', 'Sombre') }}"
+                    data-label-light="{{ ui_text('chrome.theme_light', 'Clair') }}"
+                    aria-pressed="false"
+                    aria-label="{{ ui_text('chrome.theme_toggle', 'Basculer le thème clair/sombre') }}">
+              <span class="material-symbols-rounded" data-theme-icon aria-hidden="true">dark_mode</span>
+              <span data-theme-label>{{ ui_text('chrome.theme_dark', 'Sombre') }}</span>
+            </button>
             <div class="topbar-user">
               <span class="topbar-avatar" aria-hidden="true">{{ user.username[:2] | upper }}</span>
               <span class="topbar-name">{{ user.username }}</span>
@@ -240,6 +251,22 @@
         </header>
 
         <section class="page-content">
+          {# Bandeau bleu commun à toutes les pages intranet : logo + titre (+ sous-titre,
+             + sélecteur de famille sur les pages Règles). Les pages peuvent surcharger
+             page_band_titles / page_band_extra, ou définir page_band_* en tête. #}
+          <header class="rules-band page-band">
+            <div class="rules-band__titles">
+              {% block page_band_titles %}
+                <h1>{% if page_band_title_key %}{{ ui_edit(page_band_title_key, page_band_title_default) }}{% else %}{{ page_band_title | default(title) }}{% endif %}</h1>
+                {% if page_band_subtitle_key %}<p>{{ ui_help(page_band_subtitle_key, page_band_subtitle_default) }}</p>{% elif page_band_subtitle %}<p>{{ page_band_subtitle }}</p>{% endif %}
+              {% endblock %}
+            </div>
+            {% block page_band_extra %}
+              {% if page_band_family_select and rules_families %}
+                {% include "partials/rules_famsel.html" %}
+              {% endif %}
+            {% endblock %}
+          </header>
   {% endif %}
   {% block content %}{% endblock %}
   {% if user and page_body_class != "login-page" %}

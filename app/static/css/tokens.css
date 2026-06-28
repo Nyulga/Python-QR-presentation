@@ -276,3 +276,85 @@
   --warn-soft-compat: #fff4db;   /* fond warning soft compat */
   --bg-warm: #f6f3ec;            /* fond warm legacy (proche --cream) */
 }
+
+/* ===========================================================================
+   THÈME SOMBRE (v2.20.0)
+   Activé par <html data-theme="dark"> (theme-init.js, mémorisé en localStorage).
+   On ne réécrit que les jetons de SURFACE / TEXTE / BORDURE : tous les composants
+   utilisant var() suivent automatiquement. La sidebar et le bandeau bleu (navy)
+   et l'or de marque restent identiques (éléments de charte). Premier jet —
+   à affiner page par page si besoin.
+   =========================================================================== */
+:root[data-theme="dark"] {
+  /* Surfaces */
+  --cream: #0f1722;        /* fond zone applicative + topbar */
+  --cream-bg: #0a121b;
+  --card: #16202c;
+  --field-bg: #1b2734;
+  --surface-subtle: #1b2734;
+  --surface-subtle-hover: #223141;
+  --surface-pale: #16202c;
+  --surface-flat: #1b2734;
+  --bg-warm: #16202c;
+  --cream-light: #16202c;
+  --admin-surface: #131c27;
+  --admin-surface-2: #18222e;
+  --admin-surface-3: #131c27;
+  --row-hover: rgba(217,168,67,.10);
+  --icon-bg-warm: #243140;
+  --badge-bg: #223141;
+  --badge-bg-legacy: #223141;
+  --table-head-grad: linear-gradient(90deg, #1c2836, #1a2734);
+
+  /* Bordures */
+  --border: rgba(255,255,255,.08);
+  --border-strong: rgba(255,255,255,.15);
+  --field-border: #314050;
+  --border-light: rgba(255,255,255,.12);
+  --border-compat: rgba(255,255,255,.12);
+  --reference-border: rgba(255,255,255,.12);
+  --td-border: rgba(255,255,255,.10);
+  --badge-border: rgba(255,255,255,.14);
+
+  /* Texte */
+  --ink: #eef3f8;
+  --ink-dark: #f3f7fb;
+  --ink-mid: #dde6f0;
+  --text: #c7d2de;
+  --text-sub: #b3c0cf;
+  --text-soft: #aab8c6;
+  --text-mid: #9bacbd;
+  --text-muted: #93a3b5;
+  --text-muted-2: #7d8ea0;
+  --text-muted-legacy: #8295a8;
+  --text-faint: #6d8196;
+  --label-text: #c7d2de;
+  --badge-text: #d4dee9;
+  --badge-color: #b9c6d4;
+
+  /* Champs / inputs alternatifs */
+  --input-border-alt: #46586b;
+  --search-bg: #1b2734;
+
+  /* Or (accents lisibles sur fond sombre) */
+  --gold-extra-dark: #e1be70;
+  --gold-badge-text: #e6c87f;
+  --table-head-label: #d2ac63;
+
+  /* Texte sémantique (sur tuiles/alertes en teintes translucides) */
+  --ok-text: #5fd6a0;
+  --ok-dark: #6ee7b7;
+  --alert-ok-text: #a7f3d0;
+  --alert-ok-text-2: #86efac;
+  --warn-dark: #fcd34d;
+  --alert-warn-text: #fcd34d;
+  --danger-dark: #fca5a5;
+  --danger-deep: #fca5a5;
+  --info-dark: #7dd3fc;
+  --orange-text: #f0b27a;
+  --admin-link: #7db1ff;
+
+  /* Ombres plus discrètes sur fond sombre */
+  --sh-card: 0 14px 30px -26px rgba(0,0,0,.7);
+  --sh-panel: 0 20px 44px -32px rgba(0,0,0,.75);
+}

@@ -353,3 +353,80 @@
 .pg {
   padding: var(--pad-app); /* 30px 34px 44px */
 }
+
+/* ===========================================================================
+   BANDEAU BLEU COMMUN — sur toutes les pages intranet (v2.20.0)
+   Logo + titre (+ sous-titre, + sélecteur de famille). Plein largeur : annule
+   le padding de .page-content (14px 28px). Rendu dans base.html.
+   =========================================================================== */
+.rules-band {
+  position: relative;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  margin: -14px -28px 22px; padding: 34px 30px;
+  background: var(--hero-grad);
+}
+/* Filigrane NN innled : borné par la hauteur du bandeau (top/bottom) pour ne
+   jamais déborder — SANS overflow:hidden sur le bandeau, sinon le menu déroulant
+   famille (qui dépasse sous le bandeau) est coupé. */
+.rules-band::after {
+  content: ""; position: absolute; top: 10px; bottom: 10px; right: 26px; width: 240px;
+  z-index: 0; pointer-events: none;
+  background: url('/static/icons/innled-watermark-nn.png') no-repeat center right / contain;
+  filter: brightness(0) invert(1);
+  opacity: .07;
+}
+.rules-band > * { position: relative; z-index: 1; }
+.rules-band__titles { flex: 1; min-width: 240px; }
+/* Préfixe body:not(...) pour battre la règle globale `body:not() h1` (titre sombre sinon). */
+body:not(.login-page):not(.public-product-page) .rules-band__titles h1 { margin: 0; font-size: 30px; font-weight: 800; color: var(--on-dark); letter-spacing: -.015em; }
+body:not(.login-page):not(.public-product-page) .rules-band__titles p { margin: 6px 0 0; font-size: 14px; color: #9fb8d6; }
+.page-band__eyebrow { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-light); margin-bottom: 5px; }
+
+/* Sélecteur de famille (dropdown natif <details>) */
+.rules-famsel { position: relative; flex-shrink: 0; }
+.rules-famsel > summary {
+  display: flex; align-items: center; gap: 11px; cursor: pointer; list-style: none;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+  border-radius: 13px; padding: 7px 8px 7px 15px;
+}
+.rules-famsel > summary::-webkit-details-marker { display: none; }
+.rules-famsel__col { display: flex; flex-direction: column; line-height: 1.2; }
+.rules-famsel__label { font-family: var(--font-mono); font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: #9fb8d6; }
+.rules-famsel__current { font-size: 15px; font-weight: 800; color: var(--on-dark); margin-top: 1px; }
+.rules-famsel__caret { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 18px; background: var(--gold-grad-active); color: var(--nav-active-ink); }
+.rules-famsel__menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+  min-width: 210px; max-height: 320px; overflow: auto;
+  background: var(--card); border: 1px solid var(--border-strong);
+  border-radius: var(--r-field); box-shadow: var(--sh-panel); padding: 6px;
+}
+.rules-famsel__item { display: block; padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.rules-famsel__item:hover { background: var(--surface-subtle); }
+.rules-famsel__item.is-current { background: rgba(217,168,67,.14); color: var(--gold-extra-dark); }
+
+@media (max-width: 760px) {
+  .rules-band { margin: -14px -16px 16px; padding: 16px 16px; }
+  body:not(.login-page):not(.public-product-page) .rules-band__titles h1 { font-size: 20px; }
+  .rules-famsel { width: 100%; }
+}
+
+/* ===========================================================================
+   Bouton bascule thème clair/sombre (topbar)
+   =========================================================================== */
+.topbar-theme {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font-sans); font-size: 12.5px; font-weight: 700;
+  cursor: pointer;
+}
+.topbar-theme:hover { background: var(--surface-subtle); }
+.topbar-theme .material-symbols-rounded { font-size: 18px; color: var(--gold-deep); }
+
+/* Contraste topbar en mode sombre (les fonds rgba navy deviennent invisibles). */
+:root[data-theme="dark"] .app-version-pill { background: rgba(255,255,255,.07); }
+:root[data-theme="dark"] .topbar-avatar { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.16); }
+:root[data-theme="dark"] .app-topbar { border-bottom-color: rgba(255,255,255,.10); }

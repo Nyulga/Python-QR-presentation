@@ -185,6 +185,11 @@ class ProductCustomField(Base):
     sort_order: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
+    # Portée du champ : NULL = global (commun à tous les sous-ensembles),
+    # sinon = champ spécifique à ce sous-ensemble. (v2.17.0)
+    category_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sous_ensemble_produit.id", ondelete="CASCADE"), index=True
+    )
     created_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )

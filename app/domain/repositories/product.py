@@ -89,14 +89,62 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         ).all()
         return [self._field_dict(row) for row in rows]
 
-    def active_fields(self, entry_stage: str | None = None) -> list[dict[str, Any]]:
+    def active_fields(
+        self,
+        entry_stage: str | None = None,
+        category_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Champs actifs pour le RENDU d'une fiche.
+
+        Portée (v2.17.0) : ``category_id`` None/0 → champs **globaux** uniquement
+        (``category_id IS NULL``) — comportement historique. Un ``category_id``
+        renvoie **globaux + spécifiques** à ce sous-ensemble.
+        """
         statement = select(ProductCustomField).where(ProductCustomField.is_active.is_(True))
         if entry_stage:
             statement = statement.where(
                 ProductCustomField.entry_stage == self._clean_entry_stage(entry_stage)
             )
+        if category_id:
+            statement = statement.where(
+                or_(
+                    ProductCustomField.category_id.is_(None),
+                    ProductCustomField.category_id == int(category_id),
+                )
+            )
+        else:
+            statement = statement.where(ProductCustomField.category_id.is_(None))
         rows = self.db.scalars(
             statement
+            .order_by(
+                ProductCustomField.sort_order.asc(),
+                ProductCustomField.label.asc(),
+                ProductCustomField.id.asc(),
+            )
+        ).all()
+        return [self._field_dict(row) for row in rows]
+
+    def global_fields(self) -> list[dict[str, Any]]:
+        """Tous les champs globaux (actifs ou non) — configuration bloc standard."""
+        rows = self.db.scalars(
+            select(ProductCustomField)
+            .where(ProductCustomField.category_id.is_(None))
+            .order_by(
+                ProductCustomField.sort_order.asc(),
+                ProductCustomField.label.asc(),
+                ProductCustomField.id.asc(),
+            )
+        ).all()
+        return [self._field_dict(row) for row in rows]
+
+    def fields_for_category(self, category_id: int) -> list[dict[str, Any]]:
+        """Champs spécifiques (actifs ou non) d'un sous-ensemble — configuration."""
+        clean_id = int(category_id or 0)
+        if not clean_id:
+            return []
+        rows = self.db.scalars(
+            select(ProductCustomField)
+            .where(ProductCustomField.category_id == clean_id)
             .order_by(
                 ProductCustomField.sort_order.asc(),
                 ProductCustomField.label.asc(),
@@ -110,6 +158,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             select(ProductCustomField)
             .where(
                 ProductCustomField.is_active.is_(True),
+                ProductCustomField.category_id.is_(None),
             )
             .order_by(
                 ProductCustomField.sort_order.asc(),
@@ -129,6 +178,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         is_active: bool = True,
         show_in_table: bool = True,
         entry_stage: str = "general",
+        category_id: int | None = None,
     ) -> ProductCustomField | None:
         clean_label = label.strip()[: self.MAX_LABEL_LENGTH]
         if not clean_label:
@@ -144,6 +194,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             is_active=is_active,
             show_in_table=show_in_table,
             entry_stage=self._clean_entry_stage(entry_stage),
+            category_id=int(category_id) if category_id else None,
             created_by_user_id=user.id,
             created_at=utc_now(),
         )
@@ -255,7 +306,9 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         new_values = self.values_for_product(product_id)
         return old_values, new_values, old_values != new_values
 
-    def required_fields(self, entry_stage: str) -> list[dict[str, Any]]:
+    def required_fields(
+        self, entry_stage: str, category_id: int | None = None
+    ) -> list[dict[str, Any]]:
         """Champs OBLIGATOIRES pour valider une etape de saisie (v2.2.0).
 
         Regle metier : tout champ actif (= affiche sur la fiche interne) rattache
@@ -263,16 +316,22 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         pour pouvoir valider cette etape, cote web comme cote mobile. L'etape
         "general" n'impose aucun blocage. Un champ masque (is_active=False) n'est
         ni affiche ni exige.
+
+        Portee (v2.19.0) : ``category_id`` None/0 → champs globaux uniquement
+        (comportement historique). Un ``category_id`` ajoute les champs
+        **specifiques** au sous-ensemble du produit (saisis sur la fiche), qui
+        deviennent donc eux aussi obligatoires a leur etape.
         """
         if self._clean_entry_stage(entry_stage) not in ("logistique", "production"):
             return []
-        return self.active_fields(entry_stage)
+        return self.active_fields(entry_stage, category_id)
 
     def missing_required_labels(
         self,
         entry_stage: str,
         submitted: dict[int, str],
         existing: dict[int, str] | None = None,
+        category_id: int | None = None,
     ) -> list[str]:
         """Libelles des champs obligatoires encore vides pour cette etape.
 
@@ -281,7 +340,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         """
         stored = existing or {}
         missing: list[str] = []
-        for field in self.required_fields(entry_stage):
+        for field in self.required_fields(entry_stage, category_id):
             field_id = int(field["id"])
             value = (
                 str(submitted.get(field_id) or "").strip()
@@ -373,6 +432,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             "show_in_table": bool(field.show_in_table),
             "entry_stage": field.entry_stage or "general",
             "sort_order": field.sort_order,
+            "category_id": field.category_id,
             "created_at": field.created_at,
             "updated_at": field.updated_at,
         }
