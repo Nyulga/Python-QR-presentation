@@ -18,6 +18,10 @@ dependencies = [
   "bcrypt>=4.0,<5",
   "qrcode>=7.4,<9",
   "reportlab>=4.0,<5",
+  # Alembic est désormais source de vérité du schéma : il est exécuté au
+  # démarrage du conteneur (docker-entrypoint.sh → alembic upgrade head),
+  # donc requis dans l'image de production, pas seulement en dev.
+  "alembic>=1.13,<2",
 ]
 
 [project.optional-dependencies]
@@ -25,7 +29,6 @@ dev = [
   "pytest>=8.2,<9",
   "httpx>=0.27,<1",
   "ruff>=0.5,<1",
-  "alembic>=1.13,<2",
   "testcontainers[mysql]>=4.7",
 ]
 

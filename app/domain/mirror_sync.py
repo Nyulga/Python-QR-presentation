@@ -359,20 +359,8 @@ class MirrorSyncService:
             }
             for field in bundle_fields
         ]
-        target.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS mirror_public_bundles (
-                  id INT NOT NULL PRIMARY KEY,
-                  serial VARCHAR(100) NOT NULL,
-                  label VARCHAR(150) NULL,
-                  payload_json LONGTEXT NULL,
-                  synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  UNIQUE KEY uq_mirror_public_bundles_serial (serial)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-                """
-            )
-        )
+        # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
+        # plus aucun DDL ici (mission prod — pas de DDL au runtime).
         bundles = self._rows("SELECT id, serial, label FROM bundles ORDER BY id")
         rows: list[dict[str, Any]] = []
         for bundle in bundles:
@@ -442,36 +430,8 @@ class MirrorSyncService:
         )
 
     def _sync_public_product_sheets(self, target) -> int:
-        target.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS mirror_public_product_sheets (
-                  id INT NOT NULL PRIMARY KEY,
-                  serial VARCHAR(100) NOT NULL,
-                  product_family_id INT NULL,
-                  qr_url TEXT NULL,
-                  product_family VARCHAR(120) NULL,
-                  sous_ensemble VARCHAR(150) NULL,
-                  statut VARCHAR(100) NULL,
-                  client VARCHAR(150) NULL,
-                  date_fab VARCHAR(50) NULL,
-                  commentaire TEXT NULL,
-                  created_at DATETIME NULL,
-                  updated_at DATETIME NULL,
-                  quality_resultat VARCHAR(20) NULL,
-                  quality_progress VARCHAR(50) NULL,
-                  quality_updated_at DATETIME NULL,
-                  custom_values_json LONGTEXT NULL,
-                  payload_json LONGTEXT NULL,
-                  visible_fields_json LONGTEXT NOT NULL,
-                  synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                  UNIQUE KEY uq_mirror_public_product_sheets_serial (serial),
-                  KEY idx_mirror_public_product_sheets_statut (statut)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-                """
-            )
-        )
-        self._ensure_public_product_sheet_columns(target)
+        # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
+        # plus aucun DDL ici (mission prod — pas de DDL au runtime).
         app_settings = AppSettingRepository(self.source_db)
         public_settings = app_settings.public_product_sheet_settings()
         selected_fields = self.clean_public_fields(public_settings.get("fields", []))
@@ -591,34 +551,6 @@ class MirrorSyncService:
             ],
             mirror_rows,
         )
-
-    @staticmethod
-    def _ensure_public_product_sheet_columns(target) -> None:
-        """Ajoute les colonnes miroir apparues apres la creation initiale."""
-
-        product_family_id_exists = int(
-            target.execute(
-                text(
-                    """
-                    SELECT COUNT(*)
-                    FROM information_schema.columns
-                    WHERE table_schema = DATABASE()
-                      AND table_name = 'mirror_public_product_sheets'
-                      AND column_name = 'product_family_id'
-                    """
-                )
-            ).scalar()
-            or 0
-        )
-        if not product_family_id_exists:
-            target.execute(
-                text(
-                    """
-                    ALTER TABLE mirror_public_product_sheets
-                    ADD COLUMN product_family_id INT NULL AFTER serial
-                    """
-                )
-            )
 
     def _visible_field_descriptors(self, fields: list[str], custom_field_ids: list[int]) -> list[dict[str, Any]]:
         descriptors = [

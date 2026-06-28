@@ -33,6 +33,30 @@ from alembic.config import Config
 _PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _ALEMBIC_INI = _PROJECT_ROOT / "alembic.ini"
 
+# Exécuté en script (`python scripts/db_migrate.py`) : la racine projet n'est pas
+# sur sys.path. On l'ajoute pour importer `app.*` et `scripts.*`.
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+
+def _validate_schema() -> int:
+    """Validation lecture seule du schéma principal (aucune écriture)."""
+    from app.core.schema_validation import SchemaValidationError, validate_main_schema
+
+    try:
+        validate_main_schema()
+    except SchemaValidationError as error:
+        print(f"Schéma principal INVALIDE : {error}", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 — message lisible côté opérateur
+        print(
+            f"Validation du schéma impossible : {error.__class__.__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+    print("Schéma principal VALIDE (révision à head, tables requises présentes).")
+    return 0
+
 
 def _config() -> Config:
     if not _ALEMBIC_INI.is_file():
@@ -49,10 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "action",
-        choices=["current", "history", "upgrade", "stamp"],
+        choices=["current", "history", "upgrade", "stamp", "validate-schema", "seed-reference-data"],
         help=(
             "current = révision actuelle ; history = liste ; "
-            "upgrade = applique jusqu'à head ; stamp = marque head sans exécuter."
+            "upgrade = applique jusqu'à head ; stamp = marque head sans exécuter ; "
+            "validate-schema = vérifie le schéma (lecture seule) ; "
+            "seed-reference-data = insère les données de référence (idempotent)."
         ),
     )
     parser.add_argument(
@@ -61,6 +87,15 @@ def main(argv: list[str] | None = None) -> int:
         help="Cible pour upgrade/stamp (défaut : head).",
     )
     args = parser.parse_args(argv)
+
+    # Ces deux actions n'utilisent pas la commande Alembic : déléguées à des
+    # modules dédiés (validation lecture seule / seed explicite).
+    if args.action == "validate-schema":
+        return _validate_schema()
+    if args.action == "seed-reference-data":
+        from scripts.seed_initial_reference_data import main as seed_main
+
+        return seed_main()
 
     try:
         cfg = _config()

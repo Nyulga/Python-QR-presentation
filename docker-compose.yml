@@ -15,7 +15,11 @@ services:
       - --max-connections=80
     volumes:
       - db-data:/var/lib/mysql
-      - ./database/schema_mysql_v32.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      # Schéma NON initialisé par un .sql ici : Alembic est la source unique du
+      # schéma. L'entrypoint de l'app applique `alembic upgrade head` au démarrage
+      # (création des tables + seed). L'ancien mount initdb (schema_mysql_v32.sql)
+      # a été retiré pour supprimer une source concurrente (cause des doublons
+      # mojibake de seed observés).
     healthcheck:
       test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" --password=\"$${MYSQL_PASSWORD}\" --silent"]
       interval: 10s
@@ -44,6 +48,46 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base PRINCIPALE.
+  # `profiles: [tools]` → JAMAIS démarré par `docker compose up` : on l'invoque à
+  # la demande. Aucun port publié, pas de restart. Réutilise l'image intranet
+  # (alembic + alembic.ini + scripts + modèles). L'application, elle, ne migre
+  # jamais au démarrage.
+  #   docker compose run --rm migrate current     # révision appliquée
+  #   docker compose run --rm migrate upgrade      # applique jusqu'à head
+  #   docker compose run --rm migrate history
+  # (validate-schema / seed-reference-data : à venir en phase 2 de la mission.)
+  # ---------------------------------------------------------------------------
+  migrate:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/db_migrate.py"]
+    command: ["current"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base MIROIR publique (historique Alembic
+  # séparé : alembic/mirror). Mêmes règles : profile tools, pas de port, pas de
+  # restart. N'accède jamais à la base principale (cible mirror_database_url).
+  #   docker compose run --rm mirror-migrate current
+  #   docker compose run --rm mirror-migrate upgrade
+  # ---------------------------------------------------------------------------
+  mirror-migrate:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/mirror_migrate.py"]
+    command: ["current"]
+    restart: "no"
 
   # A07 : dump quotidien compressé, rétention 7 jours. Premier dump au démarrage du conteneur.
   apsys-backup:

@@ -35,6 +35,33 @@ _PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _ALEMBIC_INI = _PROJECT_ROOT / "alembic.ini"
 _MIRROR_DIR = _PROJECT_ROOT / "alembic" / "mirror"
 
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+
+def _validate_mirror_schema() -> int:
+    """Validation lecture seule du schéma miroir (aucune écriture)."""
+    from app.core.config import get_settings
+    from app.core.schema_validation import SchemaValidationError, validate_mirror_schema
+    from app.domain.public_assets import build_mirror_engine
+
+    engine = build_mirror_engine(get_settings())
+    try:
+        validate_mirror_schema(engine)
+    except SchemaValidationError as error:
+        print(f"Schéma miroir INVALIDE : {error}", file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 — message lisible côté opérateur
+        print(
+            f"Validation du schéma miroir impossible : {error.__class__.__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+    finally:
+        engine.dispose()
+    print("Schéma miroir VALIDE (révision à head, tables requises présentes).")
+    return 0
+
 
 def _config() -> Config:
     if not _ALEMBIC_INI.is_file():
@@ -58,10 +85,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "action",
-        choices=["current", "history", "upgrade", "stamp"],
+        choices=["current", "history", "upgrade", "stamp", "validate-schema"],
         help=(
             "current = révision actuelle ; history = liste ; "
-            "upgrade = applique jusqu'à head ; stamp = marque head sans exécuter."
+            "upgrade = applique jusqu'à head ; stamp = marque head sans exécuter ; "
+            "validate-schema = vérifie le schéma miroir (lecture seule)."
         ),
     )
     parser.add_argument(
@@ -80,6 +108,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+
+    if args.action == "validate-schema":
+        return _validate_mirror_schema()
 
     try:
         cfg = _config()

@@ -15,10 +15,14 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
+# alembic.ini + alembic/ + scripts/ sont copiés car ils servent au service de
+# migration dédié (`migrate` / `mirror-migrate` du docker-compose), lancé
+# EXPLICITEMENT. L'application elle-même n'exécute jamais de migration.
+COPY pyproject.toml README.md alembic.ini ./
 COPY app ./app
 COPY database ./database
 COPY scripts ./scripts
+COPY alembic ./alembic
 RUN pip install --no-cache-dir -U pip && pip install --no-cache-dir .
 RUN addgroup --system apsys \
   && adduser --system --ingroup apsys apsys \
@@ -47,5 +51,8 @@ CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "-
 # ---------------------------------------------------------------------------
 FROM base AS intranet
 USER apsys
+# L'application NE migre PLUS au démarrage : elle suppose une base déjà migrée
+# (service `migrate` lancé explicitement, cf. docker-compose.yml). Aucun
+# entrypoint de migration ici.
 # A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10"]

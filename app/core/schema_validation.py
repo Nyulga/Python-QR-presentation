@@ -1,0 +1,182 @@
+"""Validation de schéma en LECTURE SEULE (mission prod).
+
+Remplace l'ancien DDL au démarrage (``ensure_quality_control_schema``) : au lieu
+de *corriger* le schéma au boot, l'application **vérifie** que la base est dans
+l'état attendu et **refuse de démarrer** sinon. Aucune écriture, aucun DDL.
+
+La source de vérité des révisions est l'historique Alembic lui-même : on compare
+la révision enregistrée en base (``alembic_version``) au *head* du dossier de
+révisions. Ainsi le validateur reste correct quand de nouvelles migrations sont
+ajoutées (pas de numéro de révision figé dans le code).
+
+Utilisé :
+- au démarrage de l'app (``app.main`` lifespan) → ``validate_main_schema()`` ;
+- par la commande d'exploitation ``db_migrate.py validate-schema`` /
+  ``mirror_migrate.py validate-schema``.
+"""
+
+from __future__ import annotations
+
+import pathlib
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection, Engine
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+
+_PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+_ALEMBIC_INI = _PROJECT_ROOT / "alembic.ini"
+
+# Tables que le schéma principal DOIT contenir (20 tables ORM).
+REQUIRED_MAIN_TABLES: frozenset[str] = frozenset(
+    {
+        "users",
+        "product_families",
+        "sous_ensemble_produit",
+        "app_settings",
+        "user_dashboard_layouts",
+        "Serial_Number",
+        "product_alerts",
+        "product_custom_fields",
+        "product_custom_field_values",
+        "logs_produits",
+        "controles_qualite",
+        "controles_qualite_historique",
+        "quality_control_rules",
+        "demandes_sav",
+        "serial_generations",
+        "serial_generation_items",
+        "bundles",
+        "bundle_items",
+        "manufacturing_sheets",
+        "error_logs",
+    }
+)
+# Tables retirées (CMS) : leur présence signale une base non migrée.
+FORBIDDEN_MAIN_TABLES: frozenset[str] = frozenset({"cms_contents", "cms_media"})
+
+# Tables que le schéma MIROIR public DOIT contenir.
+REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
+    {
+        "mirror_public_product_sheets",
+        "mirror_public_bundles",
+        "mirror_public_family_assets",
+    }
+)
+
+
+class SchemaValidationError(RuntimeError):
+    """Le schéma de la base ne correspond pas à l'état attendu (read-only)."""
+
+
+def _script_head(script_dir: pathlib.Path) -> str | None:
+    cfg = Config(str(_ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(script_dir))
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
+def _db_revision(connection: Connection) -> str | None:
+    has_table = connection.execute(
+        text(
+            """
+            SELECT COUNT(*) FROM information_schema.tables
+            WHERE table_schema = DATABASE() AND table_name = 'alembic_version'
+            """
+        )
+    ).scalar()
+    if not has_table:
+        return None
+    return connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
+
+
+def _existing_tables(connection: Connection) -> set[str]:
+    rows = connection.execute(
+        text(
+            """
+            SELECT table_name FROM information_schema.tables
+            WHERE table_schema = DATABASE()
+            """
+        )
+    ).scalars()
+    return set(rows)
+
+
+def _validate(
+    connection: Connection,
+    *,
+    label: str,
+    script_dir: pathlib.Path,
+    required: frozenset[str],
+    forbidden: frozenset[str] = frozenset(),
+) -> None:
+    head = _script_head(script_dir)
+    current = _db_revision(connection)
+    if current is None:
+        raise SchemaValidationError(
+            f"[{label}] Base non migrée : table 'alembic_version' absente. "
+            f"Lancer la migration explicite (service 'migrate'/'mirror-migrate') avant l'application."
+        )
+    if head is not None and current != head:
+        raise SchemaValidationError(
+            f"[{label}] Révision en base ({current}) différente du head attendu ({head}). "
+            f"Migrations en attente : lancer 'migrate upgrade'. L'application ne corrige pas le schéma."
+        )
+    tables = _existing_tables(connection)
+    missing = sorted(required - tables)
+    if missing:
+        raise SchemaValidationError(
+            f"[{label}] Tables manquantes : {', '.join(missing)}. Schéma incomplet (migration requise)."
+        )
+    present_forbidden = sorted(forbidden & tables)
+    if present_forbidden:
+        raise SchemaValidationError(
+            f"[{label}] Tables interdites encore présentes : {', '.join(present_forbidden)}. "
+            f"Base non migrée à l'état attendu."
+        )
+
+
+def validate_main_schema(bind: Engine | Connection | None = None) -> None:
+    """Vérifie le schéma de la base PRINCIPALE. Lève ``SchemaValidationError`` sinon."""
+    from app.core.database import engine as default_engine
+
+    source = bind if bind is not None else default_engine
+    if isinstance(source, Engine):
+        with source.connect() as connection:
+            _validate(
+                connection,
+                label="principal",
+                script_dir=_PROJECT_ROOT / "alembic",
+                required=REQUIRED_MAIN_TABLES,
+                forbidden=FORBIDDEN_MAIN_TABLES,
+            )
+    else:
+        _validate(
+            source,
+            label="principal",
+            script_dir=_PROJECT_ROOT / "alembic",
+            required=REQUIRED_MAIN_TABLES,
+            forbidden=FORBIDDEN_MAIN_TABLES,
+        )
+
+
+def validate_mirror_schema(bind: Engine | Connection) -> None:
+    """Vérifie le schéma de la base MIROIR. Lève ``SchemaValidationError`` sinon.
+
+    À n'appeler que si la base miroir est configurée (``mirror_database_url``).
+    """
+    if isinstance(bind, Engine):
+        with bind.connect() as connection:
+            _validate(
+                connection,
+                label="miroir",
+                script_dir=_PROJECT_ROOT / "alembic" / "mirror",
+                required=REQUIRED_MIRROR_TABLES,
+            )
+    else:
+        _validate(
+            bind,
+            label="miroir",
+            script_dir=_PROJECT_ROOT / "alembic" / "mirror",
+            required=REQUIRED_MIRROR_TABLES,
+        )

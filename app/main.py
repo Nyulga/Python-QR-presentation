@@ -21,7 +21,8 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from app import __version__
 from app.api.routes import router as api_router
 from app.core.config import get_settings
-from app.core.database import engine, ensure_quality_control_schema, SessionLocal
+from app.core.database import engine, SessionLocal
+from app.core.schema_validation import SchemaValidationError, validate_main_schema
 from app.core.logging import (
     build_error_record,
     configure_logging,
@@ -49,11 +50,18 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Cycle de vie applicatif (remplace ``@app.on_event`` deprecie).
 
-    Demarre la verification du schema QC et la boucle de synchronisation
-    miroir, puis annule proprement la tache de fond a l'arret.
+    Valide le schema en LECTURE SEULE (jamais de DDL au demarrage : les
+    migrations sont une etape d'exploitation explicite, service ``migrate``).
+    Si le schema n'est pas a l'etat attendu, l'application refuse de demarrer.
+    Demarre ensuite la boucle de synchronisation miroir, puis annule proprement
+    la tache de fond a l'arret.
     """
 
-    ensure_quality_control_schema()
+    try:
+        validate_main_schema()
+    except SchemaValidationError as exc:
+        logger.error("Demarrage refuse : %s", exc)
+        raise
     task = asyncio.create_task(_mirror_sync_loop())
     yield
     task.cancel()
