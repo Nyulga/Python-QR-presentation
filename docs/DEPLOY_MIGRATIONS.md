@@ -1,63 +1,66 @@
 # Migrations de base de données (Alembic) — procédure de déploiement
 
-> **Audit A11.** Les migrations Alembic sont une **étape manuelle et explicite**
-> du déploiement. Elles ne sont **jamais** exécutées automatiquement au démarrage
-> de l'application (pas dans `app.main` / lifespan). Décision de coordination —
-> voir `docs/ai/CODEX_TO_CLAUDE.md`.
+> **Migrations EXPLICITES, jamais au démarrage de l'application.** Le conteneur
+> applicatif démarre une base **déjà migrée** : il ne lance aucune migration.
+> Les migrations passent par un **service d'exploitation dédié** (`migrate` pour
+> la base principale, `mirror-migrate` pour la base miroir), invoqué à la
+> demande. Plus aucun DDL manuel dans les scripts de déploiement.
 
-## Pourquoi pas d'auto-run au démarrage
+## Flux de migration (service explicite)
 
-- Le NAS fonctionne aujourd'hui avec `ensure_quality_control_schema()` idempotent
-  au démarrage (conservé comme **filet de compatibilité**).
-- Lancer une migration au boot change le contrat de déploiement et peut **bloquer
-  l'application** si une migration échoue.
-- Les conteneurs intranet et public démarrent dans des ordres différents : on
-  évite ainsi toute migration concurrente ou surprise.
-- Une étape de migration **visible** est plus simple à diagnostiquer et à rollback.
+```
+docker compose run --rm migrate upgrade            # crée/migre le schéma
+docker compose run --rm migrate validate-schema    # vérifie (lecture seule)
+docker compose run --rm migrate seed-reference-data # données de référence (idempotent)
+docker compose up -d apsys-qr                       # l'app démarre sur une base déjà migrée
+```
 
-## Modèle de révisions
+- Les services `migrate` / `mirror-migrate` portent le profil Compose `tools` :
+  ils ne sont **jamais** démarrés par `docker compose up`, seulement par
+  `docker compose run`.
+- Ils réutilisent l'image intranet (qui embarque `alembic`, `alembic.ini`,
+  `scripts/` et les modèles) ; `alembic` est une **dépendance runtime**
+  (`pyproject.toml`).
+- L'application (`apsys-qr`) n'a **pas** d'entrypoint de migration et **ne fait
+  plus aucun DDL au démarrage** : elle **valide** le schéma en lecture seule
+  (`app/core/schema_validation.py`) et **refuse de démarrer** s'il n'est pas à
+  jour. Le conteneur **public** lit la base miroir et ne migre jamais.
+- L'ancien mount `schema_mysql_v32.sql` (`docker-entrypoint-initdb.d`) a été
+  **retiré** du `docker-compose.yml` (source concurrente, à l'origine des
+  doublons mojibake de seed).
+
+## Modèle de révisions (base principale)
+
+Chaîne repartie de zéro pour la production neuve (l'ancienne chaîne
+`baseline_v32 → 0007` est archivée dans `docs/archive/alembic-legacy/`).
 
 | Révision | Rôle |
 |---|---|
-| `baseline_v32` | Ancre historique = état `database/schema_mysql_v32.sql` (ne fait rien). |
-| `0002_current_schema` | Aligne sur le schéma courant complet via `Base.metadata.create_all` (idempotent, `checkfirst=True`). |
+| `0001_initial_production_schema` | Baseline explicite (`op.create_table`) — schéma complet (20 tables), généré depuis `Base.metadata` puis revu. |
 
-La source de vérité du schéma reste `app/domain/models.py` (`Base.metadata`,
-les 21 tables). Les futures évolutions passent par de **nouvelles révisions
-Alembic incrémentales**, plus par l'ajout de `_add_column_if_missing` dans
-`ensure_quality_control_schema()`.
+Le **seed** n'est plus une migration : il vit dans
+`scripts/seed_initial_reference_data.py` (commande `migrate seed-reference-data`).
 
-## Adoption initiale (une seule fois)
+La source de vérité du schéma reste `app/domain/models.py` (`Base.metadata`).
+`alembic check` doit toujours rapporter « No new upgrade operations detected ».
 
-### Base de production déjà à jour
-Le schéma existe déjà (créé historiquement par les scripts SQL + le filet de
-démarrage). On **marque** simplement la base comme à jour, sans rien exécuter :
+## Commandes (base principale)
 
 ```bash
-python scripts/db_migrate.py stamp        # = alembic stamp head
-python scripts/db_migrate.py current      # vérifie : doit afficher 0002_current_schema
+docker compose run --rm migrate current             # révision appliquée
+docker compose run --rm migrate history             # historique
+docker compose run --rm migrate upgrade             # applique jusqu'à head
+docker compose run --rm migrate validate-schema     # validation lecture seule
+docker compose run --rm migrate seed-reference-data # seed idempotent UTF-8
+docker compose run --rm migrate stamp               # marque head (adoption base existante)
 ```
 
-### Base vierge (dev / nouveau déploiement)
-```bash
-python scripts/db_migrate.py upgrade      # crée toutes les tables
-```
-Le filet `ensure_quality_control_schema()` réconcilie ensuite au démarrage les
-détails bas niveau (index nommés, charset utf8mb4, colonnes historiques).
+## Déploiement d'une nouvelle révision
 
-## Procédure de déploiement avec migration
-
-Quand une nouvelle révision Alembic est livrée :
-
-1. **Sauvegarde MariaDB** (cf. service `apsys-backup` du `docker-compose.yml`, ou
-   `mariadb-dump` manuel).
-2. **Mise en maintenance / arrêt** du service intranet.
-3. **Migration** :
-   ```bash
-   python scripts/db_migrate.py upgrade
-   ```
-4. **Redémarrage / rebuild** applicatif (cf. `docs/ai/` déploiement NAS).
-5. **Smoke tests** : connexion, scan produit, page logistique, génération PDF.
+1. **Sauvegarde MariaDB** (service `apsys-backup` ou `mariadb-dump` manuel).
+2. `docker compose run --rm migrate upgrade` (+ `validate-schema`).
+3. `docker compose up -d apsys-qr`.
+4. **Smoke tests** : connexion, scan produit, page logistique, génération PDF.
 
 ## Créer une nouvelle migration
 
@@ -68,18 +71,14 @@ alembic revision --autogenerate -m "description courte"
 # (l'autogenerate ne capture pas toujours les index/charset/FK bas niveau).
 ```
 
-## Commandes utiles
+## Commandes utiles (manuel / diagnostic)
 
 | Commande | Effet |
 |---|---|
 | `python scripts/db_migrate.py current` | Révision actuellement appliquée |
 | `python scripts/db_migrate.py history` | Historique des révisions |
-| `python scripts/db_migrate.py upgrade` | Applique jusqu'à `head` |
-| `python scripts/db_migrate.py stamp` | Marque `head` sans exécuter (adoption) |
-
-> Évolution possible plus tard (hors scope actuel) : un entrypoint Docker
-> contrôlé exécutant la migration avant le démarrage applicatif, une fois les
-> migrations stabilisées et testées sur staging.
+| `python scripts/db_migrate.py upgrade` | Applique jusqu'à `head` (= ce que fait l'entrypoint) |
+| `python scripts/db_migrate.py stamp` | Marque `head` sans exécuter (adoption d'une base existante) |
 
 ---
 

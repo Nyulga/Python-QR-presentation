@@ -7,6 +7,38 @@
 - ENV : le venv a ete recree vide par uv en cours de session (py3.14->3.12) ; reinstalle via `uv pip install -e .[dev]`. Conteneur staging `apsys-staging-db` (mariadb:11.4:13306) toujours actif MAIS migre via alembic (branche refactor d'origine) -> pour valider main (boot-DDL, pas alembic) il faudrait une base neuve.
 - RESTE : valider la suite complete (app-boot) sur une base propre ; ouvrir la PR de refactor/god-files-on-main vers main. NON mergee, NON deployee.
 
+## Mise a jour Claude - 2026-06-28 - Mission prod Phase 2 : DDL runtime supprime + baseline explicite
+- Baseline explicite `0001_initial_production_schema` (op.create_table genere depuis Base.metadata, PAS create_all) ; ancienne chaine baseline_v32->0007 archivee dans docs/archive/alembic-legacy/. `alembic check` = "No new upgrade operations detected".
+- DDL au boot SUPPRIME : `ensure_quality_control_schema()` + helpers retires de app/core/database.py. app/main.py valide desormais le schema en lecture seule (app/core/schema_validation.py : validate_main_schema/validate_mirror_schema) et REFUSE de demarrer si revision != head ou tables manquantes/CMS presentes.
+- Seed hors migration : scripts/seed_initial_reference_data.py (idempotent check-then-insert, UTF-8, sans INSERT IGNORE masquant). Actions runner ajoutees : `migrate validate-schema|seed-reference-data`, `mirror-migrate validate-schema`.
+- Validateur config prod : scripts/validate_production_config.py. Modeles versionnes .env.production.example + .env.public.production.example (.gitignore: exceptions ajoutees). Comptes SQL separes : docs/database/SQL_PRIVILEGES_MODEL.md + database/provisioning/01_create_accounts.sql.example. Runbook : docs/PRODUCTION_FRESH_INSTALL.md.
+- Valide end-to-end clean-slate : migrate upgrade->0001, validate VALIDE, seed 4/8/7 puis 0/0/0, app healthy SANS DDL au boot, validate refuse base vide (exit 1), ruff OK.
+- DDL inline MIROIR retire : mirror_sync.py (CREATE product_sheets/bundles + _ensure_public_product_sheet_columns) et public_assets.py (_ensure_table/_add_column_if_missing) supprimes. Schema miroir pose seulement par mirror-migrate (alembic/mirror, parite verifiee). Tests adaptes (fixtures posent le schema) : test_public_assets 15/15, test_mirror_sync_run_integration 4/4.
+- Tests reparés : test_full_sheet_renders_pdf (assertions fiables vs octets compresses), stub FakeProduct (test_services) realigne sur le modele (emplacement/ordre_fabrication).
+- RESTE : tests integration base vierge isolee en CI, creation effective comptes SQL, validation depuis clone propre, commits atomiques. Pas commite, pas deploye.
+
+## Mise a jour Claude - 2026-06-28 - Mission prod Phase 1 : migrations Alembic explicites
+- Objectif : preparer une production neuve ; les migrations ne doivent JAMAIS tourner au boot de l'app (service d'exploitation dedie).
+- Correction du chantier v2.23.0 : RETRAIT de l'auto-migration au boot (Dockerfile ENTRYPOINT supprime, `docker-entrypoint.sh` supprime). L'app demarre une base deja migree.
+- Ajout services Compose `migrate` (base principale, `scripts/db_migrate.py`) et `mirror-migrate` (base miroir, `scripts/mirror_migrate.py`), profil `tools` -> jamais demarres par `docker compose up`. Valide : `migrate current` = `0007 (head)`, `upgrade` idempotent, `up` ne lance pas les services tools, app healthy sans migration au boot.
+- Conserve du chantier : alembic en dep runtime, mount schema_mysql_v32.sql retire, seeds UTF-8, defauts config fermes, version 2.23.0.
+- Ecarts mission documentes (mode "adapter au code reel") : (1) liste de tables de la mission incomplete (oublie manufacturing_sheets, serial_generations, serial_generation_items) et invente une table "raccourcis" (en realite dans user_dashboard_layouts) -> baseline future depuis Base.metadata (20 tables) ; (2) infra miroir deja existante (alembic/mirror + scripts/mirror_migrate.py) -> ne pas dupliquer.
+- RESTE (Phase 2, non fait) : neutraliser `ensure_quality_control_schema()` (encore appele main.py:56) en validateur read-only, DDL inline miroir, baseline explicite, seed hors migration, comptes SQL separes, validateurs config/schema, tests base vierge isolee. Voir `docs/audit/ALEMBIC_CORRECTION_AUDIT.md`.
+- Pas commite, pas deploye. App PAS encore production-ready.
+
+## Mise a jour Codex - 2026-06-28 - Mobile home type screen focus
+- Objectif utilisateur : faire ressembler l'accueil APK Kotlin au nouveau screen fourni (bandeau bleu, focus du jour, CTA scan dore, stats 2x2, tabbar icones).
+- Changements : `renderAtelierHome` reconstruit l'ecran en header plein bleu + corps beige ; CTA `Scanner un QR` ouvre le choix Production/Logistique pour conserver les deux modes ; stats ultra-debug alignees sur le screen (185, 3, 4, 0).
+- Ressources ajoutees : fonds `atelier_home_*`, badge lune, icones vectorielles `ic_nav_*`.
+- APKs regeneres : `app-debug.apk`, `app-ultraDebug.apk`, `app-release-unsigned.apk`.
+- Validation : assemble debug/ultraDebug/release OK. Warning restant : Gradle signale seulement des features de build depreciees avant Gradle 10.
+## Mise a jour Codex - 2026-06-28 - Mobile atelier rapproche maquette
+- Objectif utilisateur : rapprocher l'APK Kotlin natif de la maquette atelier mobile fournie, sans WebView et sans casser les workflows actuels.
+- Changements : hero atelier plus haut/arrondi, CTA `Scanner production` dore plus proche maquette, carte `Scanner logistique` agrandie, stats `Vue rapide` plus lisibles, cartes `Taches terrain` harmonisees, tabbar basse affinée, edge-to-edge AndroidX.
+- Fichiers : `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/MainActivity.kt`, `mobile-android/app/src/main/res/layout/activity_main.xml`, `mobile-android/app/src/main/res/drawable/atelier_hero_background.xml`, `atelier_scan_cta_background.xml`, `atelier_card_background.xml`, `atelier_soft_panel.xml`.
+- Fonctionnel conserve : production -> `ScannerMode.PRODUCTION_BATCH`, logistique -> `ScannerMode.LOGISTICS`, taches terrain -> ecrans natifs existants.
+- APKs regeneres : `app-debug.apk`, `app-ultraDebug.apk`, `app-release-unsigned.apk`.
+- Validation : assemble debug/ultraDebug/release OK. Warning restant : Gradle signale seulement des features de build depreciees avant Gradle 10.
 ## Mise a jour Codex - 2026-06-27 - A09 phase 2 routes save produit
 - A09 phase 2 cable : `admin_save` et `mobile_product_save` utilisent maintenant `ProductSaveService.persist(ProductSaveCommand)` pour l'upsert, les champs personnalises, le reset QC, les logs et le commit.
 - Le parsing reste dans les routes : formulaire web d'un cote, JSON mobile de l'autre.

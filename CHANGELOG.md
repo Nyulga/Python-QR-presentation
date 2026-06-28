@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.23.0 (en cours)
+
+**Migrations Alembic explicites + préparation production neuve (chantier en cours).**
+
+- **Migrations EXPLICITES, jamais au boot de l'app** : ajout de services Compose dédiés `migrate` (base principale) et `mirror-migrate` (base miroir), profil `tools` (jamais démarrés par `docker compose up`). L'application démarre une base déjà migrée. Plus aucun ALTER manuel dans les scripts de déploiement.
+- **`alembic` en dépendance runtime** (`pyproject.toml`) : il était en dépendance *dev*, donc absent de l'image de prod — c'est ce qui le rendait « inerte » sur le NAS.
+- **Source concurrente retirée** : mount `schema_mysql_v32.sql` (`docker-entrypoint-initdb.d`) supprimé du `docker-compose.yml`.
+- **Sécurité par défaut** : les défauts de config `require_authentication`, `public_qr_enabled`, `public_sav_enabled` passent en *fermé par défaut* (login requis, surfaces publiques désactivées) si le `.env` les omet.
+
+Phase 2 (production neuve) :
+
+- **Baseline explicite `0001_initial_production_schema`** : schéma complet (20 tables) en `op.create_table` explicites, généré depuis `Base.metadata` puis revu (plus de `create_all`). Ancienne chaîne `baseline_v32 → 0007` archivée dans `docs/archive/alembic-legacy/`. `alembic check` : « No new upgrade operations detected ».
+- **Plus AUCUN DDL au démarrage de l'app** : `ensure_quality_control_schema()` et ses helpers supprimés de `app/core/database.py`. Au boot, l'app **valide** le schéma en lecture seule (`app/core/schema_validation.py`) et **refuse de démarrer** si la révision n'est pas à head ou si des tables manquent.
+- **Seed hors migration** : `scripts/seed_initial_reference_data.py` (idempotent par *check-then-insert*, UTF-8, sans `INSERT IGNORE` masquant), lancé via `migrate seed-reference-data`.
+- **Nouvelles actions runner** : `migrate validate-schema` / `seed-reference-data`, `mirror-migrate validate-schema`.
+- **Validateur de config prod** `scripts/validate_production_config.py` + modèles versionnés `.env.production.example` / `.env.public.production.example`.
+- **Modèle de comptes SQL séparés** (app / migrator / mirror_writer / public_reader) : `docs/database/SQL_PRIVILEGES_MODEL.md` + template `database/provisioning/01_create_accounts.sql.example`.
+- **Runbook** : `docs/PRODUCTION_FRESH_INSTALL.md` (13 étapes).
+- **DDL inline miroir retiré** : `CREATE TABLE`/`ALTER` supprimés de `mirror_sync.py` et `public_assets.py`. Le schéma miroir est posé uniquement par `mirror-migrate upgrade` (`alembic/mirror`). Validé sur base miroir vierge (3 tables + `validate-schema` VALIDE).
+- **Tests réparés** : `test_full_sheet_renders_pdf` (assertions fiables au lieu de chercher les serials dans les octets compressés du PDF) ; fixtures miroir adaptées (posent le schéma, le code ne le crée plus) ; stub `FakeProduct` réaligné sur le modèle (`emplacement`/`ordre_fabrication`).
+- Validé end-to-end (clean-slate) : `migrate upgrade` → 0001, `validate-schema` VALIDE, `seed-reference-data` 4/8/7 puis 0/0/0 (idempotent), app *healthy* sans DDL au boot ; validate refuse une base vide (exit 1) ; ruff OK ; suites unitaires + intégration miroir/assets vertes.
+- ⚠️ **Reste** : tests d'intégration base vierge isolée en CI, création effective des comptes SQL, validation depuis clone propre, commits atomiques. Voir `docs/audit/ALEMBIC_CORRECTION_AUDIT.md`.
 ## 2.23.5
 
 **Fin de fabrication WEB : champs perso spécifiques au sous-ensemble (débloque le deadlock).**
