@@ -1,19 +1,18 @@
 {% extends "base.html" %}
 
+{% set page_band_title_key = "catalog.title" %}
+{% set page_band_title_default = "Référentiel produits" %}
+{% set page_band_subtitle_key = "attributes.intro_internal" %}
+{% set page_band_subtitle_default = "Fiche interne — champs affichés & ordre." %}
+{% set page_band_family_select = True %}
+
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.2.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
 
 {% block content %}
-<div class="pg">
 
-  {# ── En-tête ── #}
-  <div class="ds-ph">
-    <div>
-      <h1>{{ ui_edit("attributes.title", "Personnalisation fiche produit interne") }}</h1>
-      <p>{{ ui_help("attributes.subtitle", "Définis les informations qui composent la fiche produit interne. Leur affichage en colonnes se règle dans l'onglet Produits.") }}</p>
-    </div>
-  </div>
+<div class="ref-body" data-fi-root>
 
   {% if message %}
     <div class="ds-alert ds-alert-success">
@@ -22,281 +21,160 @@
     </div>
   {% endif %}
 
-  <div class="rules-shell">
+  <div class="fi-grid">
+    <div class="fi-col">
 
-    {# ── Panneau gauche : liste des Produits ── #}
-    {% include "partials/rules_context.html" %}
-
-    {# ── Zone de travail ── #}
-    <div class="rules-workspace">
-
-      {# ── Onglets de navigation ── #}
-      <div class="rules-tabs">
-        <a class="rules-tabs__item"
-           href="/products/create?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "structure" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">1</span>
-          {{ ui_edit("rules.tab_structure", "Structure") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/products/attributes?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "internal" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">2</span>
-          {{ ui_edit("rules.tab_internal", "Fiche interne") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "quality" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">3</span>
-          {{ ui_edit("rules.tab_quality", "Règles QC") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/public-product-sheet?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "public" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">4</span>
-          {{ ui_edit("rules.tab_public", "Fiche publique") }}
-        </a>
-      </div>
-
-      {# ════════════════════════════════════════════════════════════════════ #}
-      {# FICHE INTERNE (v2.2.0) — un seul tableau « Informations standard »     #}
-      {# présenté en 2 colonnes (maquette) :                                   #}
-      {#   • gauche  : liste à bascule des champs (verrouillés + ajoutés) avec  #}
-      {#              poignée de glisser-déposer pour l'ordre + « Ajouter ».    #}
-      {#   • droite  : aperçu de la fiche, mis à jour immédiatement (JS).       #}
-      {# On conserve volontairement 2 formulaires (SRP) : le standard écrit     #}
-      {# dans les réglages applicatifs, l'ajouté en base (product_custom_fields).#}
-      {# La bascule afficher/masquer pilote `is_active` ; un champ rattaché aux  #}
-      {# étapes Logistique/Fin de fabrication devient OBLIGATOIRE pour valider   #}
-      {# l'étape (câblage back-end web + mobile).                                #}
-      {# ════════════════════════════════════════════════════════════════════ #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("attributes.fields_title", "Informations standard") }}</span>
+      {# ════════════ BLOC 1 — Informations standard (global) ════════════ #}
+      <section class="fi-block">
+        <div class="fi-block__head">
+          <span class="fi-block__title">{{ ui_edit("attributes.fields_title", "Informations standard") }}</span>
           <span class="rules-scope-badge">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
         </div>
+        <div class="fi-col-head">
+          <b>{{ ui_edit("attributes.list_title", "Champs affichés dans la fiche interne") }}</b>
+          <span>{{ ui_help("attributes.list_hint", "Active, masque ou réordonne ; l'aperçu se met à jour à droite.") }}</span>
+        </div>
 
-        <div class="ds-panel-row-lg fi-grid" data-fi-root>
+        {# ── Informations standard natives (verrouillées) ── #}
+        <form method="post" action="/products/system-attributes">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="redirect_to" value="/products/attributes">
+          <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
 
-          {# ─────────────── Colonne gauche : champs ─────────────── #}
-          <div class="fi-col">
-            <div class="fi-col-head">
-              <b>{{ ui_edit("attributes.list_title", "Champs affichés dans la fiche interne") }}</b>
-              <span>{{ ui_help("attributes.list_hint", "Active, masque ou réordonne ; l'aperçu se met à jour à droite.") }}</span>
-            </div>
-
-            {# ── Bloc verrouillé : informations standard natives ──
-               On NE TOUCHE PAS leur fonctionnement : seuls les choix rapides et
-               l'étape de saisie restent modifiables (formulaire dédié). #}
-            <form method="post" action="/products/system-attributes">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="redirect_to" value="/products/attributes">
-              <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
-
-              <div class="fi-list">
-                {% for field in system_attribute_fields %}
-                  <div class="fi-row is-locked">
-                    <div class="fi-row__head">
-                      {# Toggle verrouillé : un champ standard est toujours présent. #}
-                      <span class="fi-toggle on is-locked" role="img"
-                            aria-label="{{ ui_text('attributes.always_on', 'Toujours affiché') }}"></span>
-                      <div class="fi-row__main">
-                        <strong>{{ field.label }}</strong>
-                        <span>
-                          {% if field.stage == "logistique" %}{{ ui_edit("attributes.stage_logistique_desc", "Renseigné à l'étape Logistique") }}
-                          {% elif field.stage == "production" %}{{ ui_edit("attributes.stage_production_desc", "Renseigné à la fin de fabrication") }}
-                          {% else %}{{ ui_edit("attributes.stage_general_desc", "Information de référence") }}{% endif %}
-                        </span>
-                      </div>
-                      {% if field.stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique", "Logistique") }}</span>
-                      {% elif field.stage == "production" %}<span class="badge">{{ ui_edit("attributes.stage_production", "Fin de production") }}</span>{% endif %}
-                      <span class="material-symbols-rounded fi-lock" aria-hidden="true">lock</span>
-                      <button type="button" class="fi-link" data-fi-disclosure>{{ ui_edit("attributes.configure", "Configurer") }}</button>
-                    </div>
-
-                    {# Éditeur repliable du champ standard (choix rapides + étape). #}
-                    <div class="fi-edit" data-fi-edit hidden>
-                      <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                      <select name="system_field_stage_{{ field.key }}">
-                        <option value="general" {% if field.stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                        <option value="production" {% if field.stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                        <option value="logistique" {% if field.stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                      </select>
-                      <p class="muted">{{ ui_help("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
-
-                      <label>{{ ui_edit("attributes.quick_choices", "Choix rapides (menu déroulant)") }}</label>
-                      <div class="reference-list compact-list">
-                        {% for option in field.options %}
-                          <div class="reference-row">
-                            <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
-                            <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
-                          </div>
-                        {% endfor %}
-                      </div>
-                      <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
-                    </div>
+          <div class="fi-list">
+            {% for field in system_attribute_fields %}
+              <div class="fi-row is-locked">
+                <div class="fi-row__head">
+                  <span class="fi-toggle on is-locked" role="img"
+                        aria-label="{{ ui_text('attributes.always_on', 'Toujours affiché') }}"></span>
+                  <div class="fi-row__main">
+                    <strong>{{ field.label }}</strong>
+                    <span>
+                      {% if field.stage == "logistique" %}{{ ui_edit("attributes.stage_logistique_desc", "Renseigné à l'étape Logistique") }}
+                      {% elif field.stage == "production" %}{{ ui_edit("attributes.stage_production_desc", "Renseigné à la fin de fabrication") }}
+                      {% else %}{{ ui_edit("attributes.stage_general_desc", "Information de référence") }}{% endif %}
+                    </span>
                   </div>
-                {% endfor %}
-              </div>
+                  {% if field.stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique", "Logistique") }}</span>
+                  {% elif field.stage == "production" %}<span class="badge">{{ ui_edit("attributes.stage_production", "Fin de production") }}</span>{% endif %}
+                  <span class="material-symbols-rounded fi-lock" aria-hidden="true">lock</span>
+                  <button type="button" class="fi-link" data-fi-disclosure>{{ ui_edit("attributes.configure", "Configurer") }}</button>
+                </div>
 
-              <div class="r-actions">
-                <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
-                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
-                  {{ ui_edit("attributes.save_standard", "Enregistrer les informations standard") }}
-                </button>
-              </div>
-            </form>
+                <div class="fi-edit" data-fi-edit hidden>
+                  <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
+                  <select name="system_field_stage_{{ field.key }}">
+                    <option value="general" {% if field.stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
+                    <option value="production" {% if field.stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
+                    <option value="logistique" {% if field.stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
+                  </select>
+                  <p class="muted">{{ ui_help("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
 
-            <hr class="r-separator">
-            <p class="r-hint">{{ ui_help("attributes.added_help", "Ajoute de nouvelles informations standard sur le même principe : choisis où elles se remplissent, ajoute des éléments pour un menu déroulant (sinon le champ reste libre).") }}</p>
-
-            {# ── Bloc ajoutable : nouvelles informations standard ── #}
-            <form method="post" action="/products/classes">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="redirect_to" value="/products/attributes">
-              <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
-
-              <div class="fi-list" data-fi-sortable>
-                {% for field in attribute_classes %}
-                  <div class="fi-row{% if not field.is_active %} is-off{% endif %}"
-                       data-field-id="{{ field.id }}" data-fi-draggable draggable="true">
-                    <input type="hidden" name="field_id[]" value="{{ field.id }}">
-                    <input type="hidden" name="field_active_{{ field.id }}" value="{{ 1 if field.is_active else 0 }}" data-fi-active>
-                    <input type="hidden" name="field_order_{{ field.id }}" value="{{ field.sort_order }}" data-fi-order>
-
-                    <div class="fi-row__head">
-                      <button type="button"
-                              class="fi-toggle{% if field.is_active %} on{% endif %}"
-                              data-fi-toggle
-                              aria-pressed="{{ 'true' if field.is_active else 'false' }}"
-                              aria-label="{{ ui_text('attributes.toggle_visibility', 'Afficher sur la fiche interne') }}"></button>
-                      <div class="fi-row__main">
-                        <strong>{{ field.label }}</strong>
-                        <span>
-                          {% if field.entry_stage == "logistique" %}{{ ui_edit("attributes.required_logistique", "Obligatoire à l'étape Logistique") }}
-                          {% elif field.entry_stage == "production" %}{{ ui_edit("attributes.required_production", "Obligatoire en fin de fabrication") }}
-                          {% else %}{{ ui_edit("attributes.optional_general", "Saisie sur la fiche générale") }}{% endif %}
-                          · {{ field.options|length }} {{ ui_edit("attributes.element_count", "élément(s)") }}
-                        </span>
+                  <label>{{ ui_edit("attributes.quick_choices", "Choix rapides (menu déroulant)") }}</label>
+                  <div class="reference-list compact-list">
+                    {% for option in field.options %}
+                      <div class="reference-row">
+                        <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
+                        <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
                       </div>
-                      {% if field.entry_stage == "production" %}<span class="badge success-badge">{{ ui_edit("attributes.stage_production_badge", "Fin production") }}</span>
-                      {% elif field.entry_stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique_badge", "Logistique") }}</span>{% endif %}
-                      <button type="button" class="fi-link" data-fi-disclosure>{{ ui_edit("attributes.configure", "Configurer") }}</button>
-                      <span class="fi-handle" title="{{ ui_text('attributes.drag_hint', 'Glisser pour réordonner') }}" aria-hidden="true">⋮⋮</span>
-                    </div>
-
-                    {# Éditeur repliable du champ ajouté. #}
-                    <div class="fi-edit" data-fi-edit hidden>
-                      <label>{{ ui_edit("attributes.class_name", "Nom de l'information") }}</label>
-                      <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100">
-
-                      <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                      <select name="field_entry_stage_{{ field.id }}">
-                        <option value="general" {% if field.entry_stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                        <option value="production" {% if field.entry_stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                        <option value="logistique" {% if field.entry_stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                      </select>
-                      <p class="muted">{{ ui_help("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
-
-                      <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
-                      <div class="reference-list compact-list">
-                        {% for option in field.options %}
-                          <div class="reference-row">
-                            <input name="field_option_{{ field.id }}[]" value="{{ option }}" maxlength="80">
-                            <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("products.remove_choice", "Supprimer") }}</button>
-                          </div>
-                        {% endfor %}
-                      </div>
-                      <input name="field_new_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter un élément, ex: V4') }}" maxlength="80">
-                      <p class="muted">{{ ui_help("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
-
-                      <div class="actions reference-actions r-actions">
-                        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("attributes.save_elements", "Enregistrer les éléments") }}</button>
-                        <button class="ds-btn ds-btn-red ds-btn-sm" type="submit" formaction="/products/classes/delete"
-                                name="field_id" value="{{ field.id }}"
-                                data-confirm='{{ ui_text("attributes.delete_class_confirm", "Supprimer cette information si aucun produit ne l utilise ?") }}'>{{ ui_edit("attributes.delete_class", "Supprimer l'information") }}</button>
-                      </div>
-                    </div>
+                    {% endfor %}
                   </div>
-                {% endfor %}
+                  <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
+                </div>
               </div>
-
-              {# ── Ajouter une nouvelle information standard ── #}
-              <button type="button" class="fi-add-btn" data-fi-disclosure="fi-new-field">
-                <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                {{ ui_edit("attributes.new_class", "Ajouter un champ") }}
-              </button>
-
-              <div class="fi-edit fi-new" id="fi-new-field" hidden>
-                <label>{{ ui_edit("attributes.class_name", "Nom de l'information") }}</label>
-                <input name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Exemple : Couleur') }}">
-
-                <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-                <select name="new_field_entry_stage">
-                  <option value="general">{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-                  <option value="production" selected>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-                  <option value="logistique">{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-                </select>
-                <p class="muted">{{ ui_help("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
-
-                <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
-                <textarea name="new_field_options" placeholder="{{ ui_text('attributes.elements_placeholder', 'Rouge\nBleu\nVert') }}"></textarea>
-                <p class="muted">{{ ui_help("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
-
-                {# Nouveau champ visible par défaut (bascule afficher/masquer = is_active). #}
-                <input type="hidden" name="new_field_active" value="1">
-                <input type="hidden" name="new_field_order" value="0">
-              </div>
-
-              <div class="r-actions">
-                <button class="ds-btn ds-btn-gold" type="submit">
-                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
-                  {{ ui_edit("attributes.save_display", "Enregistrer l'affichage") }}
-                </button>
-              </div>
-            </form>
+            {% endfor %}
           </div>
 
-          {# ─────────────── Colonne droite : aperçu live ─────────────── #}
-          <div class="fi-col fi-col--preview">
-            <div class="fi-col-head">
-              <b>{{ ui_edit("attributes.preview_title", "Aperçu de la fiche interne") }}</b>
-              <span>{{ ui_edit("attributes.preview_live", "Mise à jour immédiate") }}</span>
-            </div>
-            <div class="fi-preview" data-fi-preview>
-              <div class="fi-preview__top">
-                <small>{{ ui_edit("attributes.preview_eyebrow", "FICHE PRODUIT INTERNE") }}</small>
-                <b>MUZA · MZ000124</b>
-              </div>
-              <div class="fi-preview__card">
-                {% for row in sheet_fixed_rows %}
-                  <div class="fi-prow">
-                    <span>{{ row.label }}</span>
-                    <strong>{{ row.value }}</strong>
-                  </div>
-                {% endfor %}
-                {% for row in sheet_class_rows %}
-                  <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
-                    <span>{{ row.label }}</span>
-                    <strong>{{ row.value }}</strong>
-                  </div>
-                {% endfor %}
-              </div>
-            </div>
-            <p class="fi-preview__caption">{{ ui_help("attributes.preview_caption", "Les champs activés sont visibles dans cet ordre sur toutes les fiches. Ce réglage ne modifie pas les données déjà saisies.") }}</p>
+          <div class="r-actions">
+            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+              <span class="material-symbols-rounded" aria-hidden="true">save</span>
+              {{ ui_edit("attributes.save_standard", "Enregistrer les informations standard") }}
+            </button>
+          </div>
+        </form>
+
+        {# Champs perso globaux : affichage/ordre uniquement (ajout retiré du global,
+           il se fait par sous-ensemble — v2.17.1). Le bloc n'apparaît que s'il
+           reste d'anciens champs globaux à gérer. #}
+        {% if global_attribute_classes %}
+          <hr class="r-separator">
+          {% set fi_fields = global_attribute_classes %}
+          {% set fi_category_id = 0 %}
+          {% include "partials/fi_fields_form.html" %}
+        {% endif %}
+      </section>
+
+      {# ════════════ BLOC 2 — Informations spécifiques par sous-ensemble ════════════ #}
+      <section class="fi-block">
+        <div class="fi-block__head">
+          <span class="fi-block__title">{{ ui_edit("attributes.specific_title", "Informations spécifiques") }}</span>
+          <span class="rules-scope-badge rules-scope-badge--gold">{{ ui_edit("rules.scope_subset", "Par sous-ensemble") }}</span>
+        </div>
+        <p class="fi-block__hint">{{ ui_help("attributes.specific_hint", "Choisis un sous-ensemble : ses champs s'ajoutent aux informations standard sur sa fiche.") }}</p>
+
+        {% if family_subsets %}
+          <div class="fi-subset-chips">
+            {% for sub in family_subsets %}
+              <a class="fi-subset-chip{% if sub.id | int == selected_subset_id %} is-active{% endif %}"
+                 href="/products/attributes?product_family_id={{ rules_selected_family_id }}&category_id={{ sub.id }}">{{ sub.nom }}</a>
+            {% endfor %}
           </div>
 
-        </div>{# /fi-grid #}
-      </div>{# /ds-panel #}
+          {% if selected_subset %}
+            <div class="fi-specific-scope">
+              {{ ui_text('attributes.specific_for', 'Champs propres à') }} <strong>{{ selected_subset.nom }}</strong>
+            </div>
+            {% set fi_fields = specific_attribute_classes %}
+            {% set fi_category_id = selected_subset_id %}
+            {% include "partials/fi_fields_form.html" %}
+          {% endif %}
+        {% else %}
+          <div class="ref-empty">
+            <span class="material-symbols-rounded" aria-hidden="true">category</span>
+            <p>{{ ui_help("attributes.no_subset_hint", "Crée d'abord des sous-ensembles dans le Référentiel pour leur ajouter des champs spécifiques.") }}</p>
+          </div>
+        {% endif %}
+      </section>
 
-    </div>{# /rules-workspace #}
-  </div>{# /rules-shell #}
+    </div>
 
-  {% include "partials/rules_save_bar.html" %}
+    {# ─────────────── Colonne droite : aperçu live ─────────────── #}
+    <div class="fi-col fi-col--preview">
+      <div class="fi-col-head">
+        <b>{{ ui_edit("attributes.preview_title", "Aperçu de la fiche interne") }}</b>
+        <span>{{ ui_edit("attributes.preview_live", "Mise à jour immédiate") }}</span>
+      </div>
+      <div class="fi-preview" data-fi-preview>
+        <div class="fi-preview__top">
+          <small>{{ ui_edit("attributes.preview_eyebrow", "FICHE PRODUIT INTERNE") }}</small>
+          <b>MUZA · MZ000124</b>
+        </div>
+        <div class="fi-preview__card">
+          {% for row in sheet_fixed_rows %}
+            <div class="fi-prow"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
+          {% endfor %}
+          {% for row in sheet_global_rows %}
+            <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
+              <span>{{ row.label }}</span><strong>{{ row.value }}</strong>
+            </div>
+          {% endfor %}
+          {% if sheet_specific_rows %}
+            <div class="fi-prow-sep">{{ ui_text('attributes.preview_specific', 'Spécifique') }}{% if selected_subset %} · {{ selected_subset.nom }}{% endif %}</div>
+            {% for row in sheet_specific_rows %}
+              <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
+                <span>{{ row.label }}</span><strong>{{ row.value }}</strong>
+              </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+      <p class="fi-preview__caption">{{ ui_help("attributes.preview_caption", "Les champs activés sont visibles dans cet ordre sur toutes les fiches. Ce réglage ne modifie pas les données déjà saisies.") }}</p>
+    </div>
 
-</div>{# /pg #}
+  </div>{# /fi-grid #}
+</div>{# /ref-body #}
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/attributes-sheet.js?v=2.2.0"></script>
+<script src="/static/js/attributes-sheet.js?v=2.17.0"></script>
 {% endblock %}

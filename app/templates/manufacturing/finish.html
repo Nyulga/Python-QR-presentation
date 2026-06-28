@@ -1,4 +1,7 @@
 ﻿{% extends "base.html" %}
+
+{% set page_band_title_key = "manufacturing.title" %}
+{% set page_band_title_default = "Fin fabrication" %}
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
 {% endblock %}
@@ -27,7 +30,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("manufacturing.title", "Fin fabrication") }}</h1>
       <p>{{ ui_help("manufacturing.subtitle", "Valide la fiche fin de fabrication après contrôle qualité OK, avant toute entrée en stock.") }}</p>
     </div>
     <div class="ds-ph-actions">
@@ -219,20 +221,6 @@
       <form method="post" action="/fin-fabrication/stock">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-        {% if logistique_fields %}
-          <div class="pg-batch">
-            <div class="pg-batch-title">{{ ui_edit("manufacturing.logistics_batch_title", "Valeurs logistiques communes") }}</div>
-            <div class="pg-batch-grid">
-              {% for field in logistique_fields %}
-                <div>
-                  <label>{{ field.label }}</label>
-                  {{ custom_field_input(field, "stock_batch_custom_field_" ~ field.id, "") }}
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-        {% endif %}
-
         <div class="pg-table-wrap">
           <table class="pg-table manufacturing-table">
             <thead>
@@ -242,7 +230,6 @@
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
                 <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre fab.") }}</th>
-                {% for field in logistique_fields %}<th>{{ field.label }}</th>{% endfor %}
                 <th>{{ ui_edit("products.edit_button", "Fiche") }}</th>
               </tr>
             </thead>
@@ -260,9 +247,6 @@
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
                   <td>{{ product.ordre_fabrication or "" }}</td>
-                  {% for field in logistique_fields %}
-                    <td>{{ custom_field_input(field, "stock_custom_field_" ~ field.id ~ "_" ~ product.serial, values.get(field.id, "")) }}</td>
-                  {% endfor %}
                   <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a></td>
                 </tr>
               {% endfor %}

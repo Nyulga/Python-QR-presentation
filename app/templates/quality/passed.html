@@ -1,4 +1,7 @@
 ﻿{% extends "base.html" %}
+
+{% set page_band_title_key = "quality_passed.title" %}
+{% set page_band_title_default = "Produits contrôle qualité OK" %}
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
 {% endblock %}
@@ -9,7 +12,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("quality_passed.title", "Produits contrôle qualité OK") }}</h1>
       <p>{{ ui_help("quality_passed.subtitle", "Tous les produits ayant passé le contrôle qualité.") }}</p>
     </div>
     <div class="ds-ph-actions">

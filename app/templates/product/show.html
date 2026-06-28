@@ -1,8 +1,26 @@
 ﻿{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
+
+{# Bandeau bleu de la fiche interne : retour + n° de série + badges statut/QC. #}
+{% block page_band_titles %}
+  <a class="pf-back" href="/products">‹ {{ ui_text('products.title', 'Produits') }}</a>
+  <span class="page-band__eyebrow">{{ ui_edit('show.eyebrow', 'Fiche produit') }}</span>
+  {% if product and serial %}
+    <h1 class="pf-band-title">
+      {{ serial }}
+      {% if product.statut %}<span class="pf-band-badge">{{ product.statut | upper }}</span>{% endif %}
+      {% if quality_control and quality_control.resultat == quality_ok %}<span class="pf-band-qc">● {{ ui_text('quality.conforme', 'Conforme') }}</span>{% endif %}
+    </h1>
+    {% if product.product_family or product.produit %}
+      <p>{{ product.product_family }}{% if product.product_family and product.produit %} · {% endif %}{{ product.produit }}</p>
+    {% endif %}
+  {% else %}
+    <h1>{{ ui_edit('show.title', 'Fiche produit') }}</h1>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
 {% if mirror_public %}
@@ -116,18 +134,6 @@
   {# â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• #}
   <div class="show-wrap">
 
-    <div class="ds-ph">
-      <div>
-        <h1>{{ ui_edit("show.title", "Fiche produit") }}</h1>
-        {% if serial %}<p>{{ ui_edit("quality.serial", "Numéro") }} : <strong>{{ serial }}</strong></p>{% endif %}
-      </div>
-      {% if not user %}
-        <div class="ds-ph-actions">
-          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/">Accueil</a>
-        </div>
-      {% endif %}
-    </div>
-
     {% if not serial %}
       <div class="ds-alert ds-alert-error">
         <span class="material-symbols-rounded" aria-hidden="true">error</span>
@@ -150,38 +156,85 @@
         </a>
       {% endif %}
     {% else %}
-      <div class="ds-panel" style="margin-bottom:16px">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("show.product_info", "Informations produit") }}</span>
-        </div>
-        <div class="ds-panel-row">
-          <table class="show-field-grid">
-            <tr><th>{{ ui_edit("products.subclass", "Produit") }}</th><td>{{ product.produit }}</td></tr>
-            <tr><th>{{ ui_edit("dashboard.status_label", "Statut") }}</th><td>{{ product.statut }}</td></tr>
-            <tr><th>{{ ui_edit("products.date_fab", "Date fabrication") }}</th><td>{{ product.date_fab or "—" }}</td></tr>
-            {% if user %}
-              <tr><th>{{ ui_edit("catalog.internal_comment", "Commentaire interne") }}</th><td>{{ product.commentaire or "—" }}</td></tr>
-            {% endif %}
-          </table>
-        </div>
-      </div>
+      {# ── Fiche interne (refonte design) : 2 colonnes ── #}
+      {%- set _trace_labels = {
+        "stock_entry": "Entrée en stock",
+        "products_shipped": "Expédié",
+        "bundle_created": "Bundle créé",
+        "quality_saved": "QC validé",
+        "manufacturing_sheet_completed": "Fin de fabrication",
+        "manufacturing_sheet_created": "Fiche fin de fabrication",
+        "custom_fields_updated": "Champs mis à jour",
+        "product_assigned": "Affecté",
+        "missing_article_alert": "Alerte sous-ensemble"
+      } -%}
+      <div class="pf-grid">
+        <div class="pf-col-main">
 
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <a class="ds-btn ds-btn-ghost ds-btn-full" href="{{ path('/sav', sn=product.serial) }}">
-          <span class="material-symbols-rounded" aria-hidden="true">support_agent</span>
-          {{ ui_edit("show.sav_request", "Demande SAV") }}
-        </a>
-        {% if not user %}
-          <button class="ds-btn ds-btn-gold ds-btn-full" data-open-login-modal type="button">
-            <span class="material-symbols-rounded" aria-hidden="true">login</span>
-            {{ ui_edit("show.login", "Se connecter") }}
-          </button>
-        {% else %}
+          <section class="pf-card">
+            <h2 class="pf-card__title">{{ ui_edit("show.product_info", "Informations") }}</h2>
+            <div class="pf-rows">
+              <div class="pf-row"><span>{{ ui_edit("products.date_fab", "Date fabrication") }}</span><strong>{{ product.date_fab or "—" }}</strong></div>
+              <div class="pf-row"><span>{{ ui_edit("products.ordre_fab", "Ordre de fabrication") }}</span><strong>{{ product.ordre_fabrication or "—" }}</strong></div>
+              {% for field in fiche_fields %}
+                <div class="pf-row"><span>{{ field.label }}</span><strong>{{ field_values.get(field.id) or "—" }}</strong></div>
+              {% endfor %}
+              <div class="pf-row"><span>{{ ui_edit("catalog.internal_comment", "Commentaire") }}</span><strong>{{ product.commentaire or "—" }}</strong></div>
+            </div>
+          </section>
+
+          {% if quality_control %}
+            <section class="pf-card">
+              <div class="pf-card__head">
+                <h2 class="pf-card__title">{{ ui_edit("quality.title", "Contrôle qualité") }}</h2>
+                {% if quality_control.resultat == quality_ok %}
+                  <span class="pf-chip pf-chip--ok">✓ {{ ui_text("quality.conforme", "Conforme") }}</span>
+                {% elif quality_control.resultat == "ko" %}
+                  <span class="pf-chip pf-chip--ko">{{ ui_text("quality.non_conforme", "Non conforme") }}</span>
+                {% else %}
+                  <span class="pf-chip">{{ ui_text("quality.pending", "À contrôler") }}</span>
+                {% endif %}
+              </div>
+              {% if quality_control.checks %}
+                <div class="pf-qc-list">
+                  {% for check in quality_control.checks %}
+                    <div class="pf-qc-row">
+                      <span class="pf-qc-name">
+                        {% if check.value == quality_ok %}<span class="pf-tick">✓</span>{% endif %}{{ check.label }}
+                      </span>
+                      <strong>{{ quality_labels.get(check.value, check.value) }}</strong>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </section>
+          {% endif %}
+
+        </div>
+
+        <aside class="pf-col-side">
           <a class="ds-btn ds-btn-green ds-btn-full" href="{{ path('/products/create', sn=product.serial) }}">
             <span class="material-symbols-rounded" aria-hidden="true">edit</span>
             {{ ui_edit("show.edit", "Modifier") }}
           </a>
-        {% endif %}
+
+          {% if product_logs %}
+            <section class="pf-card pf-trace">
+              <h2 class="pf-trace__title">{{ ui_edit("show.traceability", "Traçabilité") }}</h2>
+              <ol class="pf-timeline">
+                {% for log in product_logs %}
+                  <li class="pf-tl">
+                    <span class="pf-tl__dot"></span>
+                    <div class="pf-tl__body">
+                      <strong>{{ _trace_labels.get(log.action, log.action | replace("_", " ")) }}</strong>
+                      <span>{{ log.username or ui_text("dashboard.activity_system", "system") }} · {{ log.created_at | local_datetime }}</span>
+                    </div>
+                  </li>
+                {% endfor %}
+              </ol>
+            </section>
+          {% endif %}
+        </aside>
       </div>
     {% endif %}
 

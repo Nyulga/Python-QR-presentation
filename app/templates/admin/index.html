@@ -1,40 +1,37 @@
 ﻿{% extends "base.html" %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/dashboard.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/dashboard.css?v=2.21.0">
+{% endblock %}
+
+{# Accueil : on garde « Focus du jour » comme contenu du bandeau bleu commun. #}
+{% block page_band_titles %}
+  <span class="page-band__eyebrow">{{ ui_edit("dashboard.focus_eyebrow", "Focus du jour") }}</span>
+  <h1>{{ home_welcome_message }}</h1>
+  <p>{{ ui_help("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
+  {% if message %}<div class="dash-hero-alert">{{ message }}</div>{% endif %}
+{% endblock %}
+
+{% block page_band_extra %}
+  <div class="dash-hero-meta">
+    {% if is_admin %}
+      <details>
+        <summary title="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}" aria-label="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}">&#9881;</summary>
+        <form method="post" action="/settings/home-message">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>{{ ui_edit("dashboard.home_message_label", "Focus du jour") }}</label>
+          <textarea name="home_welcome_message" maxlength="600">{{ home_welcome_message }}</textarea>
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("dashboard.update", "Mettre à jour") }}</button>
+        </form>
+      </details>
+    {% endif %}
+    <span class="dash-hero-version">{{ ui_edit("dashboard.focus_meta_version", "Version intranet") }}</span>
+    <span class="dash-hero-v">v{{ app_version }}</span>
+    <span class="dash-hero-station">{{ ui_edit("dashboard.focus_meta_station", "Poste atelier APSYS") }}</span>
+  </div>
 {% endblock %}
 
 {% block content %}
-
-{# ── Hero ── #}
-<div class="dash-hero">
-  <div class="dash-hero-inner">
-    <div>
-      <span class="dash-hero-eyebrow">{{ ui_edit("dashboard.focus_eyebrow", "Focus du jour") }}</span>
-      <h1>{{ home_welcome_message }}</h1>
-      <p>{{ ui_help("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et contrôle qualité.") }}</p>
-      {% if message %}
-        <div class="dash-hero-alert">{{ message }}</div>
-      {% endif %}
-    </div>
-    <div class="dash-hero-meta">
-      {% if is_admin %}
-        <details>
-          <summary title="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}" aria-label="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}">&#9881;</summary>
-          <form method="post" action="/settings/home-message">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label>{{ ui_edit("dashboard.home_message_label", "Focus du jour") }}</label>
-            <textarea name="home_welcome_message" maxlength="600">{{ home_welcome_message }}</textarea>
-            <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("dashboard.update", "Mettre à jour") }}</button>
-          </form>
-        </details>
-      {% endif %}
-      <span class="dash-hero-version">{{ ui_edit("dashboard.focus_meta_version", "Version intranet") }}</span>
-      <span class="dash-hero-v">v{{ app_version }}</span>
-      <span class="dash-hero-station">{{ ui_edit("dashboard.focus_meta_station", "Poste atelier APSYS") }}</span>
-    </div>
-  </div>
-</div>
 
 {# ── Mes raccourcis ──
    Barre de raccourcis personnels (module CMS natif). Les raccourcis et leur

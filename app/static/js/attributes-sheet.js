@@ -90,9 +90,10 @@
       });
     });
 
-    /* ── Glisser-déposer : réordonne les champs ajoutés ── */
-    var list = root.querySelector("[data-fi-sortable]");
-    if (list) {
+    /* ── Glisser-déposer : réordonne les champs ajoutés ──
+       Plusieurs listes possibles (bloc global + un bloc par sous-ensemble) :
+       chaque liste gère son propre tri indépendamment. */
+    root.querySelectorAll("[data-fi-sortable]").forEach(function (list) {
       var dragging = null;
 
       function renumber() {
@@ -150,6 +151,6 @@
           list.insertBefore(dragging, after);
         }
       });
-    }
+    });
   });
 })();

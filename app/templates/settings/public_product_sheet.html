@@ -1,22 +1,19 @@
 {% extends "base.html" %}
 
+{% set page_band_title_key = "catalog.title" %}
+{% set page_band_title_default = "Référentiel produits" %}
+{% set page_band_subtitle_key = "public_sheet.band_help" %}
+{% set page_band_subtitle_default = "Fiche publique — médias & URL." %}
+{% set page_band_family_select = True %}
+
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.2">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {%- endblock -%}
 
 {% block content %}
-<div class="pg">
 
-  {# ── En-tête ── #}
-  <div class="ds-ph">
-    <div>
-      <h1>{{ ui_edit("public_sheet.title", "Personnalisation fiche produit public") }}</h1>
-      <p>{{ ui_help("public_sheet.subtitle", "Configure les médias publics affichés selon le Produit scanné.") }}</p>
-    </div>
-    <div class="ds-ph-actions">
-      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/mirror-sync">{{ ui_edit("public_sheet.open_sync", "Sync SQL") }}</a>
-    </div>
-  </div>
+<div class="ref-body">
 
   {% if message %}
     <div class="ds-alert ds-alert-success">
@@ -25,232 +22,170 @@
     </div>
   {% endif %}
 
-  {# ── URL publique (superadmin) — reste au-dessus du shell ── #}
+  {# ════════════ URL publique (superadmin) ════════════ #}
   {% if is_superadmin %}
-    <div class="ds-panel" style="margin-bottom:18px">
-      <div class="ds-panel-head">
-        <span class="ds-panel-head-title">{{ ui_edit("public_sheet.base_url_title", "URL publique des fiches et QR codes") }}</span>
-      </div>
-      <div class="ds-panel-row-lg">
-        <p class="r-hint">{{ ui_help("public_sheet.base_url_help", "Adresse vers laquelle pointent les QR codes générés et la fiche publique. Laisser vide pour utiliser la valeur du .env.") }}</p>
-        <form method="post" action="/settings/public-base-url">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
-          <div class="ds-field" style="max-width:520px;margin-bottom:14px">
-            <label>{{ ui_edit("public_sheet.base_url_label", "URL publique") }}</label>
-            <input name="public_base_url" value="{{ public_base_url_value }}" placeholder="https://your-public-domain.example" maxlength="255">
-          </div>
+    <section class="pps-card">
+      <p class="pps-card__hint">{{ ui_help("public_sheet.base_url_help", "Adresse vers laquelle pointent les QR codes générés et la fiche publique. Laisser vide pour utiliser la valeur du .env.") }}</p>
+      <form method="post" action="/settings/public-base-url" class="pps-url-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+        <div class="pps-url-row">
+          <input class="pps-in" name="public_base_url" value="{{ public_base_url_value }}" placeholder="https://your-public-domain.example" maxlength="255">
           <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("public_sheet.base_url_save", "Enregistrer l'URL") }}</button>
-        </form>
-        <p class="r-field-help">
-          {{ ui_edit("public_sheet.base_url_effective", "Actuellement utilisée") }} :
-          <strong>{{ public_base_url_effective or "—" }}</strong>
-          {% if not public_base_url_value %} ({{ ui_edit("public_sheet.base_url_from_env", "depuis le .env") }} : {{ public_base_url_env or "—" }}){% endif %}
-        </p>
-      </div>
-    </div>
+        </div>
+      </form>
+      <p class="pps-url-effective">
+        {{ ui_edit("public_sheet.base_url_effective", "Actuellement utilisée") }} :
+        <strong>{{ public_base_url_effective or "—" }}</strong>
+        {% if not public_base_url_value %} ({{ ui_edit("public_sheet.base_url_from_env", "depuis le .env") }} : {{ public_base_url_env or "—" }}){% endif %}
+      </p>
+    </section>
   {% endif %}
 
-  <div class="rules-shell">
+  {% if not rules_families %}
+    <div class="ds-alert ds-alert-error">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ ui_edit("public_sheet.no_family", "Aucun Produit n'existe encore. Crée d'abord un Produit dans le référentiel.") }}</span>
+    </div>
+  {% else %}
 
-    {# ── Panneau gauche : liste des Produits ── #}
-    {% include "partials/rules_context.html" %}
+    <form method="post" action="/settings/public-product-sheet" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="product_family_id" value="{{ selected_family_id }}">
 
-    {# ── Zone de travail ── #}
-    <div class="rules-workspace">
-
-      {# ── Onglets de navigation ── #}
-      <div class="rules-tabs">
-        <a class="rules-tabs__item"
-           href="/products/create?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "structure" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">1</span>
-          {{ ui_edit("rules.tab_structure", "Structure") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/products/attributes?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "internal" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">2</span>
-          {{ ui_edit("rules.tab_internal", "Fiche interne") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "quality" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">3</span>
-          {{ ui_edit("rules.tab_quality", "Règles QC") }}
-        </a>
-        <a class="rules-tabs__item"
-           href="/settings/public-product-sheet?product_family_id={{ rules_selected_family_id }}"
-           {% if rules_active_tab == "public" %}aria-current="page"{% endif %}>
-          <span class="rules-tabs__num">4</span>
-          {{ ui_edit("rules.tab_public", "Fiche publique") }}
-        </a>
-      </div>
-
-      {# ── Données publiées (Portée globale) ── #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("public_sheet.preview_title", "Données publiées") }}</span>
-          <span class="rules-scope-badge">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
-          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/mirror-sync">{{ ui_edit("public_sheet.open_sync", "Sync SQL") }}</a>
+      {# ════════════ Médias & ressources (Ce produit) ════════════ #}
+      <section class="pps-card">
+        <div class="pps-card__head">
+          <span class="pps-card__title">{{ ui_edit("public_sheet.media_preview", "Médias & ressources") }}</span>
+          {% if rules_selected_family %}<span class="rules-scope-badge rules-scope-badge--gold">{{ rules_selected_family.name }}</span>{% endif %}
+          <span class="rules-scope-badge pps-badge-right">{{ ui_edit("rules.scope_this_product", "Ce produit") }}</span>
         </div>
-        <div class="ds-panel-row">
-          <p class="r-hint">{{ ui_help("public_sheet.preview_help", "La fiche finale affichera uniquement les champs cochés dans Sync SQL et les médias de ce Produit.") }}</p>
-          {%- set _selected_rows = public_preview_rows | selectattr("selected") | list -%}
-          {% if _selected_rows %}
-            <div class="public-sheet-preview">
-              {% for row in _selected_rows %}
-                <div class="public-preview-row">
-                  <span>{{ row.label }}</span>
-                  <strong>{{ row.value }}</strong>
+
+        <div class="pps-media md" data-md>
+          <nav class="md-list pps-mlist">
+            <div class="pps-mlist__head">{{ ui_edit("public_sheet.media_list_head", "Médias publics") }}</div>
+            {% for key, asset in public_assets.items() %}
+              <button type="button" class="md-go pps-mitem" data-md-go="media-{{ key }}">
+                <span class="pps-mitem__icon material-symbols-rounded" aria-hidden="true">
+                  {% if key == "photo" %}image{% elif key == "technical_document" %}description{% elif key == "assembly_video" %}movie{% else %}support_agent{% endif %}
+                </span>
+                <span class="pps-mitem__body">
+                  <span class="pps-mitem__name">
+                    {% if key == "photo" %}{{ ui_edit("public_sheet.media_photo", "Photo produit") }}
+                    {% elif key == "technical_document" %}{{ ui_edit("public_sheet.media_document", "Document technique") }}
+                    {% elif key == "assembly_video" %}{{ ui_edit("public_sheet.media_video", "Vidéo de montage") }}
+                    {% else %}{{ ui_edit("public_sheet.media_contact", "Bouton contact SAV") }}{% endif %}
+                  </span>
+                  <span class="pps-mitem__status{% if asset.enabled %} is-on{% endif %}">
+                    <span class="pps-dot"></span>{% if asset.enabled %}{{ ui_edit("public_sheet.media_shown_short", "Affiché") }}{% else %}{{ ui_edit("public_sheet.media_hidden_short", "Masqué") }}{% endif %}
+                  </span>
+                </span>
+              </button>
+            {% endfor %}
+          </nav>
+
+          <div class="md-detail pps-mdetail">
+            {% for key, asset in public_assets.items() %}
+              <section class="md-pane pps-mpane" data-md-pane="media-{{ key }}">
+                <div class="pps-mpane__head">
+                  <h3>
+                    {% if key == "photo" %}{{ ui_edit("public_sheet.media_photo", "Photo produit") }}
+                    {% elif key == "technical_document" %}{{ ui_edit("public_sheet.media_document", "Document technique") }}
+                    {% elif key == "assembly_video" %}{{ ui_edit("public_sheet.media_video", "Vidéo de montage") }}
+                    {% else %}{{ ui_edit("public_sheet.media_contact", "Bouton contact SAV") }}{% endif %}
+                  </h3>
+                  <label class="pps-check">
+                    <input type="checkbox" name="asset_{{ key }}_enabled" value="1"
+                           data-preview-toggle="media" data-preview-key="{{ key }}"
+                           {% if asset.enabled %}checked{% endif %}>
+                    <span>{{ ui_edit("public_sheet.media_enabled_short", "Afficher sur la fiche publique") }}</span>
+                  </label>
                 </div>
-              {% endfor %}
-            </div>
-          {% else %}
-            <p class="r-hint">{{ ui_edit("public_sheet.preview_empty", "Aucun champ sélectionné pour ce Produit. Activez des champs dans Sync SQL pour les voir apparaître ici.") }}</p>
-          {% endif %}
-        </div>
-      </div>
 
-      {# ── Médias et ressources (Ce Produit) ── #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("public_sheet.media_preview", "Médias et ressources") }}</span>
-          {% if rules_selected_family %}<span class="ds-badge">{{ rules_selected_family.name }}</span>{% endif %}
-          <span class="rules-scope-badge">{{ ui_edit("rules.scope_this_product", "Ce Produit") }}</span>
-        </div>
+                <div class="pps-mpane__grid">
+                  <div class="pps-mpane__fields">
+                    <label class="pps-flabel">{{ ui_edit("public_sheet.media_title", "Libellé public") }}</label>
+                    <input class="pps-in" name="asset_{{ key }}_title" value="{{ asset.title }}" maxlength="120">
 
-        {% if not rules_families %}
-          <div class="ds-alert ds-alert-error" style="margin:18px">
-            <span class="material-symbols-rounded" aria-hidden="true">error</span>
-            <span>{{ ui_edit("public_sheet.no_family", "Aucun Produit n'existe encore. Crée d'abord un Produit dans le référentiel.") }}</span>
+                    {% if asset.kind == "link" %}
+                      <label class="pps-flabel">{{ ui_edit("public_sheet.media_contact_email", "Adresse email SAV") }}</label>
+                      <input class="pps-in" name="asset_{{ key }}_url" value="{{ asset.external_url | replace('mailto:', '') }}" maxlength="1000" placeholder="sav@innled.fr">
+
+                      <label class="pps-flabel">{{ ui_edit("public_sheet.media_mail_subject", "Objet du mail") }}</label>
+                      <input class="pps-in" name="asset_{{ key }}_mail_subject" value="{{ asset.mail_subject_template }}" maxlength="300" placeholder="Demande SAV - {serial}">
+
+                      <label class="pps-flabel">{{ ui_edit("public_sheet.media_mail_header", "En-tête du message") }}</label>
+                      <textarea class="pps-in pps-textarea" name="asset_{{ key }}_mail_header" maxlength="1000" rows="4">{{ asset.mail_body_header_template }}</textarea>
+                      <p class="pps-fhelp">{{ ui_help("public_sheet.media_mail_help", "Variables disponibles : {serial}, {product}, {sous_ensemble}, {date_fab}, {quality_updated_at}.") }}</p>
+                    {% else %}
+                      <label class="pps-flabel">{{ ui_edit("public_sheet.media_file", "Fichier public") }}</label>
+                      <input class="pps-file" type="file" name="asset_{{ key }}_file"
+                             {% if key == "photo" %}accept="image/png,image/jpeg,image/webp,image/gif"{% endif %}
+                             {% if key == "technical_document" %}accept="application/pdf"{% endif %}
+                             {% if key == "assembly_video" %}accept="video/mp4,video/webm"{% endif %}>
+                      <p class="pps-fhelp">
+                        {{ ui_edit("public_sheet.media_current", "Fichier actuel") }} :
+                        {% if asset.has_file %}<strong>{{ asset.filename }}</strong>{% else %}—{% endif %}
+                      </p>
+                    {% endif %}
+                  </div>
+
+                  {% if asset.kind != "link" %}
+                    <div class="pps-mpane__preview">
+                      <span class="pps-flabel">{{ ui_edit("public_sheet.media_preview_label", "Aperçu") }}</span>
+                      <div class="pps-thumb">
+                        <span class="material-symbols-rounded" aria-hidden="true">
+                          {% if asset.kind == "image" %}image{% elif asset.kind == "video" %}movie{% else %}description{% endif %}
+                        </span>
+                      </div>
+                    </div>
+                  {% endif %}
+                </div>
+              </section>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      {# ════════════ Aperçu de la fiche publique (Portée globale) ════════════ #}
+      <section class="pps-card">
+        <div class="pps-card__head">
+          <span class="pps-card__title">{{ ui_edit("public_sheet.preview_title", "Aperçu de la fiche publique") }}</span>
+          <span class="rules-scope-badge pps-badge-right">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
+        </div>
+        <p class="pps-card__hint">{{ ui_help("public_sheet.preview_help", "La fiche finale affichera uniquement les champs cochés dans Sync SQL et les médias de ce produit.") }}</p>
+
+        {%- set _selected_rows = public_preview_rows | selectattr("selected") | list -%}
+        {% if _selected_rows %}
+          <div class="pps-preview">
+            {% for row in _selected_rows %}
+              <div class="pps-pcard">
+                <span class="pps-pcard__label">{{ row.label }}</span>
+                <strong class="pps-pcard__value">{{ row.value }}</strong>
+              </div>
+            {% endfor %}
           </div>
         {% else %}
-          <div class="ds-panel-row-lg">
-            <form method="post" action="/settings/public-product-sheet" enctype="multipart/form-data">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="product_family_id" value="{{ selected_family_id }}">
+          <p class="pps-card__hint">{{ ui_edit("public_sheet.preview_empty", "Aucun champ sélectionné pour ce Produit. Activez des champs dans Sync SQL pour les voir apparaître ici.") }}</p>
+        {% endif %}
+      </section>
 
-              <div class="md" data-md>
-                <nav class="md-list">
-                  <div class="md-list-head">{{ ui_edit("public_sheet.media_preview", "Médias publics") }}</div>
-                  {% for key, asset in public_assets.items() %}
-                    <button type="button" class="md-go" data-md-go="media-{{ key }}">
-                      <span class="md-go-t">
-                        {% if key == "photo" %}{{ ui_edit("public_sheet.media_photo", "Photo produit") }}
-                        {% elif key == "technical_document" %}{{ ui_edit("public_sheet.media_document", "Document technique") }}
-                        {% elif key == "assembly_video" %}{{ ui_edit("public_sheet.media_video", "Vidéo de montage") }}
-                        {% else %}{{ ui_edit("public_sheet.media_contact", "Bouton contact SAV") }}{% endif %}
-                      </span>
-                      {% if asset.enabled %}
-                        <span class="pg-chip pg-chip-ok" style="font-size:11px;padding:2px 8px"><span class="pg-chip-dot"></span>{{ ui_edit("public_sheet.media_shown_short", "Affiché") }}</span>
-                      {% else %}
-                        <span class="pg-chip pg-chip-gray" style="font-size:11px;padding:2px 8px"><span class="pg-chip-dot"></span>{{ ui_edit("public_sheet.media_hidden_short", "Masqué") }}</span>
-                      {% endif %}
-                    </button>
-                  {% endfor %}
-                </nav>
-
-                <div class="md-detail">
-                  {% for key, asset in public_assets.items() %}
-                    <section class="md-pane" data-md-pane="media-{{ key }}">
-                      <div class="md-pane-head">
-                        <h2>
-                          {% if key == "photo" %}{{ ui_edit("public_sheet.media_photo", "Photo produit") }}
-                          {% elif key == "technical_document" %}{{ ui_edit("public_sheet.media_document", "Document technique") }}
-                          {% elif key == "assembly_video" %}{{ ui_edit("public_sheet.media_video", "Vidéo de montage") }}
-                          {% else %}{{ ui_edit("public_sheet.media_contact", "Bouton contact SAV") }}{% endif %}
-                        </h2>
-                        <label class="check-row">
-                          <input
-                            type="checkbox"
-                            name="asset_{{ key }}_enabled"
-                            value="1"
-                            data-preview-toggle="media"
-                            data-preview-key="{{ key }}"
-                            {% if asset.enabled %}checked{% endif %}
-                          >
-                          {{ ui_edit("public_sheet.media_enabled", "Afficher cet élément sur la fiche publique") }}
-                        </label>
-                      </div>
-
-                      <div class="ds-field">
-                        <label>{{ ui_edit("public_sheet.media_title", "Libellé public") }}</label>
-                        <input name="asset_{{ key }}_title" value="{{ asset.title }}" maxlength="120">
-                      </div>
-
-                      {% if asset.kind == "link" %}
-                        <div class="ds-field">
-                          <label>{{ ui_edit("public_sheet.media_contact_email", "Adresse email SAV") }}</label>
-                          <input name="asset_{{ key }}_url" value="{{ asset.external_url | replace('mailto:', '') }}" maxlength="1000" placeholder="sav@innled.fr">
-                        </div>
-                        <div class="ds-field">
-                          <label>{{ ui_edit("public_sheet.media_mail_subject", "Objet du mail") }}</label>
-                          <input name="asset_{{ key }}_mail_subject" value="{{ asset.mail_subject_template }}" maxlength="300" placeholder="Demande SAV - {serial}">
-                        </div>
-                        <div class="ds-field">
-                          <label>{{ ui_edit("public_sheet.media_mail_header", "En-tête du message") }}</label>
-                          <textarea name="asset_{{ key }}_mail_header" maxlength="1000" rows="4">{{ asset.mail_body_header_template }}</textarea>
-                          <p class="r-field-help">{{ ui_help("public_sheet.media_mail_help", "Variables disponibles : {serial}, {product}, {sous_ensemble}, {date_fab}, {quality_updated_at}.") }}</p>
-                        </div>
-                      {% else %}
-                        <div class="ds-field">
-                          <label>{{ ui_edit("public_sheet.media_file", "Fichier public") }}</label>
-                          <input
-                            type="file"
-                            name="asset_{{ key }}_file"
-                            {% if key == "photo" %}accept="image/png,image/jpeg,image/webp,image/gif"{% endif %}
-                            {% if key == "technical_document" %}accept="application/pdf"{% endif %}
-                            {% if key == "assembly_video" %}accept="video/mp4,video/webm"{% endif %}
-                          >
-                          <p class="r-field-help">
-                            {{ ui_edit("public_sheet.media_current", "Fichier actuel") }} :
-                            {% if asset.has_file %}<strong>{{ asset.filename }}</strong>{% else %}—{% endif %}
-                          </p>
-                        </div>
-                      {% endif %}
-                    </section>
-                  {% endfor %}
-                </div>
-              </div>
-
-              <div class="r-actions">
-                <button class="ds-btn ds-btn-gold" type="submit">
-                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
-                  {{ ui_edit("public_sheet.save", "Enregistrer la fiche publique") }}
-                </button>
-                <a class="ds-btn ds-btn-ghost" href="/settings/mirror-sync">{{ ui_edit("public_sheet.open_sync", "Ouvrir la synchronisation SQL") }}</a>
-              </div>
-            </form>
-          </div>
+      {# ════════════ Barre d'actions ════════════ #}
+      <div class="pps-actions">
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("public_sheet.save", "Enregistrer la fiche publique") }}
+        </button>
+        {% if public_base_url_effective %}
+          <a class="ds-btn ds-btn-ghost" href="{{ public_base_url_effective }}" target="_blank" rel="noopener">
+            <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
+            {{ ui_edit("public_sheet.view_public_site", "Voir le site public") }}
+          </a>
         {% endif %}
       </div>
+    </form>
 
-      {# ── Base publique cible ── #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("public_sheet.mirror_target", "Base publique cible") }}</span>
-        </div>
-        <div class="ds-panel-row">
-          {% if mirror_configured %}
-            <div class="pps-info-row">
-              <span>Base</span><strong>{{ mirror_target.name }}</strong>
-              <span>Hôte</span><strong>{{ mirror_target.host }}:{{ mirror_target.port }}</strong>
-              <span>{{ ui_edit("public_sheet.public_url", "URL publique") }}</span><strong>{{ mirror_target.public_base_url or "—" }}</strong>
-            </div>
-          {% else %}
-            <div class="ds-alert ds-alert-warn">
-              <span class="material-symbols-rounded" aria-hidden="true">warning</span>
-              <span>{{ ui_edit("public_sheet.mirror_missing", "Base miroir non configurée dans .env") }}</span>
-            </div>
-          {% endif %}
-        </div>
-      </div>
+  {% endif %}
 
-    </div>{# /rules-workspace #}
-  </div>{# /rules-shell #}
-
-  {% include "partials/rules_save_bar.html" %}
-
-</div>
+</div>{# /ref-body #}
 {% endblock %}

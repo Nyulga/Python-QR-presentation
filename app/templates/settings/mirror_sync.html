@@ -1,5 +1,8 @@
 ﻿{% extends "base.html" %}
 
+{% set page_band_title_key = "mirror.title" %}
+{% set page_band_title_default = "Synchronisation SQL miroir" %}
+
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
 {%- endblock -%}
@@ -10,7 +13,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("mirror.title", "Synchronisation SQL miroir") }}</h1>
       <p>{{ ui_help("mirror.subtitle", "Copie uniquement les jeux de données autorisés vers une deuxième base SQL.") }}</p>
     </div>
   </div>
@@ -127,11 +129,9 @@
                 <label class="mirror-col {% if field.required %}is-locked{% endif %} {% if field.sensitive %}is-sensitive{% endif %}" title="{{ field.source }}">
                   {% if field.required %}
                     <input type="hidden" name="public_fields[]" value="{{ key }}">
-                    <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
                     <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
                   {% else %}
-                    <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
                     <input type="checkbox" class="toggle-input" name="public_fields[]" value="{{ key }}"
                            data-preview-toggle="public" data-preview-key="{{ key }}"
@@ -141,30 +141,12 @@
               {% endfor %}
               {% for field in custom_fields %}
                 <label class="mirror-col" title="product_custom_field_values.field_id={{ field.id }}">
-                  <code class="mirror-col-name">custom_{{ field.id }}</code>
                   <span class="mirror-col-label">{{ field.label }}</span>
                   <input type="checkbox" class="toggle-input" name="public_custom_field_ids[]" value="{{ field.id }}"
                          data-preview-toggle="public" data-preview-key="custom_{{ field.id }}"
                          {% if field.id in public_sheet_settings.custom_field_ids %}checked{% endif %}>
                 </label>
               {% endfor %}
-            </div>
-          </div>
-
-          {# Aperçu fiche publique #}
-          <div class="preview-card">
-            <h3>{{ ui_edit("mirror.public_preview", "Aperçu fiche publique") }}</h3>
-            <p>{{ ui_edit("mirror.public_preview_live", "Aperçu fictif mis à jour en direct selon les cases cochées.") }}</p>
-            <div class="public-sheet-preview" data-preview-group="public">
-              {% for row in public_preview_rows %}
-                <div class="public-preview-row {% if not row.selected %}hidden{% endif %}"
-                     data-preview-row="public" data-preview-key="{{ row.key }}">
-                  <span>{{ row.label }}</span>
-                  <strong>{{ row.value }}</strong>
-                  <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ row.source }}</code></small>
-                </div>
-              {% endfor %}
-              <p class="muted {% if public_preview_rows | selectattr('selected') | list %}hidden{% endif %}" data-preview-empty>{{ ui_edit("mirror.no_preview_field", "Aucun champ public sélectionné.") }}</p>
             </div>
           </div>
 
@@ -181,11 +163,9 @@
                 <label class="mirror-col {% if field.required %}is-locked{% endif %} {% if field.sensitive %}is-sensitive{% endif %}" title="{{ field.source }}">
                   {% if field.required %}
                     <input type="hidden" name="public_bundle_fields[]" value="{{ key }}">
-                    <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
                     <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
                   {% else %}
-                    <code class="mirror-col-name">{{ key }}</code>
                     <span class="mirror-col-label">{{ field.label }}</span>
                     <input type="checkbox" class="toggle-input" name="public_bundle_fields[]" value="{{ key }}"
                            data-preview-toggle="bundle" data-preview-key="{{ key }}"
@@ -195,43 +175,12 @@
               {% endfor %}
               {# En-tete du bundle (pas une colonne produit) : numero de commande #}
               <label class="mirror-col is-sensitive" title="bundles.label">
-                <code class="mirror-col-name">order_number</code>
                 <span class="mirror-col-label">{{ ui_edit("mirror.bundle_order_number", "Numéro de commande (en-tête)") }}</span>
                 <input type="checkbox" class="toggle-input" name="bundle_show_order_number" value="1"
                        {% if public_sheet_settings.bundle_show_order_number %}checked{% endif %}>
               </label>
             </div>
             <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.bundle_order_number_help", "Si décoché, le numéro de commande n'est plus exposé sur la fiche bundle publique (prend effet à la prochaine synchronisation).") }}</p>
-          </div>
-
-          {# Aperçu bundle public #}
-          {% set bundle_samples = {
-            "product_serial": "MUZA0042",
-            "product_family": "MUZA",
-            "sous_ensemble": "Carte LED",
-            "ordre_fabrication": "OF-2026-0117",
-            "statut": "Stock",
-            "emplacement": "Stock",
-            "client": "Innled",
-            "date_fab": "13/06/2026",
-            "quality_resultat": "Conforme",
-            "quality_progress": "8 / 8 étape(s)",
-            "quality_updated_at": "13/06/2026 14:20"
-          } %}
-          <div class="preview-card">
-            <h3>{{ ui_edit("mirror.bundle_preview", "Aperçu fiche bundle publique") }}</h3>
-            <p>{{ ui_edit("mirror.bundle_preview_live", "Colonnes affichées dans le tableau des produits d'un bundle public. Aperçu fictif en direct.") }}</p>
-            <div class="public-sheet-preview" data-preview-group="bundle">
-              {% for key, field in public_bundle_fields.items() %}
-                <div class="public-preview-row {% if not (key in public_sheet_settings.bundle_fields or field.required) %}hidden{% endif %}"
-                     data-preview-row="bundle" data-preview-key="{{ key }}">
-                  <span>{{ field.label }}</span>
-                  <strong>{{ bundle_samples[key] | default("Exemple") }}</strong>
-                  <small>{{ ui_edit("mirror.source", "Source SQL") }} : <code>{{ field.source }}</code></small>
-                </div>
-              {% endfor %}
-              <p class="muted hidden" data-preview-empty>{{ ui_edit("mirror.no_preview_bundle_field", "Aucune colonne bundle sélectionnée.") }}</p>
-            </div>
           </div>
 
         </div>

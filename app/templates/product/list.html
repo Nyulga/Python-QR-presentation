@@ -1,8 +1,11 @@
 ﻿{% extends "base.html" %}
+
+{% set page_band_title_key = "products.title" %}
+{% set page_band_title_default = "Liste des produits" %}
 {% from "_chips.html" import status_chip %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
 {% endblock %}
 
 {% block content %}
@@ -11,7 +14,6 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <h1>{{ ui_edit("products.title", "Liste des produits") }}</h1>
     </div>
     <div class="ds-ph-actions">
       {% if bundles_view %}

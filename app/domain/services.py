@@ -272,6 +272,10 @@ class ProductCatalogService:
         new_label = str(form.get("new_field_label", "")).strip()
         if new_label:
             new_options = str(form.get("new_field_options", "")).strip()
+            # Portée (v2.17.0) : new_field_category_id présent => champ spécifique à
+            # ce sous-ensemble ; absent/0 => global. Même logique d'étape dans les
+            # deux cas (general / production / logistique).
+            new_category_id = self._to_int(form.get("new_field_category_id", "0")) or None
             self.fields.add(
                 new_label,
                 self._to_int(form.get("new_field_order", "0")),
@@ -284,6 +288,7 @@ class ProductCatalogService:
                 self._is_truthy(form.get("new_field_active", "1")),
                 True,
                 str(form.get("new_field_entry_stage", "general")).strip(),
+                new_category_id,
             )
             changed += 1
 

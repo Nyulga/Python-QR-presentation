@@ -21,6 +21,7 @@ from app.core.templating import render, route_path
 from app.domain.constants import (
     ADMIN_ROLES,
     QUALITY_OK,
+    QUALITY_RESULT_LABELS,
     SCAN_ROLES,
     UNASSIGNED_PRODUCT,
 )
@@ -87,7 +88,19 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
         _remember_login_redirect(request, route_path("/product", sn=serial))
         return redirect_to("/")
 
-    product = ProductRepository(db).find_active_by_serial(serial) if serial else None
+    products_repo = ProductRepository(db)
+    product = products_repo.find_active_by_serial(serial) if serial else None
+    # Fiche interne enrichie (v2.21.x) : détail produit + contrôle qualité +
+    # champs perso (globaux + spécifiques du sous-ensemble) + traçabilité.
+    detail = products_repo.detail_by_serial(serial) if product else None
+    quality = QualityControlRepository(db).find_by_serial(serial) if product else None
+    product_logs = ProductLogger(db).recent_for_serial(serial, 12) if product else []
+    field_repo = ProductFieldRepository(db)
+    fiche_fields: list[Any] = []
+    field_values: dict[int, str] = {}
+    if product:
+        fiche_fields = field_repo.active_fields(None, product.sous_ensemble_id)
+        field_values = field_repo.values_for_product(product.id)
     login_error = request.session.pop("login_error", "")
     return render(
         request,
@@ -95,7 +108,13 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
         {
             "title": "Fiche produit",
             "serial": serial,
-            "product": product_dict(product),
+            "product": detail or product_dict(product),
+            "quality_control": quality,
+            "product_logs": product_logs,
+            "fiche_fields": fiche_fields,
+            "field_values": field_values,
+            "quality_ok": QUALITY_OK,
+            "quality_labels": QUALITY_RESULT_LABELS,
             "user": user,
             "role": user.role if user else None,
             "login_error": login_error,
@@ -514,10 +533,13 @@ async def product_classes_save(request: Request, db: Session = Depends(get_db)):
     changed = catalog.save_attribute_classes(form, user)
     db.commit()
     fid = filter_int(form.get("product_family_id", 0))
+    cid = filter_int(form.get("category_id", 0))
     target = _product_settings_redirect(form)
     rp: dict = {"msg": f"Champs du tableau mis a jour : {changed} modification(s)."}
     if fid and target != "/products":
         rp["product_family_id"] = fid
+    if cid and target == "/products/attributes":
+        rp["category_id"] = cid
     return redirect_to(target, **rp)
 
 
@@ -539,11 +561,14 @@ async def product_class_delete(request: Request, db: Session = Depends(get_db)):
         user,
     )
     fid = filter_int(form.get("product_family_id", 0))
+    cid = filter_int(form.get("category_id", 0))
     target = _product_settings_redirect(form)
     def _redir_attr(msg: str) -> RedirectResponse:
         p: dict = {"msg": msg}
         if fid and target != "/products":
             p["product_family_id"] = fid
+        if cid and target == "/products/attributes":
+            p["category_id"] = cid
         return redirect_to(target, **p)
     if result["deleted"]:
         db.commit()
@@ -596,6 +621,7 @@ async def product_attributes(
     request: Request,
     msg: str = "",
     product_family_id: int | str = 0,
+    category_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -606,28 +632,46 @@ async def product_attributes(
     system_options = settings_repo.product_system_field_options()
     system_stages = settings_repo.product_system_field_stages()
     field_repo = ProductFieldRepository(db)
-    all_fields = field_repo.all_fields()
-    # Apercu fictif : lignes fixes toujours visibles + une ligne par Classe
-    # (active ou non). Le JS de preview live affiche/masque chaque Classe selon
-    # la case "Disponible sur la fiche".
+    categories_repo = CategoryRepository(db)
+    rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
+
+    # Sous-ensemble sélectionné (bloc « Informations spécifiques »). Doit appartenir
+    # à la famille courante ; à défaut le premier sous-ensemble, sinon aucun.
+    selected_family_id = rules_ctx["rules_selected_family_id"]
+    family_subsets = rules_ctx["rules_subsets_by_family"].get(selected_family_id, [])
+    subset_ids = {int(s["id"]) for s in family_subsets}
+    selected_subset_id = filter_int(category_id)
+    if selected_subset_id not in subset_ids:
+        selected_subset_id = int(family_subsets[0]["id"]) if family_subsets else 0
+    selected_subset = next(
+        (s for s in family_subsets if int(s["id"]) == selected_subset_id), None
+    )
+
+    global_fields = field_repo.global_fields()
+    specific_fields = (
+        field_repo.fields_for_category(selected_subset_id) if selected_subset_id else []
+    )
+
+    # Aperçu fictif : lignes système toujours visibles + une ligne par champ
+    # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
+    # ligne selon la bascule « afficher sur la fiche ».
     sheet_fixed_rows = [
         {"label": "Numero de serie", "value": "MUZA0042"},
         {"label": "Produit", "value": "MUZA"},
-        {"label": "Sous-ensemble", "value": "Carte LED"},
+        {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "Carte LED"},
         {"label": "Statut", "value": "Stock"},
         {"label": "Client", "value": "Innled"},
         {"label": "Date fabrication", "value": "13/06/2026"},
     ]
-    sheet_class_rows = [
-        {
+
+    def _preview_row(field: dict[str, Any]) -> dict[str, Any]:
+        return {
             "id": int(field["id"]),
             "label": field["label"],
             "value": (field["options"][0] if field.get("options") else "Valeur exemple"),
             "is_active": bool(field.get("is_active")),
         }
-        for field in all_fields
-    ]
-    rules_ctx = resolve_rules_family_context(CategoryRepository(db), product_family_id)
+
     return render(
         request,
         "product/attributes.html",
@@ -649,9 +693,14 @@ async def product_attributes(
                 for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
             ],
             "system_field_stages": list(AppSettingRepository.SYSTEM_FIELD_STAGES),
-            "attribute_classes": all_fields,
+            "global_attribute_classes": global_fields,
+            "specific_attribute_classes": specific_fields,
+            "family_subsets": family_subsets,
+            "selected_subset_id": selected_subset_id,
+            "selected_subset": selected_subset,
             "sheet_fixed_rows": sheet_fixed_rows,
-            "sheet_class_rows": sheet_class_rows,
+            "sheet_global_rows": [_preview_row(f) for f in global_fields],
+            "sheet_specific_rows": [_preview_row(f) for f in specific_fields],
         },
     )
 
@@ -717,6 +766,20 @@ async def product_create(
                 for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
             ],
             "custom_fields": field_repo.active_fields("general"),
+            # Champs spécifiques au sous-ensemble du produit (toutes étapes) :
+            # saisis et affichés sur la fiche. (v2.17.0)
+            "specific_custom_fields": (
+                [
+                    field
+                    for field in field_repo.fields_for_category(
+                        int((product_detail or {}).get("sous_ensemble_id") or 0)
+                    )
+                    if field.get("is_active")
+                ]
+                if product_detail and (product_detail.get("sous_ensemble_id"))
+                else []
+            ),
+            "specific_subset_name": (product_detail or {}).get("produit") if product_detail else "",
             "custom_values": field_repo.values_for_product(
                 int(product_detail["id"]) if product_detail else None
             ),
