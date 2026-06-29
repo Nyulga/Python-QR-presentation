@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.23.1
+
+**Personnalisation fiche produit — un seul bloc « Informations standard ».**
+
+- Le bloc des champs **natifs** (client, emplacement…) et celui des **champs perso globaux** (ex. testouille, Version) sont **fusionnés en un seul bloc**, avec **un seul bouton « Enregistrer l'affichage »** (avant : 2 sous-blocs séparés par un trait + 2 boutons). Plus cohérent visuellement.
+- Les champs perso globaux restent **activables/désactivables et réordonnables** ; aucun n'est supprimé.
+- **L'ajout** d'une information supplémentaire reste **uniquement par sous-ensemble** (BLOC 2), inchangé.
+- Technique : extraction du partial `partials/fi_field_rows.html` (lignes de champs réutilisées) ; le formulaire du bloc poste les champs natifs ET les champs perso globaux à `/products/classes` (marqueur `save_system_fields`). Aucun changement de schéma ni de données.
+
 ## 2.23.0
 
 **Libellés du cycle de vie produit — renommage complet (statut + emplacement).**

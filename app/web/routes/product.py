@@ -517,6 +517,32 @@ async def product_family_delete(request: Request, db: Session = Depends(get_db))
     return redirect_to("/products/create", msg="Produit introuvable.")
 
 
+def _apply_system_attributes(form, db: Session, user) -> None:
+    """Enregistre les options + étapes des champs natifs (client, emplacement…).
+
+    Partagé par /products/system-attributes et par /products/classes : le bloc
+    « Informations standard » de la page de perso est désormais UN SEUL formulaire
+    (champs natifs + champs perso globaux), avec un seul bouton « Enregistrer
+    l'affichage » (attributes.html v2.23.1). Le marqueur ``save_system_fields``
+    indique que ce formulaire porte aussi les champs natifs.
+    """
+    options: dict[str, list[str]] = {}
+    for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS:
+        values = [str(value or "").strip() for value in form.getlist(f"system_option_{key}[]")]
+        new_value = str(form.get(f"system_new_option_{key}", "")).strip()
+        if new_value:
+            values.append(new_value)
+        options[key] = values
+    stages = {
+        key: str(form.get(f"system_field_stage_{key}", "")).strip()
+        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
+    }
+    settings_repo = AppSettingRepository(db)
+    settings_repo.set_product_system_field_options(options, user)
+    settings_repo.set_product_system_field_stages(stages, user)
+    ProductLogger(db).log(user, "*", "product_system_attributes_updated", None, options)
+
+
 @router.post("/products/classes", name="product_classes_save")
 async def product_classes_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
@@ -531,6 +557,9 @@ async def product_classes_save(request: Request, db: Session = Depends(get_db)):
         ProductLogger(db),
     )
     changed = catalog.save_attribute_classes(form, user)
+    # Le bloc « Informations standard » unifié poste aussi les champs natifs.
+    if form.get("save_system_fields"):
+        _apply_system_attributes(form, db, user)
     db.commit()
     fid = filter_int(form.get("product_family_id", 0))
     cid = filter_int(form.get("category_id", 0))
@@ -590,23 +619,7 @@ async def product_system_attributes_save(request: Request, db: Session = Depends
     if isinstance(user, RedirectResponse):
         return user
 
-    options: dict[str, list[str]] = {}
-    for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS:
-        values = [str(value or "").strip() for value in form.getlist(f"system_option_{key}[]")]
-        new_value = str(form.get(f"system_new_option_{key}", "")).strip()
-        if new_value:
-            values.append(new_value)
-        options[key] = values
-
-    stages = {
-        key: str(form.get(f"system_field_stage_{key}", "")).strip()
-        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
-    }
-
-    settings_repo = AppSettingRepository(db)
-    settings_repo.set_product_system_field_options(options, user)
-    settings_repo.set_product_system_field_stages(stages, user)
-    ProductLogger(db).log(user, "*", "product_system_attributes_updated", None, options)
+    _apply_system_attributes(form, db, user)
     db.commit()
     fid = filter_int(form.get("product_family_id", 0))
     target = _product_settings_redirect(form)

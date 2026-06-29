@@ -25,6 +25,9 @@
     <div class="fi-col">
 
       {# ════════════ BLOC 1 — Informations standard (global) ════════════ #}
+      {# Un seul bloc / un seul formulaire (v2.23.1) : champs natifs verrouillés
+         + champs perso globaux (testouille, Version…), activables/désactivables.
+         L'AJOUT d'un nouveau champ ne se fait QUE par sous-ensemble (BLOC 2). #}
       <section class="fi-block">
         <div class="fi-block__head">
           <span class="fi-block__title">{{ ui_edit("attributes.fields_title", "Informations standard") }}</span>
@@ -35,12 +38,15 @@
           <span>{{ ui_help("attributes.list_hint", "Active, masque ou réordonne ; l'aperçu se met à jour à droite.") }}</span>
         </div>
 
-        {# ── Informations standard natives (verrouillées) ── #}
-        <form method="post" action="/products/system-attributes">
+        <form method="post" action="/products/classes">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="redirect_to" value="/products/attributes">
           <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+          {# Marqueur : ce formulaire enregistre AUSSI les champs natifs (étapes /
+             choix rapides), en plus des champs perso globaux. #}
+          <input type="hidden" name="save_system_fields" value="1">
 
+          {# ── Champs natifs (verrouillés : toujours affichés) ── #}
           <div class="fi-list">
             {% for field in system_attribute_fields %}
               <div class="fi-row is-locked">
@@ -85,23 +91,19 @@
             {% endfor %}
           </div>
 
+          {# ── Champs perso globaux (activables/désactivables, réordonnables) ──
+             Même formulaire que les champs natifs : un seul bouton enregistre tout.
+             Pas d'ajout ici : l'ajout d'information se fait par sous-ensemble. #}
+          {% set fi_fields = global_attribute_classes %}
+          {% include "partials/fi_field_rows.html" %}
+
           <div class="r-actions">
-            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+            <button class="ds-btn ds-btn-gold" type="submit">
               <span class="material-symbols-rounded" aria-hidden="true">save</span>
-              {{ ui_edit("attributes.save_standard", "Enregistrer les informations standard") }}
+              {{ ui_edit("attributes.save_display", "Enregistrer l'affichage") }}
             </button>
           </div>
         </form>
-
-        {# Champs perso globaux : affichage/ordre uniquement (ajout retiré du global,
-           il se fait par sous-ensemble — v2.17.1). Le bloc n'apparaît que s'il
-           reste d'anciens champs globaux à gérer. #}
-        {% if global_attribute_classes %}
-          <hr class="r-separator">
-          {% set fi_fields = global_attribute_classes %}
-          {% set fi_category_id = 0 %}
-          {% include "partials/fi_fields_form.html" %}
-        {% endif %}
       </section>
 
       {# ════════════ BLOC 2 — Informations spécifiques par sous-ensemble ════════════ #}

@@ -16,69 +16,7 @@
     <input type="hidden" name="new_field_category_id" value="{{ fi_category_id }}">
   {% endif %}
 
-  <div class="fi-list" data-fi-sortable>
-    {% for field in fi_fields %}
-      <div class="fi-row{% if not field.is_active %} is-off{% endif %}"
-           data-field-id="{{ field.id }}" data-fi-draggable draggable="true">
-        <input type="hidden" name="field_id[]" value="{{ field.id }}">
-        <input type="hidden" name="field_active_{{ field.id }}" value="{{ 1 if field.is_active else 0 }}" data-fi-active>
-        <input type="hidden" name="field_order_{{ field.id }}" value="{{ field.sort_order }}" data-fi-order>
-
-        <div class="fi-row__head">
-          <button type="button"
-                  class="fi-toggle{% if field.is_active %} on{% endif %}"
-                  data-fi-toggle
-                  aria-pressed="{{ 'true' if field.is_active else 'false' }}"
-                  aria-label="{{ ui_text('attributes.toggle_visibility', 'Afficher sur la fiche interne') }}"></button>
-          <div class="fi-row__main">
-            <strong>{{ field.label }}</strong>
-            <span>
-              {% if field.entry_stage == "logistique" %}{{ ui_edit("attributes.required_logistique", "Obligatoire à l'étape Logistique") }}
-              {% elif field.entry_stage == "production" %}{{ ui_edit("attributes.required_production", "Obligatoire en fin de fabrication") }}
-              {% else %}{{ ui_edit("attributes.optional_general", "Saisie sur la fiche générale") }}{% endif %}
-              · {{ field.options|length }} {{ ui_edit("attributes.element_count", "élément(s)") }}
-            </span>
-          </div>
-          {% if field.entry_stage == "production" %}<span class="badge success-badge">{{ ui_edit("attributes.stage_production_badge", "Fin production") }}</span>
-          {% elif field.entry_stage == "logistique" %}<span class="badge">{{ ui_edit("attributes.stage_logistique_badge", "Logistique") }}</span>{% endif %}
-          <button type="button" class="fi-link" data-fi-disclosure>{{ ui_edit("attributes.configure", "Configurer") }}</button>
-          <span class="fi-handle" title="{{ ui_text('attributes.drag_hint', 'Glisser pour réordonner') }}" aria-hidden="true">⋮⋮</span>
-        </div>
-
-        <div class="fi-edit" data-fi-edit hidden>
-          <label>{{ ui_edit("attributes.class_name", "Nom de l'information") }}</label>
-          <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100">
-
-          <label>{{ ui_edit("attributes.entry_stage", "À remplir dans") }}</label>
-          <select name="field_entry_stage_{{ field.id }}">
-            <option value="general" {% if field.entry_stage == "general" %}selected{% endif %}>{{ ui_text("attributes.stage_general", "Fiche générale") }}</option>
-            <option value="production" {% if field.entry_stage == "production" %}selected{% endif %}>{{ ui_text("attributes.stage_production", "Fin de production") }}</option>
-            <option value="logistique" {% if field.entry_stage == "logistique" %}selected{% endif %}>{{ ui_text("attributes.stage_logistique", "Logistique") }}</option>
-          </select>
-          <p class="muted">{{ ui_help("attributes.required_help", "Logistique ou Fin de fabrication : ce champ devra être rempli pour valider l'étape (web et mobile).") }}</p>
-
-          <label>{{ ui_edit("attributes.elements_label", "Éléments (choix du menu déroulant)") }}</label>
-          <div class="reference-list compact-list">
-            {% for option in field.options %}
-              <div class="reference-row">
-                <input name="field_option_{{ field.id }}[]" value="{{ option }}" maxlength="80">
-                <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("products.remove_choice", "Supprimer") }}</button>
-              </div>
-            {% endfor %}
-          </div>
-          <input name="field_new_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter un élément, ex: V4') }}" maxlength="80">
-          <p class="muted">{{ ui_help("attributes.free_text_hint", "Aucun élément = champ libre.") }}</p>
-
-          <div class="actions reference-actions r-actions">
-            <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">{{ ui_edit("attributes.save_elements", "Enregistrer les éléments") }}</button>
-            <button class="ds-btn ds-btn-red ds-btn-sm" type="submit" formaction="/products/classes/delete"
-                    name="field_id" value="{{ field.id }}"
-                    data-confirm='{{ ui_text("attributes.delete_class_confirm", "Supprimer cette information si aucun produit ne l utilise ?") }}'>{{ ui_edit("attributes.delete_class", "Supprimer l'information") }}</button>
-          </div>
-        </div>
-      </div>
-    {% endfor %}
-  </div>
+  {% include "partials/fi_field_rows.html" %}
 
   {# L'ajout d'information n'existe qu'au niveau d'un sous-ensemble : pas d'ajout
      « hors sous-ensemble » sur le bloc global (v2.17.1). #}
