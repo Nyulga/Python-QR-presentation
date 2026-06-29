@@ -169,7 +169,13 @@ services:
     entrypoint: ["python", "scripts/restore_from_archive.py"]
     restart: "no"
 
-  # A07 : dump quotidien compressé, rétention 7 jours. Premier dump au démarrage du conteneur.
+  # A07 — dump quotidien compressé. Rétention LOCALE 7 jours (volume app-backups).
+  # Pré-câblage hors-NAS (F-backup) : contrôle d'intégrité (gzip -t), copie vers
+  # /offsite (rétention 30 j) SI la destination est montée et inscriptible, et
+  # échec NON silencieux (stderr). /offsite par défaut = dossier local distinct
+  # (./backups-offsite, repris par Hyper Backup) ; pour une VRAIE copie hors-hôte,
+  # pointer APSYS_BACKUP_OFFSITE_PATH vers un partage distant monté (NFS/CIFS) —
+  # SANS modifier ce fichier ni l'image.
   apsys-backup:
     image: mariadb:11.4
     container_name: apsys-qr-backup
@@ -180,16 +186,26 @@ services:
         condition: service_healthy
     volumes:
       - app-backups:/backups
+      - ${APSYS_BACKUP_OFFSITE_PATH:-./backups-offsite}:/offsite
     command:
-      - sh
+      - bash
       - -c
       - |
+        set -o pipefail  # un échec de mariadb-dump (avant gzip) doit faire échouer le pipeline
         while true; do
-          mariadb-dump -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" \
-            | gzip > /backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz \
-            && find /backups -name '*.sql.gz' -mtime +7 -delete \
-            && echo "Backup OK $$(date)";
-          sleep 86400;
+          f="/backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz"
+          if mariadb-dump -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" | gzip > "$$f" && gzip -t "$$f"; then
+            find /backups -name '*.sql.gz' -mtime +7 -delete
+            if [ -d /offsite ] && [ -w /offsite ]; then
+              cp "$$f" /offsite/ && find /offsite -name '*.sql.gz' -mtime +30 -delete && echo "Backup+offsite OK $$(date)"
+            else
+              echo "Backup OK (offsite indisponible) $$(date)" >&2
+            fi
+          else
+            echo "BACKUP ECHEC $$(date)" >&2
+            rm -f "$$f"
+          fi
+          sleep 86400
         done
 
 volumes:
