@@ -4,6 +4,7 @@
 
 **Migrations Alembic explicites + préparation production neuve (chantier en cours).**
 
+- **Archive append-only (backup total de la principale)** : nouvelle base `apsys_qr_archive`, alimentée par triggers `AFTER INSERT/UPDATE/DELETE` (script `scripts/setup_archive_backup.py`, service `docker compose run --rm archive-setup`). Chaque écriture de la principale y est recopiée ; **rien n'y est jamais supprimé** (même les lignes effacées de la principale sont conservées). Base **inaccessible depuis l'application** (triggers à definer privilégié ; le compte applicatif n'a aucun droit dessus). Validé sur le bench (INSERT/UPDATE/DELETE → 3 lignes conservées après suppression ; lecture par l'app refusée). Doc : `docs/database/ARCHIVE_BACKUP.md`.
 - **Migrations EXPLICITES, jamais au boot de l'app** : ajout de services Compose dédiés `migrate` (base principale) et `mirror-migrate` (base miroir), profil `tools` (jamais démarrés par `docker compose up`). L'application démarre une base déjà migrée. Plus aucun ALTER manuel dans les scripts de déploiement.
 - **`alembic` en dépendance runtime** (`pyproject.toml`) : il était en dépendance *dev*, donc absent de l'image de prod — c'est ce qui le rendait « inerte » sur le NAS.
 - **Source concurrente retirée** : mount `schema_mysql_v32.sql` (`docker-entrypoint-initdb.d`) supprimé du `docker-compose.yml`.

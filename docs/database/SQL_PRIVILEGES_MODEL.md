@@ -12,6 +12,12 @@ explicitement (service `migrate` / `mirror-migrate`).
 | `apsys_qr_migrator` | Service `migrate` | principale | DDL complet (`CREATE, ALTER, DROP, INDEX, REFERENCES`) + DML |
 | `apsys_qr_mirror_writer` | Synchro intranet → miroir + service `mirror-migrate` | miroir | DDL + DML sur la base miroir uniquement |
 | `apsys_qr_public_reader` | Application publique (`apsys-qr-public`) | miroir | `SELECT` uniquement |
+| `apsys_qr_archive_admin` | Service `archive-setup` | principale + archive | `SELECT, TRIGGER` sur `apsys_qr` ; `INSERT, CREATE, ALTER, INDEX` sur `apsys_qr_archive` |
+
+> L'**archive append-only** (`apsys_qr_archive`) est le backup total de la
+> principale. Le compte applicatif n'y a **aucun droit** : seuls les triggers
+> (definer = `apsys_qr_archive_admin`) y écrivent. Détails :
+> `docs/database/ARCHIVE_BACKUP.md`.
 
 ### Règles
 
