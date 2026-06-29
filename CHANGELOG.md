@@ -1,8 +1,11 @@
 # Changelog
 
-## 2.23.0 (en cours)
+## 2.24.0
 
-**Migrations Alembic explicites + préparation production neuve (chantier en cours).**
+**Migrations Alembic explicites + préparation production neuve + durcissement audit (F1/F2/F4).**
+
+> Rebasé sur la 2.23.0 (renommage des statuts du cycle de vie, déjà sur `main`).
+> La 2.23.0 reste la release statuts ; cette 2.24.0 ajoute le socle Alembic par-dessus.
 
 - **Archive append-only (backup total de la principale)** : nouvelle base `apsys_qr_archive`, alimentée par triggers `AFTER INSERT/UPDATE/DELETE` (`scripts/setup_archive_backup.py`, service `archive-setup`) + **snapshot initial** des données existantes. Chaque écriture de la principale y est recopiée ; **rien n'y est jamais supprimé** (même les lignes effacées de la principale sont conservées). Base **inaccessible depuis l'application** (triggers à definer privilégié). **Compatible Alembic** : relancer `archive-setup` après chaque `migrate upgrade` (réconcilie tables/colonnes/triggers — prouvé).
 - **Restauration superadmin** : `scripts/restore_from_archive.py` (service `archive-restore`) reconstruit l'état (dernière version par `id`, hors `DELETE`, point-in-time via `--at`) dans une base **neuve** et **refuse d'écraser la principale**. Outil privilégié, jamais exposé à l'app. Validé sur le bench (suppression exclue de l'état restauré, refus de cibler la principale = exit 2). Doc : `docs/database/ARCHIVE_BACKUP.md`.
