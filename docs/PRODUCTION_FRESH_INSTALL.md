@@ -73,7 +73,7 @@ curl -fsS http://<host>:8000/health        # {"status":"ok","database":"ok"}
 #   APSYS_BACKUP_OFFSITE_PATH (hors-hôte). Contrôler le 1er dump et sa copie offsite ;
 #   vérifier les logs (un échec est remonté en stderr).
 docker compose logs apsys-backup | tail        # attendu : "Backup+offsite OK ..."
-docker compose exec db sh -lc 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' \
+docker compose exec db sh -lc 'mariadb-dump --single-transaction --skip-triggers -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' \
   | gzip > backups/install-$(date +%F).sql.gz
 ```
 

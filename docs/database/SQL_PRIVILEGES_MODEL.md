@@ -30,6 +30,12 @@ explicitement (service `migrate` / `mirror-migrate`).
    principale.
 4. Les mots de passe ne sont jamais en clair dans Git : injectés au
    provisionnement via variables d'environnement / secrets.
+5. **Auto-grant MariaDB** : l'image officielle accorde `ALL PRIVILEGES` à
+   `MYSQL_USER` (= `apsys_qr_app`) sur `MYSQL_DATABASE` au 1er démarrage du
+   conteneur `db`. Le provisionnement **révoque** ce grant pour le compte
+   applicatif avant de poser les seuls droits DML — sinon `apsys_qr_app` aurait
+   du DDL, contournant le moindre privilège (cf. `01_create_accounts.sql.example`,
+   étape 1).
 
 ## Provisionnement
 
