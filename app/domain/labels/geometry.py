@@ -62,34 +62,32 @@ L6008_CELL_W_PT: float = AVERY_L6008_MM["label_width"] * MM  # 25,40 mm
 L6008_CELL_H_PT: float = AVERY_L6008_MM["label_height"] * MM  # 10,00 mm
 
 # Decalage horizontal applique a TOUT le contenu d'une etiquette (textes,
-# pictos, QR) sans toucher a la grille. Le gabarit cale le contenu sur le bord
-# gauche ; l'etiquette physique L6008 etant un peu plus large que la zone de
-# contenu (72 pt), on recentre legerement vers la droite. Valeur a ajuster si
-# besoin apres un test d'impression reel.
-L6008_CONTENT_X_SHIFT_PT: float = 4.0
+# pictos, QR) sans toucher a la grille. Mis a 0 apres calibrage reel : a 4 pt le
+# contenu etait pousse vers la droite et le bord droit du QR debordait de ~1,46 mm
+# dans le vide entre deux etiquettes (hors autocollant). A 0 le QR rentre
+# entierement dans la cellule (debord droit ~0,04 mm = cadre blanc transparent).
+L6008_CONTENT_X_SHIFT_PT: float = 0.0
 
 # --- Correction de calage (registration) imprimante ---
 # Decalage applique a TOUT le contenu au rendu (renderer.py), SANS toucher au
-# gabarit. Le PDF reste un GABARIT PUR (offset 0) : on n'y encode plus de calage
-# propre a une imprimante donnee. Le decalage de registration (~0,6 mm sur le
-# bizhub C258) se regle desormais cote imprimante, via la fonction "Image Shift /
-# Decalage image" du pilote Konica Minolta (en mm, par machine) -- exactement
-# comme l'assistant de calibrage d'Avery. Ces deux constantes restent disponibles
-# si on devait un jour recaler dans le PDF lui-meme (convention : X negatif = vers
-# la droite, Y negatif = vers le bas).
+# gabarit (le contour de cellule reste a la position Avery officielle).
+# Convention : X negatif = vers la droite, Y negatif = vers le bas
+# (cf. renderer : cell_left -= OFFSET_X ; cell_bottom += OFFSET_Y).
+# Cale apres test d'impression reel : contenu descendu de 0,5 mm (Y = -0,5 mm) ;
+# pas de decalage horizontal. Le residu fin restant peut toujours se regler cote
+# imprimante (fonction "Image Shift" du pilote Konica Minolta bizhub C258).
 L6008_PRINT_OFFSET_X_PT: float = 0.0
-L6008_PRINT_OFFSET_Y_PT: float = 0.0
+L6008_PRINT_OFFSET_Y_PT: float = -0.5 * MM  # contenu descendu de 0,5 mm
 
 # --- Boite QR (variable) ---
-# Mesuree sur la reference : carre blanc + QR vectoriel de 30,625 pt place a
-# (41,5 ; -1,35) dans le repere bas-gauche de la cellule. La boite (30,625 pt =
-# 10,80 mm) depasse legerement la cellule (10 mm) par le bas : c'est le cadre
-# blanc, transparent a l'impression, donc sans gene (confirme par le client).
-# En absolu pour la col 0 cela tombe sur x = 65,5 pt / 37,432 pt depuis le haut,
-# soit exactement les reperes du gabarit.
+# Carre blanc + QR vectoriel de 30,625 pt (10,80 mm). La boite depasse la cellule
+# (10 mm) : c'est le cadre blanc, transparent a l'impression, donc sans gene
+# (confirme par le client). x = 41,5 pt mesure sur la reference.
+# y : CENTRE verticalement dans la cellule apres calibrage (debord egal ~0,40 mm
+# en haut et en bas), au lieu de l'ancien -1,35 pt qui le calait trop bas.
 L6008_QR_X_PT: float = 41.5
-L6008_QR_Y_PT: float = -1.35
 L6008_QR_SIZE_PT: float = 30.625  # 10,80 mm (l'ancien rendu ne faisait que 6,77 mm)
+L6008_QR_Y_PT: float = (L6008_CELL_H_PT - L6008_QR_SIZE_PT) / 2.0  # QR centre verticalement
 
 # Zone de silence (quiet zone) minimale exigee, en nombre de modules.
 QR_QUIET_MODULES: int = 4

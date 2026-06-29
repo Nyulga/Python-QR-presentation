@@ -50,6 +50,7 @@ CLAUDE_TO_CODEX.md
 # PDF de release/test à la RACINE uniquement (les PDF de docs/ restent suivis)
 /apsys-etiquettes-*.pdf
 /apsys-qr-etiquettes-*.pdf
+/etiquettes-calibrage-*.pdf
 /label_crop_check.png
 /ref_label_crop.png
 
