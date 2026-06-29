@@ -171,10 +171,21 @@ class MirrorSyncService:
 
     @classmethod
     def clean_public_fields(cls, fields: list[str]) -> list[str]:
+        """Filtre les champs de fiche publique à synchroniser.
+
+        F7 — un champ marqué ``sensitive`` (ex. ``commentaire`` interne) n'est
+        JAMAIS publié, même si un superadmin l'a sélectionné dans les réglages :
+        l'exclusion est imposée ici, **côté serveur** (pas seulement masquée à
+        l'interface). Pour interdire un autre champ, le marquer ``sensitive``.
+        """
         clean: list[str] = []
         for value in fields:
             field = str(value or "").strip()
-            if field in cls.PUBLIC_FIELDS and field not in clean:
+            if (
+                field in cls.PUBLIC_FIELDS
+                and not cls.PUBLIC_FIELDS[field].get("sensitive")
+                and field not in clean
+            ):
                 clean.append(field)
         if "serial" not in clean:
             clean.insert(0, "serial")
@@ -182,10 +193,19 @@ class MirrorSyncService:
 
     @classmethod
     def clean_public_bundle_fields(cls, fields: list[str]) -> list[str]:
+        """Filtre les champs de bundle public à synchroniser.
+
+        F7 — même règle que ``clean_public_fields`` : un champ ``sensitive``
+        (ex. ``commentaire``) est exclu côté serveur, quel que soit le réglage.
+        """
         clean: list[str] = []
         for value in fields:
             field = str(value or "").strip()
-            if field in cls.PUBLIC_BUNDLE_FIELDS and field not in clean:
+            if (
+                field in cls.PUBLIC_BUNDLE_FIELDS
+                and not cls.PUBLIC_BUNDLE_FIELDS[field].get("sensitive")
+                and field not in clean
+            ):
                 clean.append(field)
         if "product_serial" not in clean:
             clean.insert(0, "product_serial")
