@@ -56,11 +56,18 @@ UPDATE Serial_Number
    SET statut = REPLACE(statut, 'Controle qualite', 'Contrôle qualité en cours')
  WHERE statut LIKE 'Controle qualite%';
 
+COMMIT;
+
 -- ----------------------------------------------------------------------------
--- B. Miroir public : mirror_public_product_sheets (statut uniquement)
---    Optionnel : une synchro miroir normale réaligne tout depuis Serial_Number.
---    Ignore proprement si la table n'existe pas sur cette base.
+-- B. Miroir public : table mirror_public_product_sheets (statut uniquement)
+--    ⚠️ Cette table vit dans la base du SITE PUBLIC (conteneur apsys-qr-public,
+--    .env.public), PAS dans la base principale. À exécuter sur la base MIROIR —
+--    ou plus simplement : NE PAS exécuter Part B et relancer une SYNCHRO MIROIR
+--    (DELETE+INSERT depuis Serial_Number déjà corrigé), qui réaligne tout, y
+--    compris 'Expédié'. Part A (ci-dessus) est déjà committée et indépendante.
 -- ----------------------------------------------------------------------------
+START TRANSACTION;
+
 UPDATE mirror_public_product_sheets
    SET statut = 'Produit fabriqué'
  WHERE statut IN ('Fin de fabrication', 'Stock');
