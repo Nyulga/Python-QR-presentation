@@ -43,7 +43,10 @@ FROM base AS public
 RUN rm -rf /app/app/static_internal
 USER apsys
 # A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
-CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10"]
+# F5 : --proxy-headers fait confiance a X-Forwarded-For UNIQUEMENT depuis les IP de
+# FORWARDED_ALLOW_IPS (env, defaut 127.0.0.1) → le rate limiter voit l'IP REELLE du
+# visiteur, pas celle du proxy. NE JAMAIS mettre FORWARDED_ALLOW_IPS=* (spoofing).
+CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10", "--proxy-headers"]
 
 # ---------------------------------------------------------------------------
 # Image INTRANET (cible par defaut : c'est le dernier etage, donc `build: .`
@@ -55,4 +58,7 @@ USER apsys
 # (service `migrate` lancé explicitement, cf. docker-compose.yml). Aucun
 # entrypoint de migration ici.
 # A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10"]
+# F5 : --proxy-headers → la liste blanche reseau (PrivateNetworkMiddleware) filtre le
+# vrai client et non le proxy, derriere un reverse proxy de confiance
+# (FORWARDED_ALLOW_IPS, defaut 127.0.0.1). Jamais FORWARDED_ALLOW_IPS=* .
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10", "--proxy-headers"]

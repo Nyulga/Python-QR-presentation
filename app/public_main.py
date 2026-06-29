@@ -8,6 +8,7 @@ uniquement la table publique de la base miroir.
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,10 +26,10 @@ from app.core.logging import (
     configure_logging,
     get_request_id,
     new_request_id,
-    persist_error,
 )
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter
+from app.core.schema_validation import SchemaValidationError, validate_mirror_schema
 from app.core.security import is_valid_serial, normalize_serial
 from app.core.templating import route_path, templates
 from app.domain.public_mirror import (
@@ -49,11 +50,30 @@ product_limiter = RateLimiter(
     settings.public_api_window_seconds,
 )
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """F6 — refuse de demarrer si le schema MIROIR n'est pas pret (revision a head,
+    tables miroir presentes). Validation en LECTURE SEULE sur la base miroir ; ne
+    touche JAMAIS la base principale (le service public n'y a aucun acces)."""
+
+    engine = mirror_public_engine()
+    if engine is None:
+        logger.error("Demarrage refuse : base miroir non configuree (APSYS_MIRROR_DB_*).")
+        raise RuntimeError("Base miroir non configuree : APSYS_MIRROR_DB_* requis.")
+    try:
+        validate_mirror_schema(engine)
+    except SchemaValidationError as exc:
+        logger.error("Demarrage refuse : %s", exc)
+        raise
+    yield
+
+
 app = FastAPI(
     title=f"{settings.app_name} - public mirror",
     version=__version__,
     docs_url=None,
     redoc_url=None,
+    lifespan=lifespan,
 )
 
 app.add_middleware(SecurityHeadersMiddleware, settings=settings)
@@ -75,7 +95,13 @@ async def request_context_middleware(request: Request, call_next):
 
 @app.exception_handler(Exception)
 async def public_unhandled_exception_handler(request: Request, exc: Exception):
-    """Capture toute exception non geree cote public : log + persistance redactee."""
+    """Capture toute exception non geree cote public.
+
+    F3 — ISOLATION stricte : le service public ne touche JAMAIS la base PRINCIPALE.
+    On journalise l'erreur (deja redactee) vers les logs (stdout/fichier), sans
+    ``persist_error`` qui ecrirait dans ``error_logs`` de la base principale via
+    ``SessionLocal``. Les erreurs publiques restent locales au conteneur public.
+    """
 
     request_id = get_request_id()
     record = build_error_record(
@@ -87,8 +113,13 @@ async def public_unhandled_exception_handler(request: Request, exc: Exception):
         client_ip=(request.client.host if request.client else None),
         source="public",
     )
-    logger.error("Exception non geree (public) %s %s", request.url.path, record["exc_type"])
-    persist_error(record)
+    logger.error(
+        "Exception non geree (public) %s %s [%s]\n%s",
+        request.url.path,
+        record["exc_type"],
+        request_id,
+        record["traceback"],
+    )
     return PlainTextResponse(
         f"Erreur interne. Reference incident : {request_id}", status_code=500
     )
