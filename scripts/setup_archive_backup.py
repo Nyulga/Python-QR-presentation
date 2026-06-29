@@ -166,6 +166,27 @@ def _ensure_triggers(conn, principal_db: str, archive_db: str, table: str, col_n
     _create("ad", "DELETE", "OLD")
 
 
+def _baseline_snapshot_if_empty(conn, archive_db: str, principal_db: str, table: str, col_names: list[str]) -> int:
+    """Snapshot initial : si l'archive de la table est vide, on y copie l'état
+    courant de la principale (op ``INSERT``). Garantit un backup TOTAL dès la
+    première installation (les données déjà présentes sont archivées). Idempotent :
+    sur une archive déjà alimentée, ne fait rien.
+    """
+    arch = f"{table}_archive"
+    already = conn.execute(text(f"SELECT COUNT(*) FROM `{archive_db}`.`{arch}`")).scalar()
+    if already:
+        return 0
+    col_list = ", ".join(f"`{c}`" for c in col_names)
+    src_list = ", ".join(f"p.`{c}`" for c in col_names)
+    inserted = conn.execute(
+        text(
+            f"INSERT INTO `{archive_db}`.`{arch}` (`_archive_op`, {col_list}) "
+            f"SELECT 'INSERT', {src_list} FROM `{principal_db}`.`{table}` p"
+        )
+    ).rowcount
+    return int(inserted or 0)
+
+
 def main() -> int:
     cfg = _env()
     engine = create_engine(_admin_url(cfg), future=True)
@@ -178,11 +199,14 @@ def main() -> int:
                 )
             )
             tables = _base_tables(conn, cfg["principal"])
+            snapshot_total = 0
             for table in tables:
                 columns = _columns(conn, cfg["principal"], table)
+                col_names = [c[0] for c in columns]
                 _ensure_archive_table(conn, cfg["archive"], table, columns)
-                _ensure_triggers(
-                    conn, cfg["principal"], cfg["archive"], table, [c[0] for c in columns]
+                _ensure_triggers(conn, cfg["principal"], cfg["archive"], table, col_names)
+                snapshot_total += _baseline_snapshot_if_empty(
+                    conn, cfg["archive"], cfg["principal"], table, col_names
                 )
     except Exception as error:  # noqa: BLE001 — message lisible côté opérateur
         print(f"Échec configuration archive : {error.__class__.__name__}: {error}", file=sys.stderr)
@@ -192,7 +216,8 @@ def main() -> int:
 
     print(
         f"Archive append-only '{cfg['archive']}' configurée : {len(tables)} tables "
-        "+ triggers AFTER INSERT/UPDATE/DELETE. Le compte applicatif n'y a aucun accès."
+        f"+ triggers AFTER INSERT/UPDATE/DELETE ; snapshot initial : {snapshot_total} lignes. "
+        "Le compte applicatif n'y a aucun accès."
     )
     return 0
 

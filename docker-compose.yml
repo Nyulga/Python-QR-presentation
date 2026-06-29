@@ -112,6 +112,26 @@ services:
     entrypoint: ["python", "scripts/setup_archive_backup.py"]
     restart: "no"
 
+  # ---------------------------------------------------------------------------
+  # Restauration depuis l'archive append-only — SUPERADMIN uniquement (compte
+  # privilégié que l'app n'a pas). Reconstruit l'état dans une base NEUVE et
+  # refuse d'écraser la principale.
+  #   docker compose run --rm archive-restore --target-db apsys_qr_restored
+  #   docker compose run --rm archive-restore --at "2026-06-29 08:00:00"
+  # ---------------------------------------------------------------------------
+  archive-restore:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    environment:
+      APSYS_ARCHIVE_ADMIN_USER: ${APSYS_ARCHIVE_ADMIN_USER:-root}
+      APSYS_ARCHIVE_ADMIN_PASS: ${APSYS_ARCHIVE_ADMIN_PASS:-${MYSQL_ROOT_PASSWORD}}
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/restore_from_archive.py"]
+    restart: "no"
+
   # A07 : dump quotidien compressé, rétention 7 jours. Premier dump au démarrage du conteneur.
   apsys-backup:
     image: mariadb:11.4
