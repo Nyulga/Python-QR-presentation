@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.22.2
+
+- **Étiquettes L6008 — calage géométrique** (après tests d'impression réels) :
+  - `L6008_CONTENT_X_SHIFT_PT` ramené de **4,0 → 0** : à 4 pt le contenu était décalé vers la droite et le bord droit du QR débordait de ~1,46 mm dans le vide entre deux étiquettes (hors autocollant). À 0, le QR rentre entièrement dans la cellule.
+  - `L6008_PRINT_OFFSET_Y_PT` réglé à **−0,5 mm** : tout le contenu descend de 0,5 mm (le contour de cellule reste à la position Avery officielle).
+  - `L6008_QR_Y_PT` désormais **centré verticalement** dans la cellule (débord égal ~0,40 mm en haut et en bas) au lieu de l'ancien −1,35 pt qui le calait trop bas.
+  - Aucun changement de dépendance ni de schéma DB.
+
 ## 2.22.1
 
 - **Fix** : le menu déroulant du sélecteur de famille était coupé par le `overflow:hidden` ajouté au bandeau (pour le filigrane NN). Filigrane désormais borné par la hauteur du bandeau (top/bottom), sans `overflow:hidden` → le menu s'affiche complètement.

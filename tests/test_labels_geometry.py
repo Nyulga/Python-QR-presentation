@@ -31,14 +31,18 @@ def test_steps_are_measured_not_rounded():
     assert g.L6008_STEP_Y_PT == pytest.approx(28.34646, abs=1e-5)
 
 
-def test_first_qr_matches_reference_constants():
+def test_first_qr_x_matches_reference_and_is_vertically_centered():
     left, bottom = v.expected_qr_origin_pt(0, 0)
-    # Derive du gabarit officiel Avery (AVERY_L6008_MM) : marge gauche 8,48 mm +
-    # decalage QR 41,5 pt => x ~= 65,54 pt ; marge haute 13,50 mm => haut de boite
-    # a ~37,34 pt du haut de page.
+    # x inchange (gabarit Avery) : marge gauche 8,48 mm + decalage QR 41,5 pt
+    # => x ~= 65,54 pt.
     assert left == pytest.approx(65.54, abs=0.05)
-    top_from_top = g.PAGE_HEIGHT_PT - (bottom + g.L6008_QR_SIZE_PT)
-    assert top_from_top == pytest.approx(37.34, abs=0.05)
+    # y : la boite QR (10,80 mm) est desormais CENTREE verticalement dans la
+    # cellule (10 mm) => meme debord en haut et en bas.
+    cell_left, cell_bottom = g.cell_origin_pt(0, 0)
+    overflow_bottom = cell_bottom - bottom
+    overflow_top = (bottom + g.L6008_QR_SIZE_PT) - (cell_bottom + g.L6008_CELL_H_PT)
+    assert overflow_bottom == pytest.approx(overflow_top, abs=1e-6)
+    assert overflow_bottom > 0  # la boite depasse la cellule (cadre blanc transparent)
 
 
 def test_last_qr_stays_in_page():
@@ -57,12 +61,11 @@ def test_no_cumulative_drift_across_columns_and_rows():
     assert (y0 - y26) == pytest.approx(26 * g.L6008_STEP_Y_PT, abs=1e-6)
 
 
-def test_print_registration_offset_is_zero_pure_template():
-    # Le PDF est un gabarit pur : aucun calage imprimante n'est encode dedans.
-    # Le decalage de registration (~0,6 mm sur le bizhub C258) se regle cote
-    # imprimante (Image Shift du pilote), pas dans le PDF.
+def test_print_registration_offset_calibrated():
+    # Calage retenu apres impression reelle : pas de decalage horizontal,
+    # contenu descendu de 0,5 mm (Y negatif = vers le bas, cf. renderer).
     assert g.L6008_PRINT_OFFSET_X_PT == 0.0
-    assert g.L6008_PRINT_OFFSET_Y_PT == 0.0
+    assert g.L6008_PRINT_OFFSET_Y_PT == pytest.approx(-0.5 * g.MM, abs=1e-6)
 
 
 def test_print_offset_keeps_all_labels_within_page():
@@ -131,8 +134,16 @@ def test_full_sheet_renders_pdf():
 
     serials = [f"AA{n:05d}" for n in range(1, 190)]
     pdf = serial_labels_pdf(serials, "MUZA", lambda s: f"https://m.example/product?sn={s}")
+    empty = serial_labels_pdf([], "MUZA", lambda s: f"https://m.example/product?sn={s}")
+    # Le texte et les QR sont compressés dans les flux du PDF : chercher les serials
+    # en clair dans les octets est fragile (cassé dès que ReportLab compresse). On
+    # vérifie donc des propriétés FIABLES : structure PDF valide + volume nettement
+    # supérieur à une planche vide (189 étiquettes + 189 QR codes rendus). La
+    # correspondance serial -> URL encodée est déjà couverte par
+    # ``test_label_rows_display_equals_encoded`` (données, pur).
     assert pdf[:4] == b"%PDF"
-    assert b"AA00001" in pdf and b"AA00189" in pdf
+    assert b"%%EOF" in pdf[-2048:]
+    assert len(pdf) > len(empty) * 3
 
 
 def test_long_product_name_does_not_raise_and_renders():
