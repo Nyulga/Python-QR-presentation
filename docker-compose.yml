@@ -38,7 +38,11 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # F8 — bind sur 127.0.0.1 par défaut : l'intranet n'est PAS publié sur toutes
+      # les interfaces. Reverse proxy interne du NAS (même hôte) → joint 127.0.0.1:8000.
+      # Accès LAN direct sans proxy : mettre APSYS_BIND_HOST = IP LAN du NAS.
+      # NE JAMAIS router/NAT ce port depuis Internet (intranet strict).
+      - "${APSYS_BIND_HOST:-127.0.0.1}:8000:8000"
     volumes:
       - app-backups:/app/backups
       - app-logs:/app/logs

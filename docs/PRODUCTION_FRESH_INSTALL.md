@@ -89,6 +89,12 @@ docker compose exec db sh -lc 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" 
 - Le compte public est en **lecture seule** sur le miroir, sans accès au principal.
 - Le compte applicatif n'a **aucun accès** à l'archive (`apsys_qr_archive`) ;
   seuls les triggers (definer `apsys_qr_archive_admin`) y écrivent.
+- **Réseau (F8)** : les ports `8000` (intranet) et `8081` (public) sont liés à
+  `127.0.0.1` par défaut (`APSYS_BIND_HOST` / `APSYS_PUBLIC_BIND_HOST`) — le reverse
+  proxy du même hôte les joint en local. **NE JAMAIS** router/NAT le port `8000`
+  depuis Internet : l'intranet reste strictement LAN/VPN. Le port MariaDB n'est
+  jamais publié. Pour un accès LAN direct sans proxy, mettre l'IP LAN du NAS dans
+  la variable de bind (pare-feu DSM limité au LAN/VPN en complément).
 
 ## Évolution ultérieure du schéma (séquence d'exploitation)
 
