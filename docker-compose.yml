@@ -3,7 +3,7 @@
 
 services:
   db:
-    image: mariadb:11.4
+    image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-db
     restart: unless-stopped
     env_file: .env
@@ -177,7 +177,7 @@ services:
   # pointer APSYS_BACKUP_OFFSITE_PATH vers un partage distant monté (NFS/CIFS) —
   # SANS modifier ce fichier ni l'image.
   apsys-backup:
-    image: mariadb:11.4
+    image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-backup
     restart: unless-stopped
     env_file: .env

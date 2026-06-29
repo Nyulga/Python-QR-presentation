@@ -24,7 +24,7 @@ def mariadb_engine():
     rollback ou nettoyer ses données.
     """
     try:
-        with MySqlContainer("mariadb:11.4") as container:
+        with MySqlContainer("mariadb:11.4.12") as container:
             from sqlalchemy import create_engine, text
 
             from app.domain.models import Base
