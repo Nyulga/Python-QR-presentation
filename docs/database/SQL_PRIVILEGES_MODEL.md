@@ -44,8 +44,9 @@ mariadb -u root -p < database/provisioning/01_create_accounts.sql
 ```
 
 > ⚠️ Le mapping `.env` (`APSYS_DB_USER`, `APSYS_MIRROR_DB_USER`, etc.) doit
-> correspondre à ces comptes. Voir `.env.production.example` et
-> `.env.public.production.example`.
+> correspondre à ces comptes. Voir `.env.production.example`,
+> `.env.migrate.example` (compte `apsys_qr_migrator`, lu seulement par le service
+> `migrate` via `env_file: [.env, .env.migrate]`) et `.env.public.production.example`.
 
 ## État actuel (transition)
 

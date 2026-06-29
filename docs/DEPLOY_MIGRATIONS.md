@@ -21,6 +21,12 @@ docker compose up -d apsys-qr                       # l'app démarre sur une bas
 - Ils réutilisent l'image intranet (qui embarque `alembic`, `alembic.ini`,
   `scripts/` et les modèles) ; `alembic` est une **dépendance runtime**
   (`pyproject.toml`).
+- **Compte de migration (F1)** : le service `migrate` lit `env_file: [.env, .env.migrate]`.
+  `.env.migrate` (modèle `.env.migrate.example`) surcharge `APSYS_DB_USER/PASS` avec le
+  compte **`apsys_qr_migrator`** (DDL). Le compte applicatif (`.env`, `apsys_qr_app`) n'a
+  aucun droit DDL et ne reçoit pas le mot de passe migrateur. La **création du premier
+  superadmin** passe par le service dédié **`admin-cli`**
+  (`docker compose run --rm admin-cli`), pas par `migrate` (entrypoint `db_migrate.py`).
 - L'application (`apsys-qr`) n'a **pas** d'entrypoint de migration et **ne fait
   plus aucun DDL au démarrage** : elle **valide** le schéma en lecture seule
   (`app/core/schema_validation.py`) et **refuse de démarrer** s'il n'est pas à

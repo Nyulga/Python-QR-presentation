@@ -58,6 +58,11 @@ Réconcilié sur `main` (v2.23.1, renommage statuts préservé). Décomposition 
 - **Mutualisations** : `quality_details.py` (helpers web/api). **Fix ISP** : `selectable_categories` ajouté à `AbstractCategoryRepository`. **UoW** : `transaction()` adopté sur `api/settings` + `shortcuts_reset` (amorce).
 - API publique, URLs et schéma DB **inchangés**. Validé : ruff 0 ; filet du brief (`test_product_save_service`, `test_mobile_logistique`) vert ; `ProductRepository.ship()` + sémantique statuts préservés.
 
+Durcissement pré-production (audit consolidé) :
+
+- **F1 — comptes SQL app/migration réellement séparés** : le service `migrate` lit désormais `env_file: [.env, .env.migrate]`. `.env.migrate` (modèle `.env.migrate.example`) surcharge `APSYS_DB_USER/PASS` avec le compte **`apsys_qr_migrator`** (DDL), pour ce seul service. Le compte applicatif (`.env`, `apsys_qr_app`, sans DDL) ne reçoit plus le mot de passe migrateur. Corrige l'échec de `migrate upgrade` sur base neuve en moindre privilège (le compte app n'a pas `CREATE/ALTER`).
+- **F2 — création du premier superadmin réparée** : nouveau service `admin-cli` (profil `tools`, entrypoint `scripts/create_admin.py`). L'ancienne commande `run --rm migrate python scripts/create_admin.py` était cassée — l'entrypoint `db_migrate.py` recevait `python` comme action invalide (exit 2). Runbook mis à jour (`docs/PRODUCTION_FRESH_INSTALL.md`).
+
 ## 2.23.1
 
 **Personnalisation fiche produit — un seul bloc « Informations standard ».**

@@ -55,20 +55,49 @@ services:
   # la demande. Aucun port publié, pas de restart. Réutilise l'image intranet
   # (alembic + alembic.ini + scripts + modèles). L'application, elle, ne migre
   # jamais au démarrage.
-  #   docker compose run --rm migrate current     # révision appliquée
-  #   docker compose run --rm migrate upgrade      # applique jusqu'à head
+  #   docker compose run --rm migrate current             # révision appliquée
+  #   docker compose run --rm migrate upgrade             # applique jusqu'à head
   #   docker compose run --rm migrate history
-  # (validate-schema / seed-reference-data : à venir en phase 2 de la mission.)
+  #   docker compose run --rm migrate validate-schema     # vérif. lecture seule
+  #   docker compose run --rm migrate seed-reference-data # seed idempotent
+  # F1 — COMPTE DE MIGRATION dédié : `.env.migrate` surcharge `.env` et fournit
+  # APSYS_DB_USER/PASS = apsys_qr_migrator (DDL). Le compte applicatif (.env)
+  # reste SANS DDL et ne reçoit jamais le mot de passe migrateur (fichier séparé).
   # ---------------------------------------------------------------------------
   migrate:
+    build: .
+    profiles: ["tools"]
+    # Ordre important : `.env.migrate` est lu APRÈS `.env` et surcharge donc
+    # APSYS_DB_USER/PASS par le compte migrateur (DDL) pour ce seul service.
+    env_file:
+      - .env
+      - .env.migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/db_migrate.py"]
+    command: ["current"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # F2 — Création / réinitialisation du SUPERADMIN. Service dédié : l'entrypoint
+  # du service `migrate` étant db_migrate.py, « run --rm migrate python
+  # scripts/create_admin.py » serait interprété comme une action db_migrate.py
+  # invalide (échec). Ici l'entrypoint est create_admin.py. Compte applicatif
+  # (.env) : un INSERT dans `users` suffit, aucun DDL. Interactif (getpass) :
+  # `run` alloue un TTY ; pour l'automatisation, passer --password-env.
+  #   docker compose run --rm admin-cli                       # invites mot de passe
+  #   docker compose run --rm admin-cli --username admin
+  #   docker compose run --rm admin-cli --reset-existing --username admin
+  # ---------------------------------------------------------------------------
+  admin-cli:
     build: .
     profiles: ["tools"]
     env_file: .env
     depends_on:
       db:
         condition: service_healthy
-    entrypoint: ["python", "scripts/db_migrate.py"]
-    command: ["current"]
+    entrypoint: ["python", "scripts/create_admin.py"]
     restart: "no"
 
   # ---------------------------------------------------------------------------

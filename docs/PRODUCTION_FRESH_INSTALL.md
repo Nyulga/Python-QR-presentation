@@ -23,7 +23,8 @@ n'est pas à jour.
 # 1. Nouveau volume / projet MariaDB production (volume neuf, distinct du NAS de test).
 
 # 2. Préparer les .env depuis les modèles, puis renseigner secrets & mots de passe.
-cp .env.production.example .env
+cp .env.production.example .env                 # app intranet (apsys_qr_app, sans DDL)
+cp .env.migrate.example .env.migrate            # compte migrateur (apsys_qr_migrator, DDL)
 cp .env.public.production.example .env.public
 
 # 3. Vérifier la configuration (refuse les valeurs d'exemple / non sécurisées).
@@ -45,8 +46,8 @@ docker compose run --rm migrate validate-schema
 # 8. Seed des données de référence (idempotent, UTF-8).
 docker compose run --rm migrate seed-reference-data
 
-# 9. Créer le premier superadmin (commande explicite).
-docker compose run --rm migrate python scripts/create_admin.py   # suit les invites
+# 9. Créer le premier superadmin (service dédié admin-cli — suit les invites).
+docker compose run --rm admin-cli   # ou : docker compose run --rm admin-cli --username admin
 
 # 10. Archive append-only (backup total). Compte privilégié (APSYS_ARCHIVE_ADMIN_*) :
 #     crée apsys_qr_archive + triggers + snapshot initial. Lancé AVANT le démarrage
