@@ -66,6 +66,7 @@ CLAUDE_TO_CODEX.md
 # --- Scripts/outils locaux (infra ou ponctuels, hors dépôt public) ---
 # Contient l'IP NAS et /volume1/... :
 /deploy-v2.0.0-nas.sh
+/deploy-*-nas.sh
 /fix_mojibake.py
 /deploy-local.ps1
 /move-to-d.ps1
