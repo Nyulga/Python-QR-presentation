@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 !.env.migrate.example
+!.env.archive.example
 !.env.public.example
 !.env.directus.example
 !.env.production.example

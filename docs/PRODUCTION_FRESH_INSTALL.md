@@ -25,6 +25,7 @@ n'est pas à jour.
 # 2. Préparer les .env depuis les modèles, puis renseigner secrets & mots de passe.
 cp .env.production.example .env                 # app intranet (apsys_qr_app, sans DDL)
 cp .env.migrate.example .env.migrate            # compte migrateur (apsys_qr_migrator, DDL)
+cp .env.archive.example .env.archive            # compte archive (apsys_qr_archive_admin, jamais root)
 cp .env.public.production.example .env.public
 
 # 3. Vérifier la configuration (refuse les valeurs d'exemple / non sécurisées).
@@ -49,9 +50,9 @@ docker compose run --rm migrate seed-reference-data
 # 9. Créer le premier superadmin (service dédié admin-cli — suit les invites).
 docker compose run --rm admin-cli   # ou : docker compose run --rm admin-cli --username admin
 
-# 10. Archive append-only (backup total). Compte privilégié (APSYS_ARCHIVE_ADMIN_*) :
-#     crée apsys_qr_archive + triggers + snapshot initial. Lancé AVANT le démarrage
-#     de l'app pour que toutes les écritures soient archivées dès le départ.
+# 10. Archive append-only (backup total). Compte dédié apsys_qr_archive_admin via
+#     `.env.archive` (jamais root) : crée apsys_qr_archive + triggers + snapshot
+#     initial. Lancé AVANT le démarrage de l'app pour archiver dès la 1re écriture.
 docker compose run --rm archive-setup
 
 # 11. Migrations + validation de la base miroir (si vitrine publique).
@@ -73,10 +74,11 @@ docker compose exec db sh -lc 'mariadb-dump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" 
   | gzip > backups/install-$(date +%F).sql.gz
 ```
 
-> Étape 5 (comptes SQL) : inclure le compte **`apsys_qr_archive_admin`**
-> (cf. `database/provisioning/01_create_accounts.sql.example` à compléter selon
-> `docs/database/SQL_PRIVILEGES_MODEL.md`). Le compte applicatif n'a **aucun**
-> droit sur `apsys_qr_archive`.
+> Étape 5 (comptes SQL) : le template `database/provisioning/01_create_accounts.sql.example`
+> crée désormais les **cinq** comptes, dont **`apsys_qr_archive_admin`** (droits selon
+> `docs/database/SQL_PRIVILEGES_MODEL.md`) et pré-crée la base `apsys_qr_archive` —
+> remplacer les mots de passe `<...>` avant exécution. Le compte applicatif n'a
+> **aucun** droit sur `apsys_qr_archive`.
 
 ## Points de contrôle
 

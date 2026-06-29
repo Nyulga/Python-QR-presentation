@@ -50,7 +50,7 @@ l'archive. Vérifié : une lecture de l'archive par le compte applicatif est
 ## Provisionnement / mise à jour
 
 ```bash
-# Compte privilégié (≠ app). Sur le bench : root + MYSQL_ROOT_PASSWORD.
+# Compte privilégié dédié via .env.archive (apsys_qr_archive_admin), jamais root en prod.
 docker compose run --rm archive-setup
 ```
 
@@ -120,9 +120,10 @@ par `id` ou clé naturelle, trier par `_archive_at`).
 
 ## Production
 
-- Utiliser un compte **`apsys_qr_archive_admin`** dédié (et non `root`) :
-  `SELECT, TRIGGER` sur `apsys_qr`, et `INSERT, CREATE, ALTER, INDEX` sur
-  `apsys_qr_archive`. Le compte applicatif ne reçoit **jamais** de droit sur
-  l'archive (cf. `SQL_PRIVILEGES_MODEL.md`).
+- Utiliser un compte **`apsys_qr_archive_admin`** dédié (et non `root`), fourni via
+  **`.env.archive`** (cf. `.env.archive.example`) : `SELECT, TRIGGER` sur `apsys_qr`,
+  `SELECT, INSERT, CREATE, ALTER, INDEX` sur `apsys_qr_archive`, et les droits de
+  restauration sur `apsys_qr_restored`. Le compte applicatif ne reçoit **jamais** de
+  droit sur l'archive (cf. `SQL_PRIVILEGES_MODEL.md`).
 - Pour résister aussi à une panne matérielle (et pas seulement aux suppressions),
   placer idéalement le volume de l'archive sur un **support / hôte distinct**.

@@ -6,8 +6,9 @@
 -- ============================================================
 
 -- Bases (créées vides ; le schéma est posé par Alembic via le service migrate).
-CREATE DATABASE IF NOT EXISTS apsys_qr        CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS apsys_qr_mirror CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS apsys_qr         CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS apsys_qr_mirror  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS apsys_qr_archive CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- 1) Application intranet : DML uniquement, AUCUN DDL.
 CREATE USER IF NOT EXISTS 'apsys_qr_app'@'%' IDENTIFIED BY '<mdp-app>';
@@ -26,5 +27,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
 -- 4) Application publique : LECTURE SEULE sur le miroir, aucun accès au principal.
 CREATE USER IF NOT EXISTS 'apsys_qr_public_reader'@'%' IDENTIFIED BY '<mdp-public-reader>';
 GRANT SELECT ON apsys_qr_mirror.* TO 'apsys_qr_public_reader'@'%';
+
+-- 5) Archive append-only : compte PRIVILÉGIÉ dédié (JAMAIS root en prod, JAMAIS l'app).
+--    Lit la principale (snapshot) et y pose les triggers d'archivage ; construit,
+--    alimente et compte l'archive. Le compte applicatif n'a AUCUN droit sur l'archive.
+CREATE USER IF NOT EXISTS 'apsys_qr_archive_admin'@'%' IDENTIFIED BY '<mdp-archive-admin>';
+GRANT SELECT, TRIGGER ON apsys_qr.* TO 'apsys_qr_archive_admin'@'%';
+GRANT SELECT, INSERT, CREATE, ALTER, INDEX ON apsys_qr_archive.* TO 'apsys_qr_archive_admin'@'%';
+-- Restauration superadmin : reconstruit dans une base cible NEUVE (défaut
+-- apsys_qr_restored). Droits limités à cette base ; jamais d'écriture sur la principale.
+GRANT SELECT, INSERT, DELETE, CREATE, ALTER, INDEX, DROP ON apsys_qr_restored.* TO 'apsys_qr_archive_admin'@'%';
 
 FLUSH PRIVILEGES;
