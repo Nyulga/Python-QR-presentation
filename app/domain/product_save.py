@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
-    STOCK_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
 )
 from app.domain.models import User
@@ -103,16 +103,15 @@ class ProductSaveService:
         """Valide une éventuelle mise en stock et renvoie le statut effectif.
 
         Aligne web et mobile (audit A09). Si l'intention de stock est détectée
-        (statut Stock ou emplacement Stock explicitement saisi), vérifie que :
+        (emplacement ``Stock`` explicitement saisi), vérifie que :
         - tous les contrôles qualité requis sont OK ;
         - la fiche de fin de fabrication a été remplie (statut courant adéquat) ;
         - date et ordre de fabrication sont renseignés.
-        Lève ``ProductStockTransitionError`` sinon. Quand l'entrée demandait le
-        statut ``Stock``, il est ramené à ``Fin de fabrication`` (le passage en
-        stock effectif se fait via la page dédiée).
+        Lève ``ProductStockTransitionError`` sinon. Le statut courant (``Produit
+        fabriqué``) n'est pas modifié ici : seul l'emplacement passe à ``Stock``.
         """
 
-        wants_stock = status_value == STOCK_STATUS or emplacement_input == STOCK_STATUS
+        wants_stock = emplacement_input == STOCK_LOCATION
         if not wants_stock:
             return status_value
 
@@ -127,7 +126,7 @@ class ProductSaveService:
                 "Stock refuse : tous les controles qualite doivent etre termines et OK."
             )
         current_status = old.statut if old else ""
-        if current_status not in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}:
+        if current_status != FINISHED_MANUFACTURING_STATUS:
             raise ProductStockTransitionError(
                 "Stock refuse : la fiche fin de fabrication doit d'abord etre remplie."
             )
@@ -137,8 +136,6 @@ class ProductSaveService:
             raise ProductStockTransitionError(
                 "Stock refuse : date de fabrication et ordre de fabrication sont obligatoires."
             )
-        if status_value == STOCK_STATUS:
-            return FINISHED_MANUFACTURING_STATUS
         return status_value
 
     def persist(self, command: ProductSaveCommand) -> ProductSaveResult:

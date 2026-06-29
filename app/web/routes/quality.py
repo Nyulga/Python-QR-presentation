@@ -28,7 +28,7 @@ from app.domain.constants import (
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
     SCAN_ROLES,
-    STOCK_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     is_missing_article_choice,
 )
@@ -179,7 +179,7 @@ async def quality(
             "quality_options": list(QUALITY_RESULT_LABELS.items()),
             "quality_pending": QUALITY_PENDING,
             "quality_ok": QUALITY_OK,
-            "stock_status": STOCK_STATUS,
+            "stock_status": STOCK_LOCATION,
             "categories": categories_repo.category_payload(),
             "operator_categories": categories_repo.category_payload(),
             "is_admin": user.role in ADMIN_ROLES,
@@ -400,7 +400,7 @@ async def quality_save(request: Request, db: Session = Depends(get_db)):
             old_product_snapshot = product_dict(products.find_active_by_serial(serial))
             current_product = products.find_active_by_serial(serial)
             current_status = current_product.statut if current_product else ""
-            if current_status not in {FINISHED_MANUFACTURING_STATUS, MANUFACTURING_SHEET_STATUS, STOCK_STATUS}:
+            if current_status not in {FINISHED_MANUFACTURING_STATUS, MANUFACTURING_SHEET_STATUS}:
                 products.update_status(serial, MANUFACTURING_SHEET_STATUS, user)
                 db.flush()
                 logger.log(

@@ -659,7 +659,7 @@ async def product_attributes(
         {"label": "Numero de serie", "value": "MUZA0042"},
         {"label": "Produit", "value": "MUZA"},
         {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "Carte LED"},
-        {"label": "Statut", "value": "Stock"},
+        {"label": "Statut", "value": "Produit fabriqué"},
         {"label": "Client", "value": "Innled"},
         {"label": "Date fabrication", "value": "13/06/2026"},
     ]

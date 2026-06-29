@@ -19,7 +19,7 @@ from app.domain.constants import (
     MANUFACTURING_SHEET_STATUS,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
-    STOCK_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
 )
 from app.domain.models import User
@@ -153,7 +153,7 @@ def mobile_product_payload(
             "product_logs": ProductLogger(db).recent_for_serial(serial, 10) if product else [],
             "quality_labels": QUALITY_RESULT_LABELS,
             "quality_ok": QUALITY_OK,
-            "stock_status": STOCK_STATUS,
+            "stock_status": STOCK_LOCATION,
             "finished_manufacturing_status": FINISHED_MANUFACTURING_STATUS,
             "manufacturing_sheet_status": MANUFACTURING_SHEET_STATUS,
             "quality_rules_by_product": rules_by_product,

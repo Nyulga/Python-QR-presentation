@@ -15,7 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_STATUS
+from app.domain.constants import (
+    FINISHED_MANUFACTURING_STATUS,
+    QUALITY_IN_PROGRESS_STATUS,
+    STOCK_LOCATION,
+)
 from app.domain.product_save import ProductSaveService, ProductStockTransitionError
 from app.domain.repositories import QualityControlRuleRepository
 
@@ -49,7 +53,7 @@ def _call(service, **overrides):
     params = {
         "serial": "AA0001",
         "product_name": "Caisson Muza",
-        "status_value": "Controle qualite",
+        "status_value": QUALITY_IN_PROGRESS_STATUS,
         "emplacement_input": "",
         "product_category_id": 1,
         "product_family_id": 1,
@@ -62,22 +66,26 @@ def _call(service, **overrides):
 
 
 def test_no_stock_intent_returns_status_unchanged(service):
-    # Ni statut Stock ni emplacement Stock : aucune validation, statut inchangé.
-    result = _call(service, status_value="Controle qualite", emplacement_input="")
-    assert result == "Controle qualite"
+    # Pas d'emplacement Stock saisi : aucune validation, statut inchangé.
+    result = _call(service, status_value=QUALITY_IN_PROGRESS_STATUS, emplacement_input="")
+    assert result == QUALITY_IN_PROGRESS_STATUS
 
 
 def test_stock_refused_when_quality_not_ready(service, monkeypatch):
     _ready(monkeypatch, False)
     with pytest.raises(ProductStockTransitionError) as exc:
-        _call(service, status_value=STOCK_STATUS)
+        _call(service, emplacement_input=STOCK_LOCATION)
     assert "controles qualite" in exc.value.message.lower()
 
 
 def test_stock_refused_when_finish_sheet_missing(service, monkeypatch):
     _ready(monkeypatch, True)
     with pytest.raises(ProductStockTransitionError) as exc:
-        _call(service, status_value=STOCK_STATUS, old=_old(statut="Controle qualite"))
+        _call(
+            service,
+            emplacement_input=STOCK_LOCATION,
+            old=_old(statut=QUALITY_IN_PROGRESS_STATUS),
+        )
     assert "fin de fabrication" in exc.value.message.lower()
 
 
@@ -86,7 +94,7 @@ def test_stock_refused_when_date_or_order_missing(service, monkeypatch):
     with pytest.raises(ProductStockTransitionError) as exc:
         _call(
             service,
-            status_value=STOCK_STATUS,
+            emplacement_input=STOCK_LOCATION,
             old=_old(date_fab="", ordre_fabrication=""),
             date_fab_value="",
             ordre_fabrication_value="",
@@ -94,20 +102,14 @@ def test_stock_refused_when_date_or_order_missing(service, monkeypatch):
     assert "date de fabrication" in exc.value.message.lower()
 
 
-def test_stock_status_downgraded_to_finished_when_valid(service, monkeypatch):
+def test_emplacement_stock_keeps_status_when_valid(service, monkeypatch):
     _ready(monkeypatch, True)
-    # old déjà Fin de fabrication + date/ordre présents → autorisé, statut ramené.
-    result = _call(service, status_value=STOCK_STATUS, old=_old())
-    assert result == FINISHED_MANUFACTURING_STATUS
-
-
-def test_emplacement_stock_triggers_validation_but_keeps_status(service, monkeypatch):
-    _ready(monkeypatch, True)
-    # wants_stock via emplacement, mais le statut n'est pas Stock : il est conservé.
+    # wants_stock via emplacement Stock ; le statut courant (Produit fabriqué) est
+    # conservé tel quel par la transition.
     result = _call(
         service,
         status_value=FINISHED_MANUFACTURING_STATUS,
-        emplacement_input=STOCK_STATUS,
+        emplacement_input=STOCK_LOCATION,
         old=_old(),
     )
     assert result == FINISHED_MANUFACTURING_STATUS

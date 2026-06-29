@@ -60,7 +60,7 @@ def _seed_stock_product(session_factory, serial="GLA-LOG-001", client="Client A"
         product = Product(
             serial=serial,
             produit="Module logistique",
-            statut="Fin de fabrication",
+            statut="Produit fabriqué",
             emplacement="Stock",
             client=client,
             date_fab="2026-06-01",
@@ -162,7 +162,8 @@ def test_mobile_ship_applies_submitted_system_client(mobile_client, sqlite_sessi
     try:
         product = db.query(Product).filter_by(serial="GLA-SHIP-001").one()
         assert product.client == "Client Mobile"
-        assert product.emplacement == "Expedie"
+        assert product.emplacement == "Client"
+        assert product.statut == "Expédié"
     finally:
         db.close()
 
@@ -211,6 +212,7 @@ def test_mobile_bundle_requires_all_logistique_fields_and_ships(mobile_client, s
     try:
         assert db.query(Bundle).count() == 1
         rows = db.query(Product).filter(Product.serial.in_(["GLA-BDL-001", "GLA-BDL-002"])).all()
-        assert {row.emplacement for row in rows} == {"Expedie"}
+        assert {row.emplacement for row in rows} == {"Client"}
+        assert {row.statut for row in rows} == {"Expédié"}
     finally:
         db.close()

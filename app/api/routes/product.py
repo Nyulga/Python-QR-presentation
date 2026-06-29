@@ -26,7 +26,7 @@ from app.domain.constants import (
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_RESULT_LABELS,
     SCAN_ROLES,
-    STOCK_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
     is_missing_article_choice,
@@ -136,14 +136,14 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
             "total": plan["total_steps"],
         }
         payload["needs_quality_control"] = bool(not plan["all_ok"] and not plan["has_failed"])
-        needs_stock_location = product.emplacement != STOCK_STATUS
+        needs_stock_location = product.emplacement != STOCK_LOCATION
         payload["needs_manufacturing_sheet"] = bool(
             plan["all_ok"]
-            and product.statut not in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}
+            and product.statut != FINISHED_MANUFACTURING_STATUS
         )
         payload["ready_for_stock"] = bool(
             plan["all_ok"]
-            and product.statut in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}
+            and product.statut == FINISHED_MANUFACTURING_STATUS
             and needs_stock_location
         )
         payload["non_conforming"] = bool(plan["has_failed"] or product.statut == NON_CONFORMING_STATUS)
@@ -300,14 +300,12 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     # de la valeur persistee (emplacement_value). Quand le client mobile ne poste
     # pas l'emplacement, on conserve la valeur existante sans jamais l'ecraser ;
     # mais le portail de mise en stock ne se declenche que sur une intention
-    # explicite (statut Stock, ou emplacement Stock reellement envoye), pas sur la
-    # valeur conservee — sinon toute re-ecriture d'un produit deja en stock
-    # relancerait a tort la validation stock. Aligne sur la fiche web (/admin/save).
+    # explicite (emplacement Stock reellement envoye), pas sur la valeur conservee
+    # — sinon toute re-ecriture d'un produit deja en stock relancerait a tort la
+    # validation stock. Aligne sur la fiche web (/admin/save).
     emplacement_input = str(data.get("emplacement") or "").strip()
     emplacement_value = emplacement_input
-    if status_value == STOCK_STATUS and not emplacement_value:
-        emplacement_value = STOCK_STATUS
-    elif not emplacement_value and old:
+    if not emplacement_value and old:
         emplacement_value = old.emplacement or ""
     client_value = str(data.get("client") or "").strip()
     date_fab_value = str(data.get("date_fab") or "").strip()

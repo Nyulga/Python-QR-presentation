@@ -14,7 +14,7 @@ from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     QUALITY_OK,
     SCAN_ROLES,
-    STOCK_STATUS,
+    STOCK_LOCATION,
 )
 from app.domain.repositories import (
     AppSettingRepository,
@@ -330,13 +330,13 @@ def _manufacturing_payload(
         pending_rows = [
             row for row in rows
             if (quality_by_serial.get(row["serial"]) or {}).get("resultat") == QUALITY_OK
-            and row.get("statut") not in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}
+            and row.get("statut") != FINISHED_MANUFACTURING_STATUS
         ]
         ready_stock_rows = [
             row for row in rows
             if (quality_by_serial.get(row["serial"]) or {}).get("resultat") == QUALITY_OK
             and row.get("statut") == FINISHED_MANUFACTURING_STATUS
-            and row.get("emplacement") != STOCK_STATUS
+            and row.get("emplacement") != STOCK_LOCATION
         ]
     else:
         pending_rows = products.manufacturing_sheet_candidates_filtered(limit=80)
@@ -363,7 +363,7 @@ def _manufacturing_payload(
             "logistique_fields": fields.active_fields("logistique"),
             "custom_values": values_by_serial,
             "finished_manufacturing_status": FINISHED_MANUFACTURING_STATUS,
-            "stock_status": STOCK_STATUS,
+            "stock_status": STOCK_LOCATION,
         }
     )
     return payload
@@ -554,7 +554,7 @@ async def mobile_manufacturing_stock(request: Request, db: Session = Depends(get
             logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
         accepted.append(serial)
 
-    count = products.set_emplacement(accepted, STOCK_STATUS, user) if accepted else 0
+    count = products.set_emplacement(accepted, STOCK_LOCATION, user) if accepted else 0
     if count:
         logger.log(user, "*", "stock_entry", None, {"serials": accepted, "count": count})
     db.commit()
@@ -589,7 +589,7 @@ async def mobile_bundle_create(request: Request, db: Session = Depends(get_db)):
     bundle = BundleRepository(db).create_bundle(serials, order_number, user)
     if bundle is None:
         return _mobile_logistique_error(request, "Creation du bundle impossible.")
-    shipped = products.set_emplacement(serials, "Expedie", user)
+    shipped = products.ship(serials, user)
     ProductLogger(db).log(
         user,
         bundle.serial,
@@ -624,7 +624,7 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     if error is not None:
         return error
 
-    count = products.set_emplacement(serials, "Expedie", user)
+    count = products.ship(serials, user)
     if count:
         ProductLogger(db).log(
             user,

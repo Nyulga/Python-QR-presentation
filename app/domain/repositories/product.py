@@ -24,7 +24,9 @@ from app.domain.constants import (
     MISSING_ARTICLE_SENTINEL,
     QUALITY_OK,
     QUALITY_IN_PROGRESS_STATUS,
-    STOCK_STATUS,
+    SHIPPED_LOCATION,
+    SHIPPED_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
     is_missing_article_choice,
@@ -526,7 +528,7 @@ class ProductRepository(AbstractProductRepository):
                 func.coalesce(
                     func.sum(
                         case(
-                            (Product.deleted_at.is_(None) & (Product.emplacement == STOCK_STATUS), 1),
+                            (Product.deleted_at.is_(None) & (Product.emplacement == STOCK_LOCATION), 1),
                             else_=0,
                         )
                     ),
@@ -666,7 +668,7 @@ class ProductRepository(AbstractProductRepository):
                 .select_from(Product)
                 .where(
                     *self._active_search_criteria(search, product_type, product_family_id),
-                    Product.emplacement == "Stock",
+                    Product.emplacement == STOCK_LOCATION,
                 )
             )
             or 0
@@ -698,7 +700,7 @@ class ProductRepository(AbstractProductRepository):
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .where(
                 *self._active_search_criteria(search, product_type, product_family_id),
-                Product.emplacement == "Stock",
+                Product.emplacement == STOCK_LOCATION,
             )
             .order_by(Product.id.desc())
             .limit(safe_limit)
@@ -724,17 +726,45 @@ class ProductRepository(AbstractProductRepository):
         ]
 
     def set_emplacement(self, serials: list[str], emplacement: str, user: User) -> int:
-        """Affecte un emplacement (ex: Expedie) a une liste de numeros de serie actifs."""
+        """Affecte un emplacement (ex: Stock) a une liste de numeros de serie actifs.
+
+        Entree en stock : emplacement ``Stock`` n'est applique qu'aux produits au
+        statut ``Produit fabriqué`` (fiche de fin de fab validee). L'expedition
+        passe par ``ship`` qui pose AUSSI le statut ``Expédié``.
+        """
         clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
         if not clean:
             return 0
         criteria = [Product.serial.in_(clean), Product.deleted_at.is_(None)]
-        if str(emplacement or "").strip() == STOCK_STATUS:
+        if str(emplacement or "").strip() == STOCK_LOCATION:
             criteria.append(Product.statut == FINISHED_MANUFACTURING_STATUS)
         result = self.db.execute(
             update(Product)
             .where(*criteria)
             .values(emplacement=emplacement, updated_by=user.username, updated_by_user_id=user.id, updated_at=func.now())
+        )
+        return int(result.rowcount or 0)
+
+    def ship(self, serials: list[str], user: User) -> int:
+        """Expedie des produits : statut ``Expédié`` ET emplacement ``Client``.
+
+        Avant v2.23.x l'expedition ne touchait que l'emplacement (``Expedie``) ;
+        le statut reste desormais coherent avec l'etape logistique. Applique a la
+        liste de numeros de serie actifs en une seule mise a jour.
+        """
+        clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
+        if not clean:
+            return 0
+        result = self.db.execute(
+            update(Product)
+            .where(Product.serial.in_(clean), Product.deleted_at.is_(None))
+            .values(
+                statut=SHIPPED_STATUS,
+                emplacement=SHIPPED_LOCATION,
+                updated_by=user.username,
+                updated_by_user_id=user.id,
+                updated_at=func.now(),
+            )
         )
         return int(result.rowcount or 0)
 
@@ -1035,7 +1065,7 @@ class ProductRepository(AbstractProductRepository):
                 .where(
                     *self._quality_list_criteria(search, product_type, product_family_id),
                     QualityControl.resultat == QUALITY_OK,
-                    Product.statut.notin_([FINISHED_MANUFACTURING_STATUS, STOCK_STATUS]),
+                    Product.statut != FINISHED_MANUFACTURING_STATUS,
                 )
             )
             or 0
@@ -1066,7 +1096,7 @@ class ProductRepository(AbstractProductRepository):
             .where(
                 *self._quality_list_criteria(search, product_type, product_family_id),
                 QualityControl.resultat == QUALITY_OK,
-                Product.statut.notin_([FINISHED_MANUFACTURING_STATUS, STOCK_STATUS]),
+                Product.statut != FINISHED_MANUFACTURING_STATUS,
             )
             .order_by(QualityControl.updated_at.desc(), Product.id.desc())
             .limit(safe_limit)
@@ -1103,7 +1133,7 @@ class ProductRepository(AbstractProductRepository):
                     *self._quality_list_criteria(search, product_type, product_family_id),
                     QualityControl.resultat == QUALITY_OK,
                     Product.statut == FINISHED_MANUFACTURING_STATUS,
-                    or_(Product.emplacement.is_(None), Product.emplacement != STOCK_STATUS),
+                    or_(Product.emplacement.is_(None), Product.emplacement != STOCK_LOCATION),
                 )
             )
             or 0
@@ -1135,7 +1165,7 @@ class ProductRepository(AbstractProductRepository):
                 *self._quality_list_criteria(search, product_type, product_family_id),
                 QualityControl.resultat == QUALITY_OK,
                 Product.statut == FINISHED_MANUFACTURING_STATUS,
-                or_(Product.emplacement.is_(None), Product.emplacement != STOCK_STATUS),
+                or_(Product.emplacement.is_(None), Product.emplacement != STOCK_LOCATION),
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
             .limit(safe_limit)

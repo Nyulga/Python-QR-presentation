@@ -12,7 +12,7 @@ from starlette.responses import RedirectResponse, Response
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES, FINISHED_MANUFACTURING_STATUS, SCAN_ROLES, STOCK_STATUS
+from app.domain.constants import ADMIN_ROLES, FINISHED_MANUFACTURING_STATUS, SCAN_ROLES, STOCK_LOCATION
 from app.domain.labels import manufacturing_finish_sheet_pdf
 from app.domain.repositories import (
     CategoryRepository,
@@ -396,7 +396,7 @@ async def manufacturing_stock_save(request: Request, db: Session = Depends(get_d
             logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
         accepted.append(serial)
 
-    count = products.set_emplacement(accepted, STOCK_STATUS, user) if accepted else 0
+    count = products.set_emplacement(accepted, STOCK_LOCATION, user) if accepted else 0
     if count:
         logger.log(user, "*", "stock_entry", None, {"serials": accepted, "count": count})
     db.commit()

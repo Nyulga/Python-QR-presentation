@@ -4,11 +4,27 @@ import unicodedata
 
 UNASSIGNED_PRODUCT = "Numéro de série non affecté"
 UNASSIGNED_STATUS = "Non affecte"
-FINISHED_MANUFACTURING_STATUS = "Fin de fabrication"
-MANUFACTURING_SHEET_STATUS = "Fiche fin fabrication"
-QUALITY_IN_PROGRESS_STATUS = "Controle qualite"
+# Libellés métier (v2.23.x) : ces valeurs sont STOCKEES en base
+# (Serial_Number.statut / .emplacement) et comparees en dur par l'app mobile
+# Android. Tout changement de valeur exige un backfill DB (NAS + miroir public)
+# ET une release mobile. Voir database/backfill_statuts_v2_23_0.sql.
+FINISHED_MANUFACTURING_STATUS = "Produit fabriqué"
+MANUFACTURING_SHEET_STATUS = "Fiche de fin de fab"
+QUALITY_IN_PROGRESS_STATUS = "Contrôle qualité en cours"
 NON_CONFORMING_STATUS = "Non conforme"
-STOCK_STATUS = "Stock"
+# Statut d'expédition : pose en plus de l'emplacement "Client" quand un produit
+# est expedie (logistique / bundle). Avant v2.23.x l'expedition ne touchait que
+# l'emplacement (ancienne valeur "Expedie"), pas le statut.
+SHIPPED_STATUS = "Expédié"
+# --- Emplacements (axe distinct du statut) ---
+# "Stock" : produit fini entre en stock (apres validation de la fiche de fin de
+# fab). "Client" : produit expedie (anciennement emplacement "Expedie").
+STOCK_LOCATION = "Stock"
+SHIPPED_LOCATION = "Client"
+# Alias retro-compatible : avant v2.23.x une seule constante "Stock" servait a la
+# fois de statut final ET d'emplacement. Le statut final est desormais
+# FINISHED_MANUFACTURING_STATUS ; "Stock" n'est plus qu'un emplacement.
+STOCK_STATUS = STOCK_LOCATION
 MISSING_ARTICLE_CHOICE = "Article non cree"
 MISSING_ARTICLE_SENTINEL = "__missing_article__"
 
@@ -20,11 +36,11 @@ SCAN_ROLES = ("superadmin", "admin", "operateur")
 
 ADMIN_STATUSES = (
     UNASSIGNED_STATUS,
+    QUALITY_IN_PROGRESS_STATUS,
     MANUFACTURING_SHEET_STATUS,
     FINISHED_MANUFACTURING_STATUS,
-    QUALITY_IN_PROGRESS_STATUS,
     NON_CONFORMING_STATUS,
-    STOCK_STATUS,
+    SHIPPED_STATUS,
     "Vendu",
     "Installé",
     "SAV",
@@ -33,11 +49,11 @@ ADMIN_STATUSES = (
 )
 OPERATOR_STATUSES = (
     UNASSIGNED_STATUS,
+    QUALITY_IN_PROGRESS_STATUS,
     MANUFACTURING_SHEET_STATUS,
     FINISHED_MANUFACTURING_STATUS,
-    QUALITY_IN_PROGRESS_STATUS,
     NON_CONFORMING_STATUS,
-    STOCK_STATUS,
+    SHIPPED_STATUS,
     "Contrôle OK",
     "À vérifier",
     "SAV",

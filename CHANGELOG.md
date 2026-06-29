@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.23.0
+
+**Libellés du cycle de vie produit — renommage complet (statut + emplacement).**
+
+Nouveaux libellés métier, alignés sur le parcours réel de l'atelier :
+
+| Avant | Après |
+|---|---|
+| statut `Controle qualite` | **Contrôle qualité en cours** |
+| statut `Fiche fin fabrication` | **Fiche de fin de fab** |
+| statut `Fin de fabrication` / `Stock` | **Produit fabriqué** |
+| *(expédition : emplacement seul)* | statut **Expédié** |
+| emplacement `Expedie` | emplacement **Client** |
+
+- **Deux axes séparés** : `Stock` n'est plus qu'un **emplacement** (le produit fini *est* en stock après validation de la fiche) ; le statut final devient **Produit fabriqué**. L'expédition pose désormais **statut `Expédié` + emplacement `Client`** (avant : emplacement `Expedie` seul) via une nouvelle méthode `ProductRepository.ship()`.
+- **Back** : `app/domain/constants.py` scinde statut et emplacement (`STOCK_LOCATION`, `SHIPPED_LOCATION`, `SHIPPED_STATUS`) ; logique stock/expédition mise à jour (logistique web + mobile, sauvegarde produit, candidats fiche/stock, scan QC).
+- **App mobile Android** : comparaisons de statut/emplacement et fixtures démo alignées sur les nouvelles valeurs (⚠️ **recompilation + redéploiement APK requis**).
+- **Données existantes** : script `database/backfill_statuts_v2_23_0.sql` (base NAS + miroir public) à exécuter une fois au déploiement. ⚠️ Déploiement **coordonné 3 systèmes** : intranet + backfill DB + release mobile.
+- Aucun changement de schéma ni de dépendance.
+
 ## 2.22.2
 
 - **Étiquettes L6008 — calage géométrique** (après tests d'impression réels) :

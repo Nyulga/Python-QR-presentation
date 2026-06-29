@@ -216,7 +216,7 @@ def ensure_quality_control_schema() -> None:
                       product_family_id INT UNSIGNED NULL DEFAULT NULL,
                       sous_ensemble_id INT UNSIGNED NULL DEFAULT NULL,
                       produit VARCHAR(150) NOT NULL DEFAULT 'Numero de serie non affecte',
-                      statut VARCHAR(100) NOT NULL DEFAULT 'Stock',
+                      statut VARCHAR(100) NOT NULL DEFAULT 'Non affecte',
                       client VARCHAR(150) NULL DEFAULT NULL,
                       date_fab VARCHAR(50) NULL DEFAULT NULL,
                       commentaire TEXT NULL DEFAULT NULL,

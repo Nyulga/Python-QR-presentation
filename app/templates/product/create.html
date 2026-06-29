@@ -253,7 +253,7 @@
             <div class="ds-field">
               <label>{{ ui_edit("catalog.statut_label", "Statut") }}</label>
               <input class="readonly-field" value="{{ (product.statut if product and product.statut else '') or 'Non affecté' }}" readonly>
-              <p class="ds-field-help">{{ ui_help("catalog.statut_help", "Étape automatique : Non affecté puis Contrôle qualité puis Fin de fabrication.") }}</p>
+              <p class="ds-field-help">{{ ui_help("catalog.statut_help", "Étape automatique : Non affecté → Contrôle qualité en cours → Fiche de fin de fab → Produit fabriqué (puis Expédié à la livraison).") }}</p>
             </div>
 
             {% for field in system_attribute_fields %}

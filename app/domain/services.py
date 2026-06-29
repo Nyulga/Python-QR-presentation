@@ -21,7 +21,6 @@ from app.domain.constants import (
     MISSING_ARTICLE_CHOICE,
     OPERATOR_STATUSES,
     QUALITY_IN_PROGRESS_STATUS,
-    STOCK_STATUS,
     UNASSIGNED_PRODUCT,
     is_missing_article_choice,
 )
@@ -385,7 +384,7 @@ class CsvParser:
                 {
                     "serial": self._first(data, self.HEADER_ALIASES["serial"]),
                     "produit": self._first(data, self.HEADER_ALIASES["produit"]) or default_product,
-                    "statut": self._first(data, self.HEADER_ALIASES["statut"]) or "Stock",
+                    "statut": self._first(data, self.HEADER_ALIASES["statut"]) or FINISHED_MANUFACTURING_STATUS,
                     "client": self._first(data, self.HEADER_ALIASES["client"]),
                     "date_fab": self._first(data, self.HEADER_ALIASES["date_fab"]),
                     "commentaire": self._first(data, self.HEADER_ALIASES["commentaire"]),
@@ -532,7 +531,7 @@ class ProductImportService:
             }
 
         status = str(item.get("statut", "")).strip() or QUALITY_IN_PROGRESS_STATUS
-        if status in {FINISHED_MANUFACTURING_STATUS, STOCK_STATUS}:
+        if status == FINISHED_MANUFACTURING_STATUS:
             status = QUALITY_IN_PROGRESS_STATUS
 
         if policy.is_admin:

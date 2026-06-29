@@ -580,17 +580,17 @@ class MainActivity : AppCompatActivity() {
         "corbeille" to 4
       ),
       qualityStats = mapOf("ok" to 126, "a_traiter" to 7),
-      qualityAlerts = demoProducts().filter { it.statut == "Controle qualite" },
+      qualityAlerts = demoProducts().filter { it.statut == "Contrôle qualité en cours" },
       systemFieldOptions = mapOf("client" to activeClientOptions)
     )
   }
 
   private fun demoProducts(): List<ProductDto> {
     return listOf(
-      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = "Stock", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = "Stock", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = "Controle qualite", emplacement = "Controle qualite", dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
-      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = "Expedie", emplacement = "Expedie", client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
+      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = "Produit fabriqué", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = "Produit fabriqué", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = "Contrôle qualité en cours", emplacement = "", dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
+      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = "Expédié", emplacement = "Client", client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
       ProductDto(serial = "T4-0004698", productFamily = "Embase T4", produit = "Embase T4", statut = "KO", emplacement = "SAV", dateFab = "2026-06-18", ordreFabrication = "OF-2375")
     )
   }
@@ -629,7 +629,7 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun showDemoProductDetail(serial: String) {
-    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = "Stock", emplacement = "Stock")
+    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = "Produit fabriqué", emplacement = "Stock")
     showDemoNativeScreen("Fiche produit", { showDemoProductDetail(serial) }) {
       val card = addCard()
       addText(product.serial.orEmpty(), card, 22f, true)
@@ -657,7 +657,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun showDemoQualityScreen(serial: String = "") {
     showDemoNativeScreen("Controle qualite", { showDemoQualityScreen(serial) }) {
-      val products = if (serial.isBlank()) demoProducts().filter { it.statut == "Controle qualite" } else listOfNotNull(demoProduct(serial))
+      val products = if (serial.isBlank()) demoProducts().filter { it.statut == "Contrôle qualité en cours" } else listOfNotNull(demoProduct(serial))
       if (products.isEmpty()) {
         addText("Aucun controle qualite demo en attente.", textSize = 15f, bold = true)
       }
@@ -675,7 +675,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun showDemoLogisticsScreen(serials: List<String> = listOf("T4-0004821", "T4-0004822")) {
     showDemoNativeScreen("Logistique", { showDemoLogisticsScreen(serials) }) {
-      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == "Stock" && it.emplacement == "Stock" }
+      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == "Produit fabriqué" && it.emplacement == "Stock" }
       addText("${accepted.size} produit(s) stock acceptes pour expedition.", textSize = 16f, bold = true)
       accepted.forEach { product ->
         val card = addCard()
@@ -908,7 +908,7 @@ class MainActivity : AppCompatActivity() {
         batchRejectedReasons.clear()
         scans.forEach { scan ->
           val product = demoProduct(scan.serial)
-          if (product?.statut == "Stock" && product.emplacement == "Stock") {
+          if (product?.statut == "Produit fabriqué" && product.emplacement == "Stock") {
             batchProducts[scan.serial] = product
           } else {
             batchRejectedReasons[scan.serial] = "Refuse : ${product?.emplacement ?: "introuvable"}"
@@ -1482,11 +1482,10 @@ class MainActivity : AppCompatActivity() {
               check.status == "trashed" -> {
                 batchRejectedReasons[scan.serial] = "$serial : dans la corbeille"
               }
-              !product.statut.orEmpty().equals("Fin de fabrication", ignoreCase = true) &&
-                !product.statut.orEmpty().equals("Stock", ignoreCase = true) -> {
+              !product.statut.orEmpty().equals("Produit fabriqué", ignoreCase = true) -> {
                 val statut = product.statut.orEmpty().ifBlank { "vide" }
                 batchRejectedReasons[scan.serial] =
-                  "$serial : fiche fin fabrication non validee (statut $statut)"
+                  "$serial : fiche de fin de fab non validee (statut $statut)"
               }
               !product.emplacement.orEmpty().equals("Stock", ignoreCase = true) -> {
                 val emplacement = product.emplacement.orEmpty().ifBlank { "vide" }
@@ -1691,7 +1690,7 @@ class MainActivity : AppCompatActivity() {
         serial = serial,
         produit = product,
         sousEnsembleId = categoryIdForName(categories, product),
-        statut = "Controle qualite",
+        statut = "Contrôle qualité en cours",
         dateFab = todayForProduct()
       )
     }
@@ -2548,7 +2547,7 @@ class MainActivity : AppCompatActivity() {
                 productFamilyId = productFamilyId,
                 sousEnsembleId = sousEnsembleId,
                 statut = status,
-                emplacement = if (status == "Stock") "Stock" else "",
+                emplacement = if (status == "Produit fabriqué") "Stock" else "",
                 client = client,
                 dateFab = dateFab,
                 ordreFabrication = ordreFabrication,
@@ -3105,7 +3104,7 @@ class MainActivity : AppCompatActivity() {
       finishBatchLot("Controle OK. Aucun statut disponible.")
       return
     }
-    var selectedIndex = statuses.indexOf("Stock").takeIf { it >= 0 } ?: 0
+    var selectedIndex = statuses.indexOf("Produit fabriqué").takeIf { it >= 0 } ?: 0
     AlertDialog.Builder(this)
       .setTitle("Situer les produits")
       .setMessage("Tous les controles sont OK. Choisis ou placer le lot.")
@@ -3136,8 +3135,8 @@ class MainActivity : AppCompatActivity() {
                   serial = serial,
                   produit = product.produit.orEmpty(),
                   produitSelect = product.produit.orEmpty(),
-                  statut = if (status == "Stock") product.statut.orEmpty() else status,
-                  emplacement = if (status == "Stock") "Stock" else product.emplacement.orEmpty(),
+                  statut = status,
+                  emplacement = if (status == "Produit fabriqué") "Stock" else product.emplacement.orEmpty(),
                   client = product.client.orEmpty(),
                   dateFab = product.dateFab.orEmpty(),
                   ordreFabrication = product.ordreFabrication.orEmpty(),

@@ -121,7 +121,7 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
     serials, order_number, products, error = _prepare_logistique_action(form, db, user, "expedier")
     if error is not None:
         return error
-    count = products.set_emplacement(serials, "Expedie", user)
+    count = products.ship(serials, user)
     ProductLogger(db).log(
         user,
         "*",
@@ -360,9 +360,9 @@ async def logistique_bundle_create(request: Request, db: Session = Depends(get_d
     bundle = BundleRepository(db).create_bundle(serials, order_number, user)
     if bundle is None:
         return redirect_to("/logistique", msg="Creation du bundle impossible.")
-    # Creer un bundle expedie aussi les produits (statut Expedie), comme l'action
-    # "Expedier sans bundle" (v2.4.0).
-    shipped = products.set_emplacement(serials, "Expedie", user)
+    # Creer un bundle expedie aussi les produits (statut Expédié + emplacement
+    # Client), comme l'action "Expedier sans bundle" (v2.4.0).
+    shipped = products.ship(serials, user)
     ProductLogger(db).log(
         user,
         bundle.serial,

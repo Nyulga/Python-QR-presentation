@@ -33,7 +33,7 @@ class AppSettingRepository:
     PUBLIC_PRODUCT_SHEET_SETTINGS = "public_product_sheet_settings"
     PUBLIC_BASE_URL = "public_base_url_override"
     SYSTEM_ATTRIBUTE_KEYS = ("emplacement", "client", "date_fab", "ordre_fabrication")
-    DEFAULT_SYSTEM_FIELD_OPTIONS = {"emplacement": ["Stock"]}
+    DEFAULT_SYSTEM_FIELD_OPTIONS = {"emplacement": ["Stock", "Client"]}
     # Etape de saisie d'un champ fixe (ou il se remplit). "logistique" l'affiche
     # en menu deroulant + saisie libre sur la page Logistique.
     SYSTEM_FIELD_STAGES = ("general", "production", "logistique")
