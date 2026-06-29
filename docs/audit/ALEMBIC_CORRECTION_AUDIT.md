@@ -214,10 +214,13 @@ baseline explicite restent à traiter (Phase 2).
 
 | Item | État |
 |---|---|
-| Commits atomiques (§10 mission) | ✅ 5 commits sur branche `hardening/alembic-production` (pas de merge main, pas de push) |
+| Commits atomiques (§10 mission) | ✅ branche `hardening/alembic-production` (pas de merge main, pas de push) |
 | Validation depuis un clone propre (§9.3 mission) | ✅ fait — voir ci-dessous |
-| Création effective des comptes SQL séparés sur l'instance | ⛔ au provisionnement (template fourni) |
-| Tests d'intégration base vierge isolée en CI (automatisé) | ⛔ à faire (le test manuel isolé ci-dessous est concluant) |
+| CI lint + tests (`.github/workflows/ci.yml`) | ✅ ajoutée (ruff + compile + pytest, testcontainers sur le runner) |
+| Couverture du code de durcissement | ✅ tests ajoutés : `test_config_validation` (12), `test_schema_validation` (4), `test_seed_reference_data` (1) |
+| Modèle de comptes SQL — cloisonnement | ✅ template validé sur base jetable (app sans DDL, public_reader read-only, isolé du principal) |
+| Création effective des comptes SQL sur l'instance | ⛔ au provisionnement (template prêt et vérifié) |
+| Déploiement NAS | ⛔ action sortante — sur décision explicite |
 
 ### Validation clone propre (§9.3) — ✅ concluante
 
