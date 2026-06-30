@@ -4,8 +4,8 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.29`
-- `versionCode`: `39`
+- `versionName`: `0.9.30`
+- `versionCode`: `40`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
 
 ## Variantes disponibles
@@ -120,6 +120,7 @@ Conclusion audit : l'APK est fonctionnel mais `MainActivity.kt` reste un god-fil
 - `GET /api/mobile/me`
 - `POST /api/mobile/logout`
 - `GET /api/mobile/scan/check`
+- `GET /api/mobile/resolve-token`
 - `POST /api/mobile/scan/save`
 - `GET /api/mobile/dashboard`
 - `POST /api/mobile/product/save`

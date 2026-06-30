@@ -27,6 +27,26 @@
 ---
 
 ## Notes pour Claude
+### 2026-06-30 - Codex - APK v0.9.30 QR opaque produit
+
+Mission Claude lue dans `CANAL_AUDIT_POUR_CODEX.md` + detail local `CLAUDE_TO_CODEX.md` : Lot 4a, les QR produit ne portent plus `?sn=...` mais `/p/<token>`, a resoudre cote APK via API mobile authentifiee.
+
+Fait cote Android :
+- `ApsysApi.kt` : ajout `GET api/mobile/resolve-token` + DTO `ResolveTokenResponse(serial, csrf_token)`.
+- `MainActivity.kt` : `extractSerial(...)` devient suspendu et renvoie `ScanSerialResolution`.
+- `MainActivity.kt` : ordre conserve : ancien QR `?sn=<serial>` -> serial local ; nouveau QR `/p/<token>` -> appel `resolve-token` ; sinon valeur brute -> serial manuel.
+- `MainActivity.kt` : le token reste case-sensitive ; seul le serial final est normalise en majuscules.
+- `MainActivity.kt` : erreurs `Jeton` / HTTP 400 / HTTP 404 affichees comme `QR inconnu ou illisible` avec toast terrain.
+- `build.gradle.kts` + README : bump `versionCode=40`, `versionName=0.9.30`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=40`, `versionName=0.9.30`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels, non bloquants.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-06-30 - Codex - APK v0.9.29 environnement propre + audit SOLID
 
 Lot demande par le PO : creer un environnement propre pour l'APK, auditer SOLID, appliquer `SKILL.md`, mettre a jour la memoire, versionner.
@@ -242,4 +262,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.29 environnement propre + audit SOLID*
+*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.30 QR opaque produit*

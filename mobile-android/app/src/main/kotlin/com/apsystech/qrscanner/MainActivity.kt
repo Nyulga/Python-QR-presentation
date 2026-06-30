@@ -24,6 +24,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -110,6 +111,8 @@ class MainActivity : AppCompatActivity() {
   private var cameraProvider: ProcessCameraProvider? = null
   private var lastScanValue = ""
   private var lastScanAt = 0L
+  private var lastRawScanValue = ""
+  private var lastRawScanAt = 0L
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -808,21 +811,51 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun handleQr(rawValue: String) {
-    val serial = extractSerial(rawValue)
+    val rawScan = rawValue.trim()
     val now = System.currentTimeMillis()
 
-    if (serial.isBlank()) {
+    if (rawScan.isBlank()) {
       return
     }
 
-    if (serial == lastScanValue && now - lastScanAt < 1600L) {
+    if (rawScan == lastRawScanValue && now - lastRawScanAt < 1600L) {
       return
     }
 
-    lastScanValue = serial
-    lastScanAt = now
+    lastRawScanValue = rawScan
+    lastRawScanAt = now
+    scanStatus.text = "Lecture QR..."
 
-    addOfflineScan(serial)
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          extractSerial(rawScan)
+        }
+      }
+
+      result
+        .onSuccess { resolution ->
+          updateCsrf(resolution.csrfToken)
+          val serial = resolution.serial
+          if (serial.isBlank()) {
+            return@onSuccess
+          }
+
+          val resolvedAt = System.currentTimeMillis()
+          if (serial == lastScanValue && resolvedAt - lastScanAt < 1600L) {
+            return@onSuccess
+          }
+
+          lastScanValue = serial
+          lastScanAt = resolvedAt
+          addOfflineScan(serial)
+        }
+        .onFailure { error ->
+          val message = qrScanErrorMessage(error)
+          scanStatus.text = message
+          Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+        }
+    }
   }
 
   private fun addOfflineScan(serial: String) {
@@ -1048,16 +1081,64 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun extractSerial(rawValue: String): String {
+  private suspend fun extractSerial(rawValue: String): ScanSerialResolution {
     val trimmed = rawValue.trim()
+    if (trimmed.isBlank()) {
+      return ScanSerialResolution("")
+    }
 
     return try {
       val uri = Uri.parse(trimmed)
       val serial = uri.getQueryParameter("sn")
-      (serial ?: trimmed).trim().uppercase(Locale.ROOT)
-    } catch (_: Exception) {
-      trimmed.uppercase(Locale.ROOT)
+      if (!serial.isNullOrBlank()) {
+        return ScanSerialResolution(normalizeSerial(serial))
+      }
+
+      val token = opaqueProductToken(uri)
+      if (!token.isNullOrBlank()) {
+        return resolveTokenToSerial(token)
+      }
+
+      ScanSerialResolution(normalizeSerial(trimmed))
+    } catch (error: Exception) {
+      if (trimmed.contains("/p/")) {
+        throw IllegalStateException("QR inconnu ou illisible", error)
+      }
+      ScanSerialResolution(normalizeSerial(trimmed))
     }
+  }
+
+  private fun opaqueProductToken(uri: Uri): String? {
+    val segments = uri.pathSegments
+    val markerIndex = segments.indexOf("p")
+    if (markerIndex < 0 || markerIndex >= segments.lastIndex) {
+      return null
+    }
+    return segments.lastOrNull()?.trim()?.takeIf { it.isNotBlank() }
+  }
+
+  private fun normalizeSerial(value: String): String {
+    return value.trim().uppercase(Locale.ROOT)
+  }
+
+  private fun qrScanErrorMessage(error: Throwable): String {
+    val message = error.localizedMessage.orEmpty()
+    return when {
+      message.contains("ultra debug", ignoreCase = true) -> "Mode demo : QR token non resolu sans serveur"
+      message.contains("Jeton", ignoreCase = true) -> "QR inconnu ou illisible"
+      message.contains("HTTP 400", ignoreCase = true) -> "QR inconnu ou illisible"
+      message.contains("HTTP 404", ignoreCase = true) -> "QR inconnu ou illisible"
+      else -> message.ifBlank { "Lecture QR impossible" }
+    }
+  }
+
+  private suspend fun resolveTokenToSerial(token: String): ScanSerialResolution {
+    val response = readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
+    val serial = response.serial.orEmpty()
+    if (serial.isBlank()) {
+      throw IllegalStateException("QR inconnu ou illisible")
+    }
+    return ScanSerialResolution(normalizeSerial(serial), response.csrfToken)
   }
 
   private fun handleBatchPrimaryAction() {
@@ -4036,6 +4117,11 @@ class MainActivity : AppCompatActivity() {
   }
 
 }
+
+data class ScanSerialResolution(
+  val serial: String,
+  val csrfToken: String? = null
+)
 
 data class HomeStatItem(
   val label: String,

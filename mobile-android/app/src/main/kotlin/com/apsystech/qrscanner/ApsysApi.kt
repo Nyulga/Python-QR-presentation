@@ -21,6 +21,9 @@ interface ApsysApi {
   @GET("api/mobile/scan/check")
   suspend fun checkScan(@Query("sn") serial: String): Response<ResponseBody>
 
+  @GET("api/mobile/resolve-token")
+  suspend fun resolveToken(@Query("token") token: String): Response<ResponseBody>
+
   @POST("api/mobile/scan/save")
   suspend fun saveScan(@Body request: SaveScanRequest): Response<ResponseBody>
 
@@ -154,6 +157,11 @@ data class ProductDto(
   @SerializedName("created_at") val createdAt: String? = null,
   @SerializedName("updated_at") val updatedAt: String? = null,
   @SerializedName("deleted_at") val deletedAt: String? = null
+)
+
+data class ResolveTokenResponse(
+  val serial: String? = null,
+  @SerializedName("csrf_token") val csrfToken: String? = null
 )
 
 data class ScanCheckResponse(

@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-06-30 - APK v0.9.30 QR opaque produit
+- Mission Claude : Lot 4a anti-enumeration, les nouveaux QR produit encodent `/p/<token>` ; l'APK doit appeler `GET /api/mobile/resolve-token?token=...` avec la session mobile authentifiee.
+- Changements : `ApsysApi.resolveToken`, DTO `ResolveTokenResponse`, `MainActivity.extractSerial` suspendu, `ScanSerialResolution`, gestion `?sn=` retrocompatible + `/p/<token>` + valeur brute.
+- Regle importante : ne jamais upper-case le token ; normaliser seulement le serial retourne ou saisi.
+- UX erreur : token invalide/inconnu (400/404/Jeton) -> `QR inconnu ou illisible` + toast. En ultra-debug, token non resolu sans serveur.
+- Version APK : `versionName 0.9.30`, `versionCode 40`.
+- Validation : compile/assemble intranetRelease OK ; `aapt` confirme 40 / 0.9.30 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ## Mise a jour Claude - 2026-06-30 - LOT 4a : QR a JETON OPAQUE (anti-enumeration), produits (v2.26.0)
 - Objectif : fermer l'enumeration du catalogue public (QR `?sn=AA0002` incrementable). Decision PO = CUTOVER DUR (site public ne resout plus une fiche PRODUIT par numero de serie -> 410 Gone). Serial reste imprime sous le QR + affiche ; n'est plus la cle d'acces.
 - Branche `hardening/lot4-qr-opaque` (depuis lot8-final). Lot 4a = PRODUITS seulement ; bundles = 4b a venir (QR Avery J8165 encore par numero).

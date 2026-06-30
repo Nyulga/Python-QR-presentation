@@ -45,8 +45,8 @@
 
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : environnement APK propre, audit SOLID, version Android 0.9.29 / code 39.
-- Etat : lot build valide ; ne pas modifier `mobile-android/` en parallele sans coordination tant que le commit APK n'est pas termine.
+- Objectif : environnement APK propre, audit SOLID, version Android 0.9.30 / code 40.
+- Etat : lot QR opaque build valide ; ne pas modifier `mobile-android/` en parallele sans coordination tant que le commit APK n'est pas termine.
 - Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-06-30.
 
@@ -65,7 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
-| `mobile-android/` | Codex Mobile APK | Environnement propre + audit SOLID + version Android 0.9.29 |
+| `mobile-android/` | Codex Mobile APK | QR opaque produit + version Android 0.9.30 |
 
 ## Réservation de version
 
