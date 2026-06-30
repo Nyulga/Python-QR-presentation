@@ -1,0 +1,4 @@
+# Trivy — liste des CVE acceptés en connaissance de cause.
+# Format : un CVE par ligne, commentaire obligatoire (risque + date d'acceptation).
+# Exemple :
+#   CVE-2023-XXXXX  # paquet X : RCE uniquement via endpoint non exposé ; fix prévu v2.30.0 — 2026-07-01

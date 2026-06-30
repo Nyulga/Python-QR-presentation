@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.25.4
+
+**LOT 6 audit sécurité 2026 — CI sécurité (gitleaks + pip-audit + trivy + bandit).**
+
+- **Workflow `.github/workflows/security.yml`** : 4 jobs de sécurité déclenchés sur
+  push, PR et hebdomadairement (cron lundi 03h00 UTC).
+  - *gitleaks* : détection de secrets dans le diff et l'historique git (bloquant).
+  - *pip-audit* : CVE sur les dépendances Python déclarées dans `pyproject.toml`
+    (bloquant).
+  - *trivy* : scan filesystem (deps + config) — bloquant sur `CRITICAL` uniquement ;
+    les exceptions justifiées vont dans `.trivyignore`.
+  - *bandit* : SAST Python sévérité MEDIUM+ (`-ll`) — bloquant.
+- **`.trivyignore`** : fichier vide versionné, prêt à recevoir des exceptions
+  documentées (CVE + raison + date).
+- **`pyproject.toml`** : `bandit[toml]` ajouté aux dev deps ; config `[tool.bandit]`
+  (cible `app/`, exclut `tests/` et `scripts/`, skip B704).
+- **`app/domain/mirror_sync.py`** : 5 annotations `# nosec B608` (SQL paramétré
+  interne, pas d'injection possible) ; 4 occurrences B704 couvertes par skip global.
+
 ## 2.25.3
 
 **LOT 7 audit sécurité 2026 — Docker hardening + logout POST/CSRF.**

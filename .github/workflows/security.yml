@@ -1,0 +1,81 @@
+name: Security
+
+# Analyses de sécurité séparées du CI fonctionnel (lint + tests).
+# Lancé : push, PR, et hebdomadaire (surveillance CVE nouvelles).
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1"  # Lundi 03:00 UTC
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Gitleaks — détection de secrets dans le diff et l'historique git.
+  # Bloquant : aucun secret ne doit entrer dans la base de code.
+  # ---------------------------------------------------------------------------
+  gitleaks:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet requis par gitleaks
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ---------------------------------------------------------------------------
+  # pip-audit — CVE dans les dépendances Python déclarées.
+  # Bloquant : une dépendance vulnérable connue doit être corrigée avant merge.
+  # ---------------------------------------------------------------------------
+  pip-audit:
+    name: Dependency CVE (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/gh-action-pip-audit@v1.1.0
+        with:
+          inputs: "."
+
+  # ---------------------------------------------------------------------------
+  # Trivy — scan du dépôt (dépendances + fichiers de config).
+  # Mode filesystem : rapide, ne nécessite pas de build Docker.
+  # Bloquant seulement sur CRITICAL pour limiter le bruit des premières runs.
+  # Ajouter des exceptions dans .trivyignore si un CVE est accepté en connaissance
+  # de cause (risque documenté + date d'acceptation requises).
+  # ---------------------------------------------------------------------------
+  trivy:
+    name: Vuln scan (trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          exit-code: "1"
+          severity: "CRITICAL"
+          trivyignores: ".trivyignore"
+
+  # ---------------------------------------------------------------------------
+  # Bandit — analyse statique de sécurité Python (SAST).
+  # Bloquant sur sévérité MEDIUM+ (flag -ll). Les faux positifs justifiés
+  # peuvent être réduits au silence avec `# nosec B<id>` dans le code source,
+  # accompagnés d'un commentaire expliquant pourquoi.
+  # ---------------------------------------------------------------------------
+  bandit:
+    name: Python SAST (bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install bandit
+        run: pip install "bandit[toml]>=1.7,<2"
+      - name: Run bandit
+        run: bandit -r app -c pyproject.toml -ll

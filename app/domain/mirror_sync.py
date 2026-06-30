@@ -335,18 +335,18 @@ class MirrorSyncService:
             WHERE UPPER(TRIM(p.serial)) IN ({placeholders})
               {deleted_filter}
             ORDER BY p.id
-            """,
+            """,  # nosec B608 — placeholders = ":serial_N" (SQLAlchemy bound) ; deleted_filter = constante statique
             params,
         )
 
     @staticmethod
     def _replace_rows(target, table_name: str, columns: list[str], rows: list[dict[str, Any]]) -> int:
-        target.execute(text(f"DELETE FROM {table_name}"))
+        target.execute(text(f"DELETE FROM {table_name}"))  # nosec B608 — table_name issu de LEGACY_MIRROR_TABLES (tuple interne)
         if not rows:
             return 0
         names = ", ".join(columns)
         values = ", ".join(f":{column}" for column in columns)
-        target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)
+        target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)  # nosec B608 — même origine ; valeurs = params SQLAlchemy liés
         return len(rows)
 
     def _clear_legacy_tables(self, target) -> None:
@@ -363,7 +363,7 @@ class MirrorSyncService:
                 {"table_name": table_name},
             ).scalar()
             if int(exists or 0):
-                target.execute(text(f"DELETE FROM {table_name}"))
+                target.execute(text(f"DELETE FROM {table_name}"))  # nosec B608 — table_name issu de LEGACY_MIRROR_TABLES (tuple interne)
 
     def _sync_public_bundles(self, target) -> int:
         app_settings = AppSettingRepository(self.source_db)
@@ -620,7 +620,7 @@ class MirrorSyncService:
               AND f.is_active = 1
               AND p.deleted_at IS NULL
             ORDER BY p.id, f.sort_order, f.id
-            """
+            """  # nosec B608 — ids = str(int(v)) pour chaque valeur : seules des entiers peuvent apparaître
         )
         values: dict[int, list[dict[str, Any]]] = {}
         for row in rows:

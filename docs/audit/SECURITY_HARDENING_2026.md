@@ -12,7 +12,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
 | 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
-| 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | à faire |
+| 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | ✅ PR en cours |
 | 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | à faire |
 | 8 | — | Revue finale + rapport | `hardening/lot8-final` | à faire |
 
@@ -207,6 +207,46 @@ docker compose up -d apsys-backup
 # Rebuild et restart (no-new-privileges + cap_drop + read_only activés au runtime)
 docker compose up -d --build
 ```
+
+---
+
+## LOT 6 — CI sécurité
+
+**Branche :** `hardening/lot6-ci-security`
+**Version cible :** v2.25.4
+
+### Problème identifié (audit §9)
+
+Aucune analyse de sécurité automatisée : secrets, CVE Python, vulnérabilités image,
+code dangereux. Un secret accidentellement commité ou une dépendance vulnérable
+pouvait passer inaperçu.
+
+### Solution retenue
+
+Nouveau workflow `.github/workflows/security.yml` avec 4 jobs indépendants :
+
+| Job | Outil | Déclencheur bloquant |
+|-----|-------|---------------------|
+| `gitleaks` | gitleaks-action v2 | Tout secret trouvé dans le diff/historique |
+| `pip-audit` | pypa/gh-action-pip-audit | Tout CVE connu sur les deps Python |
+| `trivy` | aquasecurity/trivy-action | Vulnérabilité CRITICAL (filesystem scan) |
+| `bandit` | bandit 1.7 | Tout finding MEDIUM+ dans `app/` |
+
+### Faux positifs gérés
+
+- **B704 (Markup XSS)** : skip global dans `[tool.bandit]` — `escape()` est toujours
+  appelé avant `Markup()` dans `app/core/templating.py`.
+- **B608 (SQL injection)** : 5 annotations `# nosec B608` dans `mirror_sync.py` —
+  `table_name` issu de constante interne, placeholders SQLAlchemy, `str(int(v))`.
+
+### Fichiers modifiés/créés
+
+| Fichier | Changement |
+|---------|-----------|
+| `.github/workflows/security.yml` | Nouveau — 4 jobs de sécurité |
+| `.trivyignore` | Nouveau — liste d'exceptions CVE (vide = aucune exception) |
+| `pyproject.toml` | `bandit[toml]` dans dev deps + `[tool.bandit]` config |
+| `app/domain/mirror_sync.py` | 5 annotations `# nosec B608` |
 
 ---
 
