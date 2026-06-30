@@ -24,6 +24,7 @@ from starlette.responses import RedirectResponse
 
 from app.core.database import get_db
 from app.core.security import verify_csrf
+from app.core.uow import transaction
 from app.core.templating import render
 from app.domain import shortcuts as registry
 from app.domain.constants import SCAN_ROLES
@@ -145,6 +146,6 @@ async def shortcuts_reset(request: Request, db: Session = Depends(get_db)):
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    UserShortcutRepository(db).reset(user.id)
-    db.commit()
+    with transaction(db):
+        UserShortcutRepository(db).reset(user.id)
     return redirect_to("/raccourcis", msg="Raccourcis réinitialisés.")
