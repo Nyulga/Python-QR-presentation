@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.25.2
+
+**LOT 2 audit sécurité 2026 — sauvegardes complètes (3 bases + SHA-256).**
+
+- **Dumps archive + miroir** : le service `apsys-backup` dumpe désormais les trois bases
+  (`main`, `archive`, `mirror`) au lieu de la seule base principale. Chaque base est
+  conditionnelle (désactivée si la variable correspondante est vide).
+- **Manifeste SHA-256** : fichier `manifest-YYYYMMDD-HHMM.sha256` généré à chaque session
+  (vérifiable avec `sha256sum -c`). Copié dans le répertoire offsite avec les dumps.
+- **Rétention étendue** : les trois familles de fichiers (main-*, archive-*, mirror-*)
+  + les manifests suivent la même rétention (7 j local, 30 j offsite).
+- **Compte dédié `apsys_qr_backup`** : `SELECT`-only sur les trois bases, aucun DDL.
+  Ajouté au template SQL (`database/provisioning/01_create_accounts.sql.example`) et
+  au modèle `.env.backup.example`.
+- **Doc restauration SQL** : `docs/database/ARCHIVE_BACKUP.md` — procédure de restore
+  depuis un dump compressé + vérification SHA-256 avant restauration.
+
+> Déploiement : créer le compte `apsys_qr_backup` sur MariaDB avant de redémarrer
+> `apsys-backup`. Mettre à jour `.env.backup` avec les nouvelles variables archive/miroir.
+
 ## 2.25.1
 
 **LOT 1 audit sécurité 2026 — isolation secrets par service (docker-compose).**

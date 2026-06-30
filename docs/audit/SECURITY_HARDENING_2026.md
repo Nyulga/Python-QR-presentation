@@ -9,7 +9,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 |-----|----------|-------|---------|--------|
 | 3 | P1 urgent | Rate-limit composite login | `hardening/lot3-login-ratelimit` | ✅ PR en cours |
 | 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
-| 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | à faire |
+| 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
 | 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | à faire |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | à faire |
@@ -115,11 +115,52 @@ docker compose up -d --build
 
 ---
 
-## LOT 2 — Sauvegardes complètes *(à planifier)*
+## LOT 2 — Sauvegardes complètes
 
-**Problème :** Le backup ne dumpe que `$MYSQL_DATABASE` (ni archive, ni miroir).
-**Solution prévue :** Ajouter dumps archive + miroir, manifest SHA-256, compte dédié,
-procédure de restore testée.
+**Branche :** `hardening/lot2-backups`
+**Version cible :** v2.25.2
+
+### Problème identifié (audit §7)
+
+Le service `apsys-backup` ne dumpait que `$MYSQL_DATABASE` (base principale).
+L'archive append-only et le miroir public n'avaient aucune sauvegarde SQL externe.
+Aucun manifeste d'intégrité. Compte applicatif utilisé pour le dump (droit excessif).
+
+### Solution retenue
+
+| Élément | Avant | Après |
+|---------|-------|-------|
+| Bases dumpées | principale seule | principale + archive + miroir (conditionnel) |
+| Intégrité | aucune | SHA-256 par session (`manifest-*.sha256`) |
+| Compte dump | `apsys_qr_app` (DML) | `apsys_qr_backup` (SELECT seul) |
+| Offsite | dump seul | dump + manifest |
+
+### Fichiers modifiés
+
+| Fichier | Changement |
+|---------|-----------|
+| `docker-compose.yml` | Commande backup enrichie (3 dumps + SHA-256 + rétention étendue) |
+| `.env.backup.example` | Ajout variables archive + miroir + compte dédié |
+| `database/provisioning/01_create_accounts.sql.example` | Compte `apsys_qr_backup` SELECT-only |
+| `docs/database/SQL_PRIVILEGES_MODEL.md` | Ligne `apsys_qr_backup` |
+| `docs/database/ARCHIVE_BACKUP.md` | Section dump SQL + procédure restore + SHA-256 |
+
+### Actions requises sur le NAS au déploiement
+
+```bash
+# 1. Créer le compte backup dans MariaDB
+docker compose run --rm db mariadb -u root -p"$$MYSQL_ROOT_PASSWORD" < \
+  database/provisioning/01_create_accounts.sql   # ou juste l'extrait §6
+
+# 2. Compléter .env.backup avec les nouvelles variables
+# MYSQL_ARCHIVE_USER=apsys_qr_backup
+# MYSQL_ARCHIVE_PASSWORD=<même mot de passe backup>
+# MYSQL_ARCHIVE_DATABASE=apsys_qr_archive
+# MYSQL_MIRROR_HOST= (laisser vide si pas de miroir configuré)
+
+# 3. Redémarrer le service backup
+docker compose up -d apsys-backup
+```
 
 ---
 
