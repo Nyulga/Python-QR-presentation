@@ -11,6 +11,7 @@ from app.domain.constants import (
     MISSING_ARTICLE_CHOICE,
     NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
+    SHIPPED_STATUS,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     is_missing_article_choice,
@@ -226,6 +227,8 @@ def scan_status_payload(product: Product | None, serial: str, user: User | None 
     emplacement = (product.emplacement or "").strip()
     if statut == NON_CONFORMING_STATUS:
         next_action = "non_conforming"
+    elif statut == SHIPPED_STATUS:
+        next_action = "view_product"
     elif statut == FINISHED_MANUFACTURING_STATUS:
         next_action = "move_to_stock" if emplacement != STOCK_LOCATION else "view_product"
     elif statut == MANUFACTURING_SHEET_STATUS:

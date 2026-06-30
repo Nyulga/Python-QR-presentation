@@ -139,7 +139,7 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
         needs_stock_location = product.emplacement != STOCK_LOCATION
         payload["needs_manufacturing_sheet"] = bool(
             plan["all_ok"]
-            and product.statut != FINISHED_MANUFACTURING_STATUS
+            and product.statut == MANUFACTURING_SHEET_STATUS
         )
         payload["ready_for_stock"] = bool(
             plan["all_ok"]

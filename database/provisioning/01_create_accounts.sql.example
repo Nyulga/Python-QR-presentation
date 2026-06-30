@@ -45,4 +45,12 @@ GRANT SELECT, INSERT, CREATE, ALTER, INDEX ON apsys_qr_archive.* TO 'apsys_qr_ar
 -- apsys_qr_restored). Droits limités à cette base ; jamais d'écriture sur la principale.
 GRANT SELECT, INSERT, DELETE, CREATE, ALTER, INDEX, DROP ON apsys_qr_restored.* TO 'apsys_qr_archive_admin'@'%';
 
+-- 6) Sauvegarde (dump SQL quotidien) : LECTURE SEULE sur les trois bases.
+--    Utilisé par le service `apsys-backup` via `.env.backup`. SELECT pur :
+--    aucun DDL, aucune écriture, aucun droit sur apsys_qr_restored.
+CREATE USER IF NOT EXISTS 'apsys_qr_backup'@'%' IDENTIFIED BY '<mdp-backup>';
+GRANT SELECT ON apsys_qr.*         TO 'apsys_qr_backup'@'%';
+GRANT SELECT ON apsys_qr_archive.* TO 'apsys_qr_backup'@'%';
+GRANT SELECT ON apsys_qr_mirror.*  TO 'apsys_qr_backup'@'%';
+
 FLUSH PRIVILEGES;

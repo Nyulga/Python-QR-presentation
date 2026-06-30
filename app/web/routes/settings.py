@@ -28,7 +28,7 @@ from app.domain.repositories import (
 )
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.public_assets import PublicAssetManager
-from app.domain.services import build_serial_url
+from app.domain.services import build_public_token_url
 
 from app.web.routes.common import (
     filter_int,
@@ -184,8 +184,10 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             "custom_fields": ProductFieldRepository(db).active_fields(),
             "public_sheet_settings": public_sheet_settings,
             "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
-            "qr_preview_url": build_serial_url(
-                "TT0002",
+            # Aperçu du lien QR public : exemple de jeton opaque (LOT 4), le
+            # numéro de série n'apparaît plus dans l'URL.
+            "qr_preview_url": build_public_token_url(
+                "Xk7Qm2Lp9Rt4",
                 settings.base_url,
                 settings_repo.qr_url_template(),
                 mirror_base_url=settings_repo.public_base_url(settings.mirror_base_url),

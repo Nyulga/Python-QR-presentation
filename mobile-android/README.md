@@ -4,8 +4,8 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.24`
-- `versionCode`: `34`
+- `versionName`: `0.9.30`
+- `versionCode`: `40`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
 
 ## Variantes disponibles
@@ -16,6 +16,12 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 - `intranetRelease` : variante non debug signee avec la cle debug Android locale pour tests NAS HTTP.
 
 Commandes utiles :
+
+La commande recommandee pour repartir d'un build Gradle nettoye est :
+
+```powershell
+.\scripts\build-clean-apk.ps1 -Variant intranetRelease -Offline
+```
 
 ```powershell
 .\gradlew.bat assembleDebug
@@ -29,6 +35,7 @@ APKs generes :
 - `app/build/outputs/apk/debug/app-debug.apk`
 - `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`
 - `app/build/outputs/apk/release/app-release-unsigned.apk`
+- `app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`
 
 ## Debug intranet
 
@@ -77,7 +84,7 @@ Configurer l'URL HTTPS de production au build :
 .\gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://votre-domaine.example/
 ```
 
-Pour generer une APK non debug utilisable sur le NAS intranet actuel en HTTP :
+Pour generer une APK non debug utilisable sur l'intranet actuel en HTTP :
 
 ```powershell
 .\gradlew.bat assembleIntranetRelease
@@ -98,12 +105,22 @@ Ne jamais versionner :
 - fichiers Gradle de signature ;
 - `local.properties`.
 
+
+## Environnement propre et audit architecture
+
+- Procedure reproductible : `docs/ENVIRONNEMENT_APK_PROPRE.md`.
+- Audit SOLID : `docs/AUDIT_SOLID_APK_2026-06-30.md`.
+- Script de build propre : `scripts/build-clean-apk.ps1`.
+
+Conclusion audit : l'APK est fonctionnel mais `MainActivity.kt` reste un god-file. Les futurs lots doivent extraire les regles pures et builders de payloads avant toute refonte UI massive.
+
 ## Endpoints Python utilises
 
 - `POST /api/mobile/login`
 - `GET /api/mobile/me`
 - `POST /api/mobile/logout`
 - `GET /api/mobile/scan/check`
+- `GET /api/mobile/resolve-token`
 - `POST /api/mobile/scan/save`
 - `GET /api/mobile/dashboard`
 - `POST /api/mobile/product/save`

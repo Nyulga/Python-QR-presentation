@@ -6,7 +6,9 @@ services:
     image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-db
     restart: unless-stopped
-    env_file: .env
+    # LOT 1 audit 2026 : MYSQL_ROOT_PASSWORD isolé dans .env.db (service db seul).
+    # L'application (apsys-qr) ne voit plus jamais le mot de passe root MariaDB.
+    env_file: .env.db
     environment:
       TZ: UTC
     command:
@@ -26,6 +28,8 @@ services:
       timeout: 5s
       retries: 20
       start_period: 60s
+    security_opt:
+      - no-new-privileges:true
 
   apsys-qr:
     build: .
@@ -52,6 +56,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Service de migration EXPLICITE de la base PRINCIPALE.
@@ -82,6 +93,13 @@ services:
     entrypoint: ["python", "scripts/db_migrate.py"]
     command: ["current"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # F2 — Création / réinitialisation du SUPERADMIN. Service dédié : l'entrypoint
@@ -103,6 +121,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/create_admin.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Service de migration EXPLICITE de la base MIROIR publique (historique Alembic
@@ -121,6 +146,13 @@ services:
     entrypoint: ["python", "scripts/mirror_migrate.py"]
     command: ["current"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Provisionnement de la base d'ARCHIVE append-only (backup total de la
@@ -145,6 +177,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/setup_archive_backup.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Restauration depuis l'archive append-only — SUPERADMIN uniquement (compte
@@ -168,6 +207,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/restore_from_archive.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # A07 — dump quotidien compressé. Rétention LOCALE 7 jours (volume app-backups).
   # Pré-câblage hors-NAS (F-backup) : contrôle d'intégrité (gzip -t), copie vers
@@ -180,10 +226,19 @@ services:
     image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-backup
     restart: unless-stopped
-    env_file: .env
+    # LOT 1 audit 2026 : backup lit .env.backup (MYSQL_USER/PASSWORD/DATABASE + OFFSITE_PATH).
+    # MYSQL_ROOT_PASSWORD absent volontairement : le dump n'en a pas besoin.
+    env_file: .env.backup
     depends_on:
       db:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     volumes:
       - app-backups:/backups
       - ${APSYS_BACKUP_OFFSITE_PATH:-./backups-offsite}:/offsite
@@ -191,25 +246,78 @@ services:
       - bash
       - -c
       - |
-        set -o pipefail  # un échec de mariadb-dump (avant gzip) doit faire échouer le pipeline
+        # LOT 2 audit 2026 : 3 dumps (principale + archive + miroir) + SHA-256.
+        # --single-transaction : InnoDB cohérent sans LOCK TABLES.
+        # --skip-triggers : compte backup (SELECT seul) n'a ni TRIGGER ni LOCK TABLES.
+        set -o pipefail
         while true; do
-          f="/backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz"
-          # --single-transaction : dump InnoDB cohérent SANS LOCK TABLES.
-          # --skip-triggers : le compte app (DML seul après révocation de l'auto-grant)
-          # n'a ni LOCK TABLES ni TRIGGER ; sans ces flags le dump échoue (1044/1227).
-          # Les triggers d'archive ne sont pas dans ce dump (recréés par archive-setup ;
-          # la sauvegarde de référence reste l'archive append-only).
-          if mariadb-dump --single-transaction --skip-triggers -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" | gzip > "$$f" && gzip -t "$$f"; then
-            find /backups -name '*.sql.gz' -mtime +7 -delete
+          ts=$$(date +%Y%m%d-%H%M)
+          errors=0
+
+          # --- Dump base PRINCIPALE ---
+          f_main="/backups/main-$$ts.sql.gz"
+          if mariadb-dump --single-transaction --skip-triggers \
+               -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" \
+               | gzip > "$$f_main" && gzip -t "$$f_main"; then
+            echo "main OK $$ts"
+          else
+            echo "BACKUP MAIN ECHEC $$(date)" >&2; rm -f "$$f_main"
+            errors=$$((errors+1))
+          fi
+
+          # --- Dump base ARCHIVE (si MYSQL_ARCHIVE_USER configuré) ---
+          if [ -n "$${MYSQL_ARCHIVE_USER:-}" ]; then
+            f_archive="/backups/archive-$$ts.sql.gz"
+            if mariadb-dump --single-transaction --skip-triggers \
+                 -h db -u "$$MYSQL_ARCHIVE_USER" -p"$$MYSQL_ARCHIVE_PASSWORD" \
+                 "$${MYSQL_ARCHIVE_DATABASE:-apsys_qr_archive}" \
+                 | gzip > "$$f_archive" && gzip -t "$$f_archive"; then
+              echo "archive OK $$ts"
+            else
+              echo "BACKUP ARCHIVE ECHEC $$(date)" >&2; rm -f "$$f_archive"
+              errors=$$((errors+1))
+            fi
+          fi
+
+          # --- Dump base MIROIR (si MYSQL_MIRROR_HOST configuré) ---
+          if [ -n "$${MYSQL_MIRROR_HOST:-}" ]; then
+            f_mirror="/backups/mirror-$$ts.sql.gz"
+            if mariadb-dump --single-transaction --skip-triggers \
+                 -h "$$MYSQL_MIRROR_HOST" -P "$${MYSQL_MIRROR_PORT:-3306}" \
+                 -u "$$MYSQL_MIRROR_USER" -p"$$MYSQL_MIRROR_PASSWORD" \
+                 "$$MYSQL_MIRROR_DATABASE" \
+                 | gzip > "$$f_mirror" && gzip -t "$$f_mirror"; then
+              echo "miroir OK $$ts"
+            else
+              echo "BACKUP MIROIR ECHEC $$(date)" >&2; rm -f "$$f_mirror"
+              errors=$$((errors+1))
+            fi
+          fi
+
+          # --- Manifeste SHA-256 (tous les dumps réussis de cette session) ---
+          sha256sum /backups/*-$$ts.sql.gz > "/backups/manifest-$$ts.sha256" 2>/dev/null || true
+
+          # --- Rétention locale : 7 jours ---
+          find /backups -name 'main-*.sql.gz'     -mtime +7 -delete
+          find /backups -name 'archive-*.sql.gz'  -mtime +7 -delete
+          find /backups -name 'mirror-*.sql.gz'   -mtime +7 -delete
+          find /backups -name 'manifest-*.sha256' -mtime +7 -delete
+
+          # --- Copie offsite (uniquement si 0 erreur) ---
+          if [ "$$errors" -eq 0 ]; then
             if [ -d /offsite ] && [ -w /offsite ]; then
-              cp "$$f" /offsite/ && find /offsite -name '*.sql.gz' -mtime +30 -delete && echo "Backup+offsite OK $$(date)"
+              cp /backups/*-$$ts.sql.gz /offsite/ 2>/dev/null || true
+              cp "/backups/manifest-$$ts.sha256" /offsite/ 2>/dev/null || true
+              find /offsite -name '*.sql.gz'        -mtime +30 -delete
+              find /offsite -name 'manifest-*.sha256' -mtime +30 -delete
+              echo "Backup+offsite OK $$(date)"
             else
               echo "Backup OK (offsite indisponible) $$(date)" >&2
             fi
           else
-            echo "BACKUP ECHEC $$(date)" >&2
-            rm -f "$$f"
+            echo "BACKUP PARTIEL ($$errors erreur(s)) — offsite ignoré $$(date)" >&2
           fi
+
           sleep 86400
         done
 

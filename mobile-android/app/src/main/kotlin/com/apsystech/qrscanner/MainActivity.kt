@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -23,7 +24,10 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -65,6 +69,12 @@ class MainActivity : AppCompatActivity() {
   private lateinit var scanner: BarcodeScanner
   private lateinit var cameraExecutor: ExecutorService
 
+  private val finishedManufacturingStatus = "Produit fabriqué"
+  private val qualityInProgressStatus = "Contrôle qualité en cours"
+  private val shippedStatus = "Expédié"
+  private val stockLocation = "Stock"
+  private val clientLocation = "Client"
+
   private lateinit var loginPanel: View
   private lateinit var menuPanel: View
   private lateinit var scannerPanel: View
@@ -101,6 +111,8 @@ class MainActivity : AppCompatActivity() {
   private var cameraProvider: ProcessCameraProvider? = null
   private var lastScanValue = ""
   private var lastScanAt = 0L
+  private var lastRawScanValue = ""
+  private var lastRawScanAt = 0L
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -130,11 +142,11 @@ class MainActivity : AppCompatActivity() {
   )
 
   private val fallbackStatuses = listOf(
-    "Stock",
-    "Vendu",
-    "Installé",
-    "Réparé",
-    "Réformé"
+    "Non affecté",
+    qualityInProgressStatus,
+    finishedManufacturingStatus,
+    shippedStatus,
+    "Non conforme"
   )
 
   private val cameraPermissionLauncher = registerForActivityResult(
@@ -149,6 +161,10 @@ class MainActivity : AppCompatActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(ContextCompat.getColor(this, R.color.apsys_blue_dark))
+    )
     WindowCompat.setDecorFitsSystemWindows(window, false)
     setContentView(R.layout.activity_main)
     applySystemBarInsets()
@@ -343,7 +359,7 @@ class MainActivity : AppCompatActivity() {
       }
     findViewById<Button>(R.id.tabHomeButton).setOnClickListener { showAtelierHomeScreen() }
     findViewById<Button>(R.id.tabProductsButton).setOnClickListener { openProductsScreen() }
-    findViewById<Button>(R.id.tabScanButton).setOnClickListener { showScannerScreen(ScannerMode.PRODUCTION_BATCH) }
+    findViewById<Button>(R.id.tabScanButton).setOnClickListener { showScannerModePicker() }
     findViewById<Button>(R.id.tabQualityButton).setOnClickListener { openQualityScreen() }
     findViewById<Button>(R.id.tabPlusButton).setOnClickListener { openPlusScreen() }
     findViewById<Button>(R.id.menuScanButton).setOnClickListener {
@@ -509,48 +525,37 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun renderAtelierHome(response: MobileDashboardResponse, demo: Boolean) {
-    val hero = addCard().apply {
-      setBackgroundResource(R.drawable.atelier_hero_background)
-      setPadding(dp(16), dp(16), dp(16), dp(16))
+    useNativeHomeLayout()
+    nativeContent.removeAllViews()
+
+    addHomeHeader()
+
+    val body = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      minimumHeight = resources.displayMetrics.heightPixels - dp(190)
+      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
+      setPadding(dp(12), dp(18), dp(12), dp(116))
     }
-    addText("INNLED QR", hero, 11f, true).setTextColor(ContextCompat.getColor(this, R.color.apsys_gold_light))
-    addText("Atelier mobile", hero, 24f, true).setTextColor(ContextCompat.getColor(this, android.R.color.white))
-    addText(
-      if (demo) "Mode ultra debug local : aucune connexion NAS." else "Production, controle qualite et logistique terrain.",
-      hero,
-      13f,
-      false
-    ).setTextColor(ContextCompat.getColor(this, android.R.color.white))
-
-    addActionCard(
-      tag = "QR",
-      title = "Scanner production",
-      subtitle = "Lot fabrication, affectation et fin fabrication",
-      primary = true
-    ) { showScannerScreen(ScannerMode.PRODUCTION_BATCH) }
-    addActionCard(
-      tag = "EXP",
-      title = "Scanner logistique",
-      subtitle = "Stock vers client, bundle ou expedition"
-    ) { showScannerScreen(ScannerMode.LOGISTICS) }
-
-    addSection("Vue rapide")
-    addStatStrip(
-      listOf(
-        "Non affectes" to stat(response.stats, "non_affecte"),
-        "En stock" to stat(response.stats, "stock"),
-        "QC OK" to stat(response.qualityStats, "ok"),
-        "QC a traiter" to stat(response.qualityStats, "a_traiter")
+    nativeContent.addView(
+      body,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
       )
     )
 
-    addSection("Taches terrain")
-    addActionCard("FAB", "Fin fabrication", "Valider le lot et mettre en stock") { openManufacturingScreen() }
-    addActionCard("QC", "Controle qualite", "Executer ou reprendre les controles") { openQualityScreen() }
-    addActionCard("PRD", "Produits", "Rechercher une fiche et ses mouvements") { openProductsScreen() }
-    addActionCard("+", "Plus", "Numeros, exports, utilisateurs") { openPlusScreen() }
+    addHomeScanCard(body)
+    addHomeSectionLabel("VUE RAPIDE", body)
+    addHomeStatGrid(
+      body,
+      listOf(
+        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.color.apsys_orange),
+        HomeStatItem("En stock", stat(response.stats, "stock"), R.color.apsys_green),
+        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.color.apsys_green),
+        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), android.R.color.holo_red_dark)
+      )
+    )
   }
-
   private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
     currentNativeScreen = reload
     stopCamera()
@@ -561,6 +566,7 @@ class MainActivity : AppCompatActivity() {
     webHeaderBar.visibility = View.GONE
     mobileTabBar.visibility = View.VISIBLE
     webTitleText.text = title
+    useNativeDefaultLayout()
     nativeContent.removeAllViews()
     render()
   }
@@ -573,24 +579,24 @@ class MainActivity : AppCompatActivity() {
       categories = fallbackProducts,
       statuses = fallbackStatuses,
       stats = mapOf(
-        "actifs" to 186,
-        "non_affecte" to 18,
-        "stock" to 42,
+        "actifs" to 192,
+        "non_affecte" to 185,
+        "stock" to 3,
         "sav" to 2,
         "corbeille" to 4
       ),
-      qualityStats = mapOf("ok" to 126, "a_traiter" to 7),
-      qualityAlerts = demoProducts().filter { it.statut == "Contrôle qualité en cours" },
+      qualityStats = mapOf("ok" to 4, "a_traiter" to 0),
+      qualityAlerts = demoProducts().filter { it.statut == qualityInProgressStatus },
       systemFieldOptions = mapOf("client" to activeClientOptions)
     )
   }
 
   private fun demoProducts(): List<ProductDto> {
     return listOf(
-      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = "Produit fabriqué", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = "Produit fabriqué", emplacement = "Stock", dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = "Contrôle qualité en cours", emplacement = "", dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
-      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = "Expédié", emplacement = "Client", client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
+      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
+      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = qualityInProgressStatus, emplacement = qualityInProgressStatus, dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
+      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = shippedStatus, emplacement = clientLocation, client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
       ProductDto(serial = "T4-0004698", productFamily = "Embase T4", produit = "Embase T4", statut = "KO", emplacement = "SAV", dateFab = "2026-06-18", ordreFabrication = "OF-2375")
     )
   }
@@ -629,7 +635,7 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun showDemoProductDetail(serial: String) {
-    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = "Produit fabriqué", emplacement = "Stock")
+    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = finishedManufacturingStatus, emplacement = stockLocation)
     showDemoNativeScreen("Fiche produit", { showDemoProductDetail(serial) }) {
       val card = addCard()
       addText(product.serial.orEmpty(), card, 22f, true)
@@ -657,7 +663,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun showDemoQualityScreen(serial: String = "") {
     showDemoNativeScreen("Controle qualite", { showDemoQualityScreen(serial) }) {
-      val products = if (serial.isBlank()) demoProducts().filter { it.statut == "Contrôle qualité en cours" } else listOfNotNull(demoProduct(serial))
+      val products = if (serial.isBlank()) demoProducts().filter { it.statut == qualityInProgressStatus } else listOfNotNull(demoProduct(serial))
       if (products.isEmpty()) {
         addText("Aucun controle qualite demo en attente.", textSize = 15f, bold = true)
       }
@@ -675,7 +681,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun showDemoLogisticsScreen(serials: List<String> = listOf("T4-0004821", "T4-0004822")) {
     showDemoNativeScreen("Logistique", { showDemoLogisticsScreen(serials) }) {
-      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == "Produit fabriqué" && it.emplacement == "Stock" }
+      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == finishedManufacturingStatus && it.emplacement == stockLocation }
       addText("${accepted.size} produit(s) stock acceptes pour expedition.", textSize = 16f, bold = true)
       accepted.forEach { product ->
         val card = addCard()
@@ -731,7 +737,7 @@ class MainActivity : AppCompatActivity() {
     }
     scanStatus.text = when (scannerMode) {
       ScannerMode.PRODUCTION_BATCH -> "Mode production : scanne le lot atelier"
-      ScannerMode.LOGISTICS -> "Mode logistique : seuls les produits en Stock passent"
+      ScannerMode.LOGISTICS -> "Mode logistique : Produit fabriqué + emplacement Stock"
     }
     if (BuildConfig.OFFLINE_DEMO && scans.isEmpty()) {
       seedDemoScansForMode()
@@ -799,27 +805,57 @@ class MainActivity : AppCompatActivity() {
       }
       scanStatus.text = when (scannerMode) {
         ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
-        ScannerMode.LOGISTICS -> "Scan logistique - verifie Emplacement = Stock"
+        ScannerMode.LOGISTICS -> "Scan logistique - vérifie Produit fabriqué + Stock"
       }
     }, ContextCompat.getMainExecutor(this))
   }
 
   private fun handleQr(rawValue: String) {
-    val serial = extractSerial(rawValue)
+    val rawScan = rawValue.trim()
     val now = System.currentTimeMillis()
 
-    if (serial.isBlank()) {
+    if (rawScan.isBlank()) {
       return
     }
 
-    if (serial == lastScanValue && now - lastScanAt < 1600L) {
+    if (rawScan == lastRawScanValue && now - lastRawScanAt < 1600L) {
       return
     }
 
-    lastScanValue = serial
-    lastScanAt = now
+    lastRawScanValue = rawScan
+    lastRawScanAt = now
+    scanStatus.text = "Lecture QR..."
 
-    addOfflineScan(serial)
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          extractSerial(rawScan)
+        }
+      }
+
+      result
+        .onSuccess { resolution ->
+          updateCsrf(resolution.csrfToken)
+          val serial = resolution.serial
+          if (serial.isBlank()) {
+            return@onSuccess
+          }
+
+          val resolvedAt = System.currentTimeMillis()
+          if (serial == lastScanValue && resolvedAt - lastScanAt < 1600L) {
+            return@onSuccess
+          }
+
+          lastScanValue = serial
+          lastScanAt = resolvedAt
+          addOfflineScan(serial)
+        }
+        .onFailure { error ->
+          val message = qrScanErrorMessage(error)
+          scanStatus.text = message
+          Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+        }
+    }
   }
 
   private fun addOfflineScan(serial: String) {
@@ -908,7 +944,7 @@ class MainActivity : AppCompatActivity() {
         batchRejectedReasons.clear()
         scans.forEach { scan ->
           val product = demoProduct(scan.serial)
-          if (product?.statut == "Produit fabriqué" && product.emplacement == "Stock") {
+          if (product?.statut == finishedManufacturingStatus && product.emplacement == stockLocation) {
             batchProducts[scan.serial] = product
           } else {
             batchRejectedReasons[scan.serial] = "Refuse : ${product?.emplacement ?: "introuvable"}"
@@ -1045,16 +1081,64 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun extractSerial(rawValue: String): String {
+  private suspend fun extractSerial(rawValue: String): ScanSerialResolution {
     val trimmed = rawValue.trim()
+    if (trimmed.isBlank()) {
+      return ScanSerialResolution("")
+    }
 
     return try {
       val uri = Uri.parse(trimmed)
       val serial = uri.getQueryParameter("sn")
-      (serial ?: trimmed).trim().uppercase(Locale.ROOT)
-    } catch (_: Exception) {
-      trimmed.uppercase(Locale.ROOT)
+      if (!serial.isNullOrBlank()) {
+        return ScanSerialResolution(normalizeSerial(serial))
+      }
+
+      val token = opaqueProductToken(uri)
+      if (!token.isNullOrBlank()) {
+        return resolveTokenToSerial(token)
+      }
+
+      ScanSerialResolution(normalizeSerial(trimmed))
+    } catch (error: Exception) {
+      if (trimmed.contains("/p/")) {
+        throw IllegalStateException("QR inconnu ou illisible", error)
+      }
+      ScanSerialResolution(normalizeSerial(trimmed))
     }
+  }
+
+  private fun opaqueProductToken(uri: Uri): String? {
+    val segments = uri.pathSegments
+    val markerIndex = segments.indexOf("p")
+    if (markerIndex < 0 || markerIndex >= segments.lastIndex) {
+      return null
+    }
+    return segments.lastOrNull()?.trim()?.takeIf { it.isNotBlank() }
+  }
+
+  private fun normalizeSerial(value: String): String {
+    return value.trim().uppercase(Locale.ROOT)
+  }
+
+  private fun qrScanErrorMessage(error: Throwable): String {
+    val message = error.localizedMessage.orEmpty()
+    return when {
+      message.contains("ultra debug", ignoreCase = true) -> "Mode demo : QR token non resolu sans serveur"
+      message.contains("Jeton", ignoreCase = true) -> "QR inconnu ou illisible"
+      message.contains("HTTP 400", ignoreCase = true) -> "QR inconnu ou illisible"
+      message.contains("HTTP 404", ignoreCase = true) -> "QR inconnu ou illisible"
+      else -> message.ifBlank { "Lecture QR impossible" }
+    }
+  }
+
+  private suspend fun resolveTokenToSerial(token: String): ScanSerialResolution {
+    val response = readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
+    val serial = response.serial.orEmpty()
+    if (serial.isBlank()) {
+      throw IllegalStateException("QR inconnu ou illisible")
+    }
+    return ScanSerialResolution(normalizeSerial(serial), response.csrfToken)
   }
 
   private fun handleBatchPrimaryAction() {
@@ -1149,6 +1233,7 @@ class MainActivity : AppCompatActivity() {
     context: MobileLogisticsContextResponse
   ) {
     addText("${serials.size} produit(s) en stock selectionne(s).", textSize = 16f, bold = true)
+    val itemCustomEditorsBySerial = mutableMapOf<String, List<CustomFieldEditor>>()
     serials.forEach { serial ->
       val product = batchProducts[serial]
       val card = addCard()
@@ -1159,6 +1244,15 @@ class MainActivity : AppCompatActivity() {
       addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
       addText("Client : ${product?.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
       addText("Date : ${product?.dateFab.orEmpty()}  |  OF : ${product?.ordreFabrication.orEmpty()}", card, 13f)
+
+      val specificFields = context.specificLogistiqueFieldsBySerial?.get(serial).orEmpty()
+      if (specificFields.isNotEmpty()) {
+        addText("Champs logistique du produit", card, 13f, true)
+      }
+      val values = context.customValues?.get(serial).orEmpty()
+      itemCustomEditorsBySerial[serial] = specificFields.map { field ->
+        addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
+      }
     }
 
     addSection("Champs logistique du lot")
@@ -1175,19 +1269,20 @@ class MainActivity : AppCompatActivity() {
       createBundleFromBatch(
         orderNumberInput.text?.toString().orEmpty(),
         systemValuesFromEditors(systemEditors),
-        customValuesFromEditors(customEditors)
+        customValuesFromEditors(customEditors),
+        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial)
       )
     }
     addButton("Expedier sans bundle", primary = true) {
       shipBatch(
         systemValuesFromEditors(systemEditors),
         customValuesFromEditors(customEditors),
-        orderNumberInput.text?.toString().orEmpty()
+        orderNumberInput.text?.toString().orEmpty(),
+        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial)
       )
     }
     addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
   }
-
   private fun addSystemFieldEditor(
     field: SystemFieldDto,
     serials: List<String>,
@@ -1271,10 +1366,24 @@ class MainActivity : AppCompatActivity() {
       .filterValues { it.isNotBlank() }
   }
 
+  private fun logisticsItemsFromEditors(
+    serials: List<String>,
+    batchEditors: List<CustomFieldEditor>,
+    rowEditorsBySerial: Map<String, List<CustomFieldEditor>>
+  ): List<MobileLogisticsItem> {
+    val batchValues = customValuesFromEditors(batchEditors)
+    return serials.map { serial ->
+      MobileLogisticsItem(
+        serial = serial,
+        customFields = batchValues + customValuesFromEditors(rowEditorsBySerial[serial].orEmpty())
+      )
+    }
+  }
   private fun createBundleFromBatch(
     orderNumber: String = "",
     systemFields: Map<String, String> = emptyMap(),
-    customFields: Map<String, String> = emptyMap()
+    customFields: Map<String, String> = emptyMap(),
+    items: List<MobileLogisticsItem> = emptyList()
   ) {
     val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
     if (serials.isEmpty()) {
@@ -1306,7 +1415,8 @@ class MainActivity : AppCompatActivity() {
                 serials = serials,
                 orderNumber = cleanOrderNumber,
                 systemFields = cleanSystemFields,
-                customFields = cleanCustomFields
+                customFields = cleanCustomFields,
+                items = items
               )
             ),
             BundleCreateResponse::class.java
@@ -1335,7 +1445,8 @@ class MainActivity : AppCompatActivity() {
   private fun shipBatch(
     systemFields: Map<String, String> = emptyMap(),
     customFields: Map<String, String> = emptyMap(),
-    orderNumber: String = ""
+    orderNumber: String = "",
+    items: List<MobileLogisticsItem> = emptyList()
   ) {
     val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
     if (serials.isEmpty()) {
@@ -1367,7 +1478,8 @@ class MainActivity : AppCompatActivity() {
                 serials = serials,
                 orderNumber = cleanOrderNumber,
                 systemFields = cleanSystemFields,
-                customFields = cleanCustomFields
+                customFields = cleanCustomFields,
+                items = items
               )
             ),
             ShipResponse::class.java
@@ -1482,16 +1594,24 @@ class MainActivity : AppCompatActivity() {
               check.status == "trashed" -> {
                 batchRejectedReasons[scan.serial] = "$serial : dans la corbeille"
               }
-              !product.statut.orEmpty().equals("Produit fabriqué", ignoreCase = true) -> {
+              !product.statut.orEmpty().equals(
+                check.finishedManufacturingStatus?.takeIf { it.isNotBlank() } ?: finishedManufacturingStatus,
+                ignoreCase = true
+              ) -> {
                 val statut = product.statut.orEmpty().ifBlank { "vide" }
+                val expected = check.finishedManufacturingStatus?.takeIf { it.isNotBlank() } ?: finishedManufacturingStatus
                 batchRejectedReasons[scan.serial] =
-                  "$serial : fiche de fin de fab non validee (statut $statut)"
+                  "$serial : fiche fin fabrication non validee (statut $statut, attendu $expected)"
               }
-              !product.emplacement.orEmpty().equals("Stock", ignoreCase = true) -> {
+              !product.emplacement.orEmpty().equals(
+                check.stockStatus?.takeIf { it.isNotBlank() } ?: stockLocation,
+                ignoreCase = true
+              ) -> {
                 val emplacement = product.emplacement.orEmpty().ifBlank { "vide" }
                 val statut = product.statut.orEmpty().ifBlank { "vide" }
+                val expected = check.stockStatus?.takeIf { it.isNotBlank() } ?: stockLocation
                 batchRejectedReasons[scan.serial] =
-                  "$serial : pas en stock (emplacement $emplacement, statut $statut)"
+                  "$serial : pas en stock (emplacement $emplacement, attendu $expected, statut $statut)"
               }
               else -> {
                 batchProducts[scan.serial] = product
@@ -1690,7 +1810,7 @@ class MainActivity : AppCompatActivity() {
         serial = serial,
         produit = product,
         sousEnsembleId = categoryIdForName(categories, product),
-        statut = "Contrôle qualité en cours",
+        statut = qualityInProgressStatus,
         dateFab = todayForProduct()
       )
     }
@@ -2072,14 +2192,366 @@ class MainActivity : AppCompatActivity() {
     webHeaderBar.visibility = View.GONE
     mobileTabBar.visibility = View.VISIBLE
     webTitleText.text = title
+    useNativeDefaultLayout()
     nativeContent.removeAllViews()
     addText("Chargement...", textSize = 15f, bold = true)
   }
 
+  private fun useNativeDefaultLayout() {
+    webPanel.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
+    nativeContent.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
+    nativeContent.setPadding(dp(16), dp(18), dp(16), dp(118))
+  }
+
+  private fun useNativeHomeLayout() {
+    webPanel.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_blue))
+    nativeContent.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_blue))
+    nativeContent.setPadding(0, 0, 0, 0)
+  }
+
+  private fun showScannerModePicker() {
+    stopCamera()
+    currentNativeScreen = { showScannerModePicker() }
+    loginPanel.visibility = View.GONE
+    menuPanel.visibility = View.GONE
+    scannerPanel.visibility = View.GONE
+    webPanel.visibility = View.VISIBLE
+    webHeaderBar.visibility = View.GONE
+    mobileTabBar.visibility = View.VISIBLE
+    webTitleText.text = "Scanner"
+    nativeContent.removeAllViews()
+    nativeContent.setPadding(0, 0, 0, 0)
+    webPanel.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
+    nativeContent.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
+
+    addScannerModeHeader()
+
+    val body = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      minimumHeight = resources.displayMetrics.heightPixels - dp(120)
+      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
+      setPadding(dp(26), dp(22), dp(26), dp(116))
+    }
+    nativeContent.addView(
+      body,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    )
+
+    addText("Que voulez-vous scanner ?", body, 19f, true).apply {
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+      setPadding(0, 0, 0, dp(4))
+    }
+    addText(
+      "Choisissez le mode adapté à votre poste. La liste de scan en cours est propre à chaque mode.",
+      body,
+      13f,
+      false
+    ).apply {
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+      setLineSpacing(0f, 1.18f)
+      setPadding(0, 0, 0, dp(22))
+    }
+
+    addScannerModeCard(
+      parent = body,
+      icon = "▣",
+      eyebrow = "LOT DE FABRICATION",
+      title = "Scan production",
+      description = "Scanner le lot atelier, vérifier les numéros, affecter le type, lancer les contrôles qualité puis la mise en stock.",
+      iconBackground = R.drawable.atelier_mode_icon_production
+    ) {
+      showScannerScreen(ScannerMode.PRODUCTION_BATCH)
+    }
+    addScannerModeCard(
+      parent = body,
+      icon = "■",
+      eyebrow = "STOCK → EXPÉDITION",
+      title = "Scan logistique",
+      description = "Vérifier les produits en stock, préparer l’expédition, créer un bundle et expédier.",
+      iconBackground = R.drawable.atelier_mode_icon_logistics
+    ) {
+      showScannerScreen(ScannerMode.LOGISTICS)
+    }
+
+    if (BuildConfig.OFFLINE_DEMO) {
+      addText(
+        "ⓘ  Mode ultra debug actif : données simulées, sans NAS ni API.",
+        body,
+        12f,
+        false
+      ).apply {
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+        setPadding(dp(4), dp(10), 0, 0)
+      }
+    }
+  }
+
+  private fun addScannerModeHeader() {
+    val header = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      minimumHeight = dp(120)
+      setBackgroundResource(R.drawable.atelier_home_header_background)
+      setPadding(dp(26), dp(28), dp(26), dp(16))
+    }
+    nativeContent.addView(
+      header,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    )
+
+    header.addView(TextView(this).apply {
+      text = "‹"
+      gravity = Gravity.CENTER
+      textSize = 34f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
+      setBackgroundResource(R.drawable.atelier_mode_back_button)
+      setOnClickListener { showAtelierHomeScreen() }
+    }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
+
+    val titles = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
+    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    addText("Scanner un QR", titles, 18f, true).apply {
+      setPadding(0, 0, 0, 0)
+      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
+    }
+    addText("CHOISIR LE MODE", titles, 10f, true).apply {
+      letterSpacing = 0.18f
+      setPadding(0, dp(2), 0, 0)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
+    }
+
+    if (BuildConfig.OFFLINE_DEMO) {
+      header.addView(TextView(this).apply {
+        text = "• DÉMO"
+        gravity = Gravity.CENTER
+        textSize = 10f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
+        setBackgroundResource(R.drawable.atelier_demo_badge)
+      }, LinearLayout.LayoutParams(dp(58), dp(26)))
+    }
+  }
+
+  private fun addScannerModeCard(
+    parent: LinearLayout,
+    icon: String,
+    eyebrow: String,
+    title: String,
+    description: String,
+    iconBackground: Int,
+    onClick: () -> Unit
+  ) {
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      isClickable = true
+      isFocusable = true
+      minimumHeight = dp(150)
+      setPadding(dp(20), dp(18), dp(18), dp(18))
+      setBackgroundResource(R.drawable.atelier_mode_card_background)
+      setOnClickListener { onClick() }
+    }
+    parent.addView(
+      card,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply { bottomMargin = dp(16) }
+    )
+
+    card.addView(TextView(this).apply {
+      text = icon
+      gravity = Gravity.CENTER
+      textSize = 22f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
+      setBackgroundResource(iconBackground)
+    }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(14) })
+
+    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    addText(eyebrow, texts, 10f, true).apply {
+      letterSpacing = 0.16f
+      setPadding(0, 0, 0, dp(2))
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
+    }
+    addText(title, texts, 19f, true).apply {
+      setPadding(0, 0, 0, dp(10))
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+    }
+    addText(description, texts, 13f, false).apply {
+      setPadding(0, 0, 0, 0)
+      setLineSpacing(0f, 1.18f)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+    }
+
+    card.addView(TextView(this).apply {
+      text = "›"
+      gravity = Gravity.CENTER
+      textSize = 30f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
+      alpha = 0.42f
+    }, LinearLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT))
+  }
+  private fun addHomeHeader() {
+    val header = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      minimumHeight = dp(198)
+      setBackgroundResource(R.drawable.atelier_home_header_background)
+      setPadding(dp(16), dp(24), dp(16), dp(22))
+    }
+    nativeContent.addView(
+      header,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    )
+
+    val brandRow = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
+    header.addView(brandRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+
+    brandRow.addView(TextView(this).apply {
+      text = "innled"
+      textSize = 21f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
+    })
+    brandRow.addView(TextView(this).apply {
+      text = "QR"
+      textSize = 9f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
+      setPadding(dp(8), dp(2), 0, 0)
+    })
+    brandRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+    brandRow.addView(TextView(this).apply {
+      text = "◔"
+      gravity = Gravity.CENTER
+      textSize = 19f
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
+      setBackgroundResource(R.drawable.atelier_moon_badge)
+    }, LinearLayout.LayoutParams(dp(42), dp(42)))
+
+    addText("FOCUS DU JOUR", header, 11f, true).apply {
+      letterSpacing = 0.18f
+      setPadding(0, dp(14), 0, dp(3))
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
+    }
+    addText("Pensez à renseigner les contrôles\nqualité !", header, 21f, true).apply {
+      setLineSpacing(0f, 1.05f)
+      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
+    }
+  }
+
+  private fun addHomeScanCard(parent: LinearLayout) {
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      isClickable = true
+      isFocusable = true
+      minimumHeight = dp(82)
+      setPadding(dp(18), dp(14), dp(18), dp(14))
+      setBackgroundResource(R.drawable.atelier_home_scan_background)
+      setOnClickListener { showScannerModePicker() }
+    }
+    parent.addView(
+      card,
+      LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply { bottomMargin = dp(20) }
+    )
+
+    card.addView(TextView(this).apply {
+      text = "▣"
+      gravity = Gravity.CENTER
+      textSize = 20f
+      setTypeface(typeface, Typeface.BOLD)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+      setBackgroundResource(R.drawable.atelier_home_icon_badge)
+    }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(16) })
+
+    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    addText("Scanner un QR", texts, 17f, true).apply {
+      setPadding(0, 0, 0, 0)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+    }
+    addText("Ouvrir un produit instantanément", texts, 11f, false).apply {
+      setPadding(0, 0, 0, 0)
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
+      alpha = 0.72f
+    }
+  }
+
+  private fun addHomeSectionLabel(title: String, parent: LinearLayout) {
+    addText(title, parent, 11f, true).apply {
+      letterSpacing = 0.18f
+      setPadding(dp(4), 0, 0, dp(8))
+      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
+    }
+  }
+
+  private fun addHomeStatGrid(parent: LinearLayout, items: List<HomeStatItem>) {
+    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
+      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      parent.addView(
+        row,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { if (rowIndex > 0) topMargin = dp(12) }
+      )
+      rowItems.forEachIndexed { index, item ->
+        row.addView(
+          homeStatCell(item),
+          LinearLayout.LayoutParams(0, dp(84), 1f).apply {
+            if (index > 0) leftMargin = dp(14)
+          }
+        )
+      }
+    }
+  }
+
+  private fun homeStatCell(item: HomeStatItem): LinearLayout {
+    return LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(18), dp(10), dp(14), dp(10))
+      setBackgroundResource(R.drawable.atelier_home_stat_card)
+      addView(TextView(this@MainActivity).apply {
+        text = item.value.toString()
+        textSize = 27f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(ContextCompat.getColor(this@MainActivity, item.colorRes))
+      })
+      addView(TextView(this@MainActivity).apply {
+        text = item.label
+        textSize = 12f
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
+        alpha = 0.78f
+      })
+    }
+  }
   private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
     val card = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(dp(14), dp(12), dp(14), dp(12))
+      setPadding(dp(16), dp(14), dp(16), dp(14))
       setBackgroundResource(R.drawable.atelier_card_background)
     }
     parent.addView(
@@ -2088,8 +2560,8 @@ class MainActivity : AppCompatActivity() {
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT
       ).apply {
-        topMargin = dp(10)
-        bottomMargin = dp(2)
+        topMargin = dp(8)
+        bottomMargin = dp(4)
       }
     )
     return card
@@ -2122,8 +2594,8 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun addSection(title: String, parent: LinearLayout = nativeContent) {
-    addText(title, parent, 18f, true).apply {
-      setPadding(0, dp(16), 0, dp(6))
+    addText(title, parent, 21f, true).apply {
+      setPadding(0, dp(20), 0, dp(8))
       setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
     }
   }
@@ -2236,35 +2708,36 @@ class MainActivity : AppCompatActivity() {
       gravity = Gravity.CENTER_VERTICAL
       isClickable = true
       isFocusable = true
-      setPadding(dp(14), dp(13), dp(14), dp(13))
+      minimumHeight = dp(if (primary) 88 else 84)
+      setPadding(dp(16), dp(16), dp(16), dp(16))
       setBackgroundResource(if (primary) R.drawable.atelier_scan_cta_background else R.drawable.atelier_card_background)
       setOnClickListener { onClick() }
     }
     val badge = TextView(this).apply {
       text = tag
       gravity = Gravity.CENTER
-      textSize = 12f
+      textSize = if (primary) 15f else 14f
       setTypeface(typeface, Typeface.BOLD)
       setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
       setBackgroundResource(if (primary) R.drawable.atelier_soft_panel else R.drawable.control_background)
     }
     card.addView(
       badge,
-      LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+      LinearLayout.LayoutParams(dp(58), dp(58)).apply { rightMargin = dp(14) }
     )
     val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    addText(title, texts, 15f, true).apply {
+    addText(title, texts, if (primary) 19f else 18f, true).apply {
       setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
     }
-    addText(subtitle, texts, 12f, false).apply {
+    addText(subtitle, texts, 14f, false).apply {
       setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
     }
     card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     parent.addView(
       card,
       LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = dp(9)
-        bottomMargin = dp(3)
+        topMargin = dp(if (primary) 14 else 10)
+        bottomMargin = dp(4)
       }
     )
     return card
@@ -2308,7 +2781,7 @@ class MainActivity : AppCompatActivity() {
   private fun addStatStrip(items: List<Pair<String, Int>>) {
     val container = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(dp(10), dp(10), dp(10), dp(10))
+      setPadding(dp(12), dp(12), dp(12), dp(12))
       setBackgroundResource(R.drawable.atelier_soft_panel)
     }
     nativeContent.addView(
@@ -2332,19 +2805,19 @@ class MainActivity : AppCompatActivity() {
           ViewGroup.LayoutParams.MATCH_PARENT,
           ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-          if (rowIndex > 0) topMargin = dp(8)
+          if (rowIndex > 0) topMargin = dp(10)
         }
       )
       rowItems.forEachIndexed { index, item ->
         row.addView(
           statCell(item.first, item.second),
           LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            if (index > 0) leftMargin = dp(8)
+            if (index > 0) leftMargin = dp(10)
           }
         )
       }
       if (rowItems.size == 1) {
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(8) })
+        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(10) })
       }
     }
   }
@@ -2352,17 +2825,18 @@ class MainActivity : AppCompatActivity() {
   private fun statCell(label: String, value: Int): LinearLayout {
     return LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(dp(10), dp(9), dp(10), dp(9))
+      minimumHeight = dp(82)
+      setPadding(dp(12), dp(10), dp(12), dp(10))
       setBackgroundResource(R.drawable.atelier_card_background)
       addView(TextView(this@MainActivity).apply {
         text = value.toString()
-        textSize = 24f
+        textSize = 31f
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
       })
       addView(TextView(this@MainActivity).apply {
         text = label
-        textSize = 12f
+        textSize = 14f
         setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
       })
     }
@@ -2547,7 +3021,7 @@ class MainActivity : AppCompatActivity() {
                 productFamilyId = productFamilyId,
                 sousEnsembleId = sousEnsembleId,
                 statut = status,
-                emplacement = if (status == "Produit fabriqué") "Stock" else "",
+                emplacement = if (status == finishedManufacturingStatus) stockLocation else "",
                 client = client,
                 dateFab = dateFab,
                 ordreFabrication = ordreFabrication,
@@ -2625,7 +3099,10 @@ class MainActivity : AppCompatActivity() {
         val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { todayForProduct() }, card)
         val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
         val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = response.productionFields.orEmpty().map { field ->
+        val customEditors = customFieldsForItem(
+          response.productionFields,
+          response.specificProductionFieldsBySerial?.get(serial)
+        ).map { field ->
           addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
         }
         editors.add(
@@ -2663,7 +3140,10 @@ class MainActivity : AppCompatActivity() {
         addText("Date : ${product.dateFab.orEmpty()}  |  OF : ${product.ordreFabrication.orEmpty()}", card, 13f)
         val selectedInput = addCheckBox("Selectionner pour entree stock", defaultChecked, card)
         val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = response.logistiqueFields.orEmpty().map { field ->
+        val customEditors = customFieldsForItem(
+          response.logistiqueFields,
+          response.specificLogistiqueFieldsBySerial?.get(serial)
+        ).map { field ->
           addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
         }
         stockEditors.add(
@@ -2765,6 +3245,15 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  private fun customFieldsForItem(
+    commonFields: List<CustomFieldDto>?,
+    specificFields: List<CustomFieldDto>?
+  ): List<CustomFieldDto> {
+    val seen = mutableSetOf<Int>()
+    return (commonFields.orEmpty() + specificFields.orEmpty()).filter { field ->
+      seen.add(field.id)
+    }
+  }
   private fun addCustomFieldEditor(
     field: CustomFieldDto,
     currentValue: String,
@@ -3104,7 +3593,7 @@ class MainActivity : AppCompatActivity() {
       finishBatchLot("Controle OK. Aucun statut disponible.")
       return
     }
-    var selectedIndex = statuses.indexOf("Produit fabriqué").takeIf { it >= 0 } ?: 0
+    var selectedIndex = statuses.indexOf(finishedManufacturingStatus).takeIf { it >= 0 } ?: 0
     AlertDialog.Builder(this)
       .setTitle("Situer les produits")
       .setMessage("Tous les controles sont OK. Choisis ou placer le lot.")
@@ -3136,7 +3625,7 @@ class MainActivity : AppCompatActivity() {
                   produit = product.produit.orEmpty(),
                   produitSelect = product.produit.orEmpty(),
                   statut = status,
-                  emplacement = if (status == "Produit fabriqué") "Stock" else product.emplacement.orEmpty(),
+                  emplacement = if (status == finishedManufacturingStatus) stockLocation else product.emplacement.orEmpty(),
                   client = product.client.orEmpty(),
                   dateFab = product.dateFab.orEmpty(),
                   ordreFabrication = product.ordreFabrication.orEmpty(),
@@ -3628,6 +4117,17 @@ class MainActivity : AppCompatActivity() {
   }
 
 }
+
+data class ScanSerialResolution(
+  val serial: String,
+  val csrfToken: String? = null
+)
+
+data class HomeStatItem(
+  val label: String,
+  val value: Int,
+  val colorRes: Int
+)
 
 data class OfflineScan(
   val serial: String,

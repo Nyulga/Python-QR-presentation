@@ -1,3 +1,36 @@
+## Mise a jour Codex - 2026-06-30 - APK v0.9.30 QR opaque produit
+- Mission Claude : Lot 4a anti-enumeration, les nouveaux QR produit encodent `/p/<token>` ; l'APK doit appeler `GET /api/mobile/resolve-token?token=...` avec la session mobile authentifiee.
+- Changements : `ApsysApi.resolveToken`, DTO `ResolveTokenResponse`, `MainActivity.extractSerial` suspendu, `ScanSerialResolution`, gestion `?sn=` retrocompatible + `/p/<token>` + valeur brute.
+- Regle importante : ne jamais upper-case le token ; normaliser seulement le serial retourne ou saisi.
+- UX erreur : token invalide/inconnu (400/404/Jeton) -> `QR inconnu ou illisible` + toast. En ultra-debug, token non resolu sans serveur.
+- Version APK : `versionName 0.9.30`, `versionCode 40`.
+- Validation : compile/assemble intranetRelease OK ; `aapt` confirme 40 / 0.9.30 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+## Mise a jour Claude - 2026-06-30 - LOT 4a : QR a JETON OPAQUE (anti-enumeration), produits (v2.26.0)
+- Objectif : fermer l'enumeration du catalogue public (QR `?sn=AA0002` incrementable). Decision PO = CUTOVER DUR (site public ne resout plus une fiche PRODUIT par numero de serie -> 410 Gone). Serial reste imprime sous le QR + affiche ; n'est plus la cle d'acces.
+- Branche `hardening/lot4-qr-opaque` (depuis lot8-final). Lot 4a = PRODUITS seulement ; bundles = 4b a venir (QR Avery J8165 encore par numero).
+- Jeton : `app/domain/services/public_token.py` (`generate_public_token` = secrets.token_urlsafe(10) ~80 bits ; `is_valid_public_token` ; `build_public_token_url`). Template par defaut -> `{mirror_base_url}/p/{public_token}` (DEFAULT_QR_URL_TEMPLATE dans repositories/settings.py).
+- Schema : `Serial_Number.public_token` VARCHAR(32) UNIQUE NULL (modele + migration `alembic/versions/0002_add_public_token` AVEC backfill Python ligne a ligne). Miroir : `mirror_public_product_sheets.public_token` (`alembic/mirror/versions/0002_mirror_add_public_token`).
+- Generation jeton a la creation produit : `product_write.py` `_upsert_product` (a l'INSERT, ABSENT du on_duplicate_key_update -> preserve en update) et `insert_generated`. IMPORT PARESSEUX (function-level) de generate_public_token sinon CYCLE (services/__init__ reimporte repositories pendant l'init du package repositories).
+- Etiquettes : `_serial_url(serial, db)` (web + api routes/serial.py) resout le jeton via `ProductRepository.public_tokens_for([serial])` puis `build_public_token_url`. Apercu reglages idem.
+- Public : route `/p/{token}` (`app/public_main.py` -> `read_public_product_by_token`). `/product`, `/`, `/lookup` -> 410 pour serials produit (`_serial_lookup_gone`) ; bundle BDL toujours redirige vers /bundle. `build_serial_url` CONSERVE (tests) mais plus utilise en prod.
+- APK : nouvel endpoint AUTHENTIFIE `GET /api/mobile/resolve-token?token=` (mobile.py) -> `ProductRepository.serial_for_public_token`. Contrat dans `CLAUDE_TO_CODEX.md` (gitignore, domaine reel) ET `docs/ai/CANAL_AUDIT_POUR_CODEX.md` (suivi, placeholder). Anciennes `?sn=` restent lisibles cote APK (retrocompat).
+- Tests : test_public_token.py, test_public_token_repository.py, test_public_app_cutover.py, maj test_mirror_sync_run_integration.py. Suite avant : 246 passed/21 skipped ; nouveaux : 22 passed ; ruff app OK.
+- SECU : `sav.votre-domaine.fr` (domaine reel) SCRUBE des fichiers suivis -> placeholder `sav.votre-domaine.fr`. Vrai domaine uniquement dans CLAUDE_TO_CODEX.md (gitignore).
+- DEPLOIEMENT NAS : `migrate upgrade` + `mirror-migrate upgrade` + `archive-setup` + rebuild ; REIMPRIMER les etiquettes des produits en circulation.
+- RESTE : 4b bundles (colonne bundles.public_token + migration + sync mirror_public_bundles + route /b/{token} + cutover /bundle?sn=) ; APK Codex (extractSerial + resolve-token).
+
+## Mise a jour Codex - 2026-06-30 - APK v0.9.29 environnement propre + audit SOLID
+- Objectif utilisateur : creer un environnement de travail APK propre, auditer le respect SOLID de l'app mobile, appliquer `SKILL.md`, mettre a jour la memoire et versionner le lot.
+- Etat reel : branche `hardening/lot5-deploy-script`, repo au-dessus du merge Alembic v2.24.0, tete locale observee `0ab211cb` (v2.25.4). Perimetre du lot limite a `mobile-android/` + docs de coordination.
+- Version APK reservee/appliquee : `versionName 0.9.29`, `versionCode 39`.
+- Environnement propre : `mobile-android/docs/ENVIRONNEMENT_APK_PROPRE.md` + `mobile-android/scripts/build-clean-apk.ps1` (clean Gradle, variantes debug/ultraDebug/intranetRelease/release/all, option `--offline`).
+- Audit SOLID : `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`. Verdict : APK fonctionnel mais non conforme SOLID ; `MainActivity.kt` est un god-file (4110 lignes, environ 155 fonctions), melange UI/navigation/API/demo/workflows.
+- Decision : pas de refactor massif immediat sans filet. Prochains lots recommandes : extraire regles pures scan/logistique, isoler demo, puis decouper UI par ecran.
+- Validation : compile/assemble intranetRelease OK ; `aapt` confirme versionCode 39 / versionName 0.9.29 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- A ne pas oublier : attendre la spec Claude dans `CANAL_AUDIT_POUR_CODEX.md` avant toute modification du nouveau QR/token ; ne pas transformer l'APK en WebView ; ne pas faire porter les regles metier uniquement cote Android.
+
 ## Mise a jour Claude - 2026-06-30 - Refactor god files RECONCILIE sur main (branche refactor/god-files-on-main, v2.23.2)
 - CONTEXTE : le refactor god-files avait diverge a v2.22.1 (avant le renommage statuts). Strategie choisie (cf. docs/ai/RECONCILIATION_STATUTS_v2.23.md) : **re-appliquer le refactor SUR main** (v2.23.1, renommage statuts en PROD) -> nouvelle branche `refactor/god-files-on-main` depuis origin/main. La logique statuts de main est preservee PAR CONSTRUCTION (on opere sur SON code). Hardening Alembic = chantier separe, NON inclus.
 - LOTS RE-APPLIQUES (commits separes) : code mort (orphelins+CSS .err-*), rebrand Apsys->Innled (dont database.py, cookie innled_session, exports innled_qr_* ; base/user MySQL apsys_qr INTOUCHES), ui_text_defaults, quality_details (dedup + retrait _quality_result_from_details mort), product.py 3-split (product_field/alert), referentiel.py (avec _apply_system_attributes section J), quality_plan, **ProductRepository en mixins** (product_query/write/trash/export/mapper ; ship() dans product_write), **AppSettingRepository en mixins** (+ DEFAULT_SYSTEM_FIELD_OPTIONS Client section I) + fix ISP selectable_categories, services/ package (RolePolicy garde @dataclass), P3 UoW amorce (api/settings + shortcuts_reset).

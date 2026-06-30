@@ -1,40 +1,36 @@
-Innled QR Mobile v0.9.24 - refonte native atelier + ultra debug
+Innled QR Mobile v0.9.30 - QR opaque produit + resolve-token
 
-Date : 2026-06-27
+Date : 2026-06-30
 
 Objectif :
-- Conserver l'application Android Kotlin native, sans WebView ni affichage du site Python dans l'APK.
-- Utiliser le back-end Python/FastAPI uniquement comme API metier via `/api/mobile/...`.
-- Introduire un accueil atelier natif inspire de la maquette : hero Innled QR, KPI, scanner production/logistique, taches terrain et entree Plus.
-- Distinguer clairement les deux intentions scanner :
-  - Production : lot atelier, verification, affectation si besoin, fin fabrication, stock, QC.
-  - Logistique : lot expedition, acceptation des produits en Stock, puis client/BL/bundle/expedition.
-- Ajouter une variante `ultraDebug` autonome : session locale `demo`, donnees simulees, aucun login NAS, aucun appel reseau pour les ecrans demo.
-- Conserver les variantes `debug`, `release` et `intranetRelease`.
+- Adapter l'APK au cutover serveur v2.26.0 : les nouveaux QR produit encodent `/p/<token>` au lieu de `?sn=<serial>`.
+- Conserver la retrocompat des anciennes etiquettes `?sn=<serial>` et la saisie brute d'un numero de serie.
+- Resoudre les jetons via l'endpoint mobile authentifie `GET /api/mobile/resolve-token?token=...` avant de poursuivre le flux scanner habituel.
+- Conserver les acquis 0.9.29 : environnement APK propre, audit SOLID, visuel maquette, statuts v2.23+, champs specifiques sous-ensemble.
 
 Version Android :
-- versionName 0.9.24
-- versionCode 34
+- versionName 0.9.30
+- versionCode 40
 
-Builds :
-- Debug NAS : `./gradlew.bat assembleDebug`
-- Ultra debug autonome : `./gradlew.bat assembleUltraDebug`
-- Release HTTPS : `./gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://votre-domaine.example/`
-- Intranet non debug HTTP NAS : `./gradlew.bat assembleIntranetRelease`
+Changements Kotlin :
+- `ApsysApi.kt` : ajout de `resolveToken(token)` et du DTO `ResolveTokenResponse`.
+- `MainActivity.kt` : `extractSerial` devient suspendu et renvoie `ScanSerialResolution`.
+- `MainActivity.kt` : `/p/<token>` est resolu par API, `?sn=` reste lu localement, les valeurs brutes restent traitees comme numeros de serie.
+- `MainActivity.kt` : erreurs 400/404/jeton invalide affichees comme `QR inconnu ou illisible` avec toast terrain.
 
-APKs generes pendant validation :
-- `app/build/outputs/apk/debug/app-debug.apk`
-- `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`
-- `app/build/outputs/apk/release/app-release-unsigned.apk`
+Builds recommandes :
+- Intranet : `./scripts/build-clean-apk.ps1 -Variant intranetRelease -Offline`
+- Ultra debug autonome : `./scripts/build-clean-apk.ps1 -Variant ultraDebug -Offline`
+- Tous : `./scripts/build-clean-apk.ps1 -Variant all -Offline`
 
-Validations :
-- `:app:compileUltraDebugKotlin` OK
-- `:app:compileDebugKotlin` OK
-- `:app:compileReleaseKotlin` OK
-- `:app:assembleUltraDebug` OK
-- `:app:assembleDebug` OK
-- `:app:assembleRelease` OK
+Validations executees pour ce lot :
+- `:app:compileIntranetReleaseKotlin` : OK
+- `:app:assembleIntranetRelease` : OK
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 40, versionName 0.9.30
+- `apksigner verify` : OK, signature v1/v2
 
 Notes :
-- L'ultra debug sert a tester le rendu et les parcours natifs sur telephone sans NAS.
-- Les validations metier critiques restent a conserver cote serveur dans les variantes connectees.
+- Warnings restants : Gradle deprecated features / `kotlinOptions`, et warnings META-INF apksigner non bloquants (`Verifies`).
+- Le token QR est sensible a la casse ; seul le serial final est normalise en majuscules.
+- En ultra-debug, un QR `/p/<token>` ne peut pas etre resolu sans serveur et affiche un message dedie.
+- Les bundles ne sont pas concernes par ce lot 4a ; lot 4b a venir cote serveur.

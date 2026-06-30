@@ -26,6 +26,11 @@ from app.domain.models import (
     User,
 )
 
+# NB : ``generate_public_token`` est importé PARESSEUSEMENT dans les méthodes
+# d'insertion ci-dessous. Un import au niveau module passerait par
+# ``app.domain.services.__init__`` (qui réimporte ``app.domain.repositories``)
+# pendant l'initialisation du package repositories → import circulaire.
+
 
 class ProductWriteMixin:
     """Creation et mutation des fiches produit : upsert, statut, emplacement, expedition."""
@@ -127,12 +132,17 @@ class ProductWriteMixin:
         return int(result.rowcount or 0)
 
     def insert_generated(self, serial: str, user: User) -> None:
+        from app.domain.services.public_token import generate_public_token
+
         unassigned = CategoryRepository(self.db).category_by_name(UNASSIGNED_PRODUCT)
         unassigned_family_id = int(unassigned.get("family_id") or 0) if unassigned else 0
         unassigned_category_id = int(unassigned.get("id") or 0) if unassigned else 0
         self.db.execute(
             mysql_insert(Product).values(
                 serial=serial,
+                # LOT 4 : jeton opaque attribué dès la création (clé d'accès QR
+                # publique, jamais le numéro de série).
+                public_token=generate_public_token(),
                 product_family_id=unassigned_family_id or None,
                 sous_ensemble_id=unassigned_category_id or None,
                 produit=UNASSIGNED_PRODUCT,
@@ -248,9 +258,15 @@ class ProductWriteMixin:
         requête était identique. Les règles propres aux rôles (champs autorisés,
         produit non affecté, etc.) restent appliquées en amont par les routes.
         """
+        from app.domain.services.public_token import generate_public_token
+
         assignment = self._assignment_values(data)
         stmt = mysql_insert(Product).values(
             serial=data["serial"],
+            # LOT 4 : jeton opaque posé À L'INSERT uniquement. Il est volontairement
+            # ABSENT du on_duplicate_key_update ci-dessous → sur une mise à jour
+            # (serial déjà présent), le jeton existant est préservé.
+            public_token=generate_public_token(),
             product_family_id=assignment["product_family_id"],
             sous_ensemble_id=assignment["sous_ensemble_id"],
             produit=assignment["produit"],

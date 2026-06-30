@@ -1,5 +1,192 @@
 # Changelog
 
+## 2.27.0
+
+**LOT 4b audit sécurité 2026 — QR à jeton opaque (anti-énumération), bundles.**
+
+Complète le LOT 4a (produits) : les QR de **bundle** (étiquettes Avery J8165)
+encodaient le numéro `BDL…` en clair, lui aussi énumérable. Même traitement et
+même **cutover dur** que pour les produits.
+
+- **Jeton opaque bundle** : colonne `bundles.public_token` (UNIQUE) + backfill
+  (migration `0003_add_bundle_public_token`), généré à la création du bundle
+  (`BundleRepository.create_bundle`). Miroir : `mirror_public_bundles.public_token`
+  (migration miroir `0003`).
+- **Lien QR bundle** : `_bundle_public_url` (web + mobile) construit désormais
+  `{mirror}/b/{public_token}` au lieu de `/bundle?sn=BDL…`.
+- **Site public** : nouvelle route `/b/{token}` (résolution bundle par jeton). La
+  résolution par numéro est **fermée (410 Gone)** sur `/bundle`, et le cutover
+  produit+bundle est désormais **complet** : `/`, `/lookup`, `/product`, `/bundle`
+  renvoient 410 pour tout `?sn=`. Plus aucune résolution publique par numéro.
+- Sync miroir : propage `public_token` des bundles.
+
+> ⚠️ Déploiement : `migrate upgrade` (principal) **et** `mirror-migrate upgrade`
+> (miroir) requis. Réimprimer les étiquettes des bundles en circulation.
+> Note APK : si un ouvrier scanne un QR bundle (`/b/{token}`), l'APK le traitera
+> comme inconnu (les bundles ne sont pas une cible de scan ouvrier) — sans impact.
+
+## 2.26.1
+
+**fix(manufacturing) : les produits expédiés ne réapparaissent plus en « Fin de fabrication ».**
+
+Régression du renommage des statuts (v2.23.0) : depuis que l'expédition pose le
+statut `Expédié`, les filtres « fiche à remplir » (qui n'excluaient que
+`Produit fabriqué` via `!= FINISHED_MANUFACTURING_STATUS`) laissaient repasser les
+produits `Expédié` (et tout statut postérieur), car ils gardent un contrôle
+qualité OK.
+
+Correctif : filtre **positif** « fiche à remplir = QC OK **et** statut ==
+`Fiche de fin de fab` » (`MANUFACTURING_SHEET_STATUS`), qui exclut robustement
+`Produit fabriqué`, `Expédié` et au-delà.
+
+- `app/domain/repositories/product_query.py` : `count_manufacturing_sheet_candidates`
+  et `manufacturing_sheet_candidates_filtered` → `== MANUFACTURING_SHEET_STATUS`
+  *(déjà livré dans le commit v2.26.0)*.
+- `app/api/routes/mobile.py` : liste fin de fab mobile (`pending_rows`) → idem
+  *(déjà livré dans le commit v2.26.0)*.
+- `app/api/routes/product.py` : `needs_manufacturing_sheet` → `== MANUFACTURING_SHEET_STATUS`.
+- `app/domain/services/product_import_service.py` : un produit `Expédié` re-scanné
+  route vers `view_product` (et non le contrôle qualité).
+- `tests/test_services.py` : 2 tests sur `scan_status_payload` (fin de fab → QC ;
+  expédié → consultation).
+
+> 100 % serveur — **aucune APK nécessaire** : l'app mobile affiche la liste
+> `pending_products` du serveur et suit le `next_action` serveur. Correctif issu
+> de `docs/ai/RAPPORT_fix_expedies_fin_de_fab.md` (autre instance). Les parties
+> requête/mobile ont été livrées par mégarde dans le commit v2.26.0 (QR) ; cette
+> entrée complète et documente le correctif.
+
+## 2.26.0
+
+**LOT 4a audit sécurité 2026 — QR à jeton opaque (anti-énumération), produits.**
+
+Les liens QR publics encodaient le numéro de série en clair
+(`/product?sn=AA0002`) : un tiers pouvait incrémenter le numéro et énumérer tout
+le catalogue public. Décision PO : **cutover dur**. Le numéro de série reste
+imprimé sous le QR et affiché sur la fiche, mais n'est plus la clé d'accès.
+
+- **Jeton opaque** (`app/domain/services/public_token.py`) : `secrets.token_urlsafe`
+  (~80 bits, URL-safe), généré à la création de chaque produit. Nouveau lien QR
+  `{mirror}/p/{public_token}` (ex. `https://sav.votre-domaine.fr/p/Xk7Qm2Lp9Rt4`).
+- **Schéma** : colonne `Serial_Number.public_token` (UNIQUE) + backfill des
+  produits existants (migration `0002_add_public_token`). Miroir : colonne
+  `mirror_public_product_sheets.public_token` (migration miroir `0002`).
+- **Site public** : nouvelle route `/p/{token}` (résolution par jeton). La
+  résolution d'une fiche PRODUIT par numéro de série est **fermée (410 Gone)**
+  sur `/product`, `/` et `/lookup`. Les bundles restent par numéro (lot 4b).
+- **App mobile** : nouvel endpoint authentifié `GET /api/mobile/resolve-token`
+  (jeton → numéro de série) pour que le scanner ouvrier lise les étiquettes à
+  jeton. Les anciennes étiquettes `?sn=` restent lisibles côté APK (rétrocompat).
+- Sync miroir : propage `public_token` et construit le `qr_url` à partir du jeton.
+
+> ⚠️ Déploiement : `migrate upgrade` (principal) **et** `mirror-migrate upgrade`
+> (miroir) requis. Les produits déjà étiquetés doivent être réimprimés pour que
+> leur QR pointe vers `/p/{token}`. Adaptation APK Android pilotée via Codex.
+> Reste **lot 4b** : même traitement pour les bundles (QR Avery J8165).
+
+## 2.25.6
+
+**LOT 8 — Revue finale + rapport de réponse à l'audit 2026-06-26.**
+
+- **`docs/audit/RAPPORT_AUDIT_REPONSE_2026.md`** : réponse formelle à l'audit
+  — statut de chaque finding A01–A29, bilan des 7 nouvelles protections, risques
+  résiduels classés par sévérité/probabilité, checklist de déploiement complète,
+  prochaines étapes.
+- **`docs/audit/SECURITY_HARDENING_2026.md`** : tous les lots 1–8 marqués complets
+  (LOT 4 noté « différé — coordination Codex APK en cours »).
+
+Campagne de durcissement v2.25.0 → v2.25.6 terminée.
+Déploiement NAS possible depuis cette version.
+
+## 2.25.5
+
+**LOT 5 audit sécurité 2026 — script de déploiement NAS + guide ops.**
+
+- **`scripts/deploy_release.py`** : pré-déploiement NAS — 5 vérifications bloquantes
+  (branche main, git propre, versions cohérentes, entrée CHANGELOG, config prod),
+  scan secrets non bloquant (IP LAN, chemins Synology, marqueurs CHANGE-ME), puis
+  génération des commandes SSH/Docker. Lit la config NAS depuis `.env.deploy`
+  (gitignore) ou variables d'environnement.
+- **`.env.deploy.example`** : modèle commité pour `APSYS_NAS_HOST/USER/DEPLOY_PATH`.
+- **`docs/OPS_DEPLOY.md`** : guide complet — premier déploiement (étapes MariaDB,
+  comptes SQL, superadmin), mise à jour courante, rollback commit + dump SQL,
+  vérifications post-déploiement, commandes fréquentes, troubleshooting.
+
+## 2.25.4
+
+**LOT 6 audit sécurité 2026 — CI sécurité (gitleaks + pip-audit + trivy + bandit).**
+
+- **Workflow `.github/workflows/security.yml`** : 4 jobs de sécurité déclenchés sur
+  push, PR et hebdomadairement (cron lundi 03h00 UTC).
+  - *gitleaks* : détection de secrets dans le diff et l'historique git (bloquant).
+  - *pip-audit* : CVE sur les dépendances Python déclarées dans `pyproject.toml`
+    (bloquant).
+  - *trivy* : scan filesystem (deps + config) — bloquant sur `CRITICAL` uniquement ;
+    les exceptions justifiées vont dans `.trivyignore`.
+  - *bandit* : SAST Python sévérité MEDIUM+ (`-ll`) — bloquant.
+- **`.trivyignore`** : fichier vide versionné, prêt à recevoir des exceptions
+  documentées (CVE + raison + date).
+- **`pyproject.toml`** : `bandit[toml]` ajouté aux dev deps ; config `[tool.bandit]`
+  (cible `app/`, exclut `tests/` et `scripts/`, skip B704).
+- **`app/domain/mirror_sync.py`** : 5 annotations `# nosec B608` (SQL paramétré
+  interne, pas d'injection possible) ; 4 occurrences B704 couvertes par skip global.
+
+## 2.25.3
+
+**LOT 7 audit sécurité 2026 — Docker hardening + logout POST/CSRF.**
+
+- **Logout sécurisé (CSRF)** : la route `/logout` passe de GET à POST. Elle exige
+  désormais un token CSRF valide — un simple lien `<a>` dans une autre page ne peut
+  plus déclencher une déconnexion à l'insu de l'utilisateur (CSRF logout). Le bouton
+  de déconnexion dans la sidebar est un `<form method="post">` avec un champ caché
+  `csrf_token` injecté automatiquement par le contexte de rendu.
+- **Docker hardening (7 services)** :
+  - `security_opt: [no-new-privileges:true]` sur **tous** les services : empêche un
+    process d'acquérir des privilèges supplémentaires via `setuid`/`setgid`.
+  - `cap_drop: [ALL]` sur les services Python (app, migrate, admin-cli, mirror-migrate,
+    archive-setup, archive-restore) et backup : supprime toutes les Linux capabilities
+    non nécessaires.
+  - `read_only: true` + `tmpfs: [/tmp]` sur les mêmes services : le système de
+    fichiers du conteneur est en lecture seule ; `/tmp` reste inscriptible en RAM ;
+    les volumes (logs, backups) restent inscriptibles normalement.
+  - `db` (MariaDB) : `no-new-privileges` uniquement — MariaDB requiert des caps
+    internes (`DAC_OVERRIDE`, `SYS_NICE`) incompatibles avec `cap_drop: ALL`.
+
+> Déploiement : `docker compose up -d --build` suffit. Aucune action DB requise.
+
+## 2.25.2
+
+**LOT 2 audit sécurité 2026 — sauvegardes complètes (3 bases + SHA-256).**
+
+- **Dumps archive + miroir** : le service `apsys-backup` dumpe désormais les trois bases
+  (`main`, `archive`, `mirror`) au lieu de la seule base principale. Chaque base est
+  conditionnelle (désactivée si la variable correspondante est vide).
+- **Manifeste SHA-256** : fichier `manifest-YYYYMMDD-HHMM.sha256` généré à chaque session
+  (vérifiable avec `sha256sum -c`). Copié dans le répertoire offsite avec les dumps.
+- **Rétention étendue** : les trois familles de fichiers (main-*, archive-*, mirror-*)
+  + les manifests suivent la même rétention (7 j local, 30 j offsite).
+- **Compte dédié `apsys_qr_backup`** : `SELECT`-only sur les trois bases, aucun DDL.
+  Ajouté au template SQL (`database/provisioning/01_create_accounts.sql.example`) et
+  au modèle `.env.backup.example`.
+- **Doc restauration SQL** : `docs/database/ARCHIVE_BACKUP.md` — procédure de restore
+  depuis un dump compressé + vérification SHA-256 avant restauration.
+
+> Déploiement : créer le compte `apsys_qr_backup` sur MariaDB avant de redémarrer
+> `apsys-backup`. Mettre à jour `.env.backup` avec les nouvelles variables archive/miroir.
+
+## 2.25.1
+
+**LOT 1 audit sécurité 2026 — isolation secrets par service (docker-compose).**
+
+- **Isolation `MYSQL_ROOT_PASSWORD`** : le conteneur applicatif (`apsys-qr`) ne voit plus jamais le mot de passe root MariaDB. Auparavant, `env_file: .env` l'exposait à tous les services.
+- **Nouveau `.env.db`** (service `db` seul) : MYSQL_ROOT_PASSWORD + MYSQL_USER/PASSWORD/DATABASE (bootstrap MariaDB).
+- **Nouveau `.env.backup`** (service `apsys-backup` seul) : MYSQL_USER/PASSWORD/DATABASE + APSYS_BACKUP_OFFSITE_PATH — **sans** ROOT_PASSWORD (le dump n'en a pas besoin).
+- **`.env.production.example` épuré** : ne contient plus de variables `MYSQL_*`; renvoi explicite vers `.env.db.example` et `.env.backup.example`.
+- **`.gitignore`** : les nouveaux exemples `.env.db.example` et `.env.backup.example` sont whitelistés.
+- **`.env.production.example`** : ajoute `APSYS_LOGIN_IP_ATTEMPTS_PER_WINDOW` (introduit par LOT 3 / v2.25.0).
+
+> Cette version inclut les LOTs 3 (rate-limit composite, v2.25.0) et 1 (isolation secrets). Déployer après avoir créé `.env.db` et `.env.backup` sur la cible.
+
 ## 2.24.0
 
 **Migrations Alembic explicites + préparation production neuve + durcissement audit (F1/F2/F4).**

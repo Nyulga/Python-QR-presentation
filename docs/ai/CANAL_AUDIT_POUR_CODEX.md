@@ -6,6 +6,49 @@
 
 ---
 
+## 📱 2026-06-30 — APK : QR à JETON OPAQUE (LOT 4a, anti-énumération) — serveur livré, APK à faire
+
+**Contexte / décision PO.** Les QR encodaient le numéro de série en clair
+(`…/product?sn=AA0002`) → énumérable. Décision = **cutover dur** : le site public
+ne résout plus une fiche **produit** par numéro de série (HTTP **410 Gone**). Le
+nouveau QR encode un **jeton opaque** : `{domaine_public}/p/<token>` (token
+URL-safe base64, `[A-Za-z0-9_-]`, ~14 caractères). Le numéro de série reste
+imprimé sous le QR et affiché sur la fiche ; il n'est plus la clé d'accès.
+**Lot 4a = PRODUITS seulement** (bundles = lot 4b à venir).
+
+**Serveur déjà livré (Claude, v2.26.0)** : colonne `Serial_Number.public_token`
+(migration `0002` + backfill), colonne miroir `mirror_public_product_sheets.public_token`
+(migration miroir `0002`), génération d'étiquettes sur `/p/{public_token}`,
+route publique `/p/{token}`, sync miroir propageant le jeton.
+
+**Contrat API pour l'APK — nouvel endpoint AUTHENTIFIÉ :**
+```
+GET /api/mobile/resolve-token?token=<TOKEN>
+  Auth : même session/cookie que les autres endpoints mobiles (SCAN_ROLES).
+  200 -> { "serial": "AA0002", "csrf_token": "...", ... }
+  400 -> { "error": "Jeton invalide." }   (format invalide)
+  404 -> { "error": "Jeton inconnu." }    (jeton absent / produit en corbeille)
+```
+
+**Mission APK (Codex)** — `MainActivity.kt`, `extractSerial(rawValue)` (~l.1051) :
+1. URL avec `?sn=<serial>` → utiliser `serial` (anciennes étiquettes ; rétrocompat
+   obligatoire, l'ouvrier est authentifié donc pas d'énumération).
+2. URL chemin `…/p/<token>` → extraire `Uri.parse(raw).lastPathSegment`, appeler
+   `resolve-token` → `serial`, puis flux habituel.
+3. Sinon → valeur brute = numéro de série (saisie manuelle).
+
+L'étape 2 est un appel réseau : `extractSerial` devra devenir `suspend` (ou
+renvoyer un résultat scellé `Serial | TokenÀRésoudre`). Ajoute la route Retrofit
+`resolveToken(@Query("token") …)` dans `ApsysApi.kt`. Détail + esquisse Kotlin
+complète dans `CLAUDE_TO_CODEX.md` (canal local).
+
+**Séquencement.** Le public ne résout plus les `?sn=` produit dès le déploiement
+serveur → les produits déjà étiquetés sont à **réimprimer**. L'APK doit gérer les
+jetons **avant** que les ouvriers ne scannent des étiquettes neuves (les
+anciennes `?sn=` restent lisibles côté APK entre-temps).
+
+---
+
 ## 📱 2026-06-30 — APK : afficher les champs perso SPÉCIFIQUES (sous-ensemble) sur fin de fab / logistique
 
 **Contexte.** Les champs perso peuvent être **globaux** OU **spécifiques à un sous-ensemble**

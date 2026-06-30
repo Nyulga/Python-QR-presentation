@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.security import ApiError, csrf_token, normalize_serial, verify_api_csrf
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
+    MANUFACTURING_SHEET_STATUS,
     QUALITY_OK,
     SCAN_ROLES,
     STOCK_LOCATION,
@@ -34,6 +35,7 @@ from app.api.routes.helpers import (
     mobile_product_payload,
     request_data,
 )
+from app.domain.services.public_token import is_valid_public_token
 
 router = APIRouter()
 settings = get_settings()
@@ -49,8 +51,15 @@ def _norm_label(value: str) -> str:
 
 
 def _bundle_public_url(db: Session, bundle_serial: str) -> str:
+    """Lien QR public d'un bundle, à **jeton opaque** (LOT 4b) : ``/b/{token}``.
+
+    Le numéro BDL n'est plus la clé d'accès. Jeton absent (bundle hérité) → "".
+    """
     base = AppSettingRepository(db).public_base_url(settings.mirror_base_url) or settings.base_url
-    return f"{str(base or '').rstrip('/')}/bundle?sn={bundle_serial}"
+    token = BundleRepository(db).public_token_for(bundle_serial)
+    if not token:
+        return ""
+    return f"{str(base or '').rstrip('/')}/b/{token}"
 
 
 def _mobile_serials(values: object) -> list[str]:
@@ -330,7 +339,7 @@ def _manufacturing_payload(
         pending_rows = [
             row for row in rows
             if (quality_by_serial.get(row["serial"]) or {}).get("resultat") == QUALITY_OK
-            and row.get("statut") != FINISHED_MANUFACTURING_STATUS
+            and row.get("statut") == MANUFACTURING_SHEET_STATUS
         ]
         ready_stock_rows = [
             row for row in rows
@@ -391,6 +400,30 @@ def _manufacturing_payload(
 async def mobile_dashboard(request: Request, sn: str = "", db: Session = Depends(get_db)):
     user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
     return mobile_product_payload(request, user, db, sn)
+
+
+@router.get("/mobile/resolve-token", name="api_mobile_resolve_token")
+async def mobile_resolve_token(request: Request, token: str = "", db: Session = Depends(get_db)):
+    """Résout un jeton opaque de QR (LOT 4) → numéro de série, pour l'app mobile.
+
+    L'ouvrier scanne une nouvelle étiquette ``/p/{token}`` : l'APK extrait le
+    jeton et appelle cet endpoint AUTHENTIFIÉ pour retrouver le numéro de série,
+    puis poursuit son flux habituel (fiche, contrôle, logistique). Les anciennes
+    étiquettes ``?sn=`` restent lisibles directement côté APK (rétrocompatibilité,
+    sans énumération possible car l'accès mobile est authentifié).
+
+    Réponses : 400 jeton malformé, 404 jeton inconnu, sinon ``{serial, ...}``.
+    """
+    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    clean = str(token or "").strip()
+    if not is_valid_public_token(clean):
+        raise ApiError(400, "Jeton invalide.")
+    serial = ProductRepository(db).serial_for_public_token(clean)
+    if not serial:
+        raise ApiError(404, "Jeton inconnu.")
+    payload = mobile_base_payload(request, user, CategoryRepository(db))
+    payload.update({"serial": serial})
+    return payload
 
 
 @router.get("/mobile/manufacturing", name="api_mobile_manufacturing")

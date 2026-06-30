@@ -41,7 +41,10 @@ class AppSettingRepository(
 
     DEFAULT_HOME_MESSAGE = "Bienvenue sur l'intranet Innled. Connecte-toi pour suivre les produits du jour."
 
-    DEFAULT_QR_URL_TEMPLATE = "{mirror_base_url}/product?sn={serial_url}"
+    # LOT 4 (anti-énumération) : le lien QR public encode désormais le jeton
+    # opaque (`/p/{public_token}`) et non plus le numéro de série. Cf.
+    # app/domain/services/public_token.py.
+    DEFAULT_QR_URL_TEMPLATE = "{mirror_base_url}/p/{public_token}"
 
     MAX_SETTING_LENGTH = 20000
 

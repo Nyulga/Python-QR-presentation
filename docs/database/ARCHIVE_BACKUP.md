@@ -118,6 +118,49 @@ Pour **récupérer ponctuellement** une seule ligne / une valeur antérieure san
 tout reconstruire, requête directe dans la table d'archive concernée (filtrer
 par `id` ou clé naturelle, trier par `_archive_at`).
 
+## Dumps SQL quotidiens (service apsys-backup)
+
+Complément à la base d'archive en temps réel : dump SQL compressé quotidien des
+**trois bases** (principale, archive, miroir). Lancé par le service `apsys-backup`
+(image MariaDB officielle, compte `apsys_qr_backup` SELECT-only).
+
+### Contenu de chaque session de backup
+
+| Fichier | Base dumpée | Notes |
+|---------|-------------|-------|
+| `main-YYYYMMDD-HHMM.sql.gz` | `apsys_qr` (principale) | `--single-transaction`, `--skip-triggers` |
+| `archive-YYYYMMDD-HHMM.sql.gz` | `apsys_qr_archive` | conditionnel : si `MYSQL_ARCHIVE_USER` configuré |
+| `mirror-YYYYMMDD-HHMM.sql.gz` | `apsys_qr_mirror` | conditionnel : si `MYSQL_MIRROR_HOST` configuré |
+| `manifest-YYYYMMDD-HHMM.sha256` | — | SHA-256 des dumps de la session |
+
+Rétention : 7 jours local (`app-backups`), 30 jours offsite (chemin `APSYS_BACKUP_OFFSITE_PATH`).
+
+### Restauration rapide depuis un dump SQL
+
+```bash
+# Restaurer la base principale dans une base neuve apsys_qr_restore_20260630
+mariadb -u root -p -e "CREATE DATABASE apsys_qr_restore_20260630 \
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+zcat /backups/main-20260630-0000.sql.gz \
+  | mariadb -u root -p apsys_qr_restore_20260630
+
+# Vérifier l'intégrité du dump avant restauration
+sha256sum -c /backups/manifest-20260630-0000.sha256
+
+# Restaurer l'archive (pour audit ou point-in-time via restore_from_archive.py)
+zcat /backups/archive-20260630-0000.sql.gz \
+  | mariadb -u root -p apsys_qr_archive
+```
+
+> ⚠️ Ne jamais écraser directement la base principale avec un dump. Restaurer
+> dans une base **neuve**, valider, puis promouvoir manuellement.
+
+### Compte dédié `apsys_qr_backup`
+
+Ce compte dispose de `SELECT` uniquement sur les trois bases — aucun DDL,
+aucune écriture. Voir `database/provisioning/01_create_accounts.sql.example` §6
+et `docs/database/SQL_PRIVILEGES_MODEL.md`.
+
 ## Production
 
 - Utiliser un compte **`apsys_qr_archive_admin`** dédié (et non `root`), fourni via
@@ -127,3 +170,6 @@ par `id` ou clé naturelle, trier par `_archive_at`).
   droit sur l'archive (cf. `SQL_PRIVILEGES_MODEL.md`).
 - Pour résister aussi à une panne matérielle (et pas seulement aux suppressions),
   placer idéalement le volume de l'archive sur un **support / hôte distinct**.
+- Les dumps quotidiens (`apsys-backup`) complètent l'archive en temps réel : copier
+  `APSYS_BACKUP_OFFSITE_PATH` vers un support externe (Hyper Backup → cloud/USB)
+  pour une résilience hors-NAS.

@@ -18,7 +18,7 @@ from app.core.config import Settings
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository
-from app.domain.services import build_serial_url
+from app.domain.services import build_public_token_url
 
 
 class MirrorSyncService:
@@ -335,18 +335,18 @@ class MirrorSyncService:
             WHERE UPPER(TRIM(p.serial)) IN ({placeholders})
               {deleted_filter}
             ORDER BY p.id
-            """,
+            """,  # nosec B608 — placeholders = ":serial_N" (SQLAlchemy bound) ; deleted_filter = constante statique
             params,
         )
 
     @staticmethod
     def _replace_rows(target, table_name: str, columns: list[str], rows: list[dict[str, Any]]) -> int:
-        target.execute(text(f"DELETE FROM {table_name}"))
+        target.execute(text(f"DELETE FROM {table_name}"))  # nosec B608 — table_name issu de LEGACY_MIRROR_TABLES (tuple interne)
         if not rows:
             return 0
         names = ", ".join(columns)
         values = ", ".join(f":{column}" for column in columns)
-        target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)
+        target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)  # nosec B608 — même origine ; valeurs = params SQLAlchemy liés
         return len(rows)
 
     def _clear_legacy_tables(self, target) -> None:
@@ -363,7 +363,7 @@ class MirrorSyncService:
                 {"table_name": table_name},
             ).scalar()
             if int(exists or 0):
-                target.execute(text(f"DELETE FROM {table_name}"))
+                target.execute(text(f"DELETE FROM {table_name}"))  # nosec B608 — table_name issu de LEGACY_MIRROR_TABLES (tuple interne)
 
     def _sync_public_bundles(self, target) -> int:
         app_settings = AppSettingRepository(self.source_db)
@@ -381,7 +381,7 @@ class MirrorSyncService:
         ]
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
-        bundles = self._rows("SELECT id, serial, label FROM bundles ORDER BY id")
+        bundles = self._rows("SELECT id, serial, public_token, label FROM bundles ORDER BY id")
         rows: list[dict[str, Any]] = []
         for bundle in bundles:
             bundle_items = self._rows(
@@ -441,12 +441,18 @@ class MirrorSyncService:
                 {
                     "id": int(bundle["id"]),
                     "serial": bundle["serial"],
+                    # LOT 4b : jeton opaque publié dans le miroir (clé de résolution
+                    # publique du bundle). Le lien QR encode ce jeton, jamais le BDL.
+                    "public_token": bundle.get("public_token"),
                     "label": (bundle.get("label") or None) if show_order_number else None,
                     "payload_json": json.dumps(payload, ensure_ascii=False),
                 }
             )
         return self._replace_rows(
-            target, "mirror_public_bundles", ["id", "serial", "label", "payload_json"], rows
+            target,
+            "mirror_public_bundles",
+            ["id", "serial", "public_token", "label", "payload_json"],
+            rows,
         )
 
     def _sync_public_product_sheets(self, target) -> int:
@@ -464,6 +470,7 @@ class MirrorSyncService:
             SELECT
               p.id,
               p.serial,
+              p.public_token,
               p.product_family_id,
               f.name AS product_family,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
@@ -495,9 +502,12 @@ class MirrorSyncService:
             clean_row: dict[str, Any] = {
                 "id": row["id"],
                 "serial": row["serial"],
+                # LOT 4 : jeton opaque publié dans le miroir (clé de résolution
+                # publique). Le lien QR encode ce jeton, jamais le numéro de série.
+                "public_token": row.get("public_token"),
                 "product_family_id": row.get("product_family_id"),
-                "qr_url": build_serial_url(
-                    str(row.get("serial") or ""),
+                "qr_url": build_public_token_url(
+                    str(row.get("public_token") or ""),
                     self.settings.base_url,
                     qr_template,
                     mirror_base_url=app_settings.public_base_url(self.settings.mirror_base_url),
@@ -552,6 +562,7 @@ class MirrorSyncService:
             [
                 "id",
                 "serial",
+                "public_token",
                 "product_family_id",
                 "qr_url",
                 "product_family",
@@ -620,7 +631,7 @@ class MirrorSyncService:
               AND f.is_active = 1
               AND p.deleted_at IS NULL
             ORDER BY p.id, f.sort_order, f.id
-            """
+            """  # nosec B608 — ids = str(int(v)) pour chaque valeur : seules des entiers peuvent apparaître
         )
         values: dict[int, list[dict[str, Any]]] = {}
         for row in rows:

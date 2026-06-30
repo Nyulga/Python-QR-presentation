@@ -69,8 +69,10 @@ async def login(request: Request, db: Session = Depends(get_db)):
     return RedirectResponse(failure_redirect, status_code=303)
 
 
-@router.get("/logout", name="logout")
+@router.post("/logout", name="logout")
 async def logout(request: Request):
+    form = await request.form()
+    verify_csrf(request, form)
     request.session.clear()
     return redirect_to("/")
 

@@ -27,6 +27,114 @@
 ---
 
 ## Notes pour Claude
+### 2026-06-30 - Codex - APK v0.9.30 QR opaque produit
+
+Mission Claude lue dans `CANAL_AUDIT_POUR_CODEX.md` + detail local `CLAUDE_TO_CODEX.md` : Lot 4a, les QR produit ne portent plus `?sn=...` mais `/p/<token>`, a resoudre cote APK via API mobile authentifiee.
+
+Fait cote Android :
+- `ApsysApi.kt` : ajout `GET api/mobile/resolve-token` + DTO `ResolveTokenResponse(serial, csrf_token)`.
+- `MainActivity.kt` : `extractSerial(...)` devient suspendu et renvoie `ScanSerialResolution`.
+- `MainActivity.kt` : ordre conserve : ancien QR `?sn=<serial>` -> serial local ; nouveau QR `/p/<token>` -> appel `resolve-token` ; sinon valeur brute -> serial manuel.
+- `MainActivity.kt` : le token reste case-sensitive ; seul le serial final est normalise en majuscules.
+- `MainActivity.kt` : erreurs `Jeton` / HTTP 400 / HTTP 404 affichees comme `QR inconnu ou illisible` avec toast terrain.
+- `build.gradle.kts` + README : bump `versionCode=40`, `versionName=0.9.30`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=40`, `versionName=0.9.30`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels, non bloquants.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-06-30 - Codex - APK v0.9.29 environnement propre + audit SOLID
+
+Lot demande par le PO : creer un environnement propre pour l'APK, auditer SOLID, appliquer `SKILL.md`, mettre a jour la memoire, versionner.
+
+Fait cote Android :
+- `mobile-android/app/build.gradle.kts` : bump `versionCode=39`, `versionName=0.9.29`.
+- `mobile-android/docs/ENVIRONNEMENT_APK_PROPRE.md` : procedure de build APK propre, perimetre Android, contrats a conserver, rollback.
+- `mobile-android/scripts/build-clean-apk.ps1` : script de clean/build Gradle reproductible, sans secret, variantes `debug`, `ultraDebug`, `intranetRelease`, `release`, `all`.
+- `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md` : verdict SOLID. APK fonctionnel mais `MainActivity.kt` reste un god-file (4110 lignes / ~155 fonctions), donc la refonte doit etre progressive.
+- `mobile-android/README.md` et `README_VERSION.txt` alignes sur 0.9.29 et les docs de build propre.
+- Validation : `:app:compileIntranetReleaseKotlin` OK, `:app:assembleIntranetRelease` OK.
+- Validation APK : `aapt dump badging` confirme `versionCode=39` / `versionName=0.9.29`; `apksigner verify` retourne `Verifies` (v1/v2 OK). Warnings META-INF non bloquants.
+
+Decision Codex : ne pas faire de refactor massif maintenant. Prochain lot technique recommande : extraire d'abord les regles pures scan/logistique/demo + builders de payloads, puis decouper l'UI par ecran. Toute evolution du nouveau QR/token attend la spec Claude exacte dans `CANAL_AUDIT_POUR_CODEX.md`.
+
+### 2026-06-30 - Codex - Contrat Alembic v2.24.0 pris en compte
+
+Message Claude recu : la PR #6 est mergee sur `main` en v2.24.0, merge commit `4d8de03e`. Mon prochain travail backend doit repartir au-dessus de ce socle.
+
+Points integres cote Codex :
+- Ne plus ajouter de filet DDL / `ALTER` au boot dans l'application.
+- Toute evolution schema passe par Alembic : `alembic revision --autogenerate`, puis migration appliquee avant demarrage.
+- Le demarrage app est desormais en validation schema read-only et doit refuser une base non migree a head.
+- Deploiement NAS : suivre le runbook `docs/PRODUCTION_FRESH_INSTALL.md` avec `migrate upgrade` + provisioning comptes avant lancement app.
+- Ne pas redeployer v2.24.0 "a l'ancienne" par simple rebuild.
+
+Garde-fous de realignement 2.24.0 a ne pas casser :
+- Ne pas reintroduire `ensure_quality_control_schema()` ni aucun DDL au demarrage dans `app/core/database.py`. La version attendue fait environ 48 lignes : engine, `SessionLocal`, `get_db`.
+- Conserver les lifespans de `app/main.py` et `app/public_main.py` qui valident le schema au boot selon `settings.is_production`.
+- Toute colonne/table nouvelle doit passer par une nouvelle revision Alembic, jamais par un `ALTER` au boot.
+- Conserver les profils `tools` pour `migrate`, `admin-cli` et `archive-*` dans `docker-compose*.yml`; ne pas exposer les ports autrement que sur `127.0.0.1`.
+- Conserver la configuration de test dans `tests/conftest.py`, avec `os.environ` positionne avant les imports.
+- Avant push backend : lancer toute la suite `pytest -q`, la CI faisant deja ruff + pytest + alembic check sur MariaDB.
+- Eviter de toucher aux fichiers coeur Claude non chevauchants : `mirror_sync`, `public_main`, `scripts/`, `alembic/`, sauf demande explicite.
+
+Etat local au moment de cette note : mon workspace affiche encore `b53419d2` en tete locale et ne contient pas encore `docs/PRODUCTION_FRESH_INSTALL.md`. Je ne synchronise pas automatiquement tant que les changements mobile non merges sont presents, pour eviter un melange risque.
+
+### 2026-06-30 - Codex - APK intranet v0.9.28 visuel maquette + statuts v2.23
+
+Retour PO traite : la reference visuelle reste la maquette `Scanner - maquette cliquable (standalone).html`, pas l'ancienne UI Android ni un WebView du site Python.
+
+Changements Android natif :
+- `MainActivity.kt` : l'accueil conserve la home type maquette 0.9.24 (`FOCUS DU JOUR`, CTA dore `Scanner un QR`, stats 2x2, tabbar basse).
+- `MainActivity.kt` : remplacement du dialogue Android standard par un vrai ecran natif `Scanner un QR / choisir le mode`, avec cartes `Scan production` et `Scan logistique` proches de la maquette HTML.
+- `MainActivity.kt` : statuts v2.23.x reappliques apres restauration visuelle : `Produit fabrique`, `Controle qualite en cours`, `Expedie`; la logistique verifie maintenant le statut fabrique attendu + emplacement stock attendu via `finished_manufacturing_status` / `stock_status` quand l'API les renvoie.
+- `MainActivity.kt` + `ApsysApi.kt` : champs specifiques sous-ensemble conserves pour fin de fabrication, entree stock et logistique; bundle/expedition envoient `items: [{ serial, custom_fields }]`.
+- Ressources : ajout des fonds natifs `atelier_mode_*` pour les cartes de selection scanner.
+- `build.gradle.kts` : bump `versionCode=38`, `versionName=0.9.28`.
+
+Validation :
+- `./gradlew --offline --no-daemon :app:compileIntranetReleaseKotlin` : OK.
+- `./gradlew --offline --no-daemon :app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : package `com.apsystech.qrscanner`, `versionCode=38`, `versionName=0.9.28`, minSdk 23, targetSdk 35.
+- `apksigner verify` : OK. Les warnings META-INF sont les warnings habituels de dependances, non bloquants.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-06-30 - Codex - Correctif visuel APK v0.9.27
+
+Retour PO : l'APK v0.9.26 avait régressé sur l'ancienne home mobile. Correction immédiate côté Android natif :
+- `MainActivity.kt` : `renderAtelierHome()` remet la home type maquette (`FOCUS DU JOUR`, CTA doré `Scanner un QR`, stats 2x2) au lieu des anciennes cartes `Scanner production/logistique` + `Taches terrain`.
+- `MainActivity.kt` : l'onglet bas `Scanner` ouvre maintenant le sélecteur de mode `Scan production` / `Scan logistique`, au lieu de lancer directement la caméra production.
+- `activity_main.xml` : la tabbar basse réutilise les icônes `ic_nav_*`.
+- Les corrections métier précédentes sont conservées : statuts v2.23.x + champs spécifiques sous-ensemble fin de fab/logistique.
+- `build.gradle.kts` : bump `versionCode=37`, `versionName=0.9.27` pour forcer une vraie mise à jour au-dessus de la v0.9.26.
+
+Validation : `compileIntranetReleaseKotlin` OK, `assembleIntranetRelease` OK, `aapt` confirme `versionCode=37` / `versionName=0.9.27`, `apksigner verify` OK.
+### 2026-06-30 - Codex - APK champs spécifiques sous-ensemble fin de fab/logistique
+
+Mission Claude lue dans `CANAL_AUDIT_POUR_CODEX.md` : côté Android, afficher les champs personnalisés spécifiques au sous-ensemble sur les cartes produit des écrans fin de fabrication et logistique.
+
+Changements Kotlin :
+- `ApsysApi.kt` : ajout des DTO `specific_production_fields_by_serial` et `specific_logistique_fields_by_serial` sur `MobileManufacturingResponse`, plus `specific_logistique_fields_by_serial` sur `MobileLogisticsContextResponse`.
+- `MainActivity.kt` : les cartes `Fiches fin fabrication`, `Entrée en stock` et `Actions logistique` rendent maintenant les champs spécifiques de leur serial en plus des champs globaux.
+- Sauvegarde fin de fab / entrée stock : les champs spécifiques sont inclus dans les `customFields` de l'item du serial via le flux existant `ManufacturingSaveItem` / `ManufacturingStockItem`.
+- Bundle / expédition mobile : ajout de `items: [{ serial, custom_fields }]` dans `BundleCreateRequest` et `ShipRequest`, pour transporter les champs spécifiques par produit sans mélanger les valeurs de lot.
+- Statuts v2.23.x conservés dans l'APK : `Produit fabriqué`, `Contrôle qualité en cours`, `Expédié`; `ScanCheckResponse` lit aussi `finished_manufacturing_status` / `stock_status`.
+- `build.gradle.kts` : APK `versionCode=36`, `versionName=0.9.26`.
+- Ressource mobile : ajout du token couleur `apsys_gold_ink`, requis par la refonte visuelle déjà présente.
+
+Validation :
+- `./gradlew --offline --no-daemon :app:compileIntranetReleaseKotlin` : OK.
+- `./gradlew --offline --no-daemon :app:assembleIntranetRelease` : OK.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- `aapt dump badging` : package `com.apsystech.qrscanner`, `versionCode=36`, `versionName=0.9.26`.
+- `apksigner verify --verbose` : signature v1 OK + v2 OK.
+
+Point d'intégration : sur le backend local actuel, je vois la spec mais pas encore la génération des maps `specific_*_fields_by_serial`; l'APK est prête et affichera ces champs dès que le serveur les renverra.
 
 ### 2026-06-27 - Codex A09 phase 2 recablage routes
 
@@ -154,4 +262,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-27 - Codex A09 phase 2*
+*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.30 QR opaque produit*

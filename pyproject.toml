@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "2.24.0"
+version = "2.27.0"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -30,6 +30,7 @@ dev = [
   "httpx>=0.27,<1",
   "ruff>=0.5,<1",
   "testcontainers[mysql]>=4.7",
+  "bandit[toml]>=1.7,<2",
 ]
 
 [build-system]
@@ -42,6 +43,18 @@ include = ["app*"]
 [tool.setuptools.package-data]
 app = ["templates/**/*.html", "static/**/*"]
 
+[tool.bandit]
+# Analyse de sécurité statique Python. Cibles = app/ uniquement (scripts/ et tests/
+# sont exclus : pas exposés, pas de code de production).
+# Sévérité bloquante en CI : MEDIUM+ (flag -ll dans security.yml).
+# Pour ignorer un faux positif inline : # nosec B<id>  # justification requise.
+exclude_dirs = ["tests", "scripts"]
+skips = [
+  # B704 : tous les appels Markup() dans templating.py sont précédés de escape() —
+  # les données utilisateur sont systématiquement échappées avant marquage safe.
+  "B704",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -52,3 +65,8 @@ testpaths = ["tests"]
 # racine au sys.path pour que `import scripts` marche sous `pytest` (CI) comme
 # sous `python -m pytest` (local). Sinon ModuleNotFoundError en CI.
 pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "bandit[toml]>=1.7,<2",
+]
