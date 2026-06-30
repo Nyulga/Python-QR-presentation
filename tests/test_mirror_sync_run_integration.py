@@ -82,10 +82,12 @@ _MIRROR_DDL = (
     CREATE TABLE mirror_public_bundles (
       id INT NOT NULL PRIMARY KEY,
       serial VARCHAR(100) NOT NULL,
+      public_token VARCHAR(32) NULL,
       label VARCHAR(150) NULL,
       payload_json LONGTEXT NULL,
       synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE KEY uq_mirror_public_bundles_serial (serial)
+      UNIQUE KEY uq_mirror_public_bundles_serial (serial),
+      UNIQUE KEY uq_mirror_public_bundles_public_token (public_token)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
@@ -222,7 +224,8 @@ def test_run_syncs_bundle(sync_env):
     from app.domain.models import Bundle, BundleItem
 
     _seed_family_and_product(session, serial="AA0001", statut="Stock")
-    bundle = Bundle(serial="BND-0001", label="CMD-001")
+    # LOT 4b : la construction ORM directe ne pose pas de jeton ; on le fournit.
+    bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
     session.add(bundle)
     session.flush()
     session.add(BundleItem(bundle_id=bundle.id, product_serial="AA0001"))
@@ -234,11 +237,13 @@ def test_run_syncs_bundle(sync_env):
     assert result["counts"]["mirror_public_bundles"] == 1
     with engine.connect() as conn:
         row = conn.execute(
-            text("SELECT serial, label, payload_json FROM mirror_public_bundles")
+            text("SELECT serial, public_token, label, payload_json FROM mirror_public_bundles")
         ).mappings().first()
     assert row is not None
     assert row["serial"] == "BND-0001"
     assert row["label"] == "CMD-001"
+    # LOT 4b : le jeton opaque du bundle est publié dans le miroir.
+    assert row["public_token"] == "Bdl7Qm2Lp9Rt"
     # Le payload du bundle contient le produit rattaché.
     assert "AA0001" in row["payload_json"]
 

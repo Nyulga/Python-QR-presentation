@@ -381,7 +381,7 @@ class MirrorSyncService:
         ]
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
-        bundles = self._rows("SELECT id, serial, label FROM bundles ORDER BY id")
+        bundles = self._rows("SELECT id, serial, public_token, label FROM bundles ORDER BY id")
         rows: list[dict[str, Any]] = []
         for bundle in bundles:
             bundle_items = self._rows(
@@ -441,12 +441,18 @@ class MirrorSyncService:
                 {
                     "id": int(bundle["id"]),
                     "serial": bundle["serial"],
+                    # LOT 4b : jeton opaque publié dans le miroir (clé de résolution
+                    # publique du bundle). Le lien QR encode ce jeton, jamais le BDL.
+                    "public_token": bundle.get("public_token"),
                     "label": (bundle.get("label") or None) if show_order_number else None,
                     "payload_json": json.dumps(payload, ensure_ascii=False),
                 }
             )
         return self._replace_rows(
-            target, "mirror_public_bundles", ["id", "serial", "label", "payload_json"], rows
+            target,
+            "mirror_public_bundles",
+            ["id", "serial", "public_token", "label", "payload_json"],
+            rows,
         )
 
     def _sync_public_product_sheets(self, target) -> int:

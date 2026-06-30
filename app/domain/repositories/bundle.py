@@ -26,6 +26,11 @@ class BundleRepository:
         return serial
 
     def create_bundle(self, product_serials: list[str], label: str, user) -> Bundle | None:
+        # Import paresseux : un import au niveau module passerait par
+        # app.domain.services.__init__ (qui réimporte app.domain.repositories)
+        # pendant l'init du package repositories → import circulaire.
+        from app.domain.services.public_token import generate_public_token
+
         clean = list(
             dict.fromkeys(str(s or "").strip() for s in product_serials if str(s or "").strip())
         )
@@ -33,6 +38,9 @@ class BundleRepository:
             return None
         bundle = Bundle(
             serial=self._next_serial(),
+            # LOT 4b : jeton opaque attribué dès la création (clé d'accès QR
+            # publique du bundle, jamais le numéro BDL).
+            public_token=generate_public_token(),
             label=str(label or "").strip()[:150] or None,
             created_by_user_id=user.id,
             created_by_username=user.username,
@@ -46,6 +54,29 @@ class BundleRepository:
             )
         self.db.flush()
         return bundle
+
+    def public_token_for(self, serial: str) -> str:
+        """Retourne le jeton opaque public d'un bundle (ou "" si absent).
+
+        Utilisé pour construire le lien QR du bundle (`/b/{token}`). Vide pour un
+        bundle hérité non backfillé.
+        """
+        clean = str(serial or "").strip()
+        if not clean:
+            return ""
+        token = self.db.scalar(
+            select(Bundle.public_token).where(Bundle.serial == clean).limit(1)
+        )
+        return str(token or "")
+
+    def serial_for_public_token(self, public_token: str) -> str | None:
+        """Résout un jeton opaque → numéro de bundle (BDL…). ``None`` si inconnu."""
+        clean = str(public_token or "").strip()
+        if not clean:
+            return None
+        return self.db.scalar(
+            select(Bundle.serial).where(Bundle.public_token == clean).limit(1)
+        )
 
     def list_bundles(self, limit: int = 200) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit or 200), 500))

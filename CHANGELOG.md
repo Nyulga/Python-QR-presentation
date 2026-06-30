@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.27.0
+
+**LOT 4b audit sécurité 2026 — QR à jeton opaque (anti-énumération), bundles.**
+
+Complète le LOT 4a (produits) : les QR de **bundle** (étiquettes Avery J8165)
+encodaient le numéro `BDL…` en clair, lui aussi énumérable. Même traitement et
+même **cutover dur** que pour les produits.
+
+- **Jeton opaque bundle** : colonne `bundles.public_token` (UNIQUE) + backfill
+  (migration `0003_add_bundle_public_token`), généré à la création du bundle
+  (`BundleRepository.create_bundle`). Miroir : `mirror_public_bundles.public_token`
+  (migration miroir `0003`).
+- **Lien QR bundle** : `_bundle_public_url` (web + mobile) construit désormais
+  `{mirror}/b/{public_token}` au lieu de `/bundle?sn=BDL…`.
+- **Site public** : nouvelle route `/b/{token}` (résolution bundle par jeton). La
+  résolution par numéro est **fermée (410 Gone)** sur `/bundle`, et le cutover
+  produit+bundle est désormais **complet** : `/`, `/lookup`, `/product`, `/bundle`
+  renvoient 410 pour tout `?sn=`. Plus aucune résolution publique par numéro.
+- Sync miroir : propage `public_token` des bundles.
+
+> ⚠️ Déploiement : `migrate upgrade` (principal) **et** `mirror-migrate upgrade`
+> (miroir) requis. Réimprimer les étiquettes des bundles en circulation.
+> Note APK : si un ouvrier scanne un QR bundle (`/b/{token}`), l'APK le traitera
+> comme inconnu (les bundles ne sont pas une cible de scan ouvrier) — sans impact.
+
 ## 2.26.1
 
 **fix(manufacturing) : les produits expédiés ne réapparaissent plus en « Fin de fabrication ».**

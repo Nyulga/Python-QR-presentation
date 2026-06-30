@@ -150,29 +150,12 @@ def read_public_product(serial: str) -> dict[str, Any] | None:
     return _map_public_product_row(row, serial)
 
 
-def read_public_bundle(serial: str) -> dict[str, Any] | None:
-    """Retourne le bundle public miroir (numero, produits, familles) ou None."""
+def _map_public_bundle_row(row: Any, serial_fallback: str = "") -> dict[str, Any]:
+    """Normalise une ligne miroir bundle (items, familles, champs visibles).
 
-    engine = mirror_public_engine()
-    if not serial or engine is None:
-        return None
-    try:
-        with engine.connect() as connection:
-            row = connection.execute(
-                text(
-                    """
-                    SELECT serial, label, payload_json, synced_at
-                    FROM mirror_public_bundles
-                    WHERE serial = :serial
-                    LIMIT 1
-                    """
-                ),
-                {"serial": serial},
-            ).mappings().first()
-    except SQLAlchemyError:
-        return None
-    if row is None:
-        return None
+    Logique partagée par la résolution par numéro (héritée) et par **jeton
+    opaque** (LOT 4b).
+    """
     try:
         payload = json.loads(str(row.get("payload_json") or "{}"))
     except json.JSONDecodeError:
@@ -198,13 +181,71 @@ def read_public_bundle(serial: str) -> dict[str, Any] | None:
             {"key": "date_fab", "label": "Date fabrication"},
         ]
     return {
-        "serial": row.get("serial") or serial,
+        "serial": row.get("serial") or serial_fallback,
         "label": row.get("label") or payload.get("label") or "",
         "items": items,
         "family_ids": family_ids,
         "visible_fields": visible_fields,
         "synced_at": row.get("synced_at"),
     }
+
+
+def read_public_bundle_by_token(public_token: str) -> dict[str, Any] | None:
+    """Retourne le bundle public par **jeton opaque** (LOT 4b) ou None.
+
+    Chemin de résolution public principal des bundles : le QR encode
+    ``/b/{public_token}`` et cette fonction retrouve le bundle sans accepter le
+    numéro BDL comme clé (anti-énumération).
+    """
+    engine = mirror_public_engine()
+    if not public_token or engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT serial, label, payload_json, synced_at
+                    FROM mirror_public_bundles
+                    WHERE public_token = :token
+                    LIMIT 1
+                    """
+                ),
+                {"token": public_token},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    return _map_public_bundle_row(row)
+
+
+def read_public_bundle(serial: str) -> dict[str, Any] | None:
+    """Retourne le bundle public miroir par numéro (interne/tests) ou None.
+
+    Le chemin PUBLIC officiel passe désormais par ``read_public_bundle_by_token``.
+    """
+    engine = mirror_public_engine()
+    if not serial or engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT serial, label, payload_json, synced_at
+                    FROM mirror_public_bundles
+                    WHERE serial = :serial
+                    LIMIT 1
+                    """
+                ),
+                {"serial": serial},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    return _map_public_bundle_row(row, serial)
 
 
 def _render_public_template(template: str, values: dict[str, str]) -> str:

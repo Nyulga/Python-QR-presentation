@@ -10,7 +10,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 3 | P1 urgent | Rate-limit composite login | `hardening/lot3-login-ratelimit` | ✅ PR en cours |
 | 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
-| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | ✅ 4a produits (PR) ; 4b bundles + APK Codex à suivre |
+| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` (+ `lot4b-bundle-tokens`) | ✅ 4a produits + 4b bundles ; APK Codex livrée |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | ✅ PR en cours |
 | 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | ✅ PR en cours |
@@ -335,12 +335,27 @@ produits déjà étiquetés doivent être réimprimés (coût assumé).
 (résolution), `tests/test_public_app_cutover.py` (410 + route jeton), maj
 `tests/test_mirror_sync_run_integration.py` (jeton publié, serial absent de l'URL).
 
-### Reste — lot 4b + APK
+### Lot 4b — bundles (livré, v2.27.0)
 
-- **Bundles** : même tokenisation pour les QR bundle (Avery J8165) ; tant que 4b
-  n'est pas fait, `/bundle?sn=BDL…` reste résolu par numéro.
-- **APK Android (Codex)** : adapter `extractSerial` + ajouter l'appel
-  `resolve-token`. Contrat détaillé dans `CLAUDE_TO_CODEX.md` (gitignoré).
+Même patron que 4a, appliqué aux bundles (QR Avery J8165) :
+
+| Élément | Détail |
+|---------|--------|
+| Schéma principal | `bundles.public_token` UNIQUE + backfill — migration `0003_add_bundle_public_token` |
+| Schéma miroir | `mirror_public_bundles.public_token` — migration miroir `0003` |
+| Création | jeton à la création du bundle (`BundleRepository.create_bundle`) |
+| Lien QR | `_bundle_public_url` (web + mobile) → `{mirror}/b/{public_token}` |
+| Route publique | `/b/{token}` ; **cutover complet** : `/`, `/lookup`, `/product`, `/bundle` → 410 pour tout `?sn=` |
+| Sync miroir | propage `public_token` des bundles |
+
+**Tests :** `tests/test_bundle_public_token.py` (repo), maj `test_public_app_cutover.py`
+(route `/b/{token}` + 410 bundle) et `test_mirror_sync_run_integration.py` (jeton bundle publié).
+
+### Reste — APK
+
+- **APK Android (Codex)** : adapter `extractSerial` + appel `resolve-token`
+  (produits). Bundles non scannés par l'ouvrier → pas de resolve bundle requis.
+  Contrat détaillé dans `CLAUDE_TO_CODEX.md` (gitignoré) + `CANAL_AUDIT_POUR_CODEX.md`.
 
 ### Actions requises sur le NAS au déploiement
 
@@ -377,5 +392,5 @@ complète et les prochaines étapes recommandées.
 | LOT 6 | v2.25.4 | CI sécurité (gitleaks, pip-audit, trivy, bandit) | ✅ |
 | LOT 5 | v2.25.5 | Script déploiement + guide ops | ✅ |
 | LOT 4a | v2.26.0 | QR à jeton opaque (produits) | ✅ |
-| LOT 4b | — | QR à jeton opaque (bundles) + APK Codex | ⏳ à suivre |
+| LOT 4b | v2.27.0 | QR à jeton opaque (bundles) | ✅ |
 | LOT 8 | v2.25.6 | Revue finale + rapport | ✅ |

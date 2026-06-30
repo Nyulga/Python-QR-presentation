@@ -51,8 +51,15 @@ def _norm_label(value: str) -> str:
 
 
 def _bundle_public_url(db: Session, bundle_serial: str) -> str:
+    """Lien QR public d'un bundle, à **jeton opaque** (LOT 4b) : ``/b/{token}``.
+
+    Le numéro BDL n'est plus la clé d'accès. Jeton absent (bundle hérité) → "".
+    """
     base = AppSettingRepository(db).public_base_url(settings.mirror_base_url) or settings.base_url
-    return f"{str(base or '').rstrip('/')}/bundle?sn={bundle_serial}"
+    token = BundleRepository(db).public_token_for(bundle_serial)
+    if not token:
+        return ""
+    return f"{str(base or '').rstrip('/')}/b/{token}"
 
 
 def _mobile_serials(values: object) -> list[str]:

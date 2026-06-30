@@ -44,8 +44,16 @@ def _norm_label(s: str) -> str:
 
 
 def _bundle_public_url(db: Session, bundle_serial: str) -> str:
+    """Lien QR public d'un bundle, à **jeton opaque** (LOT 4b).
+
+    Le numéro BDL n'apparaît plus dans l'URL : on résout le jeton du bundle et on
+    construit ``/b/{token}``. Jeton absent (bundle hérité) → lien vide.
+    """
     base = AppSettingRepository(db).public_base_url(settings.mirror_base_url) or settings.base_url
-    return f"{str(base or '').rstrip('/')}/bundle?sn={bundle_serial}"
+    token = BundleRepository(db).public_token_for(bundle_serial)
+    if not token:
+        return ""
+    return f"{str(base or '').rstrip('/')}/b/{token}"
 
 
 @router.get("/logistique", name="logistique")

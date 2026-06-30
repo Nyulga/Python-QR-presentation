@@ -398,6 +398,10 @@ class Bundle(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     serial: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    # LOT 4b (anti-énumération) : jeton opaque servant de clé d'accès dans l'URL QR
+    # publique du bundle, à la place du numéro BDL. Même principe que Product. Cf.
+    # app/domain/services/public_token.py.
+    public_token: Mapped[str | None] = mapped_column(String(32), unique=True)
     label: Mapped[str | None] = mapped_column(String(150))
     commentaire: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[int | None] = mapped_column(

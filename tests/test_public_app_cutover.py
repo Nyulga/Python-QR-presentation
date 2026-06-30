@@ -41,21 +41,36 @@ def test_lookup_serial_is_gone(public_client):
     assert resp.status_code == 410
 
 
-def test_bundle_serial_still_redirects(public_client):
-    # Les bundles ne sont pas encore tokenisés : leur résolution par numéro reste.
+def test_bundle_serial_lookup_is_gone(public_client):
+    # LOT 4b : la résolution bundle par numéro BDL est fermée elle aussi (410).
+    resp = public_client.get("/bundle", params={"sn": "BDL000002"}, follow_redirects=False)
+    assert resp.status_code == 410
+
+
+def test_root_bundle_serial_is_gone(public_client):
+    # LOT 4b : plus de redirection BDL → /bundle ; le cutover est complet (410).
     resp = public_client.get("/", params={"sn": "BDL000002"}, follow_redirects=False)
-    assert resp.status_code == 303
-    assert "/bundle" in resp.headers["location"]
+    assert resp.status_code == 410
 
 
-def test_token_route_rejects_invalid_format(public_client):
+def test_product_token_route_rejects_invalid_format(public_client):
     # Jeton trop court / malformé : rejeté AVANT toute requête (404).
     resp = public_client.get("/p/zzz", follow_redirects=False)
     assert resp.status_code == 404
 
 
-def test_token_route_unknown_token_not_found(public_client):
+def test_product_token_route_unknown_token_not_found(public_client):
     # Format valide mais miroir non configuré → fiche introuvable (404), jamais
     # une fuite ni une erreur 500.
     resp = public_client.get("/p/Xk7Qm2Lp9Rt4", follow_redirects=False)
+    assert resp.status_code == 404
+
+
+def test_bundle_token_route_rejects_invalid_format(public_client):
+    resp = public_client.get("/b/zzz", follow_redirects=False)
+    assert resp.status_code == 404
+
+
+def test_bundle_token_route_unknown_token_not_found(public_client):
+    resp = public_client.get("/b/Xk7Qm2Lp9Rt4", follow_redirects=False)
     assert resp.status_code == 404
