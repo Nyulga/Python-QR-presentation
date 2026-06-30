@@ -10,11 +10,11 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 3 | P1 urgent | Rate-limit composite login | `hardening/lot3-login-ratelimit` | ✅ PR en cours |
 | 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
-| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
+| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | ⏳ différé — Codex APK |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | ✅ PR en cours |
 | 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | ✅ PR en cours |
-| 8 | — | Revue finale + rapport | `hardening/lot8-final` | à faire |
+| 8 | — | Revue finale + rapport | `hardening/lot8-final` | ✅ PR en cours |
 
 ---
 
@@ -301,8 +301,36 @@ Nouveau workflow `.github/workflows/security.yml` avec 4 jobs indépendants :
 
 ---
 
-## LOT 4 — QR opaque tokens *(à planifier, coordination Codex APK)*
+## LOT 4 — QR opaque tokens *(différé — Codex APK en cours)*
 
 **Problème :** Les URLs QR contiennent le numéro de série en clair → énumération triviale.
 **Solution prévue :** Tokens opaques (UUID stocké en DB) côté serveur + adaptation APK Android.
 **Coordination :** Claude pilote la partie serveur ; Codex reçoit un `CLAUDE_TO_CODEX.md` pour l'APK.
+**Statut :** Différé — campagne déployée sans ce lot. À traiter en priorité après déploiement NAS.
+
+---
+
+## LOT 8 — Revue finale + rapport
+
+**Branche :** `hardening/lot8-final`
+**Version cible :** v2.25.6
+
+### Livrable
+
+**`docs/audit/RAPPORT_AUDIT_REPONSE_2026.md`** : réponse formelle à l'audit
+2026-06-26, couvrant les 29 findings (A01–A29) avec leur statut, les 7 nouvelles
+protections ajoutées, les risques résiduels classés, la checklist de déploiement
+complète et les prochaines étapes recommandées.
+
+### Bilan de la campagne
+
+| Lot | Version | Sujet | Statut |
+|-----|---------|-------|--------|
+| LOT 3 | v2.25.0 | Rate-limit composite login | ✅ |
+| LOT 1 | v2.25.1 | Isolation secrets par service | ✅ |
+| LOT 2 | v2.25.2 | Sauvegardes complètes 3 bases + SHA-256 | ✅ |
+| LOT 7 | v2.25.3 | Docker hardening + logout POST/CSRF | ✅ |
+| LOT 6 | v2.25.4 | CI sécurité (gitleaks, pip-audit, trivy, bandit) | ✅ |
+| LOT 5 | v2.25.5 | Script déploiement + guide ops | ✅ |
+| LOT 4 | — | QR opaque (Codex APK) | ⏳ différé |
+| LOT 8 | v2.25.6 | Revue finale + rapport | ✅ |

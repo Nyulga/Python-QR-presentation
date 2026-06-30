@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.25.6
+
+**LOT 8 — Revue finale + rapport de réponse à l'audit 2026-06-26.**
+
+- **`docs/audit/RAPPORT_AUDIT_REPONSE_2026.md`** : réponse formelle à l'audit
+  — statut de chaque finding A01–A29, bilan des 7 nouvelles protections, risques
+  résiduels classés par sévérité/probabilité, checklist de déploiement complète,
+  prochaines étapes.
+- **`docs/audit/SECURITY_HARDENING_2026.md`** : tous les lots 1–8 marqués complets
+  (LOT 4 noté « différé — coordination Codex APK en cours »).
+
+Campagne de durcissement v2.25.0 → v2.25.6 terminée.
+Déploiement NAS possible depuis cette version.
+
 ## 2.25.5
 
 **LOT 5 audit sécurité 2026 — script de déploiement NAS + guide ops.**
