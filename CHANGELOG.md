@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.23.2
+
+**Refactor « god files » + suppression code mort + rebrand Innled (sans changement fonctionnel).**
+
+Réconcilié sur `main` (v2.23.1, renommage statuts préservé). Décomposition des fichiers-dieu en façades + mixins/modules par concern (responsabilité unique) :
+- **Rebrand Apsys → Innled** : nom d'app, libellés, messages d'erreur, noms de fichiers exportés, docstrings, en-têtes CSS, identifiants techniques (log, cookie de session `innled_session`, cache PWA, clés localStorage). Intouché : base/user MySQL `apsys_qr`, package, préfixe d'env `APSYS_`.
+- **Code mort supprimé** : templates orphelins (`rules_context`, `rules_save_bar`, `errors/404`), `rules-save-bar.js`, CSS `.err-*`, fonction `_quality_result_from_details`.
+- **God files décomposés** : `repositories/product.py` (façade + `product_query`/`product_write`/`product_trash`/`product_export`/`product_mapper`/`product_field`/`product_alert`) ; `repositories/settings.py` (façade + 4 mixins `app_setting_*` + `ui_text_defaults`) ; `repositories/quality.py` (+`quality_plan`) ; `web/routes/product.py` (+`referentiel`) ; `services.py` (→ package).
+- **Mutualisations** : `quality_details.py` (helpers web/api). **Fix ISP** : `selectable_categories` ajouté à `AbstractCategoryRepository`. **UoW** : `transaction()` adopté sur `api/settings` + `shortcuts_reset` (amorce).
+- API publique, URLs et schéma DB **inchangés**. Validé : ruff 0 ; filet du brief (`test_product_save_service`, `test_mobile_logistique`) vert ; `ProductRepository.ship()` + sémantique statuts préservés.
+
 ## 2.23.1
 
 **Personnalisation fiche produit — un seul bloc « Informations standard ».**
