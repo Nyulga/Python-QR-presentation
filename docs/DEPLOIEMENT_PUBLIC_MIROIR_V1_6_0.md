@@ -15,7 +15,7 @@ Internet
 L'intranet complet reste sur :
 
 ```text
-http://192.168.0.10:8000
+http://192.168.X.X:8000
 ```
 
 Le public doit utiliser :
@@ -26,7 +26,7 @@ https://qr.votre-domaine.fr/product?sn=AA0001
 
 ## Regles a ne jamais faire
 
-- Ne pas rediriger Internet vers `192.168.0.10:8000`.
+- Ne pas rediriger Internet vers `192.168.X.X:8000`.
 - Ne pas exposer MariaDB `3306`.
 - Ne pas exposer l'interface DSM sans besoin.
 - Ne pas reutiliser l'utilisateur SQL principal pour le public.
@@ -85,7 +85,7 @@ APSYS_MIRROR_DB_NAME=apsys_qr_mirror
 APSYS_MIRROR_DB_USER=apsys_qr_public_reader
 APSYS_MIRROR_DB_PASS=mot-de-passe-public-lecture-seule
 APSYS_MIRROR_PUBLIC_BASE_URL=https://qr.votre-domaine.fr
-APSYS_ALLOWED_HOSTS=qr.votre-domaine.fr,localhost,127.0.0.1,192.168.0.10
+APSYS_ALLOWED_HOSTS=qr.votre-domaine.fr,localhost,127.0.0.1,192.168.X.X
 ```
 
 ## Lancement du conteneur public
@@ -119,14 +119,14 @@ Dans DSM :
 Garder uniquement :
 
 ```text
-WAN TCP 443 -> 192.168.0.10 TCP 443
+WAN TCP 443 -> 192.168.X.X TCP 443
 ```
 
 Supprimer :
 
 ```text
-WAN 10000 -> 192.168.0.10:8000
-WAN -> 192.168.0.10:3306
+WAN 10000 -> 192.168.X.X:8000
+WAN -> 192.168.X.X:3306
 ```
 
 ## Tests

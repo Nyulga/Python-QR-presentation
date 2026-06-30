@@ -5,7 +5,7 @@ Guide pour APSYS QR v1.5.0 sur un NAS Synology avec Container Manager.
 Adresse intranet utilisee dans les exemples :
 
 ```text
-http://192.168.0.10:8000
+http://192.168.X.X:8000
 ```
 
 Chemin projet sur le NAS :
@@ -39,10 +39,10 @@ Valeurs importantes pour le NAS actuel :
 
 ```env
 APSYS_ENV=production
-APSYS_APP_BASE_URL=http://192.168.0.10:8000
-APSYS_PUBLIC_BASE_URL=http://192.168.0.10:8000
+APSYS_APP_BASE_URL=http://192.168.X.X:8000
+APSYS_PUBLIC_BASE_URL=http://192.168.X.X:8000
 APSYS_DB_HOST=db
-APSYS_ALLOWED_HOSTS=192.168.0.10,Nas-Apsys2,nas-apsys2,localhost,127.0.0.1
+APSYS_ALLOWED_HOSTS=192.168.X.X,Nas-Apsys2,nas-apsys2,localhost,127.0.0.1
 APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24,172.16.0.0/12,10.0.0.0/8
 APSYS_REQUIRE_AUTHENTICATION=true
 APSYS_PUBLIC_QR_ENABLED=false
@@ -88,8 +88,8 @@ apsys-qr-db
 Verifier depuis un navigateur :
 
 ```text
-http://192.168.0.10:8000/health
-http://192.168.0.10:8000
+http://192.168.X.X:8000/health
+http://192.168.X.X:8000
 ```
 
 ## Mettre a jour depuis une archive APSYS
@@ -97,7 +97,7 @@ http://192.168.0.10:8000
 Depuis Git Bash sur le PC, envoyer l'archive vers le NAS :
 
 ```bash
-scp -O apsys-update-v1.5.0.tar.gz Steph@192.168.0.10:/volume1/docker/apsys-qr-code/
+scp -O apsys-update-v1.5.0.tar.gz Steph@192.168.X.X:/volume1/docker/apsys-qr-code/
 ```
 
 Puis en SSH sur le NAS :
