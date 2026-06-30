@@ -5,6 +5,13 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.34
+
+Lot 4 SOLID realise : extraction des donnees ultra-debug dans `demo/OfflineDemoData.kt`.
+
+Effet architectural : `MainActivity.kt` garde le rendu des ecrans demo, mais ne fabrique plus directement les produits, clients, stats et lots precharges. Le mode demo reste local, sans NAS ni API.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
 ## Revision appliquee - 2026-06-30 - v0.9.33
 
 Lot 3 SOLID realise : extraction de la protection anti-doublon dans `scan/ScanDuplicateGuard.kt`.

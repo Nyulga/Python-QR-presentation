@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.34 SOLID lot 4 donnees ultra-debug
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoData.kt`.
+- Role du fournisseur : centraliser les clients, produits, stats dashboard et lots precharges du mode ultra-debug.
+- `MainActivity.kt` garde le rendu/navigation des ecrans demo, mais ne fabrique plus directement les donnees simulees.
+- Version APK : `versionName 0.9.34`, `versionCode 44`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 44 / 0.9.34 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire les actions demo de verification lot, ou preparer les tests JVM du module `scan` et `demo`.
+
 ## Mise a jour Codex - 2026-06-30 - APK v0.9.33 SOLID lot 3 anti-doublon scan
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

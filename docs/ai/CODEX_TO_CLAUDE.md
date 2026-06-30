@@ -27,6 +27,26 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.34 SOLID lot 4 donnees ultra-debug
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoData.kt`.
+- `OfflineDemoData` centralise les clients, produits, stats dashboard et lots precharges du mode ultra-debug.
+- `MainActivity.kt` garde le rendu/navigation des ecrans demo, mais ne fabrique plus directement les donnees simulees.
+- Compatibilite v0.9.33 conservee : ancien `?sn=`, nouveau `/p/<token>`, valeur brute, anti-doublon 1600 ms, aucun appel API en ultra-debug.
+- Version APK : `versionCode=44`, `versionName=0.9.34`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=44`, `versionName=0.9.34`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
 ### 2026-06-30 - Codex - APK v0.9.33 SOLID lot 3 anti-doublon scan
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -326,4 +346,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.33 SOLID lot 3 anti-doublon scan*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.34 SOLID lot 4 donnees ultra-debug*

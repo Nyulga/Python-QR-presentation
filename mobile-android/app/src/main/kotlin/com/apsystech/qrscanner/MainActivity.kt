@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
@@ -77,6 +78,14 @@ class MainActivity : AppCompatActivity() {
   private val shippedStatus = "Expédié"
   private val stockLocation = "Stock"
   private val clientLocation = "Client"
+  private val offlineDemoData = OfflineDemoData(
+    today = { todayForProduct() },
+    finishedManufacturingStatus = finishedManufacturingStatus,
+    qualityInProgressStatus = qualityInProgressStatus,
+    shippedStatus = shippedStatus,
+    stockLocation = stockLocation,
+    clientLocation = clientLocation
+  )
 
   private lateinit var loginPanel: View
   private lateinit var menuPanel: View
@@ -494,7 +503,7 @@ class MainActivity : AppCompatActivity() {
     activePassword = ""
     activeRole = "superadmin"
     activeStatuses = fallbackStatuses
-    activeClientOptions = listOf("Hotel Neptune", "Atelier demo", "Client test")
+    activeClientOptions = offlineDemoData.clientOptions
     setSpinnerItems(productSpinner, fallbackProducts)
     showAtelierHomeScreen()
   }
@@ -556,6 +565,7 @@ class MainActivity : AppCompatActivity() {
       )
     )
   }
+
   private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
     currentNativeScreen = reload
     stopCamera()
@@ -572,37 +582,15 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun demoDashboardResponse(): MobileDashboardResponse {
-    return MobileDashboardResponse(
-      csrfToken = "demo-csrf",
-      isAdmin = true,
-      isSuperadmin = true,
-      categories = fallbackProducts,
-      statuses = fallbackStatuses,
-      stats = mapOf(
-        "actifs" to 192,
-        "non_affecte" to 185,
-        "stock" to 3,
-        "sav" to 2,
-        "corbeille" to 4
-      ),
-      qualityStats = mapOf("ok" to 4, "a_traiter" to 0),
-      qualityAlerts = demoProducts().filter { it.statut == qualityInProgressStatus },
-      systemFieldOptions = mapOf("client" to activeClientOptions)
-    )
+    return offlineDemoData.dashboardResponse(fallbackProducts, fallbackStatuses, activeClientOptions)
   }
 
   private fun demoProducts(): List<ProductDto> {
-    return listOf(
-      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = qualityInProgressStatus, emplacement = qualityInProgressStatus, dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
-      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = shippedStatus, emplacement = clientLocation, client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
-      ProductDto(serial = "T4-0004698", productFamily = "Embase T4", produit = "Embase T4", statut = "KO", emplacement = "SAV", dateFab = "2026-06-18", ordreFabrication = "OF-2375")
-    )
+    return offlineDemoData.products()
   }
 
   private fun demoProduct(serial: String): ProductDto? {
-    return demoProducts().firstOrNull { it.serial == serial }
+    return offlineDemoData.product(serial)
   }
 
   private fun openProductsScreen() {
@@ -906,10 +894,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun seedDemoScansForMode() {
     // Donnees de test chargees uniquement en ultra debug pour pouvoir tester sans QR ni NAS.
-    val serials = when (scannerMode) {
-      ScannerMode.PRODUCTION_BATCH -> listOf("T4-0004821", "SN-A-AFFECTER")
-      ScannerMode.LOGISTICS -> listOf("T4-0004821", "MUZA-000318")
-    }
+    val serials = offlineDemoData.seedSerials(scannerMode)
     scans.clear()
     serials.forEach { serial ->
       scans.add(
