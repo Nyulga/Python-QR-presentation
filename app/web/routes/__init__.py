@@ -17,6 +17,7 @@ from app.web.routes import (
     manufacturing,
     product,
     quality,
+    referentiel,
     sav,
     serial,
     settings,
@@ -32,6 +33,7 @@ router = APIRouter()
 router.include_router(home.router)
 router.include_router(auth.router)
 router.include_router(product.router)
+router.include_router(referentiel.router)
 router.include_router(admin.router)
 router.include_router(settings.router)
 router.include_router(quality.router)
