@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.27.1
+
+**fix(mobile-api) : la logistique mobile enregistre les champs spécifiques du sous-ensemble.**
+
+Prépare l'affectation **par lot** des champs spécifiques côté mobile (mission
+Codex pour l'APK). Le save logistique mobile (`_apply_mobile_logistique_fields`)
+n'itérait que les champs **globaux** : une valeur de champ **spécifique** (étape
+logistique) saisie dans la requête n'était pas enregistrée — alors que la
+validation, elle, les exige déjà (risque de blocage). La fin de fabrication
+collectait déjà ses spécifiques ; la logistique est désormais à parité.
+
+- Nouveau helper `_logistique_custom_fields_for_product` : globaux + spécifiques
+  (étape logistique, actifs) du sous-ensemble du produit.
+- Additif : aucun changement si le sous-ensemble n'a pas de champ spécifique
+  logistique ; les champs globaux et système restent inchangés.
+- Test : `tests/test_mobile_logistique_specific.py` (sélection des champs).
+
+> Contexte : permet à l'APK (Codex) d'offrir la saisie « par lot » d'un champ
+> spécifique quand tout le lot scanné partage le même sous-ensemble (parité avec
+> le web). Mission détaillée dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md`.
+
 ## 2.27.0
 
 **LOT 4b audit sécurité 2026 — QR à jeton opaque (anti-énumération), bundles.**

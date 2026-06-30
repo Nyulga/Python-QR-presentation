@@ -6,6 +6,50 @@
 
 ---
 
+## 📱 2026-07-01 — APK : « REMPLIR EN LOT » les champs spécifiques au sous-ensemble (fin de fab + logistique)
+
+**Besoin (validé PO).** Sur le **web**, quand on filtre/sélectionne un sous-ensemble,
+le champ spécifique apparaît et on le remplit **en lot**. Il faut la **même chose sur
+l'APK**, aux étapes **fin de fabrication** et **logistique**. Aujourd'hui l'APK ne
+propose la saisie des spécifiques que **produit par produit** (`itemCustomEditorsBySerial`).
+
+**Décision PO — lot HOMOGÈNE uniquement.** Le « remplir en lot » du champ spécifique
+n'apparaît **que si tous les produits scannés du lot ont le même `sousEnsembleId`**
+(comme le filtre web). Si le lot est **mixte** → comportement **actuel inchangé**
+(saisie par produit). Pas de regroupement par sous-ensemble pour l'instant.
+
+**Serveur (Claude) — déjà prêt (v2.27.1) :**
+- *Fin de fab* : le save collecte déjà les spécifiques d'étape `production` du
+  sous-ensemble (par item). Aucun changement.
+- *Logistique* : le save inclut désormais aussi les spécifiques d'étape `logistique`
+  du sous-ensemble (helper `_logistique_custom_fields_for_product`). Livré.
+- Les définitions de champs à afficher sont **déjà dans le payload** :
+  `specific_production_fields_by_serial` / `specific_logistique_fields_by_serial`
+  (clé = serial). Pour un lot homogène, elles sont **identiques** sur tous les serials.
+
+**Mission APK (Codex)** — `MainActivity.kt`, écrans fin de fab + logistique :
+1. **Détecter l'homogénéité** : tous les serials du lot ont le même `sousEnsembleId` ?
+2. **Si homogène** : afficher **un seul bloc « Remplir pour tout le lot »** avec les
+   champs spécifiques (pris depuis `specific_*_fields_by_serial` d'un serial du lot —
+   ils sont identiques). `text` → champ libre ; `select` → spinner avec `options`.
+3. **À l'enregistrement** : recopier chaque valeur de lot dans le `custom_fields`
+   de **chaque** item envoyé (`{ "<field_id>": "valeur" }`). C'est la clé : le serveur
+   lit les `custom_fields` **par item** (fin de fab via `_custom_values_from_item`,
+   logistique via `_mobile_custom_values`) → ne pas se contenter d'un envoi « batch »
+   au niveau racine pour la fin de fab.
+4. **Override par produit** (optionnel) : garder les éditeurs par produit existants ;
+   une valeur par produit prime sur la valeur de lot.
+5. **Ne pas casser** : lot mixte = exactement comme aujourd'hui ; affichage des
+   spécifiques par produit inchangé ; batch des champs **système** (ordre fab, client)
+   inchangé ; QR à jeton (4a/4b) inchangé ; pas de WebView ; obligations validées
+   côté serveur.
+
+**Rappel format `custom_fields`** (déjà géré serveur) : map `field_id (string) → valeur`.
+Le serveur applique aussi les obligations (`missing_required_labels`) : un champ
+spécifique obligatoire non rempli bloque la validation, comme sur le web.
+
+---
+
 ## 📱 2026-06-30 — APK : QR à JETON OPAQUE (LOT 4a, anti-énumération) — serveur livré, APK à faire
 
 **Contexte / décision PO.** Les QR encodaient le numéro de série en clair

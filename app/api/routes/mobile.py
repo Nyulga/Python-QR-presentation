@@ -173,6 +173,26 @@ def _mobile_custom_values(
     return values
 
 
+def _logistique_custom_fields_for_product(
+    field_repo: ProductFieldRepository,
+    base_fields: list[dict[str, object]],
+    product: dict[str, object],
+) -> list[dict[str, object]]:
+    """Champs custom logistique à enregistrer pour CE produit.
+
+    Globaux affichés (``base_fields``) + champs **spécifiques** (étape logistique)
+    du sous-ensemble du produit. Parité avec la fin de fabrication, qui collecte
+    déjà ses spécifiques : sans cela, une valeur de champ spécifique logistique
+    saisie (par lot homogène ou par produit) ne serait pas enregistrée à cette
+    étape (le save n'itérait que les globaux), provoquant un blocage de la
+    validation qui, elle, les exige déjà.
+    """
+    specific = field_repo.active_specific_fields(
+        product.get("sous_ensemble_id"), "logistique"
+    )
+    return list(base_fields) + specific
+
+
 def _apply_mobile_logistique_fields(
     data: dict[str, object],
     serials: list[str],
@@ -199,7 +219,8 @@ def _apply_mobile_logistique_fields(
         product = rows_by_serial.get(serial)
         if not product:
             continue
-        values = _mobile_custom_values(data, item, custom_fields)
+        product_fields = _logistique_custom_fields_for_product(field_repo, custom_fields, product)
+        values = _mobile_custom_values(data, item, product_fields)
         if not values:
             continue
         old, new, changed = field_repo.save_values(int(product["id"]), values, user)
