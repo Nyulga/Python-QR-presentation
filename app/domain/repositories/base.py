@@ -71,6 +71,9 @@ class AbstractCategoryRepository(ABC):
         category_name: str = "",
     ) -> dict[str, Any] | None: ...
 
+    @abstractmethod
+    def selectable_categories(self, include_unassigned: bool = False) -> list[str]: ...
+
 
 class AbstractProductFieldRepository(ABC):
     """Interface des champs personnalises consommee par ProductCatalogService."""
