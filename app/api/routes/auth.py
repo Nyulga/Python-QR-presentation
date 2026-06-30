@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import require_api_user
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.rate_limit import RateLimiter
+from app.core.login_rate_guard import LoginRateGuard
 from app.core.security import (
     ApiError,
     rotate_session,
@@ -28,7 +28,11 @@ from app.api.routes.helpers import (
 router = APIRouter()
 settings = get_settings()
 
-login_limiter = RateLimiter(settings.login_attempts_per_window, settings.login_window_seconds)
+_login_guard = LoginRateGuard(
+    ip_max=settings.login_ip_attempts_per_window,
+    user_max=settings.login_attempts_per_window,
+    window_seconds=settings.login_window_seconds,
+)
 
 
 @router.post("/mobile/login", name="api_mobile_login")
@@ -40,7 +44,7 @@ async def mobile_login(request: Request, db: Session = Depends(get_db)):
         raise ApiError(400, "Identifiants requis.")
 
     client_ip = request.client.host if request.client else "unknown"
-    if not login_limiter.allow(f"api-login:{client_ip}:{username.lower()}"):
+    if not _login_guard.allow(client_ip, username):
         raise ApiError(429, "Trop de tentatives. Reessaie dans quelques minutes.")
 
     user = UserRepository(db).find_by_username(username)
