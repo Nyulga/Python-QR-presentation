@@ -28,11 +28,11 @@ from app.domain.repositories.logger import ProductLogger
 from app.domain.repositories.manufacturing_sheet import ManufacturingSheetRepository
 from app.domain.repositories.shortcuts import UserShortcutRepository
 from app.domain.repositories.product import (
-    ProductAlertRepository,
-    ProductFieldRepository,
     ProductRepository,
     product_dict,
 )
+from app.domain.repositories.product_field import ProductFieldRepository
+from app.domain.repositories.product_alert import ProductAlertRepository
 from app.domain.repositories.quality import (
     QualityControlRepository,
     QualityControlRuleRepository,
