@@ -41,6 +41,10 @@ from app.domain.repositories import (
     QualityControlRuleRepository,
     product_dict,
 )
+from app.domain.quality_details import (
+    legacy_quality_columns as _legacy_quality_columns,
+    quality_value as _quality_value,
+)
 
 from app.api.routes.helpers import (
     request_data,
@@ -51,11 +55,6 @@ from app.api.routes.helpers import (
 
 router = APIRouter()
 settings = get_settings()
-
-def _quality_value(value: object) -> str:
-    candidate = str(value or "").strip()
-    return candidate if candidate in QUALITY_RESULT_LABELS else QUALITY_PENDING
-
 
 def _quality_details_from_item(
     item: dict[str, Any],
@@ -97,27 +96,6 @@ def _quality_details_from_item(
             }
         )
     return details
-
-
-def _quality_result_from_details(details: list[dict[str, Any]]) -> str:
-    values = [detail.get("value", QUALITY_PENDING) for detail in details]
-    blocking_values = [
-        detail.get("value", QUALITY_PENDING)
-        for detail in details
-        if detail.get("is_blocking", True)
-    ]
-    if not values or QUALITY_PENDING in values:
-        return QUALITY_PENDING
-    if QUALITY_KO in blocking_values:
-        return QUALITY_KO
-    return QUALITY_OK
-
-
-def _legacy_quality_columns(details: list[dict[str, Any]]) -> tuple[str, str, str]:
-    values = [detail.get("value", QUALITY_PENDING) for detail in details]
-    while len(values) < 3:
-        values.append(QUALITY_PENDING)
-    return values[0], values[1], values[2]
 
 
 @router.get("/mobile/quality", name="api_mobile_quality")
