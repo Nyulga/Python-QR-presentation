@@ -15,7 +15,7 @@ from app.domain.models import (
     User,
     utc_now,
 )
-from app.domain.repositories.product import product_dict
+from app.domain.repositories.product_mapper import product_dict
 
 class ProductLogger(AbstractProductLogger):
     """Journalise chaque changement produit dans logs_produits."""
