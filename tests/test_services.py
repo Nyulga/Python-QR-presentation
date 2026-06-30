@@ -51,8 +51,10 @@ class FakeProduct:
         self.serial = serial
         self.produit = produit
         self.statut = "Stock"
+        self.emplacement = None
         self.client = None
         self.date_fab = None
+        self.ordre_fabrication = None
         self.commentaire = None
         self.updated_by = None
         self.created_by_user_id = None
