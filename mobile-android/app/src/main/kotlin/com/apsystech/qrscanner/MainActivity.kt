@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.api.MobileApiResponseReader
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
@@ -51,7 +52,6 @@ import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
 import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScanner
@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
   private lateinit var clearButton: Button
 
   private val gson = Gson()
+  private val apiResponseReader = MobileApiResponseReader(gson)
   private val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
   private val scans = mutableListOf<OfflineScan>()
   private var camera: Camera? = null
@@ -3861,51 +3862,11 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun readSiteResponse(response: Response<ResponseBody>): String {
-    val raw = if (response.isSuccessful) {
-      response.body()?.string().orEmpty()
-    } else {
-      response.errorBody()?.string().orEmpty()
-    }
-
-    if (!response.isSuccessful) {
-      throw IllegalStateException(siteErrorMessage(response.code(), response.message(), raw))
-    }
-
-    if (raw.isBlank()) {
-      throw IllegalStateException("Reponse site vide")
-    }
-
-    return raw
-  }
-
-  private fun siteErrorMessage(code: Int, status: String, raw: String): String {
-    val siteMessage = parseSiteError(raw)
-    return if (siteMessage.isBlank()) {
-      "Site HTTP $code $status"
-    } else {
-      "Site HTTP $code : $siteMessage"
-    }
-  }
-
-  private fun parseSiteError(raw: String): String {
-    val cleaned = raw.trim()
-    if (cleaned.isBlank()) return ""
-
-    val parsed = runCatching {
-      gson.fromJson(cleaned, ApiErrorResponse::class.java)
-    }.getOrNull()
-
-    return listOf(parsed?.error, parsed?.detail)
-      .firstOrNull { !it.isNullOrBlank() }
-      ?: cleaned.take(180)
+    return apiResponseReader.readResponse(response)
   }
 
   private fun <T> parseJson(raw: String, type: Class<T>): T {
-    return try {
-      gson.fromJson(raw, type)
-    } catch (error: JsonSyntaxException) {
-      throw IllegalStateException("Reponse site invalide : ${raw.take(120)}", error)
-    }
+    return apiResponseReader.parseJson(raw, type)
   }
 
   private fun confirmClear() {

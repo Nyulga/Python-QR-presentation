@@ -27,6 +27,26 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.36 SOLID lot 6 lecture reponses API
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/api/MobileApiResponseReader.kt`.
+- `MobileApiResponseReader` centralise la lecture `ResponseBody` / `errorBody`, la construction des messages HTTP site et le parsing JSON via Gson.
+- `MainActivity.kt` delegue maintenant `readSiteResponse` et `parseJson` a cette classe d'infrastructure.
+- Compatibilite v0.9.35 conservee : scan production, scan logistique, QR opaque `/p/<token>`, valeur brute, anti-doublon 1600 ms et donnees demo locales inchanges.
+- Version APK : `versionCode=46`, `versionName=0.9.36`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=46`, `versionName=0.9.36`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
 ### 2026-07-01 - Codex - APK v0.9.35 SOLID lot 5 verification lot ultra-debug
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -367,4 +387,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.35 SOLID lot 5 verification lot ultra-debug*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.36 SOLID lot 6 lecture reponses API*

@@ -5,6 +5,15 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.36
+
+Lot 6 SOLID realise : extraction de la lecture des reponses HTTP et du parsing JSON API dans `api/MobileApiResponseReader.kt`.
+
+Effet architectural : `MainActivity.kt` garde l'orchestration UI et les cas d'usage terrain, mais ne lit plus directement les corps Retrofit ni les erreurs JSON du site. La traduction technique `ResponseBody` / `Gson` / message HTTP est isolee dans une classe d'infrastructure reutilisable.
+
+Comportement attendu inchange : memes endpoints mobiles, memes messages d'erreur issus du site, aucun changement de contrat backend, aucune migration et aucune modification visuelle.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
 ## Revision appliquee - 2026-07-01 - v0.9.35
 
 Lot 5 SOLID realise : extraction de la verification des lots ultra-debug dans `demo/OfflineDemoBatchWorkflow.kt`.
@@ -12,6 +21,7 @@ Lot 5 SOLID realise : extraction de la verification des lots ultra-debug dans `d
 Effet architectural : `MainActivity.kt` garde les transitions d'ecran et l'etat du lot, mais ne decide plus directement quels scans demo logistique sont acceptes/refuses ni quels scans demo production doivent etre affectes.
 
 Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
 ## Revision appliquee - 2026-07-01 - v0.9.34
 
 Lot 4 SOLID realise : extraction des donnees ultra-debug dans `demo/OfflineDemoData.kt`.
@@ -19,6 +29,7 @@ Lot 4 SOLID realise : extraction des donnees ultra-debug dans `demo/OfflineDemoD
 Effet architectural : `MainActivity.kt` garde le rendu des ecrans demo, mais ne fabrique plus directement les produits, clients, stats et lots precharges. Le mode demo reste local, sans NAS ni API.
 
 Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
 ## Revision appliquee - 2026-06-30 - v0.9.33
 
 Lot 3 SOLID realise : extraction de la protection anti-doublon dans `scan/ScanDuplicateGuard.kt`.
@@ -26,6 +37,7 @@ Lot 3 SOLID realise : extraction de la protection anti-doublon dans `scan/ScanDu
 Effet architectural : `MainActivity.kt` ne stocke plus directement les quatre valeurs `last...` liees aux lectures QR. La fenetre historique de 1600 ms reste conservee pour les scans bruts et les serials resolus.
 
 Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
 ## Revision appliquee - 2026-06-30 - v0.9.32
 
 Lot 2 SOLID realise : extraction de la coordination de resolution token dans `scan/ScanTokenResolver.kt`.

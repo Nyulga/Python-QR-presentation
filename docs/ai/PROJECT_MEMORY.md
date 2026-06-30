@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.36 SOLID lot 6 lecture reponses API
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/api/MobileApiResponseReader.kt`.
+- Role du lecteur API : centraliser la lecture `ResponseBody` / `errorBody`, les messages HTTP site et le parsing JSON Gson hors de `MainActivity.kt`.
+- `MainActivity.kt` delegue `readSiteResponse` et `parseJson`, mais garde l'orchestration UI, les sessions, les workflows terrain et la sauvegarde locale.
+- Version APK : `versionName 0.9.36`, `versionCode 46`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 46 / 0.9.36 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire les appels API reels par cas d'usage ou preparer les tests JVM des modules `scan`, `demo` et `api`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.35 SOLID lot 5 verification lot ultra-debug
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
