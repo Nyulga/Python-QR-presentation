@@ -99,6 +99,27 @@ def test_scan_status_payload_assigned_product_includes_user():
     assert payload["user"] == "alice"
 
 
+def test_scan_status_payload_routes_to_fin_de_fab_after_qc_ok():
+    # Apres un QC OK, le statut passe a "Fiche de fin de fab" : un re-scan doit
+    # renvoyer vers la fin de fab, PAS de nouveau vers le controle qualite.
+    from app.domain.constants import MANUFACTURING_SHEET_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = MANUFACTURING_SHEET_STATUS
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["next_action"] == "manufacturing_sheet"
+
+
+def test_scan_status_payload_routes_to_stock_when_finished():
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = FINISHED_MANUFACTURING_STATUS
+    product.emplacement = ""
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["next_action"] == "move_to_stock"
+
+
 # --- SerialService (avec FakeProductRepository) ---------------------------
 
 

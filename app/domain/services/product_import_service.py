@@ -7,8 +7,11 @@ from typing import Any
 from app.core.security import is_valid_serial, normalize_serial
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
+    MANUFACTURING_SHEET_STATUS,
     MISSING_ARTICLE_CHOICE,
+    NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
+    STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     is_missing_article_choice,
 )
@@ -215,7 +218,20 @@ def scan_status_payload(product: Product | None, serial: str, user: User | None 
             "next_action": "assign_product",
         }
 
-    next_action = "quality_control"
+    # Routage du scan selon l'AVANCEMENT (statut), pas systematiquement vers le
+    # controle qualite : apres un QC OK le statut passe a "Fiche de fin de fab",
+    # donc un re-scan doit renvoyer vers la FIN DE FAB (et non refaire le QC).
+    # Aligne sur la logique next_action du dashboard.
+    statut = (product.statut or "").strip()
+    emplacement = (product.emplacement or "").strip()
+    if statut == NON_CONFORMING_STATUS:
+        next_action = "non_conforming"
+    elif statut == FINISHED_MANUFACTURING_STATUS:
+        next_action = "move_to_stock" if emplacement != STOCK_LOCATION else "view_product"
+    elif statut == MANUFACTURING_SHEET_STATUS:
+        next_action = "manufacturing_sheet"
+    else:
+        next_action = "quality_control"
     response = {
         "status": "already_assigned",
         "message": "Produit deja affecte",

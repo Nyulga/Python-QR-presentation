@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.23.3
+
+**Scan : un produit déjà contrôlé (QC OK) ne renvoie plus vers le contrôle qualité.**
+
+- `scan_status_payload` calcule désormais `next_action` selon l'**avancement** du produit (statut) au lieu de renvoyer toujours `quality_control` : après un QC OK (statut « Fiche de fin de fab ») un re-scan route vers la **fin de fabrication** ; « Produit fabriqué » hors stock → mise en stock ; « Non conforme » → fiche ; sinon contrôle qualité. Web + mobile (l'app route déjà sur `next_action`, donc **sans nouvelle APK**).
+
 ## 2.23.2
 
 **Refactor « god files » + suppression code mort + rebrand Innled (sans changement fonctionnel).**
