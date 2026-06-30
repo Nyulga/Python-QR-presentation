@@ -5,6 +5,13 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.35
+
+Lot 5 SOLID realise : extraction de la verification des lots ultra-debug dans `demo/OfflineDemoBatchWorkflow.kt`.
+
+Effet architectural : `MainActivity.kt` garde les transitions d'ecran et l'etat du lot, mais ne decide plus directement quels scans demo logistique sont acceptes/refuses ni quels scans demo production doivent etre affectes.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
 ## Revision appliquee - 2026-07-01 - v0.9.34
 
 Lot 4 SOLID realise : extraction des donnees ultra-debug dans `demo/OfflineDemoData.kt`.

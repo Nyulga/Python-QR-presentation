@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.35 SOLID lot 5 verification lot ultra-debug
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoBatchWorkflow.kt`.
+- `OfflineDemoBatchWorkflow.verifyLogistics` separe les produits demo acceptes en stock et les raisons de refus.
+- `OfflineDemoBatchWorkflow.verifyProduction` separe les produits demo connus et les numeros demo a affecter.
+- `MainActivity.kt` garde les transitions d'ecran et l'etat du lot, mais ne porte plus directement ces decisions demo.
+- Compatibilite v0.9.34 conservee : aucun appel API en ultra-debug, donnees demo locales, scan production/logistique inchanges.
+- Version APK : `versionCode=45`, `versionName=0.9.35`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=45`, `versionName=0.9.35`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
 ### 2026-07-01 - Codex - APK v0.9.34 SOLID lot 4 donnees ultra-debug
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -346,4 +367,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.34 SOLID lot 4 donnees ultra-debug*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.35 SOLID lot 5 verification lot ultra-debug*

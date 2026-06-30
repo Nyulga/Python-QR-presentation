@@ -1,3 +1,14 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.35 SOLID lot 5 verification lot ultra-debug
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoBatchWorkflow.kt`.
+- Role du workflow : verifier les lots ultra-debug production/logistique sans NAS ni API.
+- `MainActivity.kt` garde l'etat UI/lot et applique les resultats, mais ne decide plus directement quels scans demo sont acceptes/refuses ou a affecter.
+- Version APK : `versionName 0.9.35`, `versionCode 45`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 45 / 0.9.35 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : preparer les tests JVM des modules `scan` et `demo`, ou extraire progressivement les appels API reels par cas d'usage.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.34 SOLID lot 4 donnees ultra-debug
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

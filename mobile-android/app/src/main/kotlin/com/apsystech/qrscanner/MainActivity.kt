@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScanInputResolver
@@ -85,6 +86,11 @@ class MainActivity : AppCompatActivity() {
     shippedStatus = shippedStatus,
     stockLocation = stockLocation,
     clientLocation = clientLocation
+  )
+  private val offlineDemoBatchWorkflow = OfflineDemoBatchWorkflow(
+    product = { serial -> offlineDemoData.product(serial) },
+    finishedManufacturingStatus = finishedManufacturingStatus,
+    stockLocation = stockLocation
   )
 
   private lateinit var loginPanel: View
@@ -921,16 +927,11 @@ class MainActivity : AppCompatActivity() {
 
     if (scannerMode == ScannerMode.LOGISTICS) {
       if (batchStage == BatchStage.SCANNING) {
+        val verification = offlineDemoBatchWorkflow.verifyLogistics(scans)
         batchProducts.clear()
+        batchProducts.putAll(verification.acceptedProducts)
         batchRejectedReasons.clear()
-        scans.forEach { scan ->
-          val product = demoProduct(scan.serial)
-          if (product?.statut == finishedManufacturingStatus && product.emplacement == stockLocation) {
-            batchProducts[scan.serial] = product
-          } else {
-            batchRejectedReasons[scan.serial] = "Refuse : ${product?.emplacement ?: "introuvable"}"
-          }
-        }
+        batchRejectedReasons.putAll(verification.rejectedReasons)
         batchRejectedSerials = batchRejectedReasons.keys
         batchStage = BatchStage.VERIFIED
         renderScans()
@@ -943,17 +944,10 @@ class MainActivity : AppCompatActivity() {
 
     when (batchStage) {
       BatchStage.SCANNING -> {
+        val verification = offlineDemoBatchWorkflow.verifyProduction(scans)
         batchProducts.clear()
-        batchNeedsAssignmentSerials = emptySet()
-        scans.forEach { scan ->
-          val product = demoProduct(scan.serial)
-          if (product == null) {
-            batchProducts[scan.serial] = ProductDto(serial = scan.serial, produit = "Sous-ensemble non affecte", statut = "Non affecte")
-            batchNeedsAssignmentSerials = batchNeedsAssignmentSerials + scan.serial
-          } else {
-            batchProducts[scan.serial] = product
-          }
-        }
+        batchProducts.putAll(verification.products)
+        batchNeedsAssignmentSerials = verification.needsAssignmentSerials
         batchRejectedSerials = emptySet()
         batchStage = BatchStage.VERIFIED
         renderScans()
@@ -967,6 +961,7 @@ class MainActivity : AppCompatActivity() {
       BatchStage.ASSIGNED -> showDemoQualityScreen()
     }
   }
+
   private fun handleScanWorkflow(serial: String) {
     scanStatus.text = "Analyse du numero : $serial"
     lifecycleScope.launch {
