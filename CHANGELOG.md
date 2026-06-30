@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.25.1
+
+**LOT 1 audit sécurité 2026 — isolation secrets par service (docker-compose).**
+
+- **Isolation `MYSQL_ROOT_PASSWORD`** : le conteneur applicatif (`apsys-qr`) ne voit plus jamais le mot de passe root MariaDB. Auparavant, `env_file: .env` l'exposait à tous les services.
+- **Nouveau `.env.db`** (service `db` seul) : MYSQL_ROOT_PASSWORD + MYSQL_USER/PASSWORD/DATABASE (bootstrap MariaDB).
+- **Nouveau `.env.backup`** (service `apsys-backup` seul) : MYSQL_USER/PASSWORD/DATABASE + APSYS_BACKUP_OFFSITE_PATH — **sans** ROOT_PASSWORD (le dump n'en a pas besoin).
+- **`.env.production.example` épuré** : ne contient plus de variables `MYSQL_*`; renvoi explicite vers `.env.db.example` et `.env.backup.example`.
+- **`.gitignore`** : les nouveaux exemples `.env.db.example` et `.env.backup.example` sont whitelistés.
+- **`.env.production.example`** : ajoute `APSYS_LOGIN_IP_ATTEMPTS_PER_WINDOW` (introduit par LOT 3 / v2.25.0).
+
+> Cette version inclut les LOTs 3 (rate-limit composite, v2.25.0) et 1 (isolation secrets). Déployer après avoir créé `.env.db` et `.env.backup` sur la cible.
+
 ## 2.24.0
 
 **Migrations Alembic explicites + préparation production neuve + durcissement audit (F1/F2/F4).**

@@ -8,7 +8,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | Lot | Priorité | Sujet | Branche | Statut |
 |-----|----------|-------|---------|--------|
 | 3 | P1 urgent | Rate-limit composite login | `hardening/lot3-login-ratelimit` | ✅ PR en cours |
-| 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | à faire |
+| 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | à faire |
 | 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | à faire |
@@ -64,11 +64,54 @@ APSYS_LOGIN_IP_ATTEMPTS_PER_WINDOW=20
 
 ---
 
-## LOT 1 — Isolation secrets par service *(à planifier)*
+## LOT 1 — Isolation secrets par service
 
-**Problème :** `apsys-qr` voit `MYSQL_ROOT_PASSWORD` via `env_file: .env` dans docker-compose.
-**Solution prévue :** Découper `.env` → `.env.{app,db,migrate,archive,backup,public,compose}`,
-recâbler docker-compose.yml pour que chaque service ne reçoive que ses variables.
+**Branche :** `hardening/lot1-secrets`
+**Version cible :** v2.25.1
+
+### Problème identifié (audit §6)
+
+`apsys-qr` (service applicatif) lisait `.env` via `env_file: .env`, ce qui lui exposait
+`MYSQL_ROOT_PASSWORD` sans aucune raison métier. Violation du principe de moindre privilège.
+
+### Solution retenue — minimal et correcte
+
+| Service | Fichier(s) env | ROOT_PASSWORD visible ? |
+|---------|---------------|------------------------|
+| `db` | `.env.db` | OUI (bootstrap MariaDB) |
+| `apsys-qr` | `.env` (APSYS_* uniquement) | **NON ✓** |
+| `apsys-backup` | `.env.backup` (MYSQL_USER/PASS/DB + OFFSITE) | **NON ✓** |
+| `migrate` | `.env` + `.env.migrate` | NON (déjà correct) |
+| `admin-cli` | `.env` | NON |
+| `mirror-migrate` | `.env` | NON |
+| `archive-setup/restore` | `.env` + `.env.archive` | NON (déjà correct) |
+| `apsys-qr-public` | `.env.public` | NON (déjà correct) |
+
+### Fichiers modifiés
+
+| Fichier | Changement |
+|---------|-----------|
+| `docker-compose.yml` | `db`: `.env.db` ; `apsys-backup`: `.env.backup` |
+| `.env.production.example` | Suppression des `MYSQL_*` + note de renvoi ; + `LOGIN_IP_ATTEMPTS_PER_WINDOW` |
+| `.env.db.example` | Nouveau — MYSQL_ROOT_PASSWORD + MYSQL_USER/PASSWORD/DATABASE |
+| `.env.backup.example` | Nouveau — MYSQL_USER/PASSWORD/DATABASE + OFFSITE_PATH (sans ROOT) |
+| `.gitignore` | Whitelist `.env.db.example` et `.env.backup.example` |
+
+### Actions requises sur le NAS au déploiement
+
+```bash
+# Créer .env.db à partir du modèle, renseigner les mêmes valeurs que dans l'ancien .env
+cp .env.db.example .env.db
+# vim .env.db  ← renseigner ROOT_PASSWORD, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE
+
+# Créer .env.backup à partir du modèle (même USER/PASSWORD/DATABASE, sans ROOT)
+cp .env.backup.example .env.backup
+# vim .env.backup  ← renseigner MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE, OFFSITE_PATH
+
+# Retirer MYSQL_* de .env (le texte est déjà nettoyé dans .env.production.example)
+# Rebuilder et redémarrer :
+docker compose up -d --build
+```
 
 ---
 
