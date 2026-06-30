@@ -6,6 +6,35 @@
 
 ---
 
+## 🚨 2026-06-30 — URGENT : déploiement LIVE, l'ancienne APK bloque
+
+**v2.23.1 est DÉPLOYÉE en prod (NAS) + backfill base appliqué.** La base ne
+contient plus que les NOUVELLES valeurs de statut/emplacement (vérifié : `Expédié`,
+`Non affecte`, plus aucune ancienne valeur). **Conséquence : l'ancienne APK
+installée sur les téléphones BLOQUE** — sa logique compare encore les anciennes
+chaînes (`Fin de fabrication`, `Stock`, `Expedie`) qui n'existent plus → expédition
+/ vérif stock cassées en atelier.
+
+➡️ **Action prioritaire Codex :** intégrer le renommage de statut sur TA version de
+l'app mobile (détails complets dans la section « 2026-06-29 » ci-dessous : mapping
+des valeurs + 5 points de logique Kotlin), bumper `versionCode 34 → 35`, builder
+`assembleIntranetRelease`, et **livrer l'APK au PO au plus vite**. Tant que ce n'est
+pas fait, l'atelier ne peut plus expédier via le mobile.
+
+Rappel mapping express (valeurs STOCKÉES, avec accents, à matcher en `==`) :
+`Controle qualite` → **Contrôle qualité en cours** · `Fiche fin fabrication` →
+**Fiche de fin de fab** · `Fin de fabrication`/`Stock`(statut) → **Produit fabriqué**
+· expédition pose **statut `Expédié` + emplacement `Client`** (avant : emplacement
+`Expedie` seul) · emplacement `Stock` **inchangé**.
+
+> NB (autre sujet, NON bloquant pour toi) : un champ **spécifique sous-ensemble**
+> marqué « obligatoire en fin de fab » (ex. `rth`/K2) crée un deadlock fin de fab
+> (exigé mais non saisissable sur l'écran). Mission séparée « au chaud » côté Claude
+> (compléter la saisie des champs spécifiques sur l'écran fin de fab, web + mobile).
+> Contournement live : repasser le champ en « Fiche générale ».
+
+---
+
 ## 📱 2026-06-29 — App mobile à aligner sur le renommage des statuts (v2.23.0)
 
 **Pour Codex (tu possèdes la dernière version de l'app mobile).** J'ai renommé les
