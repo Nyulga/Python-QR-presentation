@@ -18,9 +18,9 @@ dependencies = [
   "bcrypt>=4.0,<5",
   "qrcode>=7.4,<9",
   "reportlab>=4.0,<5",
-  # Alembic est désormais source de vérité du schéma : il est exécuté au
-  # démarrage du conteneur (docker-entrypoint.sh → alembic upgrade head),
-  # donc requis dans l'image de production, pas seulement en dev.
+  # Alembic est la source de vérité du schéma : migrations exécutées comme
+  # étape de déploiement EXPLICITE (service Compose `migrate`) + validation
+  # read-only au démarrage de l'app. Requis dans l'image de prod, pas qu'en dev.
   "alembic>=1.13,<2",
 ]
 
@@ -48,3 +48,7 @@ target-version = "py311"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `scripts/` n'est pas un package installé (packages.find = app*) : on ajoute la
+# racine au sys.path pour que `import scripts` marche sous `pytest` (CI) comme
+# sous `python -m pytest` (local). Sinon ModuleNotFoundError en CI.
+pythonpath = ["."]
