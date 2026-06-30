@@ -15,10 +15,14 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
+# alembic.ini + alembic/ + scripts/ sont copiés car ils servent au service de
+# migration dédié (`migrate` / `mirror-migrate` du docker-compose), lancé
+# EXPLICITEMENT. L'application elle-même n'exécute jamais de migration.
+COPY pyproject.toml README.md alembic.ini ./
 COPY app ./app
 COPY database ./database
 COPY scripts ./scripts
+COPY alembic ./alembic
 RUN pip install --no-cache-dir -U pip && pip install --no-cache-dir .
 RUN addgroup --system apsys \
   && adduser --system --ingroup apsys apsys \
@@ -39,7 +43,10 @@ FROM base AS public
 RUN rm -rf /app/app/static_internal
 USER apsys
 # A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
-CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10"]
+# F5 : --proxy-headers fait confiance a X-Forwarded-For UNIQUEMENT depuis les IP de
+# FORWARDED_ALLOW_IPS (env, defaut 127.0.0.1) → le rate limiter voit l'IP REELLE du
+# visiteur, pas celle du proxy. NE JAMAIS mettre FORWARDED_ALLOW_IPS=* (spoofing).
+CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "--workers", "1", "--timeout-keep-alive", "10", "--proxy-headers"]
 
 # ---------------------------------------------------------------------------
 # Image INTRANET (cible par defaut : c'est le dernier etage, donc `build: .`
@@ -47,5 +54,11 @@ CMD ["uvicorn", "app.public_main:app", "--host", "0.0.0.0", "--port", "8081", "-
 # ---------------------------------------------------------------------------
 FROM base AS intranet
 USER apsys
+# L'application NE migre PLUS au démarrage : elle suppose une base déjà migrée
+# (service `migrate` lancé explicitement, cf. docker-compose.yml). Aucun
+# entrypoint de migration ici.
 # A08 : RateLimiter en memoire (threading.RLock) — ne PAS augmenter --workers sans migrer vers Redis.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10"]
+# F5 : --proxy-headers → la liste blanche reseau (PrivateNetworkMiddleware) filtre le
+# vrai client et non le proxy, derriere un reverse proxy de confiance
+# (FORWARDED_ALLOW_IPS, defaut 127.0.0.1). Jamais FORWARDED_ALLOW_IPS=* .
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--timeout-keep-alive", "10", "--proxy-headers"]

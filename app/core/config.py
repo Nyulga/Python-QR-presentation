@@ -77,9 +77,14 @@ class Settings(BaseSettings):
     sav_window_seconds: int = 10 * 60
     public_api_attempts_per_window: int = 120
     public_api_window_seconds: int = 60
-    require_authentication: bool = False
-    public_qr_enabled: bool = True
-    public_sav_enabled: bool = True
+    # Sécurité par défaut (audit prod) : si le .env omet ces variables, l'application
+    # DOIT rester fermée. Login obligatoire et surfaces publiques désactivées tant
+    # qu'on ne les active pas explicitement (vitrine publique voulue). Les anciens
+    # défauts ouverts exposaient serial/produit/statut à un appelant anonyme dès que
+    # le .env était incomplet — cf. note APSYS_REQUIRE_AUTHENTICATION dans .env.example.
+    require_authentication: bool = True
+    public_qr_enabled: bool = False
+    public_sav_enabled: bool = False
 
     # Journalisation / capture des bugs (voir app/core/logging.py).
     log_level: str = "INFO"

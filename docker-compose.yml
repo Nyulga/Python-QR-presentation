@@ -3,7 +3,7 @@
 
 services:
   db:
-    image: mariadb:11.4
+    image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-db
     restart: unless-stopped
     env_file: .env
@@ -15,7 +15,11 @@ services:
       - --max-connections=80
     volumes:
       - db-data:/var/lib/mysql
-      - ./database/schema_mysql_v32.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      # Schéma NON initialisé par un .sql ici : Alembic est la source unique du
+      # schéma. L'entrypoint de l'app applique `alembic upgrade head` au démarrage
+      # (création des tables + seed). L'ancien mount initdb (schema_mysql_v32.sql)
+      # a été retiré pour supprimer une source concurrente (cause des doublons
+      # mojibake de seed observés).
     healthcheck:
       test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" --password=\"$${MYSQL_PASSWORD}\" --silent"]
       interval: 10s
@@ -34,7 +38,11 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # F8 — bind sur 127.0.0.1 par défaut : l'intranet n'est PAS publié sur toutes
+      # les interfaces. Reverse proxy interne du NAS (même hôte) → joint 127.0.0.1:8000.
+      # Accès LAN direct sans proxy : mettre APSYS_BIND_HOST = IP LAN du NAS.
+      # NE JAMAIS router/NAT ce port depuis Internet (intranet strict).
+      - "${APSYS_BIND_HOST:-127.0.0.1}:8000:8000"
     volumes:
       - app-backups:/app/backups
       - app-logs:/app/logs
@@ -45,9 +53,131 @@ services:
       retries: 5
       start_period: 30s
 
-  # A07 : dump quotidien compressé, rétention 7 jours. Premier dump au démarrage du conteneur.
+  # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base PRINCIPALE.
+  # `profiles: [tools]` → JAMAIS démarré par `docker compose up` : on l'invoque à
+  # la demande. Aucun port publié, pas de restart. Réutilise l'image intranet
+  # (alembic + alembic.ini + scripts + modèles). L'application, elle, ne migre
+  # jamais au démarrage.
+  #   docker compose run --rm migrate current             # révision appliquée
+  #   docker compose run --rm migrate upgrade             # applique jusqu'à head
+  #   docker compose run --rm migrate history
+  #   docker compose run --rm migrate validate-schema     # vérif. lecture seule
+  #   docker compose run --rm migrate seed-reference-data # seed idempotent
+  # F1 — COMPTE DE MIGRATION dédié : `.env.migrate` surcharge `.env` et fournit
+  # APSYS_DB_USER/PASS = apsys_qr_migrator (DDL). Le compte applicatif (.env)
+  # reste SANS DDL et ne reçoit jamais le mot de passe migrateur (fichier séparé).
+  # ---------------------------------------------------------------------------
+  migrate:
+    build: .
+    profiles: ["tools"]
+    # Ordre important : `.env.migrate` est lu APRÈS `.env` et surcharge donc
+    # APSYS_DB_USER/PASS par le compte migrateur (DDL) pour ce seul service.
+    env_file:
+      - .env
+      - .env.migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/db_migrate.py"]
+    command: ["current"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # F2 — Création / réinitialisation du SUPERADMIN. Service dédié : l'entrypoint
+  # du service `migrate` étant db_migrate.py, « run --rm migrate python
+  # scripts/create_admin.py » serait interprété comme une action db_migrate.py
+  # invalide (échec). Ici l'entrypoint est create_admin.py. Compte applicatif
+  # (.env) : un INSERT dans `users` suffit, aucun DDL. Interactif (getpass) :
+  # `run` alloue un TTY ; pour l'automatisation, passer --password-env.
+  #   docker compose run --rm admin-cli                       # invites mot de passe
+  #   docker compose run --rm admin-cli --username admin
+  #   docker compose run --rm admin-cli --reset-existing --username admin
+  # ---------------------------------------------------------------------------
+  admin-cli:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/create_admin.py"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base MIROIR publique (historique Alembic
+  # séparé : alembic/mirror). Mêmes règles : profile tools, pas de port, pas de
+  # restart. N'accède jamais à la base principale (cible mirror_database_url).
+  #   docker compose run --rm mirror-migrate current
+  #   docker compose run --rm mirror-migrate upgrade
+  # ---------------------------------------------------------------------------
+  mirror-migrate:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/mirror_migrate.py"]
+    command: ["current"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Provisionnement de la base d'ARCHIVE append-only (backup total de la
+  # principale). Compte privilégié (≠ compte applicatif) : chaque écriture sur
+  # la principale est recopiée par trigger dans `apsys_qr_archive`, inaccessible
+  # depuis l'app, jamais effacée (même les DELETE y sont conservés).
+  # À (re)lancer après chaque migration de schéma :
+  #   docker compose run --rm archive-setup
+  # ---------------------------------------------------------------------------
+  archive-setup:
+    build: .
+    profiles: ["tools"]
+    # F4 — compte d'archive DÉDIÉ (apsys_qr_archive_admin), JAMAIS root. Les
+    # identifiants viennent de `.env.archive` (surcharge `.env`) ; plus aucun
+    # fallback root silencieux. Si `.env.archive` est absent / incomplet, le
+    # script échoue avec un message clair (APSYS_ARCHIVE_ADMIN_USER/PASS requis).
+    env_file:
+      - .env
+      - .env.archive
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/setup_archive_backup.py"]
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Restauration depuis l'archive append-only — SUPERADMIN uniquement (compte
+  # privilégié que l'app n'a pas). Reconstruit l'état dans une base NEUVE et
+  # refuse d'écraser la principale.
+  #   docker compose run --rm archive-restore --target-db apsys_qr_restored
+  #   docker compose run --rm archive-restore --at "2026-06-29 08:00:00"
+  # ---------------------------------------------------------------------------
+  archive-restore:
+    build: .
+    profiles: ["tools"]
+    # F4 — même compte d'archive dédié (`.env.archive`), jamais root par défaut.
+    # La restauration reconstruit dans une base cible NEUVE (apsys_qr_restored),
+    # où le compte archive a les droits voulus (cf. provisioning) ; il n'a aucun
+    # droit d'écriture sur la base principale.
+    env_file:
+      - .env
+      - .env.archive
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/restore_from_archive.py"]
+    restart: "no"
+
+  # A07 — dump quotidien compressé. Rétention LOCALE 7 jours (volume app-backups).
+  # Pré-câblage hors-NAS (F-backup) : contrôle d'intégrité (gzip -t), copie vers
+  # /offsite (rétention 30 j) SI la destination est montée et inscriptible, et
+  # échec NON silencieux (stderr). /offsite par défaut = dossier local distinct
+  # (./backups-offsite, repris par Hyper Backup) ; pour une VRAIE copie hors-hôte,
+  # pointer APSYS_BACKUP_OFFSITE_PATH vers un partage distant monté (NFS/CIFS) —
+  # SANS modifier ce fichier ni l'image.
   apsys-backup:
-    image: mariadb:11.4
+    image: mariadb:11.4.12  # épinglé (A22) : patch testé, évite une montée mineure non maîtrisée
     container_name: apsys-qr-backup
     restart: unless-stopped
     env_file: .env
@@ -56,16 +186,31 @@ services:
         condition: service_healthy
     volumes:
       - app-backups:/backups
+      - ${APSYS_BACKUP_OFFSITE_PATH:-./backups-offsite}:/offsite
     command:
-      - sh
+      - bash
       - -c
       - |
+        set -o pipefail  # un échec de mariadb-dump (avant gzip) doit faire échouer le pipeline
         while true; do
-          mariadb-dump -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" \
-            | gzip > /backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz \
-            && find /backups -name '*.sql.gz' -mtime +7 -delete \
-            && echo "Backup OK $$(date)";
-          sleep 86400;
+          f="/backups/apsys-$$(date +%Y%m%d-%H%M).sql.gz"
+          # --single-transaction : dump InnoDB cohérent SANS LOCK TABLES.
+          # --skip-triggers : le compte app (DML seul après révocation de l'auto-grant)
+          # n'a ni LOCK TABLES ni TRIGGER ; sans ces flags le dump échoue (1044/1227).
+          # Les triggers d'archive ne sont pas dans ce dump (recréés par archive-setup ;
+          # la sauvegarde de référence reste l'archive append-only).
+          if mariadb-dump --single-transaction --skip-triggers -h db -u "$$MYSQL_USER" -p"$$MYSQL_PASSWORD" "$$MYSQL_DATABASE" | gzip > "$$f" && gzip -t "$$f"; then
+            find /backups -name '*.sql.gz' -mtime +7 -delete
+            if [ -d /offsite ] && [ -w /offsite ]; then
+              cp "$$f" /offsite/ && find /offsite -name '*.sql.gz' -mtime +30 -delete && echo "Backup+offsite OK $$(date)"
+            else
+              echo "Backup OK (offsite indisponible) $$(date)" >&2
+            fi
+          else
+            echo "BACKUP ECHEC $$(date)" >&2
+            rm -f "$$f"
+          fi
+          sleep 86400
         done
 
 volumes:

@@ -146,7 +146,7 @@ class PublicAssetManager:
         engine = build_mirror_engine(self.settings)
         try:
             with engine.begin() as target:
-                self._ensure_table(target)
+                # Table créée par 'mirror-migrate upgrade' (alembic/mirror) : plus de DDL ici.
                 rows = target.execute(
                     text(
                         """
@@ -196,7 +196,7 @@ class PublicAssetManager:
         engine = build_mirror_engine(self.settings)
         try:
             with engine.begin() as target:
-                self._ensure_table(target)
+                # Table créée par 'mirror-migrate upgrade' (alembic/mirror) : plus de DDL ici.
                 for key, values in asset_updates.items():
                     if key not in self.PUBLIC_ASSETS:
                         continue
@@ -310,60 +310,3 @@ class PublicAssetManager:
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", clean):
             return ""
         return f"mailto:{clean}"
-
-    @staticmethod
-    def _add_column_if_missing(target, table_name: str, column_name: str, definition: str) -> None:
-        exists = int(
-            target.execute(
-                text(
-                    """
-                    SELECT COUNT(*)
-                    FROM information_schema.columns
-                    WHERE table_schema = DATABASE()
-                      AND table_name = :table_name
-                      AND column_name = :column_name
-                    """
-                ),
-                {"table_name": table_name, "column_name": column_name},
-            ).scalar()
-            or 0
-        )
-        if not exists:
-            target.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {definition}"))
-
-    @staticmethod
-    def _ensure_table(target) -> None:
-        target.execute(
-            text(
-                """
-                CREATE TABLE IF NOT EXISTS mirror_public_family_assets (
-                  product_family_id INT NOT NULL DEFAULT 0,
-                  asset_key VARCHAR(80) NOT NULL,
-                  enabled TINYINT(1) NOT NULL DEFAULT 0,
-                  title VARCHAR(120) NOT NULL,
-                  filename VARCHAR(180) NULL,
-                  content_type VARCHAR(100) NULL,
-                  content LONGBLOB NULL,
-                  external_url TEXT NULL,
-                  mail_subject_template TEXT NULL,
-                  mail_body_header_template TEXT NULL,
-                  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    ON UPDATE CURRENT_TIMESTAMP,
-                  PRIMARY KEY (product_family_id, asset_key),
-                  KEY idx_mirror_public_family_assets_family (product_family_id)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-                """
-            )
-        )
-        PublicAssetManager._add_column_if_missing(
-            target,
-            "mirror_public_family_assets",
-            "mail_subject_template",
-            "mail_subject_template TEXT NULL AFTER external_url",
-        )
-        PublicAssetManager._add_column_if_missing(
-            target,
-            "mirror_public_family_assets",
-            "mail_body_header_template",
-            "mail_body_header_template TEXT NULL AFTER mail_subject_template",
-        )
