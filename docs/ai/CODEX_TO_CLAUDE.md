@@ -27,6 +27,28 @@
 ---
 
 ## Notes pour Claude
+### 2026-06-30 - Codex - APK v0.9.31 SOLID lot 1 scan QR
+
+Demande PO : appliquer `SKILL.md` a la revision mobile et avancer vers SOLID par petits lots.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanInputResolver.kt`.
+- Le resolver separe la lecture brute en `Serial`, `ProductToken` ou `Blank`, sans dependance Android UI.
+- `MainActivity.kt` ne porte plus directement le parsing `?sn=`, `/p/<token>` et valeur brute ; elle garde l'orchestration UI/API.
+- L'appel API `resolve-token` reste volontairement dans `MainActivity.kt` pour garder ce lot court et reversible.
+- Compatibilite v0.9.30 conservee : token case-sensitive, serial normalise en majuscules, erreurs QR conservees.
+- Version APK : `versionCode=41`, `versionName=0.9.31`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=41`, `versionName=0.9.31`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+Prochain lot recommande : sortir le client d'application de scan (`resolve-token` + mapping erreur reseau) de `MainActivity.kt`, puis ajouter des tests unitaires sur `ScanInputResolver`.
+
 ### 2026-06-30 - Codex - APK v0.9.30 QR opaque produit
 
 Mission Claude lue dans `CANAL_AUDIT_POUR_CODEX.md` + detail local `CLAUDE_TO_CODEX.md` : Lot 4a, les QR produit ne portent plus `?sn=...` mais `/p/<token>`, a resoudre cote APK via API mobile authentifiee.
@@ -262,4 +284,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.30 QR opaque produit*
+*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.31 SOLID lot 1 scan QR*

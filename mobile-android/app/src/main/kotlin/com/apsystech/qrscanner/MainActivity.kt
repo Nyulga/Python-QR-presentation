@@ -9,7 +9,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -45,6 +44,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.scan.ScanInputResolution
+import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
@@ -1082,54 +1083,15 @@ class MainActivity : AppCompatActivity() {
   }
 
   private suspend fun extractSerial(rawValue: String): ScanSerialResolution {
-    val trimmed = rawValue.trim()
-    if (trimmed.isBlank()) {
-      return ScanSerialResolution("")
+    return when (val resolution = ScanInputResolver.resolve(rawValue)) {
+      ScanInputResolution.Blank -> ScanSerialResolution("")
+      is ScanInputResolution.Serial -> ScanSerialResolution(resolution.serial)
+      is ScanInputResolution.ProductToken -> resolveTokenToSerial(resolution.token)
     }
-
-    return try {
-      val uri = Uri.parse(trimmed)
-      val serial = uri.getQueryParameter("sn")
-      if (!serial.isNullOrBlank()) {
-        return ScanSerialResolution(normalizeSerial(serial))
-      }
-
-      val token = opaqueProductToken(uri)
-      if (!token.isNullOrBlank()) {
-        return resolveTokenToSerial(token)
-      }
-
-      ScanSerialResolution(normalizeSerial(trimmed))
-    } catch (error: Exception) {
-      if (trimmed.contains("/p/")) {
-        throw IllegalStateException("QR inconnu ou illisible", error)
-      }
-      ScanSerialResolution(normalizeSerial(trimmed))
-    }
-  }
-
-  private fun opaqueProductToken(uri: Uri): String? {
-    val segments = uri.pathSegments
-    val markerIndex = segments.indexOf("p")
-    if (markerIndex < 0 || markerIndex >= segments.lastIndex) {
-      return null
-    }
-    return segments.lastOrNull()?.trim()?.takeIf { it.isNotBlank() }
-  }
-
-  private fun normalizeSerial(value: String): String {
-    return value.trim().uppercase(Locale.ROOT)
   }
 
   private fun qrScanErrorMessage(error: Throwable): String {
-    val message = error.localizedMessage.orEmpty()
-    return when {
-      message.contains("ultra debug", ignoreCase = true) -> "Mode demo : QR token non resolu sans serveur"
-      message.contains("Jeton", ignoreCase = true) -> "QR inconnu ou illisible"
-      message.contains("HTTP 400", ignoreCase = true) -> "QR inconnu ou illisible"
-      message.contains("HTTP 404", ignoreCase = true) -> "QR inconnu ou illisible"
-      else -> message.ifBlank { "Lecture QR impossible" }
-    }
+    return ScanInputResolver.errorMessage(error)
   }
 
   private suspend fun resolveTokenToSerial(token: String): ScanSerialResolution {
@@ -1138,7 +1100,7 @@ class MainActivity : AppCompatActivity() {
     if (serial.isBlank()) {
       throw IllegalStateException("QR inconnu ou illisible")
     }
-    return ScanSerialResolution(normalizeSerial(serial), response.csrfToken)
+    return ScanSerialResolution(ScanInputResolver.normalizeSerial(serial), response.csrfToken)
   }
 
   private fun handleBatchPrimaryAction() {

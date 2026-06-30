@@ -1,7 +1,7 @@
 # Environnement APK propre - Innled QR Mobile
 
 Date : 2026-06-30
-Version APK cible : 0.9.30 / versionCode 40
+Version APK cible : 0.9.31 / versionCode 41
 Perimetre : `mobile-android/` uniquement.
 
 ## Objectif

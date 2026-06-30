@@ -5,6 +5,14 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-06-30 - v0.9.31
+
+Lot 1 SOLID realise : extraction de la resolution locale des lectures QR dans `scan/ScanInputResolver.kt`.
+
+Effet architectural : `MainActivity.kt` garde l'orchestration UI/API, mais ne porte plus directement le parsing `?sn=`, `/p/<token>` et valeur brute. Le nouveau resolver reste pur Kotlin/JVM pour faciliter l'ajout de tests unitaires sans demarrer Android.
+
+Comportement attendu inchange : ancien QR `?sn=<serial>`, nouveau QR opaque `/p/<token>` resolu ensuite via API mobile, et saisie brute de numero de serie.
+
 ## Evaluation demandee par SKILL.md
 
 Modele ou agent utilise : Codex

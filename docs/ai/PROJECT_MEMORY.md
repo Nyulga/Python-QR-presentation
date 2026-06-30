@@ -1,3 +1,16 @@
+## Mise a jour Codex - 2026-06-30 - APK v0.9.31 SOLID lot 1 scan QR
+- Demande utilisateur : respecter `SKILL.md` pour reviser l'app mobile, en commencant la mise en conformite SOLID sans casser les comportements actuels.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanInputResolver.kt`.
+- Role du resolver : parser une lecture brute en `Serial`, `ProductToken` ou `Blank`, avec code pur Kotlin/JVM sans dependance Android UI.
+- `MainActivity.kt` delegue maintenant le parsing QR au resolver et conserve l'orchestration UI/API ; l'appel `resolve-token` reste dans l'activite pour limiter le lot.
+- Compatibilite conservee : ancien QR `?sn=<serial>`, nouveau QR opaque `/p/<token>` via endpoint mobile authentifie, et valeur brute traitee comme numero de serie.
+- Regle securite conservee : ne jamais upper-case le token ; seul le serial final est normalise.
+- Version APK : `versionName 0.9.31`, `versionCode 41`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 41 / 0.9.31 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire le client d'application de scan (`resolve-token` + mapping erreurs reseau) hors de `MainActivity.kt`, puis ajouter des tests unitaires autour du resolver.
+
 ## Mise a jour Codex - 2026-06-30 - APK v0.9.30 QR opaque produit
 - Mission Claude : Lot 4a anti-enumeration, les nouveaux QR produit encodent `/p/<token>` ; l'APK doit appeler `GET /api/mobile/resolve-token?token=...` avec la session mobile authentifiee.
 - Changements : `ApsysApi.resolveToken`, DTO `ResolveTokenResponse`, `MainActivity.extractSerial` suspendu, `ScanSerialResolution`, gestion `?sn=` retrocompatible + `/p/<token>` + valeur brute.
