@@ -128,6 +128,21 @@ async def manufacturing_finish(
     )
     all_product_ids = [int(row["id"]) for row in pending_rows + ready_stock_rows]
     custom_values = field_repo.values_for_products(all_product_ids)
+    # Champs perso SPECIFIQUES au sous-ensemble, par produit (v2.23.5) : affiches
+    # par ligne sur la fiche fin de fab (les globaux restent dans production_fields).
+    _spec_cache: dict[int, list] = {}
+
+    def _specific_production(row: dict) -> list:
+        cat = int(row.get("sous_ensemble_id") or 0)
+        if not cat:
+            return []
+        if cat not in _spec_cache:
+            _spec_cache[cat] = field_repo.active_specific_fields(cat, "production")
+        return _spec_cache[cat]
+
+    specific_production_by_product = {
+        int(row["id"]): _specific_production(row) for row in pending_rows
+    }
     today_iso = date.today().isoformat()
     return render(
         request,
@@ -147,6 +162,7 @@ async def manufacturing_finish(
             "ready_stock_products": ready_stock_rows,
             "production_fields": field_repo.active_fields("production"),
             "logistique_fields": field_repo.active_fields("logistique"),
+            "specific_production_by_product": specific_production_by_product,
             "custom_values": custom_values,
             "today_iso": today_iso,
             "page": current_page,
@@ -203,10 +219,14 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
         # v2.2.0 : blocage si un champ obligatoire (rattache a l'etape
         # "fin de fabrication") n'est pas rempli. On accepte la valeur soumise
         # dans ce lot OU une valeur deja enregistree pour ce produit.
-        custom_values = _custom_values_for_product(form, production_fields, serial)
         # v2.19.0 : on inclut aussi les champs spécifiques au sous-ensemble du
         # produit (saisis sur la fiche) → eux aussi obligatoires en fin de fab.
+        # v2.23.5 : on COLLECTE désormais ces champs spécifiques (en plus des
+        # globaux) pour qu'ils soient enregistrés ET satisfassent le blocage
+        # ci-dessous (sinon un champ spécifique obligatoire = deadlock).
         category_id = (old_product.sous_ensemble_id if old_product else None) or row.get("sous_ensemble_id")
+        product_fields = production_fields + field_repo.active_specific_fields(category_id, "production")
+        custom_values = _custom_values_for_product(form, product_fields, serial)
         missing = field_repo.missing_required_labels(
             "production",
             custom_values,

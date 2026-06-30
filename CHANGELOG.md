@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.5
+
+**Fin de fabrication WEB : champs perso spécifiques au sous-ensemble (débloque le deadlock).**
+
+- La page web Fin de fabrication (`finish.html`) affiche désormais, **par produit**, les champs perso **spécifiques** à son sous-ensemble (colonne « Champs spécifiques »), en plus des champs globaux du lot.
+- La validation **collecte et enregistre** ces champs spécifiques (en plus des globaux) → un champ spécifique « obligatoire en fin de fab » n'est plus un deadlock côté web (il est saisissable). Aligné sur la règle `missing_required_labels(category_id=…)`.
+- Côté serveur : la route `manufacturing_finish` expose `specific_production_by_product` et `manufacturing_finish_save` collecte les valeurs spécifiques. Pas de changement de schéma.
+
 ## 2.23.4
 
 **Fondation serveur : champs perso *spécifiques* à un sous-ensemble (sans APK).**
