@@ -16,6 +16,6 @@ def test_home_page_renders_without_database_query(monkeypatch):
     response = TestClient(main.app, client=("127.0.0.1", 50000)).get("/")
 
     assert response.status_code == 200
-    assert "Recherche produit QR" in response.text
+    assert "Connexion" in response.text
 
     get_settings.cache_clear()
