@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.25.3
+
+**LOT 7 audit sécurité 2026 — Docker hardening + logout POST/CSRF.**
+
+- **Logout sécurisé (CSRF)** : la route `/logout` passe de GET à POST. Elle exige
+  désormais un token CSRF valide — un simple lien `<a>` dans une autre page ne peut
+  plus déclencher une déconnexion à l'insu de l'utilisateur (CSRF logout). Le bouton
+  de déconnexion dans la sidebar est un `<form method="post">` avec un champ caché
+  `csrf_token` injecté automatiquement par le contexte de rendu.
+- **Docker hardening (7 services)** :
+  - `security_opt: [no-new-privileges:true]` sur **tous** les services : empêche un
+    process d'acquérir des privilèges supplémentaires via `setuid`/`setgid`.
+  - `cap_drop: [ALL]` sur les services Python (app, migrate, admin-cli, mirror-migrate,
+    archive-setup, archive-restore) et backup : supprime toutes les Linux capabilities
+    non nécessaires.
+  - `read_only: true` + `tmpfs: [/tmp]` sur les mêmes services : le système de
+    fichiers du conteneur est en lecture seule ; `/tmp` reste inscriptible en RAM ;
+    les volumes (logs, backups) restent inscriptibles normalement.
+  - `db` (MariaDB) : `no-new-privileges` uniquement — MariaDB requiert des caps
+    internes (`DAC_OVERRIDE`, `SYS_NICE`) incompatibles avec `cap_drop: ALL`.
+
+> Déploiement : `docker compose up -d --build` suffit. Aucune action DB requise.
+
 ## 2.25.2
 
 **LOT 2 audit sécurité 2026 — sauvegardes complètes (3 bases + SHA-256).**

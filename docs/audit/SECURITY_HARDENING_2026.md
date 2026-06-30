@@ -11,7 +11,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
 | 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
-| 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | à faire |
+| 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | à faire |
 | 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | à faire |
 | 8 | — | Revue finale + rapport | `hardening/lot8-final` | à faire |
@@ -160,6 +160,52 @@ docker compose run --rm db mariadb -u root -p"$$MYSQL_ROOT_PASSWORD" < \
 
 # 3. Redémarrer le service backup
 docker compose up -d apsys-backup
+```
+
+---
+
+## LOT 7 — Docker hardening + logout POST/CSRF
+
+**Branche :** `hardening/lot7-docker-csrf`
+**Version cible :** v2.25.3
+
+### Problèmes identifiés (audit §2, §4)
+
+- **Logout GET (CSRF)** : déconnexion via lien `<a>` → une page tiers peut déclencher
+  une déconnexion (CSRF logout). Risque faible mais attesté dans l'audit.
+- **Conteneurs sans cap_drop** : tous les services héritent des Linux capabilities par
+  défaut (ex. `CAP_NET_RAW`, `CAP_SETUID`) alors qu'aucune n'est nécessaire.
+- **Conteneurs sans `no-new-privileges`** : un binaire `setuid` dans l'image pourrait
+  élever les droits du process.
+- **Filesystem inscriptible** : en cas de RCE, un attaquant peut écrire des fichiers
+  persistants dans le conteneur.
+
+### Solution retenue
+
+| Service | no-new-priv | cap_drop ALL | read_only | tmpfs /tmp |
+|---------|:-----------:|:------------:|:---------:|:----------:|
+| `db` | ✅ | ❌ (MariaDB caps) | ❌ (data dir) | — |
+| `apsys-qr` | ✅ | ✅ | ✅ | ✅ |
+| `migrate` | ✅ | ✅ | ✅ | ✅ |
+| `admin-cli` | ✅ | ✅ | ✅ | ✅ |
+| `mirror-migrate` | ✅ | ✅ | ✅ | ✅ |
+| `archive-setup` | ✅ | ✅ | ✅ | ✅ |
+| `archive-restore` | ✅ | ✅ | ✅ | ✅ |
+| `apsys-backup` | ✅ | ✅ | ✅ | ✅ |
+
+### Fichiers modifiés
+
+| Fichier | Changement |
+|---------|-----------|
+| `app/web/routes/auth.py` | `@router.get("/logout")` → `@router.post` + `verify_csrf(request, form)` |
+| `app/templates/base.html` | `<a href="/logout">` → `<form method="post">` avec `csrf_token` caché |
+| `docker-compose.yml` | `security_opt`, `cap_drop`, `read_only`, `tmpfs` sur 8 services |
+
+### Actions requises sur le NAS au déploiement
+
+```bash
+# Rebuild et restart (no-new-privileges + cap_drop + read_only activés au runtime)
+docker compose up -d --build
 ```
 
 ---

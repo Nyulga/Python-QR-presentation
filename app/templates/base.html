@@ -192,12 +192,15 @@
               <span>{{ ui_edit("nav.password", "Mot de passe") }}</span>
             </a>
 
-            <a href="/logout" class="nav-item">
-              <span class="nav-icon nav-icon-logout" aria-hidden="true">
-                <span class="material-symbols-rounded">logout</span>
-              </span>
-              <span>{{ ui_edit("nav.logout", "Deconnexion") }}</span>
-            </a>
+            <form method="post" action="/logout" style="margin:0;padding:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="nav-item">
+                <span class="nav-icon nav-icon-logout" aria-hidden="true">
+                  <span class="material-symbols-rounded">logout</span>
+                </span>
+                <span>{{ ui_edit("nav.logout", "Deconnexion") }}</span>
+              </button>
+            </form>
           </div>
 
         </nav>

@@ -28,6 +28,8 @@ services:
       timeout: 5s
       retries: 20
       start_period: 60s
+    security_opt:
+      - no-new-privileges:true
 
   apsys-qr:
     build: .
@@ -54,6 +56,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Service de migration EXPLICITE de la base PRINCIPALE.
@@ -84,6 +93,13 @@ services:
     entrypoint: ["python", "scripts/db_migrate.py"]
     command: ["current"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # F2 — Création / réinitialisation du SUPERADMIN. Service dédié : l'entrypoint
@@ -105,6 +121,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/create_admin.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Service de migration EXPLICITE de la base MIROIR publique (historique Alembic
@@ -123,6 +146,13 @@ services:
     entrypoint: ["python", "scripts/mirror_migrate.py"]
     command: ["current"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Provisionnement de la base d'ARCHIVE append-only (backup total de la
@@ -147,6 +177,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/setup_archive_backup.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # ---------------------------------------------------------------------------
   # Restauration depuis l'archive append-only — SUPERADMIN uniquement (compte
@@ -170,6 +207,13 @@ services:
         condition: service_healthy
     entrypoint: ["python", "scripts/restore_from_archive.py"]
     restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # A07 — dump quotidien compressé. Rétention LOCALE 7 jours (volume app-backups).
   # Pré-câblage hors-NAS (F-backup) : contrôle d'intégrité (gzip -t), copie vers
@@ -188,6 +232,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     volumes:
       - app-backups:/backups
       - ${APSYS_BACKUP_OFFSITE_PATH:-./backups-offsite}:/offsite
