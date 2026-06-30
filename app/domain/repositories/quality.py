@@ -10,6 +10,7 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
 from app.domain.repositories.category import CategoryRepository
+from app.domain import quality_plan as _qp
 from app.domain.constants import (
     QUALITY_KO,
     QUALITY_OK,
@@ -90,14 +91,14 @@ def quality_history_dict(row: QualityControlHistory) -> dict[str, Any]:
 class QualityControlRuleRepository:
     """Regles QC configurables pour un Produit complet ou un sous-ensemble."""
 
-    DEFAULT_STEP_NAME = "Etape 1"
+    DEFAULT_STEP_NAME = _qp.DEFAULT_STEP_NAME
     DEFAULT_RULES = (
         "Controle visuel",
         "Controle fonctionnel",
         "Controle etiquette",
     )
     MAX_LABEL_LENGTH = 120
-    MAX_STEP_NAME_LENGTH = 120
+    MAX_STEP_NAME_LENGTH = _qp.MAX_STEP_NAME_LENGTH
     PRODUCT_SCOPE_PREFIX = "__product__:"
     FAMILY_SCOPE_PREFIX = "family:"
     SUBSET_SCOPE_PREFIX = "subset:"
@@ -107,15 +108,11 @@ class QualityControlRuleRepository:
 
     @staticmethod
     def _step_order(value: object) -> int:
-        try:
-            return max(1, min(int(str(value or "1").strip()), 20))
-        except ValueError:
-            return 1
+        return _qp.step_order(value)
 
     @classmethod
     def _step_name(cls, value: object, step_order: int = 1) -> str:
-        clean = str(value or "").strip()[: cls.MAX_STEP_NAME_LENGTH]
-        return clean or f"Etape {step_order}"
+        return _qp.step_name(value, step_order)
 
     @classmethod
     def product_target_key(cls, product_family: str) -> str:
@@ -533,21 +530,7 @@ class QualityControlRuleRepository:
 
     @classmethod
     def step_groups(cls, rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        grouped: dict[int, dict[str, Any]] = {}
-        for rule in rules:
-            step_order = cls._step_order(rule.get("step_order"))
-            step_name = cls._step_name(rule.get("step_name"), step_order)
-            grouped.setdefault(
-                step_order,
-                {"step_order": step_order, "step_name": step_name, "rules": []},
-            )
-            grouped[step_order]["step_name"] = step_name
-            grouped[step_order]["rules"].append(rule)
-        return [
-            grouped[key]
-            for key in sorted(grouped)
-            if grouped[key]["rules"]
-        ]
+        return _qp.step_groups(rules)
 
     @classmethod
     def quality_plan(
@@ -555,83 +538,7 @@ class QualityControlRuleRepository:
         rules: list[dict[str, Any]],
         quality: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        groups = cls.step_groups(rules)
-        if not groups:
-            return {
-                "steps": [],
-                "total_steps": 0,
-                "completed_steps": 0,
-                "current_step": 0,
-                "current_step_name": "",
-                "current_rules": [],
-                "all_ok": False,
-                "has_failed": False,
-            }
-        checks = quality.get("checks", []) if quality else []
-        if not isinstance(checks, list):
-            checks = []
-        result_by_step: dict[int, list[dict[str, Any]]] = {}
-        for group in groups:
-            step_order = int(group["step_order"])
-            result_by_step[step_order] = []
-            for rule in group["rules"]:
-                rule_id = str(rule.get("id") or "")
-                label = str(rule.get("label") or "")
-                value = QUALITY_PENDING
-                for detail in checks:
-                    if not isinstance(detail, dict):
-                        continue
-                    detail_step = cls._step_order(detail.get("step_order") or step_order)
-                    if detail_step != step_order:
-                        continue
-                    if (
-                        (rule_id and str(detail.get("rule_id") or "") == rule_id)
-                        or str(detail.get("label") or "") == label
-                    ):
-                        value = str(detail.get("value") or QUALITY_PENDING)
-                        break
-                result_by_step[step_order].append(
-                    {
-                        "value": value,
-                        "is_blocking": bool(rule.get("is_blocking", True)),
-                    }
-                )
-
-        completed = 0
-        has_failed = False
-        current_group = groups[0] if groups else {"step_order": 1, "step_name": cls.DEFAULT_STEP_NAME, "rules": []}
-        for group in groups:
-            results = result_by_step.get(int(group["step_order"]), [])
-            values = [str(result.get("value") or QUALITY_PENDING) for result in results]
-            blocking_values = [
-                str(result.get("value") or QUALITY_PENDING)
-                for result in results
-                if result.get("is_blocking", True)
-            ]
-            if blocking_values and QUALITY_KO in blocking_values:
-                has_failed = True
-                current_group = group
-                break
-            if values and QUALITY_PENDING not in values and QUALITY_KO not in blocking_values:
-                completed += 1
-                continue
-            current_group = group
-            break
-        else:
-            if groups:
-                current_group = groups[-1]
-
-        all_ok = bool(groups) and completed == len(groups) and not has_failed
-        return {
-            "steps": groups,
-            "total_steps": len(groups) or 1,
-            "completed_steps": completed,
-            "current_step": int(current_group.get("step_order") or 1),
-            "current_step_name": str(current_group.get("step_name") or cls.DEFAULT_STEP_NAME),
-            "current_rules": list(current_group.get("rules") or []),
-            "all_ok": all_ok,
-            "has_failed": has_failed,
-        }
+        return _qp.build_plan(rules, quality)
 
     @classmethod
     def merge_step_details(
@@ -640,23 +547,11 @@ class QualityControlRuleRepository:
         submitted_checks: list[dict[str, Any]],
         step_order: int,
     ) -> list[dict[str, Any]]:
-        clean_step_order = cls._step_order(step_order)
-        merged = [
-            detail
-            for detail in (existing_checks or [])
-            if isinstance(detail, dict)
-            and cls._step_order(detail.get("step_order")) != clean_step_order
-        ]
-        merged.extend(submitted_checks)
-        return merged
+        return _qp.merge_step_details(existing_checks, submitted_checks, step_order)
 
     @classmethod
     def result_from_plan(cls, plan: dict[str, Any]) -> str:
-        if plan.get("has_failed"):
-            return QUALITY_KO
-        if plan.get("all_ok"):
-            return QUALITY_OK
-        return QUALITY_PENDING
+        return _qp.result_from_plan(plan)
 
     def product_ready_for_stock(
         self,
