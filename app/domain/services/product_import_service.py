@@ -1,0 +1,227 @@
+"""Service d import (CSV) et de sauvegarde de scans, partage web/mobile."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.core.security import is_valid_serial, normalize_serial
+from app.domain.constants import (
+    FINISHED_MANUFACTURING_STATUS,
+    MISSING_ARTICLE_CHOICE,
+    QUALITY_IN_PROGRESS_STATUS,
+    UNASSIGNED_PRODUCT,
+    is_missing_article_choice,
+)
+from app.domain.models import Product, User
+from app.domain.repositories import (
+    AbstractCategoryRepository,
+    AbstractProductAlertRepository,
+    AbstractProductLogger,
+    AbstractProductRepository,
+    product_dict,
+)
+from app.domain.services.csv_parser import CsvParser
+from app.domain.services.role_policy import RolePolicy
+
+
+class ProductImportService:
+    """Import CSV et sauvegarde de scans partagees web/mobile."""
+
+    def __init__(
+        self,
+        products: AbstractProductRepository,
+        categories: AbstractCategoryRepository,
+        logger: AbstractProductLogger,
+        alerts: AbstractProductAlertRepository | None = None,
+    ) -> None:
+        self.products = products
+        self.categories = categories
+        self.logger = logger
+        self.alerts = alerts
+        self.parser = CsvParser()
+
+    def parse_csv(self, csv_text: str, default_product: str = "") -> list[dict[str, str]]:
+        return self.parser.parse(csv_text, default_product)
+
+    def import_items(
+        self,
+        items: list[dict[str, Any]],
+        user: User,
+        create_action: str,
+        update_action: str | None = None,
+    ) -> dict[str, Any]:
+        results: list[dict[str, Any]] = []
+        saved = 0
+        seen: set[str] = set()
+
+        for item in items:
+            serial = normalize_serial(item.get("serial", ""))
+            if not serial:
+                results.append({"status": "rejected", "serial": "", "message": "Numero vide."})
+                continue
+            if serial in seen:
+                results.append(
+                    {"status": "rejected", "serial": serial, "message": "Doublon dans le CSV."}
+                )
+                continue
+            seen.add(serial)
+            item["serial"] = serial
+            result = self.save_scan_item(item, user, create_action, update_action)
+            results.append(result)
+            if result.get("status") == "saved":
+                saved += 1
+
+        return {
+            "total": len(items),
+            "saved": saved,
+            "rejected": len(results) - saved,
+            "results": results,
+        }
+
+    def save_scan_item(
+        self,
+        item: dict[str, Any],
+        user: User,
+        create_action: str,
+        update_action: str | None = None,
+    ) -> dict[str, Any]:
+        serial = normalize_serial(item.get("serial", ""))
+        policy = RolePolicy(user.role)
+
+        if not serial:
+            return {"status": "rejected", "serial": "", "message": "Numero vide."}
+        if not is_valid_serial(serial):
+            return {"status": "rejected", "serial": serial, "message": "Numero invalide."}
+        old = self.products.find_any_by_serial(serial)
+        old_snapshot = product_dict(old) if old else None
+        if old and old.deleted_at is not None:
+            return {
+                "status": "rejected",
+                "serial": serial,
+                "message": "Numero dans la corbeille. Restaure-le avant modification.",
+            }
+        if old and old.produit != UNASSIGNED_PRODUCT:
+            return {"status": "rejected", "serial": serial, "message": "Produit deja affecte."}
+
+        raw_category_id = (
+            item.get("sous_ensemble_id")
+            or item.get("product_category_id")
+            or item.get("category_id")
+        )
+        try:
+            category_id = int(str(raw_category_id or "0").strip() or "0")
+        except ValueError:
+            category_id = 0
+        category = self.categories.resolve_category(category_id, str(item.get("produit", "")).strip())
+        product_name = str(category["nom"] if category else item.get("produit", "")).strip()
+        resolved_category_id = int(category["id"]) if category else None
+        resolved_family_id = None
+        if category:
+            candidate_family_id = int(category["family_id"] or 0)
+            resolved_family_id = candidate_family_id or None
+        if not product_name:
+            return {"status": "rejected", "serial": serial, "message": "Produit requis."}
+        if is_missing_article_choice(product_name):
+            if self.alerts:
+                self.alerts.create_missing_article(
+                    serial,
+                    user,
+                    MISSING_ARTICLE_CHOICE,
+                    str(item.get("commentaire", "")).strip(),
+                )
+            self.logger.log(
+                user,
+                serial,
+                "missing_article_alert",
+                old_snapshot,
+                {"requested": MISSING_ARTICLE_CHOICE},
+            )
+            return {
+                "status": "alerted",
+                "serial": serial,
+                "message": "Alerte envoyee aux administrateurs. Aucun controle qualite demande.",
+            }
+        if not policy.is_admin and product_name == UNASSIGNED_PRODUCT:
+            return {
+                "status": "rejected",
+                "serial": serial,
+                "message": "Produit non autorise pour ce role.",
+            }
+
+        status = str(item.get("statut", "")).strip() or QUALITY_IN_PROGRESS_STATUS
+        if status == FINISHED_MANUFACTURING_STATUS:
+            status = QUALITY_IN_PROGRESS_STATUS
+
+        if policy.is_admin:
+            self.products.upsert_admin(
+                {
+                    "serial": serial,
+                    "produit": product_name,
+                    "sous_ensemble_id": resolved_category_id,
+                    "product_family_id": resolved_family_id,
+                    "statut": status,
+                    "client": str(item.get("client", "")).strip(),
+                    "date_fab": str(item.get("date_fab", "")).strip(),
+                    "ordre_fabrication": str(item.get("ordre_fabrication", "")).strip(),
+                    "commentaire": str(item.get("commentaire", "")).strip(),
+                    "updated_by": user.username,
+                    "user_id": user.id,
+                }
+            )
+        else:
+            self.products.upsert_operator(
+                {
+                    "serial": serial,
+                    "produit": product_name,
+                    "sous_ensemble_id": resolved_category_id,
+                    "product_family_id": resolved_family_id,
+                    "statut": status,
+                    "date_fab": str(item.get("date_fab", "")).strip(),
+                    "ordre_fabrication": str(item.get("ordre_fabrication", "")).strip(),
+                    "commentaire": str(item.get("commentaire", "")).strip(),
+                    "updated_by": user.username,
+                    "user_id": user.id,
+                }
+            )
+
+        self.products.db.flush()
+        self.products.db.expire_all()
+        new = self.products.find_active_by_serial(serial)
+        action = update_action if old and update_action else create_action
+        self.logger.log(user, serial, action, old_snapshot, new)
+        return {
+            "status": "saved",
+            "serial": serial,
+            "message": "Importe.",
+            "product": product_dict(new),
+        }
+
+
+def scan_status_payload(product: Product | None, serial: str, user: User | None = None) -> dict[str, Any]:
+    """Construit le payload de statut utilise par le scan web et mobile."""
+
+    if product is None:
+        return {"status": "new", "message": "Numero inconnu", "serial": serial}
+
+    if product.deleted_at is not None:
+        return {"status": "trashed", "message": "Numero present dans la corbeille", "serial": serial}
+
+    payload = product_dict(product) or {}
+    if product.produit == UNASSIGNED_PRODUCT:
+        return {
+            "status": "unassigned",
+            "message": "Numero connu mais non affecte",
+            "product": payload,
+            "next_action": "assign_product",
+        }
+
+    next_action = "quality_control"
+    response = {
+        "status": "already_assigned",
+        "message": "Produit deja affecte",
+        "product": payload,
+        "next_action": next_action,
+    }
+    if user:
+        response["user"] = user.username
+    return response
