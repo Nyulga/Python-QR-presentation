@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.26.1
+
+**fix(manufacturing) : les produits expédiés ne réapparaissent plus en « Fin de fabrication ».**
+
+Régression du renommage des statuts (v2.23.0) : depuis que l'expédition pose le
+statut `Expédié`, les filtres « fiche à remplir » (qui n'excluaient que
+`Produit fabriqué` via `!= FINISHED_MANUFACTURING_STATUS`) laissaient repasser les
+produits `Expédié` (et tout statut postérieur), car ils gardent un contrôle
+qualité OK.
+
+Correctif : filtre **positif** « fiche à remplir = QC OK **et** statut ==
+`Fiche de fin de fab` » (`MANUFACTURING_SHEET_STATUS`), qui exclut robustement
+`Produit fabriqué`, `Expédié` et au-delà.
+
+- `app/domain/repositories/product_query.py` : `count_manufacturing_sheet_candidates`
+  et `manufacturing_sheet_candidates_filtered` → `== MANUFACTURING_SHEET_STATUS`
+  *(déjà livré dans le commit v2.26.0)*.
+- `app/api/routes/mobile.py` : liste fin de fab mobile (`pending_rows`) → idem
+  *(déjà livré dans le commit v2.26.0)*.
+- `app/api/routes/product.py` : `needs_manufacturing_sheet` → `== MANUFACTURING_SHEET_STATUS`.
+- `app/domain/services/product_import_service.py` : un produit `Expédié` re-scanné
+  route vers `view_product` (et non le contrôle qualité).
+- `tests/test_services.py` : 2 tests sur `scan_status_payload` (fin de fab → QC ;
+  expédié → consultation).
+
+> 100 % serveur — **aucune APK nécessaire** : l'app mobile affiche la liste
+> `pending_products` du serveur et suit le `next_action` serveur. Correctif issu
+> de `docs/ai/RAPPORT_fix_expedies_fin_de_fab.md` (autre instance). Les parties
+> requête/mobile ont été livrées par mégarde dans le commit v2.26.0 (QR) ; cette
+> entrée complète et documente le correctif.
+
 ## 2.26.0
 
 **LOT 4a audit sécurité 2026 — QR à jeton opaque (anti-énumération), produits.**
