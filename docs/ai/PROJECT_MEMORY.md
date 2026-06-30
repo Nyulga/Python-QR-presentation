@@ -1,3 +1,16 @@
+## Mise a jour Codex - 2026-06-30 - APK v0.9.33 SOLID lot 3 anti-doublon scan
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanDuplicateGuard.kt`.
+- Role du garde : conserver hors de `MainActivity.kt` la protection anti-doublon des lectures QR terrain.
+- Comportement conserve : fenetre historique 1600 ms appliquee aux valeurs brutes camera et aux serials resolus.
+- `MainActivity.kt` remplace les quatre champs `last...` par un `ScanDuplicateGuard` dedie.
+- Version APK : `versionName 0.9.33`, `versionCode 43`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 43 / 0.9.33 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : preparer les tests JVM du module `scan`, ou extraire les flux logistique/demo vers des services applicatifs dedies.
+
 ## Mise a jour Codex - 2026-06-30 - APK v0.9.32 SOLID lot 2 resolution token QR
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

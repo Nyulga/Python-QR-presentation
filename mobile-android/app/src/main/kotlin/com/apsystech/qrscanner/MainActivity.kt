@@ -44,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
@@ -111,10 +112,7 @@ class MainActivity : AppCompatActivity() {
   private val scans = mutableListOf<OfflineScan>()
   private var camera: Camera? = null
   private var cameraProvider: ProcessCameraProvider? = null
-  private var lastScanValue = ""
-  private var lastScanAt = 0L
-  private var lastRawScanValue = ""
-  private var lastRawScanAt = 0L
+  private val scanDuplicateGuard = ScanDuplicateGuard()
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -820,12 +818,10 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    if (rawScan == lastRawScanValue && now - lastRawScanAt < 1600L) {
+    if (!scanDuplicateGuard.shouldAcceptRaw(rawScan, now)) {
       return
     }
 
-    lastRawScanValue = rawScan
-    lastRawScanAt = now
     scanStatus.text = "Lecture QR..."
 
     lifecycleScope.launch {
@@ -844,12 +840,10 @@ class MainActivity : AppCompatActivity() {
           }
 
           val resolvedAt = System.currentTimeMillis()
-          if (serial == lastScanValue && resolvedAt - lastScanAt < 1600L) {
+          if (!scanDuplicateGuard.shouldAcceptResolved(serial, resolvedAt)) {
             return@onSuccess
           }
 
-          lastScanValue = serial
-          lastScanAt = resolvedAt
           addOfflineScan(serial)
         }
         .onFailure { error ->

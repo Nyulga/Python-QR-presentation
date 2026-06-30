@@ -5,6 +5,13 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-06-30 - v0.9.33
+
+Lot 3 SOLID realise : extraction de la protection anti-doublon dans `scan/ScanDuplicateGuard.kt`.
+
+Effet architectural : `MainActivity.kt` ne stocke plus directement les quatre valeurs `last...` liees aux lectures QR. La fenetre historique de 1600 ms reste conservee pour les scans bruts et les serials resolus.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
 ## Revision appliquee - 2026-06-30 - v0.9.32
 
 Lot 2 SOLID realise : extraction de la coordination de resolution token dans `scan/ScanTokenResolver.kt`.
