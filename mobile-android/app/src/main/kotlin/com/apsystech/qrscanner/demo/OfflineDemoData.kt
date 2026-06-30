@@ -2,7 +2,7 @@ package com.apsystech.qrscanner.demo
 
 import com.apsystech.qrscanner.MobileDashboardResponse
 import com.apsystech.qrscanner.ProductDto
-import com.apsystech.qrscanner.ScannerMode
+import com.apsystech.qrscanner.scan.ScannerMode
 
 /**
  * Role du fichier :

@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.39 SOLID lot 9 modeles scan locaux
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanModels.kt`.
+- `OfflineScan`, `BatchStage` et `ScannerMode` quittent `MainActivity.kt` et vivent dans le module `scan`.
+- `OfflineDemoData`, `OfflineDemoBatchWorkflow` et `OfflineScanStore` importent maintenant les modeles depuis `scan`.
+- Compatibilite v0.9.38 conservee : flux scanner, etats de lot, persistance locale et mode demo inchanges.
+- Version APK : `versionCode=49`, `versionName=0.9.39`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=49`, `versionName=0.9.39`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel. Les modeles d'editeurs UI restent dans `MainActivity.kt`.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-07-01 - Codex - APK v0.9.38 SOLID lot 8 persistance scans hors ligne
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -429,4 +450,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.38 SOLID lot 8 persistance scans hors ligne*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.39 SOLID lot 9 modeles scan locaux*

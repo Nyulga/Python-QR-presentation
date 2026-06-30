@@ -1,6 +1,6 @@
 package com.apsystech.qrscanner.demo
 
-import com.apsystech.qrscanner.OfflineScan
+import com.apsystech.qrscanner.scan.OfflineScan
 import com.apsystech.qrscanner.ProductDto
 
 /**

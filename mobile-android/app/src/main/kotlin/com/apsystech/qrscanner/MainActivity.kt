@@ -48,6 +48,9 @@ import com.apsystech.qrscanner.api.MobileApiResponseReader
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
+import com.apsystech.qrscanner.scan.ScannerMode
+import com.apsystech.qrscanner.scan.OfflineScan
+import com.apsystech.qrscanner.scan.BatchStage
 import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
@@ -4012,26 +4015,6 @@ data class HomeStatItem(
   val colorRes: Int
 )
 
-data class OfflineScan(
-  val serial: String,
-  val produit: String,
-  val statut: String,
-  val client: String,
-  val dateFab: String,
-  val commentaire: String,
-  val scannedAt: String
-)
-
-enum class BatchStage {
-  SCANNING,
-  VERIFIED,
-  ASSIGNED
-}
-
-enum class ScannerMode {
-  PRODUCTION_BATCH,
-  LOGISTICS
-}
 
 data class QualityEditor(
   val serial: String,

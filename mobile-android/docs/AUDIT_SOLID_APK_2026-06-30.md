@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.39
+
+Lot 9 SOLID realise : extraction des modeles locaux de scan dans `scan/ScanModels.kt`.
+
+Effet architectural : `OfflineScan`, `BatchStage` et `ScannerMode` ne vivent plus dans `MainActivity.kt`. Les modules `demo` et `storage` dependent maintenant du module `scan`, ce qui clarifie leur role et prepare des tests JVM.
+
+Comportement attendu inchange : aucune modification du flux scanner, des statuts de lot, du mode demo ou du format de persistance.
+
+Limite assumee : les modeles d'editeurs UI restent dans `MainActivity.kt` car ils dependent directement de widgets Android.
+
 ## Revision appliquee - 2026-07-01 - v0.9.38
 
 Lot 8 SOLID realise : extraction de la persistance JSON des scans hors ligne dans `storage/OfflineScanStore.kt`.

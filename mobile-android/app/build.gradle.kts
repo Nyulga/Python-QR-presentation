@@ -16,8 +16,8 @@ android {
     applicationId = "com.apsystech.qrscanner"
     minSdk = 23
     targetSdk = 35
-    versionCode = 48
-    versionName = "0.9.38"
+    versionCode = 49
+    versionName = "0.9.39"
   }
 
   buildFeatures {

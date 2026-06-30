@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.39 SOLID lot 9 modeles scan locaux
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanModels.kt`.
+- Role du fichier : porter `OfflineScan`, `BatchStage` et `ScannerMode` hors de `MainActivity.kt`, sans dependance Android UI.
+- `OfflineDemoData`, `OfflineDemoBatchWorkflow` et `OfflineScanStore` importent maintenant ces modeles depuis le module `scan`.
+- Version APK : `versionName 0.9.39`, `versionCode 49`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 49 / 0.9.39 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline. Les modeles d'editeurs UI restent dans `MainActivity.kt`.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire un service de workflow de lot production/logistique ou preparer les tests JVM des modules `scan`, `demo`, `api` et `storage`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.38 SOLID lot 8 persistance scans hors ligne
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

@@ -1,7 +1,7 @@
 package com.apsystech.qrscanner.storage
 
 import android.content.SharedPreferences
-import com.apsystech.qrscanner.OfflineScan
+import com.apsystech.qrscanner.scan.OfflineScan
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
