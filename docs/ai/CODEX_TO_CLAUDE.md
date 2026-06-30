@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.38 SOLID lot 8 persistance scans hors ligne
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/OfflineScanStore.kt`.
+- `OfflineScanStore` centralise la lecture/ecriture JSON de la preference locale `scans`.
+- `MainActivity.kt` delegue maintenant `loadScans` et `saveScans` et ne depend plus de `TypeToken`.
+- Compatibilite v0.9.37 conservee : meme format JSON local, meme deduplication par serial, meme restauration des scans hors ligne.
+- Version APK : `versionCode=48`, `versionName=0.9.38`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=48`, `versionName=0.9.38`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel. Le modele `OfflineScan` reste dans le package principal pour limiter le lot.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-07-01 - Codex - APK v0.9.37 SOLID lot 7 preferences session et zoom
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -408,4 +429,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.37 SOLID lot 7 preferences session et zoom*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.38 SOLID lot 8 persistance scans hors ligne*

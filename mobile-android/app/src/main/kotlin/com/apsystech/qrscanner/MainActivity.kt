@@ -52,8 +52,8 @@ import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
 import com.apsystech.qrscanner.storage.MobilePreferences
+import com.apsystech.qrscanner.storage.OfflineScanStore
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -73,6 +73,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
+  private lateinit var offlineScanStore: OfflineScanStore
   private lateinit var scanner: BarcodeScanner
   private lateinit var cameraExecutor: ExecutorService
 
@@ -189,6 +190,7 @@ class MainActivity : AppCompatActivity() {
 
     prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
     mobilePreferences = MobilePreferences(prefs)
+    offlineScanStore = OfflineScanStore(prefs, gson)
     scannerZoomRatio = mobilePreferences.scannerZoomRatio()
     cameraExecutor = Executors.newSingleThreadExecutor()
     scanner = BarcodeScanning.getClient(
@@ -3976,18 +3978,13 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun loadScans() {
-    val json = prefs.getString("scans", null) ?: return
-    val type = object : TypeToken<List<OfflineScan>>() {}.type
-    val restored = runCatching {
-      gson.fromJson<List<OfflineScan>>(json, type)
-    }.getOrNull().orEmpty()
     scans.clear()
-    scans.addAll(restored.distinctBy { it.serial })
+    scans.addAll(offlineScanStore.load())
     currentIndex = scans.lastIndex
   }
 
   private fun saveScans() {
-    prefs.edit().putString("scans", gson.toJson(scans)).apply()
+    offlineScanStore.save(scans)
   }
 
   private fun timestampForCsv(): String {

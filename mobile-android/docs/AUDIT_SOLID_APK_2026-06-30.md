@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.38
+
+Lot 8 SOLID realise : extraction de la persistance JSON des scans hors ligne dans `storage/OfflineScanStore.kt`.
+
+Effet architectural : `MainActivity.kt` ne lit/ecrit plus directement la preference `scans` et ne porte plus le `TypeToken` Gson. Elle garde seulement la liste en memoire et delegue le chargement/sauvegarde au store local.
+
+Comportement attendu inchange : meme format JSON local, meme deduplication par numero de serie, meme restauration de l'index courant apres chargement.
+
+Limite assumee : le modele `OfflineScan` reste dans le package principal pour eviter un deplacement trop large dans ce lot.
+
 ## Revision appliquee - 2026-07-01 - v0.9.37
 
 Lot 7 SOLID realise : extraction des preferences locales de session et de zoom dans `storage/MobilePreferences.kt`.

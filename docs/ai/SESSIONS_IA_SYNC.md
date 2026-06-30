@@ -45,8 +45,8 @@
 
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : revision SOLID mobile progressive, version Android 0.9.37 / code 47.
-- Etat : lot SOLID preferences session/zoom termine et build valide.
+- Objectif : revision SOLID mobile progressive, version Android 0.9.38 / code 48.
+- Etat : lot SOLID persistance scans hors ligne termine et build valide.
 - Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-07-01.
 
@@ -65,7 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
-| `mobile-android/` | Codex Mobile APK | SOLID lot 7 preferences session/zoom + version Android 0.9.37 |
+| `mobile-android/` | Codex Mobile APK | SOLID lot 8 persistance scans hors ligne + version Android 0.9.38 |
 
 ## Réservation de version
 

@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.38 SOLID lot 8 persistance scans hors ligne
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/OfflineScanStore.kt`.
+- Role du store : centraliser la lecture/ecriture JSON de la preference locale `scans`, avec le meme format et la meme deduplication par serial.
+- `MainActivity.kt` delegue `loadScans` et `saveScans`, ne depend plus de `TypeToken`, et garde seulement la liste en memoire.
+- Version APK : `versionName 0.9.38`, `versionCode 48`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 48 / 0.9.38 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline. `OfflineScan` reste dans le package principal pour limiter le lot.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire les DTO locaux restants de `MainActivity.kt` ou preparer les tests JVM des modules `scan`, `demo`, `api` et `storage`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.37 SOLID lot 7 preferences session et zoom
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
