@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     session_max_age_seconds: int = 8 * 60 * 60
     login_attempts_per_window: int = 5
     login_window_seconds: int = 5 * 60
+    # Limite globale par IP (bloque le spray multi-comptes depuis une même source).
+    login_ip_attempts_per_window: int = 20
     sav_attempts_per_window: int = 5
     sav_window_seconds: int = 10 * 60
     public_api_attempts_per_window: int = 120

@@ -9,7 +9,7 @@ from starlette.responses import RedirectResponse
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.rate_limit import RateLimiter
+from app.core.login_rate_guard import LoginRateGuard
 from app.core.security import (
     rotate_session,
     safe_redirect_target,
@@ -31,7 +31,11 @@ from app.web.routes.common import (
 router = APIRouter()
 settings = get_settings()
 
-login_limiter = RateLimiter(settings.login_attempts_per_window, settings.login_window_seconds)
+_login_guard = LoginRateGuard(
+    ip_max=settings.login_ip_attempts_per_window,
+    user_max=settings.login_attempts_per_window,
+    window_seconds=settings.login_window_seconds,
+)
 
 
 @router.post("/login", name="login")
@@ -49,7 +53,7 @@ async def login(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse(failure_redirect, status_code=303)
 
     client_ip = request.client.host if request.client else "unknown"
-    if not login_limiter.allow(f"web-login:{client_ip}:{username.lower()}"):
+    if not _login_guard.allow(client_ip, username):
         request.session["login_error"] = "Trop de tentatives. Reessaie dans quelques minutes."
         return RedirectResponse(failure_redirect, status_code=303)
 
