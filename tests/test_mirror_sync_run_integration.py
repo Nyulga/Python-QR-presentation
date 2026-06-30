@@ -55,6 +55,7 @@ _MIRROR_DDL = (
     CREATE TABLE mirror_public_product_sheets (
       id INT NOT NULL PRIMARY KEY,
       serial VARCHAR(100) NOT NULL,
+      public_token VARCHAR(32) NULL,
       product_family_id INT NULL,
       qr_url TEXT NULL,
       product_family VARCHAR(120) NULL,
@@ -73,6 +74,7 @@ _MIRROR_DDL = (
       visible_fields_json LONGTEXT NOT NULL,
       synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE KEY uq_mirror_public_product_sheets_serial (serial),
+      UNIQUE KEY uq_mirror_public_product_sheets_public_token (public_token),
       KEY idx_mirror_public_product_sheets_statut (statut)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
@@ -125,7 +127,9 @@ def sync_env(mariadb_engine, mariadb_session):
         conn.execute(text("SET FOREIGN_KEY_CHECKS=1"))
 
 
-def _seed_family_and_product(session, *, serial: str, statut: str = "Stock", deleted: bool = False):
+def _seed_family_and_product(
+    session, *, serial: str, statut: str = "Stock", deleted: bool = False, public_token: str = ""
+):
     from app.domain.models import Category, Product, ProductFamily, utc_now
 
     family = ProductFamily(name="Muza")
@@ -136,6 +140,9 @@ def _seed_family_and_product(session, *, serial: str, statut: str = "Stock", del
     session.flush()
     product = Product(
         serial=serial,
+        # LOT 4 : la construction ORM directe ne pose pas de jeton (c'est le rôle
+        # du repository) ; on le fournit explicitement quand le test en a besoin.
+        public_token=public_token or None,
         product_family_id=family.id,
         sous_ensemble_id=category.id,
         produit="Caisson Muza",
@@ -149,7 +156,9 @@ def _seed_family_and_product(session, *, serial: str, statut: str = "Stock", del
 
 def test_run_syncs_active_product_sheet(sync_env):
     service, session, engine = sync_env
-    _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    _seed_family_and_product(
+        session, serial="AA0001", statut="Stock", public_token="Xk7Qm2Lp9Rt4"
+    )
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -160,7 +169,7 @@ def test_run_syncs_active_product_sheet(sync_env):
     with engine.connect() as conn:
         row = conn.execute(
             text(
-                "SELECT serial, product_family, statut, qr_url, payload_json "
+                "SELECT serial, public_token, product_family, statut, qr_url, payload_json "
                 "FROM mirror_public_product_sheets"
             )
         ).mappings().first()
@@ -168,8 +177,12 @@ def test_run_syncs_active_product_sheet(sync_env):
     assert row["serial"] == "AA0001"
     assert row["product_family"] == "Muza"
     assert row["statut"] == "Stock"
-    # qr_url construit via build_serial_url (template par défaut + base publique).
-    assert "AA0001" in row["qr_url"]
+    # LOT 4 : le jeton opaque est publié et le lien QR l'encode — le numéro de
+    # série n'apparaît PLUS dans l'URL (anti-énumération).
+    assert row["public_token"] == "Xk7Qm2Lp9Rt4"
+    assert "Xk7Qm2Lp9Rt4" in row["qr_url"]
+    assert "/p/" in row["qr_url"]
+    assert "AA0001" not in row["qr_url"]
     assert "Muza" in row["payload_json"]
 
 

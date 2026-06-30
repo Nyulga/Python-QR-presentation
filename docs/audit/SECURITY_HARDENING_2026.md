@@ -10,7 +10,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 3 | P1 urgent | Rate-limit composite login | `hardening/lot3-login-ratelimit` | ✅ PR en cours |
 | 1 | P0 | Isolation secrets par service | `hardening/lot1-secrets` | ✅ PR en cours |
 | 2 | P0 | Sauvegardes complètes | `hardening/lot2-backups` | ✅ PR en cours |
-| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | ⏳ différé — Codex APK |
+| 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | ✅ 4a produits (PR) ; 4b bundles + APK Codex à suivre |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | ✅ PR en cours |
 | 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | ✅ PR en cours |
@@ -301,12 +301,56 @@ Nouveau workflow `.github/workflows/security.yml` avec 4 jobs indépendants :
 
 ---
 
-## LOT 4 — QR opaque tokens *(différé — Codex APK en cours)*
+## LOT 4 — QR à jeton opaque (anti-énumération)
 
-**Problème :** Les URLs QR contiennent le numéro de série en clair → énumération triviale.
-**Solution prévue :** Tokens opaques (UUID stocké en DB) côté serveur + adaptation APK Android.
-**Coordination :** Claude pilote la partie serveur ; Codex reçoit un `CLAUDE_TO_CODEX.md` pour l'APK.
-**Statut :** Différé — campagne déployée sans ce lot. À traiter en priorité après déploiement NAS.
+**Branche :** `hardening/lot4-qr-opaque`
+**Version cible :** v2.26.0 (lot 4a)
+
+### Problème identifié
+
+Les URLs QR publiques contenaient le numéro de série en clair
+(`/product?sn=AA0002`) : un tiers pouvait incrémenter le numéro et énumérer tout
+le catalogue public, sans même posséder les étiquettes physiques.
+
+### Décision PO — cutover dur
+
+Le numéro de série n'est plus la clé d'accès publique. Il reste imprimé sous le
+QR et affiché sur la fiche, mais l'URL encode un **jeton opaque** non devinable.
+La résolution publique par numéro de série est **fermée (410 Gone)** : les
+produits déjà étiquetés doivent être réimprimés (coût assumé).
+
+### Lot 4a — produits (livré)
+
+| Élément | Détail |
+|---------|--------|
+| Jeton | `secrets.token_urlsafe(10)` (~80 bits, URL-safe) — `app/domain/services/public_token.py` |
+| Lien QR | `{mirror}/p/{public_token}` (ex. `https://sav.votre-domaine.fr/p/Xk7Qm2Lp9Rt4`) |
+| Schéma principal | `Serial_Number.public_token` UNIQUE + backfill — migration `0002_add_public_token` |
+| Schéma miroir | `mirror_public_product_sheets.public_token` — migration miroir `0002` |
+| Route publique | `/p/{token}` (résolution par jeton) ; `/product`, `/`, `/lookup` → 410 pour les serials produit |
+| Endpoint mobile | `GET /api/mobile/resolve-token` (authentifié) : jeton → serial pour le scanner ouvrier |
+| Rétrocompat APK | les anciennes étiquettes `?sn=` restent lisibles côté APK (accès authentifié, pas d'énumération) |
+
+**Tests :** `tests/test_public_token.py` (service), `tests/test_public_token_repository.py`
+(résolution), `tests/test_public_app_cutover.py` (410 + route jeton), maj
+`tests/test_mirror_sync_run_integration.py` (jeton publié, serial absent de l'URL).
+
+### Reste — lot 4b + APK
+
+- **Bundles** : même tokenisation pour les QR bundle (Avery J8165) ; tant que 4b
+  n'est pas fait, `/bundle?sn=BDL…` reste résolu par numéro.
+- **APK Android (Codex)** : adapter `extractSerial` + ajouter l'appel
+  `resolve-token`. Contrat détaillé dans `CLAUDE_TO_CODEX.md` (gitignoré).
+
+### Actions requises sur le NAS au déploiement
+
+```bash
+docker compose run --rm migrate upgrade          # colonne + backfill (principal)
+docker compose run --rm mirror-migrate upgrade   # colonne miroir
+docker compose run --rm archive-setup            # réconcilie l'archive (nouvelle colonne)
+docker compose up -d --build
+# Réimprimer les étiquettes des produits en circulation (QR → /p/{token}).
+```
 
 ---
 
@@ -332,5 +376,6 @@ complète et les prochaines étapes recommandées.
 | LOT 7 | v2.25.3 | Docker hardening + logout POST/CSRF | ✅ |
 | LOT 6 | v2.25.4 | CI sécurité (gitleaks, pip-audit, trivy, bandit) | ✅ |
 | LOT 5 | v2.25.5 | Script déploiement + guide ops | ✅ |
-| LOT 4 | — | QR opaque (Codex APK) | ⏳ différé |
+| LOT 4a | v2.26.0 | QR à jeton opaque (produits) | ✅ |
+| LOT 4b | — | QR à jeton opaque (bundles) + APK Codex | ⏳ à suivre |
 | LOT 8 | v2.25.6 | Revue finale + rapport | ✅ |

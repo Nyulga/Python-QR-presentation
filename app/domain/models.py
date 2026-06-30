@@ -112,6 +112,11 @@ class Product(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     serial: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    # LOT 4 (anti-énumération) : jeton opaque servant de clé d'accès dans l'URL QR
+    # publique, à la place du numéro de série. NULL toléré pour les lignes héritées
+    # avant backfill ; rempli à la création (cf. ProductWriteMixin). UNIQUE : un
+    # jeton ne désigne qu'un seul produit. Cf. app/domain/services/public_token.py.
+    public_token: Mapped[str | None] = mapped_column(String(32), unique=True)
     product_family_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("product_families.id", ondelete="SET NULL")
     )

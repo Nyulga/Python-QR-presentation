@@ -42,7 +42,7 @@ from app.domain.repositories import (
     SerialGenerationRepository,
     product_dict,
 )
-from app.domain.services import build_serial_url, SerialService
+from app.domain.services import build_public_token_url, SerialService
 
 from app.web.routes.common import (
     redirect_to,
@@ -71,9 +71,16 @@ def _parse_quantity(raw: object) -> tuple[int, str | None]:
 
 
 def _serial_url(serial: str, db: Session) -> str:
+    """Lien QR public d'un numéro de série, à **jeton opaque** (LOT 4).
+
+    Récupère le jeton du produit (absent → lien vide : produit sans jeton, cas
+    hérité non backfillé) et construit l'URL ``/p/{public_token}``. Le numéro de
+    série n'apparaît plus dans l'URL.
+    """
     settings_repo = AppSettingRepository(db)
-    return build_serial_url(
-        serial,
+    token = ProductRepository(db).public_tokens_for([serial]).get(serial, "")
+    return build_public_token_url(
+        token,
         settings.base_url,
         settings_repo.qr_url_template(),
         mirror_base_url=settings_repo.public_base_url(settings.mirror_base_url),

@@ -35,9 +35,78 @@ def mirror_public_engine():
     )
 
 
-def read_public_product(serial: str) -> dict[str, Any] | None:
-    """Retourne la fiche publique miroir ou None si absente/non disponible."""
+def _map_public_product_row(row: Any, serial_fallback: str = "") -> dict[str, Any]:
+    """Normalise une ligne miroir en fiche publique (valeurs + payload).
 
+    Logique partagée par la résolution par numéro de série (héritée) et par
+    **jeton opaque** (LOT 4) : reconstitue le dictionnaire de valeurs depuis le
+    ``payload_json`` puis complète les champs structurés attendus par le template.
+    """
+    try:
+        payload = json.loads(str(row.get("payload_json") or "[]"))
+    except json.JSONDecodeError:
+        payload = []
+    if not isinstance(payload, list):
+        payload = []
+    clean_payload = [item for item in payload if isinstance(item, dict)]
+    values = {
+        str(item.get("key") or ""): str(item.get("value") or "")
+        for item in clean_payload
+        if item.get("key")
+    }
+    values.setdefault("serial", str(row.get("serial") or serial_fallback))
+    values.setdefault("product_family", str(row.get("product_family") or ""))
+    values.setdefault("sous_ensemble", str(row.get("sous_ensemble") or ""))
+    values.setdefault("date_fab", str(row.get("date_fab") or ""))
+    values.setdefault("quality_updated_at", str(row.get("quality_updated_at") or ""))
+    return {
+        "serial": row.get("serial") or serial_fallback,
+        "product_family_id": int(row.get("product_family_id") or 0),
+        "values": values,
+        "payload": clean_payload,
+        "synced_at": row.get("synced_at"),
+    }
+
+
+def read_public_product_by_token(public_token: str) -> dict[str, Any] | None:
+    """Retourne la fiche publique par **jeton opaque** (LOT 4) ou None.
+
+    Chemin de résolution public principal : le QR encode ``/p/{public_token}`` et
+    cette fonction retrouve la fiche sans jamais exposer ni accepter le numéro de
+    série comme clé (anti-énumération).
+    """
+    engine = mirror_public_engine()
+    if not public_token or engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT serial, product_family_id, product_family, sous_ensemble,
+                           date_fab, quality_updated_at, payload_json,
+                           visible_fields_json, synced_at
+                    FROM mirror_public_product_sheets
+                    WHERE public_token = :token
+                    LIMIT 1
+                    """
+                ),
+                {"token": public_token},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    return _map_public_product_row(row)
+
+
+def read_public_product(serial: str) -> dict[str, Any] | None:
+    """Retourne la fiche publique miroir par numéro de série ou None.
+
+    Conservée pour l'usage interne et les tests ; le chemin PUBLIC officiel passe
+    désormais par ``read_public_product_by_token`` (cf. app/public_main.py, qui
+    n'expose plus la résolution par série).
+    """
     engine = mirror_public_engine()
     if not serial or engine is None:
         return None
@@ -78,30 +147,7 @@ def read_public_product(serial: str) -> dict[str, Any] | None:
         return None
     if row is None:
         return None
-    try:
-        payload = json.loads(str(row.get("payload_json") or "[]"))
-    except json.JSONDecodeError:
-        payload = []
-    if not isinstance(payload, list):
-        payload = []
-    clean_payload = [item for item in payload if isinstance(item, dict)]
-    values = {
-        str(item.get("key") or ""): str(item.get("value") or "")
-        for item in clean_payload
-        if item.get("key")
-    }
-    values.setdefault("serial", str(row.get("serial") or serial))
-    values.setdefault("product_family", str(row.get("product_family") or ""))
-    values.setdefault("sous_ensemble", str(row.get("sous_ensemble") or ""))
-    values.setdefault("date_fab", str(row.get("date_fab") or ""))
-    values.setdefault("quality_updated_at", str(row.get("quality_updated_at") or ""))
-    return {
-        "serial": row.get("serial") or serial,
-        "product_family_id": int(row.get("product_family_id") or 0),
-        "values": values,
-        "payload": clean_payload,
-        "synced_at": row.get("synced_at"),
-    }
+    return _map_public_product_row(row, serial)
 
 
 def read_public_bundle(serial: str) -> dict[str, Any] | None:

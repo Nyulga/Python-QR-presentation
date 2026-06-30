@@ -18,7 +18,7 @@ from app.core.config import Settings
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository
-from app.domain.services import build_serial_url
+from app.domain.services import build_public_token_url
 
 
 class MirrorSyncService:
@@ -464,6 +464,7 @@ class MirrorSyncService:
             SELECT
               p.id,
               p.serial,
+              p.public_token,
               p.product_family_id,
               f.name AS product_family,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
@@ -495,9 +496,12 @@ class MirrorSyncService:
             clean_row: dict[str, Any] = {
                 "id": row["id"],
                 "serial": row["serial"],
+                # LOT 4 : jeton opaque publié dans le miroir (clé de résolution
+                # publique). Le lien QR encode ce jeton, jamais le numéro de série.
+                "public_token": row.get("public_token"),
                 "product_family_id": row.get("product_family_id"),
-                "qr_url": build_serial_url(
-                    str(row.get("serial") or ""),
+                "qr_url": build_public_token_url(
+                    str(row.get("public_token") or ""),
                     self.settings.base_url,
                     qr_template,
                     mirror_base_url=app_settings.public_base_url(self.settings.mirror_base_url),
@@ -552,6 +556,7 @@ class MirrorSyncService:
             [
                 "id",
                 "serial",
+                "public_token",
                 "product_family_id",
                 "qr_url",
                 "product_family",

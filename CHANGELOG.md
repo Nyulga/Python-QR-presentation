@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.26.0
+
+**LOT 4a audit sécurité 2026 — QR à jeton opaque (anti-énumération), produits.**
+
+Les liens QR publics encodaient le numéro de série en clair
+(`/product?sn=AA0002`) : un tiers pouvait incrémenter le numéro et énumérer tout
+le catalogue public. Décision PO : **cutover dur**. Le numéro de série reste
+imprimé sous le QR et affiché sur la fiche, mais n'est plus la clé d'accès.
+
+- **Jeton opaque** (`app/domain/services/public_token.py`) : `secrets.token_urlsafe`
+  (~80 bits, URL-safe), généré à la création de chaque produit. Nouveau lien QR
+  `{mirror}/p/{public_token}` (ex. `https://sav.votre-domaine.fr/p/Xk7Qm2Lp9Rt4`).
+- **Schéma** : colonne `Serial_Number.public_token` (UNIQUE) + backfill des
+  produits existants (migration `0002_add_public_token`). Miroir : colonne
+  `mirror_public_product_sheets.public_token` (migration miroir `0002`).
+- **Site public** : nouvelle route `/p/{token}` (résolution par jeton). La
+  résolution d'une fiche PRODUIT par numéro de série est **fermée (410 Gone)**
+  sur `/product`, `/` et `/lookup`. Les bundles restent par numéro (lot 4b).
+- **App mobile** : nouvel endpoint authentifié `GET /api/mobile/resolve-token`
+  (jeton → numéro de série) pour que le scanner ouvrier lise les étiquettes à
+  jeton. Les anciennes étiquettes `?sn=` restent lisibles côté APK (rétrocompat).
+- Sync miroir : propage `public_token` et construit le `qr_url` à partir du jeton.
+
+> ⚠️ Déploiement : `migrate upgrade` (principal) **et** `mirror-migrate upgrade`
+> (miroir) requis. Les produits déjà étiquetés doivent être réimprimés pour que
+> leur QR pointe vers `/p/{token}`. Adaptation APK Android pilotée via Codex.
+> Reste **lot 4b** : même traitement pour les bundles (QR Avery J8165).
+
 ## 2.25.6
 
 **LOT 8 — Revue finale + rapport de réponse à l'audit 2026-06-26.**

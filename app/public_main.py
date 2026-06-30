@@ -30,15 +30,16 @@ from app.core.logging import (
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter
 from app.core.schema_validation import SchemaValidationError, validate_mirror_schema
-from app.core.security import is_valid_serial, normalize_serial
+from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
 from app.domain.public_mirror import (
     mirror_public_engine,
     read_public_asset_content,
     read_public_assets,
     read_public_bundle,
-    read_public_product,
+    read_public_product_by_token,
 )
+from app.domain.services.public_token import is_valid_public_token
 
 settings = get_settings()
 APP_DIR = Path(__file__).resolve().parent
@@ -178,12 +179,27 @@ def _is_bundle_serial(serial: str) -> bool:
     return normalize_serial(serial).startswith("BDL")
 
 
+def _serial_lookup_gone() -> Response:
+    """LOT 4 (cutover anti-énumération) : la résolution publique d'une fiche
+    PRODUIT par numéro de série est définitivement fermée. Une fiche n'est
+    accessible que via le QR à jeton opaque (``/p/{token}``). Réponse 410 Gone
+    explicite plutôt qu'un 404 muet, pour guider l'utilisateur d'une vieille
+    étiquette vers une réimpression."""
+    return PlainTextResponse(
+        "Ce lien par numero de serie n'est plus actif. Scannez le QR du produit.",
+        status_code=410,
+    )
+
+
 @app.get("/", include_in_schema=False)
 async def public_root(request: Request, sn: str = ""):
     serial = normalize_serial(sn)
     if serial:
-        target = "/bundle" if _is_bundle_serial(serial) else "/product"
-        return RedirectResponse(route_path(target, sn=serial), status_code=303)
+        # Les bundles restent résolus par numéro pour l'instant (tokenisation
+        # bundle = lot suivant) ; la fiche produit par série est fermée.
+        if _is_bundle_serial(serial):
+            return RedirectResponse(route_path("/bundle", sn=serial), status_code=303)
+        return _serial_lookup_gone()
     return templates.TemplateResponse(
         name="public/home.html",
         request=request,
@@ -194,8 +210,9 @@ async def public_root(request: Request, sn: str = ""):
 @app.get("/lookup", include_in_schema=False)
 async def public_lookup(sn: str = ""):
     serial = normalize_serial(sn)
-    target = "/bundle" if _is_bundle_serial(serial) else "/product"
-    return RedirectResponse(route_path(target, sn=serial), status_code=303)
+    if _is_bundle_serial(serial):
+        return RedirectResponse(route_path("/bundle", sn=serial), status_code=303)
+    return _serial_lookup_gone()
 
 
 @app.get("/health", include_in_schema=False)
@@ -217,23 +234,43 @@ async def health():
     return {"status": "ok", "database": "mirror_ok"}
 
 
-@app.get("/product", include_in_schema=False)
-async def product_show(request: Request, sn: str = ""):
+@app.get("/p/{public_token}", include_in_schema=False)
+async def product_show_by_token(request: Request, public_token: str):
+    """Fiche publique résolue par **jeton opaque** (LOT 4) — chemin principal.
+
+    Le QR encode ``/p/{public_token}``. On valide le format du jeton (rejet tôt
+    des entrées malformées), on applique le rate-limit public, puis on lit la
+    fiche miroir par jeton. Le numéro de série n'est jamais accepté comme clé.
+    """
     if not product_limiter.allow(_client_key(request)):
         return PlainTextResponse("Trop de requetes. Reessaie plus tard.", status_code=429)
 
-    serial = normalize_serial(sn)
-    if _is_bundle_serial(serial):
-        return RedirectResponse(route_path("/bundle", sn=serial), status_code=303)
-    if serial and not is_valid_serial(serial):
-        return PlainTextResponse("Numero de serie invalide.", status_code=400)
+    token = str(public_token or "").strip()
+    if not is_valid_public_token(token):
+        return PlainTextResponse("Lien invalide.", status_code=404)
 
-    product = read_public_product(serial)
+    product = read_public_product_by_token(token)
+    if product is None:
+        return PlainTextResponse("Fiche introuvable.", status_code=404)
+
+    serial = str(product.get("serial") or "")
     return templates.TemplateResponse(
         name="product/show.html",
         request=request,
         context=_public_context(request, serial, product),
     )
+
+
+@app.get("/product", include_in_schema=False)
+async def product_show_legacy_gone(request: Request, sn: str = ""):
+    """LOT 4 cutover : l'ancien lien produit par numéro de série est fermé.
+
+    Les bundles restent résolus par numéro (tokenisation bundle = lot suivant).
+    """
+    serial = normalize_serial(sn)
+    if _is_bundle_serial(serial):
+        return RedirectResponse(route_path("/bundle", sn=serial), status_code=303)
+    return _serial_lookup_gone()
 
 
 @app.get("/bundle", include_in_schema=False)

@@ -9,6 +9,7 @@ from sqlalchemy.orm import aliased
 
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
+    MANUFACTURING_SHEET_STATUS,
     MISSING_ARTICLE_SENTINEL,
     QUALITY_OK,
     STOCK_LOCATION,
@@ -37,6 +38,41 @@ class ProductQueryMixin:
 
     def find_any_by_serial(self, serial: str) -> Product | None:
         return self.db.scalar(select(Product).where(Product.serial == serial).limit(1))
+
+    def public_tokens_for(self, serials: list[str]) -> dict[str, str]:
+        """Retourne ``{serial: public_token}`` pour les numéros demandés (1 requête).
+
+        Utilisé à la génération d'étiquettes : permet de construire le lien QR à
+        jeton opaque sans une requête par étiquette. Les numéros sans jeton (cas
+        hérité non backfillé) sont simplement absents du dictionnaire.
+        """
+        clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
+        if not clean:
+            return {}
+        rows = self.db.execute(
+            select(Product.serial, Product.public_token).where(
+                Product.serial.in_(clean),
+                Product.public_token.is_not(None),
+            )
+        ).all()
+        return {str(serial): str(token) for serial, token in rows if token}
+
+    def serial_for_public_token(self, public_token: str) -> str | None:
+        """Résout un jeton opaque → numéro de série (endpoint mobile resolve).
+
+        Réservé à un appel authentifié (l'ouvrier scanne la nouvelle étiquette à
+        jeton et doit retrouver le numéro de série pour son flux métier). Renvoie
+        ``None`` si le jeton est inconnu ou si le produit est en corbeille.
+        """
+        clean = str(public_token or "").strip()
+        if not clean:
+            return None
+        return self.db.scalar(
+            select(Product.serial).where(
+                Product.public_token == clean,
+                Product.deleted_at.is_(None),
+            ).limit(1)
+        )
 
     def is_trashed(self, serial: str) -> bool:
         product = self.find_any_by_serial(serial)
@@ -551,7 +587,7 @@ class ProductQueryMixin:
                 .where(
                     *self._quality_list_criteria(search, product_type, product_family_id),
                     QualityControl.resultat == QUALITY_OK,
-                    Product.statut != FINISHED_MANUFACTURING_STATUS,
+                    Product.statut == MANUFACTURING_SHEET_STATUS,
                 )
             )
             or 0
@@ -582,7 +618,7 @@ class ProductQueryMixin:
             .where(
                 *self._quality_list_criteria(search, product_type, product_family_id),
                 QualityControl.resultat == QUALITY_OK,
-                Product.statut != FINISHED_MANUFACTURING_STATUS,
+                Product.statut == MANUFACTURING_SHEET_STATUS,
             )
             .order_by(QualityControl.updated_at.desc(), Product.id.desc())
             .limit(safe_limit)

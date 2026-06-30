@@ -1,3 +1,17 @@
+## Mise a jour Claude - 2026-06-30 - LOT 4a : QR a JETON OPAQUE (anti-enumeration), produits (v2.26.0)
+- Objectif : fermer l'enumeration du catalogue public (QR `?sn=AA0002` incrementable). Decision PO = CUTOVER DUR (site public ne resout plus une fiche PRODUIT par numero de serie -> 410 Gone). Serial reste imprime sous le QR + affiche ; n'est plus la cle d'acces.
+- Branche `hardening/lot4-qr-opaque` (depuis lot8-final). Lot 4a = PRODUITS seulement ; bundles = 4b a venir (QR Avery J8165 encore par numero).
+- Jeton : `app/domain/services/public_token.py` (`generate_public_token` = secrets.token_urlsafe(10) ~80 bits ; `is_valid_public_token` ; `build_public_token_url`). Template par defaut -> `{mirror_base_url}/p/{public_token}` (DEFAULT_QR_URL_TEMPLATE dans repositories/settings.py).
+- Schema : `Serial_Number.public_token` VARCHAR(32) UNIQUE NULL (modele + migration `alembic/versions/0002_add_public_token` AVEC backfill Python ligne a ligne). Miroir : `mirror_public_product_sheets.public_token` (`alembic/mirror/versions/0002_mirror_add_public_token`).
+- Generation jeton a la creation produit : `product_write.py` `_upsert_product` (a l'INSERT, ABSENT du on_duplicate_key_update -> preserve en update) et `insert_generated`. IMPORT PARESSEUX (function-level) de generate_public_token sinon CYCLE (services/__init__ reimporte repositories pendant l'init du package repositories).
+- Etiquettes : `_serial_url(serial, db)` (web + api routes/serial.py) resout le jeton via `ProductRepository.public_tokens_for([serial])` puis `build_public_token_url`. Apercu reglages idem.
+- Public : route `/p/{token}` (`app/public_main.py` -> `read_public_product_by_token`). `/product`, `/`, `/lookup` -> 410 pour serials produit (`_serial_lookup_gone`) ; bundle BDL toujours redirige vers /bundle. `build_serial_url` CONSERVE (tests) mais plus utilise en prod.
+- APK : nouvel endpoint AUTHENTIFIE `GET /api/mobile/resolve-token?token=` (mobile.py) -> `ProductRepository.serial_for_public_token`. Contrat dans `CLAUDE_TO_CODEX.md` (gitignore, domaine reel) ET `docs/ai/CANAL_AUDIT_POUR_CODEX.md` (suivi, placeholder). Anciennes `?sn=` restent lisibles cote APK (retrocompat).
+- Tests : test_public_token.py, test_public_token_repository.py, test_public_app_cutover.py, maj test_mirror_sync_run_integration.py. Suite avant : 246 passed/21 skipped ; nouveaux : 22 passed ; ruff app OK.
+- SECU : `sav.votre-domaine.fr` (domaine reel) SCRUBE des fichiers suivis -> placeholder `sav.votre-domaine.fr`. Vrai domaine uniquement dans CLAUDE_TO_CODEX.md (gitignore).
+- DEPLOIEMENT NAS : `migrate upgrade` + `mirror-migrate upgrade` + `archive-setup` + rebuild ; REIMPRIMER les etiquettes des produits en circulation.
+- RESTE : 4b bundles (colonne bundles.public_token + migration + sync mirror_public_bundles + route /b/{token} + cutover /bundle?sn=) ; APK Codex (extractSerial + resolve-token).
+
 ## Mise a jour Codex - 2026-06-30 - APK v0.9.29 environnement propre + audit SOLID
 - Objectif utilisateur : creer un environnement de travail APK propre, auditer le respect SOLID de l'app mobile, appliquer `SKILL.md`, mettre a jour la memoire et versionner le lot.
 - Etat reel : branche `hardening/lot5-deploy-script`, repo au-dessus du merge Alembic v2.24.0, tete locale observee `0ab211cb` (v2.25.4). Perimetre du lot limite a `mobile-android/` + docs de coordination.
