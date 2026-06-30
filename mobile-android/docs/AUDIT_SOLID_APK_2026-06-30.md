@@ -5,6 +5,13 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-06-30 - v0.9.32
+
+Lot 2 SOLID realise : extraction de la coordination de resolution token dans `scan/ScanTokenResolver.kt`.
+
+Effet architectural : `MainActivity.kt` injecte l'appel API mobile `resolve-token`, mais ne porte plus la decision `Serial` / `ProductToken` / `Blank` ni la normalisation finale du serial resolu. Le module `scan` porte maintenant le resultat `ScanSerialResolution`.
+
+Limite assumee : les tests unitaires JVM ne sont pas ajoutes tant que la dependance JUnit n'est pas disponible en cache Gradle offline.
 ## Revision appliquee - 2026-06-30 - v0.9.31
 
 Lot 1 SOLID realise : extraction de la resolution locale des lectures QR dans `scan/ScanInputResolver.kt`.

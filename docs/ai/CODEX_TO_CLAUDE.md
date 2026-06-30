@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-06-30 - Codex - APK v0.9.32 SOLID lot 2 resolution token QR
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanTokenResolver.kt`.
+- `ScanTokenResolver` combine `ScanInputResolver` et la resolution du token opaque via une fonction suspendue injectee.
+- `ScanSerialResolution` sort de `MainActivity.kt` et vit maintenant dans le module `scan`.
+- `MainActivity.kt` fournit seulement l'appel API `resolve-token` et delegue la decision `Serial` / `ProductToken` / `Blank` au module scan.
+- Compatibilite v0.9.31 conservee : ancien `?sn=`, nouveau `/p/<token>`, valeur brute, token case-sensitive, serial final normalise.
+- Version APK : `versionCode=42`, `versionName=0.9.32`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK apres relance avec timeout plus large.
+- `aapt dump badging` : `versionCode=42`, `versionName=0.9.32`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
 ### 2026-06-30 - Codex - APK v0.9.31 SOLID lot 1 scan QR
 
 Demande PO : appliquer `SKILL.md` a la revision mobile et avancer vers SOLID par petits lots.
@@ -284,4 +305,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.31 SOLID lot 1 scan QR*
+*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.32 SOLID lot 2 resolution token QR*

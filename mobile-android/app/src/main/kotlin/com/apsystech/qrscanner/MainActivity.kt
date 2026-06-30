@@ -44,8 +44,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
-import com.apsystech.qrscanner.scan.ScanInputResolution
 import com.apsystech.qrscanner.scan.ScanInputResolver
+import com.apsystech.qrscanner.scan.ScanSerialResolution
+import com.apsystech.qrscanner.scan.ScanTokenResolver
 import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
@@ -1083,26 +1084,18 @@ class MainActivity : AppCompatActivity() {
   }
 
   private suspend fun extractSerial(rawValue: String): ScanSerialResolution {
-    return when (val resolution = ScanInputResolver.resolve(rawValue)) {
-      ScanInputResolution.Blank -> ScanSerialResolution("")
-      is ScanInputResolution.Serial -> ScanSerialResolution(resolution.serial)
-      is ScanInputResolution.ProductToken -> resolveTokenToSerial(resolution.token)
+    return scanTokenResolver().resolve(rawValue)
+  }
+
+  private fun scanTokenResolver(): ScanTokenResolver {
+    return ScanTokenResolver { token ->
+      readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
     }
   }
 
   private fun qrScanErrorMessage(error: Throwable): String {
     return ScanInputResolver.errorMessage(error)
   }
-
-  private suspend fun resolveTokenToSerial(token: String): ScanSerialResolution {
-    val response = readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
-    val serial = response.serial.orEmpty()
-    if (serial.isBlank()) {
-      throw IllegalStateException("QR inconnu ou illisible")
-    }
-    return ScanSerialResolution(ScanInputResolver.normalizeSerial(serial), response.csrfToken)
-  }
-
   private fun handleBatchPrimaryAction() {
     if (BuildConfig.OFFLINE_DEMO) {
       handleDemoBatchPrimaryAction()
@@ -4080,10 +4073,6 @@ class MainActivity : AppCompatActivity() {
 
 }
 
-data class ScanSerialResolution(
-  val serial: String,
-  val csrfToken: String? = null
-)
 
 data class HomeStatItem(
   val label: String,

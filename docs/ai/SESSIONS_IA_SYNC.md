@@ -45,7 +45,7 @@
 
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : revision SOLID mobile progressive, version Android 0.9.31 / code 41.
+- Objectif : revision SOLID mobile progressive, version Android 0.9.32 / code 42.
 - Etat : lot SOLID scan QR build valide ; ne pas modifier `mobile-android/` en parallele sans coordination tant que le commit APK n'est pas termine.
 - Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-06-30.
@@ -65,7 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
-| `mobile-android/` | Codex Mobile APK | SOLID lot 1 scan QR + version Android 0.9.31 |
+| `mobile-android/` | Codex Mobile APK | SOLID lot 2 resolution token + version Android 0.9.32 |
 
 ## Réservation de version
 
