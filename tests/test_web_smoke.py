@@ -1,21 +1,15 @@
-import importlib
-
-from app.core.config import get_settings
+"""Smoke test de la page d'accueil (formulaire de connexion, utilisateur anonyme)."""
 
 
-def test_home_page_renders_without_database_query(monkeypatch):
-    get_settings.cache_clear()
-    monkeypatch.setenv("APSYS_SECRET_KEY", "temporary-test-secret-key-that-is-long-enough")
-    monkeypatch.setenv("APSYS_ALLOWED_HOSTS", "testserver,localhost,127.0.0.1")
-    monkeypatch.setenv("APSYS_ALLOWED_NETWORKS", "127.0.0.0/8")
+def test_home_page_renders_login_form(client):
+    """La page d'accueil rend le formulaire de connexion pour un anonyme.
 
-    main = importlib.import_module("app.main")
+    Le rendu charge le message d'accueil depuis les réglages (cf. ``home.py``),
+    donc le test s'appuie sur la base SQLite de test (fixture ``client``) plutôt
+    que sur la base de production.
+    """
 
-    from starlette.testclient import TestClient
-
-    response = TestClient(main.app, client=("127.0.0.1", 50000)).get("/")
+    response = client.get("/")
 
     assert response.status_code == 200
     assert "Connexion" in response.text
-
-    get_settings.cache_clear()

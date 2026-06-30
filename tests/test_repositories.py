@@ -76,9 +76,10 @@ def test_fake_repository_satisfies_the_abc_without_database():
 
 
 def test_product_repository_find_by_serial_on_sqlite(db_session):
+    from app.domain.constants import UNASSIGNED_STATUS
     from app.domain.models import Product
 
-    db_session.add(Product(serial="GLA00001", produit="Capteur"))
+    db_session.add(Product(serial="GLA00001", produit="Capteur", statut=UNASSIGNED_STATUS))
     db_session.commit()
 
     repo = ProductRepository(db_session)
@@ -89,13 +90,14 @@ def test_product_repository_find_by_serial_on_sqlite(db_session):
 
 
 def test_product_repository_serials_by_prefix_on_sqlite(db_session):
+    from app.domain.constants import UNASSIGNED_STATUS
     from app.domain.models import Product
 
     db_session.add_all(
         [
-            Product(serial="GLA00001", produit="A"),
-            Product(serial="GLA00002", produit="B"),
-            Product(serial="ZZZ00001", produit="C"),
+            Product(serial="GLA00001", produit="A", statut=UNASSIGNED_STATUS),
+            Product(serial="GLA00002", produit="B", statut=UNASSIGNED_STATUS),
+            Product(serial="ZZZ00001", produit="C", statut=UNASSIGNED_STATUS),
         ]
     )
     db_session.commit()

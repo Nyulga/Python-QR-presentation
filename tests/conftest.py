@@ -8,6 +8,7 @@ production.
 from __future__ import annotations
 
 import importlib
+import os
 
 import pytest
 from sqlalchemy import create_engine
@@ -15,6 +16,21 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import get_settings
+
+# Posé AVANT que les tests n'importent les routes : beaucoup de modules capturent
+# ``settings = get_settings()`` au niveau module (à l'import), donc une variable
+# posée seulement dans un fixture arriverait trop tard. Les surfaces publiques
+# sont *fermées par défaut* en prod (F1) ; on les active ici pour les tests qui
+# les exercent. ``setdefault`` n'écrase jamais un réglage explicite (CI, test ciblé).
+os.environ.setdefault("APSYS_SECRET_KEY", "temporary-test-secret-key-that-is-long-enough")
+os.environ.setdefault("APSYS_ALLOWED_HOSTS", "testserver,localhost,127.0.0.1")
+os.environ.setdefault("APSYS_ALLOWED_NETWORKS", "127.0.0.0/8")
+# Baseline de test = posture *ouverte* (l'historique des tests la suppose) : auth
+# non requise globalement et surfaces publiques actives. La prod reste *fermée*
+# par défaut (F1) ; ce sont les tests ciblés qui re-restreignent au besoin.
+os.environ.setdefault("APSYS_REQUIRE_AUTHENTICATION", "false")
+os.environ.setdefault("APSYS_PUBLIC_QR_ENABLED", "true")
+os.environ.setdefault("APSYS_PUBLIC_SAV_ENABLED", "true")
 
 
 @pytest.fixture()

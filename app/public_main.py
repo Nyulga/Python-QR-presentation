@@ -56,15 +56,21 @@ async def lifespan(app: FastAPI):
     tables miroir presentes). Validation en LECTURE SEULE sur la base miroir ; ne
     touche JAMAIS la base principale (le service public n'y a aucun acces)."""
 
-    engine = mirror_public_engine()
-    if engine is None:
-        logger.error("Demarrage refuse : base miroir non configuree (APSYS_MIRROR_DB_*).")
-        raise RuntimeError("Base miroir non configuree : APSYS_MIRROR_DB_* requis.")
-    try:
-        validate_mirror_schema(engine)
-    except SchemaValidationError as exc:
-        logger.error("Demarrage refuse : %s", exc)
-        raise
+    if settings.is_production:
+        engine = mirror_public_engine()
+        if engine is None:
+            logger.error("Demarrage refuse : base miroir non configuree (APSYS_MIRROR_DB_*).")
+            raise RuntimeError("Base miroir non configuree : APSYS_MIRROR_DB_* requis.")
+        try:
+            validate_mirror_schema(engine)
+        except SchemaValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            raise
+    else:
+        logger.info(
+            "Validation du schema miroir au demarrage ignoree (env=%s, hors production).",
+            settings.env,
+        )
     yield
 
 

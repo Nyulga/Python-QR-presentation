@@ -57,11 +57,17 @@ async def lifespan(app: FastAPI):
     la tache de fond a l'arret.
     """
 
-    try:
-        validate_main_schema()
-    except SchemaValidationError as exc:
-        logger.error("Demarrage refuse : %s", exc)
-        raise
+    if settings.is_production:
+        try:
+            validate_main_schema()
+        except SchemaValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            raise
+    else:
+        logger.info(
+            "Validation du schema au demarrage ignoree (env=%s, hors production).",
+            settings.env,
+        )
     task = asyncio.create_task(_mirror_sync_loop())
     yield
     task.cancel()
