@@ -1,4 +1,4 @@
-"""Application APSYS QR / Innled QR.
+"""Application Innled QR.
 
 Application Python (FastAPI) de gestion QR qualite : interface web intranet,
 API mobile, acces MySQL/MariaDB et services metier.

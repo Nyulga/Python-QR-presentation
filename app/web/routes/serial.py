@@ -438,9 +438,9 @@ async def serials_export(
         return user
     include_trash = trash == "1"
     only_unassigned = unassigned == "1"
-    filename = "apsys_qr_corbeille.xls" if include_trash else "apsys_qr_produits_actifs.xls"
+    filename = "innled_qr_corbeille.xls" if include_trash else "innled_qr_produits_actifs.xls"
     if only_unassigned:
-        filename = "apsys_qr_numeros_non_affectes.xls"
+        filename = "innled_qr_numeros_non_affectes.xls"
     # Export en streaming, alimenté par une lecture base par lots : ne charge ni
     # toute la table ni tout le document en mémoire (audit A02).
     return _xls_response(
@@ -514,7 +514,7 @@ def _serial_generation_xls_response(db: Session, user: User, generation_id: int)
         {"generation_id": generation.id, "rows": len(rows)},
     )
     db.commit()
-    filename = f"apsys-qr-serials-generation-{generation.id}.xls"
+    filename = f"innled-qr-serials-generation-{generation.id}.xls"
     return Response(
         _xls_table(
             ["serial", "qr_url", "generation_id", "generated_at", "generated_by", "prefix"],
@@ -581,7 +581,7 @@ def _serial_labels_pdf_response(
         },
     )
     db.commit()
-    filename = f"apsys-qr-etiquettes-L6008-generation-{generation.id}.pdf"
+    filename = f"innled-qr-etiquettes-L6008-generation-{generation.id}.pdf"
     return Response(
         pdf_bytes,
         media_type="application/pdf",

@@ -201,7 +201,7 @@ body:not(.login-page):not(.public-product-page) .traceability-table td {
 
 /* ── Fiche interne v2.2.0 — tableau unifié à bascule + aperçu live ──────────
    Deux colonnes (gauche = champs, droite = aperçu), inspirées de la maquette
-   apsys-qr-regles-maquette-v2. Tokens de l'app (pas de couleurs en dur sauf
+   innled-qr-regles-maquette-v2. Tokens de l'app (pas de couleurs en dur sauf
    le vert de la bascule active). */
 .fi-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(280px,.85fr); gap: 20px; align-items: start; }
 .fi-col { min-width: 0; }

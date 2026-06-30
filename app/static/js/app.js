@@ -104,9 +104,9 @@ function initPreviewGroups() {
   groups.forEach(syncPreviewGroup);
 }
 
-function initApsysUiBindings() {
-  if (document.documentElement.dataset.apsysUiReady === "1") return;
-  document.documentElement.dataset.apsysUiReady = "1";
+function initInnledUiBindings() {
+  if (document.documentElement.dataset.innledUiReady === "1") return;
+  document.documentElement.dataset.innledUiReady = "1";
 
   document.querySelectorAll("[data-open-login-modal]").forEach(function (button) {
     button.addEventListener("click", openLoginModal);
@@ -178,7 +178,7 @@ function initApsysUiBindings() {
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initApsysUiBindings);
+  document.addEventListener("DOMContentLoaded", initInnledUiBindings);
 } else {
-  initApsysUiBindings();
+  initInnledUiBindings();
 }

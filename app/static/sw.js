@@ -1,4 +1,4 @@
-const CACHE_VERSION = "apsys-qr-python-v13-20260626";
+const CACHE_VERSION = "innled-qr-python-v13-20260626";
 const APP_SHELL = [
   "/",
   "/offline",

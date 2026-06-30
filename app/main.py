@@ -76,7 +76,7 @@ app.add_middleware(PrivateNetworkMiddleware, settings=settings)
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key,
-    session_cookie="apsys_session",
+    session_cookie="innled_session",
     max_age=settings.session_max_age_seconds,
     same_site="lax",
     https_only=settings.secure_cookies and settings.is_https,

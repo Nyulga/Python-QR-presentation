@@ -122,7 +122,7 @@ class AppSettingRepository:
             ("dashboard.subtitle", "Suivi fabrication, affectation sous-ensemble et controle qualite."),
             ("dashboard.focus_eyebrow", "Focus du jour"),
             ("dashboard.focus_meta_version", "Version intranet"),
-            ("dashboard.focus_meta_station", "Poste atelier APSYS"),
+            ("dashboard.focus_meta_station", "Poste atelier Innled"),
             ("dashboard.focus_settings", "Modifier le focus du jour"),
             ("dashboard.quick_view", "Vue rapide"),
             ("dashboard.search_title", "Recherche produit"),

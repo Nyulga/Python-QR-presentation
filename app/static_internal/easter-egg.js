@@ -13,12 +13,12 @@
   if (!forced) {
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const lastShown = Number(window.localStorage.getItem("apsys_easter_egg_last_shown") || "0");
+    const lastShown = Number(window.localStorage.getItem("innled_easter_egg_last_shown") || "0");
     if (Date.now() - lastShown < cooldownMs) return;
     if (Math.random() > probability) return;
   }
 
-  window.localStorage.setItem("apsys_easter_egg_last_shown", String(Date.now()));
+  window.localStorage.setItem("innled_easter_egg_last_shown", String(Date.now()));
 
   const egg = document.createElement("button");
   egg.type = "button";

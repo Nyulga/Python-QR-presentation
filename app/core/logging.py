@@ -114,7 +114,7 @@ def configure_logging() -> None:
     handlers: dict[str, dict[str, Any]] = {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "apsys",
+            "formatter": "innled",
             "filters": ["request_id"],
         }
     }
@@ -122,7 +122,7 @@ def configure_logging() -> None:
     file_log_error: str | None = None
     if settings.log_to_file:
         log_dir = Path(settings.log_dir or "/app/logs")
-        log_file = log_dir / "apsys-app.log"
+        log_file = log_dir / "innled-app.log"
         try:
             log_dir.mkdir(parents=True, exist_ok=True)
             with log_file.open("a", encoding="utf-8"):
@@ -133,7 +133,7 @@ def configure_logging() -> None:
                 "maxBytes": 5 * 1024 * 1024,
                 "backupCount": 5,
                 "encoding": "utf-8",
-                "formatter": "apsys",
+                "formatter": "innled",
                 "filters": ["request_id"],
             }
         except OSError as exc:
@@ -146,7 +146,7 @@ def configure_logging() -> None:
             "version": 1,
             "disable_existing_loggers": False,
             "filters": {"request_id": {"()": _RequestIdFilter}},
-            "formatters": {"apsys": {"format": _LOG_FORMAT}},
+            "formatters": {"innled": {"format": _LOG_FORMAT}},
             "handlers": active_handlers,
             "root": {"level": level, "handlers": handler_names},
             "loggers": {

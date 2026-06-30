@@ -1,4 +1,4 @@
-"""Modeles SQLAlchemy alignes sur le schema MySQL APSYS / Innled QR.
+"""Modeles SQLAlchemy alignes sur le schema MySQL Innled QR.
 
 Les tables gardent la compatibilite avec la base historique quand c'est utile,
 mais le referentiel des sous-ensembles porte maintenant son nom metier.

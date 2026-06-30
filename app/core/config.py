@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     )
 
     env: str = "development"
-    app_name: str = "APSYS QR Intranet"
+    app_name: str = "Innled QR Intranet"
     app_base_url: str = "http://127.0.0.1:8000"
     public_base_url: str | None = None
     timezone: str = "Europe/Paris"

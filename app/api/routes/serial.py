@@ -185,7 +185,7 @@ def _serial_generation_xls(db: Session, user: User, generation_id: int) -> dict[
         data_rows,
     )
     return {
-        "filename": f"apsys-qr-serials-generation-{generation.id}.xls",
+        "filename": f"innled-qr-serials-generation-{generation.id}.xls",
         "xls": xls_text,
         "csv": xls_text,
     }
@@ -411,9 +411,9 @@ async def mobile_serials_export(
     require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
     include_trash = trash == "1"
     only_unassigned = unassigned == "1"
-    filename = "apsys_qr_corbeille.xls" if include_trash else "apsys_qr_produits_actifs.xls"
+    filename = "innled_qr_corbeille.xls" if include_trash else "innled_qr_produits_actifs.xls"
     if only_unassigned:
-        filename = "apsys_qr_numeros_non_affectes.xls"
+        filename = "innled_qr_numeros_non_affectes.xls"
     return _mobile_xls(
         filename,
         ProductRepository(db).export_rows(include_trash, only_unassigned),

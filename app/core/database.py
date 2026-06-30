@@ -761,7 +761,7 @@ def ensure_quality_control_schema() -> None:
             )
     except OperationalError as error:
         logger.error(
-            "Connexion MariaDB impossible pour APSYS QR. "
+            "Connexion MariaDB impossible pour Innled QR. "
             "Verifie APSYS_DB_HOST=%s, APSYS_DB_PORT=%s, APSYS_DB_NAME=%s, "
             "APSYS_DB_USER=%s, APSYS_DB_PASS et les volumes Docker. "
             "Sur une base MariaDB deja initialisee, changer MYSQL_PASSWORD dans .env "
@@ -771,7 +771,7 @@ def ensure_quality_control_schema() -> None:
             settings.db_name,
             settings.db_user,
         )
-        raise RuntimeError("Base MariaDB inaccessible pour APSYS QR.") from error
+        raise RuntimeError("Base MariaDB inaccessible pour Innled QR.") from error
     except SQLAlchemyError as error:
         logger.error("Initialisation du schema qualite impossible: %s", error.__class__.__name__)
         raise RuntimeError("Initialisation du schema qualite impossible.") from error

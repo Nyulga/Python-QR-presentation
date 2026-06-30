@@ -4,7 +4,7 @@ Rôle du fichier :
     Fusionner les couches de libellés personnalisables selon la priorité
     métier (mission CMS natif §5) :
 
-        défaut APSYS  <  global (admin)  <  rôle  <  utilisateur
+        défaut Innled  <  global (admin)  <  rôle  <  utilisateur
 
     et valider chaque surcouche. C'est la brique « hiérarchie de libellés » du
     CMS natif (remplacement de Directus).

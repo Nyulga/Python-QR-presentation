@@ -6,7 +6,7 @@
    ========================================================================== */
 (function () {
   "use strict";
-  var KEY = "apsys-theme";
+  var KEY = "innled-theme";
 
   function apply(theme) {
     if (theme === "dark") {
