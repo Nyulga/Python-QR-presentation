@@ -1,5 +1,5 @@
 -- ============================================================
--- Provisionnement des comptes SQL APSYS QR (production neuve).
+-- Provisionnement des comptes SQL Innled QR (production neuve).
 -- MODÈLE versionné : remplacer les mots de passe <...> avant exécution.
 -- NE JAMAIS committer la version remplie avec de vrais secrets.
 -- Voir docs/database/SQL_PRIVILEGES_MODEL.md.

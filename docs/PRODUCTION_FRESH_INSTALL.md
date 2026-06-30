@@ -1,4 +1,4 @@
-# Installation production NEUVE — APSYS QR
+# Installation production NEUVE — Innled QR
 
 Procédure de mise en place d'une production qui **repart d'une base MariaDB
 vierge** (aucune reprise des données historiques). Le schéma est posé

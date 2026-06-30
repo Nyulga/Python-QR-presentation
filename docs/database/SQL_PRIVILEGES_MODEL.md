@@ -1,4 +1,4 @@
-# Modèle de privilèges SQL — APSYS QR
+# Modèle de privilèges SQL — Innled QR
 
 Séparation des comptes MariaDB par responsabilité. Aucun compte applicatif ne
 détient de droit DDL : le schéma n'évolue que par le compte de migration, lancé

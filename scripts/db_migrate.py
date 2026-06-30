@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         argv,
         noun="",
         script_location=_PROJECT_ROOT / "alembic",
-        description="Migrations Alembic du schéma APSYS QR (étape de déploiement explicite).",
+        description="Migrations Alembic du schéma Innled QR (étape de déploiement explicite).",
         action_help=(
             "current = révision actuelle ; history = liste ; "
             "upgrade = applique jusqu'à head ; stamp = marque head sans exécuter ; "
