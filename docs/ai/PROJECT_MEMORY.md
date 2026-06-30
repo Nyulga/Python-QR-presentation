@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.37 SOLID lot 7 preferences session et zoom
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/MobilePreferences.kt`.
+- Role du wrapper : centraliser les preferences locales `site_url`, `site_username` et `scanner_zoom_ratio` hors de `MainActivity.kt`.
+- `MainActivity.kt` garde encore la persistance JSON des scans hors ligne pour un lot separe afin de limiter le risque.
+- Version APK : `versionName 0.9.37`, `versionCode 47`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 47 / 0.9.37 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire la persistance des scans hors ligne ou preparer les tests JVM des modules `scan`, `demo`, `api` et `storage`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.36 SOLID lot 6 lecture reponses API
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

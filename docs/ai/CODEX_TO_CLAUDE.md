@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.37 SOLID lot 7 preferences session et zoom
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/MobilePreferences.kt`.
+- `MobilePreferences` centralise les preferences locales `site_url`, `site_username` et `scanner_zoom_ratio`.
+- `MainActivity.kt` ne manipule plus directement ces cles, mais garde encore la persistance JSON des scans hors ligne pour un lot dedie.
+- Compatibilite v0.9.36 conservee : pre-remplissage login, memorisation URL debug, reset URL en release et zoom camera inchanges.
+- Version APK : `versionCode=47`, `versionName=0.9.37`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=47`, `versionName=0.9.37`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-07-01 - Codex - APK v0.9.36 SOLID lot 6 lecture reponses API
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -387,4 +408,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.36 SOLID lot 6 lecture reponses API*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.37 SOLID lot 7 preferences session et zoom*

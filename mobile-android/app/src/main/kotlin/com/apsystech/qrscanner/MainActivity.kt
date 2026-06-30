@@ -51,6 +51,7 @@ import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScanInputResolver
 import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
+import com.apsystech.qrscanner.storage.MobilePreferences
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -71,6 +72,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
   private lateinit var prefs: SharedPreferences
+  private lateinit var mobilePreferences: MobilePreferences
   private lateinit var scanner: BarcodeScanner
   private lateinit var cameraExecutor: ExecutorService
 
@@ -186,7 +188,8 @@ class MainActivity : AppCompatActivity() {
     applySystemBarInsets()
 
     prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
-    scannerZoomRatio = prefs.getFloat("scanner_zoom_ratio", 0f)
+    mobilePreferences = MobilePreferences(prefs)
+    scannerZoomRatio = mobilePreferences.scannerZoomRatio()
     cameraExecutor = Executors.newSingleThreadExecutor()
     scanner = BarcodeScanning.getClient(
       BarcodeScannerOptions.Builder()
@@ -349,13 +352,13 @@ class MainActivity : AppCompatActivity() {
     } else {
       if (BuildConfig.DEBUG) {
         loginSiteInput.visibility = View.VISIBLE
-        loginSiteInput.setText(prefs.getString("site_url", BuildConfig.API_BASE_URL))
+        loginSiteInput.setText(mobilePreferences.loginSiteUrl(BuildConfig.API_BASE_URL))
       } else {
         loginSiteInput.visibility = View.GONE
         loginSiteInput.setText(BuildConfig.API_BASE_URL)
-        prefs.edit().remove("site_url").apply()
+        mobilePreferences.clearSiteUrl()
       }
-      loginUsernameInput.setText(prefs.getString("site_username", ""))
+      loginUsernameInput.setText(mobilePreferences.loginUsername())
       loginButton.setOnClickListener {
         loginToSite(
           configuredSiteUrl(),
@@ -426,7 +429,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
-          prefs.edit().putFloat("scanner_zoom_ratio", scannerZoomRatio).apply()
+          mobilePreferences.saveScannerZoomRatio(scannerZoomRatio)
         }
       }
     )
@@ -1990,14 +1993,11 @@ class MainActivity : AppCompatActivity() {
           activeUsername = session.user.username
           activePassword = password
           activeRole = session.user.role
-          prefs.edit().apply {
-            if (BuildConfig.DEBUG) {
-              putString("site_url", activeSiteUrl)
-            } else {
-              remove("site_url")
-            }
-            putString("site_username", activeUsername)
-          }.apply()
+          mobilePreferences.saveLoginIdentity(
+            siteUrl = activeSiteUrl,
+            username = activeUsername,
+            keepSiteUrl = BuildConfig.DEBUG
+          )
           setSpinnerItems(productSpinner, session.categories.ifEmpty { fallbackProducts })
           activeStatuses = session.statuses.ifEmpty { fallbackStatuses }
           activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))

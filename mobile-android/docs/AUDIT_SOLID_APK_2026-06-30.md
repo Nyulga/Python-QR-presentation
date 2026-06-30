@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.37
+
+Lot 7 SOLID realise : extraction des preferences locales de session et de zoom dans `storage/MobilePreferences.kt`.
+
+Effet architectural : `MainActivity.kt` ne connait plus directement les cles `site_url`, `site_username` et `scanner_zoom_ratio`. Elle garde encore la persistance JSON des scans hors ligne pour un lot separe, afin de ne pas melanger plusieurs refactors.
+
+Comportement attendu inchange : meme memorisation de l'URL debug, meme identifiant pre-rempli, meme reset URL en release, meme conservation du zoom camera.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
 ## Revision appliquee - 2026-07-01 - v0.9.36
 
 Lot 6 SOLID realise : extraction de la lecture des reponses HTTP et du parsing JSON API dans `api/MobileApiResponseReader.kt`.
