@@ -9,6 +9,7 @@
 !.env.public.production.example
 !.env.db.example
 !.env.backup.example
+!.env.deploy.example
 *.env
 
 # --- Module CMS interne Directus (donnees runtime, jamais versionnees) ---

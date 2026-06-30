@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.25.5
+
+**LOT 5 audit sécurité 2026 — script de déploiement NAS + guide ops.**
+
+- **`scripts/deploy_release.py`** : pré-déploiement NAS — 5 vérifications bloquantes
+  (branche main, git propre, versions cohérentes, entrée CHANGELOG, config prod),
+  scan secrets non bloquant (IP LAN, chemins Synology, marqueurs CHANGE-ME), puis
+  génération des commandes SSH/Docker. Lit la config NAS depuis `.env.deploy`
+  (gitignore) ou variables d'environnement.
+- **`.env.deploy.example`** : modèle commité pour `APSYS_NAS_HOST/USER/DEPLOY_PATH`.
+- **`docs/OPS_DEPLOY.md`** : guide complet — premier déploiement (étapes MariaDB,
+  comptes SQL, superadmin), mise à jour courante, rollback commit + dump SQL,
+  vérifications post-déploiement, commandes fréquentes, troubleshooting.
+
 ## 2.25.4
 
 **LOT 6 audit sécurité 2026 — CI sécurité (gitleaks + pip-audit + trivy + bandit).**

@@ -13,7 +13,7 @@ L'app publique est déjà exposée à Internet → lots 3 et 4 traités en prior
 | 4 | P1 urgent | QR opaque tokens + Codex APK | `hardening/lot4-qr-opaque` | à faire |
 | 7 | P2 | Docker hardening + logout POST + CSRF | `hardening/lot7-docker-csrf` | ✅ PR en cours |
 | 6 | P2 | CI sécurité (gitleaks, pip-audit…) | `hardening/lot6-ci-security` | ✅ PR en cours |
-| 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | à faire |
+| 5 | P1 | Script déploiement + ops docs | `hardening/lot5-deploy-script` | ✅ PR en cours |
 | 8 | — | Revue finale + rapport | `hardening/lot8-final` | à faire |
 
 ---
@@ -206,6 +206,57 @@ docker compose up -d apsys-backup
 ```bash
 # Rebuild et restart (no-new-privileges + cap_drop + read_only activés au runtime)
 docker compose up -d --build
+```
+
+---
+
+## LOT 5 — Script déploiement NAS + guide ops
+
+**Branche :** `hardening/lot5-deploy-script`
+**Version cible :** v2.25.5
+
+### Problème identifié (audit §10)
+
+Aucun processus de déploiement formalisé : risque de déployer un état non validé
+(branches de feature, secrets non changés, versions incohérentes).
+
+### Solution retenue
+
+| Élément | Rôle |
+|---------|------|
+| `scripts/deploy_release.py` | 5 pré-vols bloquants + scan secrets + génération commandes |
+| `.env.deploy.example` | Config NAS versionnable (sans IP réelle) |
+| `docs/OPS_DEPLOY.md` | Guide complet ops (premier déploiement, update, rollback) |
+
+### Pré-vols du script
+
+| Check | Bloquant |
+|-------|----------|
+| Branche = `main` | ✅ |
+| Répertoire git propre | ✅ |
+| Versions cohérentes `pyproject` ↔ `__init__` | ✅ |
+| Entrée CHANGELOG pour la version en cours | ✅ |
+| `validate_production_config.py` passe | ✅ |
+| Scan secrets (IP LAN, `/volume*/`, `CHANGE-ME`) | ⚠ avertissement |
+
+### Fichiers créés
+
+| Fichier | Contenu |
+|---------|---------|
+| `scripts/deploy_release.py` | Pre-flight + génération commandes SSH/Docker |
+| `.env.deploy.example` | Modèle `APSYS_NAS_HOST/USER/DEPLOY_PATH` |
+| `docs/OPS_DEPLOY.md` | Guide complet NAS (premier déploiement, update, rollback, troubleshooting) |
+
+### Usage
+
+```bash
+# Configurer une seule fois :
+cp .env.deploy.example .env.deploy
+# vim .env.deploy  ← renseigner l'IP et le chemin NAS réels
+
+# Avant chaque déploiement :
+python scripts/deploy_release.py
+# → pré-vol + commandes SSH à copier-coller
 ```
 
 ---
