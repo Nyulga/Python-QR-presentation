@@ -1,0 +1,193 @@
+# Audit SOLID APK Android - Innled QR Mobile
+
+Date : 2026-06-30
+Version auditee : 0.9.29 / versionCode 39
+Perimetre : `mobile-android/`
+Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
+
+## Evaluation demandee par SKILL.md
+
+Modele ou agent utilise : Codex
+Version reellement connue : non exposee par le runtime local
+Niveau d'effort estime : moyen pour l'audit, eleve pour une refonte SOLID complete
+Comprehension actuelle du projet mobile : environ 75 %
+Confiance dans ce premier lot : environ 85 %
+Capacites pertinentes : fortes pour audit, build, decoupage progressif Kotlin/API
+Risques principaux : casser les flux atelier si refactor massif sans tests Android automatises
+Hypotheses prises : conserver l'APK Kotlin natif, ne pas modifier le backend, ne pas changer les contrats API
+Questions bloquantes : aucune pour l'audit ; la refonte du scan tokenise attendra la spec Claude exacte
+
+## Verdict court
+
+L'APK fonctionne comme application terrain native, mais il ne respecte pas encore proprement les principes SOLID.
+Le probleme principal est un god-file Android : `MainActivity.kt` concentre l'interface, la navigation, les appels API, la demo locale, les regles de scan, les formulaires et une partie des validations de flux.
+
+Conformite globale estimee : environ 35 %.
+Ce chiffre n'est pas une mesure mathematique ; il indique surtout que le code est encore tres couple malgre des contrats API explicites.
+
+## Mesures observees
+
+- `MainActivity.kt` : 4110 lignes.
+- Fonctions detectees dans `MainActivity.kt` : environ 155.
+- Plus gros blocs approximatifs :
+  - `renderManufacturingScreen` : environ 102 lignes.
+  - `setupActions` : environ 98 lignes.
+  - `verifyLogisticsBatch` : environ 97 lignes.
+  - `renderProductEditor` : environ 89 lignes.
+  - `saveBatchAssignments` : environ 88 lignes.
+  - `showQualityScreen` : environ 81 lignes.
+  - `showScannerModePicker` : environ 80 lignes.
+- `ApsysApi.kt` : interface Retrofit + tous les DTOs dans un seul fichier.
+- `ApiClient.kt` et `QrAnalyzer.kt` sont petits et plutot bien isoles.
+
+## Analyse SOLID
+
+### S - Responsabilite unique
+
+Etat : non respecte pour `MainActivity.kt`.
+
+Responsabilites melangees :
+
+- rendu UI natif ;
+- navigation entre ecrans ;
+- configuration API ;
+- lancement camera ;
+- parsing QR ;
+- stockage local des scans ;
+- mode demo ;
+- orchestration production/logistique/QC ;
+- construction de payloads API ;
+- affichage des erreurs.
+
+Impact : toute evolution visuelle ou metier expose un risque de regression large.
+
+### O - Ouvert / ferme
+
+Etat : partiel.
+
+Les variantes Gradle (`debug`, `ultraDebug`, `intranetRelease`, `release`) sont extensibles.
+En revanche, les nouveaux modes ou nouvelles regles de scan imposent de modifier directement `MainActivity.kt`.
+
+### L - Substitution
+
+Etat : peu applicable aujourd'hui.
+
+Il n'y a presque pas d'abstractions substituables. Les appels API et le mode demo ne passent pas par un contrat commun, donc on ne peut pas tester/remplacer facilement les sources de donnees.
+
+### I - Interfaces ciblees
+
+Etat : partiel.
+
+`ApsysApi` est ciblee sur Retrofit, mais trop large : elle regroupe login, produits, fabrication, logistique, QC, users, serials et exports.
+Les DTOs sont explicites, ce qui est positif, mais ils devraient etre classes par domaine.
+
+### D - Inversion des dependances
+
+Etat : faible.
+
+`MainActivity` depend directement de Retrofit, CameraX, vues Android, BuildConfig, SharedPreferences et de la logique de workflow.
+Les cas d'usage mobiles ne sont pas testables sans l'activite Android.
+
+## Points conformes a conserver
+
+- L'APK reste Kotlin natif, sans WebView.
+- Les contrats API mobiles sont explicites dans `ApsysApi.kt`.
+- Les variantes Gradle isolent bien ultra-debug / intranet / release.
+- Les statuts v2.23+ et champs specifiques sous-ensemble ont ete integres sans modifier le backend.
+- `QrAnalyzer.kt` a une responsabilite claire : analyser les codes detectes.
+- `ApiClient.kt` est mieux separe que le reste, meme s'il pourra recevoir une interface plus tard.
+
+## Architecture cible progressive
+
+Objectif : tendre vers une Clean Architecture legere, pas vers une explosion artificielle en micro-fichiers.
+
+Cible proposee :
+
+```text
+com.apsystech.qrscanner/
+  api/
+    ApsysApi.kt
+    dto/
+  core/
+    AppSession.kt
+    BuildChannel.kt
+    ResultText.kt
+  scan/
+    QrAnalyzer.kt
+    ScanTokenResolver.kt
+    ScanWorkflow.kt
+    ScannerMode.kt
+  logistics/
+    LogisticsGate.kt
+    LogisticsPayloadBuilder.kt
+  manufacturing/
+    ManufacturingPayloadBuilder.kt
+  demo/
+    DemoRepository.kt
+    DemoFixtures.kt
+  ui/
+    MainActivity.kt
+    home/
+    scanner/
+    logistics/
+    manufacturing/
+    quality/
+```
+
+Principe applique au souhait '1 fonction par fichier' : ne pas le faire mecaniquement partout, mais viser une responsabilite claire par fichier. Les petites fonctions pures de regle metier peuvent etre isolees par domaine quand elles sont testables et reutilisables.
+
+## Lots recommandes
+
+### Lot 1 - Securiser les contrats et l'environnement
+
+Deja amorce par ce lot : doc environnement propre + script de build propre + audit SOLID.
+Ne change pas le comportement runtime.
+
+### Lot 2 - Extraire le domaine scan/logistique sans changer l'UI
+
+Extraire des fonctions pures :
+
+- normalisation de serial / QR ;
+- gate logistique `Produit fabrique + Stock` ;
+- construction des `MobileLogisticsItem` ;
+- messages d'erreur metier.
+
+Tests Kotlin/JVM souhaites si le projet ajoute une dependance de test Android/Kotlin adaptee.
+
+### Lot 3 - Extraire demo locale
+
+Sortir les fixtures et reponses ultra-debug de `MainActivity.kt` vers `demo/`.
+Gain : moins de risque de melanger donnees simulees et logique connectee.
+
+### Lot 4 - Decouper l'UI par ecran
+
+Extraire progressivement : accueil, choix scanner, logistique, fabrication, QC, produits.
+Chaque extraction doit conserver les callbacks existants et etre verifiee par build APK.
+
+### Lot 5 - Introduire une couche use-case mobile
+
+Créer des cas d'usage simples : `VerifyLogisticsBatch`, `SaveManufacturing`, `ShipBatch`, `CreateBundle`.
+L'activite orchestre seulement les interactions UI.
+
+## Ce qu'il ne faut PAS faire maintenant
+
+- Ne pas reecrire toute l'app en Compose sans decision explicite.
+- Ne pas remplacer l'APK par une WebView.
+- Ne pas modifier les regles metier uniquement cote Android.
+- Ne pas changer les endpoints mobiles sans spec serveur.
+- Ne pas toucher aux migrations Alembic ou au backend pour corriger une dette Android.
+- Ne pas faire un decoupage massif sans build vert a chaque lot.
+
+## Tests et validations minimales pour chaque prochain lot
+
+- `:app:compileIntranetReleaseKotlin`
+- `:app:assembleIntranetRelease`
+- `aapt dump badging` pour verifier `versionCode` / `versionName`
+- `apksigner verify` pour verifier l'installation possible
+- Test manuel ultra-debug : navigation accueil -> scanner -> production/logistique
+- Test manuel intranet : login, scan production, scan logistique, bundle/expedition
+
+## Conclusion
+
+L'APK est exploitable, mais il est fragile architecturalement.
+La priorite n'est pas de tout casser pour faire joli : il faut d'abord extraire les regles pures et les builders de payloads, puis decouper l'UI ecran par ecran.

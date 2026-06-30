@@ -1,40 +1,41 @@
-Innled QR Mobile v0.9.24 - refonte native atelier + ultra debug
+Innled QR Mobile v0.9.29 - environnement APK propre + audit SOLID
 
-Date : 2026-06-27
+Date : 2026-06-30
 
 Objectif :
-- Conserver l'application Android Kotlin native, sans WebView ni affichage du site Python dans l'APK.
-- Utiliser le back-end Python/FastAPI uniquement comme API metier via `/api/mobile/...`.
-- Introduire un accueil atelier natif inspire de la maquette : hero Innled QR, KPI, scanner production/logistique, taches terrain et entree Plus.
-- Distinguer clairement les deux intentions scanner :
-  - Production : lot atelier, verification, affectation si besoin, fin fabrication, stock, QC.
-  - Logistique : lot expedition, acceptation des produits en Stock, puis client/BL/bundle/expedition.
-- Ajouter une variante `ultraDebug` autonome : session locale `demo`, donnees simulees, aucun login NAS, aucun appel reseau pour les ecrans demo.
-- Conserver les variantes `debug`, `release` et `intranetRelease`.
+- Formaliser un environnement de build APK propre, reproductible et separe du backend Python.
+- Documenter l'etat SOLID reel de l'application Android native avant refactor massif.
+- Conserver les changements fonctionnels deja presents : visuel maquette, statuts v2.23+, champs specifiques sous-ensemble, modes production/logistique et ultraDebug.
+- Preparer les futurs lots de decoupage sans modifier les contrats API ni transformer l'APK en WebView.
 
 Version Android :
-- versionName 0.9.24
-- versionCode 34
+- versionName 0.9.29
+- versionCode 39
 
-Builds :
-- Debug NAS : `./gradlew.bat assembleDebug`
-- Ultra debug autonome : `./gradlew.bat assembleUltraDebug`
-- Release HTTPS : `./gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://votre-domaine.example/`
-- Intranet non debug HTTP NAS : `./gradlew.bat assembleIntranetRelease`
+Fichiers de cadrage :
+- `docs/ENVIRONNEMENT_APK_PROPRE.md`
+- `docs/AUDIT_SOLID_APK_2026-06-30.md`
+- `scripts/build-clean-apk.ps1`
 
-APKs generes pendant validation :
-- `app/build/outputs/apk/debug/app-debug.apk`
-- `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`
-- `app/build/outputs/apk/release/app-release-unsigned.apk`
+Diagnostic SOLID :
+- APK fonctionnel mais non conforme SOLID a ce stade.
+- Point principal : `MainActivity.kt` concentre environ 4110 lignes et 155 fonctions.
+- Priorite suivante : extraire d'abord les regles pures scan/logistique/demo avant de decouper visuellement les ecrans.
 
-Validations :
-- `:app:compileUltraDebugKotlin` OK
-- `:app:compileDebugKotlin` OK
-- `:app:compileReleaseKotlin` OK
-- `:app:assembleUltraDebug` OK
-- `:app:assembleDebug` OK
-- `:app:assembleRelease` OK
+Builds recommandes :
+- Intranet : `./scripts/build-clean-apk.ps1 -Variant intranetRelease -Offline`
+- Ultra debug autonome : `./scripts/build-clean-apk.ps1 -Variant ultraDebug -Offline`
+- Tous : `./scripts/build-clean-apk.ps1 -Variant all -Offline`
+
+Validations executees pour ce lot :
+- `:app:compileIntranetReleaseKotlin` : OK
+- `:app:assembleIntranetRelease` : OK
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 39, versionName 0.9.29
+- `apksigner verify` : OK, signature v1/v2
 
 Notes :
-- L'ultra debug sert a tester le rendu et les parcours natifs sur telephone sans NAS.
-- Les validations metier critiques restent a conserver cote serveur dans les variantes connectees.
+- Warning restant : kotlinOptions Gradle deprecie avant Gradle 10, non bloquant pour l'APK genere.
+- Les warnings META-INF d'apksigner sont des metadonnees de dependances non bloquantes ; Verifies est retourne.
+- Les APK generes restent des artefacts locaux non versionnes.
+- Les secrets Android et fichiers locaux Gradle restent exclus du depot.
+- Les prochaines modifications de scan tokenise attendent la specification Claude dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md`.

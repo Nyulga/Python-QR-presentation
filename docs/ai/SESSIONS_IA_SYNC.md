@@ -42,6 +42,14 @@
 - Mémoire : `docs/ai/MISSION_DIRECTUS_CMS.md`.
 - Dernière maj : (à compléter par la session B).
 
+
+### Session Codex Mobile APK - 2026-06-30
+- Perimetre : `mobile-android/` + notes de coordination liees.
+- Objectif : environnement APK propre, audit SOLID, version Android 0.9.29 / code 39.
+- Etat : lot build valide ; ne pas modifier `mobile-android/` en parallele sans coordination tant que le commit APK n'est pas termine.
+- Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
+- Derniere maj : 2026-06-30.
+
 ## Verrous souples (fichiers « possédés » tant que le travail n'est pas commité)
 
 > Soft-lock = priorité d'édition. Si tu dois absolument toucher un fichier verrouillé
@@ -57,6 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
+| `mobile-android/` | Codex Mobile APK | Environnement propre + audit SOLID + version Android 0.9.29 |
 
 ## Réservation de version
 

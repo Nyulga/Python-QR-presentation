@@ -169,6 +169,8 @@ data class ScanCheckResponse(
   @SerializedName("ready_for_stock") val readyForStock: Boolean = false,
   @SerializedName("non_conforming") val nonConforming: Boolean = false,
   @SerializedName("manufacturing_sheet_status") val manufacturingSheetStatus: String? = null,
+  @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
+  @SerializedName("stock_status") val stockStatus: String? = null,
   @SerializedName("quality_control") val qualityControl: QualityControlDto? = null,
   @SerializedName("quality_rules") val qualityRules: List<QualityRuleDto>? = null,
   @SerializedName("quality_step") val qualityStep: QualityStepDto? = null,
@@ -233,7 +235,8 @@ data class BundleCreateRequest(
   val serials: List<String>,
   @SerializedName("order_number") val orderNumber: String = "",
   @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
-  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap(),
+  val items: List<MobileLogisticsItem> = emptyList()
 )
 
 data class ShipRequest(
@@ -241,6 +244,12 @@ data class ShipRequest(
   val serials: List<String>,
   @SerializedName("order_number") val orderNumber: String = "",
   @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap(),
+  val items: List<MobileLogisticsItem> = emptyList()
+)
+
+data class MobileLogisticsItem(
+  val serial: String,
   @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
 )
 
@@ -482,6 +491,8 @@ data class MobileManufacturingResponse(
   @SerializedName("ready_stock_products") val readyStockProducts: List<ProductDto>? = null,
   @SerializedName("production_fields") val productionFields: List<CustomFieldDto>? = null,
   @SerializedName("logistique_fields") val logistiqueFields: List<CustomFieldDto>? = null,
+  @SerializedName("specific_production_fields_by_serial") val specificProductionFieldsBySerial: Map<String, List<CustomFieldDto>>? = null,
+  @SerializedName("specific_logistique_fields_by_serial") val specificLogistiqueFieldsBySerial: Map<String, List<CustomFieldDto>>? = null,
   @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
   @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
   @SerializedName("stock_status") val stockStatus: String? = null
@@ -491,6 +502,7 @@ data class MobileLogisticsContextResponse(
   @SerializedName("csrf_token") val csrfToken: String? = null,
   val products: List<ProductDto>? = null,
   @SerializedName("logistique_fields") val logistiqueFields: List<CustomFieldDto>? = null,
+  @SerializedName("specific_logistique_fields_by_serial") val specificLogistiqueFieldsBySerial: Map<String, List<CustomFieldDto>>? = null,
   @SerializedName("logistique_system_fields") val logistiqueSystemFields: List<SystemFieldDto>? = null,
   @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
   @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null
