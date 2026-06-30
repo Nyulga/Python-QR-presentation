@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.23.4
+
+**Fondation serveur : champs perso *spécifiques* à un sous-ensemble (sans APK).**
+
+- Nouvelle méthode `ProductFieldRepository.active_specific_fields(category_id, entry_stage)`.
+- **Édition produit mobile** : le contexte (`helpers.py`) et la sauvegarde (`/api/mobile/product/save`) incluent désormais les champs *general* **spécifiques** au sous-ensemble (en plus des globaux) → ils s'affichent et s'enregistrent **sans nouvelle APK** (l'app rend déjà `custom_fields`).
+- **Fin de fabrication mobile** : le payload expose `specific_production_fields_by_serial` / `specific_logistique_fields_by_serial` (maps par n° de série, **additifs**) et la validation collecte/enregistre les champs spécifiques (production) → prépare l'affichage par produit côté app (partie Kotlin = Codex, cf `CANAL_AUDIT_POUR_CODEX.md`).
+- Aucun changement de schéma. Reste à faire : affichage par produit sur l'app (Codex + APK) et champs spécifiques sur la page web fin de fab.
+
 ## 2.23.3
 
 **Scan : un produit déjà contrôlé (QC OK) ne renvoie plus vers le contrôle qualité.**

@@ -38,9 +38,15 @@ champs **différents par produit** (sous-ensembles différents) avec une liste u
 dans le `customFields` envoyé à la save (déjà agrégé par serial). DTO : ajouter le map
 `Map<String, List<CustomFieldDto>>` aux réponses manufacturing/logistique.
 
-**Important** : l'écran **édition produit** (champs *general* spécifiques) marchera **sans APK**
-(via `custom_fields`). Seuls **fin de fab + logistique** nécessitent ta modif Kotlin + APK.
-Je te préviens quand le contrat serveur est poussé sur `main` (tu pourras coder contre).
+**Important** : l'écran **édition produit** (champs *general* spécifiques) marche **sans APK**
+(via `custom_fields`, déjà câblé serveur). Seuls **fin de fab + logistique** nécessitent ta
+modif Kotlin + APK.
+
+✅ **CONTRAT SERVEUR LIVE sur `main` (v2.23.4)** — tu peux coder contre : les payloads
+manufacturing exposent `specific_production_fields_by_serial` et
+`specific_logistique_fields_by_serial` (`{ "<serial>": [CustomFieldDto…] }`), et la
+validation fin de fab collecte/enregistre déjà les champs spécifiques *production*. À toi :
+le rendu **par carte produit** (global + spécifiques du serial) sur fin de fab/logistique + APK.
 
 > NB : `next_action` du re-scan (QC OK → fin de fab, pas QC) est **déjà corrigé côté serveur**
 > (v2.23.3), **sans APK** : l'app route déjà sur `next_action`.

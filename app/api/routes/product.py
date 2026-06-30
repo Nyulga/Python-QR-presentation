@@ -330,7 +330,10 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     field_repo = ProductFieldRepository(db)
     custom_payload = data.get("custom_fields")
     custom_form_values: dict[int, str] = {}
-    for field in field_repo.active_fields("general"):
+    # v2.23.4 : inclut les champs *general* spécifiques au sous-ensemble (pas
+    # seulement les globaux) → l'écran édition mobile les affiche (via custom_fields)
+    # et leurs valeurs sont enregistrées.
+    for field in field_repo.active_fields("general", product_category_id):
         field_id = int(field["id"])
         value = ""
         if isinstance(custom_payload, dict):

@@ -113,6 +113,35 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         ).all()
         return [self._field_dict(row) for row in rows]
 
+    def active_specific_fields(
+        self, category_id: int | None, entry_stage: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Champs ACTIFS *spécifiques* à un sous-ensemble (``category_id`` non NULL).
+
+        Pour le RENDU des champs propres à un sous-ensemble à une étape donnée
+        (fin de fab / logistique) : renvoie uniquement les spécifiques (les globaux
+        sont déjà fournis par ``active_fields``). Vide si pas de sous-ensemble.
+        """
+        clean_id = int(category_id or 0)
+        if not clean_id:
+            return []
+        statement = select(ProductCustomField).where(
+            ProductCustomField.is_active.is_(True),
+            ProductCustomField.category_id == clean_id,
+        )
+        if entry_stage:
+            statement = statement.where(
+                ProductCustomField.entry_stage == self._clean_entry_stage(entry_stage)
+            )
+        rows = self.db.scalars(
+            statement.order_by(
+                ProductCustomField.sort_order.asc(),
+                ProductCustomField.label.asc(),
+                ProductCustomField.id.asc(),
+            )
+        ).all()
+        return [self._field_dict(row) for row in rows]
+
     def table_fields(self) -> list[dict[str, Any]]:
         rows = self.db.scalars(
             select(ProductCustomField)
