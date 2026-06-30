@@ -6,6 +6,47 @@
 
 ---
 
+## 📱 2026-06-30 — APK : afficher les champs perso SPÉCIFIQUES (sous-ensemble) sur fin de fab / logistique
+
+**Contexte.** Les champs perso peuvent être **globaux** OU **spécifiques à un sous-ensemble**
+(table `product_custom_fields`, `category_id` NULL=global / sinon=sous-ensemble). La **web**
+les gère ; l'**app mobile non** → elle n'affiche que les champs **globaux**, alors que la
+règle d'obligation serveur (`missing_required_labels(category_id=…)`) inclut les spécifiques
+→ **deadlock** : un champ spécifique « obligatoire en fin de fab » est exigé mais **non
+saisissable** sur mobile. Le PO veut qu'un champ spécifique rattaché à *fin de production* ou
+*logistique* **apparaisse** au moment de valider l'étape (pas besoin de live ; refresh OK).
+
+**Cause Kotlin.** Les écrans fin de fab / logistique rendent **une seule liste partagée**
+(`response.productionFields` / `response.logistiqueFields`) pour **tous** les produits du lot
+([MainActivity.kt] boucles `addCustomFieldEditor(field, …, card)`). Impossible d'afficher des
+champs **différents par produit** (sous-ensembles différents) avec une liste unique.
+
+**Contrat API que JE (Claude) fournis côté serveur** (additif, l'ancienne app l'ignore) :
+- Payload `manufacturing` : nouveau champ `specific_production_fields_by_serial`
+  = `{ "<serial>": [ {même forme que productionFields}, … ], … }`.
+- Payload `logistique`/entrée stock : `specific_logistique_fields_by_serial` (même forme).
+- Contexte édition produit (dashboard) : les champs spécifiques *general* de la catégorie du
+  produit sont **déjà ajoutés à `custom_fields`** → ils s'affichent **sans changement Kotlin**
+  (l'écran édition itère `response.customFields`). La save serveur parse globaux **+**
+  spécifiques.
+- (Affectation live, optionnel/plus tard) endpoint `GET /api/mobile/category-fields?category_id=`
+  renvoyant les champs d'une catégorie par étape, à rappeler au changement de spinner.
+
+**TA partie (Codex, Kotlin + APK)** : sur les écrans **fin de fab** et **logistique**, pour
+**chaque carte produit**, rendre EN PLUS des champs partagés les champs de
+`specific_*_fields_by_serial[serial]` (mêmes `addCustomFieldEditor`), et inclure leurs valeurs
+dans le `customFields` envoyé à la save (déjà agrégé par serial). DTO : ajouter le map
+`Map<String, List<CustomFieldDto>>` aux réponses manufacturing/logistique.
+
+**Important** : l'écran **édition produit** (champs *general* spécifiques) marchera **sans APK**
+(via `custom_fields`). Seuls **fin de fab + logistique** nécessitent ta modif Kotlin + APK.
+Je te préviens quand le contrat serveur est poussé sur `main` (tu pourras coder contre).
+
+> NB : `next_action` du re-scan (QC OK → fin de fab, pas QC) est **déjà corrigé côté serveur**
+> (v2.23.3), **sans APK** : l'app route déjà sur `next_action`.
+
+---
+
 ## 🚨 2026-06-30 — URGENT : déploiement LIVE, l'ancienne APK bloque
 
 **v2.23.1 est DÉPLOYÉE en prod (NAS) + backfill base appliqué.** La base ne
