@@ -254,7 +254,7 @@ fiche ; le filtrage des **colonnes** se règle dans l'onglet **Produits**.
 
 ## Déploiement NAS (rappel)
 
-NAS Synology `192.168.0.10`, SSH user `Steph`, projet `/volume1/docker/apsys-qr-code`,
+NAS Synology `192.168.X.X`, SSH user `Steph`, projet `/volume1/docker/apsys-qr-code`,
 conteneur `apsys-qr-app` (service compose `apsys-qr`).
 
 1. Tarball d'update (fichiers modifiés) → scp vers `/tmp` puis `sudo mv` (projet root-owned).

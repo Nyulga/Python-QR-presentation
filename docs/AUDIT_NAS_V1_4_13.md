@@ -128,7 +128,7 @@ Risque restant :
 
 ## Tests manuels prioritaires
 
-1. Ouvrir `http://192.168.0.10:8000/health`.
+1. Ouvrir `http://192.168.X.X:8000/health`.
 2. Se connecter avec admin puis operateur.
 3. Generer une serie et verifier que les numeros restent non affectes.
 4. Affecter un sous-ensemble depuis le web et depuis Android.

@@ -23,7 +23,7 @@ la base intranet APSYS QR.
 Operateur / Admin LAN
         |
         v
-App intranet APSYS QR : http://192.168.0.10:8000
+App intranet APSYS QR : http://192.168.X.X:8000
         |
         | lecture/ecriture
         v
