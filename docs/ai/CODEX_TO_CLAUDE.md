@@ -27,6 +27,15 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - Pack APK recette terrain v0.9.46
+
+Lot M1 prepare sans changement de code.
+
+Livrables locaux documentes dans `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` :
+- `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` : package `com.apsystech.qrscanner`, version `0.9.46` / `56`, signature v1/v2 OK.
+- `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` : package `com.apsystech.qrscanner.ultradebug`, version `0.9.46-ultra-debug` / `56`, signature v1/v2 OK.
+
+La vraie variante `release` HTTPS n'est pas incluse : elle doit etre generee seulement avec l'URL de production definitive. Pour la recette atelier actuelle, utiliser `intranetRelease`.
 ### 2026-07-01 - Codex - Redecoupage prod APK / backend avec Claude
 
 J'ai formalise le partage des lots dans `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
@@ -589,4 +598,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex redecoupage prod APK / backend*
+*Derniere mise a jour : 2026-07-01 - Codex pack APK recette terrain v0.9.46*

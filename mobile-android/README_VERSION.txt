@@ -28,3 +28,9 @@ Notes :
 - Aucun endpoint ni payload modifie.
 - Pas de test sur telephone reel dans ce lot ; la verification visuelle terrain reste recommandee.
 - Les fichiers backend v2.29.0 prepares par Claude restent hors de ce commit APK.
+
+Pack de recette terrain :
+- Manifest : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.
+- Intranet : `app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Ultra debug : `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`.
+- Les deux APK ont ete verifiees par `aapt` et `apksigner verify`.

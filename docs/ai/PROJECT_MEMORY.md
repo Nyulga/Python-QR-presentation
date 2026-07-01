@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-07-01 - Pack APK recette terrain v0.9.46
+- Declencheur : poursuite du Lot M1 apres redecoupage Claude/Codex.
+- Livrable : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.
+- APK intranet : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`, package `com.apsystech.qrscanner`, version `0.9.46` / `56`, SHA256 `F0FDB1C1EFA30EE46A318E7F649B47807BBD1CE5E24EDE4D36AD74B7D71C9859`.
+- APK ultra-debug : `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`, package `com.apsystech.qrscanner.ultradebug`, version `0.9.46-ultra-debug` / `56`, SHA256 `2C90367E59DE716FF0B584E3B9689D1CCFF93649ECD30A5BDB817B01E4E8AE4F`.
+- Validation : `assembleIntranetRelease` OK ; `assembleUltraDebug` OK ; `aapt` OK sur les deux APK ; `apksigner verify` OK v1/v2 sur les deux APK.
+- Limite : pas de generation `release` HTTPS sans URL prod definitive ; pas de test telephone reel dans cette session.
+- Prochaine action exacte : attendre commit/deploiement backend Claude v2.29.0 puis jouer la recette terrain.
+
 ## Mise a jour Codex - 2026-07-01 - Redecoupage Claude/Codex prod APK
 - Declencheur : demande utilisateur de redecouper les taches avec Claude si utile.
 - Livrable : `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
