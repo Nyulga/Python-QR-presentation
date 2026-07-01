@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.27.2
+
+**fix(alembic) : id de révision miroir 0003 trop long pour MariaDB (`VARCHAR(32)`).**
+
+La migration miroir `0003` portait un id de révision de **35 caractères**
+(`0003_mirror_add_bundle_public_token`), or Alembic stocke la révision courante
+dans `alembic_version.version_num VARCHAR(32)`. Sur MariaDB/MySQL, `mirror-migrate
+upgrade` échouait donc avec `1406 Data too long for column 'version_num'` : le DDL
+de 0003 s'appliquait, mais la révision ne s'inscrivait pas (miroir bloqué à `0002`).
+Les tests CI, sur **SQLite** (qui n'impose pas la longueur des `VARCHAR`), ne le
+voyaient pas — le défaut n'apparaît que sur une vraie base MariaDB.
+
+- Id raccourci en `0003_mirror_bundle_public_token` (31 car.) + fichier renommé.
+- Tête de l'historique miroir : aucun autre référencement de l'ancien id.
+- Reproduit et corrigé sur une **vraie MariaDB 11.4** (déploiement local isolé).
+
 ## 2.27.1
 
 **fix(mobile-api) : la logistique mobile enregistre les champs spécifiques du sous-ensemble.**
