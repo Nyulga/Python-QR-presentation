@@ -75,6 +75,25 @@ class ReferenceRepository:
         stmt = stmt.order_by(Reference.sort_order.asc(), Reference.code.asc())
         return [self._to_dict(ref) for ref in self.db.scalars(stmt).all()]
 
+    def by_category_map(self, include_inactive: bool = True) -> dict[int, list[dict[str, Any]]]:
+        """Références groupées par sous-ensemble (une seule requête) pour le référentiel.
+
+        ``include_inactive`` par défaut True : l'écran d'administration montre aussi
+        les références archivées. Clé du dict = ``sous_ensemble_id``.
+        """
+        stmt = select(Reference)
+        if not include_inactive:
+            stmt = stmt.where(Reference.is_active.is_(True))
+        stmt = stmt.order_by(
+            Reference.sous_ensemble_id.asc(),
+            Reference.sort_order.asc(),
+            Reference.code.asc(),
+        )
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for ref in self.db.scalars(stmt).all():
+            grouped.setdefault(int(ref.sous_ensemble_id), []).append(self._to_dict(ref))
+        return grouped
+
     def add(
         self,
         sous_ensemble_id: int,

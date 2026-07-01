@@ -34,6 +34,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
+    ReferenceRepository,
     TableColumnLayoutRepository,
     product_dict,
 )
@@ -423,7 +424,9 @@ async def product_attributes(
     system_stages = settings_repo.product_system_field_stages()
     field_repo = ProductFieldRepository(db)
     categories_repo = CategoryRepository(db)
-    rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
+    rules_ctx = resolve_rules_family_context(
+        categories_repo, product_family_id, ReferenceRepository(db)
+    )
 
     # Sous-ensemble sélectionné (bloc « Informations spécifiques »). Doit appartenir
     # à la famille courante ; à défaut le premier sous-ensemble, sinon aucun.

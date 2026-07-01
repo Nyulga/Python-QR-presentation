@@ -28,7 +28,12 @@ opérateurs. Un numéro de série pointera vers sa référence à l'affectation.
   **famille → sous-ensemble → référence** ; une référence sans règle propre hérite
   des contrôles de son sous-ensemble. Rétrocompatible. Suppression d'une référence
   bloquée si elle porte des règles.
-- Reste : câblage UI (référentiel + cascade de saisie), fiches interne/publique et
+- **Référentiel admin** : CRUD des références sous chaque sous-ensemble de
+  l'accordéon (ajouter / renommer / **archiver** / supprimer), avec code + désignation.
+  Routes `POST /products/references` (+ `/delete`, `/archive`) ; suppression bloquée
+  si la référence est portée par un produit/champ/règle (message explicite).
+- Reste : cascade d'affectation (choix de référence **obligatoire** au scan +
+  désignation en lecture seule + câblage des résolveurs), fiches interne/publique et
   mobile (lots suivants).
 
 Tests : `test_reference_repository.py` (CRUD complet, SQLite) + `test_alembic_no_drift.py`
