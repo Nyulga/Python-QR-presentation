@@ -27,6 +27,23 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.42 SOLID lot 12 payloads champs/logistique
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/customfields/CustomFieldPayloadBuilder.kt`.
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/logistics/LogisticsPayloadBuilder.kt`.
+- `MainActivity.kt` garde la lecture des widgets Android, mais delegue le nettoyage/fusion des champs personnalises et la creation des `MobileLogisticsItem`.
+- Compatibilite v0.9.41 conservee : memes payloads `custom_fields` et `items`, champs specifiques par serial toujours pris en compte, aucun endpoint modifie.
+- Version APK : `versionCode=52`, `versionName=0.9.42`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 52, versionName 0.9.42.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
+
 ### 2026-07-01 - Codex - APK v0.9.41 SOLID lot 11 formats date mobile
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -492,4 +509,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.41 SOLID lot 11 formats date mobile*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.42 SOLID lot 12 payloads champs/logistique*

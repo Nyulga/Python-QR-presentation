@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.42 SOLID lot 12 payloads champs/logistique
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Verification Claude : `CANAL_AUDIT_POUR_CODEX.md` ne contient pas de nouvelle mission APK non traitee ; QR opaque, statuts v2.23+ et champs specifiques par serial sont deja cables cote Android.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `customfields/CustomFieldPayloadBuilder.kt` et `logistics/LogisticsPayloadBuilder.kt`.
+- Role des builders : sortir de `MainActivity.kt` la preparation des maps `custom_fields`, la fusion lot/ligne et la creation des `MobileLogisticsItem`.
+- Compatibilite : memes payloads qu'en v0.9.41 ; la logistique garde la priorite champs produit > champs lot, la fabrication conserve les champs de ligne meme vides pour validation serveur.
+- Version APK : `versionName 0.9.42`, `versionCode 52`.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 52 / 0.9.42 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` apres build.
+- Prochain lot SOLID recommande : extraire un workflow de lot production/logistique ou preparer les tests JVM des modules purs (`scan`, `demo`, `api`, `storage`, `format`, `customfields`, `logistics`).
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.41 SOLID lot 11 formats date mobile
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.

@@ -45,9 +45,11 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.apsystech.qrscanner.api.MobileApiResponseReader
+import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.format.MobileDateFormatter
+import com.apsystech.qrscanner.logistics.LogisticsPayloadBuilder
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScannerMode
 import com.apsystech.qrscanner.scan.OfflineScan
@@ -1307,8 +1309,9 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun customValuesFromEditors(editors: List<CustomFieldEditor>): Map<String, String> {
-    return editors.associate { it.fieldId.toString() to customEditorValue(it).trim() }
-      .filterValues { it.isNotBlank() }
+    return CustomFieldPayloadBuilder.nonBlankValues(
+      editors.associate { it.fieldId to customEditorValue(it) }
+    )
   }
 
   private fun logisticsItemsFromEditors(
@@ -1317,12 +1320,10 @@ class MainActivity : AppCompatActivity() {
     rowEditorsBySerial: Map<String, List<CustomFieldEditor>>
   ): List<MobileLogisticsItem> {
     val batchValues = customValuesFromEditors(batchEditors)
-    return serials.map { serial ->
-      MobileLogisticsItem(
-        serial = serial,
-        customFields = batchValues + customValuesFromEditors(rowEditorsBySerial[serial].orEmpty())
-      )
+    val rowValuesBySerial = rowEditorsBySerial.mapValues { (_, rowEditors) ->
+      customValuesFromEditors(rowEditors)
     }
+    return LogisticsPayloadBuilder.items(serials, batchValues, rowValuesBySerial)
   }
   private fun createBundleFromBatch(
     orderNumber: String = "",
@@ -3222,11 +3223,10 @@ class MainActivity : AppCompatActivity() {
     batchEditors: List<CustomFieldEditor>,
     rowEditors: List<CustomFieldEditor>
   ): Map<String, String> {
-    val batchValues = batchEditors.associate { it.fieldId to customEditorValue(it).trim() }
-    return rowEditors.associate { editor ->
-      val batchValue = batchValues[editor.fieldId].orEmpty()
-      editor.fieldId.toString() to batchValue.ifBlank { customEditorValue(editor).trim() }
-    }
+    return CustomFieldPayloadBuilder.mergeBatchValuesIntoRow(
+      batchEditors.associate { it.fieldId to customEditorValue(it) },
+      rowEditors.associate { it.fieldId to customEditorValue(it) }
+    )
   }
 
   private fun showProductsScreen() {
