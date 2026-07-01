@@ -27,6 +27,26 @@
 ---
 
 ## Notes pour Claude
+
+### 2026-07-01 - Codex - APK v0.9.47 refactor presentation QC
+
+Lot mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/QualityOverwriteWarningPresenter.kt`.
+- Nouveau modele `QualityOverwriteWarning`.
+- `MainActivity.kt` delegue le dialogue d'avertissement QC au presenter, sans changer le texte ni les boutons.
+- Version APK : `versionCode=57`, `versionName=0.9.47`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.47/57` et ultra-debug `0.9.47-ultra-debug/57`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
+
 ### 2026-07-01 - Codex - Pack APK recette terrain v0.9.46
 
 Lot M1 prepare sans changement de code.
@@ -598,4 +618,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex pack APK recette terrain v0.9.46*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.47 refactor presentation QC*

@@ -1,33 +1,34 @@
-Innled QR Mobile v0.9.46 - Alignement visuel accueil Lot D
+Innled QR Mobile v0.9.47 - Presentation avertissement QC extraite
 
 Date : 2026-07-01
 
 Objectif :
-- Appliquer les ecarts P0/P1 signales par Claude dans l'audit visuel Lot D.
-- Rapprocher l'accueil APK natif de la maquette sans transformer l'app en WebView.
-- Conserver strictement les workflows v0.9.45 et l'avertissement QC v2.29.0.
+- Continuer le refactor SOLID mobile sans toucher au backend.
+- Extraire l'affichage de l'avertissement avant reecriture QC hors de `MainActivity.kt`.
+- Conserver strictement les workflows v0.9.46, les endpoints et les payloads.
 
 Version Android :
-- versionName 0.9.46
-- versionCode 56
+- versionName 0.9.47
+- versionCode 57
 
-Changements visuels :
-- `atelier_home_header_background.xml` : header accueil en navy uni `@color/apsys_blue`, plus de degrade.
-- `atelier_home_scan_background.xml` : CTA `Scanner un QR` en or uni `@color/apsys_orange`, rayon 18dp.
-- `atelier_home_stat_card.xml` : cartes KPI avec bordure `apsys_line` et rayon 18dp.
-- `MainActivity.kt` / `HomeStatItem` : badges KPI 38dp avec icones dediees, chiffre en navy uniforme.
-- Nouveaux drawables : badges pastel KPI et icones `ic_home_*`.
+Changements Kotlin :
+- Nouveau fichier `ui/QualityOverwriteWarningPresenter.kt`.
+- Nouveau modele UI `QualityOverwriteWarning`.
+- `MainActivity.kt` construit encore les avertissements depuis le flag serveur, mais delegue l'affichage du dialogue au presenter.
+- Le texte, les boutons Annuler/Confirmer et la regle serveur-source-de-verite restent inchanges.
 
 Validations executees pour ce lot :
 - `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
 - `:app:assembleIntranetRelease` : OK en mode memoire reduite.
-- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 56, versionName 0.9.46.
-- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
+- `:app:assembleUltraDebug` : OK en mode memoire reduite.
+- `aapt dump badging` intranet : OK, package `com.apsystech.qrscanner`, versionCode 57, versionName 0.9.47.
+- `aapt dump badging` ultra-debug : OK, package `com.apsystech.qrscanner.ultradebug`, versionCode 57, versionName 0.9.47-ultra-debug.
+- `apksigner verify` : OK v1/v2 sur les deux APK. Warnings META-INF habituels non bloquants.
 
 Notes :
 - Aucun endpoint ni payload modifie.
-- Pas de test sur telephone reel dans ce lot ; la verification visuelle terrain reste recommandee.
-- Les fichiers backend v2.29.0 prepares par Claude restent hors de ce commit APK.
+- Aucun fichier backend modifie par Codex.
+- Pas de test sur telephone reel dans ce lot ; la verification terrain reste necessaire.
 
 Pack de recette terrain :
 - Manifest : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.

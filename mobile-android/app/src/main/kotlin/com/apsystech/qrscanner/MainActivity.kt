@@ -68,6 +68,8 @@ import com.apsystech.qrscanner.ui.HomeStatItem
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
+import com.apsystech.qrscanner.ui.QualityOverwriteWarning
+import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
 import com.apsystech.qrscanner.ui.QualityCheckEditor
 import com.apsystech.qrscanner.ui.QualityEditor
 import com.apsystech.qrscanner.ui.SystemFieldEditor
@@ -148,6 +150,7 @@ class MainActivity : AppCompatActivity() {
   private var camera: Camera? = null
   private var cameraProvider: ProcessCameraProvider? = null
   private val scanDuplicateGuard = ScanDuplicateGuard()
+  private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -159,7 +162,7 @@ class MainActivity : AppCompatActivity() {
   private val batchProducts = linkedMapOf<String, ProductDto>()
   private var batchRejectedSerials = setOf<String>()
   private val batchRejectedReasons = linkedMapOf<String, String>()
-  private val batchQualityOverwriteWarnings = linkedMapOf<String, String>()
+  private val batchQualityOverwriteWarnings = linkedMapOf<String, QualityOverwriteWarning>()
   private var batchNeedsAssignmentSerials = setOf<String>()
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
@@ -1013,7 +1016,7 @@ class MainActivity : AppCompatActivity() {
               confirmMoveToStock(response.product)
             }
             response.needsQualityControl || response.nextAction == "quality_control" -> {
-              confirmQualityOverwriteIfNeeded(
+              qualityOverwriteWarningPresenter.confirmIfNeeded(
                 warnings = qualityOverwriteWarnings(listOf(serial to response)),
                 onConfirm = { showQualityScreen(serial) }
               )
@@ -1629,7 +1632,7 @@ class MainActivity : AppCompatActivity() {
             check.product?.let { batchProducts[scan.serial] = it }
           }
           batchQualityOverwriteWarnings.clear()
-          batchQualityOverwriteWarnings.putAll(qualityOverwriteWarnings(acceptedChecks.map { (scan, check) -> scan.serial to check }))
+          batchQualityOverwriteWarnings.putAll(qualityOverwriteWarnings(acceptedChecks.map { (scan, check) -> scan.serial to check }).associateBy { it.serial })
           batchRejectedSerials = rejected.map { it.first.serial }.toSet()
           batchNeedsAssignmentSerials = acceptedChecks
             .filter { (_, check) -> check.needsProductType || check.status == "unassigned" }
@@ -1827,40 +1830,23 @@ class MainActivity : AppCompatActivity() {
       scanStatus.text = "Aucun produit affecte a controler"
       return
     }
-    confirmQualityOverwriteIfNeeded(
-      warnings = batchQualityOverwriteWarnings.filterKeys { it in cleanSerials },
+    qualityOverwriteWarningPresenter.confirmIfNeeded(
+      warnings = batchQualityOverwriteWarnings.filterKeys { it in cleanSerials }.values,
       onConfirm = { showQualityScreen(batchSerials = cleanSerials) }
     )
   }
 
-  private fun qualityOverwriteWarnings(checks: List<Pair<String, ScanCheckResponse>>): Map<String, String> {
+  private fun qualityOverwriteWarnings(checks: List<Pair<String, ScanCheckResponse>>): List<QualityOverwriteWarning> {
     // Le serveur reste la source de verite : l'APK affiche seulement le drapeau recu.
     return checks
       .filter { (_, check) -> check.warnQualityOverwrite }
-      .associate { (serial, check) ->
+      .map { (serial, check) ->
         val cleanSerial = check.product?.serial?.takeIf { it.isNotBlank() } ?: check.serial ?: serial
-        cleanSerial to check.warnQualityReason.orEmpty().ifBlank { "Controle qualite deja enregistre" }
+        val reason = check.warnQualityReason.orEmpty().ifBlank {
+          QualityOverwriteWarningPresenter.DEFAULT_REASON
+        }
+        QualityOverwriteWarning(cleanSerial, reason)
       }
-  }
-
-  private fun confirmQualityOverwriteIfNeeded(
-    warnings: Map<String, String>,
-    onConfirm: () -> Unit
-  ) {
-    if (warnings.isEmpty()) {
-      onConfirm()
-      return
-    }
-    val details = warnings.entries.joinToString("\n") { (serial, reason) -> "$serial : $reason" }
-    AlertDialog.Builder(this)
-      .setTitle("Attention controle qualite")
-      .setMessage(
-        "Attention, vous allez modifier les QC de ce/ces produit(s), etes-vous sur ?\n\n" +
-          "$details\n\nContinuer ?"
-      )
-      .setNegativeButton("Annuler", null)
-      .setPositiveButton("Confirmer") { _, _ -> onConfirm() }
-      .show()
   }
 
   private fun renderScans() {

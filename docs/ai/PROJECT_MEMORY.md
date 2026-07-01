@@ -1,3 +1,13 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.47 refactor presentation QC
+- Declencheur : demande utilisateur de continuer sans toucher au backend.
+- Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.
+- Changement principal : creation de `ui/QualityOverwriteWarningPresenter.kt` et du modele `QualityOverwriteWarning` pour sortir l'AlertDialog de reecriture QC de `MainActivity.kt`.
+- Compatibilite : texte du dialogue, boutons, source de verite serveur et flux scan simple/lot inchanges ; aucun endpoint ni payload modifie.
+- Version APK : `versionName 0.9.47`, `versionCode 57`.
+- Validation : `compileIntranetReleaseKotlin` OK ; `assembleIntranetRelease` OK ; `assembleUltraDebug` OK ; `aapt` OK sur les deux APK ; `apksigner verify` OK v1/v2 sur les deux APK.
+- Pack APK mis a jour : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` avec nouveaux SHA256 0.9.47.
+- Prochaine action exacte : attendre le commit backend Claude v2.29.0 ou les retours de recette telephone ; sinon poursuivre un lot SOLID mobile de taille similaire.
+
 ## Mise a jour Codex - 2026-07-01 - Pack APK recette terrain v0.9.46
 - Declencheur : poursuite du Lot M1 apres redecoupage Claude/Codex.
 - Livrable : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.

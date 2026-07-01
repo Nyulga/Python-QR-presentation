@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.47
+
+Lot SOLID mobile realise sans backend : extraction de la presentation de l'avertissement de reecriture QC dans `ui/QualityOverwriteWarningPresenter.kt`.
+
+Effet architectural : `MainActivity.kt` ne construit plus directement l'`AlertDialog` QC. Elle garde seulement l'orchestration et la transformation du flag serveur en modele UI `QualityOverwriteWarning`.
+
+Comportement attendu inchange : meme texte, memes boutons Annuler/Confirmer, meme source de verite serveur `warn_quality_overwrite` / `warn_quality_reason`, aucun endpoint ni payload modifie.
+
+Validation : compile/assemble intranetRelease OK, assembleUltraDebug OK, `aapt` confirme 57 / 0.9.47, `apksigner` OK v1/v2 sur les deux APK de recette.
+
 ## Revision appliquee - 2026-07-01 - v0.9.46
 
 Lot visuel Lot D realise : application des ecarts P0/P1 signales par Claude sur l'accueil atelier natif.

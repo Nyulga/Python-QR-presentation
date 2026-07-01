@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Fournir les APK utiles pour la recette atelier sans changer le code applicatif apres la version Android `0.9.46` / `versionCode 56`.
+Fournir les APK utiles pour la recette atelier sans changer le code applicatif apres la version Android `0.9.47` / `versionCode 57`.
 
 Ce pack correspond au Lot M1 de `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
 
@@ -10,8 +10,8 @@ Ce pack correspond au Lot M1 de `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.
 
 | Usage | Variante | Chemin | Package | Version | Taille | SHA256 |
 |---|---|---|---|---|---:|---|
-| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.46` / `56` | 29 220 793 | `F0FDB1C1EFA30EE46A318E7F649B47807BBD1CE5E24EDE4D36AD74B7D71C9859` |
-| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.46-ultra-debug` / `56` | 31 023 826 | `2C90367E59DE716FF0B584E3B9689D1CCFF93649ECD30A5BDB817B01E4E8AE4F` |
+| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.47` / `57` | 29 220 807 | `727CC614DC3B6F336DC6660D43EB8B1A43AB7B45D80BB54C22FC5DB121D97811` |
+| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.47-ultra-debug` / `57` | 31 023 833 | `8ED4B703E71E6BA4424900C70CD015BAE4195802AAF0D521243BF6DB82A11C07` |
 
 ## Validation executee
 
@@ -27,8 +27,8 @@ Resultats :
 
 - `:app:assembleIntranetRelease` : OK.
 - `:app:assembleUltraDebug` : OK.
-- `aapt dump badging` intranet : package `com.apsystech.qrscanner`, versionCode `56`, versionName `0.9.46`.
-- `aapt dump badging` ultra-debug : package `com.apsystech.qrscanner.ultradebug`, versionCode `56`, versionName `0.9.46-ultra-debug`.
+- `aapt dump badging` intranet : package `com.apsystech.qrscanner`, versionCode `57`, versionName `0.9.47`.
+- `aapt dump badging` ultra-debug : package `com.apsystech.qrscanner.ultradebug`, versionCode `57`, versionName `0.9.47-ultra-debug`.
 - `apksigner verify` intranet : `Verifies`, v1 `true`, v2 `true`, 1 signataire.
 - `apksigner verify` ultra-debug : `Verifies`, v1 `true`, v2 `true`, 1 signataire.
 
@@ -40,7 +40,7 @@ Warnings connus :
 ## Usage recommande
 
 1. Installer `app-intranetRelease.apk` sur le telephone atelier pour la recette reelle.
-2. Verifier dans Android que la version installee est `0.9.46` / `56`.
+2. Verifier dans Android que la version installee est `0.9.47` / `57`.
 3. Jouer la checklist `docs/ai/RAPPORT_RECETTE_APK_PROD.md` une fois le backend v2.29.0 deploye par Claude.
 4. Installer `app-ultraDebug.apk` seulement pour valider le visuel et les parcours simules sans NAS.
 
