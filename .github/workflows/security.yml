@@ -18,6 +18,12 @@ jobs:
   gitleaks:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # gitleaks-action liste les commits de la PR via l'API GitHub : sans
+    # `pull-requests: read`, le GITHUB_TOKEN par défaut renvoie 403
+    # (Resource not accessible by integration).
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,15 +57,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Installation DIRECTE du binaire Trivy plutôt que `trivy-action` : cette
+      # action a cassé sa sous-dépendance `setup-trivy` (version épinglée
+      # supprimée en amont) → résolution impossible. Le binaire, lui, est stable.
+      - name: Install Trivy
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+            | sh -s -- -b "$RUNNER_TEMP/trivy-bin"
+      # scanners=vuln uniquement : les secrets sont couverts par gitleaks, les CVE
+      # Python par pip-audit, le SAST par bandit → on évite les faux positifs
+      # secret/misconfig de Trivy. Bloquant sur CRITICAL, exceptions dans .trivyignore.
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@v0.28.0
-        with:
-          scan-type: "fs"
-          scan-ref: "."
-          format: "table"
-          exit-code: "1"
-          severity: "CRITICAL"
-          trivyignores: ".trivyignore"
+        run: |
+          "$RUNNER_TEMP/trivy-bin/trivy" fs \
+            --scanners vuln \
+            --severity CRITICAL \
+            --exit-code 1 \
+            --ignorefile .trivyignore \
+            --no-progress \
+            .
 
   # ---------------------------------------------------------------------------
   # Bandit — analyse statique de sécurité Python (SAST).
