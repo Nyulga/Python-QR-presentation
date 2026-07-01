@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.41
+
+Lot 11 SOLID realise : extraction des formats de date dans `format/MobileDateFormatter.kt`.
+
+Effet architectural : `MainActivity.kt` ne depend plus directement de `SimpleDateFormat`, `Date` et `Locale`. Les formats utilises par les exports, les dates fabrication et les noms de fichiers sont centralises.
+
+Comportement attendu inchange : memes patterns `yyyy-MM-dd HH:mm:ss`, `yyyy-MM-dd` et `yyyyMMdd_HHmmss`.
+
+Limite assumee : pas encore de tests JVM faute de dependance JUnit dans le cache offline.
+
 ## Revision appliquee - 2026-07-01 - v0.9.40
 
 Lot 10 SOLID realise : extraction des modeles d'ecran Android dans `ui/EditorModels.kt`.

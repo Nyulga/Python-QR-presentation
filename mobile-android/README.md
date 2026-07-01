@@ -4,8 +4,8 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.40`
-- `versionCode`: `50`
+- `versionName`: `0.9.41`
+- `versionCode`: `51`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
 
 ## Variantes disponibles

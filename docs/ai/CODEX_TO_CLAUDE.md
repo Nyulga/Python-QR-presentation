@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.41 SOLID lot 11 formats date mobile
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/format/MobileDateFormatter.kt`.
+- Les formats `timestampForCsv`, `todayForProduct` et `fileTimestamp` quittent `MainActivity.kt`.
+- Les patterns existants sont conserves pour les exports, dates fabrication et noms de fichiers.
+- Compatibilite v0.9.40 conservee : aucun changement UI, workflow ou contrat API.
+- Version APK : `versionCode=51`, `versionName=0.9.41`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite apres correction import `Locale`.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : `versionCode=51`, `versionName=0.9.41`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-07-01 - Codex - APK v0.9.40 SOLID lot 10 modeles UI editeurs
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -471,4 +492,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.40 SOLID lot 10 modeles UI editeurs*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.41 SOLID lot 11 formats date mobile*

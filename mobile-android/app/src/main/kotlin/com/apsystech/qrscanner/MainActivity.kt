@@ -47,6 +47,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.apsystech.qrscanner.api.MobileApiResponseReader
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
+import com.apsystech.qrscanner.format.MobileDateFormatter
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScannerMode
 import com.apsystech.qrscanner.scan.OfflineScan
@@ -75,8 +76,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -94,7 +93,7 @@ class MainActivity : AppCompatActivity() {
   private val stockLocation = "Stock"
   private val clientLocation = "Client"
   private val offlineDemoData = OfflineDemoData(
-    today = { todayForProduct() },
+    today = { MobileDateFormatter.todayForProduct() },
     finishedManufacturingStatus = finishedManufacturingStatus,
     qualityInProgressStatus = qualityInProgressStatus,
     shippedStatus = shippedStatus,
@@ -666,7 +665,7 @@ class MainActivity : AppCompatActivity() {
       listOf("T4-0004821", "T4-0004822").forEach { serial ->
         val card = addCard()
         addText(serial, card, 16f, true)
-        addText("Date fabrication : ${todayForProduct()} | OF : OF-2406", card, 13f)
+        addText("Date fabrication : ${MobileDateFormatter.todayForProduct()} | OF : OF-2406", card, 13f)
         addButton("Mettre en stock", card, primary = true) { addText("$serial passe en stock dans la simulation.", textSize = 14f, bold = true) }
       }
     }
@@ -889,9 +888,9 @@ class MainActivity : AppCompatActivity() {
       produit = "",
       statut = "",
       client = "",
-      dateFab = todayForProduct(),
+      dateFab = MobileDateFormatter.todayForProduct(),
       commentaire = "",
-      scannedAt = timestampForCsv()
+      scannedAt = MobileDateFormatter.timestampForCsv()
     )
 
     scans.add(scan)
@@ -926,9 +925,9 @@ class MainActivity : AppCompatActivity() {
           produit = demoProduct(serial)?.produit.orEmpty(),
           statut = demoProduct(serial)?.statut.orEmpty(),
           client = demoProduct(serial)?.client.orEmpty(),
-          dateFab = todayForProduct(),
+          dateFab = MobileDateFormatter.todayForProduct(),
           commentaire = "Demo ultra debug",
-          scannedAt = timestampForCsv()
+          scannedAt = MobileDateFormatter.timestampForCsv()
         )
       )
     }
@@ -1757,7 +1756,7 @@ class MainActivity : AppCompatActivity() {
         produit = product,
         sousEnsembleId = categoryIdForName(categories, product),
         statut = qualityInProgressStatus,
-        dateFab = todayForProduct()
+        dateFab = MobileDateFormatter.todayForProduct()
       )
     }
 
@@ -3022,7 +3021,7 @@ class MainActivity : AppCompatActivity() {
 
     if (pendingProducts.isNotEmpty()) {
       addSection("Fiches fin fabrication")
-      val batchDateInput = addInput("Date fabrication pour le lot", todayForProduct())
+      val batchDateInput = addInput("Date fabrication pour le lot", MobileDateFormatter.todayForProduct())
       val batchOrderInput = addInput("Ordre fabrication pour le lot")
       val batchCustomEditors = response.productionFields.orEmpty().map { field ->
         addCustomFieldEditor(field, "", nativeContent, "Lot - ")
@@ -3039,7 +3038,7 @@ class MainActivity : AppCompatActivity() {
         addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
         addText("Statut : ${product.statut.orEmpty()}", card, 13f)
         val selectedInput = addCheckBox("Selectionner pour validation", defaultChecked, card)
-        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { todayForProduct() }, card)
+        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { MobileDateFormatter.todayForProduct() }, card)
         val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
         val values = response.customValues?.get(serial).orEmpty()
         val customEditors = customFieldsForItem(
@@ -3861,7 +3860,7 @@ class MainActivity : AppCompatActivity() {
   private fun shareExcelText(filename: String, xlsText: String) {
     val exportDir = File(getExternalFilesDir("exports") ?: filesDir, "xls")
     exportDir.mkdirs()
-    val safeName = filename.ifBlank { "apsys_qr_export_${fileTimestamp()}.xls" }
+    val safeName = filename.ifBlank { "apsys_qr_export_${MobileDateFormatter.fileTimestamp()}.xls" }
     val file = File(exportDir, safeName)
     file.writeText(xlsText, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
@@ -3996,18 +3995,6 @@ class MainActivity : AppCompatActivity() {
 
   private fun saveScans() {
     offlineScanStore.save(scans)
-  }
-
-  private fun timestampForCsv(): String {
-    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.FRANCE).format(Date())
-  }
-
-  private fun todayForProduct(): String {
-    return SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
-  }
-
-  private fun fileTimestamp(): String {
-    return SimpleDateFormat("yyyyMMdd_HHmmss", Locale.FRANCE).format(Date())
   }
 
   private fun dp(value: Int): Int {

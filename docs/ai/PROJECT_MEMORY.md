@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.41 SOLID lot 11 formats date mobile
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/format/MobileDateFormatter.kt`.
+- Role du formatter : centraliser `timestampForCsv`, `todayForProduct` et `fileTimestamp` hors de `MainActivity.kt` avec les memes patterns historiques.
+- `MainActivity.kt` ne depend plus directement de `SimpleDateFormat`, `Date` ni `Locale`.
+- Version APK : `versionName 0.9.41`, `versionCode 51`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK en mode memoire reduite apres correction import `Locale` ; `:app:assembleIntranetRelease` OK en mode memoire reduite ; `aapt` confirme 51 / 0.9.41 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire un service de workflow de lot production/logistique ou preparer les tests JVM des modules `scan`, `demo`, `api`, `storage`, `ui` et `format`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.40 SOLID lot 10 modeles UI editeurs
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
