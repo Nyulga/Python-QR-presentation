@@ -1,3 +1,14 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.48 refactor dialogues action UI
+- Declencheur : poursuite du refactor SOLID mobile sans backend.
+- Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.
+- Changement principal : creation de `ui/ActionDialogPresenter.kt` et du modele `ActionChoice` pour sortir plusieurs dialogues simples de `MainActivity.kt`.
+- Dialogues delegues : passage en stock apres QC OK, action secondaire de lot, quitter le lot, helper `confirmAction`, vider la liste de scans.
+- Compatibilite : textes, libelles de boutons, callbacks, endpoints et payloads inchanges.
+- Version APK : `versionName 0.9.48`, `versionCode 58`.
+- Validation : `compileIntranetReleaseKotlin` OK ; `assembleIntranetRelease` OK ; `assembleUltraDebug` OK ; `aapt` OK sur les deux APK ; `apksigner verify` OK v1/v2 sur les deux APK.
+- Pack APK mis a jour : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` avec nouveaux SHA256 0.9.48.
+- Prochaine action exacte : continuer l'extraction des dialogues batch/QC specialises ou attendre les retours recette telephone.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.47 refactor presentation QC
 - Declencheur : demande utilisateur de continuer sans toucher au backend.
 - Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.
@@ -50,7 +61,7 @@
 - Effet utilisateur : les retours de `quality/save` restent visibles sur l'ecran ou dans le dialogue de lot, au lieu d'etre perdus par le rechargement.
 - Compatibilite : aucun endpoint ni payload modifie ; manufacturing affichait deja `message` + `errors`, bundle/ship testent deja `status == "ok"`.
 - Version APK : `versionName 0.9.44`, `versionCode 54`.
-- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 54 / 0.9.44 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants. Tests Claude Lot A executes en lecture : .venv\\Scripts\\python.exe -m pytest tests\\test_mobile_resolve_token.py tests\\test_mobile_workflows.py -q -> 21 passed, 3 warnings non bloquants.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; aapt confirme 54 / 0.9.44 ; apksigner verify OK v1/v2 avec warnings META-INF non bloquants. Tests Claude Lot A executes en lecture : .venv\\Scripts\\python.exe -m pytest tests\\test_mobile_resolve_token.py tests\\test_mobile_workflows.py -q -> 21 passed, 3 warnings non bloquants.
 - Prochain lot recommande : attendre les eventuels retours de recette Claude ou continuer la stabilisation APK sans changement de contrat.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.43 SOLID lot 13 preparation actions logistique
 - Demande utilisateur : Claude prend le Lot A contrats backend mobiles ; Codex avance sur ce qui est possible sans changer de contrat.
@@ -59,7 +70,7 @@
 - Role du preparateur : centraliser les validations locales communes aux actions bundle/expedition (lot non vide, numero de commande, nettoyage champs, client connu) hors de `MainActivity.kt`.
 - Compatibilite : memes messages de blocage et memes payloads `serials`, `order_number`, `system_fields`, `custom_fields`, `items` qu'en v0.9.42.
 - Version APK : `versionName 0.9.43`, `versionCode 53`.
-- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite apres relance timeout ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 53 / 0.9.43 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite apres relance timeout ; :app:assembleIntranetRelease OK en mode memoire reduite ; aapt confirme 53 / 0.9.43 ; apksigner verify OK v1/v2 avec warnings META-INF non bloquants.
 - Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
 - Prochain lot SOLID recommande : attendre le retour Claude Lot A avant de toucher aux contrats ; sinon continuer des extractions internes sans effet API.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.42 SOLID lot 12 payloads champs/logistique
@@ -70,7 +81,7 @@
 - Role des builders : sortir de `MainActivity.kt` la preparation des maps `custom_fields`, la fusion lot/ligne et la creation des `MobileLogisticsItem`.
 - Compatibilite : memes payloads qu'en v0.9.41 ; la logistique garde la priorite champs produit > champs lot, la fabrication conserve les champs de ligne meme vides pour validation serveur.
 - Version APK : `versionName 0.9.42`, `versionCode 52`.
-- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 52 / 0.9.42 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; aapt confirme 52 / 0.9.42 ; apksigner verify OK v1/v2 avec warnings META-INF non bloquants.
 - Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
 - APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` apres build.
 - Prochain lot SOLID recommande : extraire un workflow de lot production/logistique ou preparer les tests JVM des modules purs (`scan`, `demo`, `api`, `storage`, `format`, `customfields`, `logistics`).

@@ -63,6 +63,8 @@ import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
 import com.apsystech.qrscanner.storage.MobilePreferences
 import com.apsystech.qrscanner.storage.OfflineScanStore
+import com.apsystech.qrscanner.ui.ActionChoice
+import com.apsystech.qrscanner.ui.ActionDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
 import com.apsystech.qrscanner.ui.HomeStatItem
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
@@ -150,6 +152,7 @@ class MainActivity : AppCompatActivity() {
   private var camera: Camera? = null
   private var cameraProvider: ProcessCameraProvider? = null
   private val scanDuplicateGuard = ScanDuplicateGuard()
+  private val actionDialogPresenter by lazy { ActionDialogPresenter(this) }
   private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
   private var currentIndex = -1
   private var activeSiteUrl = ""
@@ -1042,12 +1045,14 @@ class MainActivity : AppCompatActivity() {
       scanStatus.text = "Produit introuvable pour passage en stock"
       return
     }
-    AlertDialog.Builder(this)
-      .setTitle("Controle OK")
-      .setMessage("Passer $serial en stock ?")
-      .setNegativeButton("Non") { _, _ -> showDashboardScreen(serial) }
-      .setPositiveButton("Oui") { _, _ -> moveProductToStock(product) }
-      .show()
+    actionDialogPresenter.confirm(
+      title = "Controle OK",
+      message = "Passer $serial en stock ?",
+      negativeLabel = "Non",
+      positiveLabel = "Oui",
+      onCancel = { showDashboardScreen(serial) },
+      onConfirm = { moveProductToStock(product) }
+    )
   }
 
   private fun moveProductToStock(product: ProductDto) {
@@ -1128,26 +1133,24 @@ class MainActivity : AppCompatActivity() {
     if (batchStage == BatchStage.SCANNING) {
       return
     }
-    val options = arrayOf("Creer un bundle", "Expedier (sortie de stock)", "Quitter le lot")
-    AlertDialog.Builder(this)
-      .setTitle("Action sur le lot")
-      .setItems(options) { _, which ->
-        when (which) {
-          0 -> createBundleFromBatch()
-          1 -> shipBatch()
-          else -> confirmQuitLot()
-        }
-      }
-      .show()
+    actionDialogPresenter.choose(
+      title = "Action sur le lot",
+      options = listOf(
+        ActionChoice("Creer un bundle") { createBundleFromBatch() },
+        ActionChoice("Expedier (sortie de stock)") { shipBatch() },
+        ActionChoice("Quitter le lot") { confirmQuitLot() }
+      )
+    )
   }
 
   private fun confirmQuitLot() {
-    AlertDialog.Builder(this)
-      .setTitle("Quitter le lot ?")
-      .setMessage("La liste reste conservee sur ce telephone.")
-      .setNegativeButton("Rester", null)
-      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
-      .show()
+    actionDialogPresenter.confirm(
+      title = "Quitter le lot ?",
+      message = "La liste reste conservee sur ce telephone.",
+      negativeLabel = "Rester",
+      positiveLabel = "Quitter",
+      onConfirm = { showMenuScreen() }
+    )
   }
 
   private fun showLogisticsActions() {
@@ -2808,12 +2811,11 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun confirmAction(title: String, message: String, onConfirm: () -> Unit) {
-    AlertDialog.Builder(this)
-      .setTitle(title)
-      .setMessage(message)
-      .setNegativeButton("Annuler", null)
-      .setPositiveButton("Confirmer") { _, _ -> onConfirm() }
-      .show()
+    actionDialogPresenter.confirm(
+      title = title,
+      message = message,
+      onConfirm = onConfirm
+    )
   }
 
   private fun stat(stats: Map<String, Int>?, key: String): Int {
@@ -3940,11 +3942,11 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    AlertDialog.Builder(this)
-      .setTitle("Vider la liste ?")
-      .setMessage("Les scans hors ligne seront supprimes de ce telephone.")
-      .setNegativeButton("Annuler", null)
-      .setPositiveButton("Vider") { _, _ ->
+    actionDialogPresenter.confirm(
+      title = "Vider la liste ?",
+      message = "Les scans hors ligne seront supprimes de ce telephone.",
+      positiveLabel = "Vider",
+      onConfirm = {
         scans.clear()
         resetBatchProgress()
         currentIndex = -1
@@ -3952,7 +3954,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         scanStatus.text = "Liste videe"
       }
-      .show()
+    )
   }
 
   private fun setSpinnerItems(spinner: Spinner, values: List<String>) {

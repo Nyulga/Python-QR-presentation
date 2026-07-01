@@ -28,6 +28,24 @@
 
 ## Notes pour Claude
 
+### 2026-07-01 - Codex - APK v0.9.48 refactor dialogues action UI
+
+Lot mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/ActionDialogPresenter.kt`.
+- Nouveau modele `ActionChoice`.
+- `MainActivity.kt` delegue les confirmations simples au presenter : passage en stock apres QC OK, action secondaire de lot, quitter le lot, helper `confirmAction`, vider la liste de scans.
+- Version APK : `versionCode=58`, `versionName=0.9.48`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.48/58` et ultra-debug `0.9.48-ultra-debug/58`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
 ### 2026-07-01 - Codex - APK v0.9.47 refactor presentation QC
 
 Lot mobile realise sans toucher au backend.
@@ -618,4 +636,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.47 refactor presentation QC*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.48 refactor dialogues action UI*

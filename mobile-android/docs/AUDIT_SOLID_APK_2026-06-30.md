@@ -5,6 +5,17 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.48
+
+Lot SOLID mobile realise sans backend : extraction de la presentation des confirmations et choix simples dans `ui/ActionDialogPresenter.kt`.
+
+Effet architectural : `MainActivity.kt` ne construit plus directement plusieurs `AlertDialog` generiques. Elle garde l'orchestration metier et delegue le rendu Android au presenter.
+
+Dialogues couverts : passage en stock apres QC OK, action secondaire de lot, quitter le lot, helper `confirmAction`, vider la liste de scans.
+
+Comportement attendu inchange : memes textes, memes boutons, memes callbacks, aucun endpoint ni payload modifie.
+
+Validation : compile/assemble intranetRelease OK, assembleUltraDebug OK, `aapt` confirme 58 / 0.9.48, `apksigner` OK v1/v2 sur les deux APK de recette.
 ## Revision appliquee - 2026-07-01 - v0.9.47
 
 Lot SOLID mobile realise sans backend : extraction de la presentation de l'avertissement de reecriture QC dans `ui/QualityOverwriteWarningPresenter.kt`.
