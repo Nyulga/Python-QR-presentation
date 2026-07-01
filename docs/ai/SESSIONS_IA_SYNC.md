@@ -45,8 +45,8 @@
 
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : revision SOLID mobile progressive, version Android 0.9.42 / code 52.
-- Etat : lot SOLID payloads champs/logistique termine et build valide.
+- Objectif : sortie prod APK + revision SOLID ciblee, version Android 0.9.43 / code 53.
+- Etat : lot SOLID preparation actions logistique termine et build valide ; Claude traite le Lot A contrats backend mobiles.
 - Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-07-01.
 

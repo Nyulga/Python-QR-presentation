@@ -49,6 +49,9 @@ import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.format.MobileDateFormatter
+import com.apsystech.qrscanner.logistics.LogisticsActionPayload
+import com.apsystech.qrscanner.logistics.LogisticsActionPreparation
+import com.apsystech.qrscanner.logistics.LogisticsActionPreparer
 import com.apsystech.qrscanner.logistics.LogisticsPayloadBuilder
 import com.apsystech.qrscanner.scan.ScanDuplicateGuard
 import com.apsystech.qrscanner.scan.ScannerMode
@@ -1331,23 +1334,7 @@ class MainActivity : AppCompatActivity() {
     customFields: Map<String, String> = emptyMap(),
     items: List<MobileLogisticsItem> = emptyList()
   ) {
-    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
-    if (serials.isEmpty()) {
-      showLogisticsMessage("Aucun produit verifie dans le lot")
-      return
-    }
-    val cleanOrderNumber = orderNumber.trim()
-    if (cleanOrderNumber.isBlank()) {
-      showLogisticsMessage("Numero de commande obligatoire")
-      return
-    }
-    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
-    if (missingClients.isNotEmpty()) {
-      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
-      return
-    }
+    val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
     updateLastButton.isEnabled = false
     exportSiteButton.isEnabled = false
     showLogisticsMessage("Creation du bundle...")
@@ -1358,10 +1345,10 @@ class MainActivity : AppCompatActivity() {
             api().createBundle(
               BundleCreateRequest(
                 csrfToken = activeCsrfToken,
-                serials = serials,
-                orderNumber = cleanOrderNumber,
-                systemFields = cleanSystemFields,
-                customFields = cleanCustomFields,
+                serials = payload.serials,
+                orderNumber = payload.orderNumber,
+                systemFields = payload.systemFields,
+                customFields = payload.customFields,
                 items = items
               )
             ),
@@ -1394,23 +1381,7 @@ class MainActivity : AppCompatActivity() {
     orderNumber: String = "",
     items: List<MobileLogisticsItem> = emptyList()
   ) {
-    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
-    if (serials.isEmpty()) {
-      showLogisticsMessage("Aucun produit verifie dans le lot")
-      return
-    }
-    val cleanOrderNumber = orderNumber.trim()
-    if (cleanOrderNumber.isBlank()) {
-      showLogisticsMessage("Numero de commande obligatoire")
-      return
-    }
-    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
-    if (missingClients.isNotEmpty()) {
-      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
-      return
-    }
+    val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
     updateLastButton.isEnabled = false
     exportSiteButton.isEnabled = false
     showLogisticsMessage("Expedition...")
@@ -1421,10 +1392,10 @@ class MainActivity : AppCompatActivity() {
             api().shipProducts(
               ShipRequest(
                 csrfToken = activeCsrfToken,
-                serials = serials,
-                orderNumber = cleanOrderNumber,
-                systemFields = cleanSystemFields,
-                customFields = cleanCustomFields,
+                serials = payload.serials,
+                orderNumber = payload.orderNumber,
+                systemFields = payload.systemFields,
+                customFields = payload.customFields,
                 items = items
               )
             ),
@@ -1437,7 +1408,7 @@ class MainActivity : AppCompatActivity() {
           updateCsrf(response.csrfToken)
           renderScans()
           if (response.status == "ok") {
-            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande $cleanOrderNumber.")
+            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}.")
           } else {
             showLogisticsMessage(response.message ?: "Expedition impossible")
           }
@@ -1449,11 +1420,28 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun missingClientSerials(serials: List<String>, client: String): List<String> {
-    if (client.trim().isNotBlank()) {
-      return emptyList()
+  private fun prepareLogisticsAction(
+    orderNumber: String,
+    systemFields: Map<String, String>,
+    customFields: Map<String, String>
+  ): LogisticsActionPayload? {
+    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
+    val clientBySerial = batchProducts.mapValues { (_, product) -> product.client.orEmpty() }
+    return when (
+      val preparation = LogisticsActionPreparer.prepare(
+        serials = serials,
+        orderNumber = orderNumber,
+        systemFields = systemFields,
+        customFields = customFields,
+        clientBySerial = clientBySerial
+      )
+    ) {
+      is LogisticsActionPreparation.Ready -> preparation.payload
+      is LogisticsActionPreparation.Blocked -> {
+        showLogisticsMessage(preparation.message)
+        null
+      }
     }
-    return serials.filter { serial -> batchProducts[serial]?.client.orEmpty().trim().isBlank() }
   }
 
   private suspend fun saveLogisticsClientIfNeeded(

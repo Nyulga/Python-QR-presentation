@@ -1,3 +1,13 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.43 SOLID lot 13 preparation actions logistique
+- Demande utilisateur : Claude prend le Lot A contrats backend mobiles ; Codex avance sur ce qui est possible sans changer de contrat.
+- Perimetre : `mobile-android/` + docs de coordination Codex. `docs/ai/CANAL_AUDIT_POUR_CODEX.md` et `tests/test_mobile_resolve_token.py` semblent etre du travail Claude et n'ont pas ete modifies par Codex.
+- Changement principal : creation de `logistics/LogisticsActionPreparer.kt`.
+- Role du preparateur : centraliser les validations locales communes aux actions bundle/expedition (lot non vide, numero de commande, nettoyage champs, client connu) hors de `MainActivity.kt`.
+- Compatibilite : memes messages de blocage et memes payloads `serials`, `order_number`, `system_fields`, `custom_fields`, `items` qu'en v0.9.42.
+- Version APK : `versionName 0.9.43`, `versionCode 53`.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite apres relance timeout ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 53 / 0.9.43 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- Prochain lot SOLID recommande : attendre le retour Claude Lot A avant de toucher aux contrats ; sinon continuer des extractions internes sans effet API.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.42 SOLID lot 12 payloads champs/logistique
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Verification Claude : `CANAL_AUDIT_POUR_CODEX.md` ne contient pas de nouvelle mission APK non traitee ; QR opaque, statuts v2.23+ et champs specifiques par serial sont deja cables cote Android.

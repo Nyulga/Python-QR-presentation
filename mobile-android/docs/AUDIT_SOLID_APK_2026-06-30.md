@@ -5,6 +5,15 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.43
+
+Lot 13 SOLID realise : extraction de la preparation locale des actions logistique dans `logistics/LogisticsActionPreparer.kt`.
+
+Effet architectural : `MainActivity.kt` ne porte plus en double les controles communs bundle/expedition (lot non vide, numero de commande, nettoyage des champs, client connu). L'activite orchestre l'UI et l'appel API.
+
+Comportement attendu inchange : memes messages de blocage, memes champs `system_fields` / `custom_fields`, memes `serials`, aucun endpoint modifie. Le serveur reste source de verite pour les regles metier finales.
+
+Limite assumee : pas encore de tests JVM faute de dependance JUnit dans le cache offline.
 ## Revision appliquee - 2026-07-01 - v0.9.42
 
 Lot 12 SOLID realise : extraction des builders de payloads de champs personnalises et logistique dans `customfields/CustomFieldPayloadBuilder.kt` et `logistics/LogisticsPayloadBuilder.kt`.

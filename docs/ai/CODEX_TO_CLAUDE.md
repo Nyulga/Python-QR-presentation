@@ -27,6 +27,21 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.43 SOLID lot 13 preparation actions logistique
+
+Pendant que Claude traite le Lot A contrats backend mobiles, Codex a avance sur un lot APK interne sans changement de contrat.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/logistics/LogisticsActionPreparer.kt`.
+- `MainActivity.kt` delegue les validations locales communes a `bundle/create` et `ship` : lot non vide, numero de commande, nettoyage des champs et client connu.
+- Compatibilite v0.9.42 conservee : memes endpoints, memes payloads, memes messages de blocage, champs specifiques par serial inchanges.
+- Version APK : `versionCode=53`, `versionName=0.9.43`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite apres relance timeout.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 53, versionName 0.9.43.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
 ### 2026-07-01 - Codex - APK v0.9.42 SOLID lot 12 payloads champs/logistique
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -509,4 +524,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.42 SOLID lot 12 payloads champs/logistique*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.43 SOLID lot 13 preparation actions logistique*
