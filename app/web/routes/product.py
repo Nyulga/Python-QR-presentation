@@ -584,7 +584,11 @@ async def product_create(
             "product_categories": categories.all_rows(),
             "product_category_tree": categories.category_tree(),
             "unassigned_product": UNASSIGNED_PRODUCT,
-            **(resolve_rules_family_context(categories, product_family_id) if not serial else {}),
+            **(
+                resolve_rules_family_context(categories, product_family_id, ReferenceRepository(db))
+                if not serial
+                else {}
+            ),
             "rules_active_tab": "structure",
         },
     )
