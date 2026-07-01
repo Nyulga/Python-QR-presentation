@@ -246,6 +246,14 @@ class ProductCustomField(Base):
     category_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("sous_ensemble_produit.id", ondelete="CASCADE"), index=True
     )
+    # v2.31.0 : portée RÉFÉRENCE (plus fine que le sous-ensemble). Un champ
+    # spécifique à une référence porte AUSSI son category_id (sous-ensemble parent)
+    # → les vues globales (category_id IS NULL) restent inchangées, et comme toutes
+    # les lignes existantes ont reference_id NULL le comportement historique est
+    # préservé. NULL = champ global ou de sous-ensemble.
+    reference_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("product_references.id", ondelete="CASCADE"), index=True
+    )
     created_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )

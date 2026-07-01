@@ -11,7 +11,7 @@ import re
 import unicodedata
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from app.domain.repositories.base import (
 from app.domain.models import (
     ProductCustomField,
     ProductCustomFieldValue,
+    Reference,
     User,
     utc_now,
 )
@@ -39,6 +40,23 @@ class ProductFieldRepository(AbstractProductFieldRepository):
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    @staticmethod
+    def _reference_branch(reference_id: int | None):
+        """Condition SQL de portée référence pour les champs d'un sous-ensemble.
+
+        Sans référence courante → uniquement les champs de sous-ensemble
+        (``reference_id IS NULL``). Avec référence → ceux du sous-ensemble PLUS
+        ceux spécifiques à cette référence (un champ scopé référence porte aussi
+        son ``category_id`` parent, cf. modèle ``ProductCustomField``).
+        """
+        clean_ref = int(reference_id or 0)
+        if not clean_ref:
+            return ProductCustomField.reference_id.is_(None)
+        return or_(
+            ProductCustomField.reference_id.is_(None),
+            ProductCustomField.reference_id == clean_ref,
+        )
+
     def all_fields(self) -> list[dict[str, Any]]:
         rows = self.db.scalars(
             select(ProductCustomField).order_by(
@@ -53,12 +71,17 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         self,
         entry_stage: str | None = None,
         category_id: int | None = None,
+        reference_id: int | None = None,
     ) -> list[dict[str, Any]]:
         """Champs actifs pour le RENDU d'une fiche.
 
         Portée (v2.17.0) : ``category_id`` None/0 → champs **globaux** uniquement
         (``category_id IS NULL``) — comportement historique. Un ``category_id``
         renvoie **globaux + spécifiques** à ce sous-ensemble.
+
+        Portée référence (v2.31.0) : avec un ``reference_id``, les champs
+        spécifiques à cette référence s'ajoutent (ceux du sous-ensemble restent
+        inclus). Sans référence, les champs scopés référence sont exclus.
         """
         statement = select(ProductCustomField).where(ProductCustomField.is_active.is_(True))
         if entry_stage:
@@ -69,7 +92,10 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             statement = statement.where(
                 or_(
                     ProductCustomField.category_id.is_(None),
-                    ProductCustomField.category_id == int(category_id),
+                    and_(
+                        ProductCustomField.category_id == int(category_id),
+                        self._reference_branch(reference_id),
+                    ),
                 )
             )
         else:
@@ -114,13 +140,20 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         return [self._field_dict(row) for row in rows]
 
     def active_specific_fields(
-        self, category_id: int | None, entry_stage: str | None = None
+        self,
+        category_id: int | None,
+        entry_stage: str | None = None,
+        reference_id: int | None = None,
     ) -> list[dict[str, Any]]:
         """Champs ACTIFS *spécifiques* à un sous-ensemble (``category_id`` non NULL).
 
         Pour le RENDU des champs propres à un sous-ensemble à une étape donnée
         (fin de fab / logistique) : renvoie uniquement les spécifiques (les globaux
         sont déjà fournis par ``active_fields``). Vide si pas de sous-ensemble.
+
+        Portée référence (v2.31.0) : sans ``reference_id``, seuls les champs de
+        sous-ensemble (``reference_id IS NULL``) ; avec, ceux de la référence
+        s'ajoutent.
         """
         clean_id = int(category_id or 0)
         if not clean_id:
@@ -128,6 +161,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         statement = select(ProductCustomField).where(
             ProductCustomField.is_active.is_(True),
             ProductCustomField.category_id == clean_id,
+            self._reference_branch(reference_id),
         )
         if entry_stage:
             statement = statement.where(
@@ -168,12 +202,22 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         show_in_table: bool = True,
         entry_stage: str = "general",
         category_id: int | None = None,
+        reference_id: int | None = None,
     ) -> ProductCustomField | None:
         clean_label = label.strip()[: self.MAX_LABEL_LENGTH]
         if not clean_label:
             return None
         clean_type = self._clean_field_type(field_type)
         options = self._clean_options(options_text) if clean_type == "select" else []
+        clean_reference_id = int(reference_id) if reference_id else None
+        clean_category_id = int(category_id) if category_id else None
+        # Invariant : un champ scopé référence porte AUSSI son sous-ensemble parent
+        # (déduit de la référence) → les vues globales category_id IS NULL restent
+        # propres.
+        if clean_reference_id and not clean_category_id:
+            clean_category_id = self.db.scalar(
+                select(Reference.sous_ensemble_id).where(Reference.id == clean_reference_id)
+            )
         field = ProductCustomField(
             field_key=self._unique_field_key(clean_label),
             label=clean_label,
@@ -183,7 +227,8 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             is_active=is_active,
             show_in_table=show_in_table,
             entry_stage=self._clean_entry_stage(entry_stage),
-            category_id=int(category_id) if category_id else None,
+            category_id=clean_category_id,
+            reference_id=clean_reference_id,
             created_by_user_id=user.id,
             created_at=utc_now(),
         )
@@ -296,7 +341,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         return old_values, new_values, old_values != new_values
 
     def required_fields(
-        self, entry_stage: str, category_id: int | None = None
+        self, entry_stage: str, category_id: int | None = None, reference_id: int | None = None
     ) -> list[dict[str, Any]]:
         """Champs OBLIGATOIRES pour valider une etape de saisie (v2.2.0).
 
@@ -313,7 +358,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         """
         if self._clean_entry_stage(entry_stage) not in ("logistique", "production"):
             return []
-        return self.active_fields(entry_stage, category_id)
+        return self.active_fields(entry_stage, category_id, reference_id)
 
     def missing_required_labels(
         self,
@@ -321,6 +366,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         submitted: dict[int, str],
         existing: dict[int, str] | None = None,
         category_id: int | None = None,
+        reference_id: int | None = None,
     ) -> list[str]:
         """Libelles des champs obligatoires encore vides pour cette etape.
 
@@ -329,7 +375,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         """
         stored = existing or {}
         missing: list[str] = []
-        for field in self.required_fields(entry_stage, category_id):
+        for field in self.required_fields(entry_stage, category_id, reference_id):
             field_id = int(field["id"])
             value = (
                 str(submitted.get(field_id) or "").strip()
@@ -422,6 +468,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             "entry_stage": field.entry_stage or "general",
             "sort_order": field.sort_order,
             "category_id": field.category_id,
+            "reference_id": field.reference_id,
             "created_at": field.created_at,
             "updated_at": field.updated_at,
         }

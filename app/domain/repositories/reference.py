@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.domain.models import Category, Product, Reference, utc_now
+from app.domain.models import Category, Product, ProductCustomField, Reference, utc_now
 
 
 class ReferenceRepository:
@@ -156,19 +156,36 @@ class ReferenceRepository:
             or 0
         )
 
-    def delete_unused(self, reference_id: int) -> tuple[bool, str, int]:
-        """Supprime une référence UNIQUEMENT si aucun produit ne la porte.
+    def config_count(self, reference_id: int) -> int:
+        """Nombre d'éléments de configuration scopés à cette référence.
 
-        Renvoie ``(supprimée, code, nombre_d_usages)``. Si des produits la
-        portent, la suppression est refusée : il faut d'abord les réaffecter, ou
-        archiver la référence (``set_active(False)``). Aucune perte de donnée.
+        v2.31.0 : champs personnalisés spécifiques à la référence. (Les règles
+        qualité s'ajouteront ici au lot suivant.) Sert à bloquer la suppression
+        d'une référence qui porte de la configuration, sans perte silencieuse.
+        """
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(ProductCustomField)
+                .where(ProductCustomField.reference_id == int(reference_id or 0))
+            )
+            or 0
+        )
+
+    def delete_unused(self, reference_id: int) -> tuple[bool, str, int]:
+        """Supprime une référence UNIQUEMENT si rien ne la porte.
+
+        Renvoie ``(supprimée, code, nombre_de_blocages)``. Bloquée si des produits
+        la portent OU si de la configuration (champs perso) lui est rattachée : il
+        faut d'abord réaffecter/supprimer, ou archiver la référence
+        (``set_active(False)``). Aucune perte de donnée.
         """
         ref = self.db.get(Reference, int(reference_id or 0))
         if ref is None:
             return False, "", 0
-        count = self.usage_count(ref.id)
-        if count:
-            return False, ref.code, count
+        blockers = self.usage_count(ref.id) + self.config_count(ref.id)
+        if blockers:
+            return False, ref.code, blockers
         code = ref.code
         self.db.delete(ref)
         self.db.flush()

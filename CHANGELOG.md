@@ -18,9 +18,13 @@ opérateurs. Un numéro de série pointera vers sa référence à l'affectation.
   par code/id, création (code unique global, `family_id` déduit du sous-ensemble),
   renommage, **archivage** (`is_active`) et **suppression bloquée** si la référence
   est utilisée par un produit (aucune perte d'historique).
-- Socle uniquement : le câblage UI (référentiel + cascade de saisie), la portée
-  des contrôles qualité / champs par référence, les fiches interne/publique et le
-  mobile arrivent dans les lots suivants de la campagne.
+- **Champs personnalisés scopés référence** : un champ perso peut viser une
+  référence précise (`product_custom_fields.reference_id`, migration `0006`).
+  Portée à 3 niveaux **global / sous-ensemble / référence** ; rétrocompatible (les
+  champs existants restent globaux ou de sous-ensemble). La suppression d'une
+  référence est bloquée si elle porte des champs.
+- Reste : portée des **règles qualité** par référence, câblage UI (référentiel +
+  cascade de saisie), fiches interne/publique et mobile (lots suivants).
 
 Tests : `test_reference_repository.py` (CRUD complet, SQLite) + `test_alembic_no_drift.py`
 (migration appliquée + parité modèle vérifiées sur MariaDB testcontainers).
