@@ -68,6 +68,51 @@ class Category(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class Reference(Base):
+    """Référence (version) d'un sous-ensemble : un code court + sa désignation claire.
+
+    3e niveau du catalogue produit, sous le sous-ensemble. Un sous-ensemble
+    (ex. « Tête ») peut exister en plusieurs versions référencées : chaque
+    référence porte un ``code`` court (ex. « TPN52 », la contraction) et une
+    ``designation`` textuelle claire (ex. « Tête T4 CCT avec carte HF »), saisie
+    par un administrateur et affichée en lecture seule aux opérateurs.
+
+    Le n° de série pointe vers une référence à l'affectation (cf.
+    ``Product.reference_id``). ``family_id`` (déductible du sous-ensemble) est
+    conservé explicitement au niveau catalogue pour filtrer par produit sans
+    jointure. ``code`` est unique dans tout le catalogue. ``is_active`` archive
+    une référence (la retire des menus de saisie) sans détruire l'historique des
+    produits qui la portent déjà.
+    """
+
+    __tablename__ = "product_references"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sous_ensemble_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("sous_ensemble_produit.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    family_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("product_families.id", ondelete="SET NULL")
+    )
+    code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    designation: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="", server_default=text("''")
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("1")
+    )
+    sort_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 
@@ -122,6 +167,12 @@ class Product(Base):
     )
     sous_ensemble_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("sous_ensemble_produit.id", ondelete="SET NULL")
+    )
+    # v2.31.0 : référence (version) choisie à l'affectation. NULL pour les lignes
+    # antérieures ou non encore affectées ; l'obligation de saisie à l'affectation
+    # est portée par l'UI/API (lots suivants), pas par le schéma.
+    reference_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("product_references.id", ondelete="SET NULL")
     )
     produit: Mapped[str] = mapped_column(String(150), nullable=False)
     statut: Mapped[str] = mapped_column(String(100), nullable=False)

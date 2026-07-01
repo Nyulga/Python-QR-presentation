@@ -19,6 +19,7 @@ from app.domain.repositories.base import (
     _bounded_int,
 )
 from app.domain.repositories.category import CategoryRepository
+from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.error_log import ErrorLogRepository
 from app.domain.repositories.layout import (
     PageModuleLayoutRepository,
@@ -60,6 +61,7 @@ __all__ = [
     "ProductRepository",
     "QualityControlRepository",
     "QualityControlRuleRepository",
+    "ReferenceRepository",
     "SavRepository",
     "SerialGenerationRepository",
     "TableColumnLayoutRepository",

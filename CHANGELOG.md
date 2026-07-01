@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.31.0
+
+**feat(catalogue) : références/désignations — 3e niveau sous le sous-ensemble (socle données).**
+
+Introduit les « références » : un sous-ensemble peut exister en plusieurs
+versions référencées, chaque référence portant un **code** court (ex. « TPN52 »,
+la contraction) et une **désignation** textuelle claire (ex. « Tête T4 CCT avec
+carte HF »), saisie par un administrateur et affichée en lecture seule aux
+opérateurs. Un numéro de série pointera vers sa référence à l'affectation.
+
+- Nouvelle table `product_references` (id, `sous_ensemble_id`, `family_id`,
+  `code` UNIQUE global, `designation`, `is_active`, `sort_order`) + colonne
+  `Serial_Number.reference_id` (nullable). Migration `0005_add_product_references`
+  (additive, réversible).
+- `ReferenceRepository` : liste par sous-ensemble (actives / archivées), recherche
+  par code/id, création (code unique global, `family_id` déduit du sous-ensemble),
+  renommage, **archivage** (`is_active`) et **suppression bloquée** si la référence
+  est utilisée par un produit (aucune perte d'historique).
+- Socle uniquement : le câblage UI (référentiel + cascade de saisie), la portée
+  des contrôles qualité / champs par référence, les fiches interne/publique et le
+  mobile arrivent dans les lots suivants de la campagne.
+
+Tests : `test_reference_repository.py` (CRUD complet, SQLite) + `test_alembic_no_drift.py`
+(migration appliquée + parité modèle vérifiées sur MariaDB testcontainers).
+
 ## 2.27.2
 
 **fix(alembic) : id de révision miroir 0003 trop long pour MariaDB (`VARCHAR(32)`).**
