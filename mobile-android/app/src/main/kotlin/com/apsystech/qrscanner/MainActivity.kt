@@ -56,6 +56,14 @@ import com.apsystech.qrscanner.scan.ScanSerialResolution
 import com.apsystech.qrscanner.scan.ScanTokenResolver
 import com.apsystech.qrscanner.storage.MobilePreferences
 import com.apsystech.qrscanner.storage.OfflineScanStore
+import com.apsystech.qrscanner.ui.CustomFieldEditor
+import com.apsystech.qrscanner.ui.HomeStatItem
+import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
+import com.apsystech.qrscanner.ui.ManufacturingStockEditor
+import com.apsystech.qrscanner.ui.ProductAssignmentEditor
+import com.apsystech.qrscanner.ui.QualityCheckEditor
+import com.apsystech.qrscanner.ui.QualityEditor
+import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScanner
@@ -4007,56 +4015,3 @@ class MainActivity : AppCompatActivity() {
   }
 
 }
-
-
-data class HomeStatItem(
-  val label: String,
-  val value: Int,
-  val colorRes: Int
-)
-
-
-data class QualityEditor(
-  val serial: String,
-  val checkEditors: List<QualityCheckEditor>,
-  val commentInput: EditText,
-  val moveToStockInput: CheckBox,
-  val options: List<Pair<String, String>>,
-  val qualityStep: Int
-)
-
-data class QualityCheckEditor(
-  val rule: QualityRuleDto,
-  val spinner: Spinner
-)
-
-data class ProductAssignmentEditor(
-  val familySpinner: Spinner,
-  val productSpinner: Spinner
-)
-
-data class ManufacturingFinishEditor(
-  val serial: String,
-  val selectedInput: CheckBox,
-  val dateInput: EditText,
-  val orderInput: EditText,
-  val customEditors: List<CustomFieldEditor>
-)
-
-data class ManufacturingStockEditor(
-  val serial: String,
-  val selectedInput: CheckBox,
-  val customEditors: List<CustomFieldEditor>
-)
-
-data class SystemFieldEditor(
-  val key: String,
-  val input: EditText? = null,
-  val spinner: Spinner? = null
-)
-
-data class CustomFieldEditor(
-  val fieldId: Int,
-  val input: EditText? = null,
-  val spinner: Spinner? = null
-)

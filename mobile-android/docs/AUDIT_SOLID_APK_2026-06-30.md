@@ -5,6 +5,16 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.40
+
+Lot 10 SOLID realise : extraction des modeles d'ecran Android dans `ui/EditorModels.kt`.
+
+Effet architectural : `MainActivity.kt` ne porte plus les data classes d'editeurs UI en fin de fichier. Elles restent dans un package UI explicite, car elles dependent encore de widgets Android (`EditText`, `Spinner`, `CheckBox`).
+
+Comportement attendu inchange : memes champs, memes formulaires, meme rendu et memes workflows atelier.
+
+Limite assumee : ces modeles ne sont pas encore purs JVM ; leur extraction sert d'abord a nettoyer le god-file et clarifier les responsabilites.
+
 ## Revision appliquee - 2026-07-01 - v0.9.39
 
 Lot 9 SOLID realise : extraction des modeles locaux de scan dans `scan/ScanModels.kt`.

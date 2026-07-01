@@ -27,6 +27,27 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.40 SOLID lot 10 modeles UI editeurs
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/ui/EditorModels.kt`.
+- Les data classes `HomeStatItem`, `QualityEditor`, `QualityCheckEditor`, `ProductAssignmentEditor`, `ManufacturingFinishEditor`, `ManufacturingStockEditor`, `SystemFieldEditor` et `CustomFieldEditor` quittent `MainActivity.kt`.
+- Ces modeles restent dans un package UI car ils referencent encore des widgets Android.
+- Compatibilite v0.9.39 conservee : aucun changement de champs, formulaires, rendu ou workflow.
+- Version APK : `versionCode=50`, `versionName=0.9.40`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK apres relance avec timeout plus large.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=50`, `versionName=0.9.40`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
 ### 2026-07-01 - Codex - APK v0.9.39 SOLID lot 9 modeles scan locaux
 
 Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
@@ -450,4 +471,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.39 SOLID lot 9 modeles scan locaux*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.40 SOLID lot 10 modeles UI editeurs*

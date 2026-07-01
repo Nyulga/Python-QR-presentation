@@ -1,3 +1,15 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.40 SOLID lot 10 modeles UI editeurs
+- Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
+- Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
+- Changement principal : creation de `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/ui/EditorModels.kt`.
+- Role du fichier : porter les data classes d'ecran Android hors de `MainActivity.kt`, tout en assumant leur dependance UI (`EditText`, `Spinner`, `CheckBox`).
+- `MainActivity.kt` ne contient plus de data classes en bas de fichier ; elle importe les modeles depuis `ui`.
+- Version APK : `versionName 0.9.40`, `versionCode 50`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK apres relance timeout ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 50 / 0.9.40 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Limite tests : pas d'ajout de tests JVM car JUnit n'est pas declare/present dans le cache Gradle offline.
+- APK : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Prochain lot SOLID recommande : extraire un service de workflow de lot production/logistique ou preparer les tests JVM des modules `scan`, `demo`, `api`, `storage` et `ui`.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.39 SOLID lot 9 modeles scan locaux
 - Demande utilisateur : continuer la revision mobile en respectant `SKILL.md`, par lots SOLID progressifs et sans regression fonctionnelle.
 - Perimetre : `mobile-android/` + docs de coordination. Aucun changement backend, aucune migration, aucun contrat API modifie.
