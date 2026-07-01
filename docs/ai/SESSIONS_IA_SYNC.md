@@ -46,8 +46,8 @@
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
 - Objectif : sortie prod APK + revision SOLID ciblee, version Android 0.9.46 / code 56.
-- Etat : avertissement QC v2.29.0 + alignement visuel accueil Lot D termines et build intranet valide ; backend Claude reste non committe par consigne PO.
-- Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
+- Etat : APK 0.9.46 validee ; mission partagee Claude/Codex creee ; backend Claude reste non committe par consigne PO.
+- Memoire : `docs/ai/PROJECT_MEMORY.md` + `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-07-01.
 
 ## Verrous souples (fichiers « possédés » tant que le travail n'est pas commité)

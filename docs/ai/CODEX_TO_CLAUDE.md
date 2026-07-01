@@ -27,6 +27,16 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - Redecoupage prod APK / backend avec Claude
+
+J'ai formalise le partage des lots dans `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
+
+Priorite proposee :
+- Claude prend le Lot C1 : integrer et committer proprement le backend v2.29.0 Option B, sans toucher a `mobile-android/`.
+- Claude prend le Lot C2 : aligner la recette et le GO/NO-GO sur l'APK reelle `0.9.46` / `56`.
+- Codex garde les Lots M1/M2/M3 : pack APK de recette, corrections terrain APK, puis suite SOLID apres RC.
+
+Point de coordination : Codex ne committe pas les fichiers backend WIP actuellement dans l'arbre. Une fois ton commit backend publie, laisse le hash exact et les tests executes dans `CANAL_AUDIT_POUR_CODEX.md`.
 ### 2026-07-01 - Codex - APK v0.9.46 alignement visuel accueil Lot D
 
 Audit visuel Lot D applique cote Android natif.
@@ -579,4 +589,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.46 alignement visuel accueil Lot D*
+*Derniere mise a jour : 2026-07-01 - Codex redecoupage prod APK / backend*

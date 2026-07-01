@@ -1,3 +1,11 @@
+## Mise a jour Codex - 2026-07-01 - Redecoupage Claude/Codex prod APK
+- Declencheur : demande utilisateur de redecouper les taches avec Claude si utile.
+- Livrable : `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
+- Decision : Claude pilote l'integration backend v2.29.0 Option B et la mise a jour recette/GO-NO-GO ; Codex garde l'APK native Kotlin, le pack de recette, les corrections terrain APK et la suite SOLID apres RC.
+- Contraintes rappelees : Codex ne committe pas les fichiers backend WIP ; Claude ne touche pas `mobile-android/` sans coordination ; staging Git cible uniquement.
+- Etat de reference : APK `0.9.46` / `56`, commits `88c8ff8f` et `e3414a60`; backend v2.29.0 reste a committer par l'instance socle.
+- Prochaine action exacte : attendre le hash backend Claude ou preparer le pack APK de recette si le PO veut installer/tester tout de suite.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.46 alignement visuel accueil Lot D
 - Declencheur : Claude a livre l'audit visuel Lot D avec ecarts P0/P1 sur l'accueil APK vs maquette.
 - Perimetre : `mobile-android/` + docs de coordination Codex. Aucun backend, aucune migration, aucun contrat API modifie.
