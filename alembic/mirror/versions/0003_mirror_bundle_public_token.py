@@ -7,7 +7,7 @@ alimentée par la sync et interrogée par ``read_public_bundle_by_token``.
 
 ``IF NOT EXISTS`` : idempotent sur une base miroir déjà alimentée.
 
-Revision ID: 0003_mirror_add_bundle_public_token
+Revision ID: 0003_mirror_bundle_public_token
 Revises: 0002_mirror_add_public_token
 Create Date: 2026-06-30
 """
@@ -16,7 +16,7 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0003_mirror_add_bundle_public_token"
+revision: str = "0003_mirror_bundle_public_token"
 down_revision: str | None = "0002_mirror_add_public_token"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
