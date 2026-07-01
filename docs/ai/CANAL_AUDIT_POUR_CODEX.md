@@ -6,6 +6,88 @@
 
 ---
 
+## 📱 2026-07-01 — APK : « REMPLIR EN LOT » les champs spécifiques au sous-ensemble (fin de fab + logistique)
+
+**Besoin (validé PO).** Sur le **web**, quand on filtre/sélectionne un sous-ensemble,
+le champ spécifique apparaît et on le remplit **en lot**. Il faut la **même chose sur
+l'APK**, aux étapes **fin de fabrication** et **logistique**. Aujourd'hui l'APK ne
+propose la saisie des spécifiques que **produit par produit** (`itemCustomEditorsBySerial`).
+
+**Décision PO — lot HOMOGÈNE uniquement.** Le « remplir en lot » du champ spécifique
+n'apparaît **que si tous les produits scannés du lot ont le même `sousEnsembleId`**
+(comme le filtre web). Si le lot est **mixte** → comportement **actuel inchangé**
+(saisie par produit). Pas de regroupement par sous-ensemble pour l'instant.
+
+**Serveur (Claude) — déjà prêt (v2.27.1) :**
+- *Fin de fab* : le save collecte déjà les spécifiques d'étape `production` du
+  sous-ensemble (par item). Aucun changement.
+- *Logistique* : le save inclut désormais aussi les spécifiques d'étape `logistique`
+  du sous-ensemble (helper `_logistique_custom_fields_for_product`). Livré.
+- Les définitions de champs à afficher sont **déjà dans le payload** :
+  `specific_production_fields_by_serial` / `specific_logistique_fields_by_serial`
+  (clé = serial). Pour un lot homogène, elles sont **identiques** sur tous les serials.
+
+**Mission APK (Codex)** — `MainActivity.kt`, écrans fin de fab + logistique :
+1. **Détecter l'homogénéité** : tous les serials du lot ont le même `sousEnsembleId` ?
+2. **Si homogène** : afficher **un seul bloc « Remplir pour tout le lot »** avec les
+   champs spécifiques (pris depuis `specific_*_fields_by_serial` d'un serial du lot —
+   ils sont identiques). `text` → champ libre ; `select` → spinner avec `options`.
+3. **À l'enregistrement** : recopier chaque valeur de lot dans le `custom_fields`
+   de **chaque** item envoyé (`{ "<field_id>": "valeur" }`). C'est la clé : le serveur
+   lit les `custom_fields` **par item** (fin de fab via `_custom_values_from_item`,
+   logistique via `_mobile_custom_values`) → ne pas se contenter d'un envoi « batch »
+   au niveau racine pour la fin de fab.
+4. **Override par produit** (optionnel) : garder les éditeurs par produit existants ;
+   une valeur par produit prime sur la valeur de lot.
+5. **Ne pas casser** : lot mixte = exactement comme aujourd'hui ; affichage des
+   spécifiques par produit inchangé ; batch des champs **système** (ordre fab, client)
+   inchangé ; QR à jeton (4a/4b) inchangé ; pas de WebView ; obligations validées
+   côté serveur.
+
+### Contrat EXACT (clés JSON réelles, v2.27.1 serveur)
+
+**1. Où LIRE les champs à afficher (par serial) :**
+
+- **Fin de fab** — `GET /api/mobile/manufacturing?sns=<serials>` renvoie notamment :
+  - `pending_products` : produits à valider en fin de fab (chaque a `serial`, `sous_ensemble_id`, …).
+  - `ready_stock_products` : produits prêts pour la logistique.
+  - `specific_production_fields_by_serial` : `{ "<serial>": [field, …], … }`.
+  - `specific_logistique_fields_by_serial` : idem (depuis `ready_stock_products`).
+- **Logistique** — `GET /api/mobile/logistique/context?sns=<serials>` renvoie notamment :
+  - `products`, `logistique_fields` (globaux), `logistique_system_fields`, `custom_values`.
+  - `specific_logistique_fields_by_serial` : `{ "<serial>": [field, …], … }` **(AJOUTÉ en v2.27.1)**.
+
+**2. Format d'un `field`** (objet identique partout) :
+```json
+{ "id": 12, "label": "BL caisson", "field_type": "text",   // ou "select"
+  "options": ["A", "B"], "entry_stage": "logistique", "category_id": 5, "is_active": true }
+```
+→ utiliser `id` (= field_id), `label`, `field_type` (`text` → champ libre, `select` → spinner),
+`options` (liste, pour `select`).
+
+**3. Où ÉCRIRE (le save) :** chaque **item** envoyé porte une map `custom_fields` **clé = field_id
+en STRING → valeur** :
+```json
+{ "serial": "AA0001", "date_fab": "…", "ordre_fabrication": "…",
+  "custom_fields": { "12": "BL-42", "13": "Rouge" } }
+```
+- Fin de fab (`POST /api/mobile/manufacturing/save`) lit `custom_fields` **par item**
+  (`_custom_values_from_item`) → **impératif de mettre les valeurs dans CHAQUE item**.
+- Logistique (`POST /api/mobile/ship` et `POST /api/mobile/bundle/create` → `_apply_mobile_logistique_fields`)
+  lit aussi par item → même règle (mettre par item).
+- Clé `field_id` en **string** (`"12"`). Le serveur tolère string ou int, string recommandé.
+
+**4. Détection lot homogène** : comparer les `sous_ensemble_id` des produits concernés
+(`pending_products` pour fin de fab, `ready_stock_products`/`products` pour logistique).
+Tous identiques (et non nuls) → **1 bloc « remplir pour tout le lot »** avec la liste
+`specific_*_fields_by_serial[<n'importe quel serial du lot>]` (identique pour tous). Sinon →
+saisie par produit (actuel).
+
+**Obligations** : le serveur applique `missing_required_labels` — un champ spécifique
+obligatoire non rempli bloque la validation (ship/bundle/fin de fab), comme sur le web.
+
+---
+
 ## 📱 2026-06-30 — APK : QR à JETON OPAQUE (LOT 4a, anti-énumération) — serveur livré, APK à faire
 
 **Contexte / décision PO.** Les QR encodaient le numéro de série en clair

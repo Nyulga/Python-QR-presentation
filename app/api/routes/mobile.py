@@ -173,6 +173,26 @@ def _mobile_custom_values(
     return values
 
 
+def _logistique_custom_fields_for_product(
+    field_repo: ProductFieldRepository,
+    base_fields: list[dict[str, object]],
+    product: dict[str, object],
+) -> list[dict[str, object]]:
+    """Champs custom logistique à enregistrer pour CE produit.
+
+    Globaux affichés (``base_fields``) + champs **spécifiques** (étape logistique)
+    du sous-ensemble du produit. Parité avec la fin de fabrication, qui collecte
+    déjà ses spécifiques : sans cela, une valeur de champ spécifique logistique
+    saisie (par lot homogène ou par produit) ne serait pas enregistrée à cette
+    étape (le save n'itérait que les globaux), provoquant un blocage de la
+    validation qui, elle, les exige déjà.
+    """
+    specific = field_repo.active_specific_fields(
+        product.get("sous_ensemble_id"), "logistique"
+    )
+    return list(base_fields) + specific
+
+
 def _apply_mobile_logistique_fields(
     data: dict[str, object],
     serials: list[str],
@@ -199,7 +219,8 @@ def _apply_mobile_logistique_fields(
         product = rows_by_serial.get(serial)
         if not product:
             continue
-        values = _mobile_custom_values(data, item, custom_fields)
+        product_fields = _logistique_custom_fields_for_product(field_repo, custom_fields, product)
+        values = _mobile_custom_values(data, item, product_fields)
         if not values:
             continue
         old, new, changed = field_repo.save_values(int(product["id"]), values, user)
@@ -291,6 +312,32 @@ def _prepare_mobile_logistique_action(
     return serials, order_number, products, None
 
 
+def _specific_fields_by_serial(
+    fields: ProductFieldRepository,
+    rows: list[dict[str, object]],
+    stage: str,
+) -> dict[str, list[dict[str, object]]]:
+    """Champs perso SPÉCIFIQUES (étape ``stage``, actifs) du sous-ensemble, par
+    numéro de série.
+
+    Clé = serial → liste de champs au format ``_field_dict`` (``id``, ``label``,
+    ``field_type`` "text"/"select", ``options`` liste…). Pour un lot **homogène**
+    (même sous-ensemble), tous les serials pointent la MÊME liste → l'APK n'en
+    montre qu'un seul jeu. Additif : l'ancienne APK ignore ces clés.
+    """
+    cache: dict[int, list[dict[str, object]]] = {}
+    out: dict[str, list[dict[str, object]]] = {}
+    for row in rows:
+        cat = int(row.get("sous_ensemble_id") or 0)
+        if not cat:
+            continue
+        if cat not in cache:
+            cache[cat] = fields.active_specific_fields(cat, stage)
+        if cache[cat]:
+            out[str(row["serial"])] = cache[cat]
+    return out
+
+
 def _logistique_context_payload(
     request: Request,
     user,
@@ -307,6 +354,11 @@ def _logistique_context_payload(
             "products": rows,
             "logistique_fields": _logistique_displayed_custom_fields(db),
             "logistique_system_fields": _logistique_system_fields(AppSettingRepository(db)),
+            # LOT champs spécifiques par lot : expose aussi les spécifiques d'étape
+            # logistique pour que l'APK les affiche (le save les enregistre déjà).
+            "specific_logistique_fields_by_serial": _specific_fields_by_serial(
+                fields, rows, "logistique"
+            ),
             "custom_values": {
                 row["serial"]: {
                     str(field_id): value
@@ -364,19 +416,6 @@ def _manufacturing_payload(
     # Champs perso SPECIFIQUES au sous-ensemble, par numero de serie (v2.23.4).
     # Additif : l'ancienne APK ignore ces cles ; la nouvelle (cf CANAL Codex) les
     # rend par produit. Les champs globaux restent dans production/logistique_fields.
-    def _specific_by_serial(rows: list[dict], stage: str) -> dict[str, list[dict]]:
-        cache: dict[int, list[dict]] = {}
-        out: dict[str, list[dict]] = {}
-        for row in rows:
-            cat = int(row.get("sous_ensemble_id") or 0)
-            if not cat:
-                continue
-            if cat not in cache:
-                cache[cat] = fields.active_specific_fields(cat, stage)
-            if cache[cat]:
-                out[row["serial"]] = cache[cat]
-        return out
-
     payload = mobile_base_payload(request, user, CategoryRepository(db))
     payload.update(
         {
@@ -386,8 +425,12 @@ def _manufacturing_payload(
             "ready_stock_products": ready_stock_rows,
             "production_fields": fields.active_fields("production"),
             "logistique_fields": fields.active_fields("logistique"),
-            "specific_production_fields_by_serial": _specific_by_serial(pending_rows, "production"),
-            "specific_logistique_fields_by_serial": _specific_by_serial(ready_stock_rows, "logistique"),
+            "specific_production_fields_by_serial": _specific_fields_by_serial(
+                fields, pending_rows, "production"
+            ),
+            "specific_logistique_fields_by_serial": _specific_fields_by_serial(
+                fields, ready_stock_rows, "logistique"
+            ),
             "custom_values": values_by_serial,
             "finished_manufacturing_status": FINISHED_MANUFACTURING_STATUS,
             "stock_status": STOCK_LOCATION,

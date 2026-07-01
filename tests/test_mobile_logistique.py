@@ -216,3 +216,43 @@ def test_mobile_bundle_requires_all_logistique_fields_and_ships(mobile_client, s
         assert {row.statut for row in rows} == {"Expédié"}
     finally:
         db.close()
+
+
+def test_mobile_logistique_context_exposes_subensemble_specific_fields(
+    mobile_client, sqlite_session_factory
+):
+    """Le contexte logistique expose les champs spécifiques (étape logistique) du
+    sous-ensemble, par serial — ce que l'APK affichera pour la saisie « par lot »."""
+    from app.domain.models import Category, Product, ProductCustomField
+
+    _login(mobile_client, sqlite_session_factory)
+    db = sqlite_session_factory()
+    try:
+        category = Category(nom="Caisson Muza")
+        db.add(category)
+        db.flush()
+        db.add(
+            Product(
+                serial="GLA-SPEC-001", produit="Caisson Muza", statut="Produit fabriqué",
+                emplacement="Stock", sous_ensemble_id=category.id,
+                date_fab="2026-06-01", ordre_fabrication="OF-SPEC",
+            )
+        )
+        db.add(
+            ProductCustomField(
+                field_key="bl_specifique", label="BL spécifique", field_type="text",
+                entry_stage="logistique", is_active=True, category_id=category.id,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    response = mobile_client.get(
+        "/api/mobile/logistique/context", params={"sns": "GLA-SPEC-001"}
+    )
+
+    assert response.status_code == 200
+    specifics = response.json()["specific_logistique_fields_by_serial"]
+    assert "GLA-SPEC-001" in specifics
+    assert [f["label"] for f in specifics["GLA-SPEC-001"]] == ["BL spécifique"]
