@@ -1,21 +1,21 @@
-Innled QR Mobile v0.9.43 - SOLID lot 13 preparation actions logistique
+Innled QR Mobile v0.9.44 - Lot B affichage retours qualite batch
 
 Date : 2026-07-01
 
 Objectif :
-- Avancer pendant que Claude traite le Lot A contrats backend mobiles.
-- Sortir les validations locales communes bundle/expedition hors de `MainActivity.kt`.
-- Conserver strictement les comportements de v0.9.42 : memes endpoints, memes payloads, memes messages de blocage, memes champs specifiques par serial.
-- Ne pas modifier le backend ni les contrats pendant l'audit Claude.
+- Integrer le retour du Lot A Claude sur les endpoints batch.
+- Ne plus perdre `message`, `errors` et `attention_serials` apres `quality/save`.
+- Conserver strictement les comportements de v0.9.43 : memes endpoints, memes payloads, memes workflows atelier.
 
 Version Android :
-- versionName 0.9.43
-- versionCode 53
+- versionName 0.9.44
+- versionCode 54
 
 Changements Kotlin :
-- `logistics/LogisticsActionPreparer.kt` : nouveau preparateur pur pour les actions logistique de lot.
-- `MainActivity.kt` : delegue la presence du lot, le numero de commande, le nettoyage des champs et la verification client au preparateur.
-- `bundle/create` et `ship` continuent d'envoyer les memes `serials`, `order_number`, `system_fields`, `custom_fields` et `items`.
+- `ApsysApi.kt` : `MobileQualityResponse` lit maintenant `attention_serials`.
+- `MainActivity.kt` : l'ecran qualite accepte un feedback de sauvegarde et l'affiche apres refresh.
+- Les dialogues de lot qualite ajoutent le message serveur, les erreurs et les serials a verifier.
+- Le refresh post-save conserve le payload qualite recalcule tout en recollant les retours batch du POST.
 
 Builds recommandes :
 - Intranet : `./scripts/build-clean-apk.ps1 -Variant intranetRelease -Offline`
@@ -23,13 +23,12 @@ Builds recommandes :
 - Tous : `./scripts/build-clean-apk.ps1 -Variant all -Offline`
 
 Validations executees pour ce lot :
-- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite apres relance timeout.
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
 - `:app:assembleIntranetRelease` : OK en mode memoire reduite.
-- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 53, versionName 0.9.43.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 54, versionName 0.9.44.
 - `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
 
 Notes :
 - Ce lot ne change aucun contrat backend et n'ajoute aucune migration.
-- Claude garde le Lot A contrats backend mobiles ; Codex n'a pas modifie `CANAL_AUDIT_POUR_CODEX.md`.
-- Tests unitaires toujours non ajoutes : JUnit n'est pas declare ni disponible dans le cache Gradle offline actuel.
-- Prochain lot SOLID recommande : extraire un workflow de scan/logistique plus large apres retour Claude sur les contrats, ou preparer les tests JVM des modules purs.
+- Il applique une exigence du Lot A Claude : afficher les retours batch `message` + `errors` + `attention_serials`.
+- Tests unitaires Android toujours non ajoutes : JUnit n'est pas declare ni disponible dans le cache Gradle offline actuel.

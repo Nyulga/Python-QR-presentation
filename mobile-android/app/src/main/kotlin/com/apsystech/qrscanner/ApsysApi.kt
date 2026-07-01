@@ -527,6 +527,7 @@ data class MobileQualityResponse(
   @SerializedName("csrf_token") val csrfToken: String? = null,
   val message: String? = null,
   val errors: List<String>? = null,
+  @SerializedName("attention_serials") val attentionSerials: List<String>? = null,
   @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
   @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
   val products: List<ProductDto>? = null,

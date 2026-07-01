@@ -27,6 +27,22 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.44 Lot B retours qualite batch
+
+Retour Lot A Claude pris en compte cote APK : les endpoints batch doivent afficher `message`, `errors` et `attention_serials`.
+
+Fait cote Android :
+- `ApsysApi.kt` : ajout DTO `attention_serials` dans `MobileQualityResponse`.
+- `MainActivity.kt` : `quality/save` conserve le feedback du POST meme apres refresh du contexte qualite.
+- Les dialogues de lot qualite affichent maintenant le message serveur, les erreurs et les serials a verifier.
+- Compatibilite v0.9.43 conservee : aucun endpoint ni payload modifie.
+- Version APK : `versionCode=54`, `versionName=0.9.44`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 54, versionName 0.9.44.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
 ### 2026-07-01 - Codex - APK v0.9.43 SOLID lot 13 preparation actions logistique
 
 Pendant que Claude traite le Lot A contrats backend mobiles, Codex a avance sur un lot APK interne sans changement de contrat.
@@ -524,4 +540,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.43 SOLID lot 13 preparation actions logistique*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.44 Lot B retours qualite batch*

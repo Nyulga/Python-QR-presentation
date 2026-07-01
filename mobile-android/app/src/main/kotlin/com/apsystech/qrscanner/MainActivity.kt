@@ -3298,7 +3298,11 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun showQualityScreen(serial: String = "", batchSerials: List<String> = emptyList()) {
+  private fun showQualityScreen(
+    serial: String = "",
+    batchSerials: List<String> = emptyList(),
+    feedback: MobileQualityResponse? = null
+  ) {
     val cleanBatch = batchSerials
       .map { it.trim().uppercase(Locale.ROOT) }
       .filter { it.isNotBlank() }
@@ -3311,8 +3315,7 @@ class MainActivity : AppCompatActivity() {
       { it.quality(serial, batchQuery) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
+      showQualityFeedback(feedback ?: response)
       val editors = mutableListOf<QualityEditor>()
       val options = qualityOptions(response.qualityLabels)
       response.products.orEmpty().forEach { product ->
@@ -3379,6 +3382,28 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  private fun showQualityFeedback(response: MobileQualityResponse) {
+    qualityFeedbackLines(response).forEachIndexed { index, line ->
+      addText(line, textSize = if (index == 0) 15f else 13f, bold = true)
+    }
+  }
+
+  private fun qualityFeedbackLines(response: MobileQualityResponse): List<String> {
+    val lines = mutableListOf<String>()
+    response.message?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+    lines.addAll(response.errors.orEmpty().filter { it.isNotBlank() })
+    response.attentionSerials.orEmpty()
+      .filter { it.isNotBlank() }
+      .takeIf { it.isNotEmpty() }
+      ?.let { lines.add("A verifier : ${it.joinToString(", ")}") }
+    return lines
+  }
+
+  private fun qualityDialogMessage(base: String, response: MobileQualityResponse): String {
+    val feedback = qualityFeedbackLines(response).joinToString("\n")
+    return if (feedback.isBlank()) base else "$base\n\n$feedback"
+  }
+
   private fun qualityOptions(labels: Map<String, String>?): List<Pair<String, String>> {
     val source = labels ?: mapOf(
       "en_attente" to "A controler",
@@ -3439,9 +3464,15 @@ class MainActivity : AppCompatActivity() {
           if (batchSerials.isEmpty()) {
             saved
           } else {
-            readJson(
+            val refreshed = readJson(
               api().quality("", batchSerials.joinToString(",")),
               MobileQualityResponse::class.java
+            )
+            refreshed.copy(
+              csrfToken = refreshed.csrfToken ?: saved.csrfToken,
+              message = saved.message ?: refreshed.message,
+              errors = saved.errors ?: refreshed.errors,
+              attentionSerials = saved.attentionSerials ?: refreshed.attentionSerials
             )
           }
         }
@@ -3450,7 +3481,7 @@ class MainActivity : AppCompatActivity() {
         .onSuccess { response ->
           updateCsrf(response.csrfToken)
           if (batchSerials.isEmpty()) {
-            showQualityScreen()
+            showQualityScreen(feedback = response)
           } else {
             handleBatchQualitySaved(response, batchSerials)
           }
@@ -3483,7 +3514,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         AlertDialog.Builder(this)
           .setTitle("Lot non conforme")
-          .setMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.")
+          .setMessage(qualityDialogMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.", response))
           .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
           .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
           .show()
@@ -3493,7 +3524,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         AlertDialog.Builder(this)
           .setTitle("Controle qualite OK")
-          .setMessage("Remplis la fiche fin de fabrication avant l'entree en stock.")
+          .setMessage(qualityDialogMessage("Remplis la fiche fin de fabrication avant l'entree en stock.", response))
           .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
           .setPositiveButton("Fiche fin fabrication") { _, _ -> showManufacturingScreen(relevantSerials) }
           .show()
@@ -3501,7 +3532,7 @@ class MainActivity : AppCompatActivity() {
       hasMultipleSteps && canContinue -> {
         AlertDialog.Builder(this)
           .setTitle("Etape enregistree")
-          .setMessage("Une autre etape de controle est disponible pour ce lot.")
+          .setMessage(qualityDialogMessage("Une autre etape de controle est disponible pour ce lot.", response))
           .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
           .setPositiveButton("Controle suivant") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
           .show()
@@ -3509,7 +3540,7 @@ class MainActivity : AppCompatActivity() {
       else -> {
         AlertDialog.Builder(this)
           .setTitle("Controle enregistre")
-          .setMessage("Le lot reste en controle qualite.")
+          .setMessage(qualityDialogMessage("Le lot reste en controle qualite.", response))
           .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
           .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
           .show()

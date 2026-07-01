@@ -5,6 +5,15 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.44
+
+Lot B prod realise apres audit Claude Lot A : affichage complet des retours `quality/save`.
+
+Effet fonctionnel : l'APK conserve et affiche `message`, `errors` et `attention_serials` renvoyes par le serveur, meme lorsque l'ecran qualite recharge le contexte du lot apres sauvegarde.
+
+Comportement attendu inchange : aucun endpoint, payload ou workflow modifie. Les dialogues de lot qualite affichent simplement le feedback serveur en plus du message d'orientation existant.
+
+Limite assumee : pas encore de tests JVM Android faute de dependance JUnit dans le cache offline.
 ## Revision appliquee - 2026-07-01 - v0.9.43
 
 Lot 13 SOLID realise : extraction de la preparation locale des actions logistique dans `logistics/LogisticsActionPreparer.kt`.

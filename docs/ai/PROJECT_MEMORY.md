@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.44 Lot B retours qualite batch
+- Declencheur : Claude a termine le Lot A contrats backend mobiles et signale que les endpoints batch doivent afficher `message`, `errors` et `attention_serials`.
+- Perimetre : `mobile-android/` + docs de coordination Codex. Les fichiers Claude (`CANAL_AUDIT_POUR_CODEX.md`, tests Python Lot A) ne sont pas modifies par Codex.
+- Changement principal : `MobileQualityResponse` lit `attention_serials`, et `saveQuality` conserve le feedback du POST apres refresh du contexte qualite.
+- Effet utilisateur : les retours de `quality/save` restent visibles sur l'ecran ou dans le dialogue de lot, au lieu d'etre perdus par le rechargement.
+- Compatibilite : aucun endpoint ni payload modifie ; manufacturing affichait deja `message` + `errors`, bundle/ship testent deja `status == "ok"`.
+- Version APK : `versionName 0.9.44`, `versionCode 54`.
+- Validation : :app:compileIntranetReleaseKotlin OK en mode memoire reduite ; :app:assembleIntranetRelease OK en mode memoire reduite ; apt confirme 54 / 0.9.44 ; pksigner verify OK v1/v2 avec warnings META-INF non bloquants. Tests Claude Lot A executes en lecture : .venv\\Scripts\\python.exe -m pytest tests\\test_mobile_resolve_token.py tests\\test_mobile_workflows.py -q -> 21 passed, 3 warnings non bloquants.
+- Prochain lot recommande : attendre les eventuels retours de recette Claude ou continuer la stabilisation APK sans changement de contrat.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.43 SOLID lot 13 preparation actions logistique
 - Demande utilisateur : Claude prend le Lot A contrats backend mobiles ; Codex avance sur ce qui est possible sans changer de contrat.
 - Perimetre : `mobile-android/` + docs de coordination Codex. `docs/ai/CANAL_AUDIT_POUR_CODEX.md` et `tests/test_mobile_resolve_token.py` semblent etre du travail Claude et n'ont pas ete modifies par Codex.
