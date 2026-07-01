@@ -19,7 +19,14 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.domain.models import Category, Product, ProductCustomField, Reference, utc_now
+from app.domain.models import (
+    Category,
+    Product,
+    ProductCustomField,
+    QualityControlRule,
+    Reference,
+    utc_now,
+)
 
 
 class ReferenceRepository:
@@ -159,18 +166,28 @@ class ReferenceRepository:
     def config_count(self, reference_id: int) -> int:
         """Nombre d'éléments de configuration scopés à cette référence.
 
-        v2.31.0 : champs personnalisés spécifiques à la référence. (Les règles
-        qualité s'ajouteront ici au lot suivant.) Sert à bloquer la suppression
-        d'une référence qui porte de la configuration, sans perte silencieuse.
+        v2.31.0 : champs personnalisés + règles qualité spécifiques à la référence.
+        Sert à bloquer la suppression d'une référence qui porte de la configuration,
+        sans perte silencieuse.
         """
-        return int(
+        rid = int(reference_id or 0)
+        fields = (
             self.db.scalar(
                 select(func.count())
                 .select_from(ProductCustomField)
-                .where(ProductCustomField.reference_id == int(reference_id or 0))
+                .where(ProductCustomField.reference_id == rid)
             )
             or 0
         )
+        rules = (
+            self.db.scalar(
+                select(func.count())
+                .select_from(QualityControlRule)
+                .where(QualityControlRule.reference_id == rid)
+            )
+            or 0
+        )
+        return int(fields) + int(rules)
 
     def delete_unused(self, reference_id: int) -> tuple[bool, str, int]:
         """Supprime une référence UNIQUEMENT si rien ne la porte.

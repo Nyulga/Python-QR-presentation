@@ -23,8 +23,13 @@ opérateurs. Un numéro de série pointera vers sa référence à l'affectation.
   Portée à 3 niveaux **global / sous-ensemble / référence** ; rétrocompatible (les
   champs existants restent globaux ou de sous-ensemble). La suppression d'une
   référence est bloquée si elle porte des champs.
-- Reste : portée des **règles qualité** par référence, câblage UI (référentiel +
-  cascade de saisie), fiches interne/publique et mobile (lots suivants).
+- **Règles qualité scopées référence** : une règle QC peut viser une référence
+  précise (`quality_control_rules.reference_id`, migration `0007`). Résolution
+  **famille → sous-ensemble → référence** ; une référence sans règle propre hérite
+  des contrôles de son sous-ensemble. Rétrocompatible. Suppression d'une référence
+  bloquée si elle porte des règles.
+- Reste : câblage UI (référentiel + cascade de saisie), fiches interne/publique et
+  mobile (lots suivants).
 
 Tests : `test_reference_repository.py` (CRUD complet, SQLite) + `test_alembic_no_drift.py`
 (migration appliquée + parité modèle vérifiées sur MariaDB testcontainers).

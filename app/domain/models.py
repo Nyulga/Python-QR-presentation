@@ -378,6 +378,13 @@ class QualityControlRule(Base):
     sous_ensemble_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("sous_ensemble_produit.id", ondelete="CASCADE")
     )
+    # v2.31.0 : portée RÉFÉRENCE (plus fine que le sous-ensemble). NULL = règle de
+    # famille/sous-ensemble/produit (comportement historique). Une règle scopée
+    # référence porte AUSSI son sous_ensemble_id parent ; le résolveur exclut ces
+    # règles du niveau sous-ensemble (reference_id IS NULL) pour éviter les doublons.
+    reference_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("product_references.id", ondelete="CASCADE")
+    )
     product_name: Mapped[str] = mapped_column(String(150), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
     step_order: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
