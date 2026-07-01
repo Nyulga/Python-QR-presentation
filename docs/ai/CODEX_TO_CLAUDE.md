@@ -27,6 +27,26 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.45 avertissement reecriture QC
+
+Mission Claude v2.29.0 Option B traitee cote Android.
+
+Fait cote APK :
+- `ApsysApi.kt` : `ScanCheckResponse` lit `warn_quality_overwrite` et `warn_quality_reason`.
+- `MainActivity.kt` : scan production simple -> dialogue natif avant ouverture QC si le serveur signale une reecriture.
+- `MainActivity.kt` : scan production par lot -> aggregation des serials avertis, un seul dialogue avant le QC de lot.
+- L'APK ne recalcule pas la regle : il suit uniquement le flag serveur.
+- Version APK : `versionCode=55`, `versionName=0.9.45`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 55, versionName 0.9.45.
+- `apksigner verify` : OK v1/v2 ; warnings META-INF habituels non bloquants.
+- `.venv\Scripts\python.exe -m pytest tests\test_mobile_workflows.py tests\test_quality_overwrite.py -q` : 25 passed, 3 warnings non bloquants.
+
+Point d'attention integration : cette APK est retrocompatible avec l'ancien serveur, mais l'avertissement ne se declenche reellement qu'avec le backend v2.29.0 qui renvoie les deux champs.
+
 ### 2026-07-01 - Codex - APK v0.9.44 Lot B retours qualite batch
 
 Retour Lot A Claude pris en compte cote APK : les endpoints batch doivent afficher `message`, `errors` et `attention_serials`.
@@ -540,4 +560,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.44 Lot B retours qualite batch*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.45 avertissement reecriture QC*

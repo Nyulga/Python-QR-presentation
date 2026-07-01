@@ -5,6 +5,15 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.45
+
+Lot contrat v2.29.0 realise : l'APK lit `warn_quality_overwrite` / `warn_quality_reason` depuis `scan/check` et affiche un dialogue natif avant d'ouvrir l'ecran QC lorsqu'une reecriture est possible.
+
+Effet fonctionnel : en scan production simple et par lot, l'operateur doit confirmer avant de modifier des controles qualite deja enregistres ou des produits avances. Annuler conserve le lot et n'ouvre pas le QC.
+
+Effet architectural : pas de recalcul metier cote Kotlin. Le serveur reste la source de verite ; l'APK se limite a l'affichage et a l'orchestration UI.
+
+Validation : compile/assemble intranetRelease OK, `aapt` confirme 55 / 0.9.45, `apksigner` OK v1/v2, tests Python ciblant le contrat QC et mobile : 25 passed.
 ## Revision appliquee - 2026-07-01 - v0.9.44
 
 Lot B prod realise apres audit Claude Lot A : affichage complet des retours `quality/save`.

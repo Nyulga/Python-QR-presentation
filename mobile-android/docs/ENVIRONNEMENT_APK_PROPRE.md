@@ -1,7 +1,7 @@
 # Environnement APK propre - Innled QR Mobile
 
 Date : 2026-06-30
-Version APK cible : 0.9.44 / versionCode 54
+Version APK cible : 0.9.45 / versionCode 55
 Perimetre : `mobile-android/` uniquement.
 
 ## Objectif
@@ -59,7 +59,7 @@ Les APKs restent des artefacts locaux non versionnes :
 
 ## Contrats fonctionnels a conserver
 
-- Scan production : lot atelier, affectation, fin de fabrication, entree en stock, controle qualite.
+- Scan production : lot atelier, affectation, fin de fabrication, entree en stock, controle qualite, avertissement natif avant reecriture QC quand le serveur le demande.
 - Scan logistique : uniquement produits au statut fabrique attendu et emplacement stock attendu, puis bundle ou expedition.
 - Champs specifiques par sous-ensemble : affichage par carte produit et envoi dans `items[].custom_fields`.
 - Statuts v2.23+ : `Produit fabrique`, `Controle qualite en cours`, `Expedie`, emplacement `Stock` / `Client`.

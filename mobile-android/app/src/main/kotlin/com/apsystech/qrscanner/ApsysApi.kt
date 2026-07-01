@@ -183,7 +183,9 @@ data class ScanCheckResponse(
   @SerializedName("quality_rules") val qualityRules: List<QualityRuleDto>? = null,
   @SerializedName("quality_step") val qualityStep: QualityStepDto? = null,
   @SerializedName("quality_steps") val qualitySteps: List<QualityStepGroupDto>? = null,
-  @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null
+  @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null,
+  @SerializedName("warn_quality_overwrite") val warnQualityOverwrite: Boolean = false,
+  @SerializedName("warn_quality_reason") val warnQualityReason: String? = null
 )
 
 data class SaveScanRequest(

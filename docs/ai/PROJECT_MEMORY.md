@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.45 avertissement reecriture QC
+- Declencheur : Claude a finalise la preparation backend v2.29.0 Option B et demande l'integration APK des champs `warn_quality_overwrite` / `warn_quality_reason`.
+- Perimetre : `mobile-android/` + docs de coordination Codex. Les fichiers backend Claude restent non committes par consigne PO ; `docs/ai/CANAL_AUDIT_POUR_CODEX.md` n'est pas modifie par Codex.
+- Changement principal : `ScanCheckResponse` lit les deux nouveaux champs et `MainActivity.kt` affiche un dialogue natif avant d'ouvrir le controle qualite si le serveur signale un risque de reecriture.
+- Scan par lot : les avertissements sont agreges en un seul dialogue avant le QC de lot, puis nettoyes quand le lot est reinitialise.
+- Compatibilite : aucun endpoint ni payload modifie ; avec un serveur plus ancien les nouveaux champs restent a `false`/`null` et le comportement v0.9.44 est conserve.
+- Version APK : `versionName 0.9.45`, `versionCode 55`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 55 / 0.9.45 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants ; `.venv\Scripts\python.exe -m pytest tests\test_mobile_workflows.py tests\test_quality_overwrite.py -q` -> 25 passed, 3 warnings non bloquants.
+- Prochain lot recommande : test terrain sur telephone cible avec backend v2.29.0 committe/deploye par l'instance proprietaire, puis correction des ecarts visuels Lot D ou poursuite SOLID hors contrat.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.44 Lot B retours qualite batch
 - Declencheur : Claude a termine le Lot A contrats backend mobiles et signale que les endpoints batch doivent afficher `message`, `errors` et `attention_serials`.
 - Perimetre : `mobile-android/` + docs de coordination Codex. Les fichiers Claude (`CANAL_AUDIT_POUR_CODEX.md`, tests Python Lot A) ne sont pas modifies par Codex.

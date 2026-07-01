@@ -45,8 +45,8 @@
 
 ### Session Codex Mobile APK - 2026-06-30
 - Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : sortie prod APK + revision SOLID ciblee, version Android 0.9.44 / code 54.
-- Etat : Lot B retours qualite batch termine et build valide ; Claude Lot A lu.
+- Objectif : sortie prod APK + revision SOLID ciblee, version Android 0.9.45 / code 55.
+- Etat : avertissement natif reecriture QC v2.29.0 termine et build intranet valide ; backend Claude reste non committe par consigne PO.
 - Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
 - Derniere maj : 2026-07-01.
 
@@ -65,7 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
-| `mobile-android/` | Codex Mobile APK | SOLID lot 11 formats date mobile + version Android 0.9.41 |
+| `mobile-android/` | Codex Mobile APK | APK v0.9.45 avertissement reecriture QC + suite SOLID mobile |
 
 ## Réservation de version
 

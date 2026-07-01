@@ -158,6 +158,7 @@ class MainActivity : AppCompatActivity() {
   private val batchProducts = linkedMapOf<String, ProductDto>()
   private var batchRejectedSerials = setOf<String>()
   private val batchRejectedReasons = linkedMapOf<String, String>()
+  private val batchQualityOverwriteWarnings = linkedMapOf<String, String>()
   private var batchNeedsAssignmentSerials = setOf<String>()
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
@@ -913,6 +914,7 @@ class MainActivity : AppCompatActivity() {
   private fun resetBatchProgress() {
     batchStage = BatchStage.SCANNING
     batchProducts.clear()
+    batchQualityOverwriteWarnings.clear()
     batchRejectedSerials = emptySet()
     batchRejectedReasons.clear()
     batchNeedsAssignmentSerials = emptySet()
@@ -1010,7 +1012,10 @@ class MainActivity : AppCompatActivity() {
               confirmMoveToStock(response.product)
             }
             response.needsQualityControl || response.nextAction == "quality_control" -> {
-              showQualityScreen(serial)
+              confirmQualityOverwriteIfNeeded(
+                warnings = qualityOverwriteWarnings(listOf(serial to response)),
+                onConfirm = { showQualityScreen(serial) }
+              )
             }
             else -> {
               showDashboardScreen(serial)
@@ -1622,6 +1627,8 @@ class MainActivity : AppCompatActivity() {
           acceptedChecks.forEach { (scan, check) ->
             check.product?.let { batchProducts[scan.serial] = it }
           }
+          batchQualityOverwriteWarnings.clear()
+          batchQualityOverwriteWarnings.putAll(qualityOverwriteWarnings(acceptedChecks.map { (scan, check) -> scan.serial to check }))
           batchRejectedSerials = rejected.map { it.first.serial }.toSet()
           batchNeedsAssignmentSerials = acceptedChecks
             .filter { (_, check) -> check.needsProductType || check.status == "unassigned" }
@@ -1803,7 +1810,7 @@ class MainActivity : AppCompatActivity() {
               .setTitle("Affectation terminee")
               .setMessage("$message\nPasser au controle qualite etape 1 ?")
               .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-              .setPositiveButton("Controle etape 1") { _, _ -> showQualityScreen(batchSerials = qcSerials) }
+              .setPositiveButton("Controle etape 1") { _, _ -> startBatchQuality(qcSerials) }
               .show()
           }
         }
@@ -1813,13 +1820,46 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun startBatchQuality() {
-    val serials = assignedBatchSerials()
-    if (serials.isEmpty()) {
+  private fun startBatchQuality(serials: List<String> = assignedBatchSerials()) {
+    val cleanSerials = serials.distinct()
+    if (cleanSerials.isEmpty()) {
       scanStatus.text = "Aucun produit affecte a controler"
       return
     }
-    showQualityScreen(batchSerials = serials)
+    confirmQualityOverwriteIfNeeded(
+      warnings = batchQualityOverwriteWarnings.filterKeys { it in cleanSerials },
+      onConfirm = { showQualityScreen(batchSerials = cleanSerials) }
+    )
+  }
+
+  private fun qualityOverwriteWarnings(checks: List<Pair<String, ScanCheckResponse>>): Map<String, String> {
+    // Le serveur reste la source de verite : l'APK affiche seulement le drapeau recu.
+    return checks
+      .filter { (_, check) -> check.warnQualityOverwrite }
+      .associate { (serial, check) ->
+        val cleanSerial = check.product?.serial?.takeIf { it.isNotBlank() } ?: check.serial ?: serial
+        cleanSerial to check.warnQualityReason.orEmpty().ifBlank { "Controle qualite deja enregistre" }
+      }
+  }
+
+  private fun confirmQualityOverwriteIfNeeded(
+    warnings: Map<String, String>,
+    onConfirm: () -> Unit
+  ) {
+    if (warnings.isEmpty()) {
+      onConfirm()
+      return
+    }
+    val details = warnings.entries.joinToString("\n") { (serial, reason) -> "$serial : $reason" }
+    AlertDialog.Builder(this)
+      .setTitle("Attention controle qualite")
+      .setMessage(
+        "Attention, vous allez modifier les QC de ce/ces produit(s), etes-vous sur ?\n\n" +
+          "$details\n\nContinuer ?"
+      )
+      .setNegativeButton("Annuler", null)
+      .setPositiveButton("Confirmer") { _, _ -> onConfirm() }
+      .show()
   }
 
   private fun renderScans() {
