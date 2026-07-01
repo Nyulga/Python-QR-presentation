@@ -43,6 +43,7 @@ from app.domain.repositories import (
 )
 from app.domain.quality_details import (
     legacy_quality_columns as _legacy_quality_columns,
+    quality_overwrite_reason,
     quality_value as _quality_value,
 )
 
@@ -235,6 +236,10 @@ async def mobile_quality_save(request: Request, db: Session = Depends(get_db)):
             product.produit,
         )
         old = quality_controls.find_by_serial(serial)
+        # v2.30.0 : réécriture d'un contrôle déjà validé (QC existant ou statut
+        # avancé) → on ne bloque pas, mais on tracera l'événement pour le rendre
+        # consultable dans l'historique produit. Calcul AVANT toute mutation.
+        overwrite_reason = quality_overwrite_reason(product.statut, old, product.emplacement)
         old_plan = QualityControlRuleRepository.quality_plan(rules, old)
         step_order = QualityControlRuleRepository._step_order(
             item.get("quality_step") or item.get("step_order") or old_plan["current_step"]
@@ -278,6 +283,9 @@ async def mobile_quality_save(request: Request, db: Session = Depends(get_db)):
         db.flush()
         new = quality_controls.find_by_serial(serial)
         logger.log(user, serial, "controle_qualite", old, new)
+        if overwrite_reason:
+            # Trace dédiée : réécriture d'un contrôle/produit déjà renseigné.
+            logger.log(user, serial, "controle_qualite_reecriture", old, new)
         saved += 1
         if resultat == QUALITY_KO:
             old_product_snapshot = product_dict(products.find_active_by_serial(serial))

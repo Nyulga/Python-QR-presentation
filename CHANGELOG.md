@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.30.0
+
+**feat(mobile) : avertissement (non bloquant) avant réécriture d'un contrôle qualité au rescan production.**
+
+Au rescan en mode production d'un produit dont le contrôle qualité ou la
+fabrication sont déjà renseignés (contrôle `ok`/`ko`, statut avancé « Fiche de
+fin de fab » / « Produit fabriqué » / « Expédié » / « Non conforme », ou produit
+en Stock/Client), l'APK doit prévenir l'opérateur avant de rouvrir l'écran de
+contrôle : un nouveau contrôle écraserait des données déjà validées. On **ne
+bloque pas** la modification — on avertit et on **journalise** la réécriture.
+
+- Règle centralisée dans une fonction **pure** du domaine `quality_overwrite_reason`
+  (source unique, testable sans base) partagée par l'affichage (`scan/check`) et
+  la journalisation (`quality/save`).
+- `GET /api/mobile/scan/check` expose deux champs toujours présents et
+  rétrocompatibles : `warn_quality_overwrite: bool` + `warn_quality_reason: str`
+  (une APK plus ancienne les ignore simplement).
+- `POST /api/mobile/quality/save` journalise l'action dédiée
+  `controle_qualite_reecriture` (consultable dans l'historique produit) quand la
+  sauvegarde écrase un contrôle/produit déjà renseigné.
+- **Aucune migration** : lecture de données existantes + écriture d'un `ProductLog`.
+- Côté APK : dialogue natif livré par Codex (`0.9.45`/`0.9.46`), branché sur
+  `warn_quality_overwrite`.
+
+Tests : `test_quality_overwrite.py` (règle pure, 6 cas), `test_mobile_workflows.py`
+(drapeau `scan/check` + parcours atelier SQLite), `test_mobile_quality_save_mariadb.py`
+(happy-path + log de réécriture de bout en bout sur MariaDB, auto-skip sans Docker).
+
 ## 2.27.2
 
 **fix(alembic) : id de révision miroir 0003 trop long pour MariaDB (`VARCHAR(32)`).**
