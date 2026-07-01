@@ -15,7 +15,9 @@ import com.apsystech.qrscanner.QualityRuleDto
 data class HomeStatItem(
   val label: String,
   val value: Int,
-  val colorRes: Int
+  val badgeBackgroundRes: Int,
+  val iconRes: Int,
+  val iconColorRes: Int
 )
 
 data class QualityEditor(

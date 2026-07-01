@@ -4,8 +4,8 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 ## Version
 
-- `versionName`: `0.9.45`
-- `versionCode`: `55`
+- `versionName`: `0.9.46`
+- `versionCode`: `56`
 - Serveur debug par defaut: `http://192.168.0.10:8000/`
 
 ## Variantes disponibles
@@ -53,7 +53,7 @@ connecte au meme reseau local/Wi-Fi que le NAS.
 9. Tester le rescan QC v2.29.0 : si le serveur renvoie `warn_quality_overwrite=true`, confirmer que le dialogue natif bloque l'ouverture QC tant que l'operateur n'a pas confirme.
 10. Verifier que le passage en `Stock` renseigne aussi `Emplacement = Stock` et rend le produit visible en Logistique.
 11. Tester le bouton `Scan logistique` : seuls les produits avec `Emplacement = Stock` sont acceptes, charger les champs logistique, puis proposer bundle ou expedition sans bundle.
-12. Verifier le nouvel accueil atelier natif : KPI, scanner production/logistique, taches terrain et acces Plus.
+12. Verifier le nouvel accueil atelier natif : header navy uni, CTA or uni, KPI avec badges pastel, scanner production/logistique, taches terrain et acces Plus.
 13. Verifier que l'application ne charge pas le site web Python : elle consomme uniquement les endpoints API mobile.
 
 

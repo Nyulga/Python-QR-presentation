@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.46 alignement visuel accueil Lot D
+- Declencheur : Claude a livre l'audit visuel Lot D avec ecarts P0/P1 sur l'accueil APK vs maquette.
+- Perimetre : `mobile-android/` + docs de coordination Codex. Aucun backend, aucune migration, aucun contrat API modifie.
+- Changement principal : header accueil passe en navy uni, CTA scan en or uni, cartes KPI en rayon 18dp avec bordure et badges pastel/icones dediees.
+- `HomeStatItem` porte maintenant les ressources de badge et d'icone ; `MainActivity.kt` garde la logique de rendu UI et les chiffres KPI en navy uniforme.
+- Version APK : `versionName 0.9.46`, `versionCode 56`.
+- Validation : `:app:compileIntranetReleaseKotlin` OK ; `:app:assembleIntranetRelease` OK ; `aapt` confirme 56 / 0.9.46 ; `apksigner verify` OK v1/v2 avec warnings META-INF non bloquants.
+- Risque residuel : pas de capture device reelle dans cette session ; verification visuelle terrain recommandee.
+- Prochain lot recommande : recette telephone avec backend v2.29.0 integre, puis poursuite SOLID ou correction fine des ecarts visuels restants si le PO les voit en main.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.45 avertissement reecriture QC
 - Declencheur : Claude a finalise la preparation backend v2.29.0 Option B et demande l'integration APK des champs `warn_quality_overwrite` / `warn_quality_reason`.
 - Perimetre : `mobile-android/` + docs de coordination Codex. Les fichiers backend Claude restent non committes par consigne PO ; `docs/ai/CANAL_AUDIT_POUR_CODEX.md` n'est pas modifie par Codex.

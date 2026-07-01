@@ -21,6 +21,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -586,10 +587,10 @@ class MainActivity : AppCompatActivity() {
     addHomeStatGrid(
       body,
       listOf(
-        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.color.apsys_orange),
-        HomeStatItem("En stock", stat(response.stats, "stock"), R.color.apsys_green),
-        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.color.apsys_green),
-        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), android.R.color.holo_red_dark)
+        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.drawable.atelier_stat_badge_gold, R.drawable.ic_home_box, R.color.apsys_orange),
+        HomeStatItem("En stock", stat(response.stats, "stock"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_layers, R.color.apsys_green),
+        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_check, R.color.apsys_green),
+        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), R.drawable.atelier_stat_badge_red, R.drawable.ic_home_alert, android.R.color.holo_red_dark)
       )
     )
   }
@@ -2491,7 +2492,7 @@ class MainActivity : AppCompatActivity() {
       rowItems.forEachIndexed { index, item ->
         row.addView(
           homeStatCell(item),
-          LinearLayout.LayoutParams(0, dp(84), 1f).apply {
+          LinearLayout.LayoutParams(0, dp(122), 1f).apply {
             if (index > 0) leftMargin = dp(14)
           }
         )
@@ -2503,13 +2504,20 @@ class MainActivity : AppCompatActivity() {
     return LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(18), dp(10), dp(14), dp(10))
+      setPadding(dp(16), dp(12), dp(14), dp(12))
       setBackgroundResource(R.drawable.atelier_home_stat_card)
+      addView(ImageView(this@MainActivity).apply {
+        setImageResource(item.iconRes)
+        setColorFilter(ContextCompat.getColor(this@MainActivity, item.iconColorRes))
+        setBackgroundResource(item.badgeBackgroundRes)
+        scaleType = ImageView.ScaleType.CENTER
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+      }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { bottomMargin = dp(8) })
       addView(TextView(this@MainActivity).apply {
         text = item.value.toString()
         textSize = 27f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, item.colorRes))
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
       })
       addView(TextView(this@MainActivity).apply {
         text = item.label

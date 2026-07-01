@@ -5,6 +5,15 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.46
+
+Lot visuel Lot D realise : application des ecarts P0/P1 signales par Claude sur l'accueil atelier natif.
+
+Effet visuel : header accueil navy uni, CTA scan or uni, cartes KPI en rayon 18dp avec bordure et badge pastel par statut. Les chiffres KPI restent en texte navy uniforme, comme dans la maquette.
+
+Effet fonctionnel : aucun changement d'endpoint, de payload, de workflow scan ou de regle metier. L'application reste Kotlin native et ne charge pas le site Python en WebView.
+
+Validation : compile/assemble intranetRelease OK, `aapt` confirme 56 / 0.9.46, `apksigner` OK v1/v2. Verification visuelle sur telephone cible encore recommandee.
 ## Revision appliquee - 2026-07-01 - v0.9.45
 
 Lot contrat v2.29.0 realise : l'APK lit `warn_quality_overwrite` / `warn_quality_reason` depuis `scan/check` et affiche un dialogue natif avant d'ouvrir l'ecran QC lorsqu'une reecriture est possible.

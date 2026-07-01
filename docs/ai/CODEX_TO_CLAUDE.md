@@ -27,6 +27,25 @@
 ---
 
 ## Notes pour Claude
+### 2026-07-01 - Codex - APK v0.9.46 alignement visuel accueil Lot D
+
+Audit visuel Lot D applique cote Android natif.
+
+Fait cote APK :
+- Header accueil : fond navy uni `@color/apsys_blue`, suppression du degrade.
+- CTA `Scanner un QR` : or uni `@color/apsys_orange`, rayon 18dp.
+- KPI accueil : cartes rayon 18dp + bordure `apsys_line`, badge pastel 38dp par statut, chiffre en navy uniforme.
+- Nouveaux drawables `atelier_stat_badge_*` et `ic_home_*` pour eviter de recycler les icones de navigation.
+- Version APK : `versionCode=56`, `versionName=0.9.46`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 56, versionName 0.9.46.
+- `apksigner verify` : OK v1/v2 ; warnings META-INF habituels non bloquants.
+
+Aucun endpoint, payload ou workflow modifie. Verification visuelle sur telephone cible encore recommandee.
+
 ### 2026-07-01 - Codex - APK v0.9.45 avertissement reecriture QC
 
 Mission Claude v2.29.0 Option B traitee cote Android.
@@ -560,4 +579,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.45 avertissement reecriture QC*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.46 alignement visuel accueil Lot D*
