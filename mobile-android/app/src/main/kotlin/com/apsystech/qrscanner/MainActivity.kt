@@ -29,7 +29,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -65,6 +64,7 @@ import com.apsystech.qrscanner.storage.MobilePreferences
 import com.apsystech.qrscanner.storage.OfflineScanStore
 import com.apsystech.qrscanner.ui.ActionChoice
 import com.apsystech.qrscanner.ui.ActionDialogPresenter
+import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
 import com.apsystech.qrscanner.ui.HomeStatItem
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
@@ -73,6 +73,7 @@ import com.apsystech.qrscanner.ui.ProductAssignmentEditor
 import com.apsystech.qrscanner.ui.QualityOverwriteWarning
 import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
 import com.apsystech.qrscanner.ui.QualityCheckEditor
+import com.apsystech.qrscanner.ui.QualityFlowDialogPresenter
 import com.apsystech.qrscanner.ui.QualityEditor
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
@@ -153,7 +154,9 @@ class MainActivity : AppCompatActivity() {
   private var cameraProvider: ProcessCameraProvider? = null
   private val scanDuplicateGuard = ScanDuplicateGuard()
   private val actionDialogPresenter by lazy { ActionDialogPresenter(this) }
+  private val batchDialogPresenter by lazy { BatchDialogPresenter(this) }
   private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
+  private val qualityFlowDialogPresenter by lazy { QualityFlowDialogPresenter(this) }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -1575,17 +1578,11 @@ class MainActivity : AppCompatActivity() {
           val rejectedCount = batchRejectedReasons.size
           scanStatus.text = "$validCount produit(s) en stock, $rejectedCount ecarte(s)."
           if (batchRejectedReasons.isNotEmpty()) {
-            val dialog = AlertDialog.Builder(this@MainActivity)
-              .setTitle("Produits non disponibles")
-              .setMessage(batchRejectedReasons.values.joinToString("\n"))
-            if (validCount > 0) {
-              dialog
-                .setNegativeButton("Voir liste", null)
-                .setPositiveButton("Actions logistique") { _, _ -> showLogisticsActions() }
-            } else {
-              dialog.setPositiveButton("OK", null)
-            }
-            dialog.show()
+            batchDialogPresenter.showUnavailableProducts(
+              reasons = batchRejectedReasons.values,
+              canContinueToLogistics = validCount > 0,
+              onContinueToLogistics = { showLogisticsActions() }
+            )
           } else if (validCount > 0) {
             showLogisticsActions()
           }
@@ -1651,11 +1648,7 @@ class MainActivity : AppCompatActivity() {
           val assignmentCount = batchNeedsAssignmentSerials.size
           scanStatus.text = "${verifiedBatchSerials().size} numero(s) trouve(s), $assignmentCount a affecter, ${rejectedSerials.size} ecarte(s)."
           if (rejectedSerials.isNotEmpty()) {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Numeros ecartes")
-              .setMessage(rejectedSerials.joinToString("\n"))
-              .setPositiveButton("OK", null)
-              .show()
+            batchDialogPresenter.showRejectedSerials(rejectedSerials)
           }
         }
         .onFailure {
@@ -1806,20 +1799,13 @@ class MainActivity : AppCompatActivity() {
           val message = "${response.saved} affecte(s), $alerted alerte(s), $refused refuse(s)."
           scanStatus.text = message
           val qcSerials = assignedBatchSerials()
-          if (qcSerials.isEmpty()) {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Affectation terminee")
-              .setMessage(message)
-              .setPositiveButton("Retour scanner") { _, _ -> showScannerScreen() }
-              .show()
-          } else {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Affectation terminee")
-              .setMessage("$message\nPasser au controle qualite etape 1 ?")
-              .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-              .setPositiveButton("Controle etape 1") { _, _ -> startBatchQuality(qcSerials) }
-              .show()
-          }
+          batchDialogPresenter.showAssignmentCompleted(
+            message = message,
+            canStartQuality = qcSerials.isNotEmpty(),
+            onReturnToScanner = { showScannerScreen() },
+            onQuit = { showMenuScreen() },
+            onStartQuality = { startBatchQuality(qcSerials) }
+          )
         }
         .onFailure {
           addText(it.localizedMessage ?: "Affectation impossible", textSize = 15f, bold = true)
@@ -3548,38 +3534,34 @@ class MainActivity : AppCompatActivity() {
       failed -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        AlertDialog.Builder(this)
-          .setTitle("Lot non conforme")
-          .setMessage(qualityDialogMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.", response))
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showNonConformingLot(
+          message = qualityDialogMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.", response),
+          onQuit = { showMenuScreen() },
+          onResumeQuality = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
       allOk -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        AlertDialog.Builder(this)
-          .setTitle("Controle qualite OK")
-          .setMessage(qualityDialogMessage("Remplis la fiche fin de fabrication avant l'entree en stock.", response))
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Fiche fin fabrication") { _, _ -> showManufacturingScreen(relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showQualityOk(
+          message = qualityDialogMessage("Remplis la fiche fin de fabrication avant l'entree en stock.", response),
+          onQuit = { showMenuScreen() },
+          onOpenManufacturing = { showManufacturingScreen(relevantSerials) }
+        )
       }
       hasMultipleSteps && canContinue -> {
-        AlertDialog.Builder(this)
-          .setTitle("Etape enregistree")
-          .setMessage(qualityDialogMessage("Une autre etape de controle est disponible pour ce lot.", response))
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Controle suivant") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showNextStepAvailable(
+          message = qualityDialogMessage("Une autre etape de controle est disponible pour ce lot.", response),
+          onQuit = { showMenuScreen() },
+          onOpenNextStep = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
       else -> {
-        AlertDialog.Builder(this)
-          .setTitle("Controle enregistre")
-          .setMessage(qualityDialogMessage("Le lot reste en controle qualite.", response))
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showQualitySaved(
+          message = qualityDialogMessage("Le lot reste en controle qualite.", response),
+          onQuit = { showMenuScreen() },
+          onResumeQuality = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
     }
   }
@@ -3590,18 +3572,12 @@ class MainActivity : AppCompatActivity() {
       finishBatchLot("Controle OK. Aucun statut disponible.")
       return
     }
-    var selectedIndex = statuses.indexOf(finishedManufacturingStatus).takeIf { it >= 0 } ?: 0
-    AlertDialog.Builder(this)
-      .setTitle("Situer les produits")
-      .setMessage("Tous les controles sont OK. Choisis ou placer le lot.")
-      .setSingleChoiceItems(statuses.toTypedArray(), selectedIndex) { _, which ->
-        selectedIndex = which
-      }
-      .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-      .setPositiveButton("Valider") { _, _ ->
-        assignBatchStatus(serials, statuses[selectedIndex])
-      }
-      .show()
+    batchDialogPresenter.showLocationChoice(
+      statuses = statuses,
+      defaultStatus = finishedManufacturingStatus,
+      onQuit = { showMenuScreen() },
+      onValidate = { status -> assignBatchStatus(serials, status) }
+    )
   }
 
   private fun assignBatchStatus(serials: List<String>, status: String) {
@@ -3654,11 +3630,10 @@ class MainActivity : AppCompatActivity() {
     batchStage = BatchStage.SCANNING
     saveScans()
     renderScans()
-    AlertDialog.Builder(this)
-      .setTitle("Lot termine")
-      .setMessage(message)
-      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
-      .show()
+    batchDialogPresenter.showLotFinished(
+      message = message,
+      onQuit = { showMenuScreen() }
+    )
   }
 
   private fun showSerialGenerateScreen(prefix: String = "", width: Int = 7) {

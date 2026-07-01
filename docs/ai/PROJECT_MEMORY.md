@@ -1,3 +1,14 @@
+## Mise a jour Codex - 2026-07-01 - APK v0.9.49 refactor dialogues batch/QC
+- Declencheur : poursuite du lot M15 du refactor SOLID mobile.
+- Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.
+- Changement principal : creation de `ui/BatchDialogPresenter.kt` et `ui/QualityFlowDialogPresenter.kt` pour sortir les dialogues batch/QC specialises de `MainActivity.kt`.
+- Dialogues delegues : produits non disponibles, numeros ecartes, affectation terminee, issue QC par lot, choix de statut/emplacement du lot, lot termine.
+- Compatibilite : textes, libelles de boutons, callbacks, endpoints et payloads inchanges.
+- Version APK : `versionName 0.9.49`, `versionCode 59`.
+- Validation : `compileIntranetReleaseKotlin` OK ; `assembleIntranetRelease` OK ; `assembleUltraDebug` OK ; `aapt` OK sur les deux APK ; `apksigner verify` OK v1/v2 sur les deux APK.
+- Pack APK mis a jour : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` avec nouveaux SHA256 0.9.49.
+- Avancement estime : SOLID mobile environ 41 %, APK prod environ 83 %, produit final environ 74 %.
+- Prochaine action exacte : lot M16, extraire le rendu de la liste de scans et du tableau serials, ou attendre spec Claude references/designations.
 ## Mise a jour Codex - 2026-07-01 - Decoupage SOLID v2 Codex/Claude
 - Declencheur : demande PO de decouper le travail entre Codex et Claude pour le refactor SOLID.
 - Fichier mission mis a jour : `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md`.

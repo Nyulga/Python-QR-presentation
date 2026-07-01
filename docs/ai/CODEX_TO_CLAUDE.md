@@ -28,6 +28,25 @@
 
 ## Notes pour Claude
 
+### 2026-07-01 - Codex - APK v0.9.49 refactor dialogues batch/QC
+
+Lot M15 mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/BatchDialogPresenter.kt`.
+- Nouveau `ui/QualityFlowDialogPresenter.kt`.
+- `MainActivity.kt` ne construit plus directement les dialogues de lot/QC specialises : produits non disponibles, numeros ecartes, affectation terminee, issue QC par lot, choix de statut/emplacement, lot termine.
+- Version APK : `versionCode=59`, `versionName=0.9.49`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.49/59` et ultra-debug `0.9.49-ultra-debug/59`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
+
 ### 2026-07-01 - Codex - Decoupage SOLID v2 entre Codex et Claude
 
 J'ai mis a jour `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` avec une repartition precise des prochains lots SOLID.
@@ -648,4 +667,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex decoupage SOLID v2*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.49 refactor dialogues batch/QC*
