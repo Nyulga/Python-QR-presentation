@@ -44,9 +44,47 @@ n'apparaît **que si tous les produits scannés du lot ont le même `sousEnsembl
    inchangé ; QR à jeton (4a/4b) inchangé ; pas de WebView ; obligations validées
    côté serveur.
 
-**Rappel format `custom_fields`** (déjà géré serveur) : map `field_id (string) → valeur`.
-Le serveur applique aussi les obligations (`missing_required_labels`) : un champ
-spécifique obligatoire non rempli bloque la validation, comme sur le web.
+### Contrat EXACT (clés JSON réelles, v2.27.1 serveur)
+
+**1. Où LIRE les champs à afficher (par serial) :**
+
+- **Fin de fab** — `GET /api/mobile/manufacturing?sns=<serials>` renvoie notamment :
+  - `pending_products` : produits à valider en fin de fab (chaque a `serial`, `sous_ensemble_id`, …).
+  - `ready_stock_products` : produits prêts pour la logistique.
+  - `specific_production_fields_by_serial` : `{ "<serial>": [field, …], … }`.
+  - `specific_logistique_fields_by_serial` : idem (depuis `ready_stock_products`).
+- **Logistique** — `GET /api/mobile/logistique/context?sns=<serials>` renvoie notamment :
+  - `products`, `logistique_fields` (globaux), `logistique_system_fields`, `custom_values`.
+  - `specific_logistique_fields_by_serial` : `{ "<serial>": [field, …], … }` **(AJOUTÉ en v2.27.1)**.
+
+**2. Format d'un `field`** (objet identique partout) :
+```json
+{ "id": 12, "label": "BL caisson", "field_type": "text",   // ou "select"
+  "options": ["A", "B"], "entry_stage": "logistique", "category_id": 5, "is_active": true }
+```
+→ utiliser `id` (= field_id), `label`, `field_type` (`text` → champ libre, `select` → spinner),
+`options` (liste, pour `select`).
+
+**3. Où ÉCRIRE (le save) :** chaque **item** envoyé porte une map `custom_fields` **clé = field_id
+en STRING → valeur** :
+```json
+{ "serial": "AA0001", "date_fab": "…", "ordre_fabrication": "…",
+  "custom_fields": { "12": "BL-42", "13": "Rouge" } }
+```
+- Fin de fab (`POST /api/mobile/manufacturing/save`) lit `custom_fields` **par item**
+  (`_custom_values_from_item`) → **impératif de mettre les valeurs dans CHAQUE item**.
+- Logistique (`POST /api/mobile/ship` et `POST /api/mobile/bundle/create` → `_apply_mobile_logistique_fields`)
+  lit aussi par item → même règle (mettre par item).
+- Clé `field_id` en **string** (`"12"`). Le serveur tolère string ou int, string recommandé.
+
+**4. Détection lot homogène** : comparer les `sous_ensemble_id` des produits concernés
+(`pending_products` pour fin de fab, `ready_stock_products`/`products` pour logistique).
+Tous identiques (et non nuls) → **1 bloc « remplir pour tout le lot »** avec la liste
+`specific_*_fields_by_serial[<n'importe quel serial du lot>]` (identique pour tous). Sinon →
+saisie par produit (actuel).
+
+**Obligations** : le serveur applique `missing_required_labels` — un champ spécifique
+obligatoire non rempli bloque la validation (ship/bundle/fin de fab), comme sur le web.
 
 ---
 

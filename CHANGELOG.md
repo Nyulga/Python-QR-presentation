@@ -11,15 +11,22 @@ logistique) saisie dans la requête n'était pas enregistrée — alors que la
 validation, elle, les exige déjà (risque de blocage). La fin de fabrication
 collectait déjà ses spécifiques ; la logistique est désormais à parité.
 
-- Nouveau helper `_logistique_custom_fields_for_product` : globaux + spécifiques
-  (étape logistique, actifs) du sous-ensemble du produit.
-- Additif : aucun changement si le sous-ensemble n'a pas de champ spécifique
-  logistique ; les champs globaux et système restent inchangés.
-- Test : `tests/test_mobile_logistique_specific.py` (sélection des champs).
+- **Save** : nouveau helper `_logistique_custom_fields_for_product` (globaux +
+  spécifiques d'étape logistique, actifs, du sous-ensemble) → la logistique
+  enregistre désormais les spécifiques (parité fin de fab).
+- **Affichage** : le contexte logistique (`GET /api/mobile/logistique/context`)
+  expose désormais `specific_logistique_fields_by_serial` (comme le payload
+  `/api/mobile/manufacturing` le fait déjà pour la production) — sinon l'APK
+  n'aurait rien à afficher sur l'écran logistique. Helper `_specific_fields_by_serial`
+  extrait au niveau module (réutilisé par les deux payloads).
+- Additif : aucun changement si le sous-ensemble n'a pas de champ spécifique ;
+  globaux et champs système inchangés ; l'ancienne APK ignore ces clés.
+- Tests : `tests/test_mobile_logistique_specific.py` (sélection) +
+  `tests/test_mobile_logistique.py` (contexte expose les spécifiques).
 
 > Contexte : permet à l'APK (Codex) d'offrir la saisie « par lot » d'un champ
 > spécifique quand tout le lot scanné partage le même sous-ensemble (parité avec
-> le web). Mission détaillée dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md`.
+> le web). Contrat exact + mission dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md`.
 
 ## 2.27.0
 

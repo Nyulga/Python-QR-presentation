@@ -12,7 +12,10 @@ même (`save_values` est en dialecte MySQL, non exécutable sous SQLite).
 
 from __future__ import annotations
 
-from app.api.routes.mobile import _logistique_custom_fields_for_product
+from app.api.routes.mobile import (
+    _logistique_custom_fields_for_product,
+    _specific_fields_by_serial,
+)
 from app.domain.models import ProductCustomField
 from app.domain.repositories import ProductFieldRepository
 
@@ -60,3 +63,25 @@ def test_logistique_fields_without_subensemble_returns_base(db_session):
     )
 
     assert [f["label"] for f in result] == ["Global"]
+
+
+def test_specific_fields_by_serial_maps_and_shares_for_homogeneous_lot(db_session):
+    db_session.add(
+        ProductCustomField(
+            field_key="bl", label="BL", field_type="text",
+            entry_stage="logistique", is_active=True, category_id=_CAT_ID,
+        )
+    )
+    db_session.flush()
+    repo = ProductFieldRepository(db_session)
+    rows = [
+        {"serial": "AA1", "sous_ensemble_id": _CAT_ID},
+        {"serial": "AA2", "sous_ensemble_id": _CAT_ID},
+        {"serial": "AA3", "sous_ensemble_id": 0},  # sans sous-ensemble
+    ]
+
+    out = _specific_fields_by_serial(repo, rows, "logistique")
+
+    assert set(out) == {"AA1", "AA2"}          # AA3 (sans sous-ensemble) exclu
+    assert [f["label"] for f in out["AA1"]] == ["BL"]
+    assert out["AA1"] == out["AA2"]            # lot homogène → même liste partagée
