@@ -1,3 +1,12 @@
+## Mise a jour Codex - 2026-07-01 - Decoupage SOLID v2 Codex/Claude
+- Declencheur : demande PO de decouper le travail entre Codex et Claude pour le refactor SOLID.
+- Fichier mission mis a jour : `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md`.
+- Decision : Codex garde `mobile-android/` et les lots Kotlin natifs M15/M16 en priorite ; Claude garde contrats API/backend, tests Python, recette et specs visuelles C15-C20.
+- Blocage volontaire : ne pas decouper `ApsysApi.kt`/DTOs avant clarification du contrat references/designations par Claude.
+- Regle anti-collision : pas de `git add -A`, staging cible ; Claude ne modifie pas `mobile-android/`, Codex ne committe pas backend/migrations.
+- Avancement de reference : SOLID mobile environ 39 %, APK prod environ 82 %, produit final environ 73 %.
+- Prochaine action exacte Codex : lot M15, extraire les dialogues batch/QC specialises restants si le PO demande de continuer le refactor.
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.48 refactor dialogues action UI
 - Declencheur : poursuite du refactor SOLID mobile sans backend.
 - Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.

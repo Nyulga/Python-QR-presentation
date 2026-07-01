@@ -298,22 +298,117 @@ Une APK est prod-candidate quand :
 
 ## 8. Avancement de reference
 
-Etat au 2026-07-01 :
+Etat au 2026-07-01 apres les lots APK `0.9.47` et `0.9.48` :
 
-- refactor SOLID APK : environ 33 % ;
-- objectif prod-candidate : environ 60-70 % hors recette terrain complete ;
-- derniere APK construite par Codex : `0.9.42`, `versionCode 52` ;
-- dernier commit Codex APK connu : `f0c3dee8 refactor(mobile): isoler les payloads logistique`.
+- refactor SOLID APK : environ 39 % ;
+- objectif APK prod-candidate : environ 82 % hors recette telephone finale ;
+- objectif produit final : environ 73 % tant que le backend cible n'est pas merge/deploye et que la recette terrain n'est pas jouee ;
+- derniere APK construite par Codex : `0.9.48`, `versionCode 58` ;
+- dernier commit Codex APK connu : `711827a1 refactor(mobile): centraliser les dialogues action`.
+
+Etat structural confirme :
+
+- `MainActivity.kt` reste le god-file principal, mais plusieurs responsabilites ont deja ete sorties : scan input, token resolver, anti-doublon, stockage local, demo, format dates, payloads custom/logistique, preparateur logistique, modeles UI, warning QC, dialogues action simples ;
+- `ApsysApi.kt` reste un fichier mixte interface Retrofit + DTOs ;
+- le backend/reference design est sous pilotage Claude et peut modifier le contrat mobile plus tard ;
+- l'APK ne doit pas anticiper ce contrat tant que Claude ne l'a pas fige dans `CANAL_AUDIT_POUR_CODEX.md`.
 
 Estimation avec repartition Codex / Claude :
 
-- RC prod probable : 4 a 5 sessions actives si les contrats backend restent stables ;
-- RC plus prudente avec recette terrain complete : 6 a 8 sessions ;
-- refactor SOLID complet apres prod : a poursuivre separement.
+- RC APK utilisable : 2 a 3 sessions actives si aucun nouveau contrat mobile n'arrive ;
+- refactor SOLID robuste mais prudent : 8 a 12 petits lots supplementaires ;
+- refactor SOLID complet apres prod : a poursuivre separement, sans bloquer la sortie terrain.
 
-## 9. Prochaine action recommandee
+## 9. Decoupage SOLID v2 - Codex / Claude
 
-1. Claude lit ce fichier.
-2. Claude audite les contrats mobiles et ecrit ses ecarts dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md`.
-3. Codex continue le lot APK suivant uniquement sur `mobile-android/`.
-4. Chaque lot se termine par build, verification APK, mise a jour memoire et commit cible.
+### 9.1 Evaluation courte selon `SKILL.md`
+
+```text
+Tache demandee : decouper le refactor SOLID APK entre Codex et Claude.
+Modele ou agent recommande : Codex pilote APK + Claude pilote contrats backend/recette/design.
+Pourquoi ce choix : Codex connait le Kotlin mobile et a deja livre les APK ; Claude connait le backend, Alembic, la recette et les specs visuelles.
+Modeles ou agents alternatifs : Claude peut auditer le Kotlin, mais ne doit pas modifier `mobile-android/` sans accord Codex.
+Limites connues : pas de tests Android instrumentes complets ; dependance JUnit non confirmee en cache offline ; recette telephone reelle non jouee ici.
+Niveau de confiance : 85 % sur le decoupage, 70 % sur l'estimation de duree restante.
+```
+
+### 9.2 Principe directeur
+
+Le refactor SOLID ne cherche pas a faire une fonction par fichier au sens mecanique.
+La cible est : une responsabilite claire par fichier ou classe, avec une separation progressive :
+
+- `presentation` : rendu Android, dialogues, cartes, listes, ecrans natifs ;
+- `application` : orchestration de workflows APK, preparation de commandes, transitions locales ;
+- `domain` : modeles et decisions pures testables, sans Android ni Retrofit ;
+- `infrastructure` : Retrofit, lecture JSON, stockage local, camera, partage fichiers.
+
+`MainActivity.kt` doit devenir progressivement une composition root Android : navigation, cycle de vie, branchement des presenters/use-cases, mais plus le detail des ecrans ni des workflows.
+
+### 9.3 Lots Codex - APK Kotlin native
+
+Codex garde la propriete exclusive de `mobile-android/` pour les lots ci-dessous.
+Chaque lot doit etre petit, buildable, documente en francais, et se terminer par `compileIntranetReleaseKotlin` au minimum.
+
+| Lot | Responsable | Objectif | Fichiers cibles | Critere de fin |
+|---|---|---|---|---|
+| M15 | Codex | Extraire les dialogues batch/QC specialises restants | `ui/BatchDialogPresenter.kt`, `ui/QualityFlowDialogPresenter.kt`, `MainActivity.kt` | Memes textes/boutons, compile OK |
+| M16 | Codex | Extraire le rendu de la liste de scans et du tableau serials | `ui/ScanListRenderer.kt`, `scan/`, `MainActivity.kt` | Aucun changement de workflow scan, compile OK |
+| M17 | Codex | Extraire feedback et payload qualite | `quality/QualityPayloadBuilder.kt`, `ui/QualityFeedbackPresenter.kt` | `quality/save` inchangé, messages serveur conserves |
+| M18 | Codex | Extraire preparation fabrication/stock | `manufacturing/ManufacturingPayloadBuilder.kt`, `manufacturing/ManufacturingWorkflow.kt` | Payloads `manufacturing/save` et `stock` identiques |
+| M19 | Codex | Isoler ecrans produit et serial admin | `ui/product/`, `ui/serials/`, `MainActivity.kt` | Navigation et actions admin inchangees |
+| M20 | Codex | Decouper DTOs/API uniquement apres stabilisation | `api/`, `ApsysApi.kt` | Aucun endpoint renomme, compilation + smoke APK |
+| M21 | Codex | Ajouter tests JVM si dependances disponibles | `app/src/test/`, modules purs | Tests utiles executes ou blocage documente |
+
+Priorite Codex immediate : M15 puis M16, car ils reduisent le god-file sans toucher aux contrats backend.
+M20 est volontairement tardif : toucher les DTOs pendant que Claude prepare les references/designations serait trop risqué.
+
+### 9.4 Lots Claude - Backend, contrats, recette, design
+
+Claude ne modifie pas `mobile-android/` sauf demande explicite de Codex.
+Claude travaille dans `app/`, `tests/`, `docs/ai/` et `docs/design/`.
+
+| Lot | Responsable | Objectif | Fichiers cibles | Sortie attendue pour Codex |
+|---|---|---|---|---|
+| C15 | Claude | Figer le contrat mobile de la campagne references/designations | `app/api/routes/*`, tests, `CANAL_AUDIT_POUR_CODEX.md` | Liste exacte champs/payloads/statuts impactant l'APK |
+| C16 | Claude | Ajouter/maintenir tests backend des endpoints mobiles | `tests/test_mobile*.py`, tests references | Resultats tests + cas limites dans le canal |
+| C17 | Claude | Auditer les regressions fonctionnelles prod | `RAPPORT_RECETTE_APK_PROD.md`, `DECISION_GO_NOGO_APK.md` | Scenarios NO-GO/GO a jouer sur APK courante |
+| C18 | Claude | Fournir specs visuelles sans coder Kotlin | `docs/design/mobile-app/` | Captures, mesures, priorites P0/P1/P2 |
+| C19 | Claude | Refactor backend SOLID/Alembic hors APK | `app/`, `database/`, `alembic/`, tests | Contrat stable et migration documentee |
+| C20 | Claude | Relire le decoupage Codex et signaler les risques | `CANAL_AUDIT_POUR_CODEX.md` | Avis sur collisions, contrats, recette |
+
+Priorite Claude immediate : C15 et C16 si la campagne references/designations continue ; sinon C17 pour valider l'APK `0.9.48` sur la recette.
+
+### 9.5 Regles anti-collision
+
+- Codex peut lire `app/` et `tests/`, mais ne committe pas le backend.
+- Claude peut lire `mobile-android/`, mais ne modifie pas le Kotlin ni les ressources Android sans accord explicite.
+- `docs/ai/CANAL_AUDIT_POUR_CODEX.md` est le canal Claude vers Codex.
+- `docs/ai/CODEX_TO_CLAUDE.md` est le canal Codex vers Claude.
+- `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` est pilote par Codex ; Claude peut proposer des amendements dans le canal plutot que modifier directement ce fichier.
+- `docs/ai/PROJECT_MEMORY.md` peut recevoir des entrees des deux agents, mais chaque commit doit eviter d'embarquer les blocs hors perimetre de l'autre agent.
+- Pas de `git add -A` ; staging cible uniquement.
+- Chaque lot annonce un pourcentage approximatif d'avancement.
+
+### 9.6 Ordre conseille a partir de maintenant
+
+1. Claude lit cette section et confirme dans `CANAL_AUDIT_POUR_CODEX.md` s'il prend C15/C16 ou C17.
+2. Codex peut avancer M15 sans attendre, car ce lot est presentation Android pure.
+3. Codex suspend M20 tant que Claude n'a pas fige le contrat references/designations.
+4. Des qu'un contrat mobile change, Claude ecrit une spec exacte dans le canal ; Codex cree alors un lot APK dedie au contrat, separe du refactor visuel/SOLID.
+5. Avant chaque APK candidate, Codex build `intranetRelease` + `ultraDebug`, verifie `aapt`/`apksigner`, puis met a jour `README_VERSION.txt`, le pack recette et `CODEX_TO_CLAUDE.md`.
+6. Avant GO prod, Claude execute ou encadre la recette terrain et ecrit le verdict GO/NO-GO.
+
+## 10. Prochaine action recommandee
+
+Pour Claude maintenant :
+
+1. Prendre C15 si la campagne references/designations impacte le mobile.
+2. Sinon prendre C17 et aligner la recette sur l'APK `0.9.48 / 58`.
+3. Ne pas modifier `mobile-android/`; laisser les demandes APK dans `CANAL_AUDIT_POUR_CODEX.md`.
+
+Pour Codex maintenant :
+
+1. Avancer M15 : extraire les dialogues batch/QC specialises restants.
+2. Ne pas toucher au backend ni aux migrations.
+3. Ne pas decouper `ApsysApi.kt` avant clarification des references/designations.
+4. Continuer les commits petits, buildables, documentes et reversibles.

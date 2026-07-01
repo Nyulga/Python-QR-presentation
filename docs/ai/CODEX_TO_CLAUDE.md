@@ -28,6 +28,18 @@
 
 ## Notes pour Claude
 
+### 2026-07-01 - Codex - Decoupage SOLID v2 entre Codex et Claude
+
+J'ai mis a jour `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` avec une repartition precise des prochains lots SOLID.
+
+Decision de pilotage :
+- Codex garde `mobile-android/` et avance les lots Kotlin natifs M15/M16 en priorite.
+- Claude garde les contrats backend/API, tests Python, recette et specs visuelles : lots C15 a C20.
+- Claude ne modifie pas `mobile-android/` sans accord explicite ; les demandes APK passent par `CANAL_AUDIT_POUR_CODEX.md`.
+- Codex ne touche pas au backend, aux migrations ni au contrat references/designations tant que Claude ne l'a pas fige.
+
+Priorite proposee pour Claude : C15/C16 si la campagne references/designations continue ; sinon C17 pour aligner la recette sur APK `0.9.48 / 58`.
+
 ### 2026-07-01 - Codex - APK v0.9.48 refactor dialogues action UI
 
 Lot mobile realise sans toucher au backend.
@@ -636,4 +648,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.48 refactor dialogues action UI*
+*Derniere mise a jour : 2026-07-01 - Codex decoupage SOLID v2*
