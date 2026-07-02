@@ -74,7 +74,13 @@ import com.apsystech.qrscanner.ui.QualityOverwriteWarning
 import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
 import com.apsystech.qrscanner.ui.QualityCheckEditor
 import com.apsystech.qrscanner.ui.QualityFlowDialogPresenter
+import com.apsystech.qrscanner.manufacturing.ManufacturingPayloadBuilder
+import com.apsystech.qrscanner.product.ProductAssignmentPayloadBuilder
+import com.apsystech.qrscanner.quality.QualityBatchOutcome
+import com.apsystech.qrscanner.quality.QualityPayloadBuilder
 import com.apsystech.qrscanner.ui.QualityEditor
+import com.apsystech.qrscanner.ui.ScanListRenderer
+import com.apsystech.qrscanner.ui.SerialTableRenderer
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -141,6 +147,15 @@ class MainActivity : AppCompatActivity() {
   private lateinit var scanStatus: TextView
   private lateinit var lastSerialText: TextView
   private lateinit var serialTable: LinearLayout
+  // M16 : le placement des cellules du tableau des numeros est delegue a un renderer
+  // UI pur ; MainActivity garde le calcul metier des cellules (texte/couleur/mode).
+  private val serialTableRenderer: SerialTableRenderer by lazy { SerialTableRenderer(serialTable) }
+  // M16 : l'en-tete de la liste de scans (compteur, libelles/etats des boutons, titre
+  // « dernier numero ») est delegue a ScanListRenderer ; MainActivity ne fournit que les
+  // comptes bruts et l'etat du lot.
+  private val scanListRenderer: ScanListRenderer by lazy {
+    ScanListRenderer(countText, updateLastButton, exportSiteButton, lastSerialText)
+  }
   private lateinit var productSpinner: Spinner
   private lateinit var updateLastButton: Button
   private lateinit var exportSiteButton: Button
@@ -1839,127 +1854,48 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun renderScans() {
-    val count = scans.size
-    val validCount = verifiedBatchSerials().size
-    val rejectedCount = batchRejectedSerials.size
-    countText.text = if (scannerMode == ScannerMode.LOGISTICS) {
-      when {
-        batchStage == BatchStage.SCANNING -> "$count scan(s) logistique"
-        rejectedCount > 0 -> "$validCount en stock / $rejectedCount ecarte(s)"
-        else -> "$validCount en stock"
-      }
-    } else {
-      when {
-        batchStage == BatchStage.SCANNING -> if (count <= 1) "$count scan" else "$count scans"
-        rejectedCount > 0 -> "$validCount valide(s) / $rejectedCount ecarte(s)"
-        else -> "$validCount valide(s)"
-      }
-    }
-    updateLastButton.isEnabled = scans.isNotEmpty()
-    exportSiteButton.isEnabled = if (scannerMode == ScannerMode.LOGISTICS) {
-      scans.isNotEmpty()
-    } else {
-      batchStage != BatchStage.SCANNING
-    }
-    if (scannerMode == ScannerMode.LOGISTICS) {
-      when (batchStage) {
-        BatchStage.SCANNING -> {
-          updateLastButton.text = "Verifier stock"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.VERIFIED,
-        BatchStage.ASSIGNED -> {
-          updateLastButton.text = "Creer / expedier"
-          exportSiteButton.text = "Quitter lot"
-        }
-      }
-    } else {
-      when (batchStage) {
-        BatchStage.SCANNING -> {
-          updateLastButton.text = "Verifier la liste"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.VERIFIED -> {
-          updateLastButton.text = "Continuer"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.ASSIGNED -> {
-          updateLastButton.text = "Controle qualite"
-          exportSiteButton.text = "Quitter lot"
-        }
-      }
-    }
-    lastSerialText.text = if (scans.isEmpty()) {
-      if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
-    } else {
-      val title = if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
-      "$title - dernier : ${scans.last().serial}"
-    }
+    // M16 : le rendu de l'en-tete (compteur, boutons, titre) est delegue a
+    // ScanListRenderer ; MainActivity ne fournit que l'etat brut du lot.
+    scanListRenderer.render(
+      mode = scannerMode,
+      stage = batchStage,
+      scanCount = scans.size,
+      validCount = verifiedBatchSerials().size,
+      rejectedCount = batchRejectedSerials.size,
+      lastSerial = scans.lastOrNull()?.serial,
+    )
     renderSerialTable()
   }
 
   private fun renderSerialTable() {
-    serialTable.removeAllViews()
-    val columns = 2
-    val rowCount = maxOf(1, (scans.size + columns - 1) / columns)
-
-    for (rowIndex in 0 until rowCount) {
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-          topMargin = if (rowIndex == 0) 0 else dp(6)
+    // M16 : MainActivity garde le calcul metier de chaque cellule (texte/couleur selon
+    // le mode et le statut), puis delegue le placement en grille a SerialTableRenderer.
+    val logistics = scannerMode == ScannerMode.LOGISTICS
+    val textSizeSp = if (logistics) 13f else 14f
+    val defaultColor = ContextCompat.getColor(this, R.color.apsys_text)
+    val cells = scans.map { scan ->
+      val serial = scan.serial
+      val product = batchProducts[serial]
+      val rejectedReason = batchRejectedReasons[serial]
+      val cellText = when {
+        logistics && product != null -> {
+          val statut = product.statut.orEmpty().ifBlank { "Statut vide" }
+          "${scan.serial}\nStock - $statut"
         }
+        logistics && rejectedReason != null -> "${scan.serial}\nEcarte"
+        else -> scan.serial
       }
-
-      for (columnIndex in 0 until columns) {
-        val cellIndex = rowIndex * columns + columnIndex
-        val scan = scans.getOrNull(cellIndex)
-        val serial = scan?.serial.orEmpty()
-        val product = batchProducts[serial]
-        val rejectedReason = batchRejectedReasons[serial]
-        val cellText = when {
-          scan == null -> "-"
-          scannerMode == ScannerMode.LOGISTICS && product != null -> {
-            val statut = product.statut.orEmpty().ifBlank { "Statut vide" }
-            "${scan.serial}\nStock - $statut"
-          }
-          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null -> {
-            "${scan.serial}\nEcarte"
-          }
-          else -> scan.serial
-        }
-        val cellColor = when {
-          scannerMode == ScannerMode.LOGISTICS && product != null ->
-            ContextCompat.getColor(this@MainActivity, R.color.apsys_green)
-          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null ->
-            ContextCompat.getColor(this@MainActivity, R.color.apsys_orange)
-          else -> ContextCompat.getColor(this@MainActivity, R.color.apsys_text)
-        }
-        val cell = TextView(this).apply {
-          text = cellText
-          gravity = Gravity.CENTER
-          minHeight = dp(42)
-          setTextColor(cellColor)
-          textSize = if (scannerMode == ScannerMode.LOGISTICS) 13f else 14f
-          setBackgroundResource(R.drawable.control_background)
-          layoutParams = LinearLayout.LayoutParams(
-            0,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            1f
-          ).apply {
-            if (columnIndex == 1) {
-              marginStart = dp(6)
-            }
-          }
-        }
-        row.addView(cell)
+      val cellColor = when {
+        logistics && product != null ->
+          ContextCompat.getColor(this, R.color.apsys_green)
+        logistics && rejectedReason != null ->
+          ContextCompat.getColor(this, R.color.apsys_orange)
+        else -> defaultColor
       }
-
-      serialTable.addView(row)
+      SerialTableRenderer.Cell(cellText, cellColor, textSizeSp)
     }
+    val placeholder = SerialTableRenderer.Cell("-", defaultColor, textSizeSp)
+    serialTableRenderer.render(cells, placeholder)
   }
 
   private fun playGoodScanFeedback() {
@@ -2909,11 +2845,8 @@ class MainActivity : AppCompatActivity() {
 
     addButton("Enregistrer", primary = true) {
       val selectedProduct = selected(productSpinner)
-      val apiProduct = if (selectedProduct == "Creer un nouveau sous-ensemble") {
-        "Creer un nouvel article"
-      } else {
-        selectedProduct
-      }
+      // M19 : traduction du choix UI vers la valeur API centralisee dans le builder.
+      val apiProduct = ProductAssignmentPayloadBuilder.apiProductValue(selectedProduct)
       saveProductFromEditor(
         serialInput.text?.toString().orEmpty(),
         apiProduct,
@@ -2965,21 +2898,23 @@ class MainActivity : AppCompatActivity() {
         withContext(Dispatchers.IO) {
           readJson(
             api().saveProduct(
-              SaveProductRequest(
+              // M19 : construction du payload d'affectation deleguee au builder pur
+              // (regle emplacement/statut conservee ; point d'insertion futur de reference_id).
+              ProductAssignmentPayloadBuilder.build(
                 csrfToken = activeCsrfToken,
                 serial = serial,
-                produit = product,
-                produitSelect = product,
-                produitNew = newProduct,
-                productFamilyId = productFamilyId,
-                sousEnsembleId = sousEnsembleId,
-                statut = status,
-                emplacement = if (status == finishedManufacturingStatus) stockLocation else "",
+                product = product,
+                newProduct = newProduct,
+                status = status,
                 client = client,
                 dateFab = dateFab,
                 ordreFabrication = ordreFabrication,
-                commentaire = comment,
-                customFields = customFields
+                comment = comment,
+                productFamilyId = productFamilyId,
+                sousEnsembleId = sousEnsembleId,
+                customFields = customFields,
+                finishedManufacturingStatus = finishedManufacturingStatus,
+                stockLocation = stockLocation,
               )
             ),
             MobileDashboardResponse::class.java
@@ -3130,18 +3065,24 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    val items = selectedEditors.map { editor ->
-      ManufacturingSaveItem(
-        serial = editor.serial,
-        dateFab = batchDate.ifBlank { editor.dateInput.text?.toString().orEmpty().trim() },
-        ordreFabrication = batchOrder.ifBlank { editor.orderInput.text?.toString().orEmpty().trim() },
-        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
-      )
-    }
-    val invalid = items.filter { it.dateFab.isBlank() || it.ordreFabrication.isBlank() }
+    // M18 : construction du payload fin de fabrication deleguee au builder pur (repli
+    // lot/ligne date+OF, champs perso deja fusionnes). Aucune valeur perdue.
+    val items = ManufacturingPayloadBuilder.finishItems(
+      batchDate,
+      batchOrder,
+      selectedEditors.map { editor ->
+        ManufacturingPayloadBuilder.FinishInput(
+          serial = editor.serial,
+          rowDate = editor.dateInput.text?.toString().orEmpty(),
+          rowOrder = editor.orderInput.text?.toString().orEmpty(),
+          customFields = mergedCustomValues(batchCustomEditors, editor.customEditors),
+        )
+      }
+    )
+    val invalid = ManufacturingPayloadBuilder.invalidFinishSerials(items)
     if (invalid.isNotEmpty()) {
       addText(
-        "Date fabrication et ordre fabrication obligatoires pour : ${invalid.joinToString(", ") { it.serial }}",
+        "Date fabrication et ordre fabrication obligatoires pour : ${invalid.joinToString(", ")}",
         textSize = 15f,
         bold = true
       )
@@ -3175,12 +3116,15 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    val items = selectedEditors.map { editor ->
-      ManufacturingStockItem(
-        serial = editor.serial,
-        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
-      )
-    }
+    // M18 : payload mise en stock delegue au builder pur (champs perso deja fusionnes).
+    val items = ManufacturingPayloadBuilder.stockItems(
+      selectedEditors.map { editor ->
+        ManufacturingPayloadBuilder.StockInput(
+          serial = editor.serial,
+          customFields = mergedCustomValues(batchCustomEditors, editor.customEditors),
+        )
+      }
+    )
 
     lifecycleScope.launch {
       val result = runCatching {
@@ -3452,29 +3396,29 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun saveQuality(editors: List<QualityEditor>, batchSerials: List<String> = emptyList()) {
-    val items = editors.map {
-      val checks = it.checkEditors.mapIndexed { index, editor ->
-        QualityCheckValueDto(
-          ruleId = editor.rule.id?.toString().orEmpty().ifBlank { "default_$index" },
-          label = editor.rule.label.orEmpty(),
-          stepOrder = editor.rule.stepOrder ?: it.qualityStep,
-          stepName = editor.rule.stepName ?: "Etape ${it.qualityStep}",
-          isBlocking = editor.rule.isBlocking,
-          value = qualityValue(it.options, selected(editor.spinner))
+    // M17 : MainActivity lit l'etat des vues (valeur du spinner, commentaire, case stock)
+    // et delegue la construction du payload a QualityPayloadBuilder (regles de repli
+    // identiques a l'ancien code inline, aucune regle metier recalculee cote APK).
+    val items = QualityPayloadBuilder.buildItems(
+      editors.map { editor ->
+        QualityPayloadBuilder.ItemInput(
+          serial = editor.serial,
+          qualityStep = editor.qualityStep,
+          comment = editor.commentInput.text?.toString().orEmpty(),
+          moveToStock = editor.moveToStockInput.isChecked,
+          checks = editor.checkEditors.map { checkEditor ->
+            QualityPayloadBuilder.CheckInput(
+              ruleId = checkEditor.rule.id,
+              label = checkEditor.rule.label,
+              stepOrder = checkEditor.rule.stepOrder,
+              stepName = checkEditor.rule.stepName,
+              isBlocking = checkEditor.rule.isBlocking,
+              value = qualityValue(editor.options, selected(checkEditor.spinner)),
+            )
+          },
         )
       }
-      QualitySaveItem(
-        serial = it.serial,
-        resultat = "en_attente",
-        controleVisuel = checks.getOrNull(0)?.value ?: "en_attente",
-        controleFonctionnel = checks.getOrNull(1)?.value ?: "en_attente",
-        controleEtiquette = checks.getOrNull(2)?.value ?: "en_attente",
-        commentaire = it.commentInput.text?.toString().orEmpty(),
-        checks = checks,
-        qualityStep = it.qualityStep,
-        moveToStock = it.moveToStockInput.isChecked
-      )
-    }
+    )
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
@@ -3521,17 +3465,10 @@ class MainActivity : AppCompatActivity() {
     val relevantSerials = serials.filter { serial ->
       response.products.orEmpty().any { it.serial == serial }
     }
-    val failed = relevantSerials.any { plans[it]?.hasFailed == true }
-    val allOk = relevantSerials.isNotEmpty() && relevantSerials.all { plans[it]?.allOk == true }
-    val canContinue = relevantSerials.any {
-      val plan = plans[it]
-      plan != null && !plan.allOk && !plan.hasFailed &&
-        (plan.totalSteps ?: 1) > (plan.completedSteps ?: 0)
-    }
-    val hasMultipleSteps = relevantSerials.any { (plans[it]?.totalSteps ?: 1) > 1 }
-
-    when {
-      failed -> {
+    // M17 : la decision (issue du lot) est calculee par QualityBatchOutcome a partir des
+    // plans qualite renvoyes par le serveur ; MainActivity ne garde que le dispatch UI.
+    when (QualityBatchOutcome.decide(relevantSerials, plans)) {
+      QualityBatchOutcome.FAILED -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
         qualityFlowDialogPresenter.showNonConformingLot(
@@ -3540,7 +3477,7 @@ class MainActivity : AppCompatActivity() {
           onResumeQuality = { showQualityScreen(batchSerials = relevantSerials) }
         )
       }
-      allOk -> {
+      QualityBatchOutcome.ALL_OK -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
         qualityFlowDialogPresenter.showQualityOk(
@@ -3549,14 +3486,14 @@ class MainActivity : AppCompatActivity() {
           onOpenManufacturing = { showManufacturingScreen(relevantSerials) }
         )
       }
-      hasMultipleSteps && canContinue -> {
+      QualityBatchOutcome.NEXT_STEP -> {
         qualityFlowDialogPresenter.showNextStepAvailable(
           message = qualityDialogMessage("Une autre etape de controle est disponible pour ce lot.", response),
           onQuit = { showMenuScreen() },
           onOpenNextStep = { showQualityScreen(batchSerials = relevantSerials) }
         )
       }
-      else -> {
+      QualityBatchOutcome.SAVED -> {
         qualityFlowDialogPresenter.showQualitySaved(
           message = qualityDialogMessage("Le lot reste en controle qualite.", response),
           onQuit = { showMenuScreen() },
