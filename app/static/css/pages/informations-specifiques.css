@@ -1,0 +1,100 @@
+/* pages/informations-specifiques.css — Refonte « Informations spécifiques »
+   (page Personnalisation fiche interne). Version HARMONISÉE du handoff design
+   « Hiérarchie produit avec référence et désignation » (v2.35.0).
+   Portée : tout est préfixé .isp- et vit sous [data-isp] pour ne rien casser
+   ailleurs. Palette alignée sur le référentiel (crème/or) + teal sous-ensemble /
+   bleu référence, cohérente avec le chrome de l'app. */
+
+[data-isp] {
+  --isp-cream: #f1ebde;
+  --isp-card: #fff;
+  --isp-input: #faf6ec;
+  --isp-ghost: #efe7d6;
+  --isp-ink: #17233a;
+  --isp-muted: #7c7663;
+  --isp-muted2: #8a8371;
+  --isp-border: #e3dcc9;
+  --isp-border2: #ddd2bb;
+  --isp-sel: #c9a24a;
+  --isp-gold-a: #c9a24a;
+  --isp-gold-b: #ad8129;
+  --isp-gold-ink: #2a1f04;
+  --isp-teal-tx: #0e6b6c; --isp-teal-bg: #d6f0ef; --isp-teal-bd: #a9ddd9;
+  --isp-blue-tx: #28508c; --isp-blue-bg: #dbe6fb; --isp-blue-bd: #b7c6e0;
+  --isp-fab-tx: #9a7b2c; --isp-fab-bg: #f3ead2; --isp-fab-bd: #d8c187;
+  --isp-logi-tx: #28508c; --isp-logi-bg: #dbe6fb; --isp-logi-bd: #b7c6e0;
+  --isp-red-tx: #b23b2e; --isp-red-bg: #fbf1ef; --isp-red-bd: #e6c6c0;
+}
+
+/* En-tête de section */
+.isp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.isp-head__title { font-size: 20px; font-weight: 800; color: var(--isp-ink); }
+.isp-pill {
+  font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 10px;
+  color: var(--isp-teal-tx); background: var(--isp-teal-bg); border: 1px solid var(--isp-teal-bd);
+}
+.isp-pill--ref { color: var(--isp-blue-tx); background: var(--isp-blue-bg); border-color: var(--isp-blue-bd); }
+.isp-hint { font-size: 13px; color: var(--isp-muted); margin: 5px 0 14px; }
+
+/* Puces sous-ensembles */
+.isp-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.isp-chip {
+  display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+  background: var(--isp-card); border: 1px solid var(--isp-border); border-radius: 12px;
+  padding: 10px 15px; font-size: 14.5px; font-weight: 600; color: #5b6675;
+}
+.isp-chip.is-active { border: 2px solid var(--isp-sel); color: var(--isp-ink); font-weight: 700; padding: 9px 14px; }
+.isp-chip__count { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--isp-ghost); color: var(--isp-muted2); }
+.isp-chip.is-active .isp-chip__count { background: var(--isp-fab-bg); color: var(--isp-fab-tx); }
+
+.isp-scope { font-size: 13px; font-weight: 700; color: #6b6250; margin: 16px 0 10px; }
+
+/* Carte d'information (champ spécifique) */
+.isp-field {
+  display: flex; align-items: center; gap: 13px; background: var(--isp-card);
+  border: 1px solid var(--isp-border); border-radius: 14px; padding: 12px 15px; margin-bottom: 10px;
+}
+.isp-field.is-off { opacity: .55; }
+.isp-field__main { flex: 1; min-width: 0; }
+.isp-field__name { font-size: 15px; font-weight: 700; color: var(--isp-ink); }
+.isp-field__meta { font-size: 12.5px; color: var(--isp-muted2); }
+.isp-badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.isp-badge--fab { color: var(--isp-fab-tx); background: var(--isp-fab-bg); border: 1px solid var(--isp-fab-bd); }
+.isp-badge--logi { color: var(--isp-logi-tx); background: var(--isp-logi-bg); border: 1px solid var(--isp-logi-bd); }
+.isp-link { background: none; border: none; cursor: pointer; color: var(--isp-blue-tx); font-size: 13px; font-weight: 700; padding: 0; }
+.isp-field__edit { padding: 0 0 4px; }
+.isp-field__edit[hidden] { display: none; }
+
+/* Interrupteur vert Activée/Désactivée */
+.isp-toggle { flex: 0 0 auto; width: 44px; height: 26px; border-radius: 999px; border: none; padding: 0; cursor: pointer; background: #ccc3ad; position: relative; }
+.isp-toggle.is-on { background: linear-gradient(180deg, #2fa36b, #1f8a5b); }
+.isp-toggle__knob { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s ease; }
+.isp-toggle.is-on .isp-toggle__knob { left: 21px; }
+.isp-toggle--sm { width: 40px; height: 24px; }
+.isp-toggle--sm .isp-toggle__knob { width: 18px; height: 18px; }
+.isp-toggle--sm.is-on .isp-toggle__knob { left: 19px; }
+
+/* Ligne d'ajout d'information (pointillé) */
+.isp-add {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  border: 1px dashed #c9b98c; border-radius: 14px; padding: 11px 13px;
+}
+.isp-add__input { flex: 1; min-width: 160px; border: none; background: transparent; font-size: 14px; outline: none; }
+.isp-add__label { font-size: 11.5px; font-weight: 700; color: #8a7a52; }
+
+/* Sélecteur segmenté « Remplie en » (2 options) */
+.isp-seg { display: inline-flex; background: #f4efe1; border: 1px solid #e6dcc3; border-radius: 9px; padding: 3px; }
+.isp-seg__opt { font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: #8a7a52; cursor: pointer; }
+.isp-seg__opt.is-on { background: var(--isp-ink); color: #fff; }
+
+/* Boutons harmonisés */
+.isp-btn { display: inline-flex; align-items: center; gap: 8px; border: none; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 13.5px; padding: 10px 16px; font-family: inherit; }
+.isp-btn--gold { background: linear-gradient(180deg, var(--isp-gold-a), var(--isp-gold-b)); color: var(--isp-gold-ink); box-shadow: 0 6px 14px rgba(150, 110, 30, .28); }
+.isp-btn--ghost { background: var(--isp-ghost); color: #6b5210; }
+.isp-btn--dashed { background: transparent; border: 1px dashed #c9b98c; color: #6b5210; }
+.isp-btn--sm { font-size: 13px; padding: 8px 13px; }
+.isp-sep { height: 1px; background: var(--isp-border2); margin: 24px 0; }
+
+@media (max-width: 640px) {
+  .isp-field { flex-wrap: wrap; }
+}

@@ -181,6 +181,43 @@ function initPreviewGroups() {
   groups.forEach(syncPreviewGroup);
 }
 
+// Informations spécifiques (refonte harmonisée v2.35.0) : cartes de champs avec
+// interrupteur actif/inactif, révélation « Configurer », et sélecteur segmenté
+// « Remplie en » (2 étapes). Tout pilote des inputs cachés soumis par le formulaire.
+function initInformationsSpecifiques() {
+  document.querySelectorAll("[data-isp-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const on = !btn.classList.contains("is-on");
+      btn.classList.toggle("is-on", on);
+      const card = btn.closest("[data-isp-field]");
+      if (card) {
+        card.classList.toggle("is-off", !on);
+        const hidden = card.querySelector("[data-isp-active]");
+        if (hidden) hidden.value = on ? "1" : "0";
+      }
+    });
+  });
+  document.querySelectorAll("[data-isp-config]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const card = btn.closest("[data-isp-field]");
+      const edit = card ? card.querySelector("[data-isp-edit]") : null;
+      if (edit) edit.hidden = !edit.hidden;
+    });
+  });
+  document.querySelectorAll("[data-isp-seg]").forEach(function (seg) {
+    seg.querySelectorAll(".isp-seg__opt").forEach(function (opt) {
+      opt.addEventListener("click", function () {
+        seg.querySelectorAll(".isp-seg__opt").forEach(function (o) {
+          o.classList.remove("is-on");
+        });
+        opt.classList.add("is-on");
+        const hidden = seg.parentNode.querySelector("[data-isp-seg-input]");
+        if (hidden) hidden.value = opt.getAttribute("data-isp-seg-val");
+      });
+    });
+  });
+}
+
 function initInnledUiBindings() {
   if (document.documentElement.dataset.innledUiReady === "1") return;
   document.documentElement.dataset.innledUiReady = "1";
@@ -247,6 +284,7 @@ function initInnledUiBindings() {
     syncReferenceDesignation();
   }
   initAssignmentLock();
+  initInformationsSpecifiques();
 
   document.querySelectorAll("[data-product-family-filter]").forEach(function (familySelect) {
     familySelect.addEventListener("change", syncProductSubclassFilter);

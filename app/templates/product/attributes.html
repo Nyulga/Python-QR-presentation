@@ -8,6 +8,7 @@
 
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.35.0">
 {%- endblock -%}
 
 {% block content %}
@@ -107,28 +108,83 @@
       </section>
 
       {# ════════════ BLOC 2 — Informations spécifiques par sous-ensemble ════════════ #}
-      <section class="fi-block">
-        <div class="fi-block__head">
-          <span class="fi-block__title">{{ ui_edit("attributes.specific_title", "Informations spécifiques") }}</span>
-          <span class="rules-scope-badge rules-scope-badge--gold">{{ ui_edit("rules.scope_subset", "Par sous-ensemble") }}</span>
+      <section class="fi-block" data-isp>
+        <div class="isp-head">
+          <span class="isp-head__title">{{ ui_edit("attributes.specific_title", "Informations spécifiques") }}</span>
+          <span class="isp-pill">{{ ui_edit("rules.scope_subset", "Par sous-ensemble") }}</span>
         </div>
-        <p class="fi-block__hint">{{ ui_help("attributes.specific_hint", "Choisis un sous-ensemble : ses champs s'ajoutent aux informations standard sur sa fiche.") }}</p>
+        <p class="isp-hint">{{ ui_help("attributes.specific_hint", "Choisis un sous-ensemble : ses champs s'ajoutent aux informations standard sur sa fiche.") }}</p>
 
         {% if family_subsets %}
-          <div class="fi-subset-chips">
+          <div class="isp-chips">
             {% for sub in family_subsets %}
-              <a class="fi-subset-chip{% if sub.id | int == selected_subset_id %} is-active{% endif %}"
-                 href="/products/attributes?product_family_id={{ rules_selected_family_id }}&category_id={{ sub.id }}">{{ sub.nom }}</a>
+              {%- set _c = references_by_category.get(sub.id | int, []) | length -%}
+              <a class="isp-chip{% if sub.id | int == selected_subset_id %} is-active{% endif %}"
+                 href="/products/attributes?product_family_id={{ rules_selected_family_id }}&category_id={{ sub.id }}">{{ sub.nom }} <span class="isp-chip__count">{{ _c }}</span></a>
             {% endfor %}
           </div>
 
           {% if selected_subset %}
-            <div class="fi-specific-scope">
-              {{ ui_text('attributes.specific_for', 'Champs propres à') }} <strong>{{ selected_subset.nom }}</strong>
-            </div>
-            {% set fi_fields = specific_attribute_classes %}
-            {% set fi_category_id = selected_subset_id %}
-            {% include "partials/fi_fields_form.html" %}
+            <div class="isp-scope">{{ ui_text('attributes.specific_for', 'Champs propres à') }} {{ selected_subset.nom }}</div>
+            {# Cartes « champs propres » du sous-ensemble (harmonisé v2.35.0). Un seul
+               formulaire POST /products/classes : chaque carte porte ses inputs cachés
+               (actif, étape, options), le sélecteur segmenté = 2 étapes (Fin de fab /
+               Logistique) mappées sur entry_stage production / logistique. #}
+            <form method="post" action="/products/classes">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="redirect_to" value="/products/attributes">
+              <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+              <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
+              <input type="hidden" name="new_field_category_id" value="{{ selected_subset_id }}">
+
+              {% for field in specific_attribute_classes %}
+                {%- set _logi = field.entry_stage == 'logistique' -%}
+                <div class="isp-field{% if not field.is_active %} is-off{% endif %}" data-isp-field>
+                  <input type="hidden" name="field_id[]" value="{{ field.id }}">
+                  <input type="hidden" name="field_active_{{ field.id }}" value="{{ 1 if field.is_active else 0 }}" data-isp-active>
+                  <input type="hidden" name="field_order_{{ field.id }}" value="{{ field.sort_order }}">
+                  {% for opt in field.options %}<input type="hidden" name="field_option_{{ field.id }}[]" value="{{ opt }}">{% endfor %}
+                  <button type="button" class="isp-toggle{% if field.is_active %} is-on{% endif %}" data-isp-toggle aria-label="{{ ui_text('attributes.toggle_visibility', 'Activer / désactiver') }}"><span class="isp-toggle__knob"></span></button>
+                  <div class="isp-field__main">
+                    <div class="isp-field__name">{{ field.label }}</div>
+                    <div class="isp-field__meta">{% if _logi %}{{ ui_text('attributes.stage_logistique_desc', "Renseignée à l'étape Logistique") }}{% else %}{{ ui_text('attributes.stage_production_desc', 'Renseignée en fin de fabrication') }}{% endif %}</div>
+                  </div>
+                  <span class="isp-badge {% if _logi %}isp-badge--logi{% else %}isp-badge--fab{% endif %}">{% if _logi %}{{ ui_text('attributes.stage_logistique', 'Logistique') }}{% else %}{{ ui_text('attributes.stage_fab', 'Fin de fab') }}{% endif %}</span>
+                  <button type="button" class="isp-link" data-isp-config>{{ ui_edit('attributes.configure', 'Configurer') }}</button>
+                  <div class="isp-field__edit" data-isp-edit hidden style="flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px">
+                    <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100" style="flex:1;min-width:160px;background:var(--isp-input);border:1px solid var(--isp-border);border-radius:9px;padding:8px 11px">
+                    <span class="isp-add__label">{{ ui_text('attributes.filled_in', 'Remplie en :') }}</span>
+                    <div class="isp-seg" data-isp-seg>
+                      <button type="button" class="isp-seg__opt{% if not _logi %} is-on{% endif %}" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
+                      <button type="button" class="isp-seg__opt{% if _logi %} is-on{% endif %}" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+                    </div>
+                    <input type="hidden" name="field_entry_stage_{{ field.id }}" value="{{ 'logistique' if _logi else 'production' }}" data-isp-seg-input>
+                    <button class="isp-btn isp-btn--sm" style="border:1px solid var(--isp-red-bd);background:var(--isp-red-bg);color:var(--isp-red-tx);box-shadow:none" type="submit" formaction="/products/classes/delete" name="field_id" value="{{ field.id }}" data-confirm="{{ ui_text('attributes.delete_class_confirm', 'Supprimer cette information ?') }}">{{ ui_edit('attributes.delete_class', 'Supprimer') }}</button>
+                  </div>
+                </div>
+              {% endfor %}
+
+              <div class="isp-add">
+                <span class="material-symbols-rounded" aria-hidden="true" style="color:#6b5210">add</span>
+                <input class="isp-add__input" name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Nom de l information (ex : Traitement de surface)') }}">
+                <span class="isp-add__label">{{ ui_text('attributes.filled_in', 'Remplie en :') }}</span>
+                <div class="isp-seg" data-isp-seg>
+                  <button type="button" class="isp-seg__opt is-on" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
+                  <button type="button" class="isp-seg__opt" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+                </div>
+                <input type="hidden" name="new_field_entry_stage" value="production" data-isp-seg-input>
+                <input type="hidden" name="new_field_active" value="1">
+                <input type="hidden" name="new_field_order" value="0">
+                <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">{{ ui_edit('attributes.add_class', 'Ajouter') }}</button>
+              </div>
+
+              <div style="margin-top:14px">
+                <button class="isp-btn isp-btn--gold" type="submit">
+                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                  {{ ui_edit('attributes.save_specific', 'Enregistrer le sous-ensemble') }}
+                </button>
+              </div>
+            </form>
 
             {# ── Références (versions) de ce sous-ensemble : code + désignation ── #}
             {%- set sub_refs = references_by_category.get(selected_subset_id, []) -%}

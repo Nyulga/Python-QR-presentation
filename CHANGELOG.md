@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.35.0
+
+**feat(personnalisation) : refonte « Informations spécifiques » (handoff design) — lot A.**
+
+Première étape de l'implémentation du design « Hiérarchie produit avec référence
+et désignation » (variante harmonisée). La section « Informations spécifiques »
+du sous-ensemble passe en **cartes** : interrupteur actif/inactif, badge d'étape,
+lien « Configurer » qui révèle l'édition, et surtout un **sélecteur segmenté
+« Remplie en : Fin de fab / Logistique »** (2 étapes, mappées sur `entry_stage`
+production / logistique). Bouton or « Enregistrer le sous-ensemble ». Nouveau CSS
+`pages/informations-specifiques.css` (préfixe `.isp-`, sous `[data-isp]`) ;
+interactions dans `app.js` (`initInformationsSpecifiques`). Aucun changement
+backend : câblé sur la route `/products/classes` existante. Lots B (références en
+cartes) et C (aperçu live cumulé) à suivre.
+
 ## 2.34.2
 
 **fix(personnalisation) : aperçu fiche interne cohérent avec la sélection.**
