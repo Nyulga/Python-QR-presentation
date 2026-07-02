@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.32.0
+
+**feat(affectation) : verrouillage de l'affectation (sous-ensemble + référence).**
+
+Une fois un numéro de série affecté à un sous-ensemble, le sous-ensemble et la
+référence sont **verrouillés** sur la fiche produit : ils s'affichent pré-remplis
+mais non modifiables. Un bouton « Modifier l'affectation » demande une
+confirmation explicite (accessible à **tous les rôles**) avant de déverrouiller
+les champs. Toute modification de sous-ensemble ou de référence sur un produit
+déjà affecté est tracée dans les **logs du produit** (action
+`affectation_modifiee`).
+
+- Détail produit (`detail_by_serial`) : expose désormais `reference_id`,
+  `reference_code` et `reference_designation` (jointure `product_references`) ;
+  `product_dict` inclut `reference_id` (donc capturé dans les snapshots de logs).
+- Fiche `create.html` : les `<select>` sous-ensemble et référence sont `disabled`
+  quand le produit est affecté ; des champs miroir cachés portent les valeurs
+  verrouillées (un `<select disabled>` n'étant pas soumis). Le déverrouillage JS
+  (après confirmation) réactive les `<select>`, désactive les miroirs et
+  reconstruit la liste des références.
+- `ProductSaveService.persist` journalise `affectation_modifiee` (ancien/nouveau
+  sous-ensemble + référence) uniquement sur un produit **déjà affecté** dont
+  l'affectation change (jamais à la première affectation).
+- Bump de l'asset `app.js` (cache-busting) pour diffuser le nouveau comportement.
+
 ## 2.31.0
 
 **feat(catalogue) : références/désignations — 3e niveau sous le sous-ensemble (socle données).**

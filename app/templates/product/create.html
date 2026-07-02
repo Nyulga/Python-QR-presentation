@@ -217,36 +217,64 @@
               <p class="ds-field-help">{{ ui_help("catalog.serial_readonly_help", "Le numéro n'est pas saisi manuellement dans cette fiche.") }}</p>
             </div>
 
-            {# Sous-ensemble = POINT D'ENTRÉE (la famille en découle automatiquement) #}
-            <div class="ds-field">
-              <label>{{ product_labels.get("produit", "Sous-ensemble") }}</label>
-              <select name="produit_select" id="produit_select" data-subset-entry data-toggle-new-product>
-                <option value="">{{ ui_text("catalog.choose_article", "Choisir un sous-ensemble") }}</option>
-                {% for category in product_categories %}
-                  {% if category.nom != unassigned_product %}
-                    <option
-                      value="{{ category.id }}"
-                      data-family-id="{{ category.family_id or '' }}"
-                      data-family-name="{{ category.family_name or '' }}"
-                      {% if product and (category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit)) %}selected{% endif %}
-                    >{{ category.nom }}</option>
-                  {% endif %}
-                {% endfor %}
-                {% if is_admin %}
-                  <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Créer un nouveau sous-ensemble") }}</option>
-                {% endif %}
-              </select>
-            </div>
+            {# Verrouillage de l'affectation (sous-ensemble + référence). Dès qu'un
+               numéro est affecté (sous-ensemble structuré), les deux champs sont
+               verrouillés : les modifier exige une confirmation explicite (tout
+               rôle) et la modification est tracée dans les logs du produit. #}
+            {% set is_assigned = product and product.sous_ensemble_id %}
+            <div {% if is_assigned %}data-assignment-lock{% endif %}>
+              {% if is_assigned %}
+                <div class="ds-alert ds-alert-warn" data-assignment-locked
+                     style="margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                  <span>{{ ui_text("catalog.assignment_locked", "Affectation verrouillée. Modifier le sous-ensemble ou la référence demande une confirmation et sera enregistré dans les logs.") }}</span>
+                  <button type="button" class="ds-btn ds-btn-ghost ds-btn-sm" data-assignment-edit
+                          style="margin-left:auto"
+                          data-confirm="{{ ui_text('catalog.assignment_edit_confirm', 'Êtes-vous sûr de vouloir modifier l’affectation (sous-ensemble / référence) de ce produit ? La modification sera enregistrée dans les logs.') }}">
+                    {{ ui_text("catalog.assignment_edit", "Modifier l’affectation") }}
+                  </button>
+                </div>
+                {# Valeurs verrouillées postées telles quelles tant que le formulaire
+                   n'est pas déverrouillé (un <select disabled> n'est pas soumis).
+                   Ces miroirs sont désactivés au déverrouillage (les <select> prennent
+                   alors le relais). #}
+                <input type="hidden" name="produit_select" value="{{ product.sous_ensemble_id }}" data-assignment-mirror>
+                <input type="hidden" name="reference_id" value="{{ product.reference_id if product.reference_id else '' }}" data-assignment-mirror>
+              {% endif %}
 
-            {# Référence : le JS reconstruit les options depuis le bloc JSON ci-dessous
-               (masquer/afficher des <option> n'est pas fiable selon les navigateurs). #}
-            <div class="ds-field">
-              <label>{{ ui_edit("catalog.reference_label", "Référence") }}</label>
-              <select name="reference_id" id="reference_select" data-reference-select
-                      data-selected="{{ product.reference_id if product and product.reference_id else '' }}">
-                <option value="">{{ ui_text("catalog.choose_reference", "Choisir une référence…") }}</option>
-              </select>
-              <p class="ds-field-help">{{ ui_help("catalog.reference_help", "La liste dépend du sous-ensemble choisi.") }}</p>
+              {# Sous-ensemble = POINT D'ENTRÉE (la famille en découle automatiquement) #}
+              <div class="ds-field">
+                <label>{{ product_labels.get("produit", "Sous-ensemble") }}</label>
+                <select name="produit_select" id="produit_select" data-subset-entry data-toggle-new-product
+                        {% if is_assigned %}data-assignment-field disabled{% endif %}>
+                  <option value="">{{ ui_text("catalog.choose_article", "Choisir un sous-ensemble") }}</option>
+                  {% for category in product_categories %}
+                    {% if category.nom != unassigned_product %}
+                      <option
+                        value="{{ category.id }}"
+                        data-family-id="{{ category.family_id or '' }}"
+                        data-family-name="{{ category.family_name or '' }}"
+                        {% if product and (category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit)) %}selected{% endif %}
+                      >{{ category.nom }}</option>
+                    {% endif %}
+                  {% endfor %}
+                  {% if is_admin %}
+                    <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Créer un nouveau sous-ensemble") }}</option>
+                  {% endif %}
+                </select>
+              </div>
+
+              {# Référence : le JS reconstruit les options depuis le bloc JSON ci-dessous
+                 (masquer/afficher des <option> n'est pas fiable selon les navigateurs). #}
+              <div class="ds-field">
+                <label>{{ ui_edit("catalog.reference_label", "Référence") }}</label>
+                <select name="reference_id" id="reference_select" data-reference-select
+                        data-selected="{{ product.reference_id if product and product.reference_id else '' }}"
+                        {% if is_assigned %}data-assignment-field disabled{% endif %}>
+                  <option value="">{{ ui_text("catalog.choose_reference", "Choisir une référence…") }}</option>
+                </select>
+                <p class="ds-field-help">{{ ui_help("catalog.reference_help", "La liste dépend du sous-ensemble choisi.") }}</p>
+              </div>
             </div>
             {# Données références par sous-ensemble (JSON non exécutable → CSP OK). #}
             <script type="application/json" id="references-data">{{ references_by_category | tojson }}</script>

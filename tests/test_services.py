@@ -64,6 +64,7 @@ class FakeProduct:
         self.deleted_at = deleted_at
         self.product_family_id = None
         self.sous_ensemble_id = None
+        self.reference_id = None
 
 
 # --- scan_status_payload --------------------------------------------------

@@ -199,6 +199,20 @@ class ProductSaveService:
 
         logger = ProductLogger(self.db)
         logger.log(command.user, command.serial, action, old_snapshot, new)
+        # Verrouillage affectation : trace explicite d'un changement de sous-ensemble
+        # ou de référence sur un produit DÉJÀ affecté (exigence PO — entrée dédiée,
+        # filtrable, en plus du diff porté par le log ``updated`` générique).
+        if old_snapshot and previous_product != UNASSIGNED_PRODUCT and new:
+            old_subset = old_snapshot.get("sous_ensemble_id")
+            old_reference = old_snapshot.get("reference_id")
+            if old_subset != new.sous_ensemble_id or old_reference != new.reference_id:
+                logger.log(
+                    command.user,
+                    command.serial,
+                    "affectation_modifiee",
+                    {"sous_ensemble_id": old_subset, "reference_id": old_reference},
+                    {"sous_ensemble_id": new.sous_ensemble_id, "reference_id": new.reference_id},
+                )
         if custom_changed:
             logger.log(command.user, command.serial, "custom_fields_updated", custom_old, custom_new)
         self.db.commit()

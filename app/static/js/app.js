@@ -102,6 +102,34 @@ function syncReferenceDesignation() {
   display.value = opt ? (opt.dataset.designation || "") : "";
 }
 
+// Verrouillage de l'affectation : une fois un numero affecte, sous-ensemble et
+// reference sont verrouilles (selects disabled -> non soumis ; des inputs miroir
+// portent les valeurs). Cliquer "Modifier l'affectation" demande confirmation
+// puis deverrouille : on active les selects et on desactive les miroirs pour que
+// les selects redeviennent la source soumise. La modif est tracee cote serveur.
+function initAssignmentLock() {
+  const lock = document.querySelector("[data-assignment-lock]");
+  if (!lock) return;
+  const editBtn = lock.querySelector("[data-assignment-edit]");
+  if (!editBtn) return;
+  editBtn.addEventListener("click", function () {
+    const message = editBtn.dataset.confirm || "Modifier l'affectation de ce produit ?";
+    if (!window.confirm(message)) return;
+    lock.querySelectorAll("[data-assignment-field]").forEach(function (field) {
+      field.disabled = false;
+    });
+    lock.querySelectorAll("[data-assignment-mirror]").forEach(function (mirror) {
+      mirror.disabled = true;
+    });
+    const banner = lock.querySelector("[data-assignment-locked]");
+    if (banner) banner.classList.add("hidden");
+    lock.dataset.assignmentUnlocked = "1";
+    // Le sous-ensemble redevient interactif : on reconstruit les references et on
+    // recale famille + designation depuis le choix courant.
+    syncSubsetEntry();
+  });
+}
+
 function syncQualityNewField(select) {
   const target = document.getElementById(select.dataset.newField);
   if (!target) return;
@@ -218,6 +246,7 @@ function initInnledUiBindings() {
     referenceSelect.addEventListener("change", syncReferenceDesignation);
     syncReferenceDesignation();
   }
+  initAssignmentLock();
 
   document.querySelectorAll("[data-product-family-filter]").forEach(function (familySelect) {
     familySelect.addEventListener("change", syncProductSubclassFilter);
