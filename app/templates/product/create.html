@@ -218,10 +218,13 @@
             </div>
 
             {# Verrouillage de l'affectation (sous-ensemble + référence). Dès qu'un
-               numéro est affecté (sous-ensemble structuré), les deux champs sont
-               verrouillés : les modifier exige une confirmation explicite (tout
-               rôle) et la modification est tracée dans les logs du produit. #}
-            {% set is_assigned = product and product.sous_ensemble_id %}
+               numéro est réellement affecté (sous-ensemble structuré ET produit ≠
+               « non affecté »), les deux champs sont verrouillés : les modifier
+               exige une confirmation explicite (tout rôle) et la modification est
+               tracée dans les logs du produit. Un numéro FRAÎCHEMENT scanné (encore
+               « non affecté », mais rattaché à la catégorie sentinelle dont l'id est
+               non nul) ne doit PAS être verrouillé, sinon l'affectation est bloquée. #}
+            {% set is_assigned = product and product.sous_ensemble_id and product.produit != unassigned_product %}
             <div {% if is_assigned %}data-assignment-lock{% endif %}>
               {% if is_assigned %}
                 <div class="ds-alert ds-alert-warn" data-assignment-locked

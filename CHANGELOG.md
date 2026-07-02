@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.33.1
+
+**fix(affectation) : ne plus verrouiller un numéro fraîchement scanné.**
+
+Le verrouillage (v2.32.0) s'appuyait sur `product.sous_ensemble_id` pour décider
+si un produit était affecté. Or un numéro non affecté est rattaché à la catégorie
+sentinelle « Numéro de série non affecté » (id non nul) → le formulaire
+d'affectation se retrouvait **verrouillé dès le premier scan**, bloquant
+l'affectation. La condition inclut désormais `produit != « non affecté »` : seul
+un produit réellement affecté est verrouillé.
+
 ## 2.33.0
 
 **feat(catalogue) : champs spécifiques à deux niveaux — sous-ensemble + référence.**
