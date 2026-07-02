@@ -296,22 +296,18 @@
               </select>
             </div>
 
-            {# Référence : chargée d'après le sous-ensemble choisi #}
+            {# Référence : le JS reconstruit les options depuis le bloc JSON ci-dessous
+               (masquer/afficher des <option> n'est pas fiable selon les navigateurs). #}
             <div class="ds-field">
               <label>{{ ui_edit("catalog.reference_label", "Référence") }}</label>
-              <select name="reference_id" id="reference_select" data-reference-select>
+              <select name="reference_id" id="reference_select" data-reference-select
+                      data-selected="{{ product.reference_id if product and product.reference_id else '' }}">
                 <option value="">{{ ui_text("catalog.choose_reference", "Choisir une référence…") }}</option>
-                {% for cat_id, refs in references_by_category.items() %}
-                  {% for ref in refs %}
-                    {% if ref.is_active %}
-                      <option value="{{ ref.id }}" data-category-id="{{ cat_id }}" data-designation="{{ ref.designation }}"
-                        {% if product and product.reference_id == ref.id %}selected{% endif %} hidden>{{ ref.code }}</option>
-                    {% endif %}
-                  {% endfor %}
-                {% endfor %}
               </select>
               <p class="ds-field-help">{{ ui_help("catalog.reference_help", "La liste dépend du sous-ensemble choisi.") }}</p>
             </div>
+            {# Données références par sous-ensemble (JSON non exécutable → CSP OK). #}
+            <script type="application/json" id="references-data">{{ references_by_category | tojson }}</script>
 
             {# Désignation : lecture seule, remplie par la référence #}
             <div class="ds-field">

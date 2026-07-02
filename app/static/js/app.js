@@ -56,27 +56,39 @@ function syncProductSubclassFilter() {
 // Affectation sous-ensemble-first (campagne références) : le sous-ensemble est le
 // point d'entree. En le choisissant, on remplit la famille automatiquement et on
 // n'affiche que SES references ; choisir une reference affiche sa designation.
+function referencesData() {
+  const el = document.getElementById("references-data");
+  if (!el) return {};
+  try { return JSON.parse(el.textContent || "{}"); } catch (e) { return {}; }
+}
+
 function syncSubsetEntry() {
   const subset = document.querySelector("[data-subset-entry]");
   if (!subset) return;
   const opt = subset.options[subset.selectedIndex];
-  const familyId = opt ? (opt.dataset.familyId || "") : "";
-  const familyName = opt ? (opt.dataset.familyName || "") : "";
   const familyHidden = document.getElementById("product_family_id");
   const familyDisplay = document.querySelector("[data-family-display]");
-  if (familyHidden) familyHidden.value = familyId;
-  if (familyDisplay) familyDisplay.value = familyName;
+  if (familyHidden) familyHidden.value = opt ? (opt.dataset.familyId || "") : "";
+  if (familyDisplay) familyDisplay.value = opt ? (opt.dataset.familyName || "") : "";
   const refSelect = document.querySelector("[data-reference-select]");
   if (refSelect) {
     const catId = subset.value || "";
-    let keepSelected = false;
-    Array.from(refSelect.options).forEach(function (o) {
-      if (!o.value) { o.hidden = false; return; }
-      const match = o.dataset.categoryId === catId;
-      o.hidden = !match;
-      if (match && o.selected) keepSelected = true;
+    const refs = referencesData()[catId] || [];
+    const wanted = refSelect.dataset.selected || "";
+    // Reconstruction fiable des <option> (createElement) selon le sous-ensemble.
+    refSelect.innerHTML = "";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = "Choisir une référence…";
+    refSelect.appendChild(blank);
+    refs.forEach(function (r) {
+      const o = document.createElement("option");
+      o.value = r.id;
+      o.textContent = r.code;
+      o.dataset.designation = r.designation || "";
+      if (String(r.id) === wanted) o.selected = true;
+      refSelect.appendChild(o);
     });
-    if (!keepSelected) refSelect.value = "";
     syncReferenceDesignation();
   }
   syncProductNewField();
