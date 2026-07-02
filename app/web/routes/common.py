@@ -34,6 +34,20 @@ def redirect_to(path: str, **params: object) -> RedirectResponse:
     return RedirectResponse(route_path(path, **params), status_code=303)
 
 
+def attach_reference_labels(db: Session, rows: list[dict[str, Any]]) -> None:
+    """Ajoute `reference_code` + `reference_designation` aux lignes produit (in place).
+
+    Les lignes portent déjà `reference_id` (via `product_dict`) ; on résout le code
+    + la désignation en un seul appel groupé, pour les colonnes « Réf » /
+    « Désignation » des tableaux Produits et Contrôle qualité (v2.34.0).
+    """
+    ref_map = ReferenceRepository(db).codes_by_ids([row.get("reference_id") for row in rows])
+    for row in rows:
+        info = ref_map.get(row.get("reference_id")) or {}
+        row["reference_code"] = info.get("code", "")
+        row["reference_designation"] = info.get("designation", "")
+
+
 def filter_int(value: object, default: int = 0) -> int:
     """Convertit un parametre de filtre en entier >= 0, tolerant au vide.
 

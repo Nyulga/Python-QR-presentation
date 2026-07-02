@@ -42,6 +42,7 @@ from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import ProductImportService, RolePolicy
 
 from app.web.routes.common import (
+    attach_reference_labels,
     filter_int,
     redirect_to,
     require_web_user,
@@ -159,6 +160,9 @@ async def products(
         product_type_filter,
         product_family_filter,
     )
+    # Colonnes « Réf » / « Désignation » (v2.34.0) : enrichit les lignes (qui ne
+    # portent que reference_id) avec le code + la désignation de la référence.
+    attach_reference_labels(db, product_rows)
     custom_fields = field_repo.table_fields()
     product_labels = settings_repo.product_field_labels()
     default_product_columns = TableColumnLayoutRepository.product_columns(

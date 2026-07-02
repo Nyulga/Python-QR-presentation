@@ -51,6 +51,21 @@ class ReferenceRepository:
         ref = self.db.get(Reference, int(reference_id or 0)) if reference_id else None
         return self._to_dict(ref) if ref else None
 
+    def codes_by_ids(self, reference_ids: list[int | None]) -> dict[int, dict[str, str]]:
+        """Code + désignation par id de référence, en UNE requête (lot d'ids).
+
+        Sert à enrichir des listes produit (tableaux Produits / Contrôle qualité)
+        avec « Réf » + « Désignation » sans jointure dans chaque requête de liste.
+        Les ids nuls sont ignorés.
+        """
+        ids = {int(r) for r in reference_ids if r}
+        if not ids:
+            return {}
+        rows = self.db.scalars(select(Reference).where(Reference.id.in_(ids))).all()
+        return {
+            int(r.id): {"code": r.code, "designation": r.designation or ""} for r in rows
+        }
+
     def by_code(self, code: str) -> dict[str, Any] | None:
         clean = str(code or "").strip()
         if not clean:

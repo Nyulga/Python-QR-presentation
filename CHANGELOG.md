@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.34.0
+
+**feat(tableaux) : Réf + Désignation dans Produits et Contrôle qualité ; QC épuré.**
+
+- **Colonnes Réf + Désignation** ajoutées aux tableaux **Produits** et **Contrôle
+  qualité**, juste après « Sous-ensemble ». Les lignes de liste (qui ne portaient
+  que `reference_id`) sont enrichies en une requête groupée
+  (`ReferenceRepository.codes_by_ids` + `attach_reference_labels`).
+- **Page Produits** : ordre par défaut Numéro · Sous-ensemble · Réf · Désignation ·
+  Statut · Emplacement · Client · Date (= date de fabrication) · Ordre de
+  fabrication · Action. Les colonnes « Produit » (famille), « Dernière modif
+  par/le » sont **masquées par défaut** (réactivables dans le personnalisateur).
+- **Page Contrôle qualité** : le **sous-ensemble n'est plus un menu déroulant** →
+  affiché en lecture seule (il est fixé à l'affectation ; sa valeur est postée
+  telle quelle, le save ne la modifie pas). Colonnes réordonnées (Numéro ·
+  Sous-ensemble · Réf · Désignation · Résultat · Contrôles demandés · Commentaire ·
+  Statut actuel · État). Colonne **« Reset test » supprimée**. Les 4 colonnes de
+  détail (Saisi par · Date saisie · Dernière modif · Historique) sont **masquées
+  par défaut** et n'apparaissent qu'en **mode personnalisation**
+  (`body.ui-customize-active`). Bouton « Enregistrer le contrôle ».
+
 ## 2.33.1
 
 **fix(affectation) : ne plus verrouiller un numéro fraîchement scanné.**
