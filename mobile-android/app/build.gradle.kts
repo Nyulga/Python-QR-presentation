@@ -16,8 +16,8 @@ android {
     applicationId = "com.apsystech.qrscanner"
     minSdk = 23
     targetSdk = 35
-    versionCode = 59
-    versionName = "0.9.49"
+    versionCode = 63
+    versionName = "0.9.53"
   }
 
   buildFeatures {
@@ -100,4 +100,8 @@ dependencies {
   implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
   implementation("com.squareup.retrofit2:retrofit:2.11.0")
   implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+  // M21 : filet de tests JVM purs (builders de payload, formats, logique de scan).
+  // JUnit 4 : classe de test JVM standard, sans dependance Android/Retrofit.
+  testImplementation("junit:junit:4.13.2")
 }
