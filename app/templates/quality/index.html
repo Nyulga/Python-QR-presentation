@@ -43,36 +43,10 @@
     </div>
   {% endif %}
 
-  {# ── Admin : nettoyage QC ── #}
-  {% if is_admin %}
-    <div class="ds-panel">
-      <div class="ds-panel-head">
-        <span class="ds-panel-head-title" style="font-size:14px;color:var(--text-muted)">{{ ui_edit("quality.delete_history_title", "Nettoyage historique QC de test") }}</span>
-        <span class="ds-badge">Admin</span>
-      </div>
-      <div class="ds-panel-row-lg">
-        <form id="qualityHistoryDeleteForm" method="post" action="/quality/history/delete"
-              data-confirm="{{ ui_text('quality.delete_history_confirm', 'Supprimer l historique QC des produits sélectionnés ?') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <div style="display:flex;gap:10px;align-items:flex-end">
-            <div style="flex:1">
-              <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:5px">{{ ui_edit("quality.delete_history_placeholder_label", "Numéros de série") }}</label>
-              <textarea name="serials_text" rows="2" style="width:100%;padding:10px 12px;font-size:13px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;resize:vertical;box-sizing:border-box"
-                        placeholder="{{ ui_text('quality.delete_history_placeholder', 'Numéros séparés par espace, virgule ou point-virgule') }}"></textarea>
-            </div>
-            <button class="ds-btn ds-btn-red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
-          </div>
-          <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)">{{ ui_help("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
-        </form>
-        <form style="margin-top:12px" method="post" action="/quality/history/delete"
-              data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC ? Action irréversible.') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="delete_all" value="1">
-          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("quality.delete_all_history_button", "Tout supprimer") }}</button>
-        </form>
-      </div>
-    </div>
-  {% endif %}
+  {# Bandeau « Nettoyage historique QC » retiré (v2.34.1) : la suppression de
+     l'historique QC se fait désormais uniquement par produit, depuis la fiche
+     produit (bouton « Supprimer historique QC »). Route /quality/history/delete
+     conservée pour cet usage par n° de série. #}
 
   {# ── Panel QC ── #}
   <div class="ds-panel">

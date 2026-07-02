@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.34.1
+
+**refactor(qualité) : retrait du bandeau « Nettoyage historique QC ».**
+
+Le panneau admin de suppression en masse de l'historique QC (par liste de numéros
+ou « Tout supprimer ») est retiré de la page Contrôle qualité. La suppression de
+l'historique QC se fait désormais uniquement **par produit, depuis la fiche
+produit** (bouton « Supprimer historique QC »). La route `/quality/history/delete`
+est conservée pour cet usage par numéro de série.
+
 ## 2.34.0
 
 **feat(tableaux) : Réf + Désignation dans Produits et Contrôle qualité ; QC épuré.**
