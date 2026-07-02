@@ -165,6 +165,19 @@
                           data-confirm="{{ ui_text('attributes.reference_delete_confirm', 'Supprimer cette référence si rien ne la porte ?') }}">{{ ui_edit("attributes.reference_delete", "Supprimer") }}</button>
                 </form>
               </div>
+              {# Champs PROPRES à cette référence (deux niveaux, v2.33.0) : ils
+                 s'ajoutent aux champs communs du sous-ensemble sur la fiche d'un
+                 produit portant cette référence. #}
+              {%- set ref_fields = reference_fields_by_id.get(ref.id, []) -%}
+              <details class="fi-ref-fields"{% if ref_fields %} open{% endif %}>
+                <summary class="ds-btn ds-btn-ghost ds-btn-sm">
+                  <span class="material-symbols-rounded" aria-hidden="true">tune</span>
+                  {{ ui_text("attributes.reference_fields_toggle", "Champs propres à cette référence") }} ({{ ref_fields | length }})
+                </summary>
+                {% with fi_fields = ref_fields, fi_category_id = selected_subset_id, fi_reference_id = ref.id %}
+                  {% include "partials/fi_fields_form.html" %}
+                {% endwith %}
+              </details>
             {% else %}
               <p class="ref-subs__empty">{{ ui_edit("attributes.no_reference", "Aucune référence pour ce sous-ensemble. Ajoute-la ci-dessous.") }}</p>
             {% endfor %}

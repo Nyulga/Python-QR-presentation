@@ -6,7 +6,7 @@
      rules_selected_family_id, csrf_token
    Pour la portée spécifique (fi_category_id), l'étape est forcée à "general"
    (fiche interne) : pas de sélecteur d'étape. #}
-{%- set _scope = fi_category_id or 'global' -%}
+{%- set _scope = ('ref' ~ fi_reference_id) if fi_reference_id else (fi_category_id or 'global') -%}
 <form method="post" action="/products/classes">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="redirect_to" value="/products/attributes">
@@ -14,6 +14,10 @@
   {% if fi_category_id %}
     <input type="hidden" name="category_id" value="{{ fi_category_id }}">
     <input type="hidden" name="new_field_category_id" value="{{ fi_category_id }}">
+  {% endif %}
+  {# Portée référence (v2.33.0) : un champ ajouté ici est propre à cette référence. #}
+  {% if fi_reference_id %}
+    <input type="hidden" name="new_field_reference_id" value="{{ fi_reference_id }}">
   {% endif %}
 
   {% include "partials/fi_field_rows.html" %}
@@ -50,7 +54,7 @@
   <div class="r-actions">
     <button class="ds-btn ds-btn-gold" type="submit">
       <span class="material-symbols-rounded" aria-hidden="true">save</span>
-      {% if fi_category_id %}{{ ui_edit("attributes.save_specific", "Enregistrer le sous-ensemble") }}{% else %}{{ ui_edit("attributes.save_display", "Enregistrer l'affichage") }}{% endif %}
+      {% if fi_reference_id %}{{ ui_edit("attributes.save_reference_fields", "Enregistrer la référence") }}{% elif fi_category_id %}{{ ui_edit("attributes.save_specific", "Enregistrer le sous-ensemble") }}{% else %}{{ ui_edit("attributes.save_display", "Enregistrer l'affichage") }}{% endif %}
     </button>
   </div>
 </form>

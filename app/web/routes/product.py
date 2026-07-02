@@ -93,7 +93,11 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
     fiche_fields: list[Any] = []
     field_values: dict[int, str] = {}
     if product:
-        fiche_fields = field_repo.active_fields(None, product.sous_ensemble_id)
+        # Deux niveaux : globaux + spécifiques du sous-ensemble (communs) + ceux
+        # propres à la référence du produit (v2.33.0).
+        fiche_fields = field_repo.active_fields(
+            None, product.sous_ensemble_id, product.reference_id
+        )
         field_values = field_repo.values_for_product(product.id)
     login_error = request.session.pop("login_error", "")
     return render(
@@ -441,9 +445,18 @@ async def product_attributes(
     )
 
     global_fields = field_repo.global_fields()
-    specific_fields = (
+    # Deux niveaux (v2.33.0) : les champs spécifiques d'un sous-ensemble se
+    # répartissent en COMMUNS (reference_id NULL, partagés par toutes ses
+    # références) et PROPRES à une référence (reference_id renseigné).
+    all_specific_fields = (
         field_repo.fields_for_category(selected_subset_id) if selected_subset_id else []
     )
+    specific_fields = [f for f in all_specific_fields if not f.get("reference_id")]
+    reference_fields_by_id: dict[int, list[dict[str, Any]]] = {}
+    for field in all_specific_fields:
+        rid = field.get("reference_id")
+        if rid:
+            reference_fields_by_id.setdefault(int(rid), []).append(field)
 
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
@@ -488,6 +501,7 @@ async def product_attributes(
             "system_field_stages": list(AppSettingRepository.SYSTEM_FIELD_STAGES),
             "global_attribute_classes": global_fields,
             "specific_attribute_classes": specific_fields,
+            "reference_fields_by_id": reference_fields_by_id,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
@@ -559,17 +573,15 @@ async def product_create(
                 for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
             ],
             "custom_fields": field_repo.active_fields("general"),
-            # Champs spécifiques au sous-ensemble du produit (toutes étapes) :
-            # saisis et affichés sur la fiche. (v2.17.0)
+            # Champs spécifiques saisis/affichés sur la fiche (toutes étapes) :
+            # communs au sous-ensemble + propres à la référence du produit (deux
+            # niveaux, v2.33.0). Un produit sans référence ne voit que les communs.
             "specific_custom_fields": (
-                [
-                    field
-                    for field in field_repo.fields_for_category(
-                        int((product_detail or {}).get("sous_ensemble_id") or 0)
-                    )
-                    if field.get("is_active")
-                ]
-                if product_detail and (product_detail.get("sous_ensemble_id"))
+                field_repo.active_specific_fields(
+                    int(product_detail["sous_ensemble_id"]),
+                    reference_id=int(product_detail.get("reference_id") or 0) or None,
+                )
+                if product_detail and product_detail.get("sous_ensemble_id")
                 else []
             ),
             "specific_subset_name": (product_detail or {}).get("produit") if product_detail else "",

@@ -147,7 +147,9 @@ def mobile_product_payload(
                 for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
             ],
             "custom_fields": field_repo.active_fields(
-                "general", product.sous_ensemble_id if product else None
+                "general",
+                product.sous_ensemble_id if product else None,
+                product.reference_id if product else None,
             ),
             "custom_values": field_repo.values_for_product(product.id if product else None),
             "system_field_options": system_options,

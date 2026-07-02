@@ -94,6 +94,38 @@ def test_rename_reference_via_service(catalog_env):
     assert refs.by_id(ref["id"])["designation"] == "Tête T4 CCT + HF"
 
 
+def test_save_attribute_classes_creates_reference_scoped_field(catalog_env):
+    """Deux niveaux (v2.33.0) : un champ ajouté avec ``new_field_reference_id`` est
+    PROPRE à cette référence — visible avec elle, absent sans elle."""
+    from app.domain.repositories import ProductFieldRepository
+
+    db, service, refs, user, cat = catalog_env
+    ref = refs.add(cat.id, "TPN52", "Tête T4 CCT")
+    db.flush()
+
+    changed = service.save_attribute_classes(
+        FakeForm(
+            {
+                "new_field_label": "Fréquence HF",
+                "new_field_category_id": str(cat.id),
+                "new_field_reference_id": str(ref["id"]),
+                "new_field_entry_stage": "general",
+                "new_field_active": "1",
+                "new_field_order": "0",
+            }
+        ),
+        user,
+    )
+    db.flush()
+    assert changed == 1
+
+    field_repo = ProductFieldRepository(db)
+    with_ref = [f["label"] for f in field_repo.active_specific_fields(cat.id, reference_id=ref["id"])]
+    without_ref = [f["label"] for f in field_repo.active_specific_fields(cat.id)]
+    assert "Fréquence HF" in with_ref
+    assert "Fréquence HF" not in without_ref
+
+
 def test_archive_then_delete_reference_via_service(catalog_env):
     db, service, refs, user, cat = catalog_env
     ref = refs.add(cat.id, "TPN52", "d")

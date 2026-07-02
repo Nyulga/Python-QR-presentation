@@ -238,15 +238,14 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
         return redirect_to("/products/create", sn=serial, msg=exc.message)
 
     field_repo = ProductFieldRepository(db)
-    # Champs globaux (étape "general") + champs spécifiques au sous-ensemble du
-    # produit (toutes étapes : ils se saisissent sur la fiche). (v2.17.0)
+    # Champs globaux (étape "general") + champs spécifiques du produit (toutes
+    # étapes : ils se saisissent sur la fiche). Deux niveaux (v2.33.0) : communs
+    # du sous-ensemble + propres à la référence choisie (jamais les autres réfs).
     custom_fields = list(field_repo.active_fields("general"))
     if product_category_id:
-        custom_fields += [
-            field
-            for field in field_repo.fields_for_category(product_category_id)
-            if field.get("is_active")
-        ]
+        custom_fields += field_repo.active_specific_fields(
+            product_category_id, reference_id=reference_id
+        )
     custom_form_values: dict[int, str] = {}
     for field in custom_fields:
         field_id = int(field["id"])

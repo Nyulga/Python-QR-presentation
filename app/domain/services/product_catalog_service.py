@@ -213,6 +213,9 @@ class ProductCatalogService:
             # ce sous-ensemble ; absent/0 => global. Même logique d'étape dans les
             # deux cas (general / production / logistique).
             new_category_id = self._to_int(form.get("new_field_category_id", "0")) or None
+            # Portée référence (v2.33.0) : new_field_reference_id présent => champ
+            # PROPRE à cette référence (add() en déduit/valide le sous-ensemble parent).
+            new_reference_id = self._to_int(form.get("new_field_reference_id", "0")) or None
             self.fields.add(
                 new_label,
                 self._to_int(form.get("new_field_order", "0")),
@@ -226,6 +229,7 @@ class ProductCatalogService:
                 True,
                 str(form.get("new_field_entry_stage", "general")).strip(),
                 new_category_id,
+                reference_id=new_reference_id,
             )
             changed += 1
 

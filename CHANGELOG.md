@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.33.0
+
+**feat(catalogue) : champs spécifiques à deux niveaux — sous-ensemble + référence.**
+
+Les champs personnalisés spécifiques peuvent désormais descendre au niveau
+**référence** : un sous-ensemble porte ses champs **communs** (partagés par
+toutes ses références) et chaque **référence** peut porter ses champs **propres**.
+Sur la fiche d'un produit, on affiche les champs communs de son sous-ensemble
+**plus** ceux de sa référence (« deux références d'un même sous-ensemble peuvent
+différer »). Le moteur de portée (v2.31.0) est désormais **alimenté** par la
+référence du produit sur toutes les surfaces.
+
+- Gestion (page « Personnalisation ») : sous chaque référence, un bloc « Champs
+  propres à cette référence » (liste + ajout), en plus des champs communs du
+  sous-ensemble. `save_attribute_classes` lit `new_field_reference_id`.
+- Affichage/saisie câblés à `product.reference_id` : fiche interne (`/product`,
+  `/products/create`), **fin de fabrication** (liste + validation), **logistique**
+  (validation avant expédition/bundle), et les endpoints **mobile** équivalents
+  (scan, contexte fin de fab/logistique, save). Un produit sans référence ne voit
+  que les champs communs (rétro-compatible).
+- Correction connexe : le save produit **mobile** conserve désormais la référence
+  déjà affectée (il ne l'envoie pas encore) au lieu de l'effacer, et lit une
+  `reference_id` fournie par le client si présente (prêt pour le contrat mobile).
+
 ## 2.32.0
 
 **feat(affectation) : verrouillage de l'affectation (sous-ensemble + référence).**

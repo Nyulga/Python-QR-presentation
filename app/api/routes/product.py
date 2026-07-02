@@ -330,10 +330,20 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     field_repo = ProductFieldRepository(db)
     custom_payload = data.get("custom_fields")
     custom_form_values: dict[int, str] = {}
+    # Référence du produit : fournie par le client si présente (contrat mobile à
+    # venir), sinon on conserve celle déjà affectée — sans quoi le save mobile
+    # (qui ne l'envoie pas encore) effacerait la référence. Deux niveaux (v2.33.0).
+    raw_reference_id = data.get("reference_id")
+    reference_id = (
+        int(raw_reference_id)
+        if isinstance(raw_reference_id, int)
+        or (isinstance(raw_reference_id, str) and raw_reference_id.isdigit())
+        else None
+    ) or (old.reference_id if old else None)
     # v2.23.4 : inclut les champs *general* spécifiques au sous-ensemble (pas
     # seulement les globaux) → l'écran édition mobile les affiche (via custom_fields)
-    # et leurs valeurs sont enregistrées.
-    for field in field_repo.active_fields("general", product_category_id):
+    # et leurs valeurs sont enregistrées. v2.33.0 : + champs propres à la référence.
+    for field in field_repo.active_fields("general", product_category_id, reference_id):
         field_id = int(field["id"])
         value = ""
         if isinstance(custom_payload, dict):
@@ -348,6 +358,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             product_name=product_name,
             product_category_id=product_category_id,
             product_family_id=requested_family_id or None,
+            reference_id=reference_id,
             status_value=status_value,
             emplacement_value=emplacement_value,
             client_value=client_value,
