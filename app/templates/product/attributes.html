@@ -129,6 +129,55 @@
             {% set fi_fields = specific_attribute_classes %}
             {% set fi_category_id = selected_subset_id %}
             {% include "partials/fi_fields_form.html" %}
+
+            {# ── Références (versions) de ce sous-ensemble : code + désignation ── #}
+            {%- set sub_refs = references_by_category.get(selected_subset_id, []) -%}
+            <div class="fi-specific-scope" style="margin-top:20px">
+              {{ ui_edit("attributes.references_title", "Références (versions)") }} — <strong>{{ selected_subset.nom }}</strong>
+            </div>
+            {% for ref in sub_refs %}
+              <div class="ref-ref-row{% if not ref.is_active %} ref-ref-row--archived{% endif %}">
+                <form method="post" action="/products/references" class="ref-ref-row__edit">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="redirect_to" value="/products/attributes">
+                  <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
+                  <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
+                  <input type="hidden" name="reference_id[]" value="{{ ref.id }}">
+                  <input name="reference_code_{{ ref.id }}" value="{{ ref.code }}" maxlength="80" aria-label="{{ ui_text('attributes.reference_code_aria', 'Code de la référence') }}">
+                  <input name="reference_designation_{{ ref.id }}" value="{{ ref.designation }}" maxlength="255" placeholder="{{ ui_text('attributes.reference_designation_ph', 'Désignation claire (admin)…') }}" aria-label="{{ ui_text('attributes.reference_designation_aria', 'Désignation') }}">
+                  <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("attributes.reference_save", "Enregistrer") }}</button>
+                </form>
+                <form method="post" action="/products/references/archive">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="redirect_to" value="/products/attributes">
+                  <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
+                  <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
+                  <input type="hidden" name="reference_id" value="{{ ref.id }}">
+                  <input type="hidden" name="reference_active" value="{{ 0 if ref.is_active else 1 }}">
+                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{% if ref.is_active %}{{ ui_edit("attributes.reference_archive", "Archiver") }}{% else %}{{ ui_edit("attributes.reference_restore", "Réactiver") }}{% endif %}</button>
+                </form>
+                <form method="post" action="/products/references/delete">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="redirect_to" value="/products/attributes">
+                  <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
+                  <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
+                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="reference_id" value="{{ ref.id }}"
+                          data-confirm="{{ ui_text('attributes.reference_delete_confirm', 'Supprimer cette référence si rien ne la porte ?') }}">{{ ui_edit("attributes.reference_delete", "Supprimer") }}</button>
+                </form>
+              </div>
+            {% else %}
+              <p class="ref-subs__empty">{{ ui_edit("attributes.no_reference", "Aucune référence pour ce sous-ensemble. Ajoute-la ci-dessous.") }}</p>
+            {% endfor %}
+            <form method="post" action="/products/references" class="ref-add">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="redirect_to" value="/products/attributes">
+              <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
+              <input type="hidden" name="reference_category_id" value="{{ selected_subset_id }}">
+              <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
+              <input name="new_reference_code" maxlength="80" placeholder="{{ ui_text('attributes.add_reference_code', 'Code (ex : TPN52)…') }}" aria-label="{{ ui_text('attributes.add_reference_code_aria', 'Code de la nouvelle référence') }}">
+              <input name="new_reference_designation" maxlength="255" placeholder="{{ ui_text('attributes.add_reference_designation', 'Désignation…') }}" aria-label="{{ ui_text('attributes.add_reference_designation_aria', 'Désignation') }}">
+              <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("attributes.add_reference", "Ajouter la référence") }}</button>
+            </form>
           {% endif %}
         {% else %}
           <div class="ref-empty">

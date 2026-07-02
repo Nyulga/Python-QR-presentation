@@ -156,12 +156,19 @@ def _reference_catalog(db: Session) -> ProductCatalogService:
 
 
 def _redirect_create_family(form: Any, msg: str) -> RedirectResponse:
-    """Retour au référentiel en conservant le Produit (famille) courant."""
+    """Retour à l'écran d'origine (référentiel OU personnalisation) en conservant le
+    contexte : Produit courant + sous-ensemble sélectionné (page personnalisation)."""
+    target = str(form.get("redirect_to", "")).strip()
+    if target not in {"/products/attributes", "/products/create"}:
+        target = "/products/create"
     params: dict = {"msg": msg}
     fid = filter_int(form.get("product_family_id", 0))
     if fid:
         params["product_family_id"] = fid
-    return redirect_to("/products/create", **params)
+    cid = filter_int(form.get("category_id", 0))
+    if cid and target == "/products/attributes":
+        params["category_id"] = cid
+    return redirect_to(target, **params)
 
 
 @router.post("/products/references", name="product_references_save")
