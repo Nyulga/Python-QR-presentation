@@ -1,7 +1,9 @@
 # Mission prod APK mobile - Coordination Codex / Claude
 
 Date : 2026-07-01
-Pilote : Codex
+Dernier avenant : 2026-07-02
+Pilote initial : Codex
+Pilote des lots de code APK restants : Claude
 Objectif prioritaire : sortir une APK mobile prod-candidate stable.
 Objectif secondaire : poursuivre le refactor SOLID uniquement lorsqu'il reduit le risque prod.
 
@@ -18,7 +20,9 @@ La priorite n'est plus de finir un refactor SOLID theorique a 100 %. La priorite
 5. livrer des APK testables et installables ;
 6. documenter clairement les validations et le rollback.
 
-Codex pilote l'APK et les decisions de decoupage Kotlin. Claude epaule sur le backend, les contrats API, la recette, les tests Python et le controle visuel/fonctionnel.
+Depuis l'avenant du 2026-07-02, Claude reprend aussi le codage des lots APK restants. Codex passe en role de controle final : coherence architecture, contrats API, build, recette, documentation et avis GO/NO-GO.
+
+Le transfert detaille est documente dans `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
 
 ## 2. Socle technique obligatoire
 
@@ -37,38 +41,42 @@ Pour l'APK, aucun changement Alembic n'est necessaire sauf decision explicite de
 
 ## 3. Dossiers de travail
 
-### Codex - proprietaire APK
+### Codex - verification finale APK
 
-Dossier principal :
+Dossier principal a relire :
 
 ```text
 D:\New project\mobile-android
 ```
 
-Zones Codex autorisees :
+Zones Codex autorisees en verification :
 
-- `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/`
-- `mobile-android/app/src/main/res/`
-- `mobile-android/app/build.gradle.kts`
-- `mobile-android/README.md`
-- `mobile-android/README_VERSION.txt`
-- `mobile-android/docs/`
+- `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/` en lecture/revue ;
+- `mobile-android/app/src/main/res/` en lecture/revue ;
+- `mobile-android/app/build.gradle.kts` en lecture/revue ;
+- `mobile-android/README.md` en lecture/revue ;
+- `mobile-android/README_VERSION.txt` en lecture/revue ;
+- `mobile-android/docs/` en lecture/revue ;
 - `docs/ai/CODEX_TO_CLAUDE.md`
 - `docs/ai/PROJECT_MEMORY.md`
 - `docs/ai/SESSIONS_IA_SYNC.md`
 
-Codex peut lire le backend Python pour verifier les contrats, mais ne le modifie pas dans cette mission sauf validation explicite.
+Codex peut lire le backend Python et l'APK pour verifier les contrats, mais ne reprend le codage direct que si le PO le redemande explicitement.
 
-### Claude - soutien backend / recette / design
+### Claude - proprietaire des lots APK restants + backend / recette / design
 
-Dossier de reference :
+Dossiers de reference :
 
 ```text
 D:\New project
+D:\New project\mobile-android
 ```
 
 Zones Claude recommandees :
 
+- `mobile-android/app/src/main/kotlin/` pour les lots APK restants M16-M21 ;
+- `mobile-android/app/src/main/res/` pour les ajustements visuels natifs ;
+- `mobile-android/app/build.gradle.kts` pour les bumps de version et variantes si necessaire ;
 - `app/api/routes/mobile.py` pour audit contrat, tests ou correctif serveur necessaire ;
 - `tests/test_mobile*.py` ou nouveaux tests API mobile ;
 - `docs/ai/CANAL_AUDIT_POUR_CODEX.md` pour transmettre les consignes APK ;
@@ -76,14 +84,7 @@ Zones Claude recommandees :
 - `docs/design/` pour specs visuelles, screenshots, ecarts maquette ;
 - documentation de deploiement backend si elle est liee au socle Alembic.
 
-Zones Claude a ne pas modifier sans accord Codex :
-
-- `mobile-android/app/src/main/kotlin/`
-- `mobile-android/app/src/main/res/`
-- `mobile-android/app/build.gradle.kts`
-- APK generes dans `mobile-android/app/build/outputs/`
-
-Claude peut proposer des modifications Kotlin, mais les appliquer directement est interdit tant que Codex pilote l'APK.
+Claude peut maintenant appliquer les modifications Kotlin, mais doit garder des lots sequentiels et buildables. Les APK generes dans `mobile-android/app/build/outputs/` restent des artefacts locaux a documenter, pas a versionner.
 
 ## 4. Fichiers de communication
 
@@ -92,6 +93,7 @@ Claude peut proposer des modifications Kotlin, mais les appliquer directement es
 | Fichier | Proprietaire principal | Usage |
 |---|---|---|
 | `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` | Codex | Contrat de mission et repartition des lots. |
+| `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md` | Codex | Transfert detaille des lots APK restants vers Claude. |
 | `docs/ai/CANAL_AUDIT_POUR_CODEX.md` | Claude | Questions, specs backend/API, ecarts recette, demandes a appliquer cote APK. |
 | `docs/ai/CODEX_TO_CLAUDE.md` | Codex | Reponses Codex, APK livrees, decisions Kotlin, validations build. |
 | `docs/ai/SESSIONS_IA_SYNC.md` | Codex + Claude | Verrous souples, etat des sessions, collisions a eviter. |
@@ -108,16 +110,20 @@ Claude peut proposer des modifications Kotlin, mais les appliquer directement es
 
 ## 5. Regles de pilotage
 
-Codex pilote :
+Codex pilote maintenant :
 
-- ordre des lots APK ;
-- decoupage Kotlin ;
-- build et verification APK ;
-- choix des corrections Android ;
-- decision d'integrer ou non une demande Claude dans l'APK.
+- verification finale de coherence ;
+- revue des contrats API mobiles ;
+- controle des builds et signatures declares par Claude ;
+- avis GO/NO-GO avec Claude ;
+- arbitrage si un lot APK risque de casser un workflow prod.
 
-Claude pilote :
+Claude pilote maintenant :
 
+- ordre et implementation des lots APK restants ;
+- decoupage Kotlin restant ;
+- build et verification APK apres chaque lot ;
+- choix des corrections Android dans le respect de ce handoff ;
 - verification des contrats API mobiles ;
 - tests backend/Python des endpoints mobiles ;
 - recette fonctionnelle atelier ;
@@ -166,7 +172,7 @@ Codex ne commence pas de modification Kotlin liee a un contrat ambigu tant que C
 
 ### Lot B - Stabilisation workflows APK
 
-Responsable : Codex
+Responsable : Claude, avec verification finale Codex
 
 Objectif : extraire seulement les workflows qui reduisent le risque prod.
 
@@ -226,7 +232,7 @@ Livrable attendu :
 
 ### Lot D - Ajustements visuels natifs
 
-Responsable : Claude pour l'audit, Codex pour le Kotlin.
+Responsable : Claude pour l'audit et le Kotlin, Codex pour la coherence finale.
 
 Objectif : verifier l'ecart avec la maquette sans transformer l'APK en WebView.
 
@@ -239,7 +245,7 @@ Regles :
 
 ### Lot E - Release candidate
 
-Responsable : Codex
+Responsable : Claude pour build/livraison, Codex pour controle final.
 
 Objectif : produire une RC installable.
 
@@ -344,23 +350,23 @@ La cible est : une responsabilite claire par fichier ou classe, avec une separat
 
 `MainActivity.kt` doit devenir progressivement une composition root Android : navigation, cycle de vie, branchement des presenters/use-cases, mais plus le detail des ecrans ni des workflows.
 
-### 9.3 Lots Codex - APK Kotlin native
+### 9.3 Lots Claude - APK Kotlin native
 
-Codex garde la propriete exclusive de `mobile-android/` pour les lots ci-dessous.
+Depuis le transfert du 2026-07-02, Claude reprend la propriete de `mobile-android/` pour les lots ci-dessous. Codex garde la verification finale.
 Chaque lot doit etre petit, buildable, documente en francais, et se terminer par `compileIntranetReleaseKotlin` au minimum.
 
 | Lot | Responsable | Objectif | Fichiers cibles | Critere de fin |
 |---|---|---|---|---|
-| M15 | Codex | Extraire les dialogues batch/QC specialises restants | `ui/BatchDialogPresenter.kt`, `ui/QualityFlowDialogPresenter.kt`, `MainActivity.kt` | Memes textes/boutons, compile OK |
-| M16 | Codex | Extraire le rendu de la liste de scans et du tableau serials | `ui/ScanListRenderer.kt`, `scan/`, `MainActivity.kt` | Aucun changement de workflow scan, compile OK |
-| M17 | Codex | Extraire feedback et payload qualite | `quality/QualityPayloadBuilder.kt`, `ui/QualityFeedbackPresenter.kt` | `quality/save` inchangé, messages serveur conserves |
-| M18 | Codex | Extraire preparation fabrication/stock | `manufacturing/ManufacturingPayloadBuilder.kt`, `manufacturing/ManufacturingWorkflow.kt` | Payloads `manufacturing/save` et `stock` identiques |
-| M19 | Codex | Isoler ecrans produit et serial admin | `ui/product/`, `ui/serials/`, `MainActivity.kt` | Navigation et actions admin inchangees |
-| M20 | Codex | Decouper DTOs/API uniquement apres stabilisation | `api/`, `ApsysApi.kt` | Aucun endpoint renomme, compilation + smoke APK |
-| M21 | Codex | Ajouter tests JVM si dependances disponibles | `app/src/test/`, modules purs | Tests utiles executes ou blocage documente |
+| M15 | Codex | Termine : extraire les dialogues batch/QC specialises | `ui/BatchDialogPresenter.kt`, `ui/QualityFlowDialogPresenter.kt`, `MainActivity.kt` | Commit `b905e7d3`, compile/build OK |
+| M16 | Claude | Extraire le rendu de la liste de scans et du tableau serials | `ui/ScanListRenderer.kt`, `ui/SerialTableRenderer.kt`, `MainActivity.kt` | Aucun changement de workflow scan, compile OK |
+| M21 | Claude | Ajouter tests JVM si dependances disponibles | `app/src/test/`, modules purs | Tests utiles executes ou blocage documente |
+| M17 | Claude | Extraire feedback et payload qualite | `quality/QualityPayloadBuilder.kt`, `ui/QualityFeedbackPresenter.kt` | `quality/save` inchange, messages serveur conserves |
+| M18 | Claude | Extraire preparation fabrication/stock | `manufacturing/ManufacturingPayloadBuilder.kt`, `manufacturing/ManufacturingWorkflow.kt` | Payloads `manufacturing/save` et `stock` identiques |
+| M19 | Claude | Isoler ecrans produit et serial admin | `ui/product/`, `ui/serials/`, `MainActivity.kt` | Navigation et actions admin inchangees |
+| M20 | Claude | Integrer DTO/API References seulement apres C15-bis backend | `api/`, `ApsysApi.kt`, ecrans affectation | Aucun endpoint renomme, degradation 2 niveaux conservee avant C15-bis |
 
-Priorite Codex immediate : M15 puis M16, car ils reduisent le god-file sans toucher aux contrats backend.
-M20 est volontairement tardif : toucher les DTOs pendant que Claude prepare les references/designations serait trop risqué.
+Priorite Claude immediate : M16, puis M21 si possible, puis M17/M18.
+M20 reste volontairement tardif : toucher les DTOs pendant que le backend References n'est pas confirme par C15-bis serait trop risque.
 
 ### 9.4 Lots Claude - Backend, contrats, recette, design
 
@@ -380,8 +386,8 @@ Priorite Claude immediate : C15 et C16 si la campagne references/designations co
 
 ### 9.5 Regles anti-collision
 
-- Codex peut lire `app/` et `tests/`, mais ne committe pas le backend.
-- Claude peut lire `mobile-android/`, mais ne modifie pas le Kotlin ni les ressources Android sans accord explicite.
+- Codex peut lire `app/`, `tests/` et `mobile-android/`, mais ne code plus les lots APK sauf redemande PO explicite.
+- Claude peut modifier `mobile-android/` pour M16-M21 depuis l'accord PO du 2026-07-02.
 - `docs/ai/CANAL_AUDIT_POUR_CODEX.md` est le canal Claude vers Codex.
 - `docs/ai/CODEX_TO_CLAUDE.md` est le canal Codex vers Claude.
 - `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` est pilote par Codex ; Claude peut proposer des amendements dans le canal plutot que modifier directement ce fichier.
@@ -391,24 +397,26 @@ Priorite Claude immediate : C15 et C16 si la campagne references/designations co
 
 ### 9.6 Ordre conseille a partir de maintenant
 
-1. Claude lit cette section et confirme dans `CANAL_AUDIT_POUR_CODEX.md` s'il prend C15/C16 ou C17.
-2. Codex peut avancer M15 sans attendre, car ce lot est presentation Android pure.
-3. Codex suspend M20 tant que Claude n'a pas fige le contrat references/designations.
-4. Des qu'un contrat mobile change, Claude ecrit une spec exacte dans le canal ; Codex cree alors un lot APK dedie au contrat, separe du refactor visuel/SOLID.
-5. Avant chaque APK candidate, Codex build `intranetRelease` + `ultraDebug`, verifie `aapt`/`apksigner`, puis met a jour `README_VERSION.txt`, le pack recette et `CODEX_TO_CLAUDE.md`.
-6. Avant GO prod, Claude execute ou encadre la recette terrain et ecrit le verdict GO/NO-GO.
+1. Claude lit cette section et `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
+2. Claude avance M16 en premier, puis M21 si possible, avant M17/M18.
+3. Claude suspend M20 tant que le backend References n'a pas confirme C15-bis.
+4. Des qu'un contrat mobile change, Claude ecrit une spec exacte dans le canal et code un lot APK separe du refactor visuel/SOLID.
+5. Avant chaque APK candidate, Claude build `intranetRelease` + `ultraDebug`, verifie `aapt`/`apksigner`, puis met a jour `README_VERSION.txt`, le pack recette et `CANAL_AUDIT_POUR_CODEX.md`.
+6. Avant GO prod, Codex relit la coherence finale et Claude execute ou encadre la recette terrain.
 
 ## 10. Prochaine action recommandee
 
 Pour Claude maintenant :
 
-1. Prendre C15 si la campagne references/designations impacte le mobile.
-2. Sinon prendre C17 et aligner la recette sur l'APK `0.9.48 / 58`.
-3. Ne pas modifier `mobile-android/`; laisser les demandes APK dans `CANAL_AUDIT_POUR_CODEX.md`.
+1. Reprendre le codage APK restant depuis `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
+2. Commencer par M16, puis M21 si possible, avant M17/M18.
+3. Ne pas livrer M20 tant que C15-bis backend References n'est pas confirme.
+4. Garder les commits petits, buildables, documentes, avec commentaires utiles en francais.
+5. Laisser dans `CANAL_AUDIT_POUR_CODEX.md` les builds, versions, SHA256, tests et points que Codex doit verifier.
 
 Pour Codex maintenant :
 
-1. Avancer M15 : extraire les dialogues batch/QC specialises restants.
-2. Ne pas toucher au backend ni aux migrations.
-3. Ne pas decouper `ApsysApi.kt` avant clarification des references/designations.
-4. Continuer les commits petits, buildables, documentes et reversibles.
+1. Ne plus coder les lots APK restants sauf nouvelle demande PO explicite.
+2. Verifier la coherence finale quand Claude declare les lots termines.
+3. Controler contrats API, Alembic, builds APK, signatures, docs et GO/NO-GO.
+4. Signaler tout risque de regression avant prod.

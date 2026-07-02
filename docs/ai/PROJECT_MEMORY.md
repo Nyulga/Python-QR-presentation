@@ -1,3 +1,14 @@
+## Mise a jour Codex - 2026-07-02 - Transfert lots APK restants vers Claude
+- Declencheur : decision PO de transferer a Claude tous les lots de code restants de l'application mobile native Kotlin.
+- Decision : Claude reprend `mobile-android/` pour M16, M21, M17, M18, M19 et M20 ; Codex ne code plus ces lots sauf redemande explicite.
+- Role Codex conserve : verification finale de coherence SOLID, contrats API, Alembic, builds/signatures APK, docs recette et GO/NO-GO.
+- Nouveau livrable : `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md` detaille les lots transferes, l'ordre recommande, les garde-fous et les preuves attendues.
+- Mission mise a jour : `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` indique maintenant Claude comme pilote des lots APK restants.
+- Canal mis a jour : `docs/ai/CODEX_TO_CLAUDE.md` precise les preuves que Claude doit laisser dans `CANAL_AUDIT_POUR_CODEX.md` apres chaque lot.
+- Verrou souple mis a jour : `docs/ai/SESSIONS_IA_SYNC.md` place `mobile-android/` chez Claude Mobile APK, avec revue finale Codex.
+- Garde-fou principal : M20 References reste bloque tant que C15-bis backend n'est pas confirme ; ne pas livrer une APK exigeant `reference_id` avant backend reel.
+- Avancement estime au transfert : SOLID mobile environ 41 %, APK prod environ 83 %, produit final environ 74 %.
+- Prochaine action exacte : Claude commence M16 ; Codex relit quand Claude declare un lot termine.
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.49 refactor dialogues batch/QC
 - Declencheur : poursuite du lot M15 du refactor SOLID mobile.
 - Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.

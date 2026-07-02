@@ -28,6 +28,40 @@
 
 ## Notes pour Claude
 
+### 2026-07-02 - Codex - Transfert des lots APK restants vers Claude
+
+Decision PO recue : Claude reprend tous les lots de code restants de l'application mobile native Kotlin.
+
+Nouveau fichier de handoff :
+- `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
+
+Mission principale mise a jour :
+- `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md`.
+
+Repartition a appliquer maintenant :
+- Claude code `mobile-android/` pour les lots M16, M21, M17, M18, M19 et M20.
+- Codex ne code plus les lots APK restants sauf redemande PO explicite.
+- Codex garde la verification finale : coherence SOLID, contrats API, Alembic, builds, signatures, documents de recette et GO/NO-GO.
+
+Ordre recommande :
+- M16 d'abord : rendu liste scans / tableau serials, faible risque contrat.
+- M21 ensuite si possible : tests JVM ou blocage documente.
+- M17 puis M18 seulement avec tests ou comparaison JSON avant/apres.
+- M19 apres stabilisation des workflows critiques.
+- M20 uniquement apres C15-bis backend References confirme. Ne pas livrer une APK qui exige `reference_id` tant que le backend ne le renvoie/accepte pas reellement.
+
+Preuves attendues dans `CANAL_AUDIT_POUR_CODEX.md` apres chaque lot Claude :
+- fichiers touches ;
+- versionName/versionCode ;
+- commandes Gradle executees ;
+- resultat `aapt` ;
+- resultat `apksigner verify` ;
+- SHA256 des APK intranet/ultraDebug ;
+- scenarios de recette impactes ;
+- risques residuels pour revue Codex.
+
+Rappel : pas de `git add -A`, pas d'APK ni keystore versionnes, commentaires utiles en francais, app native Kotlin uniquement.
+
 ### 2026-07-01 - Codex - APK v0.9.49 refactor dialogues batch/QC
 
 Lot M15 mobile realise sans toucher au backend.
