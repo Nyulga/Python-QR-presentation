@@ -465,10 +465,18 @@ async def product_attributes(
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
     # ligne selon la bascule « afficher sur la fiche ».
+    # v2.34.2 : « Produit » (famille) et « Sous-ensemble » suivent la sélection ; le
+    # n° de série est un exemple GÉNÉRIQUE (non lié à une famille). Statut / Client /
+    # Date restent des exemples fixes (valeurs d'illustration).
+    selected_family = rules_ctx.get("rules_selected_family") or {}
+    preview_family = (
+        (selected_subset or {}).get("family_name") or selected_family.get("name") or "—"
+    )
+    preview_serial = "SN000042"
     sheet_fixed_rows = [
-        {"label": "Numero de serie", "value": "MUZA0042"},
-        {"label": "Produit", "value": "MUZA"},
-        {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "Carte LED"},
+        {"label": "Numero de serie", "value": preview_serial},
+        {"label": "Produit", "value": preview_family},
+        {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "—"},
         {"label": "Statut", "value": "Produit fabriqué"},
         {"label": "Client", "value": "Innled"},
         {"label": "Date fabrication", "value": "13/06/2026"},
@@ -509,6 +517,8 @@ async def product_attributes(
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
+            "preview_family": preview_family,
+            "preview_serial": preview_serial,
             "sheet_fixed_rows": sheet_fixed_rows,
             "sheet_global_rows": [_preview_row(f) for f in global_fields],
             "sheet_specific_rows": [_preview_row(f) for f in specific_fields],

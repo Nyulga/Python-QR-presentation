@@ -211,7 +211,7 @@
       <div class="fi-preview" data-fi-preview>
         <div class="fi-preview__top">
           <small>{{ ui_edit("attributes.preview_eyebrow", "FICHE PRODUIT INTERNE") }}</small>
-          <b>MUZA · MZ000124</b>
+          <b>{{ preview_family | upper }} · {{ preview_serial }}</b>
         </div>
         <div class="fi-preview__card">
           {% for row in sheet_fixed_rows %}

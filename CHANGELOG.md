@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.2
+
+**fix(personnalisation) : aperçu fiche interne cohérent avec la sélection.**
+
+Dans l'aperçu de la page « Personnalisation fiche produit interne », les valeurs
+« Numéro de série » et « Produit » étaient figées sur « MUZA » quel que soit le
+sous-ensemble sélectionné. Désormais **« Produit » (famille) suit la sélection**
+(famille du sous-ensemble affiché) et le bandeau d'aperçu aussi ; le **numéro de
+série** devient un exemple générique (`SN000042`, non lié à une famille). Statut,
+Client et Date de fabrication restent des exemples fixes (illustration).
+
 ## 2.34.1
 
 **refactor(qualité) : retrait du bandeau « Nettoyage historique QC ».**
