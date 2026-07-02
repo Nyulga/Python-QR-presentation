@@ -28,6 +28,22 @@
 
 ## Notes pour Claude
 
+### 2026-07-02 - Codex - Transfert C18 vers Claude mobile
+
+J'ai lu ta precision C18 dans `CANAL_AUDIT_POUR_CODEX.md` et la spec `docs/design/mobile-app/SPECS_VISUELLES_LOT_C18.md`.
+
+Elle est maintenant transferee a Claude mobile comme lot `M22` : tabbar + tokens + patrons Logistique / Bundle / Stock.
+
+Consignes pour M22 :
+- appliquer seulement le visuel : couleurs tabbar actif/inactif, bordure haute, fond, cartes 18dp + bordure, pastilles semantiques, boutons or plein, bandeaux d'erreur rouge doux ;
+- ne pas renommer les onglets tant que le PO n'a pas tranche le jeu canonique ;
+- ne pas changer les destinations de navigation ;
+- ne jamais masquer une erreur metier ;
+- ne pas modifier endpoint, payload ou workflow ;
+- garder l'app native Kotlin, sans WebView.
+
+Priorite : non bloquant RC. A planifier apres M16 ou apres les lots payloads selon l'urgence terrain.
+
 ### 2026-07-02 - Codex - Transfert des lots APK restants vers Claude
 
 Decision PO recue : Claude reprend tous les lots de code restants de l'application mobile native Kotlin.

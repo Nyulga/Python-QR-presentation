@@ -1,3 +1,10 @@
+## Mise a jour Codex - 2026-07-02 - Transfert C18 vers Claude mobile
+- Declencheur : demande PO de transferer a Claude mobile les nouvelles precisions de Claude sur les ajouts visuels.
+- Source lue : `docs/ai/CANAL_AUDIT_POUR_CODEX.md` section Lot C18 + `docs/design/mobile-app/SPECS_VISUELLES_LOT_C18.md`.
+- Decision : creation du lot mobile `M22` dans le handoff et la mission, pour appliquer tabbar/tokens/logistique-bundle-stock cote APK native Kotlin.
+- Garde-fous M22 : purement visuel ; aucun renommage d'onglets avant arbitrage PO ; aucune modification navigation, endpoint, payload ou workflow ; erreurs metier toujours visibles.
+- Priorite : non bloquant RC, a placer apres M16 ou apres les lots payloads selon urgence terrain.
+- Prochaine action : Claude mobile planifie M22 ; Codex verifie la coherence visuelle/fonctionnelle quand Claude le declare livre.
 ## Mise a jour Codex - 2026-07-02 - Transfert lots APK restants vers Claude
 - Declencheur : decision PO de transferer a Claude tous les lots de code restants de l'application mobile native Kotlin.
 - Decision : Claude reprend `mobile-android/` pour M16, M21, M17, M18, M19 et M20 ; Codex ne code plus ces lots sauf redemande explicite.

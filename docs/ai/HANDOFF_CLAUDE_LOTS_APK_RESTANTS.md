@@ -104,6 +104,26 @@ Regle stricte :
 - quand C15-bis est confirme, ajouter `reference_id`, `reference_code`, `reference_designation`, `references`, `reference_tree` et la cascade Famille -> Sous-ensemble -> Reference ;
 - l'operateur ne cree jamais de reference cote APK.
 
+### M22 - Visuel C18 : tabbar, tokens, logistique / bundle / stock
+
+Objectif : appliquer cote APK native les specs visuelles C18 fournies par Claude dans `docs/design/mobile-app/SPECS_VISUELLES_LOT_C18.md`.
+
+Perimetre cible :
+
+- tabbar : couleurs actif/inactif, fond et bordure haute ;
+- tokens visuels consolides : or, navy, lignes, gris-bleu, pastilles mint/tan/rouge doux/bleu ;
+- ecrans Logistique / Bundle / Stock : cartes 18dp + bordure, pastilles semantiques, boutons or plein flat, bandeaux d'erreur rouge doux.
+
+Garde-fous :
+
+- ne pas renommer les onglets tant que le PO n'a pas fige le jeu canonique ;
+- ne pas modifier les destinations de navigation ;
+- ne jamais masquer une erreur metier pour des raisons visuelles ;
+- ne pas toucher aux endpoints ni aux payloads ;
+- garder l'application native Kotlin, sans WebView du site Python.
+
+Priorite : non bloquant RC. Peut etre fait apres M16, ou plus tard si les lots M17/M18 passent devant pour securiser les payloads.
+
 ## 4. Ordre recommande
 
 1. M16, car c'est du rendu et le risque contrat est faible.
@@ -112,6 +132,7 @@ Regle stricte :
 4. M18, avec verification stricte fabrication/stock.
 5. M19, seulement apres stabilisation des workflows critiques.
 6. M20 uniquement apres C15-bis backend References.
+7. M22 visuel C18 quand le PO veut prioriser le polissage : non bloquant RC, sans renommage d'onglets avant arbitrage.
 
 ## 5. Regles de code pour Claude
 
@@ -156,7 +177,7 @@ Quand Claude declare les lots termines, Codex relit :
 - coherence architecture SOLID ;
 - absence de regression des contrats API ;
 - coherence avec Alembic v2.24+ et la campagne References ;
-- coherence visuelle avec les specs C18 ;
+- coherence visuelle avec les specs C18 / M22 ;
 - build et signatures APK ;
 - documents de recette et GO/NO-GO ;
 - absence de fichiers sensibles ou artefacts versionnes.

@@ -364,8 +364,10 @@ Chaque lot doit etre petit, buildable, documente en francais, et se terminer par
 | M18 | Claude | Extraire preparation fabrication/stock | `manufacturing/ManufacturingPayloadBuilder.kt`, `manufacturing/ManufacturingWorkflow.kt` | Payloads `manufacturing/save` et `stock` identiques |
 | M19 | Claude | Isoler ecrans produit et serial admin | `ui/product/`, `ui/serials/`, `MainActivity.kt` | Navigation et actions admin inchangees |
 | M20 | Claude | Integrer DTO/API References seulement apres C15-bis backend | `api/`, `ApsysApi.kt`, ecrans affectation | Aucun endpoint renomme, degradation 2 niveaux conservee avant C15-bis |
+| M22 | Claude | Appliquer specs visuelles C18 tabbar/tokens/logistique-bundle-stock | `res/`, `ui/`, `MainActivity.kt` selon besoin | Purement visuel, aucun renommage onglets sans PO, aucun workflow/API change |
 
 Priorite Claude immediate : M16, puis M21 si possible, puis M17/M18.
+M22 applique la spec visuelle C18 et reste non bloquant RC ; ne pas renommer les onglets sans arbitrage PO.
 M20 reste volontairement tardif : toucher les DTOs pendant que le backend References n'est pas confirme par C15-bis serait trop risque.
 
 ### 9.4 Lots Claude - Backend, contrats, recette, design
@@ -387,7 +389,7 @@ Priorite Claude immediate : C15 et C16 si la campagne references/designations co
 ### 9.5 Regles anti-collision
 
 - Codex peut lire `app/`, `tests/` et `mobile-android/`, mais ne code plus les lots APK sauf redemande PO explicite.
-- Claude peut modifier `mobile-android/` pour M16-M21 depuis l'accord PO du 2026-07-02.
+- Claude peut modifier `mobile-android/` pour M16-M22 depuis l'accord PO du 2026-07-02.
 - `docs/ai/CANAL_AUDIT_POUR_CODEX.md` est le canal Claude vers Codex.
 - `docs/ai/CODEX_TO_CLAUDE.md` est le canal Codex vers Claude.
 - `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` est pilote par Codex ; Claude peut proposer des amendements dans le canal plutot que modifier directement ce fichier.
@@ -399,10 +401,11 @@ Priorite Claude immediate : C15 et C16 si la campagne references/designations co
 
 1. Claude lit cette section et `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
 2. Claude avance M16 en premier, puis M21 si possible, avant M17/M18.
-3. Claude suspend M20 tant que le backend References n'a pas confirme C15-bis.
-4. Des qu'un contrat mobile change, Claude ecrit une spec exacte dans le canal et code un lot APK separe du refactor visuel/SOLID.
-5. Avant chaque APK candidate, Claude build `intranetRelease` + `ultraDebug`, verifie `aapt`/`apksigner`, puis met a jour `README_VERSION.txt`, le pack recette et `CANAL_AUDIT_POUR_CODEX.md`.
-6. Avant GO prod, Codex relit la coherence finale et Claude execute ou encadre la recette terrain.
+3. Claude peut planifier M22 pour appliquer C18, sans bloquer la RC et sans renommer les onglets avant arbitrage PO.
+4. Claude suspend M20 tant que le backend References n'a pas confirme C15-bis.
+5. Des qu'un contrat mobile change, Claude ecrit une spec exacte dans le canal et code un lot APK separe du refactor visuel/SOLID.
+6. Avant chaque APK candidate, Claude build `intranetRelease` + `ultraDebug`, verifie `aapt`/`apksigner`, puis met a jour `README_VERSION.txt`, le pack recette et `CANAL_AUDIT_POUR_CODEX.md`.
+7. Avant GO prod, Codex relit la coherence finale et Claude execute ou encadre la recette terrain.
 
 ## 10. Prochaine action recommandee
 
@@ -410,9 +413,10 @@ Pour Claude maintenant :
 
 1. Reprendre le codage APK restant depuis `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
 2. Commencer par M16, puis M21 si possible, avant M17/M18.
-3. Ne pas livrer M20 tant que C15-bis backend References n'est pas confirme.
-4. Garder les commits petits, buildables, documentes, avec commentaires utiles en francais.
-5. Laisser dans `CANAL_AUDIT_POUR_CODEX.md` les builds, versions, SHA256, tests et points que Codex doit verifier.
+3. Ajouter M22 pour appliquer les specs C18 tabbar/tokens/logistique-bundle-stock quand le polissage visuel est prioritaire.
+4. Ne pas livrer M20 tant que C15-bis backend References n'est pas confirme.
+5. Garder les commits petits, buildables, documentes, avec commentaires utiles en francais.
+6. Laisser dans `CANAL_AUDIT_POUR_CODEX.md` les builds, versions, SHA256, tests et points que Codex doit verifier.
 
 Pour Codex maintenant :
 
