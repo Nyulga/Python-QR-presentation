@@ -53,6 +53,43 @@ function syncProductSubclassFilter() {
   syncProductNewField();
 }
 
+// Affectation sous-ensemble-first (campagne références) : le sous-ensemble est le
+// point d'entree. En le choisissant, on remplit la famille automatiquement et on
+// n'affiche que SES references ; choisir une reference affiche sa designation.
+function syncSubsetEntry() {
+  const subset = document.querySelector("[data-subset-entry]");
+  if (!subset) return;
+  const opt = subset.options[subset.selectedIndex];
+  const familyId = opt ? (opt.dataset.familyId || "") : "";
+  const familyName = opt ? (opt.dataset.familyName || "") : "";
+  const familyHidden = document.getElementById("product_family_id");
+  const familyDisplay = document.querySelector("[data-family-display]");
+  if (familyHidden) familyHidden.value = familyId;
+  if (familyDisplay) familyDisplay.value = familyName;
+  const refSelect = document.querySelector("[data-reference-select]");
+  if (refSelect) {
+    const catId = subset.value || "";
+    let keepSelected = false;
+    Array.from(refSelect.options).forEach(function (o) {
+      if (!o.value) { o.hidden = false; return; }
+      const match = o.dataset.categoryId === catId;
+      o.hidden = !match;
+      if (match && o.selected) keepSelected = true;
+    });
+    if (!keepSelected) refSelect.value = "";
+    syncReferenceDesignation();
+  }
+  syncProductNewField();
+}
+
+function syncReferenceDesignation() {
+  const refSelect = document.querySelector("[data-reference-select]");
+  const display = document.querySelector("[data-designation-display]");
+  if (!refSelect || !display) return;
+  const opt = refSelect.options[refSelect.selectedIndex];
+  display.value = opt ? (opt.dataset.designation || "") : "";
+}
+
 function syncQualityNewField(select) {
   const target = document.getElementById(select.dataset.newField);
   if (!target) return;
@@ -157,6 +194,17 @@ function initInnledUiBindings() {
   if (productSelect) {
     productSelect.addEventListener("change", syncProductNewField);
     syncProductNewField();
+  }
+
+  const subsetEntry = document.querySelector("[data-subset-entry]");
+  if (subsetEntry) {
+    subsetEntry.addEventListener("change", syncSubsetEntry);
+    syncSubsetEntry();
+  }
+  const referenceSelect = document.querySelector("[data-reference-select]");
+  if (referenceSelect) {
+    referenceSelect.addEventListener("change", syncReferenceDesignation);
+    syncReferenceDesignation();
   }
 
   document.querySelectorAll("[data-product-family-filter]").forEach(function (familySelect) {

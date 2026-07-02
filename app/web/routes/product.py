@@ -584,6 +584,10 @@ async def product_create(
             "product_categories": categories.all_rows(),
             "product_category_tree": categories.category_tree(),
             "unassigned_product": UNASSIGNED_PRODUCT,
+            # Références pour la cascade d'affectation — nécessaires MÊME avec un n°
+            # scanné (le bloc resolve_rules_family_context ci-dessous n'est ajouté
+            # qu'en mode catalogue, sans n°).
+            "references_by_category": ReferenceRepository(db).by_category_map(include_inactive=False),
             **(
                 resolve_rules_family_context(categories, product_family_id, ReferenceRepository(db))
                 if not serial

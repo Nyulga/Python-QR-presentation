@@ -53,6 +53,7 @@ class ProductWriteMixin:
             category_id = int(str(raw_category_id or "0").strip() or "0")
         except ValueError:
             category_id = 0
+        reference_id = int(str(data.get("reference_id") or "0").strip() or "0") or None
         category = self._resolve_category(category_id, str(data.get("produit", "")).strip())
         if category:
             family_id = int(category.get("family_id") or 0) or None
@@ -60,11 +61,13 @@ class ProductWriteMixin:
                 "produit": str(category["nom"]),
                 "sous_ensemble_id": int(category["id"]),
                 "product_family_id": family_id,
+                "reference_id": reference_id,
             }
         return {
             "produit": str(data.get("produit", "")).strip() or UNASSIGNED_PRODUCT,
             "sous_ensemble_id": None,
             "product_family_id": int(data.get("product_family_id") or 0) or None,
+            "reference_id": reference_id,
         }
 
     def set_emplacement(self, serials: list[str], emplacement: str, user: User) -> int:
@@ -269,6 +272,7 @@ class ProductWriteMixin:
             public_token=generate_public_token(),
             product_family_id=assignment["product_family_id"],
             sous_ensemble_id=assignment["sous_ensemble_id"],
+            reference_id=assignment["reference_id"],
             produit=assignment["produit"],
             statut=data["statut"],
             emplacement=data.get("emplacement") or None,
@@ -285,6 +289,7 @@ class ProductWriteMixin:
         stmt = stmt.on_duplicate_key_update(
             product_family_id=stmt.inserted.product_family_id,
             sous_ensemble_id=stmt.inserted.sous_ensemble_id,
+            reference_id=stmt.inserted.reference_id,
             produit=stmt.inserted.produit,
             statut=stmt.inserted.statut,
             emplacement=stmt.inserted.emplacement,

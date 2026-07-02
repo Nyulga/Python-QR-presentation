@@ -275,33 +275,60 @@
               <p class="ds-field-help">{{ ui_help("catalog.serial_readonly_help", "Le numéro n'est pas saisi manuellement dans cette fiche.") }}</p>
             </div>
 
-            <div class="ds-field">
-              <label>{{ ui_edit("catalog.family_label", "Produit") }}</label>
-              <select name="product_family_id" id="product_family_id" data-product-family-filter>
-                <option value="">{{ ui_text("catalog.choose_family", "Choisir un Produit") }}</option>
-                {% for family in product_families %}
-                  <option value="{{ family.id }}" {% if product and product.product_family_id == family.id %}selected{% endif %}>{{ family.name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-
+            {# Sous-ensemble = POINT D'ENTRÉE (la famille en découle automatiquement) #}
             <div class="ds-field">
               <label>{{ product_labels.get("produit", "Sous-ensemble") }}</label>
-              <select name="produit_select" id="produit_select" data-toggle-new-product>
+              <select name="produit_select" id="produit_select" data-subset-entry data-toggle-new-product>
                 <option value="">{{ ui_text("catalog.choose_article", "Choisir un sous-ensemble") }}</option>
                 {% for category in product_categories %}
                   {% if category.nom != unassigned_product %}
                     <option
                       value="{{ category.id }}"
                       data-family-id="{{ category.family_id or '' }}"
+                      data-family-name="{{ category.family_name or '' }}"
                       {% if product and (category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit)) %}selected{% endif %}
-                    >{% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}</option>
+                    >{{ category.nom }}</option>
                   {% endif %}
                 {% endfor %}
                 {% if is_admin %}
                   <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Créer un nouveau sous-ensemble") }}</option>
                 {% endif %}
               </select>
+            </div>
+
+            {# Référence : chargée d'après le sous-ensemble choisi #}
+            <div class="ds-field">
+              <label>{{ ui_edit("catalog.reference_label", "Référence") }}</label>
+              <select name="reference_id" id="reference_select" data-reference-select>
+                <option value="">{{ ui_text("catalog.choose_reference", "Choisir une référence…") }}</option>
+                {% for cat_id, refs in references_by_category.items() %}
+                  {% for ref in refs %}
+                    {% if ref.is_active %}
+                      <option value="{{ ref.id }}" data-category-id="{{ cat_id }}" data-designation="{{ ref.designation }}"
+                        {% if product and product.reference_id == ref.id %}selected{% endif %} hidden>{{ ref.code }}</option>
+                    {% endif %}
+                  {% endfor %}
+                {% endfor %}
+              </select>
+              <p class="ds-field-help">{{ ui_help("catalog.reference_help", "La liste dépend du sous-ensemble choisi.") }}</p>
+            </div>
+
+            {# Désignation : lecture seule, remplie par la référence #}
+            <div class="ds-field">
+              <label>{{ ui_edit("catalog.designation_label", "Désignation") }}</label>
+              <input class="readonly-field" id="designation_display" data-designation-display readonly
+                     value="{% if product and product.reference_designation %}{{ product.reference_designation }}{% endif %}"
+                     placeholder="{{ ui_text('catalog.designation_auto', 'S’affiche après le choix de la référence') }}">
+            </div>
+
+            {# Famille : déduite automatiquement du sous-ensemble (lecture seule) #}
+            <div class="ds-field">
+              <label>{{ ui_edit("catalog.family_label", "Produit") }}</label>
+              <input class="readonly-field" id="family_display" data-family-display readonly
+                     value="{{ product.product_family if product else '' }}"
+                     placeholder="{{ ui_text('catalog.family_auto', 'Rempli automatiquement selon le sous-ensemble') }}">
+              <input type="hidden" name="product_family_id" id="product_family_id"
+                     value="{{ product.product_family_id if product and product.product_family_id else '' }}">
             </div>
 
             <div id="newProductField" class="ds-field hidden">

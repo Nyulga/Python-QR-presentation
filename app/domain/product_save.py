@@ -67,6 +67,9 @@ class ProductSaveCommand:
     commentaire: str
     is_admin: bool
     user: User
+    # v2.31.0 : référence (version) choisie à l'affectation. None = non fournie
+    # (mobile/legacy) → l'affectation reste au niveau sous-ensemble.
+    reference_id: int | None = None
     custom_form_values: dict[int, str] = field(default_factory=dict)
 
 
@@ -156,6 +159,7 @@ class ProductSaveService:
             "serial": command.serial,
             "produit": command.product_name,
             "sous_ensemble_id": command.product_category_id,
+            "reference_id": command.reference_id or None,
             "product_family_id": command.product_family_id or None,
             "statut": command.status_value,
             "emplacement": command.emplacement_value,

@@ -166,6 +166,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
     product_select = str(form.get("produit_select", "")).strip()
     product_new = str(form.get("produit_new", "")).strip()
     product_family_id = ProductCatalogService._to_int(form.get("product_family_id", "0"))
+    reference_id = ProductCatalogService._to_int(form.get("reference_id", "0")) or None
     product_name, product_category_id = _selected_category(
         categories,
         product_select,
@@ -263,6 +264,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             product_name=product_name,
             product_category_id=product_category_id,
             product_family_id=product_family_id or None,
+            reference_id=reference_id,
             status_value=status_value,
             emplacement_value=emplacement_value,
             client_value=client_value,
