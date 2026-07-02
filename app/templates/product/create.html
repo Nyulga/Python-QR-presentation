@@ -148,64 +148,6 @@
                 </form>
               </div>
 
-              {# ── Références (3e niveau) : versions de chaque sous-ensemble ── #}
-              {% if fam_subsets %}
-              <div class="ref-references">
-                <span class="ref-subs__label">{{ ui_edit("catalog.references_label", "Références (versions)") }}</span>
-                {% for sub in fam_subsets %}
-                  {%- set sub_refs = references_by_category.get(sub.id | int, []) -%}
-                  <details class="ref-ref-group">
-                    <summary><b>{{ sub.nom }}</b> · <span class="ref-ref-group__count">{{ sub_refs | length }} réf.</span></summary>
-                    <div class="ref-ref-group__body">
-                      {% if sub_refs %}
-                        {% for ref in sub_refs %}
-                          <div class="ref-ref-row{% if not ref.is_active %} ref-ref-row--archived{% endif %}">
-                            <form method="post" action="/products/references" class="ref-ref-row__edit">
-                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                              <input type="hidden" name="product_family_id" value="{{ fam_id }}">
-                              <input type="hidden" name="reference_id[]" value="{{ ref.id }}">
-                              <input name="reference_code_{{ ref.id }}" value="{{ ref.code }}" maxlength="80"
-                                     aria-label="{{ ui_text('catalog.reference_code_aria', 'Code de la référence') }}">
-                              <input name="reference_designation_{{ ref.id }}" value="{{ ref.designation }}" maxlength="255"
-                                     placeholder="{{ ui_text('catalog.reference_designation_placeholder', 'Désignation claire (admin)…') }}"
-                                     aria-label="{{ ui_text('catalog.reference_designation_aria', 'Désignation') }}">
-                              <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("catalog.reference_save_button", "Enregistrer") }}</button>
-                            </form>
-                            <form method="post" action="/products/references/archive" class="ref-ref-row__toggle">
-                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                              <input type="hidden" name="product_family_id" value="{{ fam_id }}">
-                              <input type="hidden" name="reference_id" value="{{ ref.id }}">
-                              <input type="hidden" name="reference_active" value="{{ 0 if ref.is_active else 1 }}">
-                              <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{% if ref.is_active %}{{ ui_edit("catalog.reference_archive", "Archiver") }}{% else %}{{ ui_edit("catalog.reference_restore", "Réactiver") }}{% endif %}</button>
-                            </form>
-                            <form method="post" action="/products/references/delete" class="ref-ref-row__del">
-                              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                              <input type="hidden" name="product_family_id" value="{{ fam_id }}">
-                              <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="reference_id" value="{{ ref.id }}"
-                                      data-confirm="{{ ui_text('catalog.reference_delete_confirm', 'Supprimer cette référence si rien ne la porte ?') }}">{{ ui_edit("catalog.reference_delete", "Supprimer") }}</button>
-                            </form>
-                          </div>
-                        {% endfor %}
-                      {% else %}
-                        <p class="ref-subs__empty">{{ ui_edit("catalog.no_reference", "Aucune référence pour ce sous-ensemble.") }}</p>
-                      {% endif %}
-                      <form method="post" action="/products/references" class="ref-add">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="product_family_id" value="{{ fam_id }}">
-                        <input type="hidden" name="reference_category_id" value="{{ sub.id }}">
-                        <input name="new_reference_code" maxlength="80"
-                               placeholder="{{ ui_text('catalog.add_reference_code_placeholder', 'Code (ex : TPN52)…') }}"
-                               aria-label="{{ ui_text('catalog.add_reference_code_aria', 'Code de la nouvelle référence') }}">
-                        <input name="new_reference_designation" maxlength="255"
-                               placeholder="{{ ui_text('catalog.add_reference_designation_placeholder', 'Désignation…') }}"
-                               aria-label="{{ ui_text('catalog.add_reference_designation_aria', 'Désignation de la nouvelle référence') }}">
-                        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("catalog.add_reference_button", "Ajouter la référence") }}</button>
-                      </form>
-                    </div>
-                  </details>
-                {% endfor %}
-              </div>
-              {% endif %}
               {% endif %}
             </div>
           </details>
