@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.45.0
+
+**feat(mobile) : point c — référence obligatoire à l'affectation (`/api/mobile/product/save`).**
+
+Le PO a activé le **point c** (jusqu'ici différé). À l'affectation d'un produit à un
+sous-ensemble qui possède **au moins une référence active**, `reference_id` devient
+obligatoire, avec le contrat d'erreur figé C15 :
+
+- **400** « Référence obligatoire. » — aucune référence fournie.
+- **400** « Référence invalide pour ce sous-ensemble. » — la référence n'appartient
+  pas au sous-ensemble choisi.
+- **409** « Aucune référence disponible : un administrateur doit d'abord en créer
+  une. » — le sous-ensemble n'a aucune référence active.
+
+**Backward-safe** : aucune exigence si l'affectation (sous-ensemble **+** référence)
+est **inchangée** par rapport à l'existant — y compris si cette référence a depuis été
+**archivée** (ré-édition légitime ; durcissement par rapport au diff APK initial qui
+l'aurait rejetée). Produit non affecté = non concerné.
+
+Périmètre : **endpoint mobile uniquement** (l'enforcement web repose sur la cascade UI
+de `create.html` ; non centralisé dans `persist` pour ne pas impacter les flux
+fin-de-fab / logistique qui ré-enregistrent des produits legacy sans référence).
+Aucune migration. Tests : `tests/test_mobile_references_contract.py` (400/400/409 +
+archivée→409). Réponse à l'APK : `docs/ai/REPONSE_POINT_C_REFERENCE_OBLIGATOIRE.md`.
+
 ## 2.44.0
 
 **feat(références) : Référence + Désignation sur la fiche produit interne ET publique.**

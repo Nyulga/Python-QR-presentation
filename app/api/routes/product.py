@@ -355,9 +355,9 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     field_repo = ProductFieldRepository(db)
     custom_payload = data.get("custom_fields")
     custom_form_values: dict[int, str] = {}
-    # Référence du produit : fournie par le client si présente (contrat mobile à
-    # venir), sinon on conserve celle déjà affectée — sans quoi le save mobile
-    # (qui ne l'envoie pas encore) effacerait la référence. Deux niveaux (v2.33.0).
+    # Référence du produit : fournie par le client si présente (cascade APK M20),
+    # sinon on conserve celle déjà affectée — sans quoi le save mobile effacerait la
+    # référence. Deux niveaux (v2.33.0).
     raw_reference_id = data.get("reference_id")
     reference_id = (
         int(raw_reference_id)
@@ -365,6 +365,28 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
         or (isinstance(raw_reference_id, str) and raw_reference_id.isdigit())
         else None
     ) or (old.reference_id if old else None)
+    # Point c (référence OBLIGATOIRE à l'affectation — activé PO 2026-07-03) : un
+    # produit affecté à un sous-ensemble qui a au moins une référence ACTIVE doit
+    # porter une référence de ce sous-ensemble. Backward-safe : on n'exige rien si
+    # l'affectation (sous-ensemble + référence) est INCHANGÉE par rapport à l'existant
+    # — même si cette référence a depuis été archivée (ré-édition légitime).
+    unchanged_assignment = (
+        old is not None
+        and old.reference_id is not None
+        and reference_id == old.reference_id
+        and product_category_id == old.sous_ensemble_id
+    )
+    if product_name != UNASSIGNED_PRODUCT and product_category_id and not unchanged_assignment:
+        available_references = ReferenceRepository(db).list_for_sous_ensemble(product_category_id)
+        if not available_references:
+            raise ApiError(
+                409,
+                "Aucune référence disponible : un administrateur doit d'abord en créer une.",
+            )
+        if reference_id is None:
+            raise ApiError(400, "Référence obligatoire.")
+        if all(int(ref["id"]) != reference_id for ref in available_references):
+            raise ApiError(400, "Référence invalide pour ce sous-ensemble.")
     # v2.23.4 : inclut les champs *general* spécifiques au sous-ensemble (pas
     # seulement les globaux) → l'écran édition mobile les affiche (via custom_fields)
     # et leurs valeurs sont enregistrées. v2.33.0 : + champs propres à la référence.

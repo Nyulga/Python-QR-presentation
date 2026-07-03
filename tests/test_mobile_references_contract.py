@@ -103,6 +103,62 @@ def _seed_product(session_factory, *, serial, produit="Tête T4", statut="Contr�
         db.close()
 
 
+def _seed_category(session_factory, *, category_id, nom):
+    from app.domain.models import Category
+
+    db = session_factory()
+    try:
+        if not db.query(Category).filter_by(id=category_id).first():
+            db.add(Category(id=category_id, nom=nom))
+            db.commit()
+    finally:
+        db.close()
+
+
+def _save(mobile_client, csrf, **payload):
+    return mobile_client.post("/api/mobile/product/save", json={"csrf_token": csrf, **payload})
+
+
+# --------------------------------------------------------------------------- #
+# Point c : référence obligatoire à l'affectation (400 / 400 / 409)
+# --------------------------------------------------------------------------- #
+
+def test_save_requires_reference_when_subset_has_references(mobile_client, sqlite_session_factory):
+    _seed_reference(sqlite_session_factory, category_id=2, category_name="Tête T4", code="TP458N", designation="T4")
+    _seed_product(sqlite_session_factory, serial="PC0001")  # non affecté
+    csrf = _login(mobile_client, sqlite_session_factory)["csrf_token"]
+    r = _save(mobile_client, csrf, serial="PC0001", sous_ensemble_id="2")  # pas de reference_id
+    assert r.status_code == 400
+    assert "obligatoire" in r.json()["error"].lower()
+
+
+def test_save_rejects_reference_from_other_subset(mobile_client, sqlite_session_factory):
+    _seed_reference(sqlite_session_factory, category_id=2, category_name="Tête T4", code="TP458N", designation="T4")
+    _seed_product(sqlite_session_factory, serial="PC0002")
+    csrf = _login(mobile_client, sqlite_session_factory)["csrf_token"]
+    r = _save(mobile_client, csrf, serial="PC0002", sous_ensemble_id="2", reference_id=99999)
+    assert r.status_code == 400
+    assert "invalide" in r.json()["error"].lower()
+
+
+def test_save_409_when_subset_has_no_active_reference(mobile_client, sqlite_session_factory):
+    _seed_category(sqlite_session_factory, category_id=5, nom="Sous-ensemble sans réf")
+    _seed_product(sqlite_session_factory, serial="PC0003")
+    csrf = _login(mobile_client, sqlite_session_factory)["csrf_token"]
+    r = _save(mobile_client, csrf, serial="PC0003", sous_ensemble_id="5")
+    assert r.status_code == 409
+    assert "aucune référence" in r.json()["error"].lower()
+
+
+def test_save_archived_reference_still_counts_as_no_active(mobile_client, sqlite_session_factory):
+    # Sous-ensemble dont la seule référence est archivée => 409 (aucune ACTIVE).
+    _seed_reference(sqlite_session_factory, category_id=6, category_name="Tête T3", code="TPARX", designation="x", is_active=False)
+    _seed_product(sqlite_session_factory, serial="PC0004")
+    csrf = _login(mobile_client, sqlite_session_factory)["csrf_token"]
+    r = _save(mobile_client, csrf, serial="PC0004", sous_ensemble_id="6")
+    assert r.status_code == 409
+
+
 # --------------------------------------------------------------------------- #
 # (a) session : references + reference_tree
 # --------------------------------------------------------------------------- #
