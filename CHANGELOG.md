@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.36.0
+
+**feat(personnalisation) : retour des valeurs de menu déroulant sur les cartes (sous-ensemble + référence).**
+
+Le thème harmonisé (lots A/B) n'exposait plus que le libellé + l'étape à la création
+d'une information : chaque champ était donc créé en **saisie libre**. On remet le
+comportement d'**avant le thème** — une information peut porter **plusieurs valeurs**,
+qui se traduisent côté opérateur par un **menu déroulant** (aucune valeur = saisie
+libre). Concrètement, sur les cartes `.isp-` : (1) la ligne « + information »
+(sous-ensemble **et** référence) reçoit une saisie « Choix du menu déroulant »
+(`new_field_options`, séparées par des virgules) ; (2) le volet « Configurer » d'une
+information existante liste ses **valeurs éditables/supprimables** + une case d'ajout
+(`field_option_<id>[]` / `field_new_option_<id>`), et un compteur « · N choix » apparaît
+sur le nom. Les cartes **référence** passent des pastilles à des **lignes éditables**
+(un seul formulaire `/products/classes` par référence : édition + suppression + ajout).
+**Aucun changement back ni migration** (le service `save_attribute_classes` gérait déjà
+ces champs) ; nouveau partial `partials/isp_options_editor.html`. Bump asset
+`informations-specifiques.css`.
+
 ## 2.35.1
 
 **feat(personnalisation) : refonte « Références » en cartes (handoff design) — lot B.**

@@ -8,7 +8,7 @@
 
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
-<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.35.1">
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.36.0">
 {%- endblock -%}
 
 {% block content %}
@@ -143,10 +143,9 @@
                   <input type="hidden" name="field_id[]" value="{{ field.id }}">
                   <input type="hidden" name="field_active_{{ field.id }}" value="{{ 1 if field.is_active else 0 }}" data-isp-active>
                   <input type="hidden" name="field_order_{{ field.id }}" value="{{ field.sort_order }}">
-                  {% for opt in field.options %}<input type="hidden" name="field_option_{{ field.id }}[]" value="{{ opt }}">{% endfor %}
                   <button type="button" class="isp-toggle{% if field.is_active %} is-on{% endif %}" data-isp-toggle aria-label="{{ ui_text('attributes.toggle_visibility', 'Activer / désactiver') }}"><span class="isp-toggle__knob"></span></button>
                   <div class="isp-field__main">
-                    <div class="isp-field__name">{{ field.label }}</div>
+                    <div class="isp-field__name">{{ field.label }}{% if field.options %} <span class="isp-optcount">· {{ field.options | length }} {{ ui_text('attributes.choices', 'choix') }}</span>{% endif %}</div>
                     <div class="isp-field__meta">{% if _logi %}{{ ui_text('attributes.stage_logistique_desc', "Renseignée à l'étape Logistique") }}{% else %}{{ ui_text('attributes.stage_production_desc', 'Renseignée en fin de fabrication') }}{% endif %}</div>
                   </div>
                   <span class="isp-badge {% if _logi %}isp-badge--logi{% else %}isp-badge--fab{% endif %}">{% if _logi %}{{ ui_text('attributes.stage_logistique', 'Logistique') }}{% else %}{{ ui_text('attributes.stage_fab', 'Fin de fab') }}{% endif %}</span>
@@ -159,6 +158,7 @@
                       <button type="button" class="isp-seg__opt{% if _logi %} is-on{% endif %}" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
                     </div>
                     <input type="hidden" name="field_entry_stage_{{ field.id }}" value="{{ 'logistique' if _logi else 'production' }}" data-isp-seg-input>
+                    {% include "partials/isp_options_editor.html" %}
                     <button class="isp-btn isp-btn--sm" style="border:1px solid var(--isp-red-bd);background:var(--isp-red-bg);color:var(--isp-red-tx);box-shadow:none" type="submit" formaction="/products/classes/delete" name="field_id" value="{{ field.id }}" data-confirm="{{ ui_text('attributes.delete_class_confirm', 'Supprimer cette information ?') }}">{{ ui_edit('attributes.delete_class', 'Supprimer') }}</button>
                   </div>
                 </div>
@@ -175,6 +175,11 @@
                 <input type="hidden" name="new_field_entry_stage" value="production" data-isp-seg-input>
                 <input type="hidden" name="new_field_active" value="1">
                 <input type="hidden" name="new_field_order" value="0">
+                <div class="isp-opts" style="flex-basis:100%">
+                  <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
+                  <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
+                  <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+                </div>
                 <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">{{ ui_edit('attributes.add_class', 'Ajouter') }}</button>
               </div>
 
@@ -238,41 +243,75 @@
                   <button type="button" class="isp-refcount-chip" data-isp-ref-toggle>{{ rfields | length }} info <span class="material-symbols-rounded" aria-hidden="true">expand_more</span></button>
                 </div>
                 <div class="isp-refcard__body" data-isp-ref-body{% if not rfields %} hidden{% endif %}>
-                  <div class="isp-reffields">
-                    <span class="isp-reffields__label">{{ ui_text("attributes.reference_specific", "Informations spécifiques :") }}</span>
-                    {% for f in rfields %}
-                      {%- set _fl = f.entry_stage == 'logistique' -%}
-                      <span class="isp-pill-field">{{ f.label }}
-                        <span class="isp-badge {% if _fl %}isp-badge--logi{% else %}isp-badge--fab{% endif %}" style="font-size:11px;padding:1px 6px">{% if _fl %}Logi{% else %}Fab{% endif %}</span>
-                        <button type="submit" form="reffielddel-{{ f.id }}" class="isp-pill-x" aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}" data-confirm="{{ ui_text('attributes.delete_class_confirm', 'Supprimer cette information ?') }}">×</button>
-                      </span>
-                      <form id="reffielddel-{{ f.id }}" method="post" action="/products/classes/delete" style="display:none">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <input type="hidden" name="redirect_to" value="/products/attributes">
-                        <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
-                        <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
-                        <input type="hidden" name="field_id" value="{{ f.id }}">
-                      </form>
-                    {% else %}
-                      <span class="isp-empty">{{ ui_text("attributes.no_reference_field", "aucune information spécifique") }}</span>
-                    {% endfor %}
-                  </div>
-                  <form method="post" action="/products/classes" class="isp-add">
+                  {# Un seul formulaire par référence : édite ses informations (libellé,
+                     étape, VALEURS du menu déroulant), supprime, et ajoute une info via
+                     new_field_* — même endpoint /products/classes que les sous-ensembles.
+                     Comme avant le thème : chaque info peut porter plusieurs valeurs =>
+                     menu déroulant pour l'opérateur (sinon saisie libre). #}
+                  <form method="post" action="/products/classes" id="reffields-{{ ref.id }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="redirect_to" value="/products/attributes">
                     <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
                     <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
                     <input type="hidden" name="new_field_category_id" value="{{ selected_subset_id }}">
                     <input type="hidden" name="new_field_reference_id" value="{{ ref.id }}">
-                    <input type="hidden" name="new_field_active" value="1">
-                    <input type="hidden" name="new_field_order" value="0">
-                    <input class="isp-add__input" name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Nom de l information…') }}">
-                    <div class="isp-seg" data-isp-seg>
-                      <button type="button" class="isp-seg__opt is-on" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
-                      <button type="button" class="isp-seg__opt" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+
+                    <div class="isp-reffields__label" style="margin-bottom:8px">{{ ui_text("attributes.reference_specific", "Informations spécifiques :") }}</div>
+
+                    {% for field in rfields %}
+                      {%- set _fl = field.entry_stage == 'logistique' -%}
+                      <div class="isp-field{% if not field.is_active %} is-off{% endif %}" data-isp-field>
+                        <input type="hidden" name="field_id[]" value="{{ field.id }}">
+                        <input type="hidden" name="field_active_{{ field.id }}" value="{{ 1 if field.is_active else 0 }}" data-isp-active>
+                        <input type="hidden" name="field_order_{{ field.id }}" value="{{ field.sort_order }}">
+                        <button type="button" class="isp-toggle{% if field.is_active %} is-on{% endif %}" data-isp-toggle aria-label="{{ ui_text('attributes.toggle_visibility', 'Activer / désactiver') }}"><span class="isp-toggle__knob"></span></button>
+                        <div class="isp-field__main">
+                          <div class="isp-field__name">{{ field.label }}{% if field.options %} <span class="isp-optcount">· {{ field.options | length }} {{ ui_text('attributes.choices', 'choix') }}</span>{% endif %}</div>
+                          <div class="isp-field__meta">{% if _fl %}{{ ui_text('attributes.stage_logistique_desc', "Renseignée à l'étape Logistique") }}{% else %}{{ ui_text('attributes.stage_production_desc', 'Renseignée en fin de fabrication') }}{% endif %}</div>
+                        </div>
+                        <span class="isp-badge {% if _fl %}isp-badge--logi{% else %}isp-badge--fab{% endif %}">{% if _fl %}{{ ui_text('attributes.stage_logistique', 'Logistique') }}{% else %}{{ ui_text('attributes.stage_fab', 'Fin de fab') }}{% endif %}</span>
+                        <button type="button" class="isp-link" data-isp-config>{{ ui_edit('attributes.configure', 'Configurer') }}</button>
+                        <div class="isp-field__edit" data-isp-edit hidden style="flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px">
+                          <input name="field_label_{{ field.id }}" value="{{ field.label }}" maxlength="100" style="flex:1;min-width:160px;background:var(--isp-input);border:1px solid var(--isp-border);border-radius:9px;padding:8px 11px">
+                          <span class="isp-add__label">{{ ui_text('attributes.filled_in', 'Remplie en :') }}</span>
+                          <div class="isp-seg" data-isp-seg>
+                            <button type="button" class="isp-seg__opt{% if not _fl %} is-on{% endif %}" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
+                            <button type="button" class="isp-seg__opt{% if _fl %} is-on{% endif %}" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+                          </div>
+                          <input type="hidden" name="field_entry_stage_{{ field.id }}" value="{{ 'logistique' if _fl else 'production' }}" data-isp-seg-input>
+                          {% include "partials/isp_options_editor.html" %}
+                          <button class="isp-btn isp-btn--sm" style="border:1px solid var(--isp-red-bd);background:var(--isp-red-bg);color:var(--isp-red-tx);box-shadow:none" type="submit" formaction="/products/classes/delete" name="field_id" value="{{ field.id }}" data-confirm="{{ ui_text('attributes.delete_class_confirm', 'Supprimer cette information ?') }}">{{ ui_edit('attributes.delete_class', 'Supprimer') }}</button>
+                        </div>
+                      </div>
+                    {% else %}
+                      <p class="isp-empty" style="margin:0 0 10px">{{ ui_text("attributes.no_reference_field", "aucune information spécifique") }}</p>
+                    {% endfor %}
+
+                    <div class="isp-add">
+                      <span class="material-symbols-rounded" aria-hidden="true" style="color:#6b5210">add</span>
+                      <input class="isp-add__input" name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Nom de l information…') }}">
+                      <span class="isp-add__label">{{ ui_text('attributes.filled_in', 'Remplie en :') }}</span>
+                      <div class="isp-seg" data-isp-seg>
+                        <button type="button" class="isp-seg__opt is-on" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
+                        <button type="button" class="isp-seg__opt" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+                      </div>
+                      <input type="hidden" name="new_field_entry_stage" value="production" data-isp-seg-input>
+                      <input type="hidden" name="new_field_active" value="1">
+                      <input type="hidden" name="new_field_order" value="0">
+                      <div class="isp-opts" style="flex-basis:100%">
+                        <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
+                        <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
+                        <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+                      </div>
+                      <button class="isp-btn isp-btn--dashed isp-btn--sm" type="submit">+ {{ ui_text("attributes.add_information", "information") }}</button>
                     </div>
-                    <input type="hidden" name="new_field_entry_stage" value="production" data-isp-seg-input>
-                    <button class="isp-btn isp-btn--dashed isp-btn--sm" type="submit">+ {{ ui_text("attributes.add_information", "information") }}</button>
+
+                    <div style="margin-top:12px">
+                      <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit">
+                        <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                        {{ ui_edit("attributes.save_reference_fields", "Enregistrer les informations") }}
+                      </button>
+                    </div>
                   </form>
                 </div>
                 <div class="isp-refcard__foot">

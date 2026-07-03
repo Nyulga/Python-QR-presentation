@@ -133,3 +133,15 @@
 
 .isp-refcard__foot { background: var(--isp-input); border-top: 1px solid #efe6d3; padding: 11px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .isp-refstate { font-size: 13px; font-weight: 700; color: #5b5030; }
+
+/* ── Éditeur « Choix du menu déroulant » (valeurs => menu déroulant opérateur, v2.36.0) ──
+   Réutilisé par les cartes sous-ensemble ET référence (partials/isp_options_editor.html).
+   Rendu « comme avant le thème » : liste de valeurs éditables/supprimables + une case
+   d'ajout, dans le volet « Configurer » ; sur la ligne d'ajout, une saisie multi-valeurs. */
+.isp-optcount { font-size: 12px; font-weight: 700; color: var(--isp-fab-tx); }
+.isp-opts { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+.isp-optlist { display: flex; flex-direction: column; gap: 6px; }
+.isp-optrow { display: flex; align-items: center; gap: 8px; }
+.isp-optinput { flex: 1; min-width: 150px; max-width: 340px; background: var(--isp-input); border: 1px solid var(--isp-border); border-radius: 9px; padding: 7px 11px; font-size: 13.5px; outline: none; }
+.isp-optrow .isp-pill-x { font-size: 18px; color: var(--isp-red-tx); }
+.isp-opt-hint { font-size: 12px; color: var(--isp-muted2); margin: 1px 0 0; }
