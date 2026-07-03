@@ -320,7 +320,10 @@
                 {% elif field.key == "date_fab" %}
                   <input type="date" name="date_fab" value="{{ date_fab_value }}" min="{{ year_start_iso }}" max="{{ today_iso }}">
                 {% else %}
-                  {% set current_value = product.get(field.key, '') if product else '' %}
+                  {# v2.29.1 : `.get(key, '')` renvoie None si la clé existe à None
+                     (champ vide) → Jinja afficherait le texte « None », ré-enregistré
+                     ensuite. Le `or ''` force une vraie valeur vide. #}
+                  {% set current_value = (product.get(field.key) if product else '') or '' %}
                   {% set manual_value = current_value and current_value not in field.options %}
                   {% if field.options %}
                     <select name="system_field_{{ field.key }}_select" data-custom-choice data-manual-field="system-manual-{{ field.key }}">

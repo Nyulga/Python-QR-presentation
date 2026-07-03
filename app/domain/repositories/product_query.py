@@ -11,6 +11,7 @@ from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
     MISSING_ARTICLE_SENTINEL,
+    NON_CONFORMING_STATUS,
     QUALITY_OK,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
@@ -257,6 +258,9 @@ class ProductQueryMixin:
                 .where(
                     *self._active_search_criteria(search, product_type, product_family_id),
                     Product.emplacement == STOCK_LOCATION,
+                    # v2.29.1 : un produit re-contrôlé KO puis remis en stock ne doit plus
+                    # remonter en logistique (ni être expédiable).
+                    Product.statut != NON_CONFORMING_STATUS,
                 )
             )
             or 0
@@ -289,6 +293,8 @@ class ProductQueryMixin:
             .where(
                 *self._active_search_criteria(search, product_type, product_family_id),
                 Product.emplacement == STOCK_LOCATION,
+                # v2.29.1 : exclut les non-conformes du stock logistique (cf. count_stock).
+                Product.statut != NON_CONFORMING_STATUS,
             )
             .order_by(Product.id.desc())
             .limit(safe_limit)
