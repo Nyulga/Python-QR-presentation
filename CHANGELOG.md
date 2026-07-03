@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.35.1
+
+**feat(personnalisation) : refonte « Références » en cartes (handoff design) — lot B.**
+
+La section « Références (versions) » passe en **cartes** conformes à la maquette :
+formulaire « + Nouvelle référence » en haut (code mono + désignation + bouton or),
+barre d'outils (compteur, recherche code/désignation, toggle « Masquer les
+désactivées »), puis une carte par référence — code (pastille mono bleue) +
+désignation éditables, chip « N info » qui déplie les **informations propres en
+pastilles** + ligne d'ajout (segmented Fin de fab / Logistique), et pied
+**Enregistrer (or) · interrupteur Activée · Supprimer (rouge)**. Recherche /
+dépliage / filtre en JS (`initInformationsSpecifiques`). Câblé sur les routes
+existantes (`/products/references[/archive|/delete]`, `/products/classes`) — le
+bouton « Enregistrer » du pied pilote le formulaire de renommage via l'attribut
+HTML `form=`. Bump assets `app.js` + `informations-specifiques.css`.
+
 ## 2.35.0
 
 **feat(personnalisation) : refonte « Informations spécifiques » (handoff design) — lot A.**

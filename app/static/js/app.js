@@ -216,6 +216,41 @@ function initInformationsSpecifiques() {
       });
     });
   });
+
+  // Références en cartes (Lot B) : déplier, recherche, filtre désactivées.
+  document.querySelectorAll("[data-isp-ref-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const card = btn.closest("[data-isp-ref]");
+      const body = card ? card.querySelector("[data-isp-ref-body]") : null;
+      if (body) body.hidden = !body.hidden;
+    });
+  });
+  const refSearch = document.querySelector("[data-isp-refsearch]");
+  const refCountOut = document.querySelector("[data-isp-refcount]");
+  const refFilterBtn = document.querySelector("[data-isp-reffilter]");
+  let ispHideInactive = false;
+  function ispApplyRefFilter() {
+    const q = (refSearch ? refSearch.value : "").trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("[data-isp-ref]").forEach(function (card) {
+      const matchText = !q || (card.getAttribute("data-search") || "").indexOf(q) !== -1;
+      const active = card.getAttribute("data-active") === "1";
+      const visible = matchText && (!ispHideInactive || active);
+      card.style.display = visible ? "" : "none";
+      if (visible) shown += 1;
+    });
+    if (refCountOut) refCountOut.textContent = shown;
+  }
+  if (refSearch) refSearch.addEventListener("input", ispApplyRefFilter);
+  if (refFilterBtn) {
+    refFilterBtn.addEventListener("click", function () {
+      ispHideInactive = !ispHideInactive;
+      const n = refFilterBtn.getAttribute("data-count") || "0";
+      refFilterBtn.textContent =
+        (ispHideInactive ? "Afficher les désactivées" : "Masquer les désactivées") + " (" + n + ")";
+      ispApplyRefFilter();
+    });
+  }
 }
 
 function initInnledUiBindings() {
