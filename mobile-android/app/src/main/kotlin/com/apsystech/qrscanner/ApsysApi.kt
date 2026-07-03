@@ -51,6 +51,10 @@ interface ApsysApi {
   @POST("api/mobile/manufacturing/stock")
   suspend fun stockManufacturing(@Body request: ManufacturingStockRequest): Response<ResponseBody>
 
+  // v2.53.0 : creer un bundle en fin de fabrication (met en stock, n'expedie pas).
+  @POST("api/mobile/manufacturing/bundle")
+  suspend fun bundleManufacturing(@Body request: ManufacturingBundleRequest): Response<ResponseBody>
+
   @GET("api/mobile/logistique/context")
   suspend fun logisticsContext(@Query("sns") serials: String = ""): Response<ResponseBody>
 
@@ -265,7 +269,9 @@ data class BundleCreateRequest(
 
 data class ShipRequest(
   @SerializedName("csrf_token") val csrfToken: String,
-  val serials: List<String>,
+  val serials: List<String> = emptyList(),
+  // v2.53.0 : bon de livraison = produits libres ET/OU bundles entiers.
+  @SerializedName("bundle_serials") val bundleSerials: List<String> = emptyList(),
   @SerializedName("order_number") val orderNumber: String = "",
   @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
   @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap(),
@@ -292,6 +298,9 @@ data class ShipResponse(
   val shipped: Int = 0,
   val message: String? = null,
   @SerializedName("order_number") val orderNumber: String? = null,
+  // v2.53.0 : bon de livraison persiste (BLxxxxxx) + bundles expedies.
+  @SerializedName("delivery_note_serial") val deliveryNoteSerial: String? = null,
+  val bundles: List<String>? = null,
   @SerializedName("csrf_token") val csrfToken: String? = null
 )
 
@@ -315,6 +324,14 @@ data class ManufacturingStockRequest(
 data class ManufacturingStockItem(
   val serial: String,
   @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+)
+
+// v2.53.0 : creation d'un bundle en fin de fabrication (regroupe + met en stock,
+// N'EXPEDIE PAS). items = serial + champs logistique eventuels.
+data class ManufacturingBundleRequest(
+  @SerializedName("csrf_token") val csrfToken: String,
+  val label: String = "",
+  val items: List<MobileLogisticsItem> = emptyList()
 )
 
 data class QualitySaveRequest(
@@ -534,7 +551,9 @@ data class MobileManufacturingResponse(
   @SerializedName("specific_logistique_fields_by_serial") val specificLogistiqueFieldsBySerial: Map<String, List<CustomFieldDto>>? = null,
   @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
   @SerializedName("finished_manufacturing_status") val finishedManufacturingStatus: String? = null,
-  @SerializedName("stock_status") val stockStatus: String? = null
+  @SerializedName("stock_status") val stockStatus: String? = null,
+  // v2.53.0 : renvoye par /manufacturing/bundle apres creation d'un bundle en fin de fab.
+  @SerializedName("bundle_serial") val bundleSerial: String? = null
 )
 
 data class MobileLogisticsContextResponse(
@@ -544,7 +563,16 @@ data class MobileLogisticsContextResponse(
   @SerializedName("specific_logistique_fields_by_serial") val specificLogistiqueFieldsBySerial: Map<String, List<CustomFieldDto>>? = null,
   @SerializedName("logistique_system_fields") val logistiqueSystemFields: List<SystemFieldDto>? = null,
   @SerializedName("custom_values") val customValues: Map<String, Map<String, String>>? = null,
-  @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null
+  @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null,
+  // v2.53.0 : bundles expediables (selecteur du bon de livraison).
+  @SerializedName("stock_bundles") val stockBundles: List<MobileBundleStock>? = null
+)
+
+// v2.53.0 : bundle disponible a l'expedition (bon de livraison). count = produits restants.
+data class MobileBundleStock(
+  val serial: String = "",
+  val label: String = "",
+  val count: Int = 0
 )
 
 data class MobileHistoryResponse(
