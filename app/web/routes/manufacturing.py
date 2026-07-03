@@ -200,8 +200,30 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
     field_repo = ProductFieldRepository(db)
     logger = ProductLogger(db)
     production_fields = field_repo.active_fields("production")
-    field_ids = [int(field["id"]) for field in production_fields]
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    # Colonnes du PDF « Fiche de fin de fabrication » = champs GLOBAUX + champs
+    # SPÉCIFIQUES marqués « afficher dans la fiche » (show_in_manufacturing_sheet),
+    # pour les sous-ensembles présents dans la sélection. Opt-in : par défaut aucun
+    # spécifique. (toggle récupéré de feat/batch-specific-sheet-fields)
+    sheet_specific_fields: list[dict[str, Any]] = []
+    _seen_sheet_ids: set[int] = set()
+    _sheet_spec_cache: dict[int, list] = {}
+    for _row in rows_by_serial.values():
+        _cat = int(_row.get("sous_ensemble_id") or 0)
+        if not _cat:
+            continue
+        if _cat not in _sheet_spec_cache:
+            _sheet_spec_cache[_cat] = [
+                f
+                for f in field_repo.active_specific_fields(_cat, "production")
+                if f.get("show_in_manufacturing_sheet")
+            ]
+        for f in _sheet_spec_cache[_cat]:
+            if int(f["id"]) not in _seen_sheet_ids:
+                sheet_specific_fields.append(f)
+                _seen_sheet_ids.add(int(f["id"]))
+    sheet_fields = production_fields + sheet_specific_fields
+    field_ids = [int(field["id"]) for field in sheet_fields]
     saved = 0
     errors: list[str] = []
     validated_entries: list[dict[str, Any]] = []
@@ -275,7 +297,7 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
     sheet_serial = ""
     if validated_entries:
         sheet = ManufacturingSheetRepository(db).create_from_entries(
-            fields=production_fields,
+            fields=sheet_fields,
             entries=validated_entries,
             user=user,
             ordre_fabrication=batch_order,

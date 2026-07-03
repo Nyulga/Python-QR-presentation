@@ -201,6 +201,11 @@ class ProductCatalogService:
                     # `show_in_table` reste ON : l'affichage des colonnes se règle dans l'onglet Produits.
                     "is_active": self._is_truthy(form.get(f"field_active_{field_id}", "1")),
                     "show_in_table": True,
+                    # Affichage du champ (spécifique) dans le PDF de fin de fabrication —
+                    # bascule cachée `field_show_in_sheet_<id>` (1/0). Absent => 0 (opt-in).
+                    "show_in_manufacturing_sheet": self._is_truthy(
+                        form.get(f"field_show_in_sheet_{field_id}", "0")
+                    ),
                     "entry_stage": str(form.get(f"field_entry_stage_{field_id}", "general")).strip(),
                 }
             )
