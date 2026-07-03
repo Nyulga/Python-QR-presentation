@@ -132,6 +132,15 @@ class ProductQueryMixin:
                     0,
                 ).label("sav"),
                 func.coalesce(
+                    func.sum(
+                        case(
+                            (Product.deleted_at.is_(None) & (Product.statut == NON_CONFORMING_STATUS), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("non_conforme"),
+                func.coalesce(
                     func.sum(case((Product.deleted_at.is_not(None), 1), else_=0)),
                     0,
                 ).label("corbeille"),
@@ -142,6 +151,7 @@ class ProductQueryMixin:
             "non_affecte": int(row.non_affecte or 0),
             "stock": int(row.stock or 0),
             "sav": int(row.sav or 0),
+            "non_conforme": int(row.non_conforme or 0),
             "corbeille": int(row.corbeille or 0),
         }
 
@@ -594,6 +604,73 @@ class ProductQueryMixin:
             payload["quality_updated_by"] = quality.updated_by if quality else ""
             passed.append(payload)
         return passed
+
+    def count_non_conforming(
+        self,
+        search: str = "",
+        product_type: str | int = "",
+        product_family_id: int = 0,
+    ) -> int:
+        """Nombre de produits actifs au statut « Non conforme » (contrôle qualité KO)."""
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(Product)
+                .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+                .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+                .where(
+                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    Product.statut == NON_CONFORMING_STATUS,
+                )
+            )
+            or 0
+        )
+
+    def non_conforming_filtered(
+        self,
+        search: str = "",
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Produits « Non conforme » (contrôle qualité KO) — page dédiée logistique/qualité."""
+        safe_limit = max(1, min(int(limit or 50), 200))
+        safe_offset = max(0, int(offset or 0))
+        rows = self.db.execute(
+            select(
+                Product,
+                QualityControl,
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+            )
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .outerjoin(QualityControl, Product.serial == QualityControl.serial)
+            .where(
+                *self._quality_list_criteria(search, product_type, product_family_id),
+                Product.statut == NON_CONFORMING_STATUS,
+            )
+            .order_by(Product.updated_at.desc(), Product.id.desc())
+            .limit(safe_limit)
+            .offset(safe_offset)
+        ).all()
+        failed = []
+        for product, quality, category_id, category_name, family_name, family_id in rows:
+            if is_missing_article_choice(product.produit):
+                continue
+            payload = product_dict(product) or {}
+            payload["product_family"] = family_name or ""
+            payload["product_family_id"] = family_id
+            payload["sous_ensemble_id"] = category_id
+            payload["produit"] = category_name or product.produit
+            payload["quality_result"] = quality.resultat if quality else ""
+            payload["quality_updated_at"] = quality.updated_at if quality else None
+            payload["quality_updated_by"] = quality.updated_by if quality else ""
+            failed.append(payload)
+        return failed
 
     def count_manufacturing_sheet_candidates(
         self,

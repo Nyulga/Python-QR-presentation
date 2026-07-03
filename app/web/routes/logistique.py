@@ -103,7 +103,6 @@ async def logistique(
             "product_type_filter": product_type_filter,
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
-            "bundles": BundleRepository(db).list_bundles(50),
             "logistique_fields": logistique_fields,
             "logistique_system_fields": logistique_system_fields,
             "custom_values": field_repo.values_for_products([int(row["id"]) for row in rows]),

@@ -245,6 +245,55 @@ async def quality_passed(
     )
 
 
+@router.get("/quality/failed", name="quality_failed")
+async def quality_failed(
+    request: Request,
+    q: str = "",
+    product_type: str = "",
+    page: int = 1,
+    db: Session = Depends(get_db),
+):
+    """Page dédiée : produits « Non conforme » (contrôle qualité KO)."""
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    products = ProductRepository(db)
+    categories_repo = CategoryRepository(db)
+    search_query = str(q or "").strip()[:100]
+    product_type_filter = filter_int(product_type)
+
+    total_failed = products.count_non_conforming(search_query, product_type_filter, 0)
+    total_pages = max(1, (total_failed + QUALITY_PER_PAGE - 1) // QUALITY_PER_PAGE)
+    current_page = min(max(int(page or 1), 1), total_pages)
+    offset = (current_page - 1) * QUALITY_PER_PAGE
+    rows = products.non_conforming_filtered(
+        search_query, product_type_filter, 0, QUALITY_PER_PAGE, offset
+    )
+    return render(
+        request,
+        "quality/failed.html",
+        {
+            "title": "Controles non conformes",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "products": rows,
+            "query": search_query,
+            "product_type_filter": product_type_filter,
+            "product_categories": categories_repo.category_payload(),
+            "page": current_page,
+            "per_page": QUALITY_PER_PAGE,
+            "total_pages": total_pages,
+            "total_failed": total_failed,
+            "has_previous_page": current_page > 1,
+            "has_next_page": current_page < total_pages,
+            "previous_page": max(1, current_page - 1),
+            "next_page": min(total_pages, current_page + 1),
+        },
+    )
+
+
 @router.post("/quality/save", name="quality_save")
 async def quality_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()

@@ -87,15 +87,8 @@
         <input id="mfgQ" name="q" value="{{ query }}"
                placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, statut...') }}" maxlength="100">
       </div>
-      <div class="pg-toolbar-field">
-        <label for="mfgFamily">{{ ui_edit("products.family_filter", "Produit") }}</label>
-        <select id="mfgFamily" name="product_family" data-product-family-filter>
-          <option value="">{{ ui_text("products.family_all", "Tous les produits") }}</option>
-          {% for option in product_family_options %}
-            <option value="{{ option.id }}" {% if option.id == product_family_filter %}selected{% endif %}>{{ option.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
+      {# Filtre « Produit » (famille) masqué : le filtre sous-ensemble suffit —
+         il affiche déjà « Famille — Nom » et déclenche les champs spécifiques. #}
       <div class="pg-toolbar-field">
         <label for="mfgType">{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
         <select id="mfgType" name="product_type" data-dependent-product-select>
