@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.39.0
+
+**feat(mobile) : avertissement (non bloquant) avant réécriture d'un contrôle qualité au rescan production.** *(Préparé sur `feat/mobile-qc-overwrite-warning`, intégré à `main` après la campagne références.)*
+
+Au rescan en mode production d'un produit dont le contrôle qualité ou la
+fabrication sont déjà renseignés (contrôle `ok`/`ko`, statut avancé « Fiche de
+fin de fab » / « Produit fabriqué » / « Expédié » / « Non conforme », ou produit
+en Stock/Client), l'APK doit prévenir l'opérateur avant de rouvrir l'écran de
+contrôle : un nouveau contrôle écraserait des données déjà validées. On **ne
+bloque pas** la modification — on avertit et on **journalise** la réécriture.
+
+- Règle centralisée dans une fonction **pure** du domaine `quality_overwrite_reason`
+  (source unique, testable sans base) partagée par l'affichage (`scan/check`) et
+  la journalisation (`quality/save`).
+- `GET /api/mobile/scan/check` expose deux champs toujours présents et
+  rétrocompatibles : `warn_quality_overwrite: bool` + `warn_quality_reason: str`
+  (une APK plus ancienne les ignore simplement).
+- `POST /api/mobile/quality/save` journalise l'action dédiée
+  `controle_qualite_reecriture` (consultable dans l'historique produit) quand la
+  sauvegarde écrase un contrôle/produit déjà renseigné.
+- **Aucune migration** : lecture de données existantes + écriture d'un `ProductLog`.
+- Côté APK : dialogue natif livré (`0.9.45`/`0.9.46`), branché sur
+  `warn_quality_overwrite`.
+
 ## 2.38.0
 
 **feat(personnalisation) : aperçu de fiche cumulé sous-ensemble + référence (handoff design — lot C).**
