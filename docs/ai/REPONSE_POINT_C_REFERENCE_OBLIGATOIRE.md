@@ -49,16 +49,25 @@ toujours, même si la référence a été archivée entre-temps.
 Tests : `tests/test_mobile_references_contract.py` (400/400/409 + archivée→409, SQLite ;
 les erreurs sont levées **avant** l'upsert MySQL donc testables hors MariaDB).
 
-## Périmètre : mobile uniquement (décision socle)
+## Périmètre : mobile ET web (v2.45.1)
 
-J'ai **volontairement gardé l'enforcement dans le handler mobile**, pas dans
-`ProductSaveService.persist`. Raison : `persist` est aussi appelé par la fin de
-fabrication et la logistique, qui ré-enregistrent des produits **legacy** (affectés
-avant l'existence des références, `reference_id` NULL). Centraliser là aurait bloqué ces
-flux (400 « obligatoire ») sur des produits historiques. Le save **web** (`/products/create`)
-repose sur sa cascade UI (choix de référence forcé côté navigateur). Si le PO veut une
-**enforcement serveur web** en plus, dis-le : je l'ajouterai dans le handler web
-(`admin_save`) avec le même garde-fou (et on tranchera le sort des produits legacy).
+Enforcement présent dans **les deux handlers d'affectation** :
+- **Mobile** : `mobile_product_save` (`app/api/routes/product.py`) → erreurs `ApiError`
+  400/400/409 (l'APK affiche `{"error": …}`).
+- **Web** : `admin_save` (`app/web/routes/admin.py`, `POST /admin/save`) → mêmes règles,
+  erreurs par **redirection vers la fiche avec message** (`?msg=…`).
+
+Les deux utilisent le **même garde-fou backward-safe** (affectation inchangée). Volontairement
+**pas** centralisé dans `ProductSaveService.persist` : `persist` est aussi appelé par la fin
+de fabrication et la logistique, qui ré-enregistrent des produits **legacy** (affectés avant
+les références, `reference_id` NULL) — centraliser là aurait bloqué ces flux. Les 2 points
+d'affectation sont couverts, les flux d'étape (fab/logistique) restent libres.
+
+> ⚠️ Conséquence à connaître (fidèle à ta demande) : un produit **legacy** (sans référence)
+> ré-affecté/ré-enregistré à un sous-ensemble qui a des références devra désormais porter une
+> référence ; s'il est dans un sous-ensemble **sans** référence active, l'affectation renvoie
+> **409** (un admin doit d'abord créer une référence). C'est le comportement demandé — dis-moi
+> si le PO préfère exempter les produits historiques.
 
 ## Version
 

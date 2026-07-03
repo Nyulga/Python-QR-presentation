@@ -40,6 +40,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
+    ReferenceRepository,
     UserQuickViewRepository,
     product_dict,
 )
@@ -229,6 +230,33 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
         )
     if product_name == UNASSIGNED_PRODUCT:
         raise HTTPException(status_code=403, detail="Action refusee pour ce role.")
+
+    # Point c (référence obligatoire à l'affectation — activé PO 2026-07-03) : parité
+    # web du contrôle mobile (cf. app/api/routes/product.py). Un produit affecté à un
+    # sous-ensemble ayant au moins une référence ACTIVE doit porter une référence de ce
+    # sous-ensemble. Backward-safe : rien si l'affectation (sous-ens + réf) est
+    # INCHANGÉE (même si la référence a depuis été archivée). Erreurs = redirection
+    # vers la fiche avec message (pas d'ApiError côté web).
+    unchanged_assignment = (
+        old is not None
+        and old.reference_id is not None
+        and reference_id == old.reference_id
+        and product_category_id == old.sous_ensemble_id
+    )
+    if product_category_id and not unchanged_assignment:
+        available_references = ReferenceRepository(db).list_for_sous_ensemble(product_category_id)
+        if not available_references:
+            return redirect_to(
+                "/products/create",
+                sn=serial,
+                msg="Aucune référence disponible : un administrateur doit d'abord en créer une.",
+            )
+        if reference_id is None:
+            return redirect_to("/products/create", sn=serial, msg="Référence obligatoire.")
+        if all(int(ref["id"]) != reference_id for ref in available_references):
+            return redirect_to(
+                "/products/create", sn=serial, msg="Référence invalide pour ce sous-ensemble."
+            )
 
     system_options = AppSettingRepository(db).product_system_field_options()
     status_value = _product_system_value(form, "statut", system_options)
