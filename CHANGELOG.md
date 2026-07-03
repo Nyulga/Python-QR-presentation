@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.42.0
+
+**feat : récupération dashboard/logistique (partie 1) — page « Qualités non OK » + filtres.**
+
+Suite de la récupération de `feat/batch-specific-sheet-fields` (v2.29.0), parties
+additives / à faible risque :
+
+- **Page dédiée `/quality/failed`** (« Qualités non OK ») miroir de `/quality/passed` :
+  liste des produits `Non conforme`, recherche + filtre sous-ensemble + pagination.
+  `ProductQueryMixin.count_non_conforming` / `non_conforming_filtered` ; stat
+  `non_conforme` exposée ; lien depuis `/quality`.
+- **Filtre « Produit » (famille) masqué** sur Fin de fabrication ET Logistique (le
+  filtre sous-ensemble, qui affiche « Famille — Nom », suffit).
+- **Logistique** : mini-module « Bundles récents » remplacé par un bouton vers la
+  vue Bundles complète (`/products?view=bundles`).
+
+Non inclus (reporté, plus risqué) : **Vue rapide personnalisable** + **retrait des
+raccourcis** (réécriture du tableau de bord `admin/index.html` — supprime une
+fonctionnalité active). Aucune migration.
+
 ## 2.41.0
 
 **feat + fix : récupération de `feat/batch-specific-sheet-fields` (partiel) — toggle PDF fin de fab + 2 bugs.**
