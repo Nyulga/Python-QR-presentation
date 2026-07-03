@@ -33,78 +33,48 @@
 
 {% block content %}
 
-{# ── Mes raccourcis ──
-   Barre de raccourcis personnels (module CMS natif). Les raccourcis et leur
-   ordre/visibilité viennent de UserShortcutRepository (filtrés par droits) ;
-   chaque lien est résolu via son nom de route, jamais une URL libre. #}
-{% set sc_icons = {
-  "home": "home", "box": "inventory_2", "tag": "tag", "check": "verified_user",
-  "factory": "factory", "truck": "local_shipping", "users": "group",
-  "settings": "settings", "sliders": "tune", "globe": "public", "clock": "history"
-} %}
-<div class="dash-shortcuts" style="margin:0 0 18px">
-  <div class="ds-panel">
-    <div class="ds-panel-head" style="display:flex;align-items:center;justify-content:space-between">
-      <span class="ds-panel-head-title">{{ ui_edit("dashboard.shortcuts_title", "Mes raccourcis") }}</span>
-      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/raccourcis">
-        <span class="material-symbols-rounded" aria-hidden="true">tune</span>
-        {{ ui_edit("dashboard.shortcuts_customize", "Personnaliser") }}
-      </a>
-    </div>
-    <div class="ds-panel-row">
-      {% if user_shortcuts %}
-        <div class="ds-flex-wrap" style="gap:10px">
-          {% for sc in user_shortcuts %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ sc.url }}">
-              <span class="material-symbols-rounded" aria-hidden="true">{{ sc_icons.get(sc.icon, "bookmark") }}</span>
-              {{ sc.label }}
-            </a>
-          {% endfor %}
-        </div>
-      {% else %}
-        <p style="margin:0;color:var(--text-muted);font-size:13px">{{ ui_edit("dashboard.shortcuts_empty", "Aucun raccourci épinglé. Cliquez sur « Personnaliser » pour en ajouter.") }}</p>
-      {% endif %}
-    </div>
-  </div>
-</div>
+{# ── « Mes raccourcis » RETIRÉ (v2.29.0) : module non fonctionnel, remplacé par la
+   « Vue rapide » personnalisable ci-dessous (perso par utilisateur). La table de
+   stockage est conservée et réutilisée pour ces préférences. #}
 
 {# ── Corps ── #}
 <div class="dash-body">
 
-  {# ── Vue rapide KPI ── #}
+  {# ── Vue rapide — personnalisable par utilisateur (v2.29.0) ──
+     Chaque bouton peut être masqué via « Personnaliser » (mémorisé par compte).
+     Toggle via <details> natif : pas de JS (CSP stricte script-src 'self'). #}
   <div class="dash-kpi-panel">
-    <div class="dash-kpi-label">{{ ui_edit("dashboard.quick_view", "Vue rapide") }}</div>
+    <details class="dash-qv-custom">
+      <summary class="dash-kpi-label" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <span>{{ ui_edit("dashboard.quick_view", "Vue rapide") }}</span>
+        <span class="ds-btn ds-btn-ghost ds-btn-sm"><span class="material-symbols-rounded" aria-hidden="true">tune</span> {{ ui_edit("dashboard.quick_view_customize", "Personnaliser") }}</span>
+      </summary>
+      <form method="post" action="/admin/quick-view" style="padding:12px 0 4px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="ds-flex-wrap" style="gap:14px">
+          {% for item in quick_view_items %}
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+              <input type="checkbox" name="qv_visible" value="{{ item.key }}" {% if not item.hidden %}checked{% endif %}>
+              {{ item.label }}
+            </label>
+          {% endfor %}
+        </div>
+        <div style="margin-top:10px">
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("dashboard.quick_view_save", "Enregistrer ma vue") }}</button>
+        </div>
+      </form>
+    </details>
+
     <div class="dash-kpi-row">
-      <a class="dash-kpi-item dash-kpi--orange" href="{{ path('/products', q=unassigned_product) }}">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">tag</span></span>
-        <div class="dash-kpi-num">{{ stats.non_affecte }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.unassigned", "Non affectés") }}</div>
-      </a>
-      <a class="dash-kpi-item dash-kpi--ok" href="{{ path('/products', q='Stock') }}">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">inventory_2</span></span>
-        <div class="dash-kpi-num">{{ stats.stock }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.stock", "En stock") }}</div>
-      </a>
-      <a class="dash-kpi-item dash-kpi--warn" href="{{ path('/products', q='SAV') }}">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">build</span></span>
-        <div class="dash-kpi-num">{{ stats.sav }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.sav", "En SAV") }}</div>
-      </a>
-      <a class="dash-kpi-item dash-kpi--danger" href="/serials/manage">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">delete</span></span>
-        <div class="dash-kpi-num">{{ stats.corbeille }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.trash", "Corbeille") }}</div>
-      </a>
-      <a class="dash-kpi-item dash-kpi--ok" href="/quality/passed">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></span>
-        <div class="dash-kpi-num">{{ quality_stats.ok }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.qc_ok", "Contrôles OK") }}</div>
-      </a>
-      <a class="dash-kpi-item dash-kpi--danger" href="/quality">
-        <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">warning</span></span>
-        <div class="dash-kpi-num">{{ quality_stats.a_traiter }}</div>
-        <div class="dash-kpi-txt">{{ ui_edit("dashboard.qc_to_do", "QC à traiter") }}</div>
-      </a>
+      {% for item in quick_view_items if not item.hidden %}
+        <a class="dash-kpi-item dash-kpi--{{ item.color }}" href="{{ item.url }}">
+          <span class="dash-kpi-circle"><span class="material-symbols-rounded" aria-hidden="true">{{ item.icon }}</span></span>
+          <div class="dash-kpi-num">{{ item.count }}</div>
+          <div class="dash-kpi-txt">{{ item.label }}</div>
+        </a>
+      {% else %}
+        <p style="margin:0;color:var(--text-muted);font-size:13px">{{ ui_edit("dashboard.quick_view_empty", "Tous les boutons sont masqués — cliquez sur « Personnaliser » pour en réafficher.") }}</p>
+      {% endfor %}
     </div>
   </div>
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.43.0
+
+**feat : Vue rapide personnalisable du tableau de bord + retrait des raccourcis (récup batch, partie 2).**
+
+Dernière partie de la récupération de `feat/batch-specific-sheet-fields` (v2.29.0),
+choix PO « remplacer » :
+
+- **Vue rapide personnalisable** : le tableau de bord (`/admin`) affiche des boutons
+  d'accès rapide (Non affectés, Stock, SAV, Corbeille, Contrôles OK, QC à traiter,
+  Qualités non OK) que chaque utilisateur peut **masquer/afficher**. On ne stocke que
+  les clés masquées (`UserQuickViewRepository`, table `user_dashboard_layouts`,
+  `page_name = quick_view:dashboard`, **sans migration**). Route `POST /admin/quick-view`.
+- **Raccourcis retirés** : la barre « Mes raccourcis » et sa page `/raccourcis` sont
+  **supprimées** (route désenregistrée, lien menu retiré). Le module `shortcuts` reste
+  en dépôt mais n'est plus branché.
+
+Vérifié :8002 (dashboard 200 + Vue rapide, save/reset des tuiles masquées en base,
+`/raccourcis` → 404). 130 tests SQLite verts.
+
 ## 2.42.0
 
 **feat : récupération dashboard/logistique (partie 1) — page « Qualités non OK » + filtres.**

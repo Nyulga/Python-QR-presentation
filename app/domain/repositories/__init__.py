@@ -27,7 +27,10 @@ from app.domain.repositories.layout import (
 )
 from app.domain.repositories.logger import ProductLogger
 from app.domain.repositories.manufacturing_sheet import ManufacturingSheetRepository
-from app.domain.repositories.shortcuts import UserShortcutRepository
+from app.domain.repositories.shortcuts import (
+    UserQuickViewRepository,
+    UserShortcutRepository,
+)
 from app.domain.repositories.product import ProductRepository
 from app.domain.repositories.product_mapper import product_dict
 from app.domain.repositories.product_field import ProductFieldRepository
@@ -65,6 +68,7 @@ __all__ = [
     "SavRepository",
     "SerialGenerationRepository",
     "TableColumnLayoutRepository",
+    "UserQuickViewRepository",
     "UserRepository",
     "UserShortcutRepository",
     "_bounded_int",
