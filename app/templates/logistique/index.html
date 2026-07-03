@@ -57,7 +57,13 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <p>{{ ui_help("logistique.subtitle", "Produits disponibles en stock, prêts pour expédition ou regroupement en bundle.") }}</p>
+      <p>{{ ui_help("logistique.subtitle", "Produits et bundles disponibles en stock, prêts à être expédiés via un bon de livraison.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bons-livraison">
+        <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+        {{ ui_edit("logistique.open_delivery_notes", "Bons de livraison") }}
+      </a>
     </div>
   </div>
 
@@ -104,7 +110,7 @@
 
   {# Formulaire d'action (POST). Les champs du tableau et du rail y sont rattachés
      via l'attribut form="logiForm" — ce qui évite des formulaires imbriqués. #}
-  <form id="logiForm" method="post" action="/logistique/bundle/create" data-logi-form>
+  <form id="logiForm" method="post" action="/logistique/delivery-note/create" data-logi-form>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   </form>
 
@@ -234,35 +240,47 @@
             {# Indicateur de complétude (live) #}
             <div class="logi-ready logi-ready-no" data-logi-ready></div>
 
-            {# Actions — couleurs conservées, l'enregistrement des champs est inclus #}
+            {# Action unique : créer le bon de livraison (expédie produits + bundles) #}
             <div class="logi-actions">
-              <button class="ds-btn ds-btn-green" type="submit" form="logiForm">
-                <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
-                {{ ui_edit("logistique.create_bundle", "Créer un Bundle") }}
-              </button>
-              <button class="ds-btn ds-btn-gold" type="submit" form="logiForm" formaction="/logistique/ship"
-                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Expédier les produits sélectionnés ?') }}">
-                <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
-                {{ ui_edit("logistique.ship", "Expédier sans bundle") }}
+              <button class="ds-btn ds-btn-green" type="submit" form="logiForm"
+                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Créer le bon de livraison et expédier la sélection ?') }}">
+                <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+                {{ ui_edit("logistique.create_delivery_note", "Créer un bon de livraison") }}
               </button>
             </div>
-            <p class="logi-action-note">{{ ui_edit("logistique.action_note", "Les deux actions enregistrent d'abord les champs renseignés, puis passent les produits en statut Expédié. Tous les champs affichés sont obligatoires.") }}</p>
+            <p class="logi-action-note">{{ ui_edit("logistique.action_note", "L'action enregistre d'abord les champs renseignés, puis passe les produits (et les bundles sélectionnés) en statut Expédié et génère le bon de livraison. Tous les champs affichés sont obligatoires.") }}</p>
           </div>
         </div>
       {% endif %}
 
-      {# ── Bundles : accès à la liste complète ──
-         Le mini-module « Bundles récents » est remplacé par un bouton vers la vue
-         Bundles de la page Produits (liste complète, recherche, etc.). #}
+      {# ── Sélecteur de bundles en stock (expédiables) ── #}
       <div class="ds-panel">
         <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles") }}</span>
+          <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles en stock") }}</span>
+          {% if stock_bundles %}<span class="ds-badge">{{ stock_bundles | length }}</span>{% endif %}
         </div>
-        <div class="ds-panel-row" style="padding:16px 20px">
-          <a class="ds-btn ds-btn-blue ds-btn-sm" href="{{ path('/products', view='bundles') }}">
-            <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
-            {{ ui_edit("logistique.view_bundles", "Voir tous les bundles") }}
-          </a>
+        <div class="logi-action-body">
+          {% if not stock_bundles %}
+            <p class="logi-sel-empty" style="padding:4px 0">{{ ui_edit("logistique.no_stock_bundles", "Aucun bundle en stock à expédier.") }}</p>
+          {% else %}
+            <p class="logi-field-group-title">{{ ui_edit("logistique.bundle_pick_hint", "Coche un bundle pour l'ajouter à l'expédition (tous ses produits partent).") }}</p>
+            {% for bundle in stock_bundles %}
+              <label class="pg-check-row" style="display:flex;gap:8px;align-items:center;padding:6px 0">
+                <input type="checkbox" name="bundle_serial[]" form="logiForm" value="{{ bundle.serial }}" data-logi-bundle>
+                <span>
+                  <a class="pg-serial-link" href="{{ path('/logistique/bundle/' ~ bundle.serial) }}">{{ bundle.serial }}</a>
+                  {% if bundle.label %}<span style="color:var(--text-muted)"> — {{ bundle.label }}</span>{% endif %}
+                  <span class="ds-badge" style="margin-left:6px">{{ bundle.count }}</span>
+                </span>
+              </label>
+            {% endfor %}
+          {% endif %}
+          <div class="ds-panel-row" style="padding:12px 0 0">
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', view='bundles') }}">
+              <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+              {{ ui_edit("logistique.view_bundles", "Voir tous les bundles") }}
+            </a>
+          </div>
         </div>
       </div>
 
@@ -273,5 +291,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/logistique-rail.js?v=2.4.0"></script>
+<script src="/static/js/logistique-rail.js?v=2.52.0"></script>
 {% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "delivery_notes.title" %}
+{% set page_band_title_default = "Bons de livraison" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("delivery_notes.subtitle", "Bons de livraison créés à l'expédition. Recherche par numéro (BL…), commande, série produit ou auteur.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-green ds-btn-sm" href="/logistique">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("delivery_notes.back", "Logistique") }}
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+
+  {# ── Recherche ── #}
+  <form method="get" action="/logistique/bons-livraison" class="pg-toolbar" style="margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap">
+    <input type="search" name="q" value="{{ query }}" maxlength="100"
+           placeholder="{{ ui_text('delivery_notes.search_placeholder', 'BL…, commande, n° de série, auteur…') }}"
+           style="flex:1;min-width:220px">
+    <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+      <span class="material-symbols-rounded" aria-hidden="true">search</span>
+      {{ ui_edit("delivery_notes.search", "Rechercher") }}
+    </button>
+    {% if query %}
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bons-livraison">
+        {{ ui_edit("delivery_notes.reset", "Réinitialiser") }}
+      </a>
+    {% endif %}
+  </form>
+
+  {# ── Liste ── #}
+  {% if notes %}
+    <div class="ds-panel">
+      <table class="ds-table">
+        <thead>
+          <tr>
+            <th>{{ ui_edit("delivery_notes.col_serial", "Bon de livraison") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_order", "Commande") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_count", "Produits") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_bundles", "Bundles") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_author", "Créé par") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_created", "Créé le") }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for note in notes %}
+            <tr>
+              <td><a class="pg-serial-link" href="/logistique/delivery-note/{{ note.serial }}"><strong>{{ note.serial }}</strong></a></td>
+              <td>{{ note.order_number }}</td>
+              <td>{{ note.product_count }}</td>
+              <td>{{ note.bundle_count }}</td>
+              <td>{{ note.created_by }}</td>
+              <td>{{ note.created_at.strftime("%d/%m/%Y %H:%M") if note.created_at and note.created_at.strftime is defined else note.created_at }}</td>
+              <td style="white-space:nowrap;text-align:right">
+                <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/delivery-note/{{ note.serial }}.pdf" target="_blank">
+                  <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
+                  {{ ui_edit("delivery_notes.open_pdf", "PDF") }}
+                </a>
+                {% if is_admin %}
+                  <form method="post" action="/logistique/delivery-note/{{ note.serial }}/delete" style="display:inline"
+                        data-confirm="{{ ui_text('delivery_notes.delete_confirm', 'Supprimer ce bon de livraison ? (les produits ne sont pas modifiés)') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+                      <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                      {{ ui_edit("delivery_notes.delete", "Supprimer") }}
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
+      {% if query %}
+        {{ ui_edit("delivery_notes.empty_search", "Aucun bon de livraison ne correspond à cette recherche.") }}
+      {% else %}
+        {{ ui_edit("delivery_notes.empty", "Aucun bon de livraison pour le moment. Expédie une sélection depuis la Logistique pour en créer un.") }}
+      {% endif %}
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

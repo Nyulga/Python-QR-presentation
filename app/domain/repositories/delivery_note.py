@@ -1,0 +1,152 @@
+"""Repository des bons de livraison persistes.
+
+Un bon de livraison = instantane fige d'une expedition (1..N produits, dont
+eventuellement des bundles entiers) cree au moment de l'expedition (web ou
+mobile) depuis la Logistique. Meme principe que la fiche de fin de fabrication :
+on stocke les metadonnees + un snapshot JSON (``rows_json``) plutot que le PDF,
+ce qui permet de regenerer le document fidele meme si la configuration des
+champs evolue. Document interne : pas de page publique/QR.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.domain.constants import DELIVERY_NOTE_SERIAL_PREFIX
+from app.domain.models import DeliveryNote, utc_now
+
+
+class DeliveryNoteRepository:
+    SERIAL_PREFIX = DELIVERY_NOTE_SERIAL_PREFIX
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def _next_serial(self) -> str:
+        count = int(self.db.scalar(select(func.count()).select_from(DeliveryNote)) or 0)
+        number = count + 1
+        serial = f"{self.SERIAL_PREFIX}{number:06d}"
+        while self.db.scalar(
+            select(DeliveryNote.id).where(DeliveryNote.serial == serial).limit(1)
+        ):
+            number += 1
+            serial = f"{self.SERIAL_PREFIX}{number:06d}"
+        return serial
+
+    def create_from_entries(
+        self,
+        *,
+        fields: list[dict[str, Any]],
+        entries: list[dict[str, Any]],
+        bundles: list[dict[str, Any]] | None = None,
+        user,
+        order_number: str = "",
+    ) -> DeliveryNote | None:
+        """Cree un bon de livraison a partir des produits effectivement expedies.
+
+        ``fields`` : champs « logistique » actifs (ordre des colonnes), chacun
+        ``{"id": int, "label": str}``. ``entries`` : une ligne par produit
+        expedie, ``{"serial", "product_family", "sous_ensemble",
+        "reference_code", "reference_designation", "bundle_serial",
+        "values": {str(field_id): valeur}}``. ``bundles`` : bundles entiers
+        expedies, ``{"serial", "label", "count"}``.
+        """
+        if not entries:
+            return None
+        bundles = bundles or []
+        fields_meta = [{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in fields]
+        snapshot = {"fields": fields_meta, "rows": entries, "bundles": bundles}
+        note = DeliveryNote(
+            serial=self._next_serial(),
+            order_number=str(order_number or "").strip()[:255] or None,
+            product_count=len(entries),
+            bundle_count=len(bundles),
+            rows_json=json.dumps(snapshot, ensure_ascii=False),
+            created_by_user_id=user.id,
+            created_by_username=user.username,
+            created_at=utc_now(),
+        )
+        self.db.add(note)
+        self.db.flush()
+        return note
+
+    def search(self, query: str = "", limit: int = 200) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit or 200), 500))
+        statement = select(DeliveryNote)
+        clean = str(query or "").strip()
+        if clean:
+            like = f"%{clean}%"
+            statement = statement.where(
+                or_(
+                    DeliveryNote.serial.like(like),
+                    DeliveryNote.order_number.like(like),
+                    DeliveryNote.created_by_username.like(like),
+                    # le snapshot contient les series produits + bundles + familles
+                    DeliveryNote.rows_json.like(like),
+                )
+            )
+        rows = self.db.scalars(
+            statement.order_by(DeliveryNote.id.desc()).limit(safe_limit)
+        ).all()
+        return [
+            {
+                "id": note.id,
+                "serial": note.serial,
+                "order_number": note.order_number or "",
+                "product_count": int(note.product_count or 0),
+                "bundle_count": int(note.bundle_count or 0),
+                "created_by": note.created_by_username or "",
+                "created_at": note.created_at,
+            }
+            for note in rows
+        ]
+
+    @staticmethod
+    def _parse_snapshot(note: DeliveryNote) -> dict[str, Any]:
+        try:
+            data = json.loads(note.rows_json or "{}")
+        except (ValueError, TypeError):
+            data = {}
+        fields = data.get("fields") if isinstance(data.get("fields"), list) else []
+        rows = data.get("rows") if isinstance(data.get("rows"), list) else []
+        bundles = data.get("bundles") if isinstance(data.get("bundles"), list) else []
+        return {"fields": fields, "rows": rows, "bundles": bundles}
+
+    def find_by_serial(self, serial: str) -> dict[str, Any] | None:
+        note = self.db.scalar(
+            select(DeliveryNote).where(DeliveryNote.serial == str(serial or "").strip())
+        )
+        if note is None:
+            return None
+        snapshot = self._parse_snapshot(note)
+        return {
+            "id": note.id,
+            "serial": note.serial,
+            "order_number": note.order_number or "",
+            "product_count": int(note.product_count or 0),
+            "bundle_count": int(note.bundle_count or 0),
+            "created_by": note.created_by_username or "",
+            "created_at": note.created_at,
+            "fields": snapshot["fields"],
+            "rows": snapshot["rows"],
+            "bundles": snapshot["bundles"],
+        }
+
+    def delete(self, serial: str) -> dict[str, Any] | None:
+        note = self.db.scalar(
+            select(DeliveryNote).where(DeliveryNote.serial == str(serial or "").strip())
+        )
+        if note is None:
+            return None
+        info = {
+            "serial": note.serial,
+            "product_count": int(note.product_count or 0),
+            "bundle_count": int(note.bundle_count or 0),
+        }
+        self.db.delete(note)
+        self.db.flush()
+        return info

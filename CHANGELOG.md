@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.52.0
+
+**feat(logistique) : expédition par bon de livraison (produits + bundles), fin de la création de bundle en logistique.**
+
+L'expédition en Logistique se fait désormais via un **bon de livraison** unique.
+On renseigne commande + champs logistiques, puis on sélectionne des **produits
+libres et/ou des bundles entiers** (dépliés en leurs produits expédiables) et on
+crée le bon de livraison : tous les produits passent en « Expédié » et un document
+PDF interne (numéro `BLxxxxxx`, snapshot figé, **sans page publique**) est généré.
+L'ancienne action « Créer un bundle » disparaît de la Logistique (elle vit
+maintenant en Fin de fabrication, v2.51.0).
+
+- Nouveau modèle `DeliveryNote` + table `delivery_notes` (migration **0009**,
+  principal seul, pas de miroir), `DeliveryNoteRepository` (snapshot JSON,
+  numérotation `BL`, recherche/suppression), générateur `delivery_note_pdf`
+  (socle de rendu partagé avec la fiche de fin de fab).
+- Routes `POST /logistique/delivery-note/create`, `GET /logistique/bons-livraison`
+  (liste/recherche), `GET /logistique/delivery-note/{serial}` (détail),
+  `GET /logistique/delivery-note/{serial}.pdf`, suppression admin.
+- `BundleRepository.stock_bundles()` (bundles expédiables) + `product_serials()`.
+- Sélecteur de bundles dans le rail Logistique ; `schema_validation` inclut
+  `delivery_notes`.
+
 ## 2.51.0
 
 **feat(fin-fab) : création de bundle en fin de fabrication (regroupe + met en stock, sans expédier).**

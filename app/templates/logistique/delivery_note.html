@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "delivery_note.title" %}
+{% set page_band_title_default = "Bon de livraison" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h2 style="margin:0">{{ note.serial }}</h2>
+      <p>{{ ui_help("delivery_note.subtitle", "Snapshot de l'expédition. Le PDF est régénéré à partir de cet instantané.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-blue ds-btn-sm" href="/logistique/delivery-note/{{ note.serial }}.pdf" target="_blank">
+        <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
+        {{ ui_edit("delivery_note.open_pdf", "Ouvrir le PDF") }}
+      </a>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bons-livraison">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("delivery_note.back", "Bons de livraison") }}
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+
+  {# ── Métadonnées ── #}
+  <div class="ds-panel" style="margin-bottom:18px">
+    <div class="logi-action-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+      <div><div style="font-size:11px;color:var(--text-muted)">{{ ui_edit("delivery_note.order", "Commande") }}</div><div>{{ note.order_number or "—" }}</div></div>
+      <div><div style="font-size:11px;color:var(--text-muted)">{{ ui_edit("delivery_note.count", "Produits expédiés") }}</div><div>{{ note.product_count }}</div></div>
+      <div><div style="font-size:11px;color:var(--text-muted)">{{ ui_edit("delivery_note.bundles", "Bundles") }}</div><div>{{ note.bundle_count }}</div></div>
+      <div><div style="font-size:11px;color:var(--text-muted)">{{ ui_edit("delivery_note.author", "Créé par") }}</div><div>{{ note.created_by or "—" }}</div></div>
+      <div><div style="font-size:11px;color:var(--text-muted)">{{ ui_edit("delivery_note.created", "Créé le") }}</div><div>{{ note.created_at.strftime("%d/%m/%Y %H:%M") if note.created_at and note.created_at.strftime is defined else note.created_at }}</div></div>
+    </div>
+  </div>
+
+  {# ── Bundles expédiés ── #}
+  {% if note.bundles %}
+    <div class="ds-panel" style="margin-bottom:18px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("delivery_note.bundles_title", "Bundles expédiés") }}</span>
+      </div>
+      <div class="logi-action-body">
+        {% for bundle in note.bundles %}
+          <div class="ds-panel-row" style="padding:6px 0">
+            <a class="pg-serial-link" href="/logistique/bundle/{{ bundle.serial }}">{{ bundle.serial }}</a>
+            {% if bundle.label %}<span style="color:var(--text-muted)"> — {{ bundle.label }}</span>{% endif %}
+            <span class="ds-badge" style="margin-left:6px">{{ bundle.count }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  {# ── Produits expédiés ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("delivery_note.products_title", "Produits expédiés") }}</span>
+      <span class="ds-badge">{{ note.rows | length }}</span>
+    </div>
+    <div class="pg-table-wrap">
+      <table class="pg-table">
+        <thead>
+          <tr>
+            <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+            <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
+            <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+            <th>{{ ui_edit("catalog.reference", "Référence") }}</th>
+            <th>{{ ui_edit("catalog.designation", "Désignation") }}</th>
+            <th>{{ ui_edit("delivery_note.col_bundle", "Bundle") }}</th>
+            {% for field in note.fields %}<th>{{ field.label }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in note.rows %}
+            <tr>
+              <td><a class="pg-serial-link" href="{{ path('/products/create', sn=row.serial) }}">{{ row.serial }}</a></td>
+              <td>{{ row.product_family or "" }}</td>
+              <td>{{ row.sous_ensemble or "" }}</td>
+              <td>{{ row.reference_code or "" }}</td>
+              <td>{{ row.reference_designation or "" }}</td>
+              <td>{{ row.bundle_serial or "—" }}</td>
+              {% for field in note.fields %}<td>{{ (row.values or {}).get(field.id | string, "") }}</td>{% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

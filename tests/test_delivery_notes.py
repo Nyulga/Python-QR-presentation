@@ -1,0 +1,271 @@
+"""Bons de livraison (v2.52.0) : expédition produits + bundles depuis la Logistique.
+
+Couvre :
+- le repository (snapshot, numérotation BL, recherche, find, suppression) ;
+- ``BundleRepository.stock_bundles`` / ``product_serials`` (sélecteur + dépliage) ;
+- la route web ``/logistique/delivery-note/create`` : expédie produits libres ET
+  bundles entiers, crée le bon de livraison persisté ;
+- le générateur PDF (colonnes obligatoires + colonne Bundle).
+
+TestClient SANS lifespan (override SQLite), comme test_manufacturing_sheets.
+"""
+
+from __future__ import annotations
+
+import importlib
+import re
+
+import pytest
+from starlette.testclient import TestClient
+
+from app.core.config import get_settings
+
+
+@pytest.fixture()
+def factory(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("APSYS_SECRET_KEY", "temporary-test-secret-key-that-is-long-enough")
+    monkeypatch.setenv("APSYS_ALLOWED_HOSTS", "testserver,localhost,127.0.0.1")
+    monkeypatch.setenv("APSYS_ALLOWED_NETWORKS", "127.0.0.0/8")
+
+    from app.domain.models import Base
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    yield sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    engine.dispose()
+    get_settings.cache_clear()
+
+
+@pytest.fixture()
+def client(factory):
+    from app.core.database import get_db
+
+    main = importlib.import_module("app.main")
+
+    def override_get_db():
+        db = factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    main.app.dependency_overrides[get_db] = override_get_db
+    try:
+        yield TestClient(main.app, client=("127.0.0.1", 50000))
+    finally:
+        main.app.dependency_overrides.pop(get_db, None)
+
+
+def _seed_user(factory, username="logi_user", password="Sup3r-Secret-Pwd!", role="admin"):
+    from app.core.security import hash_password
+    from app.domain.models import User
+
+    db = factory()
+    try:
+        db.add(User(username=username, password_hash=hash_password(password), role=role))
+        db.commit()
+        return username, password
+    finally:
+        db.close()
+
+
+def _user(factory):
+    from app.domain.models import User
+
+    db = factory()
+    try:
+        return db.query(User).first()
+    finally:
+        db.close()
+
+
+def _login(client, username, password):
+    response = client.post("/api/mobile/login", json={"username": username, "password": password})
+    assert response.status_code == 200, response.text
+
+
+# --------------------------------------------------------------------------
+# Repository
+# --------------------------------------------------------------------------
+
+
+def test_repository_create_search_find_delete(factory):
+    from app.domain.repositories import DeliveryNoteRepository
+
+    _seed_user(factory)
+    user = _user(factory)
+    db = factory()
+    try:
+        repo = DeliveryNoteRepository(db)
+        fields = [{"id": 1, "label": "Transporteur"}]
+        entries = [
+            {
+                "serial": "SN0001",
+                "product_family": "Tete T4",
+                "sous_ensemble": "Tete",
+                "reference_code": "TP458N",
+                "reference_designation": "LED CCT",
+                "bundle_serial": "BDL000001",
+                "values": {"1": "DHL"},
+            }
+        ]
+        bundles = [{"serial": "BDL000001", "label": "Palette 1", "count": 1}]
+        note = repo.create_from_entries(
+            fields=fields, entries=entries, bundles=bundles, user=user, order_number="CMD-9"
+        )
+        db.commit()
+
+        assert note.serial == "BL000001"
+        assert note.product_count == 1
+        assert note.bundle_count == 1
+
+        assert repo.search("CMD-9")
+        assert repo.search("SN0001")  # série dans le snapshot
+        assert repo.search("BL000001")
+        assert repo.search("inexistant-zzz") == []
+
+        found = repo.find_by_serial("BL000001")
+        assert found is not None
+        assert found["order_number"] == "CMD-9"
+        assert found["rows"][0]["bundle_serial"] == "BDL000001"
+        assert found["bundles"][0]["serial"] == "BDL000001"
+        assert [f["label"] for f in found["fields"]] == ["Transporteur"]
+
+        note2 = repo.create_from_entries(fields=fields, entries=entries, user=user)
+        db.commit()
+        assert note2.serial == "BL000002"
+
+        assert repo.delete("BL000001")["product_count"] == 1
+        db.commit()
+        assert repo.find_by_serial("BL000001") is None
+    finally:
+        db.close()
+
+
+def test_repository_no_entries_returns_none(factory):
+    from app.domain.repositories import DeliveryNoteRepository
+
+    _seed_user(factory)
+    user = _user(factory)
+    db = factory()
+    try:
+        assert DeliveryNoteRepository(db).create_from_entries(
+            fields=[], entries=[], user=user
+        ) is None
+    finally:
+        db.close()
+
+
+def test_bundle_stock_helpers(factory):
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
+    from app.domain.models import Product
+    from app.domain.repositories import BundleRepository
+
+    _seed_user(factory)
+    user = _user(factory)
+    db = factory()
+    try:
+        db.add(Product(serial="PB0001", produit="T4", statut=FINISHED_MANUFACTURING_STATUS, emplacement=STOCK_LOCATION))
+        db.add(Product(serial="PB0002", produit="T4", statut=SHIPPED_STATUS, emplacement="Client"))
+        db.commit()
+        repo = BundleRepository(db)
+        # Bundle A : un produit en stock → expédiable. Bundle B : tout expédié → exclu.
+        repo.create_bundle(["PB0001"], "A", user)
+        repo.create_bundle(["PB0002"], "B", user)
+        db.commit()
+
+        assert repo.product_serials("BDL000001") == ["PB0001"]
+        stock = {b["serial"]: b for b in repo.stock_bundles()}
+        assert "BDL000001" in stock and stock["BDL000001"]["count"] == 1
+        assert "BDL000002" not in stock  # entièrement expédié
+    finally:
+        db.close()
+
+
+# --------------------------------------------------------------------------
+# Générateur PDF
+# --------------------------------------------------------------------------
+
+
+def test_delivery_pdf_has_bundle_and_reference_columns():
+    from app.domain.labels.documents import _delivery_columns
+
+    keys = [c[0] for c in _delivery_columns([])]
+    assert "reference_code" in keys
+    assert "reference_designation" in keys
+    assert "bundle_serial" in keys
+    # une colonne par champ logistique
+    with_field = [c[0] for c in _delivery_columns([{"id": 7, "label": "Transporteur"}])]
+    assert "v_7" in with_field
+
+
+# --------------------------------------------------------------------------
+# Intégration : la route expédie produits libres + bundles et crée le BL
+# --------------------------------------------------------------------------
+
+
+def test_delivery_note_ships_products_and_bundles(client, factory):
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
+    from app.domain.models import Product
+    from app.domain.repositories import BundleRepository, DeliveryNoteRepository
+
+    username, password = _seed_user(factory)
+    db = factory()
+    try:
+        for sn in ("SL0001", "SL0002", "SL0003"):
+            db.add(
+                Product(
+                    serial=sn,
+                    produit="T4",
+                    statut=FINISHED_MANUFACTURING_STATUS,
+                    emplacement=STOCK_LOCATION,
+                )
+            )
+        db.commit()
+        # SL0002 + SL0003 regroupés en bundle (déjà en stock).
+        BundleRepository(db).create_bundle(["SL0002", "SL0003"], "Palette", _user(factory))
+        db.commit()
+    finally:
+        db.close()
+
+    _login(client, username, password)
+    page = client.get("/logistique")
+    assert page.status_code == 200
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+
+    response = client.post(
+        "/logistique/delivery-note/create",
+        data={
+            "csrf_token": token,
+            "serial[]": "SL0001",
+            "bundle_serial[]": "BDL000001",
+            "order_number": "CMD-2026-1",
+            # « client » est un champ système logistique obligatoire.
+            "logistique_sysfield_client_batch": "ACME",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code in (302, 303), response.text
+    assert "/logistique/delivery-note/BL" in response.headers["location"]
+
+    db = factory()
+    try:
+        # Les 3 produits (libre + les 2 du bundle) sont expédiés.
+        for sn in ("SL0001", "SL0002", "SL0003"):
+            product = db.query(Product).filter(Product.serial == sn).one()
+            assert product.statut == SHIPPED_STATUS, sn
+        note = DeliveryNoteRepository(db).find_by_serial("BL000001")
+        assert note is not None
+        assert note["product_count"] == 3
+        assert note["bundle_count"] == 1
+        assert note["bundles"][0]["serial"] == "BDL000001"
+        assert note["bundles"][0]["count"] == 2
+    finally:
+        db.close()

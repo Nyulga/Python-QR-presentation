@@ -23,12 +23,14 @@ from typing import TYPE_CHECKING, Any
 __all__ = [
     "serial_labels_pdf",
     "manufacturing_finish_sheet_pdf",
+    "delivery_note_pdf",
     "bundle_label_pdf",
 ]
 
 if TYPE_CHECKING:  # pragma: no cover - aides au typage uniquement
     from app.domain.labels.documents import (
         bundle_label_pdf,
+        delivery_note_pdf,
         manufacturing_finish_sheet_pdf,
     )
     from app.domain.labels.renderer import serial_labels_pdf
@@ -40,7 +42,7 @@ def __getattr__(name: str) -> Any:
         from app.domain.labels.renderer import serial_labels_pdf
 
         return serial_labels_pdf
-    if name in ("manufacturing_finish_sheet_pdf", "bundle_label_pdf"):
+    if name in ("manufacturing_finish_sheet_pdf", "delivery_note_pdf", "bundle_label_pdf"):
         from app.domain.labels import documents
 
         return getattr(documents, name)

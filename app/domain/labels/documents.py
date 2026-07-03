@@ -101,27 +101,22 @@ def _finish_cell_value(key: str, row: dict[str, Any], row_no: int) -> str:
     return str(row.get(key) or "")
 
 
-def manufacturing_finish_sheet_pdf(
-    rows: list[dict[str, Any]],
+def _render_grouped_document(
     *,
-    fields: list[dict[str, Any]] | None = None,
-    title: str = "Fiche de fin de fabrication",
-    sheet_serial: str = "",
-    ordre_fabrication: str = "",
-    date_fab: str = "",
-    generated_by: str = "",
-    generated_at: str = "",
+    rows: list[dict[str, Any]],
+    columns: list[tuple[str, str, float, bool]],
+    title: str,
+    meta_lines: list[str],
+    empty_message: str = "Aucun produit dans ce document.",
+    group_label: str = "Famille",
 ) -> bytes:
-    """Document A4 recapitulant un lot de fin de fabrication, groupe par famille.
+    """Rendu A4 générique d'un tableau récapitulatif groupé par famille.
 
-    ``rows`` : une entree par produit, ``{"serial", "product_family",
-    "sous_ensemble", "date_fab", "ordre_fabrication", "values": {str(field_id):
-    valeur}}``. ``fields`` : champs "production" (ordre des colonnes), chacun
-    ``{"id", "label"}``.
+    Socle partagé par la fiche de fin de fabrication et le bon de livraison :
+    en-tête + logo, méta-données, puis un tableau à colonnes dynamiques
+    (``columns`` = ``(clé, entête, largeur mm, gras)``) groupé par
+    ``product_family``. Les valeurs de cellule sont lues via ``_finish_cell_value``.
     """
-
-    fields = fields or []
-    columns = _finish_columns(fields)
     table_w_mm = sum(col[2] for col in columns)
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=A4)
@@ -129,18 +124,6 @@ def manufacturing_finish_sheet_pdf(
     logo = _load_finish_logo()
     left = _FINISH_SHEET_MARGIN
     bottom_limit = _FINISH_SHEET_MARGIN + 6 * mm
-
-    meta_lines: list[str] = []
-    if sheet_serial:
-        meta_lines.append(f"Fiche : {sheet_serial}")
-    if ordre_fabrication:
-        meta_lines.append(f"Ordre de fabrication : {ordre_fabrication}")
-    if date_fab:
-        meta_lines.append(f"Date de fabrication : {date_fab}")
-    meta_lines.append(f"Produits traites : {len(rows)}")
-    if generated_by or generated_at:
-        suffix = " - ".join(part for part in (generated_by, generated_at) if part)
-        meta_lines.append(f"Genere par : {suffix}")
 
     def draw_page_header() -> float:
         top = page_h - _FINISH_SHEET_MARGIN
@@ -191,7 +174,7 @@ def manufacturing_finish_sheet_pdf(
     if not rows:
         y = draw_page_header()
         pdf.setFont("Helvetica", 10)
-        pdf.drawString(left, y - 10 * mm, "Aucun produit dans cette fiche.")
+        pdf.drawString(left, y - 10 * mm, empty_message)
         pdf.showPage()
         pdf.save()
         return buffer.getvalue()
@@ -214,7 +197,7 @@ def manufacturing_finish_sheet_pdf(
             y = draw_page_header()
         pdf.setFillGray(0)
         pdf.setFont("Helvetica-Bold", 10)
-        pdf.drawString(left, y, f"Famille : {family}  ({len(family_rows)})")
+        pdf.drawString(left, y, f"{group_label} : {family}  ({len(family_rows)})")
         y -= 6 * mm
         y = draw_table_header(y)
         for row in family_rows:
@@ -222,7 +205,7 @@ def manufacturing_finish_sheet_pdf(
                 pdf.showPage()
                 y = draw_page_header()
                 pdf.setFont("Helvetica-Bold", 10)
-                pdf.drawString(left, y, f"Famille : {family} (suite)")
+                pdf.drawString(left, y, f"{group_label} : {family} (suite)")
                 y -= 6 * mm
                 y = draw_table_header(y)
             row_no += 1
@@ -249,6 +232,111 @@ def manufacturing_finish_sheet_pdf(
     pdf.showPage()
     pdf.save()
     return buffer.getvalue()
+
+
+def manufacturing_finish_sheet_pdf(
+    rows: list[dict[str, Any]],
+    *,
+    fields: list[dict[str, Any]] | None = None,
+    title: str = "Fiche de fin de fabrication",
+    sheet_serial: str = "",
+    ordre_fabrication: str = "",
+    date_fab: str = "",
+    generated_by: str = "",
+    generated_at: str = "",
+) -> bytes:
+    """Document A4 recapitulant un lot de fin de fabrication, groupe par famille.
+
+    ``rows`` : une entree par produit, ``{"serial", "product_family",
+    "sous_ensemble", "date_fab", "ordre_fabrication", "values": {str(field_id):
+    valeur}}``. ``fields`` : champs "production" (ordre des colonnes), chacun
+    ``{"id", "label"}``.
+    """
+    fields = fields or []
+    meta_lines: list[str] = []
+    if sheet_serial:
+        meta_lines.append(f"Fiche : {sheet_serial}")
+    if ordre_fabrication:
+        meta_lines.append(f"Ordre de fabrication : {ordre_fabrication}")
+    if date_fab:
+        meta_lines.append(f"Date de fabrication : {date_fab}")
+    meta_lines.append(f"Produits traites : {len(rows)}")
+    if generated_by or generated_at:
+        suffix = " - ".join(part for part in (generated_by, generated_at) if part)
+        meta_lines.append(f"Genere par : {suffix}")
+    return _render_grouped_document(
+        rows=rows,
+        columns=_finish_columns(fields),
+        title=title,
+        meta_lines=meta_lines,
+        empty_message="Aucun produit dans cette fiche.",
+    )
+
+
+def _delivery_columns(fields: list[dict[str, Any]]) -> list[tuple[str, str, float, bool]]:
+    """Colonnes du bon de livraison : (cle, entete, largeur mm, gras).
+
+    Comme la fiche de fin de fab, mais orientée expédition : on ajoute la colonne
+    « Bundle » (le regroupement d'origine du produit, vide si expédié à l'unité) et
+    on retire date/ordre de fabrication. Une colonne par champ « logistique ».
+    """
+    base_before: list[tuple[str, str, float, bool]] = [
+        ("index", "N", 8.0, False),
+        ("serial", "Numero de serie", 30.0, True),
+        ("sous_ensemble", "Sous-ensemble", 26.0, False),
+        ("reference_code", "Reference", 20.0, True),
+        ("reference_designation", "Designation", 32.0, False),
+        ("bundle_serial", "Bundle", 22.0, False),
+    ]
+    columns = list(base_before)
+    count = len(fields)
+    if count:
+        fixed = sum(col[2] for col in base_before)
+        avail = max(18.0, _FINISH_USABLE_MM - fixed)
+        per = max(16.0, min(40.0, avail / count))
+        for field in fields:
+            columns.append((f"v_{int(field['id'])}", str(field.get("label") or ""), per, False))
+    return columns
+
+
+def delivery_note_pdf(
+    rows: list[dict[str, Any]],
+    *,
+    fields: list[dict[str, Any]] | None = None,
+    title: str = "Bon de livraison",
+    note_serial: str = "",
+    order_number: str = "",
+    bundle_serials: list[str] | None = None,
+    generated_by: str = "",
+    generated_at: str = "",
+) -> bytes:
+    """Document A4 récapitulant une expédition (bon de livraison), groupé par famille.
+
+    ``rows`` : une entrée par produit expédié, ``{"serial", "product_family",
+    "sous_ensemble", "reference_code", "reference_designation", "bundle_serial",
+    "values": {str(field_id): valeur}}``. ``fields`` : champs « logistique »
+    (ordre des colonnes), chacun ``{"id", "label"}``.
+    """
+    fields = fields or []
+    bundle_serials = bundle_serials or []
+    meta_lines: list[str] = []
+    if note_serial:
+        meta_lines.append(f"Bon de livraison : {note_serial}")
+    if order_number:
+        meta_lines.append(f"Commande : {order_number}")
+    meta_lines.append(f"Produits expedies : {len(rows)}")
+    if bundle_serials:
+        meta_lines.append(f"Bundles : {len(bundle_serials)} ({', '.join(bundle_serials)})")
+    if generated_by or generated_at:
+        suffix = " - ".join(part for part in (generated_by, generated_at) if part)
+        meta_lines.append(f"Genere par : {suffix}")
+    return _render_grouped_document(
+        rows=rows,
+        columns=_delivery_columns(fields),
+        title=title,
+        meta_lines=meta_lines,
+        empty_message="Aucun produit dans ce bon de livraison.",
+    )
 
 
 def bundle_label_pdf(

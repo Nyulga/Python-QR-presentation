@@ -23,10 +23,17 @@
   function selected() {
     return boxes().filter(function (b) { return b.checked; });
   }
+  function selectedBundles() {
+    return Array.prototype.slice.call(
+      document.querySelectorAll('input[name="bundle_serial[]"]')
+    ).filter(function (b) { return b.checked; });
+  }
 
   function render() {
     var sel = selected();
-    var n = sel.length;
+    var bundleN = selectedBundles().length;
+    // Comptage combiné produits + bundles pour le compteur et l'indicateur.
+    var n = sel.length + bundleN;
 
     if (selsum) {
       if (!n) {
@@ -43,7 +50,7 @@
     var hasOrder = order && order.value.trim() !== "";
     if (ready) {
       var miss = [];
-      if (!n) miss.push("au moins un produit");
+      if (!n) miss.push("au moins un produit ou bundle");
       if (!hasOrder) miss.push("le numéro de commande");
       if (miss.length) {
         ready.className = "logi-ready logi-ready-no";
@@ -51,7 +58,8 @@
           ". Tous les champs affichés sont aussi requis (vérifiés à la validation).";
       } else {
         ready.className = "logi-ready logi-ready-yes";
-        ready.textContent = n + " produit" + (n > 1 ? "s" : "") +
+        var label = bundleN ? "élément" : "produit";
+        ready.textContent = n + " " + label + (n > 1 ? "s" : "") +
           " prêt" + (n > 1 ? "s" : "") + " — les champs sont vérifiés à la validation.";
       }
     }
@@ -61,15 +69,15 @@
 
     if (selectAll) {
       var all = boxes();
-      selectAll.checked = all.length > 0 && n === all.length;
-      selectAll.indeterminate = n > 0 && n < all.length;
+      selectAll.checked = all.length > 0 && sel.length === all.length;
+      selectAll.indeterminate = sel.length > 0 && sel.length < all.length;
     }
   }
 
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t) return;
-    if (t.name === "serial[]") { render(); return; }
+    if (t.name === "serial[]" || t.name === "bundle_serial[]") { render(); return; }
     if (selectAll && t === selectAll) {
       boxes().forEach(function (b) { b.checked = selectAll.checked; });
       render();

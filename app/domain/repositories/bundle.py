@@ -55,6 +55,51 @@ class BundleRepository:
         self.db.flush()
         return bundle
 
+    def product_serials(self, bundle_serial: str) -> list[str]:
+        """Numéros de série des produits d'un bundle (ordre d'ajout)."""
+        clean = str(bundle_serial or "").strip()
+        if not clean:
+            return []
+        rows = self.db.execute(
+            select(BundleItem.product_serial)
+            .join(Bundle, Bundle.id == BundleItem.bundle_id)
+            .where(Bundle.serial == clean)
+            .order_by(BundleItem.id.asc())
+        ).scalars()
+        return [str(s or "").strip() for s in rows if str(s or "").strip()]
+
+    def stock_bundles(self, limit: int = 200) -> list[dict[str, Any]]:
+        """Bundles **expédiables** : au moins un produit non encore expédié.
+
+        Sert au sélecteur de bundles du bon de livraison en Logistique (v2.52.0).
+        Renvoie serial, label et le nombre de produits en attente d'expédition
+        (statut ≠ « Expédié »). Les bundles entièrement expédiés sont exclus.
+        """
+        from app.domain.constants import SHIPPED_STATUS
+
+        safe_limit = max(1, min(int(limit or 200), 500))
+        shippable = (
+            select(BundleItem.bundle_id, func.count().label("n"))
+            .join(
+                Product,
+                func.trim(Product.serial) == func.trim(BundleItem.product_serial),
+            )
+            .where(Product.deleted_at.is_(None), Product.statut != SHIPPED_STATUS)
+            .group_by(BundleItem.bundle_id)
+            .subquery()
+        )
+        rows = self.db.execute(
+            select(Bundle.serial, Bundle.label, shippable.c.n)
+            .join(shippable, shippable.c.bundle_id == Bundle.id)
+            .where(shippable.c.n > 0)
+            .order_by(Bundle.id.desc())
+            .limit(safe_limit)
+        ).all()
+        return [
+            {"serial": serial, "label": label or "", "count": int(n or 0)}
+            for serial, label, n in rows
+        ]
+
     def public_token_for(self, serial: str) -> str:
         """Retourne le jeton opaque public d'un bundle (ou "" si absent).
 

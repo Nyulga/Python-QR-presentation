@@ -15,11 +15,12 @@ from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
 from app.domain.constants import ADMIN_ROLES, SCAN_ROLES
-from app.domain.labels import bundle_label_pdf
+from app.domain.labels import bundle_label_pdf, delivery_note_pdf
 from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    DeliveryNoteRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -27,7 +28,12 @@ from app.domain.repositories import (
     TableColumnLayoutRepository,
 )
 
-from app.web.routes.common import filter_int, redirect_to, require_web_user
+from app.web.routes.common import (
+    attach_reference_labels,
+    filter_int,
+    redirect_to,
+    require_web_user,
+)
 
 router = APIRouter()
 settings = get_settings()
@@ -106,6 +112,7 @@ async def logistique(
             "product_type_filter": product_type_filter,
             "reference_filter": reference_filter,
             "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
+            "stock_bundles": BundleRepository(db).stock_bundles(),
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "logistique_fields": logistique_fields,
@@ -358,38 +365,223 @@ async def logistique_fields_save(request: Request, db: Session = Depends(get_db)
     return redirect_to("/logistique", msg=f"{saved} fiche(s) logistique mise(s) a jour.")
 
 
-@router.post("/logistique/bundle/create", name="logistique_bundle_create")
-async def logistique_bundle_create(request: Request, db: Session = Depends(get_db)):
+@router.post("/logistique/delivery-note/create", name="logistique_delivery_note_create")
+async def logistique_delivery_note_create(request: Request, db: Session = Depends(get_db)):
+    """Expédie des produits et/ou des bundles entiers via un **bon de livraison** (v2.52.0).
+
+    Remplace l'ancienne création de bundle en logistique. On sélectionne des
+    produits libres (``serial[]``) et/ou des bundles (``bundle_serial[]``) ; les
+    bundles sont dépliés en leurs produits expédiables (statut ≠ « Expédié »).
+    Après application + contrôle des champs logistique obligatoires (mêmes règles
+    que l'expédition), tous les produits sont expédiés et un bon de livraison
+    (snapshot PDF, numéro BL…) est créé.
+    """
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    serials, order_number, products, error = _prepare_logistique_action(
-        form, db, user, "creer un bundle"
+
+    products = ProductRepository(db)
+    bundle_repo = BundleRepository(db)
+    # Produits libres cochés.
+    loose = [normalize_serial(v) for v in form.getlist("serial[]")]
+    loose = list(dict.fromkeys(s for s in loose if s))
+    # Bundles cochés → produits expédiables (on note le bundle d'origine par produit).
+    selected_bundles = list(
+        dict.fromkeys(normalize_serial(v) for v in form.getlist("bundle_serial[]") if normalize_serial(v))
     )
-    if error is not None:
-        return error
-    bundle = BundleRepository(db).create_bundle(serials, order_number, user)
-    if bundle is None:
-        return redirect_to("/logistique", msg="Creation du bundle impossible.")
-    # Creer un bundle expedie aussi les produits (statut Expédié + emplacement
-    # Client), comme l'action "Expedier sans bundle" (v2.4.0).
-    shipped = products.ship(serials, user)
+    serial_bundle: dict[str, str] = {}
+    for bundle_serial in selected_bundles:
+        for serial in bundle_repo.product_serials(bundle_serial):
+            serial_bundle.setdefault(serial, bundle_serial)
+    all_serials = list(dict.fromkeys(loose + list(serial_bundle.keys())))
+    if not all_serials:
+        return redirect_to(
+            "/logistique", msg="Selectionne au moins un produit ou un bundle avant d'expedier."
+        )
+    order_number = _order_number_from_form(form)
+    if not order_number:
+        return redirect_to("/logistique", msg="Numero de commande obligatoire avant d'expedier.")
+
+    # Application + contrôle des champs logistique (parité avec l'expédition simple).
+    _apply_logistique_system_fields(
+        form, all_serials, products, _logistique_system_fields(AppSettingRepository(db)), user
+    )
+    _save_logistique_custom_fields(form, all_serials, db, products, user)
+    db.flush()
+    missing = _missing_all_logistique_fields(db, all_serials, products)
+    if missing:
+        db.rollback()
+        labels = sorted({label for labels in missing.values() for label in labels})
+        return redirect_to(
+            "/logistique",
+            msg=(
+                "Tous les champs sont obligatoires avant d'expedier. "
+                f"Champ(s) manquant(s) : {', '.join(labels[:6])} — "
+                f"pour {', '.join(list(missing.keys())[:10])}."
+            ),
+        )
+
+    # Instantané des lignes (valeurs finales) AVANT expédition.
+    field_repo = ProductFieldRepository(db)
+    note_fields = _logistique_displayed_custom_fields(db)
+    field_ids = [int(f["id"]) for f in note_fields]
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(all_serials)}
+    attach_reference_labels(db, list(rows_by_serial.values()))
+    entries: list[dict[str, object]] = []
+    for serial in all_serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            continue
+        values = field_repo.values_for_product(int(row["id"])) if row.get("id") else {}
+        entries.append(
+            {
+                "serial": serial,
+                "product_family": row.get("product_family") or "",
+                "sous_ensemble": row.get("produit") or "",
+                "reference_code": row.get("reference_code") or "",
+                "reference_designation": row.get("reference_designation") or "",
+                "bundle_serial": serial_bundle.get(serial, ""),
+                "values": {str(fid): str(values.get(fid, "") or "") for fid in field_ids},
+            }
+        )
+
+    count = products.ship(all_serials, user)
+
+    # Bundles réellement expédiés (au moins un produit) → métadonnées du snapshot.
+    shipped_bundles = [b for b in selected_bundles if b in set(serial_bundle.values())]
+    bundle_counts: dict[str, int] = {}
+    for bundle_serial in serial_bundle.values():
+        bundle_counts[bundle_serial] = bundle_counts.get(bundle_serial, 0) + 1
+    labels_by_bundle = {
+        b["serial"]: b["label"] for b in bundle_repo.stock_bundles(500)
+    }
+    bundles_meta = [
+        {"serial": b, "label": labels_by_bundle.get(b, ""), "count": bundle_counts.get(b, 0)}
+        for b in shipped_bundles
+    ]
+
+    note = DeliveryNoteRepository(db).create_from_entries(
+        fields=[{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in note_fields],
+        entries=entries,
+        bundles=bundles_meta,
+        user=user,
+        order_number=order_number,
+    )
+    if note is None:
+        db.rollback()
+        return redirect_to("/logistique", msg="Aucun produit expedie : bon de livraison non cree.")
     ProductLogger(db).log(
         user,
-        bundle.serial,
-        "bundle_created",
+        note.serial,
+        "delivery_note_created",
         None,
         {
-            "products": serials,
-            "count": len(serials),
+            "products": all_serials,
+            "count": count,
+            "bundles": shipped_bundles,
             "order_number": order_number,
-            "shipped": shipped,
         },
     )
     db.commit()
-    return redirect_to(f"/logistique/bundle/{bundle.serial}", msg="Bundle cree et produits expedies.")
+    return redirect_to(
+        f"/logistique/delivery-note/{note.serial}",
+        msg=f"Bon de livraison {note.serial} cree — {count} produit(s) expedie(s).",
+    )
+
+
+@router.get("/logistique/bons-livraison", name="logistique_delivery_notes")
+async def logistique_delivery_notes(
+    request: Request, q: str = "", msg: str = "", db: Session = Depends(get_db)
+):
+    """Consultation / recherche des bons de livraison."""
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    search_query = str(q or "").strip()[:100]
+    notes = DeliveryNoteRepository(db).search(search_query, 200)
+    return render(
+        request,
+        "logistique/delivery_notes.html",
+        {
+            "title": "Bons de livraison",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "message": msg,
+            "query": search_query,
+            "notes": notes,
+        },
+    )
+
+
+@router.get("/logistique/delivery-note/{serial}", name="logistique_delivery_note")
+async def logistique_delivery_note(
+    request: Request, serial: str, msg: str = "", db: Session = Depends(get_db)
+):
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    note = DeliveryNoteRepository(db).find_by_serial(normalize_serial(serial))
+    if note is None:
+        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+    return render(
+        request,
+        "logistique/delivery_note.html",
+        {
+            "title": f"Bon de livraison {note['serial']}",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "message": msg,
+            "note": note,
+        },
+    )
+
+
+@router.get("/logistique/delivery-note/{serial}.pdf", name="logistique_delivery_note_pdf")
+async def logistique_delivery_note_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
+    """Régénère le PDF d'un bon de livraison à partir de son instantané figé."""
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    note = DeliveryNoteRepository(db).find_by_serial(clean)
+    if note is None:
+        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+    created_at = note.get("created_at")
+    generated_at = created_at.strftime("%d/%m/%Y %H:%M") if hasattr(created_at, "strftime") else ""
+    pdf_bytes = delivery_note_pdf(
+        note["rows"],
+        fields=note["fields"],
+        note_serial=note["serial"],
+        order_number=note.get("order_number") or "",
+        bundle_serials=[b["serial"] for b in note.get("bundles", [])],
+        generated_by=note.get("created_by") or "",
+        generated_at=generated_at,
+    )
+    filename = f"bon-livraison-{note['serial']}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.post("/logistique/delivery-note/{serial}/delete", name="logistique_delivery_note_delete")
+async def logistique_delivery_note_delete(request: Request, serial: str, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    info = DeliveryNoteRepository(db).delete(normalize_serial(serial))
+    if info is None:
+        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+    ProductLogger(db).log(user, info["serial"], "delivery_note_deleted", info, None)
+    db.commit()
+    return redirect_to("/logistique/bons-livraison", msg=f"Bon de livraison {info['serial']} supprime.")
 
 
 @router.get("/logistique/bundle/{serial}", name="logistique_bundle")

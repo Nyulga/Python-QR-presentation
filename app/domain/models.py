@@ -526,6 +526,33 @@ class ManufacturingSheet(Base):
     )
 
 
+class DeliveryNote(Base):
+    """Bon de livraison persisté (snapshot d'une expédition).
+
+    Créé à l'expédition (web ou mobile) depuis la Logistique. Même principe que
+    ``ManufacturingSheet`` : on ne stocke PAS le PDF mais un snapshot JSON
+    (``rows_json`` = colonnes « logistique » + une ligne par produit expédié,
+    avec le bundle d'origine s'il y a lieu), régénérable en PDF. Pas de page
+    publique/QR (document interne). ``order_number`` = numéro de commande.
+    """
+
+    __tablename__ = "delivery_notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    serial: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    order_number: Mapped[str | None] = mapped_column(String(255))
+    product_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    bundle_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rows_json: Mapped[str | None] = mapped_column(Text)
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_username: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
 class ErrorLog(Base):
     """Journal des bugs applicatifs : exceptions non gerees (intranet + public)."""
 
