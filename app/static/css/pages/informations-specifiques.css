@@ -49,13 +49,16 @@
 
 .isp-scope { font-size: 13px; font-weight: 700; color: #6b6250; margin: 16px 0 10px; }
 
-/* Carte d'information (champ spécifique) */
+/* Carte d'information (champ spécifique).
+   flex-wrap indispensable : le volet « Configurer » (.isp-field__edit, flex-basis:100%)
+   doit passer sur SA PROPRE LIGNE pleine largeur au lieu de s'aligner à droite et
+   d'écraser la colonne du nom (bug d'affichage v2.37.0 → corrigé v2.37.1). */
 .isp-field {
-  display: flex; align-items: center; gap: 13px; background: var(--isp-card);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 13px; background: var(--isp-card);
   border: 1px solid var(--isp-border); border-radius: 14px; padding: 12px 15px; margin-bottom: 10px;
 }
 .isp-field.is-off { opacity: .55; }
-.isp-field__main { flex: 1; min-width: 0; }
+.isp-field__main { flex: 1; min-width: 120px; }
 .isp-field__name { font-size: 15px; font-weight: 700; color: var(--isp-ink); }
 .isp-field__meta { font-size: 12.5px; color: var(--isp-muted2); }
 .isp-badge { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }

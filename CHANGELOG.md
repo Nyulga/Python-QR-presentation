@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.37.1
+
+**fix(personnalisation) : le volet « Configurer » passe sous la carte au lieu d'écraser le nom.**
+
+`.isp-field` était en `flex` sans `flex-wrap` : le volet d'édition (`flex-basis:100%`)
+ne pouvait pas passer à la ligne et se calait à droite, réduisant la colonne du nom à
+un filet où le texte se coupait lettre par lettre (« Re / a / la / fin / de / fabrication »).
+Ajout de `flex-wrap: wrap` (le volet tombe sur sa propre ligne pleine largeur) +
+`min-width` sur la colonne du nom. Bump asset `informations-specifiques.css` (2.37.1).
+
 ## 2.37.0
 
 **feat(personnalisation) : édition des valeurs sans rechargement + volet d'ajout repliable.**
