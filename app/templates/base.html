@@ -178,13 +178,7 @@
               </a>
             {% endif %}
 
-            <a href="/raccourcis" class="nav-item {% if request.url.path == '/raccourcis' %}active{% endif %}">
-              <span class="nav-icon" aria-hidden="true">
-                <span class="material-symbols-rounded">bookmark</span>
-              </span>
-              <span>{{ ui_edit("nav.shortcuts", "Mes raccourcis") }}</span>
-            </a>
-
+            {# Lien « Mes raccourcis » retiré : module supprimé (remplacé par la Vue rapide du tableau de bord). #}
             <a href="/password" class="nav-item {% if request.url.path == '/password' %}active{% endif %}">
               <span class="nav-icon nav-icon-password" aria-hidden="true">
                 <span class="material-symbols-rounded">lock</span>

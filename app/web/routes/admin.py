@@ -15,7 +15,7 @@ from app.core.security import (
     normalize_serial,
     verify_csrf,
 )
-from app.core.templating import render
+from app.core.templating import render, route_path
 from app.domain.constants import (
     ADMIN_ROLES,
     MISSING_ARTICLE_CHOICE,
@@ -40,7 +40,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
-    UserShortcutRepository,
+    UserQuickViewRepository,
     product_dict,
 )
 from app.domain.services import ProductCatalogService, RolePolicy
@@ -50,7 +50,6 @@ from app.web.routes.common import (
     require_web_user,
     _selected_category,
 )
-from app.web.routes.shortcuts import resolve_shortcut_urls
 
 router = APIRouter()
 settings = get_settings()
@@ -86,12 +85,22 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
     is_admin = user.role in ADMIN_ROLES
     product_alerts = ProductAlertRepository(db).open_missing_article_alerts(20) if is_admin else []
     product_logger = ProductLogger(db)
-    # Raccourcis personnels visibles de l'utilisateur (barre du tableau de bord).
-    # Filtrés par droits effectifs dans le repository ; jamais d'URL libre. Les
-    # chemins sont résolus par nom de route (filet : route absente => écartée).
-    user_shortcuts = resolve_shortcut_urls(
-        request, UserShortcutRepository(db).get_visible(user.id, user.role)
-    )
+    # Vue rapide personnalisable : chaque utilisateur masque les boutons qu'il ne
+    # veut pas voir. On ne stocke que les clés masquées (le reste = visible).
+    stats = products.stats()
+    qstats = quality_controls.stats()
+    quick_view_all = [
+        {"key": "non_affecte", "label": "Non affectés", "url": route_path("/products", q=UNASSIGNED_PRODUCT), "count": stats["non_affecte"], "icon": "tag", "color": "orange"},
+        {"key": "stock", "label": "En stock", "url": route_path("/products", q="Stock"), "count": stats["stock"], "icon": "inventory_2", "color": "ok"},
+        {"key": "sav", "label": "En SAV", "url": route_path("/products", q="SAV"), "count": stats["sav"], "icon": "build", "color": "warn"},
+        {"key": "corbeille", "label": "Corbeille", "url": "/serials/manage", "count": stats["corbeille"], "icon": "delete", "color": "danger"},
+        {"key": "qc_ok", "label": "Contrôles OK", "url": "/quality/passed", "count": qstats.get("ok", 0), "icon": "check_circle", "color": "ok"},
+        {"key": "qc_a_traiter", "label": "QC à traiter", "url": "/quality", "count": qstats.get("a_traiter", 0), "icon": "warning", "color": "danger"},
+        {"key": "non_conforme", "label": "Qualités non OK", "url": "/quality/failed", "count": stats["non_conforme"], "icon": "cancel", "color": "danger"},
+    ]
+    hidden_qv = UserQuickViewRepository(db).get_hidden(user.id)
+    for _item in quick_view_all:
+        _item["hidden"] = _item["key"] in hidden_qv
     return render(
         request,
         "admin/index.html",
@@ -100,10 +109,10 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
             "user": user,
             "role": user.role,
             "is_admin": is_admin,
-            "user_shortcuts": user_shortcuts,
+            "quick_view_items": quick_view_all,
             "message": msg,
-            "stats": products.stats(),
-            "quality_stats": quality_controls.stats(),
+            "stats": stats,
+            "quality_stats": qstats,
             "quality_alerts": quality_alerts,
             "product_alerts": product_alerts,
             "quality_by_serial": quality_controls.find_by_serials(
@@ -122,6 +131,22 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
             "home_welcome_message": app_settings.home_welcome_message(),
         },
     )
+
+
+@router.post("/admin/quick-view", name="admin_quick_view_save")
+async def admin_quick_view_save(request: Request, db: Session = Depends(get_db)):
+    """Enregistre la Vue rapide personnalisée de l'utilisateur."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    # Cases cochées = boutons VISIBLES ; on stocke le complément (les masqués).
+    all_keys = {"non_affecte", "stock", "sav", "corbeille", "qc_ok", "qc_a_traiter", "non_conforme"}
+    visible = {str(k) for k in form.getlist("qv_visible")}
+    UserQuickViewRepository(db).save_hidden(user.id, sorted(all_keys - visible))
+    db.commit()
+    return redirect_to("/admin", msg="Vue rapide mise à jour.")
 
 
 @router.get("/dashboard", name="dashboard")

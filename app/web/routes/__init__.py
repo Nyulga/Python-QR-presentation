@@ -21,7 +21,6 @@ from app.web.routes import (
     sav,
     serial,
     settings,
-    shortcuts,
     users,
 )
 from app.web.routes.common import (
@@ -40,7 +39,6 @@ router.include_router(quality.router)
 router.include_router(manufacturing.router)
 router.include_router(logistique.router)
 router.include_router(serial.router)
-router.include_router(shortcuts.router)
 router.include_router(users.router)
 router.include_router(sav.router)
 router.include_router(logs.router)

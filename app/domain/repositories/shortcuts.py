@@ -107,3 +107,55 @@ class UserShortcutRepository:
                 UserDashboardLayout.page_name == self.PAGE_NAME,
             )
         )
+
+
+class UserQuickViewRepository:
+    """Boutons de « Vue rapide » masqués par l'utilisateur (dashboard).
+
+    Réutilise la table ``user_dashboard_layouts`` (page_name dédié). On ne stocke
+    que la liste des CLÉS MASQUÉES : par défaut tous les boutons sont visibles.
+    """
+
+    PAGE_NAME = "quick_view:dashboard"
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    def get_hidden(self, user_id: int) -> set[str]:
+        """Clés des boutons masqués pour cet utilisateur (vide = tout visible)."""
+
+        row = self.db.scalar(
+            select(UserDashboardLayout)
+            .where(
+                UserDashboardLayout.user_id == user_id,
+                UserDashboardLayout.page_name == self.PAGE_NAME,
+            )
+            .limit(1)
+        )
+        if row is None:
+            return set()
+        try:
+            data = json.loads(row.layout_json)
+        except json.JSONDecodeError:
+            return set()
+        if isinstance(data, dict):
+            data = data.get("hidden", [])
+        if not isinstance(data, list):
+            return set()
+        return {str(key) for key in data}
+
+    def save_hidden(self, user_id: int, hidden_keys: list[str]) -> None:
+        """Enregistre (upsert) la liste des boutons masqués."""
+
+        cleaned = sorted({str(k).strip()[:60] for k in hidden_keys if str(k).strip()})
+        stmt = mysql_insert(UserDashboardLayout).values(
+            user_id=user_id,
+            page_name=self.PAGE_NAME,
+            layout_json=json.dumps({"hidden": cleaned}, ensure_ascii=False),
+            updated_at=func.now(),
+        )
+        stmt = stmt.on_duplicate_key_update(
+            layout_json=stmt.inserted.layout_json,
+            updated_at=func.now(),
+        )
+        self.db.execute(stmt)
