@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+  <!-- Placeholder pour le depot public : remplacer par l'adresse reelle du NAS
+       en local avant de builder la variante intranetRelease (ne pas versionner l'adresse reelle). -->
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="false">192.168.0.10</domain>
   </domain-config>

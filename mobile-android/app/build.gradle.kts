@@ -5,6 +5,9 @@ plugins {
 
 val releaseApiBaseUrl = providers.gradleProperty("APSYS_RELEASE_API_BASE_URL")
   .orElse("https://qr.example.com/")
+// Adresse du serveur intranet (NAS) fournie au build via la propriete Gradle
+// -PAPSYS_INTRANET_API_BASE_URL=http://<adresse-reelle>:8000/ (ne pas versionner l'adresse reelle).
+// La valeur par defaut ci-dessous est un simple placeholder pour le depot public.
 val intranetApiBaseUrl = providers.gradleProperty("APSYS_INTRANET_API_BASE_URL")
   .orElse("http://192.168.0.10:8000/")
 
@@ -27,7 +30,7 @@ android {
   buildTypes {
     debug {
       isDebuggable = true
-      buildConfigField("String", "API_BASE_URL", "\"http://192.168.0.10:8000/\"")
+      buildConfigField("String", "API_BASE_URL", "\"${intranetApiBaseUrl.get()}\"")
       buildConfigField("String", "BUILD_CHANNEL", "\"debug\"")
       buildConfigField("Boolean", "OFFLINE_DEMO", "false")
       manifestPlaceholders["cleartextTrafficPermitted"] = "true"

@@ -6,7 +6,7 @@ Application Android Innled QR connectee a l'API Python FastAPI.
 
 - `versionName`: `0.9.49`
 - `versionCode`: `59`
-- Serveur debug par defaut: `http://192.168.0.10:8000/`
+- Serveur debug par defaut: `http://192.168.0.10:8000/` (placeholder ; fournir l'adresse reelle via `-PAPSYS_INTRANET_API_BASE_URL=http://<nas>:8000/`)
 
 ## Variantes disponibles
 
@@ -43,7 +43,7 @@ Le build debug autorise le HTTP local vers le NAS APSYS. Le telephone doit etre
 connecte au meme reseau local/Wi-Fi que le NAS.
 
 1. Ouvrir ce dossier dans Android Studio.
-2. Verifier que le NAS repond sur `http://192.168.0.10:8000/health`.
+2. Verifier que le NAS repond sur `http://<adresse-nas>:8000/health` (adresse fournie via `-PAPSYS_INTRANET_API_BASE_URL`).
 3. Lancer le build `debug`.
 4. Se connecter avec un compte Innled QR.
 5. Tester la recherche produit, la saisie produit, le controle qualite et les exports autorises.
@@ -93,8 +93,11 @@ Pour generer une APK non debug utilisable sur l'intranet actuel en HTTP :
 
 Cette variante reste `debuggable=false`, elle est signee avec la cle debug
 Android locale pour faciliter l'installation atelier, et autorise le HTTP clair vers
-`http://192.168.0.10:8000/` pour les tests intranet. L'adresse serveur est
-compilee dans l'APK et n'est pas modifiable par l'utilisateur en release.
+l'adresse NAS fournie au build (`-PAPSYS_INTRANET_API_BASE_URL`, placeholder
+`http://192.168.0.10:8000/` dans le depot). L'adresse serveur est compilee dans l'APK
+et n'est pas modifiable par l'utilisateur en release. ⚠️ Pour un build intranet reel,
+substituer aussi l'adresse dans `app/src/intranetRelease/res/xml/network_security_config.xml`
+en local (ne jamais versionner l'adresse reelle du NAS).
 Pour eviter les crashs terrain lies a R8/obfuscation, la variante intranet
 desactive la minification et le shrink resources.
 La vraie variante `release` conserve le blocage du HTTP clair.
