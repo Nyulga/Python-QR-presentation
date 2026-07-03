@@ -140,6 +140,9 @@ async def manufacturing_finish(
         offset,
         reference_filter,
     )
+    # Colonnes Référence + Désignation des deux tableaux (v2.54.0).
+    attach_reference_labels(db, pending_rows)
+    attach_reference_labels(db, ready_stock_rows)
     all_product_ids = [int(row["id"]) for row in pending_rows + ready_stock_rows]
     custom_values = field_repo.values_for_products(all_product_ids)
     # Champs perso SPECIFIQUES au sous-ensemble, par produit (v2.23.5) : affiches

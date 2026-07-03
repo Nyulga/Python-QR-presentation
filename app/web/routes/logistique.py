@@ -91,6 +91,8 @@ async def logistique(
     rows = products.stock_list(
         search_query, LOGISTIQUE_PER_PAGE, offset, product_type_filter, product_family_filter, reference_filter
     )
+    # Colonnes Référence + Désignation du tableau stock (v2.54.0).
+    attach_reference_labels(db, rows)
     field_repo = ProductFieldRepository(db)
     logistique_fields = [
         f for f in field_repo.active_fields("logistique")

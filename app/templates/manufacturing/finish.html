@@ -41,6 +41,10 @@
         <span class="material-symbols-rounded" aria-hidden="true">folder_open</span>
         {{ ui_edit("manufacturing.open_sheets", "Fiches de fin de fabrication") }}
       </a>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', view='bundles') }}">
+        <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+        {{ ui_edit("manufacturing.open_bundles", "Bundles") }}
+      </a>
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/logistique">
         <span class="material-symbols-rounded" aria-hidden="true">local_shipping</span>
         {{ ui_edit("manufacturing.open_logistics", "Logistique") }}
@@ -153,6 +157,8 @@
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+                <th>{{ ui_edit("catalog.reference", "Référence") }}</th>
+                <th>{{ ui_edit("catalog.designation", "Désignation") }}</th>
                 <th>{{ ui_edit("settings.fields.date_fab", "Date fab.") }}</th>
                 <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre fab.") }}</th>
                 {% for field in production_fields %}<th>{{ field.label }}</th>{% endfor %}
@@ -174,6 +180,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
+                  <td>{{ product.reference_code or "" }}</td>
+                  <td>{{ product.reference_designation or "" }}</td>
                   <td><input type="date" name="date_fab_{{ product.serial }}" value="{{ product.date_fab or today_iso }}"></td>
                   <td><input name="ordre_fabrication_{{ product.serial }}" value="{{ product.ordre_fabrication or '' }}" maxlength="150"></td>
                   {% for field in production_fields %}
@@ -238,6 +246,8 @@
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+                <th>{{ ui_edit("catalog.reference", "Référence") }}</th>
+                <th>{{ ui_edit("catalog.designation", "Désignation") }}</th>
                 <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre fab.") }}</th>
                 <th>{{ ui_edit("products.edit_button", "Fiche") }}</th>
               </tr>
@@ -255,6 +265,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
+                  <td>{{ product.reference_code or "" }}</td>
+                  <td>{{ product.reference_designation or "" }}</td>
                   <td>{{ product.ordre_fabrication or "" }}</td>
                   <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a></td>
                 </tr>

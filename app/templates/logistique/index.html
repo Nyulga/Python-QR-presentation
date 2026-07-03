@@ -4,7 +4,7 @@
 {% set page_band_title_default = "Logistique" %}
 {% from "_chips.html" import status_chip %}
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.4.0">
+<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.54.0">
 {% endblock %}
 
 {% macro custom_field_input(field, base_name, current_value) -%}
@@ -114,10 +114,26 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   </form>
 
+  {# ── Bascule Stock individuel / Stock bundle (au-dessus du tableau) ── #}
+  <div class="logi-tabs" role="tablist">
+    <button type="button" class="logi-tab is-active" data-logi-tab="individual" aria-selected="true">
+      <span class="material-symbols-rounded" aria-hidden="true">inventory_2</span>
+      {{ ui_edit("logistique.tab_individual", "Stock individuel") }}
+      <span class="ds-badge">{{ total_stock }}</span>
+    </button>
+    <button type="button" class="logi-tab" data-logi-tab="bundle" aria-selected="false">
+      <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+      {{ ui_edit("logistique.tab_bundle", "Stock bundle") }}
+      <span class="ds-badge">{{ stock_bundles | length }}</span>
+    </button>
+  </div>
+
   <div class="logi-grid">
 
-    {# ═══════════════ PANNEAU STOCK (gauche) ═══════════════ #}
-    <div class="ds-panel">
+    <div class="logi-main">
+
+    {# ═══════════════ PANNEAU STOCK INDIVIDUEL ═══════════════ #}
+    <div class="ds-panel" data-logi-panel="individual">
       <div class="ds-panel-head">
         <span class="ds-panel-head-title">{{ ui_edit("logistique.stock_panel_title", "Produits en stock") }}</span>
         <span class="ds-badge">{{ total_stock }} {{ ui_edit("logistique.in_stock", "en stock") }}</span>
@@ -137,6 +153,8 @@
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+                <th>{{ ui_edit("catalog.reference", "Référence") }}</th>
+                <th>{{ ui_edit("catalog.designation", "Désignation") }}</th>
                 <th>{{ ui_edit("settings.fields.ordre_fabrication", "OF") }}</th>
                 {% for field in logistique_system_fields %}<th>{{ field.label }}</th>{% endfor %}
                 {% for field in logistique_fields %}<th>{{ field.label }}</th>{% endfor %}
@@ -157,6 +175,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
+                  <td>{{ product.reference_code or "" }}</td>
+                  <td>{{ product.reference_designation or "" }}</td>
                   <td style="font-size:12.5px">{{ product.ordre_fabrication or "" }}</td>
                   {% for field in logistique_system_fields %}
                     <td>{{ system_field_input(field, product.serial, product.get(field.key) or "") }}</td>
@@ -189,6 +209,58 @@
         {% endif %}
       {% endif %}
     </div>
+
+    {# ═══════════════ PANNEAU STOCK BUNDLE ═══════════════ #}
+    <div class="ds-panel" data-logi-panel="bundle" hidden>
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles en stock") }}</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          {% if stock_bundles %}<span class="ds-badge">{{ stock_bundles | length }}</span>{% endif %}
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', view='bundles') }}">
+            <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
+            {{ ui_edit("logistique.view_bundles", "Voir tous les bundles") }}
+          </a>
+        </div>
+      </div>
+
+      {% if not stock_bundles %}
+        <div class="pg-alert-ok">
+          <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+          {{ ui_edit("logistique.no_stock_bundles", "Aucun bundle en stock à expédier.") }}
+        </div>
+      {% else %}
+        <p style="padding:12px 20px 0;font-size:13px;color:var(--text-muted);margin:0">{{ ui_edit("logistique.bundle_pick_hint", "Coche un bundle pour l'ajouter à l'expédition (tous ses produits partent).") }}</p>
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>{{ ui_edit("logistique.select", "Sélection") }}</th>
+                <th>{{ ui_edit("logistique.bundle_serial", "Bundle") }}</th>
+                <th>{{ ui_edit("logistique.bundle_label", "Libellé") }}</th>
+                <th>{{ ui_edit("logistique.bundle_count", "Produits") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for bundle in stock_bundles %}
+                <tr>
+                  <td>
+                    <label class="pg-check-row">
+                      <input type="checkbox" name="bundle_serial[]" form="logiForm" value="{{ bundle.serial }}" data-logi-bundle>
+                      <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                    </label>
+                  </td>
+                  <td><a class="pg-serial-link" href="{{ path('/logistique/bundle/' ~ bundle.serial) }}">{{ bundle.serial }}</a></td>
+                  <td>{{ bundle.label or "" }}</td>
+                  <td>{{ bundle.count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+    </div>{# /logi-main #}
 
     {# ═══════════════ RAIL D'ACTIONS (droite) ═══════════════ #}
     <aside class="logi-rail">
@@ -253,37 +325,6 @@
         </div>
       {% endif %}
 
-      {# ── Sélecteur de bundles en stock (expédiables) ── #}
-      <div class="ds-panel">
-        <div class="ds-panel-head">
-          <span class="ds-panel-head-title">{{ ui_edit("logistique.bundles_title", "Bundles en stock") }}</span>
-          {% if stock_bundles %}<span class="ds-badge">{{ stock_bundles | length }}</span>{% endif %}
-        </div>
-        <div class="logi-action-body">
-          {% if not stock_bundles %}
-            <p class="logi-sel-empty" style="padding:4px 0">{{ ui_edit("logistique.no_stock_bundles", "Aucun bundle en stock à expédier.") }}</p>
-          {% else %}
-            <p class="logi-field-group-title">{{ ui_edit("logistique.bundle_pick_hint", "Coche un bundle pour l'ajouter à l'expédition (tous ses produits partent).") }}</p>
-            {% for bundle in stock_bundles %}
-              <label class="pg-check-row" style="display:flex;gap:8px;align-items:center;padding:6px 0">
-                <input type="checkbox" name="bundle_serial[]" form="logiForm" value="{{ bundle.serial }}" data-logi-bundle>
-                <span>
-                  <a class="pg-serial-link" href="{{ path('/logistique/bundle/' ~ bundle.serial) }}">{{ bundle.serial }}</a>
-                  {% if bundle.label %}<span style="color:var(--text-muted)"> — {{ bundle.label }}</span>{% endif %}
-                  <span class="ds-badge" style="margin-left:6px">{{ bundle.count }}</span>
-                </span>
-              </label>
-            {% endfor %}
-          {% endif %}
-          <div class="ds-panel-row" style="padding:12px 0 0">
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', view='bundles') }}">
-              <span class="material-symbols-rounded" aria-hidden="true">package_2</span>
-              {{ ui_edit("logistique.view_bundles", "Voir tous les bundles") }}
-            </a>
-          </div>
-        </div>
-      </div>
-
     </aside>
 
   </div>{# /logi-grid #}
@@ -291,5 +332,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/logistique-rail.js?v=2.52.0"></script>
+<script src="/static/js/logistique-rail.js?v=2.54.0"></script>
 {% endblock %}

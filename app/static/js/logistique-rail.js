@@ -83,6 +83,25 @@
       render();
     }
   });
+  // Bascule Stock individuel / Stock bundle (v2.54.0) : montre un panneau, masque
+  // l'autre. Les cases restent dans le DOM → la sélection persiste d'un onglet à
+  // l'autre et alimente le même bon de livraison.
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[data-logi-tab]"));
+  function showPanel(which) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-logi-panel]"),
+      function (p) { p.hidden = p.getAttribute("data-logi-panel") !== which; }
+    );
+    tabs.forEach(function (b) {
+      var on = b.getAttribute("data-logi-tab") === which;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener("click", function () { showPanel(b.getAttribute("data-logi-tab")); });
+  });
+
   if (order) order.addEventListener("input", render);
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-logi-unsel]");

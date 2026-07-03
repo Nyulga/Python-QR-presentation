@@ -19,7 +19,18 @@
    Tableau de stock à gauche, rail d'actions collant à droite (sélection live +
    champs obligatoires + boutons Créer un bundle / Expédier). */
 .logi-grid { display:grid; grid-template-columns:1fr 340px; gap:22px; align-items:start; }
+.logi-main { display:flex; flex-direction:column; gap:22px; min-width:0; }
 .logi-rail { display:flex; flex-direction:column; gap:22px; }
+
+/* Bascule Stock individuel / Stock bundle (v2.54.0) */
+.logi-tabs { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+.logi-tab { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; cursor:pointer;
+  font-size:14px; font-weight:600; color:var(--ink); background:var(--card);
+  border:1px solid var(--border); border-radius:10px; }
+.logi-tab .material-symbols-rounded { font-size:18px; }
+.logi-tab:hover { border-color:var(--text-muted); }
+.logi-tab.is-active { background:var(--btn-blue-grad); color:var(--on-dark); border-color:transparent; }
+.logi-tab.is-active .ds-badge { background:rgba(255,255,255,.25); color:var(--on-dark); }
 .logi-action-card { position:sticky; top:16px; }
 .logi-action-body { display:flex; flex-direction:column; gap:14px; padding:16px 18px; }
 

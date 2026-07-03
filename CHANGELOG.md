@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.54.0
+
+**feat(web) : bascule Stock individuel / Stock bundle en Logistique + colonnes Réf/Désignation + bouton Bundles en Fin de fab.**
+
+- **Logistique** : deux boutons au-dessus du tableau principal — **« Stock
+  individuel »** et **« Stock bundle »** — basculent l'affichage entre la liste des
+  produits en stock et la liste des bundles expédiables (le sélecteur de bundles
+  quitte le rail pour ce 2ᵉ onglet). Les cases cochées persistent d'un onglet à
+  l'autre et alimentent le même bon de livraison.
+- **Colonnes Référence + Désignation** ajoutées aux tableaux **Logistique** (stock
+  individuel) et **Fin de fabrication** (fiches à remplir + entrée en stock) ;
+  `reference_code`/`reference_designation` attachés aux lignes dans les routes.
+- **Fin de fabrication** : bouton **« Bundles »** dans l'en-tête → liste des bundles.
+
+Front-only, aucune migration.
+
 ## 2.53.0
 
 **feat(mobile) : parité API du bundle en fin de fab + expédition par bon de livraison.**
