@@ -20,6 +20,7 @@ from app.domain.repositories import (
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
+    ReferenceRepository,
     product_dict,
 )
 from app.web.routes.common import (
@@ -96,6 +97,7 @@ async def manufacturing_finish(
     q: str = "",
     product_family: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     msg: str = "",
     db: Session = Depends(get_db),
@@ -110,12 +112,13 @@ async def manufacturing_finish(
     search_query = str(q or "").strip()[:100]
     product_family_filter = filter_int(product_family)
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
 
     total_pending = products.count_manufacturing_sheet_candidates(
-        search_query, product_type_filter, product_family_filter
+        search_query, product_type_filter, product_family_filter, reference_filter
     )
     total_ready_stock = products.count_ready_for_stock(
-        search_query, product_type_filter, product_family_filter
+        search_query, product_type_filter, product_family_filter, reference_filter
     )
     total_pages = max(1, (max(total_pending, total_ready_stock) + MANUFACTURING_PER_PAGE - 1) // MANUFACTURING_PER_PAGE)
     current_page = min(max(int(page or 1), 1), total_pages)
@@ -126,6 +129,7 @@ async def manufacturing_finish(
         product_family_filter,
         MANUFACTURING_PER_PAGE,
         offset,
+        reference_filter,
     )
     ready_stock_rows = products.ready_for_stock_filtered(
         search_query,
@@ -133,6 +137,7 @@ async def manufacturing_finish(
         product_family_filter,
         MANUFACTURING_PER_PAGE,
         offset,
+        reference_filter,
     )
     all_product_ids = [int(row["id"]) for row in pending_rows + ready_stock_rows]
     custom_values = field_repo.values_for_products(all_product_ids)
@@ -170,6 +175,8 @@ async def manufacturing_finish(
             "query": search_query,
             "product_family_filter": product_family_filter,
             "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "pending_products": pending_rows,

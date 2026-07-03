@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.50.0
+
+**feat(web) : filtre par référence étendu à toutes les pages de recherche internes.**
+
+Le menu déroulant « Référence » (déjà présent sur Produits et Contrôle qualité) est
+ajouté aux autres tableaux internes : **Logistique/Stock**, **Fin de fabrication**,
+**Contrôle qualité OK** (`/quality/passed`) et **Non conformes** (`/quality/failed`).
+La recherche texte par code/désignation y fonctionnait déjà (builders de critères
+partagés) ; on complète avec le filtre déroulant. Les méthodes repo concernées
+(`count_stock`/`stock_list`, `count_quality_passed`/`quality_passed_filtered`,
+`count_non_conforming`/`non_conforming_filtered`,
+`count_manufacturing_sheet_candidates`/`manufacturing_sheet_candidates_filtered`,
+`count_ready_for_stock`/`ready_for_stock_filtered`) acceptent désormais `reference_id`.
+Nouveau partial réutilisable `partials/reference_filter_field.html`. Pagination +
+« Effacer » tiennent compte du filtre. **La page publique (miroir) n'est pas touchée.**
+Aucune migration.
+
 ## 2.49.0
 
 **feat(pdf) : Référence + Désignation en colonnes OBLIGATOIRES de la fiche de fin de fabrication.**

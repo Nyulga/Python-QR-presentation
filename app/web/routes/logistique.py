@@ -23,6 +23,7 @@ from app.domain.repositories import (
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
+    ReferenceRepository,
     TableColumnLayoutRepository,
 )
 
@@ -62,6 +63,7 @@ async def logistique(
     q: str = "",
     product_family: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     msg: str = "",
     db: Session = Depends(get_db),
@@ -74,13 +76,14 @@ async def logistique(
     search_query = str(q or "").strip()[:100]
     product_family_filter = filter_int(product_family)
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
 
-    total = products.count_stock(search_query, product_type_filter, product_family_filter)
+    total = products.count_stock(search_query, product_type_filter, product_family_filter, reference_filter)
     total_pages = max(1, (total + LOGISTIQUE_PER_PAGE - 1) // LOGISTIQUE_PER_PAGE)
     current_page = min(max(int(page or 1), 1), total_pages)
     offset = (current_page - 1) * LOGISTIQUE_PER_PAGE
     rows = products.stock_list(
-        search_query, LOGISTIQUE_PER_PAGE, offset, product_type_filter, product_family_filter
+        search_query, LOGISTIQUE_PER_PAGE, offset, product_type_filter, product_family_filter, reference_filter
     )
     field_repo = ProductFieldRepository(db)
     logistique_fields = [
@@ -101,6 +104,8 @@ async def logistique(
             "query": search_query,
             "product_family_filter": product_family_filter,
             "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "logistique_fields": logistique_fields,

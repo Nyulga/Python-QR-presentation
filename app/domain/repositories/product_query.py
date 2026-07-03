@@ -281,13 +281,14 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
                 select(func.count())
                 .select_from(Product)
                 .where(
-                    *self._active_search_criteria(search, product_type, product_family_id),
+                    *self._active_search_criteria(search, product_type, product_family_id, reference_id),
                     Product.emplacement == STOCK_LOCATION,
                     # v2.29.1 : un produit re-contrôlé KO puis remis en stock ne doit plus
                     # remonter en logistique (ni être expédiable).
@@ -304,6 +305,7 @@ class ProductQueryMixin:
         offset: int = 0,
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         """Produits disponibles en stock (Emplacement = Stock) pour la Logistique."""
         updated_user = aliased(User)
@@ -322,7 +324,7 @@ class ProductQueryMixin:
             .outerjoin(Category, Product.sous_ensemble_id == Category.id)
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .where(
-                *self._active_search_criteria(search, product_type, product_family_id),
+                *self._active_search_criteria(search, product_type, product_family_id, reference_id),
                 Product.emplacement == STOCK_LOCATION,
                 # v2.29.1 : exclut les non-conformes du stock logistique (cf. count_stock).
                 Product.statut != NON_CONFORMING_STATUS,
@@ -572,6 +574,7 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
@@ -581,7 +584,7 @@ class ProductQueryMixin:
                 .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
                 .join(QualityControl, Product.serial == QualityControl.serial)
                 .where(
-                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     QualityControl.resultat == QUALITY_OK,
                 )
             )
@@ -595,6 +598,7 @@ class ProductQueryMixin:
         product_family_id: int = 0,
         limit: int = 50,
         offset: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit or 50), 200))
         safe_offset = max(0, int(offset or 0))
@@ -611,7 +615,7 @@ class ProductQueryMixin:
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .join(QualityControl, Product.serial == QualityControl.serial)
             .where(
-                *self._quality_list_criteria(search, product_type, product_family_id),
+                *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 QualityControl.resultat == QUALITY_OK,
             )
             .order_by(QualityControl.updated_at.desc(), Product.id.desc())
@@ -638,6 +642,7 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         """Nombre de produits actifs au statut « Non conforme » (contrôle qualité KO)."""
         return int(
@@ -647,7 +652,7 @@ class ProductQueryMixin:
                 .outerjoin(Category, Product.sous_ensemble_id == Category.id)
                 .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
                 .where(
-                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     Product.statut == NON_CONFORMING_STATUS,
                 )
             )
@@ -661,6 +666,7 @@ class ProductQueryMixin:
         product_family_id: int = 0,
         limit: int = 50,
         offset: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         """Produits « Non conforme » (contrôle qualité KO) — page dédiée logistique/qualité."""
         safe_limit = max(1, min(int(limit or 50), 200))
@@ -678,7 +684,7 @@ class ProductQueryMixin:
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .outerjoin(QualityControl, Product.serial == QualityControl.serial)
             .where(
-                *self._quality_list_criteria(search, product_type, product_family_id),
+                *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 Product.statut == NON_CONFORMING_STATUS,
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
@@ -705,6 +711,7 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
@@ -714,7 +721,7 @@ class ProductQueryMixin:
                 .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
                 .join(QualityControl, Product.serial == QualityControl.serial)
                 .where(
-                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     QualityControl.resultat == QUALITY_OK,
                     Product.statut == MANUFACTURING_SHEET_STATUS,
                 )
@@ -729,6 +736,7 @@ class ProductQueryMixin:
         product_family_id: int = 0,
         limit: int = 50,
         offset: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit or 50), 200))
         safe_offset = max(0, int(offset or 0))
@@ -745,7 +753,7 @@ class ProductQueryMixin:
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .join(QualityControl, Product.serial == QualityControl.serial)
             .where(
-                *self._quality_list_criteria(search, product_type, product_family_id),
+                *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 QualityControl.resultat == QUALITY_OK,
                 Product.statut == MANUFACTURING_SHEET_STATUS,
             )
@@ -772,6 +780,7 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
@@ -781,7 +790,7 @@ class ProductQueryMixin:
                 .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
                 .join(QualityControl, Product.serial == QualityControl.serial)
                 .where(
-                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     QualityControl.resultat == QUALITY_OK,
                     Product.statut == FINISHED_MANUFACTURING_STATUS,
                     or_(Product.emplacement.is_(None), Product.emplacement != STOCK_LOCATION),
@@ -797,6 +806,7 @@ class ProductQueryMixin:
         product_family_id: int = 0,
         limit: int = 50,
         offset: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit or 50), 200))
         safe_offset = max(0, int(offset or 0))
@@ -813,7 +823,7 @@ class ProductQueryMixin:
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
             .join(QualityControl, Product.serial == QualityControl.serial)
             .where(
-                *self._quality_list_criteria(search, product_type, product_family_id),
+                *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 QualityControl.resultat == QUALITY_OK,
                 Product.statut == FINISHED_MANUFACTURING_STATUS,
                 or_(Product.emplacement.is_(None), Product.emplacement != STOCK_LOCATION),

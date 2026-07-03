@@ -32,7 +32,7 @@
     <form class="pg-toolbar" method="get" action="/quality/failed">
       <div class="pg-toolbar-field" style="flex:2;max-width:340px">
         <label for="ncQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
-        <input id="ncQ" name="q" value="{{ query }}" placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble...') }}" maxlength="100">
+        <input id="ncQ" name="q" value="{{ query }}" placeholder="{{ ui_text('products.search_placeholder', 'Numéro, référence, désignation...') }}" maxlength="100">
       </div>
       <div class="pg-toolbar-field">
         <label for="ncType">{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
@@ -45,12 +45,14 @@
           {% endfor %}
         </select>
       </div>
+      {% set ref_select_id = "ncReference" %}
+      {% include "partials/reference_filter_field.html" %}
       <div class="pg-toolbar-actions">
         <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
           <span class="material-symbols-rounded" aria-hidden="true">search</span>
           {{ ui_edit("products.search_button", "Rechercher") }}
         </button>
-        {% if query or product_type_filter %}
+        {% if query or product_type_filter or reference_filter %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality/failed">{{ ui_edit("products.clear_button", "Effacer") }}</a>
         {% endif %}
       </div>
@@ -92,13 +94,13 @@
       {% if total_pages > 1 %}
         <nav class="pg-pager" aria-label="Pagination non conformes">
           {% if has_previous_page %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, reference=reference_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
           {% else %}
             <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
           {% endif %}
           <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if has_next_page %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, reference=reference_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
           {% else %}
             <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
           {% endif %}

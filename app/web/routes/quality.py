@@ -198,6 +198,7 @@ async def quality_passed(
     q: str = "",
     product_family: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     db: Session = Depends(get_db),
 ):
@@ -210,9 +211,10 @@ async def quality_passed(
     search_query = str(q or "").strip()[:100]
     product_family_filter = filter_int(product_family)
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
 
     total_passed = products.count_quality_passed(
-        search_query, product_type_filter, product_family_filter
+        search_query, product_type_filter, product_family_filter, reference_filter
     )
     total_pages = max(1, (total_passed + QUALITY_PER_PAGE - 1) // QUALITY_PER_PAGE)
     current_page = min(max(int(page or 1), 1), total_pages)
@@ -223,6 +225,7 @@ async def quality_passed(
         product_family_filter,
         QUALITY_PER_PAGE,
         offset,
+        reference_filter,
     )
     return render(
         request,
@@ -237,6 +240,8 @@ async def quality_passed(
             "query": search_query,
             "product_family_filter": product_family_filter,
             "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "page": current_page,
@@ -256,6 +261,7 @@ async def quality_failed(
     request: Request,
     q: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     db: Session = Depends(get_db),
 ):
@@ -268,13 +274,14 @@ async def quality_failed(
     categories_repo = CategoryRepository(db)
     search_query = str(q or "").strip()[:100]
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
 
-    total_failed = products.count_non_conforming(search_query, product_type_filter, 0)
+    total_failed = products.count_non_conforming(search_query, product_type_filter, 0, reference_filter)
     total_pages = max(1, (total_failed + QUALITY_PER_PAGE - 1) // QUALITY_PER_PAGE)
     current_page = min(max(int(page or 1), 1), total_pages)
     offset = (current_page - 1) * QUALITY_PER_PAGE
     rows = products.non_conforming_filtered(
-        search_query, product_type_filter, 0, QUALITY_PER_PAGE, offset
+        search_query, product_type_filter, 0, QUALITY_PER_PAGE, offset, reference_filter
     )
     return render(
         request,
@@ -287,6 +294,8 @@ async def quality_failed(
             "products": rows,
             "query": search_query,
             "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_categories": categories_repo.category_payload(),
             "page": current_page,
             "per_page": QUALITY_PER_PAGE,

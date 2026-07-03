@@ -57,12 +57,14 @@
           {% endfor %}
         </select>
       </div>
+      {% set ref_select_id = "qpReference" %}
+      {% include "partials/reference_filter_field.html" %}
       <div class="pg-toolbar-actions">
         <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
           <span class="material-symbols-rounded" aria-hidden="true">search</span>
           {{ ui_edit("products.search_button", "Rechercher") }}
         </button>
-        {% if query or product_type_filter or product_family_filter %}
+        {% if query or product_type_filter or product_family_filter or reference_filter %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality/passed">{{ ui_edit("products.clear_button", "Effacer") }}</a>
         {% endif %}
       </div>
@@ -116,13 +118,13 @@
       {% if total_pages > 1 %}
         <nav class="pg-pager" aria-label="{{ ui_text('quality_passed.pagination_label', 'Pagination produits OK') }}">
           {% if has_previous_page %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/passed', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/passed', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
           {% else %}
             <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
           {% endif %}
           <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
           {% if has_next_page %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/passed', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/passed', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
           {% else %}
             <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
           {% endif %}

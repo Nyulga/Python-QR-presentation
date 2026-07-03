@@ -1,0 +1,22 @@
+{# Filtre déroulant « Référence » réutilisable pour les toolbars internes (v2.50.0).
+   Options groupées par sous-ensemble, références actives seulement. Attend dans le
+   contexte : product_categories, reference_tree, reference_filter. Pour un id unique
+   par page : {% set ref_select_id = "xxReference" %} avant l'include. #}
+<div class="pg-toolbar-field">
+  <label for="{{ ref_select_id | default('refFilter') }}">{{ ui_edit("products.reference_filter", "Référence") }}</label>
+  <select id="{{ ref_select_id | default('refFilter') }}" name="reference">
+    <option value="">{{ ui_text("products.reference_all", "Toutes les références") }}</option>
+    {% for category in product_categories %}
+      {% set refs = reference_tree.get(category.id) %}
+      {% if refs %}
+        <optgroup label="{% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}">
+          {% for ref in refs %}
+            <option value="{{ ref.id }}" {% if ref.id == reference_filter %}selected{% endif %}>
+              {{ ref.code }}{% if ref.designation %} — {{ ref.designation }}{% endif %}
+            </option>
+          {% endfor %}
+        </optgroup>
+      {% endif %}
+    {% endfor %}
+  </select>
+</div>
