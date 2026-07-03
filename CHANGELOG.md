@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.45.1
+
+**feat(web) : point c — parité de l'enforcement « référence obligatoire » sur le save web.**
+
+Étend le point c (v2.45.0) au **save web** `POST /admin/save` (fiche
+`/products/create`), avec le **même garde-fou backward-safe** que le mobile et le même
+contrat (Référence obligatoire / invalide / aucune référence disponible). Côté web, les
+erreurs sont renvoyées par **redirection vers la fiche avec message** (pas d'`ApiError`).
+Vérifié :8002 (assignation sans réf → « Référence obligatoire » ; réf valide →
+enregistré ; sous-ensemble sans réf → « Aucune référence disponible » ; ré-édition
+inchangée → non bloquée). Aucune migration.
+
 ## 2.45.0
 
 **feat(mobile) : point c — référence obligatoire à l'affectation (`/api/mobile/product/save`).**

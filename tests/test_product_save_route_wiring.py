@@ -66,11 +66,24 @@ def _seed_user_category_and_field(session_factory):
             sort_order=2,
         )
         db.add_all([user, category, text_field, select_field])
+        db.flush()
+        # Point c (v2.45.0) : l'affectation à un sous-ensemble ayant des références
+        # exige une référence valide → le sous-ensemble de test en porte une active.
+        from app.domain.models import Reference
+
+        reference = Reference(
+            sous_ensemble_id=category.id,
+            code="A09REF",
+            designation="Capteur A09 standard",
+            is_active=True,
+        )
+        db.add(reference)
         db.commit()
         return {
             "username": "a09_route",
             "password": "Sup3r-Secret-Pwd!",
             "category_id": category.id,
+            "reference_id": reference.id,
             "text_field_id": text_field.id,
             "select_field_id": select_field.id,
         }
@@ -123,6 +136,7 @@ def test_mobile_product_save_builds_normalized_command(no_lifespan_client, sqlit
             "csrf_token": csrf,
             "serial": "a09-mobile-001",
             "product_category_id": seeded["category_id"],
+            "reference_id": seeded["reference_id"],
             "custom_fields": {str(seeded["text_field_id"]): "mobile custom"},
         },
     )
@@ -162,6 +176,7 @@ def test_web_admin_save_builds_normalized_command(no_lifespan_client, sqlite_ses
             "csrf_token": csrf,
             "serial": "a09-web-001",
             "produit_select": str(seeded["category_id"]),
+            "reference_id": str(seeded["reference_id"]),
             f"custom_field_{seeded['text_field_id']}": "web text",
             f"custom_field_{seeded['select_field_id']}_select": "__manual__",
             f"custom_field_{seeded['select_field_id']}_manual": "web manual",
