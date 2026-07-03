@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pastille semantique « info » (C18) : bleu clair, complete gold/green/red. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+  <solid android:color="#DCE6F0" />
+  <corners android:radius="11dp" />
+</shape>
