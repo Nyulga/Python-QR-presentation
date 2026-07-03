@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.44.0
+
+**feat(références) : Référence + Désignation sur la fiche produit interne ET publique.**
+
+Exigence figée de la campagne références : afficher le **code référence** et sa
+**désignation** sur les deux fiches (le même template `product/show.html` sert les
+deux).
+
+- **Fiche interne** (`/product?sn=`) : lignes **Référence** + **Désignation** en tête
+  de la carte « Informations » (depuis `detail_by_serial`, déjà résolu).
+- **Fiche publique** (miroir) : la synchro (`mirror_sync.py`) joint désormais
+  `product_references` et **ajoute toujours** `reference_code` + `reference_designation`
+  au `payload_json` de la fiche publique — **sans migration miroir** (le payload
+  existe déjà ; rendu générique par le template public). N'apparaissent que si le
+  produit porte une référence → **rétro-compatible** (produits sans référence =
+  sortie miroir inchangée, test de caractérisation vert).
+
+Après déploiement : une **synchronisation miroir** est nécessaire pour que les fiches
+publiques existantes portent la référence.
+
 ## 2.43.0
 
 **feat : Vue rapide personnalisable du tableau de bord + retrait des raccourcis (récup batch, partie 2).**
