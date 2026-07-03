@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "quality.failed_title" %}
+{% set page_band_title_default = "Contrôles non conformes" %}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("quality.failed_subtitle", "Produits déclarés « Non conforme » au contrôle qualité.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality">
+        <span class="material-symbols-rounded" aria-hidden="true">verified</span>
+        {{ ui_edit("quality.back_quality", "Contrôle qualité") }}
+      </a>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality/passed">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        {{ ui_edit("quality.passed_link", "Contrôles OK") }}
+      </a>
+    </div>
+  </div>
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("quality.failed_title", "Contrôles non conformes") }}</span>
+      {% if total_failed %}<span class="ds-badge">{{ total_failed }}</span>{% endif %}
+    </div>
+
+    {# Filtres : recherche + sous-ensemble (pas de filtre famille). #}
+    <form class="pg-toolbar" method="get" action="/quality/failed">
+      <div class="pg-toolbar-field" style="flex:2;max-width:340px">
+        <label for="ncQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
+        <input id="ncQ" name="q" value="{{ query }}" placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble...') }}" maxlength="100">
+      </div>
+      <div class="pg-toolbar-field">
+        <label for="ncType">{{ ui_edit("products.type_filter", "Sous-ensemble") }}</label>
+        <select id="ncType" name="product_type">
+          <option value="">{{ ui_text("products.type_all", "Tous les sous-ensembles") }}</option>
+          {% for category in product_categories %}
+            <option value="{{ category.id }}" {% if category.id == product_type_filter %}selected{% endif %}>
+              {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="pg-toolbar-actions">
+        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">search</span>
+          {{ ui_edit("products.search_button", "Rechercher") }}
+        </button>
+        {% if query or product_type_filter %}
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality/failed">{{ ui_edit("products.clear_button", "Effacer") }}</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if not products %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        {{ ui_edit("quality.failed_empty", "Aucun produit non conforme avec ces filtres.") }}
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+              <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
+              <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+              <th>{{ ui_edit("quality.updated_at", "QC le") }}</th>
+              <th>{{ ui_edit("quality.updated_by", "QC par") }}</th>
+              <th>{{ ui_edit("quality.action", "Action") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product in products %}
+              <tr>
+                <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
+                <td>{{ product.product_family or "" }}</td>
+                <td>{{ product.produit }}</td>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ product.quality_updated_at | local_datetime if product.quality_updated_at else "" }}</td>
+                <td style="font-size:12.5px;color:var(--text-muted)">{{ product.quality_updated_by or "" }}</td>
+                <td><a class="ds-btn ds-btn-red ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("dashboard.control", "Contrôler") }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_pages > 1 %}
+        <nav class="pg-pager" aria-label="Pagination non conformes">
+          {% if has_previous_page %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+          {% endif %}
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+          {% if has_next_page %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/quality/failed', q=query, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
