@@ -21,6 +21,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    DeliveryNoteRepository,
     ManufacturingSheetRepository,
     ProductFieldRepository,
     ProductLogger,
@@ -49,18 +50,6 @@ _LOGISTIQUE_SYSTEM_LABELS = frozenset({
 
 def _norm_label(value: str) -> str:
     return "".join(char for char in str(value or "").lower() if char.isalnum())
-
-
-def _bundle_public_url(db: Session, bundle_serial: str) -> str:
-    """Lien QR public d'un bundle, à **jeton opaque** (LOT 4b) : ``/b/{token}``.
-
-    Le numéro BDL n'est plus la clé d'accès. Jeton absent (bundle hérité) → "".
-    """
-    base = AppSettingRepository(db).public_base_url(settings.mirror_base_url) or settings.base_url
-    token = BundleRepository(db).public_token_for(bundle_serial)
-    if not token:
-        return ""
-    return f"{str(base or '').rstrip('/')}/b/{token}"
 
 
 def _mobile_serials(values: object) -> list[str]:
@@ -277,44 +266,6 @@ def _mobile_logistique_error(request: Request, message: str) -> dict[str, object
     return {"status": "error", "message": message, "csrf_token": csrf_token(request)}
 
 
-def _prepare_mobile_logistique_action(
-    request: Request,
-    data: dict[str, object],
-    db: Session,
-    user,
-    action_word: str,
-) -> tuple[list[str], str, ProductRepository, dict[str, object] | None]:
-    """Tronc commun mobile : applique les champs, puis valide la parite web."""
-    serials = _mobile_serials(data.get("serials"))
-    products = ProductRepository(db)
-    if not serials:
-        return serials, "", products, _mobile_logistique_error(
-            request, "Aucun produit selectionne."
-        )
-
-    order_number = _order_number_from_data(data)
-    if not order_number:
-        return serials, "", products, _mobile_logistique_error(
-            request, "Numero de commande obligatoire."
-        )
-
-    _apply_mobile_logistique_fields(data, serials, db, products, user)
-    db.flush()
-    missing = _missing_all_logistique_fields(db, serials, products)
-    if missing:
-        db.rollback()
-        labels = sorted({label for labels in missing.values() for label in labels})
-        return serials, order_number, products, _mobile_logistique_error(
-            request,
-            (
-                f"Tous les champs logistique sont obligatoires avant de {action_word}. "
-                f"Champ(s) manquant(s) : {', '.join(labels[:6])} "
-                f"pour {', '.join(list(missing.keys())[:10])}."
-            ),
-        )
-    return serials, order_number, products, None
-
-
 def _specific_fields_by_serial(
     fields: ProductFieldRepository,
     rows: list[dict[str, object]],
@@ -359,6 +310,8 @@ def _logistique_context_payload(
     payload.update(
         {
             "products": rows,
+            # Bundles expédiables (v2.53.0) : sélecteur du bon de livraison mobile.
+            "stock_bundles": BundleRepository(db).stock_bundles(),
             "logistique_fields": _logistique_displayed_custom_fields(db),
             "logistique_system_fields": _logistique_system_fields(AppSettingRepository(db)),
             # LOT champs spécifiques par lot : expose aussi les spécifiques d'étape
@@ -686,72 +639,206 @@ async def mobile_manufacturing_stock(request: Request, db: Session = Depends(get
     )
 
 
+@router.post("/mobile/manufacturing/bundle", name="api_mobile_manufacturing_bundle")
+async def mobile_manufacturing_bundle(request: Request, db: Session = Depends(get_db)):
+    """Regroupe des produits validés en bundle **et** les met en stock (v2.53.0).
+
+    Parité mobile de la Fin de fabrication web (``/fin-fabrication/bundle``) :
+    mêmes pré-requis que l'entrée en stock (statut « Produit fabriqué » + date/ordre
+    fab), plus un ``label`` libre. **N'expédie pas** : les produits partent en stock,
+    groupés. L'expédition se fait ensuite via un bon de livraison (``/mobile/ship``).
+    """
+    data = await request_data(request)
+    verify_api_csrf(request, data)
+    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    items = data.get("items")
+    if not isinstance(items, list):
+        raise ApiError(400, "Liste de produits a regrouper manquante.")
+    label = str(data.get("label") or "").strip()[:150]
+
+    products = ProductRepository(db)
+    fields = ProductFieldRepository(db)
+    logger = ProductLogger(db)
+    logistique_fields = fields.active_fields("logistique")
+    serials: list[str] = []
+    accepted: list[str] = []
+    errors: list[str] = []
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        serial = normalize_serial(item.get("serial", ""))
+        if not serial:
+            continue
+        serials.append(serial)
+        product = products.find_active_by_serial(serial)
+        row = product_dict(product) if product else None
+        if product is None or row is None:
+            errors.append(f"{serial} : produit introuvable.")
+            continue
+        if row.get("statut") != FINISHED_MANUFACTURING_STATUS:
+            errors.append(f"{serial} : statut fin de fabrication requis.")
+            continue
+        if not row.get("date_fab") or not row.get("ordre_fabrication"):
+            errors.append(f"{serial} : fiche fin fabrication incomplete.")
+            continue
+        custom_values = _custom_values_from_item(item, logistique_fields)
+        custom_old, custom_new, custom_changed = (
+            fields.save_values(product.id, custom_values, user) if custom_values else ({}, {}, False)
+        )
+        if custom_changed:
+            logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        accepted.append(serial)
+
+    if not accepted:
+        return _manufacturing_payload(
+            request, user, db,
+            serials=list(dict.fromkeys(serials)),
+            message="Aucun produit valide pour le bundle.",
+            errors=errors,
+        )
+
+    bundle = BundleRepository(db).create_bundle(accepted, label, user)
+    if bundle is None:
+        db.rollback()
+        raise ApiError(400, "Creation du bundle impossible.")
+    # Bundle en fin de fab : GROUPE + met en STOCK, sans expédier.
+    count = products.set_emplacement(accepted, STOCK_LOCATION, user)
+    logger.log(
+        user, bundle.serial, "bundle_created", None,
+        {"products": accepted, "count": len(accepted), "label": label, "stocked": count},
+    )
+    db.commit()
+    payload = _manufacturing_payload(
+        request, user, db,
+        serials=list(dict.fromkeys(serials)),
+        message=f"Bundle {bundle.serial} cree — {count} produit(s) en stock.",
+        errors=errors,
+    )
+    payload["bundle_serial"] = bundle.serial
+    return payload
+
+
 @router.get("/mobile/logistique/context", name="api_mobile_logistique_context")
 async def mobile_logistique_context(request: Request, sns: str = "", db: Session = Depends(get_db)):
     user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
     return _logistique_context_payload(request, user, db, _mobile_serials(sns))
 
 
-@router.post("/mobile/bundle/create", name="api_mobile_bundle_create")
-async def mobile_bundle_create(request: Request, db: Session = Depends(get_db)):
+@router.post("/mobile/ship", name="api_mobile_ship")
+async def mobile_ship(request: Request, db: Session = Depends(get_db)):
+    """Expédie des produits et/ou des bundles via un **bon de livraison** (v2.53.0).
+
+    Parité mobile de ``/logistique/delivery-note/create``. Corps JSON :
+    ``serials`` (produits libres), ``bundle_serials`` (bundles entiers → dépliés
+    en leurs produits expédiables), ``order_number`` (obligatoire) + champs
+    logistique (``system_fields`` / ``custom_fields`` par lot ou ``items``).
+    Tous les produits sont expédiés et un bon de livraison (BL…) est créé.
+    """
     data = await request_data(request)
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
-    serials, order_number, products, error = _prepare_mobile_logistique_action(
-        request, data, db, user, "creer un bundle"
-    )
-    if error is not None:
-        return error
 
-    bundle = BundleRepository(db).create_bundle(serials, order_number, user)
-    if bundle is None:
-        return _mobile_logistique_error(request, "Creation du bundle impossible.")
-    shipped = products.ship(serials, user)
+    products = ProductRepository(db)
+    bundle_repo = BundleRepository(db)
+    loose = _mobile_serials(data.get("serials"))
+    selected_bundles = _mobile_serials(data.get("bundle_serials"))
+    serial_bundle: dict[str, str] = {}
+    for bundle_serial in selected_bundles:
+        for serial in bundle_repo.product_serials(bundle_serial):
+            serial_bundle.setdefault(serial, bundle_serial)
+    all_serials = list(dict.fromkeys(loose + list(serial_bundle.keys())))
+    if not all_serials:
+        return _mobile_logistique_error(request, "Aucun produit ou bundle selectionne.")
+    order_number = _order_number_from_data(data)
+    if not order_number:
+        return _mobile_logistique_error(request, "Numero de commande obligatoire.")
+
+    _apply_mobile_logistique_fields(data, all_serials, db, products, user)
+    db.flush()
+    missing = _missing_all_logistique_fields(db, all_serials, products)
+    if missing:
+        db.rollback()
+        labels = sorted({label for values in missing.values() for label in values})
+        return _mobile_logistique_error(
+            request,
+            (
+                "Tous les champs logistique sont obligatoires avant d'expedier. "
+                f"Champ(s) manquant(s) : {', '.join(labels[:6])} "
+                f"pour {', '.join(list(missing.keys())[:10])}."
+            ),
+        )
+
+    # Instantané des lignes AVANT expédition (réf + désignation + bundle d'origine).
+    field_repo = ProductFieldRepository(db)
+    note_fields = _logistique_displayed_custom_fields(db)
+    field_ids = [int(f["id"]) for f in note_fields]
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(all_serials)}
+    ref_map = ReferenceRepository(db).codes_by_ids(
+        [row.get("reference_id") for row in rows_by_serial.values()]
+    )
+    entries: list[dict[str, object]] = []
+    for serial in all_serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            continue
+        ref_info = ref_map.get(row.get("reference_id")) or {}
+        values = field_repo.values_for_product(int(row["id"])) if row.get("id") else {}
+        entries.append(
+            {
+                "serial": serial,
+                "product_family": row.get("product_family") or "",
+                "sous_ensemble": row.get("produit") or "",
+                "reference_code": ref_info.get("code", ""),
+                "reference_designation": ref_info.get("designation", ""),
+                "bundle_serial": serial_bundle.get(serial, ""),
+                "values": {str(fid): str(values.get(fid, "") or "") for fid in field_ids},
+            }
+        )
+
+    count = products.ship(all_serials, user)
+
+    shipped_bundles = [b for b in selected_bundles if b in set(serial_bundle.values())]
+    bundle_counts: dict[str, int] = {}
+    for bundle_serial in serial_bundle.values():
+        bundle_counts[bundle_serial] = bundle_counts.get(bundle_serial, 0) + 1
+    labels_by_bundle = {b["serial"]: b["label"] for b in bundle_repo.stock_bundles(500)}
+    bundles_meta = [
+        {"serial": b, "label": labels_by_bundle.get(b, ""), "count": bundle_counts.get(b, 0)}
+        for b in shipped_bundles
+    ]
+
+    note = DeliveryNoteRepository(db).create_from_entries(
+        fields=[{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in note_fields],
+        entries=entries,
+        bundles=bundles_meta,
+        user=user,
+        order_number=order_number,
+    )
+    if note is None:
+        db.rollback()
+        return _mobile_logistique_error(request, "Aucun produit expedie : bon de livraison non cree.")
     ProductLogger(db).log(
         user,
-        bundle.serial,
-        "bundle_created",
+        note.serial,
+        "delivery_note_created",
         None,
         {
-            "products": serials,
-            "count": len(serials),
+            "products": all_serials,
+            "count": count,
+            "bundles": shipped_bundles,
             "order_number": order_number,
-            "shipped": shipped,
         },
     )
     db.commit()
     return {
         "status": "ok",
-        "serial": bundle.serial,
-        "count": len(serials),
-        "shipped": shipped,
-        "public_url": _bundle_public_url(db, bundle.serial),
+        "shipped": count,
+        "delivery_note_serial": note.serial,
+        "bundles": shipped_bundles,
+        "order_number": order_number,
         "csrf_token": csrf_token(request),
     }
-
-
-@router.post("/mobile/ship", name="api_mobile_ship")
-async def mobile_ship(request: Request, db: Session = Depends(get_db)):
-    data = await request_data(request)
-    verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
-    serials, order_number, products, error = _prepare_mobile_logistique_action(
-        request, data, db, user, "expedier"
-    )
-    if error is not None:
-        return error
-
-    count = products.ship(serials, user)
-    if count:
-        ProductLogger(db).log(
-            user,
-            "*",
-            "products_shipped",
-            None,
-            {"serials": serials, "count": count, "order_number": order_number},
-        )
-    db.commit()
-    return {"status": "ok", "shipped": count, "order_number": order_number, "csrf_token": csrf_token(request)}
 
 
 @router.get("/mobile/bundle/list", name="api_mobile_bundle_list")

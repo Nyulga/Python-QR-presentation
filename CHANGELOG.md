@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.53.0
+
+**feat(mobile) : parité API du bundle en fin de fab + expédition par bon de livraison.**
+
+Backend mobile aligné sur les Phases A/B (le client Kotlin/APK suit via
+`docs/ai/CONTRAT_MOBILE_BUNDLE_BON_LIVRAISON_v2.53.0.md`) :
+
+- **Nouveau** `POST /api/mobile/manufacturing/bundle` — regroupe des produits
+  validés en bundle **et** les met en stock, sans expédier (parité web
+  `/fin-fabrication/bundle`). Corps : `items[]` + `label`.
+- **Modifié** `POST /api/mobile/ship` — crée désormais un **bon de livraison** :
+  accepte `serials` (produits libres) **et** `bundle_serials` (bundles entiers,
+  dépliés en leurs produits expédiables), expédie tout et renvoie
+  `delivery_note_serial`.
+- **Retiré** `POST /api/mobile/bundle/create` (la création de bundle en logistique
+  n'existe plus).
+- `/api/mobile/logistique/context` expose `stock_bundles` (sélecteur d'expédition).
+
+Aucune migration (schéma inchangé depuis 0009).
+
 ## 2.52.0
 
 **feat(logistique) : expédition par bon de livraison (produits + bundles), fin de la création de bundle en logistique.**

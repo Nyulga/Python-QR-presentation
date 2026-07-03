@@ -168,52 +168,82 @@ def test_mobile_ship_applies_submitted_system_client(mobile_client, sqlite_sessi
         db.close()
 
 
-def test_mobile_bundle_requires_all_logistique_fields_and_ships(mobile_client, sqlite_session_factory):
+def test_mobile_manufacturing_bundle_stocks_without_shipping(mobile_client, sqlite_session_factory):
+    """Fin de fab mobile (v2.53.0) : /manufacturing/bundle regroupe + met en stock,
+    sans jamais expédier (parité avec le web /fin-fabrication/bundle)."""
     csrf = _login(mobile_client, sqlite_session_factory)
-    first_id = _seed_stock_product(sqlite_session_factory, serial="GLA-BDL-001", client="Client A")
-    second_id = _seed_stock_product(sqlite_session_factory, serial="GLA-BDL-002", client="Client A")
-    field_id = _seed_logistique_field(sqlite_session_factory, label="Bon livraison")
+    _seed_stock_product(sqlite_session_factory, serial="GLA-MBD-001")
+    _seed_stock_product(sqlite_session_factory, serial="GLA-MBD-002")
 
-    blocked = mobile_client.post(
-        "/api/mobile/bundle/create",
+    response = mobile_client.post(
+        "/api/mobile/manufacturing/bundle",
         json={
             "csrf_token": csrf,
-            "serials": ["GLA-BDL-001", "GLA-BDL-002"],
-            "order_number": "CMD-BDL",
+            "label": "Palette mobile",
+            "items": [{"serial": "GLA-MBD-001"}, {"serial": "GLA-MBD-002"}],
         },
     )
-
-    assert blocked.status_code == 200
-    blocked_payload = blocked.json()
-    assert blocked_payload["status"] == "error"
-    assert "Bon livraison" in blocked_payload["message"]
-
-    _seed_custom_value(sqlite_session_factory, first_id, field_id)
-    _seed_custom_value(sqlite_session_factory, second_id, field_id)
-
-    created = mobile_client.post(
-        "/api/mobile/bundle/create",
-        json={
-            "csrf_token": blocked_payload["csrf_token"],
-            "serials": ["GLA-BDL-001", "GLA-BDL-002"],
-            "order_number": "CMD-BDL",
-        },
-    )
-
-    assert created.status_code == 200
-    payload = created.json()
-    assert payload["status"] == "ok"
-    assert payload["count"] == 2
-    assert payload["shipped"] == 2
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["bundle_serial"].startswith("BDL")
 
     from app.domain.models import Bundle, Product
 
     db = sqlite_session_factory()
     try:
-        assert db.query(Bundle).count() == 1
-        rows = db.query(Product).filter(Product.serial.in_(["GLA-BDL-001", "GLA-BDL-002"])).all()
-        assert {row.emplacement for row in rows} == {"Client"}
-        assert {row.statut for row in rows} == {"Expédié"}
+        bundle = db.query(Bundle).one()
+        assert bundle.label == "Palette mobile"
+        rows = db.query(Product).filter(Product.serial.in_(["GLA-MBD-001", "GLA-MBD-002"])).all()
+        assert {row.emplacement for row in rows} == {"Stock"}
+        assert {row.statut for row in rows} == {"Produit fabriqué"}  # jamais Expédié
+    finally:
+        db.close()
+
+
+def test_mobile_ship_delivery_note_with_products_and_bundle(mobile_client, sqlite_session_factory):
+    """Expédition mobile (v2.53.0) : /ship expédie produits libres + bundles entiers
+    et crée un bon de livraison (delivery_note_serial)."""
+    csrf = _login(mobile_client, sqlite_session_factory)
+    _seed_stock_product(sqlite_session_factory, serial="GLA-DN-001", client="Client A")
+    _seed_stock_product(sqlite_session_factory, serial="GLA-DN-002", client="Client A")
+    _seed_stock_product(sqlite_session_factory, serial="GLA-DN-003", client="Client A")
+
+    from app.domain.models import User
+    from app.domain.repositories import BundleRepository
+
+    db = sqlite_session_factory()
+    try:
+        user = db.query(User).first()
+        BundleRepository(db).create_bundle(["GLA-DN-002", "GLA-DN-003"], "Palette", user)
+        db.commit()
+    finally:
+        db.close()
+
+    response = mobile_client.post(
+        "/api/mobile/ship",
+        json={
+            "csrf_token": csrf,
+            "serials": ["GLA-DN-001"],
+            "bundle_serials": ["BDL000001"],
+            "order_number": "CMD-DN",
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "ok"
+    assert payload["shipped"] == 3
+    assert payload["delivery_note_serial"].startswith("BL")
+
+    from app.domain.models import Product
+    from app.domain.repositories import DeliveryNoteRepository
+
+    db = sqlite_session_factory()
+    try:
+        for sn in ("GLA-DN-001", "GLA-DN-002", "GLA-DN-003"):
+            assert db.query(Product).filter_by(serial=sn).one().statut == "Expédié"
+        note = DeliveryNoteRepository(db).find_by_serial(payload["delivery_note_serial"])
+        assert note["product_count"] == 3
+        assert note["bundle_count"] == 1
     finally:
         db.close()
 
