@@ -162,10 +162,25 @@ class ProductQueryMixin:
         return self._count(Product.deleted_at.is_not(None))
 
     @staticmethod
+    def _reference_text_match(pattern: str):  # type: ignore[no-untyped-def]
+        """Sous-requête : produits dont la référence (code OU désignation) matche.
+
+        Permet d'inclure la recherche par référence/désignation dans la barre de
+        recherche produit (v2.47.0) sans jointure dans la requête principale — la
+        table ``product_references`` est petite, la sous-requête reste peu coûteuse.
+        """
+        return Product.reference_id.in_(
+            select(Reference.id).where(
+                or_(Reference.code.like(pattern), Reference.designation.like(pattern))
+            )
+        )
+
+    @staticmethod
     def _active_search_criteria(
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ):  # type: ignore[no-untyped-def]
         criteria = [Product.deleted_at.is_(None)]
         query = str(search or "").strip()
@@ -179,6 +194,7 @@ class ProductQueryMixin:
                     Product.client.like(pattern),
                     Product.date_fab.like(pattern),
                     Product.updated_by.like(pattern),
+                    ProductQueryMixin._reference_text_match(pattern),
                 )
             )
         try:
@@ -190,6 +206,9 @@ class ProductQueryMixin:
         clean_family_id = int(product_family_id or 0)
         if clean_family_id:
             criteria.append(Product.product_family_id == clean_family_id)
+        clean_reference_id = int(reference_id or 0)
+        if clean_reference_id:
+            criteria.append(Product.reference_id == clean_reference_id)
         return criteria
 
     def count_active_filtered(
@@ -197,12 +216,13 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
                 select(func.count())
                 .select_from(Product)
-                .where(*self._active_search_criteria(search, product_type, product_family_id))
+                .where(*self._active_search_criteria(search, product_type, product_family_id, reference_id))
             )
             or 0
         )
@@ -214,6 +234,7 @@ class ProductQueryMixin:
         offset: int = 0,
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         updated_user = aliased(User)
         safe_limit = max(1, min(int(limit or 200), 500))
@@ -230,7 +251,7 @@ class ProductQueryMixin:
             .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
             .outerjoin(Category, Product.sous_ensemble_id == Category.id)
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
-            .where(*self._active_search_criteria(search, product_type, product_family_id))
+            .where(*self._active_search_criteria(search, product_type, product_family_id, reference_id))
             .order_by(Product.id.desc())
             .limit(safe_limit)
             .offset(safe_offset)
@@ -445,6 +466,7 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ):  # type: ignore[no-untyped-def]
         criteria = [
             Product.deleted_at.is_(None),
@@ -463,6 +485,7 @@ class ProductQueryMixin:
                     Product.client.like(pattern),
                     Product.date_fab.like(pattern),
                     Product.updated_by.like(pattern),
+                    ProductQueryMixin._reference_text_match(pattern),
                 )
             )
         try:
@@ -474,6 +497,9 @@ class ProductQueryMixin:
         clean_family_id = int(product_family_id or 0)
         if clean_family_id:
             criteria.append(Product.product_family_id == clean_family_id)
+        clean_reference_id = int(reference_id or 0)
+        if clean_reference_id:
+            criteria.append(Product.reference_id == clean_reference_id)
         return criteria
 
     def _quality_join(self, statement):  # type: ignore[no-untyped-def]
@@ -488,11 +514,12 @@ class ProductQueryMixin:
         search: str = "",
         product_type: str | int = "",
         product_family_id: int = 0,
+        reference_id: int = 0,
     ) -> int:
         return int(
             self.db.scalar(
                 self._quality_join(select(func.count()).select_from(Product)).where(
-                    *self._quality_list_criteria(search, product_type, product_family_id),
+                    *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
                 )
             )
@@ -506,6 +533,7 @@ class ProductQueryMixin:
         product_family_id: int = 0,
         limit: int = 50,
         offset: int = 0,
+        reference_id: int = 0,
     ) -> list[dict[str, Any]]:
         safe_limit = max(1, min(int(limit or 50), 200))
         safe_offset = max(0, int(offset or 0))
@@ -520,7 +548,7 @@ class ProductQueryMixin:
                 )
             )
             .where(
-                *self._quality_list_criteria(search, product_type, product_family_id),
+                *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())

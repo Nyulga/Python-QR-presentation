@@ -128,6 +128,7 @@ async def products(
     q: str = "",
     product_family: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     view: str = "",
     db: Session = Depends(get_db),
@@ -145,10 +146,12 @@ async def products(
     search_query = str(q or "").strip()[:100]
     product_family_filter = filter_int(product_family)
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
     total_products = products_repo.count_active_filtered(
         search_query,
         product_type_filter,
         product_family_filter,
+        reference_filter,
     )
     total_pages = max(1, (total_products + PRODUCTS_PER_PAGE - 1) // PRODUCTS_PER_PAGE)
     current_page = min(max(int(page or 1), 1), total_pages)
@@ -159,6 +162,7 @@ async def products(
         offset,
         product_type_filter,
         product_family_filter,
+        reference_filter,
     )
     # Colonnes « Réf » / « Désignation » (v2.34.0) : enrichit les lignes (qui ne
     # portent que reference_id) avec le code + la désignation de la référence.
@@ -198,6 +202,8 @@ async def products(
             "query": search_query,
             "product_type_filter": product_type_filter,
             "product_family_filter": product_family_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_family_options": CategoryRepository(db).family_rows(),
             "product_type_options": CategoryRepository(db).operator_categories(),
             "product_categories": CategoryRepository(db).category_payload(),

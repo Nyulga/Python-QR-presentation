@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.47.0
+
+**feat(web) : recherche + filtre par référence dans les tableaux Produits et Contrôle qualité.**
+
+Reprise de la campagne références. La **barre de recherche** des pages Produits et
+Contrôle qualité matche désormais aussi le **code de référence** et la **désignation**
+(en plus du numéro, sous-ensemble, statut, client…), via une sous-requête sur
+`product_references` (aucune jointure ajoutée à la requête principale). Un nouveau
+**filtre déroulant « Référence »** (options groupées par sous-ensemble, références
+actives uniquement) s'ajoute aux filtres Produit/Sous-ensemble existants et se combine
+avec eux (ET). Les liens de pagination et le bouton « Effacer » tiennent compte du
+nouveau filtre. Aucune migration.
+
 ## 2.46.0
 
 **merge(mobile) : intégration du travail APK M16–M22 + M20 (contrat Références / cascade).**

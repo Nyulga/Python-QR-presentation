@@ -102,7 +102,7 @@
       <div class="pg-toolbar-field" style="flex:2;max-width:360px">
         <label for="prodQ">{{ ui_edit("products.search_label", "Recherche produit") }}</label>
         <input id="prodQ" name="q" value="{{ query }}"
-               placeholder="{{ ui_text('products.search_placeholder', 'Numéro, sous-ensemble, statut, client...') }}"
+               placeholder="{{ ui_text('products.search_placeholder', 'Numéro, référence, désignation, statut, client...') }}"
                maxlength="100">
       </div>
       <div class="pg-toolbar-field">
@@ -126,12 +126,30 @@
           {% endfor %}
         </select>
       </div>
+      <div class="pg-toolbar-field">
+        <label for="prodReference">{{ ui_edit("products.reference_filter", "Référence") }}</label>
+        <select id="prodReference" name="reference">
+          <option value="">{{ ui_text("products.reference_all", "Toutes les références") }}</option>
+          {% for category in product_categories %}
+            {% set refs = reference_tree.get(category.id) %}
+            {% if refs %}
+              <optgroup label="{% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}">
+                {% for ref in refs %}
+                  <option value="{{ ref.id }}" {% if ref.id == reference_filter %}selected{% endif %}>
+                    {{ ref.code }}{% if ref.designation %} — {{ ref.designation }}{% endif %}
+                  </option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
       <div class="pg-toolbar-actions">
         <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
           <span class="material-symbols-rounded" aria-hidden="true">search</span>
           {{ ui_edit("products.search_button", "Rechercher") }}
         </button>
-        {% if query or product_type_filter or product_family_filter %}
+        {% if query or product_type_filter or product_family_filter or reference_filter %}
           <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products">{{ ui_edit("products.clear_button", "Effacer") }}</a>
         {% endif %}
         <span class="pg-results-badge">{{ total_products }} {{ ui_edit("products.result_suffix", "résultat(s)") }}</span>
@@ -244,13 +262,13 @@
     {% if total_products > per_page %}
       <nav class="pg-pager" aria-label="{{ ui_text('products.pagination_label', 'Pagination produits') }}">
         {% if has_previous_page %}
-          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
         {% else %}
           <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
         {% endif %}
         <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
         {% if has_next_page %}
-          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
         {% else %}
           <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
         {% endif %}

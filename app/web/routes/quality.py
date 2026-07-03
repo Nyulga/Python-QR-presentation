@@ -39,6 +39,7 @@ from app.domain.repositories import (
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    ReferenceRepository,
     product_dict,
 )
 from app.domain.quality_details import (
@@ -93,6 +94,7 @@ async def quality(
     q: str = "",
     product_family: str = "",
     product_type: str = "",
+    reference: str = "",
     page: int = 1,
     db: Session = Depends(get_db),
 ):
@@ -107,6 +109,7 @@ async def quality(
     search_query = str(q or "").strip()[:100]
     product_family_filter = filter_int(product_family)
     product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
 
     # Vue ciblee sur un numero precis (depuis la vue rapide ou un scan).
     if serial:
@@ -118,7 +121,7 @@ async def quality(
         # Par defaut : tous les produits sans controle qualite valide, filtrables
         # comme l'onglet Produit (recherche + Famille + Sous-ensemble) et pagines.
         total_candidates = products.count_quality_candidates(
-            search_query, product_type_filter, product_family_filter
+            search_query, product_type_filter, product_family_filter, reference_filter
         )
         total_pages = max(1, (total_candidates + QUALITY_PER_PAGE - 1) // QUALITY_PER_PAGE)
         current_page = min(max(int(page or 1), 1), total_pages)
@@ -129,6 +132,7 @@ async def quality(
             product_family_filter,
             QUALITY_PER_PAGE,
             offset,
+            reference_filter,
         )
 
     # Colonnes « Réf » / « Désignation » (v2.34.0) : enrichit les lignes avec le
@@ -172,6 +176,8 @@ async def quality(
             "query": search_query,
             "product_family_filter": product_family_filter,
             "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
+            "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "page": current_page,
