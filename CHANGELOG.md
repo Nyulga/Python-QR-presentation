@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.38.0
+
+**feat(personnalisation) : aperçu de fiche cumulé sous-ensemble + référence (handoff design — lot C).**
+
+La colonne d'aperçu de droite devient un **cumul** conforme à la maquette :
+
+- **En-tête bleu** « `<Sous-ensemble>` · `<Code réf>` » + désignation de la référence.
+- Le corps de la fiche met en avant les lignes **Réf** et **Désignation**
+  (fond crème, texte doré).
+- Bloc **« INFORMATIONS SPÉCIFIQUES CUMULÉES »** : d'abord les infos communes du
+  sous-ensemble (tag teal **S-E**), puis les infos **propres à la référence
+  sélectionnée** (tag bleu **Réf**), chacune avec son badge d'étape (Fab / Logi).
+- **Sélection de la référence prévisualisée** : bouton **« Aperçu »** sur chaque
+  carte (param `reference_id`), la carte active est mise en évidence (« Dans
+  l'aperçu »). Par défaut, la première référence active du sous-ensemble.
+
+Côté route `product_attributes` : nouveau param `reference_id`, `selected_reference`
+et `sheet_reference_rows` (champs propres à la référence) exposés au gabarit ;
+`_preview_row` porte désormais `entry_stage`. Aucune migration. Bump asset
+`informations-specifiques.css` (2.38.0).
+
 ## 2.37.1
 
 **fix(personnalisation) : le volet « Configurer » passe sous la carte au lieu d'écraser le nom.**

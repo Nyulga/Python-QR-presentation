@@ -8,7 +8,7 @@
 
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
-<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.37.1">
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.38.0">
 {%- endblock -%}
 
 {% block content %}
@@ -236,7 +236,7 @@
 
             {% for ref in sub_refs %}
               {%- set rfields = reference_fields_by_id.get(ref.id, []) -%}
-              <div class="isp-refcard{% if not ref.is_active %} is-off{% endif %}" data-isp-ref data-active="{{ 1 if ref.is_active else 0 }}" data-search="{{ (ref.code ~ ' ' ~ ref.designation) | lower }}">
+              <div class="isp-refcard{% if not ref.is_active %} is-off{% endif %}{% if ref.id == selected_reference_id %} is-preview{% endif %}" data-isp-ref data-active="{{ 1 if ref.is_active else 0 }}" data-search="{{ (ref.code ~ ' ' ~ ref.designation) | lower }}">
                 <form id="refrename-{{ ref.id }}" method="post" action="/products/references">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="redirect_to" value="/products/attributes">
@@ -324,6 +324,11 @@
                   </form>
                 </div>
                 <div class="isp-refcard__foot">
+                  {% if ref.id == selected_reference_id %}
+                    <span class="isp-refpreview is-current"><span class="material-symbols-rounded" aria-hidden="true">visibility</span>{{ ui_text("attributes.reference_previewing", "Dans l'aperçu") }}</span>
+                  {% else %}
+                    <a class="isp-refpreview" href="/products/attributes?product_family_id={{ selected_subset.family_id or '' }}&category_id={{ selected_subset_id }}&reference_id={{ ref.id }}"><span class="material-symbols-rounded" aria-hidden="true">visibility</span>{{ ui_text("attributes.reference_preview", "Aperçu") }}</a>
+                  {% endif %}
                   <button type="submit" form="refrename-{{ ref.id }}" class="isp-btn isp-btn--gold isp-btn--sm">{{ ui_edit("attributes.reference_save", "Enregistrer") }}</button>
                   <form method="post" action="/products/references/archive" style="display:inline-flex;align-items:center;gap:8px;margin:0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -359,37 +364,46 @@
 
     </div>
 
-    {# ─────────────── Colonne droite : aperçu live ─────────────── #}
-    <div class="fi-col fi-col--preview">
+    {# ─────────────── Colonne droite : aperçu live cumulé (Lot C) ─────────────── #}
+    <div class="fi-col fi-col--preview" data-isp>
       <div class="fi-col-head">
-        <b>{{ ui_edit("attributes.preview_title", "Aperçu de la fiche interne") }}</b>
-        <span>{{ ui_edit("attributes.preview_live", "Mise à jour immédiate") }}</span>
+        <b>{{ ui_edit("attributes.preview_title", "Aperçu de la fiche") }}</b>
+        <span>{{ ui_edit("attributes.preview_live", "Sous-ensemble + référence cumulés") }}</span>
       </div>
       <div class="fi-preview" data-fi-preview>
-        <div class="fi-preview__top">
+        {# En-tête bleu : Sous-ensemble · Code réf. + désignation. #}
+        <div class="fi-preview__top isp-preview__top">
           <small>{{ ui_edit("attributes.preview_eyebrow", "FICHE PRODUIT INTERNE") }}</small>
-          <b>{{ preview_family | upper }} · {{ preview_serial }}</b>
+          <b>{% if selected_subset %}{{ selected_subset.nom }}{% else %}{{ preview_family }}{% endif %}{% if selected_reference %} · {{ selected_reference.code }}{% endif %}</b>
+          {% if selected_reference and selected_reference.designation %}<span class="isp-preview__desig">{{ selected_reference.designation }}</span>{% endif %}
         </div>
         <div class="fi-preview__card">
           {% for row in sheet_fixed_rows %}
-            <div class="fi-prow"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
+            <div class="fi-prow{% if row.highlight %} isp-prow--ref{% endif %}"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
           {% endfor %}
           {% for row in sheet_global_rows %}
             <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
               <span>{{ row.label }}</span><strong>{{ row.value }}</strong>
             </div>
           {% endfor %}
-          {% if sheet_specific_rows %}
-            <div class="fi-prow-sep">{{ ui_text('attributes.preview_specific', 'Spécifique') }}{% if selected_subset %} · {{ selected_subset.nom }}{% endif %}</div>
+          {% if sheet_specific_rows or sheet_reference_rows %}
+            <div class="fi-prow-sep">{{ ui_text('attributes.preview_cumul', 'INFORMATIONS SPÉCIFIQUES CUMULÉES') }}</div>
             {% for row in sheet_specific_rows %}
               <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
-                <span>{{ row.label }}</span><strong>{{ row.value }}</strong>
+                <span><span class="isp-ptag isp-ptag--se">{{ ui_text('attributes.tag_subset', 'S-E') }}</span> {{ row.label }}</span>
+                <strong>{{ row.value }} <span class="isp-pbadge {% if row.entry_stage == 'logistique' %}isp-pbadge--logi{% else %}isp-pbadge--fab{% endif %}">{% if row.entry_stage == 'logistique' %}Logi{% else %}Fab{% endif %}</span></strong>
+              </div>
+            {% endfor %}
+            {% for row in sheet_reference_rows %}
+              <div class="fi-prow{% if not row.is_active %} is-hidden{% endif %}" data-field-id="{{ row.id }}">
+                <span><span class="isp-ptag isp-ptag--ref">{{ ui_text('attributes.tag_reference', 'Réf') }}</span> {{ row.label }}</span>
+                <strong>{{ row.value }} <span class="isp-pbadge {% if row.entry_stage == 'logistique' %}isp-pbadge--logi{% else %}isp-pbadge--fab{% endif %}">{% if row.entry_stage == 'logistique' %}Logi{% else %}Fab{% endif %}</span></strong>
               </div>
             {% endfor %}
           {% endif %}
         </div>
       </div>
-      <p class="fi-preview__caption">{{ ui_help("attributes.preview_caption", "Les champs activés sont visibles dans cet ordre sur toutes les fiches. Ce réglage ne modifie pas les données déjà saisies.") }}</p>
+      <p class="fi-preview__caption">{{ ui_help("attributes.preview_caption", "Aperçu cumulé : infos communes du sous-ensemble + infos de la référence sélectionnée (bouton « Aperçu » sur une carte). Ce réglage ne modifie pas les données déjà saisies.") }}</p>
     </div>
 
   </div>{# /fi-grid #}

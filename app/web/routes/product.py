@@ -421,6 +421,7 @@ async def product_attributes(
     msg: str = "",
     product_family_id: int | str = 0,
     category_id: int | str = 0,
+    reference_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -462,6 +463,21 @@ async def product_attributes(
         if rid:
             reference_fields_by_id.setdefault(int(rid), []).append(field)
 
+    # Référence sélectionnée pour l'aperçu cumulé (Lot C) : param ``reference_id``
+    # sinon la première référence ACTIVE du sous-ensemble (à défaut la première,
+    # sinon aucune). L'aperçu de droite cumule les infos communes du sous-ensemble
+    # et les infos PROPRES à cette référence.
+    sub_references = rules_ctx["references_by_category"].get(selected_subset_id, [])
+    ref_ids = {int(r["id"]) for r in sub_references}
+    selected_reference_id = filter_int(reference_id)
+    if selected_reference_id not in ref_ids:
+        active_refs = [r for r in sub_references if r.get("is_active")]
+        fallback = active_refs[0] if active_refs else (sub_references[0] if sub_references else None)
+        selected_reference_id = int(fallback["id"]) if fallback else 0
+    selected_reference = next(
+        (r for r in sub_references if int(r["id"]) == selected_reference_id), None
+    )
+
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
     # ligne selon la bascule « afficher sur la fiche ».
@@ -477,6 +493,20 @@ async def product_attributes(
         {"label": "Numero de serie", "value": preview_serial},
         {"label": "Produit", "value": preview_family},
         {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "—"},
+    ]
+    # Réf + Désignation mises en avant dans l'aperçu (Lot C).
+    if selected_reference:
+        sheet_fixed_rows.append(
+            {"label": "Réf", "value": selected_reference["code"], "highlight": True}
+        )
+        sheet_fixed_rows.append(
+            {
+                "label": "Désignation",
+                "value": selected_reference["designation"] or "—",
+                "highlight": True,
+            }
+        )
+    sheet_fixed_rows += [
         {"label": "Statut", "value": "Produit fabriqué"},
         {"label": "Client", "value": "Innled"},
         {"label": "Date fabrication", "value": "13/06/2026"},
@@ -488,6 +518,7 @@ async def product_attributes(
             "label": field["label"],
             "value": (field["options"][0] if field.get("options") else "Valeur exemple"),
             "is_active": bool(field.get("is_active")),
+            "entry_stage": field.get("entry_stage", "general"),
         }
 
     return render(
@@ -517,11 +548,16 @@ async def product_attributes(
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
+            "selected_reference": selected_reference,
+            "selected_reference_id": selected_reference_id,
             "preview_family": preview_family,
             "preview_serial": preview_serial,
             "sheet_fixed_rows": sheet_fixed_rows,
             "sheet_global_rows": [_preview_row(f) for f in global_fields],
             "sheet_specific_rows": [_preview_row(f) for f in specific_fields],
+            "sheet_reference_rows": [
+                _preview_row(f) for f in reference_fields_by_id.get(selected_reference_id, [])
+            ],
         },
     )
 

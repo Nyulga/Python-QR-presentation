@@ -137,6 +137,33 @@
 .isp-refcard__foot { background: var(--isp-input); border-top: 1px solid #efe6d3; padding: 11px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .isp-refstate { font-size: 13px; font-weight: 700; color: #5b5030; }
 
+/* Sélection de la référence affichée dans l'aperçu (Lot C, v2.38.0). */
+.isp-refcard.is-preview { border-color: var(--isp-blue-bd); box-shadow: 0 0 0 3px var(--isp-blue-bg); }
+.isp-refpreview {
+  display: inline-flex; align-items: center; gap: 5px; text-decoration: none;
+  font-size: 13px; font-weight: 700; color: var(--isp-blue-tx);
+  background: var(--isp-blue-bg); border: 1px solid var(--isp-blue-bd);
+  border-radius: 10px; padding: 7px 11px; cursor: pointer;
+}
+.isp-refpreview .material-symbols-rounded { font-size: 17px; }
+.isp-refpreview.is-current { background: var(--isp-blue-tx); color: #fff; border-color: var(--isp-blue-tx); cursor: default; }
+
+/* ── Aperçu cumulé (Lot C) ── */
+.isp-preview__top { background: linear-gradient(180deg, #2f5aa0, #28508c); color: #fff; }
+.isp-preview__top small { color: #cfe0fb; }
+.isp-preview__top b { color: #fff; }
+.isp-preview__desig { display: block; font-size: 12.5px; font-weight: 600; color: #dce8fb; margin-top: 3px; }
+/* Réf + Désignation mises en avant dans le corps de la fiche. */
+.isp-prow--ref { background: #fbf5e6; }
+.isp-prow--ref span, .isp-prow--ref strong { color: #9a7418; }
+/* Tags de provenance dans le cumul : S-E (teal) / Réf (bleu). */
+.isp-ptag { font-size: 10px; font-weight: 800; border-radius: 5px; padding: 1px 5px; margin-right: 2px; vertical-align: middle; }
+.isp-ptag--se { color: var(--isp-teal-tx); background: var(--isp-teal-bg); border: 1px solid var(--isp-teal-bd); }
+.isp-ptag--ref { color: var(--isp-blue-tx); background: var(--isp-blue-bg); border: 1px solid var(--isp-blue-bd); }
+.isp-pbadge { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+.isp-pbadge--fab { color: var(--isp-fab-tx); background: var(--isp-fab-bg); border: 1px solid var(--isp-fab-bd); }
+.isp-pbadge--logi { color: var(--isp-logi-tx); background: var(--isp-logi-bg); border: 1px solid var(--isp-logi-bd); }
+
 /* ── Éditeur « Choix du menu déroulant » (valeurs => menu déroulant opérateur, v2.36.0) ──
    Réutilisé par les cartes sous-ensemble ET référence (partials/isp_options_editor.html).
    Rendu « comme avant le thème » : liste de valeurs éditables/supprimables + une case
