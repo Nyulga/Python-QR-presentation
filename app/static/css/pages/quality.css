@@ -10,6 +10,13 @@
 .quality-table select { min-width: 110px; max-width: 100%; }
 .quality-table textarea { min-width: 150px; min-height: 56px; }
 
+/* Colonnes « détail » du tableau QC (v2.34.0) : Saisi par / Date saisie /
+   Dernière modif / Historique. Masquées par défaut, révélées uniquement quand le
+   mode personnalisation est actif (body.ui-customize-active, posé par
+   app-customizer.js) — « un bouton visible en activant la personnalisation ». */
+.qc-detail-col { display: none; }
+body.ui-customize-active .qc-detail-col { display: table-cell; }
+
 /* Ligne en attente de traitement */
 .quality-row-alert { background: var(--danger-faint); }
 

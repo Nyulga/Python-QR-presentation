@@ -47,6 +47,7 @@ from app.domain.quality_details import (
 )
 
 from app.web.routes.common import (
+    attach_reference_labels,
     filter_int,
     redirect_to,
     require_web_user,
@@ -130,6 +131,9 @@ async def quality(
             offset,
         )
 
+    # Colonnes « Réf » / « Désignation » (v2.34.0) : enrichit les lignes avec le
+    # code + la désignation de la référence (elles ne portent que reference_id).
+    attach_reference_labels(db, rows)
     quality_by_serial = quality_controls.find_by_serials([row["serial"] for row in rows])
     latest_logs = ProductLogger(db).latest_by_serials([row["serial"] for row in rows])
     rules_repo = QualityControlRuleRepository(db)

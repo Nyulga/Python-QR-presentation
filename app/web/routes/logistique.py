@@ -261,16 +261,17 @@ def _missing_all_logistique_fields(db, serials, products) -> dict[str, list[str]
                     missing.append(field["label"])
         # v2.19.0 : champs spécifiques (logistique) du sous-ensemble du produit,
         # saisis sur la fiche → obligatoires avant expédition/bundle.
+        # v2.33.0 : deux niveaux → communs du sous-ensemble + propres à la référence
+        # du produit uniquement (jamais ceux des AUTRES références).
         sous_id = row.get("sous_ensemble_id")
         if sous_id and row.get("id"):
             if existing is None:
                 existing = field_repo.values_for_product(int(row["id"]))
-            for field in field_repo.fields_for_category(int(sous_id)):
-                if (
-                    field.get("is_active")
-                    and field.get("entry_stage") == "logistique"
-                    and not str(existing.get(int(field["id"])) or "").strip()
-                ):
+            ref_id = int(row.get("reference_id") or 0) or None
+            for field in field_repo.active_specific_fields(
+                int(sous_id), "logistique", reference_id=ref_id
+            ):
+                if not str(existing.get(int(field["id"])) or "").strip():
                     missing.append(field["label"])
         if missing:
             result[serial] = missing

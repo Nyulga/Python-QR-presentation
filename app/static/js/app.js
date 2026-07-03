@@ -53,6 +53,83 @@ function syncProductSubclassFilter() {
   syncProductNewField();
 }
 
+// Affectation sous-ensemble-first (campagne références) : le sous-ensemble est le
+// point d'entree. En le choisissant, on remplit la famille automatiquement et on
+// n'affiche que SES references ; choisir une reference affiche sa designation.
+function referencesData() {
+  const el = document.getElementById("references-data");
+  if (!el) return {};
+  try { return JSON.parse(el.textContent || "{}"); } catch (e) { return {}; }
+}
+
+function syncSubsetEntry() {
+  const subset = document.querySelector("[data-subset-entry]");
+  if (!subset) return;
+  const opt = subset.options[subset.selectedIndex];
+  const familyHidden = document.getElementById("product_family_id");
+  const familyDisplay = document.querySelector("[data-family-display]");
+  if (familyHidden) familyHidden.value = opt ? (opt.dataset.familyId || "") : "";
+  if (familyDisplay) familyDisplay.value = opt ? (opt.dataset.familyName || "") : "";
+  const refSelect = document.querySelector("[data-reference-select]");
+  if (refSelect) {
+    const catId = subset.value || "";
+    const refs = referencesData()[catId] || [];
+    const wanted = refSelect.dataset.selected || "";
+    // Reconstruction fiable des <option> (createElement) selon le sous-ensemble.
+    refSelect.innerHTML = "";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = "Choisir une référence…";
+    refSelect.appendChild(blank);
+    refs.forEach(function (r) {
+      const o = document.createElement("option");
+      o.value = r.id;
+      o.textContent = r.code;
+      o.dataset.designation = r.designation || "";
+      if (String(r.id) === wanted) o.selected = true;
+      refSelect.appendChild(o);
+    });
+    syncReferenceDesignation();
+  }
+  syncProductNewField();
+}
+
+function syncReferenceDesignation() {
+  const refSelect = document.querySelector("[data-reference-select]");
+  const display = document.querySelector("[data-designation-display]");
+  if (!refSelect || !display) return;
+  const opt = refSelect.options[refSelect.selectedIndex];
+  display.value = opt ? (opt.dataset.designation || "") : "";
+}
+
+// Verrouillage de l'affectation : une fois un numero affecte, sous-ensemble et
+// reference sont verrouilles (selects disabled -> non soumis ; des inputs miroir
+// portent les valeurs). Cliquer "Modifier l'affectation" demande confirmation
+// puis deverrouille : on active les selects et on desactive les miroirs pour que
+// les selects redeviennent la source soumise. La modif est tracee cote serveur.
+function initAssignmentLock() {
+  const lock = document.querySelector("[data-assignment-lock]");
+  if (!lock) return;
+  const editBtn = lock.querySelector("[data-assignment-edit]");
+  if (!editBtn) return;
+  editBtn.addEventListener("click", function () {
+    const message = editBtn.dataset.confirm || "Modifier l'affectation de ce produit ?";
+    if (!window.confirm(message)) return;
+    lock.querySelectorAll("[data-assignment-field]").forEach(function (field) {
+      field.disabled = false;
+    });
+    lock.querySelectorAll("[data-assignment-mirror]").forEach(function (mirror) {
+      mirror.disabled = true;
+    });
+    const banner = lock.querySelector("[data-assignment-locked]");
+    if (banner) banner.classList.add("hidden");
+    lock.dataset.assignmentUnlocked = "1";
+    // Le sous-ensemble redevient interactif : on reconstruit les references et on
+    // recale famille + designation depuis le choix courant.
+    syncSubsetEntry();
+  });
+}
+
 function syncQualityNewField(select) {
   const target = document.getElementById(select.dataset.newField);
   if (!target) return;
@@ -102,6 +179,137 @@ function initPreviewGroups() {
     });
   });
   groups.forEach(syncPreviewGroup);
+}
+
+// Informations spécifiques (refonte harmonisée v2.35.0) : cartes de champs avec
+// interrupteur actif/inactif, révélation « Configurer », et sélecteur segmenté
+// « Remplie en » (2 étapes). Tout pilote des inputs cachés soumis par le formulaire.
+function initInformationsSpecifiques() {
+  document.querySelectorAll("[data-isp-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const on = !btn.classList.contains("is-on");
+      btn.classList.toggle("is-on", on);
+      const card = btn.closest("[data-isp-field]");
+      if (card) {
+        card.classList.toggle("is-off", !on);
+        const hidden = card.querySelector("[data-isp-active]");
+        if (hidden) hidden.value = on ? "1" : "0";
+      }
+    });
+  });
+  document.querySelectorAll("[data-isp-config]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const card = btn.closest("[data-isp-field]");
+      const edit = card ? card.querySelector("[data-isp-edit]") : null;
+      if (edit) edit.hidden = !edit.hidden;
+    });
+  });
+  document.querySelectorAll("[data-isp-seg]").forEach(function (seg) {
+    seg.querySelectorAll(".isp-seg__opt").forEach(function (opt) {
+      opt.addEventListener("click", function () {
+        seg.querySelectorAll(".isp-seg__opt").forEach(function (o) {
+          o.classList.remove("is-on");
+        });
+        opt.classList.add("is-on");
+        const hidden = seg.parentNode.querySelector("[data-isp-seg-input]");
+        if (hidden) hidden.value = opt.getAttribute("data-isp-seg-val");
+      });
+    });
+  });
+
+  // Références en cartes (Lot B) : déplier, recherche, filtre désactivées.
+  document.querySelectorAll("[data-isp-ref-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const card = btn.closest("[data-isp-ref]");
+      const body = card ? card.querySelector("[data-isp-ref-body]") : null;
+      if (body) body.hidden = !body.hidden;
+    });
+  });
+  const refSearch = document.querySelector("[data-isp-refsearch]");
+  const refCountOut = document.querySelector("[data-isp-refcount]");
+  const refFilterBtn = document.querySelector("[data-isp-reffilter]");
+  let ispHideInactive = false;
+  function ispApplyRefFilter() {
+    const q = (refSearch ? refSearch.value : "").trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("[data-isp-ref]").forEach(function (card) {
+      const matchText = !q || (card.getAttribute("data-search") || "").indexOf(q) !== -1;
+      const active = card.getAttribute("data-active") === "1";
+      const visible = matchText && (!ispHideInactive || active);
+      card.style.display = visible ? "" : "none";
+      if (visible) shown += 1;
+    });
+    if (refCountOut) refCountOut.textContent = shown;
+  }
+  if (refSearch) refSearch.addEventListener("input", ispApplyRefFilter);
+  if (refFilterBtn) {
+    refFilterBtn.addEventListener("click", function () {
+      ispHideInactive = !ispHideInactive;
+      const n = refFilterBtn.getAttribute("data-count") || "0";
+      refFilterBtn.textContent =
+        (ispHideInactive ? "Afficher les désactivées" : "Masquer les désactivées") + " (" + n + ")";
+      ispApplyRefFilter();
+    });
+  }
+
+  // Éditeur de valeurs : « + valeur » ajoute une ligne éditable côté client (aucun
+  // rechargement) ; c'est le bouton « Enregistrer » qui écrit tout en un seul POST.
+  function ispAddOption(input) {
+    const val = (input.value || "").trim();
+    const base = input.getAttribute("data-isp-optbase");
+    if (!val || !base) return;
+    const opts = input.closest(".isp-opts");
+    const list = opts ? opts.querySelector(".isp-optlist") : null;
+    if (!list) return;
+    const row = document.createElement("div");
+    row.className = "reference-row isp-optrow";
+    const field = document.createElement("input");
+    field.className = "isp-optinput";
+    field.name = base + "[]";
+    field.value = val;
+    field.maxLength = 80;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "isp-pill-x";
+    del.setAttribute("aria-label", "Supprimer");
+    del.textContent = "×";
+    del.addEventListener("click", function () {
+      row.remove();
+    });
+    row.appendChild(field);
+    row.appendChild(del);
+    list.appendChild(row);
+    input.value = "";
+    input.focus();
+  }
+  document.querySelectorAll("[data-isp-optadd]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const wrap = btn.closest(".isp-optadd");
+      const input = wrap ? wrap.querySelector("[data-isp-optbase]") : null;
+      if (input) ispAddOption(input);
+    });
+  });
+  document.querySelectorAll("[data-isp-optbase]").forEach(function (input) {
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        ispAddOption(input);
+      }
+    });
+  });
+
+  // Volet « Ajouter une information » repliable, indépendant par sous-ensemble /
+  // référence : plié par défaut, le « + » à gauche déplie/replie.
+  document.querySelectorAll("[data-isp-addtoggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const wrap = btn.closest(".isp-addwrap");
+      const body = wrap ? wrap.querySelector("[data-isp-addbody]") : null;
+      if (body) {
+        body.hidden = !body.hidden;
+        btn.classList.toggle("is-open", !body.hidden);
+      }
+    });
+  });
 }
 
 function initInnledUiBindings() {
@@ -158,6 +366,19 @@ function initInnledUiBindings() {
     productSelect.addEventListener("change", syncProductNewField);
     syncProductNewField();
   }
+
+  const subsetEntry = document.querySelector("[data-subset-entry]");
+  if (subsetEntry) {
+    subsetEntry.addEventListener("change", syncSubsetEntry);
+    syncSubsetEntry();
+  }
+  const referenceSelect = document.querySelector("[data-reference-select]");
+  if (referenceSelect) {
+    referenceSelect.addEventListener("change", syncReferenceDesignation);
+    syncReferenceDesignation();
+  }
+  initAssignmentLock();
+  initInformationsSpecifiques();
 
   document.querySelectorAll("[data-product-family-filter]").forEach(function (familySelect) {
     familySelect.addEventListener("change", syncProductSubclassFilter);

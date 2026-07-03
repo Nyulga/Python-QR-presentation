@@ -3,7 +3,7 @@
 {% set page_band_title_key = "quality.sheet_title" %}
 {% set page_band_title_default = "Contrôle qualité à traiter" %}
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/quality.css?v=2.34.0">
 {% endblock %}
 
 {% block content %}
@@ -43,36 +43,10 @@
     </div>
   {% endif %}
 
-  {# ── Admin : nettoyage QC ── #}
-  {% if is_admin %}
-    <div class="ds-panel">
-      <div class="ds-panel-head">
-        <span class="ds-panel-head-title" style="font-size:14px;color:var(--text-muted)">{{ ui_edit("quality.delete_history_title", "Nettoyage historique QC de test") }}</span>
-        <span class="ds-badge">Admin</span>
-      </div>
-      <div class="ds-panel-row-lg">
-        <form id="qualityHistoryDeleteForm" method="post" action="/quality/history/delete"
-              data-confirm="{{ ui_text('quality.delete_history_confirm', 'Supprimer l historique QC des produits sélectionnés ?') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <div style="display:flex;gap:10px;align-items:flex-end">
-            <div style="flex:1">
-              <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:5px">{{ ui_edit("quality.delete_history_placeholder_label", "Numéros de série") }}</label>
-              <textarea name="serials_text" rows="2" style="width:100%;padding:10px 12px;font-size:13px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;resize:vertical;box-sizing:border-box"
-                        placeholder="{{ ui_text('quality.delete_history_placeholder', 'Numéros séparés par espace, virgule ou point-virgule') }}"></textarea>
-            </div>
-            <button class="ds-btn ds-btn-red" type="submit">{{ ui_edit("quality.delete_history_button", "Supprimer historique QC") }}</button>
-          </div>
-          <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted)">{{ ui_help("quality.delete_history_help", "Supprime les fiches contrôles qualité. Le produit revient en Contrôle qualité pour refaire un test.") }}</p>
-        </form>
-        <form style="margin-top:12px" method="post" action="/quality/history/delete"
-              data-confirm="{{ ui_text('quality.delete_all_history_confirm', 'Supprimer TOUT l historique QC ? Action irréversible.') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <input type="hidden" name="delete_all" value="1">
-          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("quality.delete_all_history_button", "Tout supprimer") }}</button>
-        </form>
-      </div>
-    </div>
-  {% endif %}
+  {# Bandeau « Nettoyage historique QC » retiré (v2.34.1) : la suppression de
+     l'historique QC se fait désormais uniquement par produit, depuis la fiche
+     produit (bouton « Supprimer historique QC »). Route /quality/history/delete
+     conservée pour cet usage par n° de série. #}
 
   {# ── Panel QC ── #}
   <div class="ds-panel">
@@ -130,19 +104,25 @@
         <div class="pg-table-wrap">
           <table class="pg-table quality-table">
             <thead>
+              {# Ordre v2.34.0 : Numéro · Sous-ensemble · Réf · Désignation · Résultat
+                 · Contrôles · Commentaire · Statut · État. Les 4 colonnes « détail »
+                 (qc-detail-col) sont masquées par défaut et n'apparaissent qu'en mode
+                 personnalisation (body.ui-customize-active). Colonne « Reset test »
+                 supprimée. #}
               <tr>
-                {% if is_admin %}<th>{{ ui_edit("quality.delete_history_select", "Reset test") }}</th>{% endif %}
-                <th>{{ ui_edit("quality.state", "État") }}</th>
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
+                <th>{{ ui_edit("quality.reference_code", "Réf") }}</th>
+                <th>{{ ui_edit("quality.reference_designation", "Désignation") }}</th>
                 <th>{{ ui_edit("quality.result", "Résultat") }}</th>
                 <th>{{ ui_edit("quality.requested_controls", "Contrôles demandés") }}</th>
                 <th>{{ ui_edit("quality.comment", "Commentaire qualité") }}</th>
                 <th>{{ ui_edit("quality.current_status", "Statut actuel") }}</th>
-                <th>{{ ui_edit("quality.updated_by", "Saisi / modifié par") }}</th>
-                <th>{{ ui_edit("quality.created_at", "Date saisie") }}</th>
-                <th>{{ ui_edit("quality.updated_at", "Dernière modification") }}</th>
-                <th>{{ ui_edit("quality.history", "Historique") }}</th>
+                <th>{{ ui_edit("quality.state", "État") }}</th>
+                <th class="qc-detail-col">{{ ui_edit("quality.updated_by", "Saisi / modifié par") }}</th>
+                <th class="qc-detail-col">{{ ui_edit("quality.created_at", "Date saisie") }}</th>
+                <th class="qc-detail-col">{{ ui_edit("quality.updated_at", "Dernière modification") }}</th>
+                <th class="qc-detail-col">{{ ui_edit("quality.history", "Historique") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -154,44 +134,20 @@
                 {% set rules = plan.current_rules if plan else [] %}
                 {% set saved_checks = quality.checks if quality and quality.checks else [] %}
                 <tr class="{{ 'quality-row-alert' if resultat != quality_ok else '' }}">
-                  {% if is_admin %}
-                    <td>
-                      <label class="pg-check-row">
-                        <input form="qualityHistoryDeleteForm" type="checkbox" name="serial[]" value="{{ product.serial }}">
-                        <span>{{ ui_edit("quality.select_for_reset", "Sélectionner") }}</span>
-                      </label>
-                    </td>
-                  {% endif %}
-                  <td>
-                    {% if resultat == quality_ok %}
-                      <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>OK</span>
-                    {% else %}
-                      <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>À traiter</span>
-                    {% endif %}
-                  </td>
                   <td>
                     <strong style="font-size:14px;color:var(--ink)">{{ product.serial }}</strong>
                     <input type="hidden" name="serial[]" value="{{ product.serial }}">
                     <input type="hidden" name="quality_step[]" value="{{ plan.current_step if plan else 1 }}">
                   </td>
+                  {# Sous-ensemble : fixé à l'affectation → lecture seule (verrouillé).
+                     La valeur courante est postée telle quelle : le save ne la modifie
+                     pas (voir /quality/save : réaffectation seulement si différente). #}
                   <td>
-                    <select name="produit[]" class="quality-product-select" data-new-field="quality-new-{{ loop.index0 }}">
-                      <option value="">{{ ui_text("quality.choose_article", "Choisir un sous-ensemble") }}</option>
-                      {% for category in category_options %}
-                        {% if category.nom != unassigned_product %}
-                          <option value="{{ category.id }}" data-family-id="{{ category.family_id or '' }}"
-                                  {% if category.id == product.sous_ensemble_id or (not product.sous_ensemble_id and category.nom == product.produit) %}selected{% endif %}>
-                            {% if category.family_name %}{{ category.family_name }} — {% endif %}{{ category.nom }}
-                          </option>
-                        {% endif %}
-                      {% endfor %}
-                      {% if is_admin %}
-                        <option value="Creer un nouvel article">{{ ui_text("quality.create_new_subclass", "Créer un nouveau sous-ensemble") }}</option>
-                      {% endif %}
-                    </select>
-                    <input id="quality-new-{{ loop.index0 }}" class="hidden" name="produit_new[]"
-                           placeholder="{{ ui_text('quality.new_subset_placeholder', 'Nouveau sous-ensemble') }}">
+                    <strong style="font-size:13px;color:var(--ink)">{{ product.produit }}</strong>
+                    <input type="hidden" name="produit[]" value="{{ product.sous_ensemble_id or '' }}">
                   </td>
+                  <td style="font-size:13px">{{ product.reference_code or "" }}</td>
+                  <td style="font-size:13px;color:var(--text-muted)">{{ product.reference_designation or "" }}</td>
                   <td>
                     <strong style="font-size:13px;color:var(--ink)">{{ quality_labels.get(resultat, "À contrôler") }}</strong>
                     <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted)">
@@ -229,10 +185,18 @@
                   </td>
                   <td><textarea name="commentaire_qualite[]" style="width:100%;min-width:140px;height:72px;padding:8px 10px;font-size:13px;font-family:var(--font-sans);border:1.5px solid var(--field-border);border-radius:10px;background:var(--field-bg);outline:none;resize:vertical">{{ (quality.commentaire or "") if quality else "" }}</textarea></td>
                   <td style="font-size:13px">{{ product.statut }}</td>
-                  <td style="font-size:13px">{{ (quality.updated_by or "") if quality else "" }}</td>
-                  <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.created_at | local_datetime if quality else "" }}</td>
-                  <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.updated_at | local_datetime if quality else "" }}</td>
+                  {# État (chip OK / À traiter) déplacé en fin de bloc principal. #}
                   <td>
+                    {% if resultat == quality_ok %}
+                      <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>OK</span>
+                    {% else %}
+                      <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>À traiter</span>
+                    {% endif %}
+                  </td>
+                  <td class="qc-detail-col" style="font-size:13px">{{ (quality.updated_by or "") if quality else "" }}</td>
+                  <td class="qc-detail-col" style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.created_at | local_datetime if quality else "" }}</td>
+                  <td class="qc-detail-col" style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ quality.updated_at | local_datetime if quality else "" }}</td>
+                  <td class="qc-detail-col">
                     {% set log = latest_logs.get(product.serial) %}
                     <a href="{{ path('/products/history', sn=product.serial) }}" style="font-size:12.5px;color:var(--info);text-decoration:none">
                       {% if log %}{{ log.action }} — {{ log.username or "system" }}{% else %}Voir{% endif %}
@@ -247,7 +211,7 @@
         <div class="pg-actions-bar">
           <button class="ds-btn ds-btn-green" type="submit">
             <span class="material-symbols-rounded" aria-hidden="true">save</span>
-            {{ ui_edit("quality.save", "Enregistrer sous-ensemble et contrôle") }}
+            {{ ui_edit("quality.save", "Enregistrer le contrôle") }}
           </button>
         </div>
       </form>

@@ -188,7 +188,9 @@ def _logistique_custom_fields_for_product(
     validation qui, elle, les exige déjà.
     """
     specific = field_repo.active_specific_fields(
-        product.get("sous_ensemble_id"), "logistique"
+        product.get("sous_ensemble_id"),
+        "logistique",
+        reference_id=int(product.get("reference_id") or 0) or None,
     )
     return list(base_fields) + specific
 
@@ -254,16 +256,16 @@ def _missing_all_logistique_fields(
                     missing.append(str(field["label"]))
         # v2.19.0 : champs spécifiques (logistique) du sous-ensemble du produit,
         # saisis sur la fiche → obligatoires avant expédition/bundle.
+        # v2.33.0 : deux niveaux → communs + propres à la référence du produit.
         sous_id = row.get("sous_ensemble_id")
         if sous_id and row.get("id"):
             if existing is None:
                 existing = field_repo.values_for_product(int(row["id"]))
-            for field in field_repo.fields_for_category(int(sous_id)):
-                if (
-                    field.get("is_active")
-                    and field.get("entry_stage") == "logistique"
-                    and not str(existing.get(int(field["id"])) or "").strip()
-                ):
+            ref_id = int(row.get("reference_id") or 0) or None
+            for field in field_repo.active_specific_fields(
+                int(sous_id), "logistique", reference_id=ref_id
+            ):
+                if not str(existing.get(int(field["id"])) or "").strip():
                     missing.append(str(field["label"]))
         if missing:
             result[serial] = missing
@@ -325,16 +327,20 @@ def _specific_fields_by_serial(
     (même sous-ensemble), tous les serials pointent la MÊME liste → l'APK n'en
     montre qu'un seul jeu. Additif : l'ancienne APK ignore ces clés.
     """
-    cache: dict[int, list[dict[str, object]]] = {}
+    # Deux niveaux (v2.33.0) : communs du sous-ensemble + propres à la référence
+    # du produit → cache par (sous-ensemble, référence).
+    cache: dict[tuple[int, int], list[dict[str, object]]] = {}
     out: dict[str, list[dict[str, object]]] = {}
     for row in rows:
         cat = int(row.get("sous_ensemble_id") or 0)
         if not cat:
             continue
-        if cat not in cache:
-            cache[cat] = fields.active_specific_fields(cat, stage)
-        if cache[cat]:
-            out[str(row["serial"])] = cache[cat]
+        ref = int(row.get("reference_id") or 0)
+        key = (cat, ref)
+        if key not in cache:
+            cache[key] = fields.active_specific_fields(cat, stage, reference_id=ref or None)
+        if cache[key]:
+            out[str(row["serial"])] = cache[key]
     return out
 
 
@@ -521,8 +527,9 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
         # v2.23.4 : on collecte AUSSI les champs spécifiques au sous-ensemble (en
         # plus des globaux) pour qu'ils soient enregistrés ET satisfassent le
         # blocage ci-dessous (sinon un champ spécifique obligatoire = deadlock).
+        # v2.33.0 : deux niveaux → + champs propres à la référence du produit.
         product_production_fields = production_fields + fields.active_specific_fields(
-            old_product.sous_ensemble_id, "production"
+            old_product.sous_ensemble_id, "production", reference_id=old_product.reference_id
         )
         custom_values = _custom_values_from_item(item, product_production_fields)
         # v2.19.0 : champs spécifiques (production) du sous-ensemble aussi exigés.
@@ -531,6 +538,7 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
             custom_values,
             fields.values_for_product(old_product.id),
             category_id=old_product.sous_ensemble_id,
+            reference_id=old_product.reference_id,
         )
         if missing:
             errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")

@@ -1,5 +1,248 @@
 # Changelog
 
+## 2.38.0
+
+**feat(personnalisation) : aperçu de fiche cumulé sous-ensemble + référence (handoff design — lot C).**
+
+La colonne d'aperçu de droite devient un **cumul** conforme à la maquette :
+
+- **En-tête bleu** « `<Sous-ensemble>` · `<Code réf>` » + désignation de la référence.
+- Le corps de la fiche met en avant les lignes **Réf** et **Désignation**
+  (fond crème, texte doré).
+- Bloc **« INFORMATIONS SPÉCIFIQUES CUMULÉES »** : d'abord les infos communes du
+  sous-ensemble (tag teal **S-E**), puis les infos **propres à la référence
+  sélectionnée** (tag bleu **Réf**), chacune avec son badge d'étape (Fab / Logi).
+- **Sélection de la référence prévisualisée** : bouton **« Aperçu »** sur chaque
+  carte (param `reference_id`), la carte active est mise en évidence (« Dans
+  l'aperçu »). Par défaut, la première référence active du sous-ensemble.
+
+Côté route `product_attributes` : nouveau param `reference_id`, `selected_reference`
+et `sheet_reference_rows` (champs propres à la référence) exposés au gabarit ;
+`_preview_row` porte désormais `entry_stage`. Aucune migration. Bump asset
+`informations-specifiques.css` (2.38.0).
+
+## 2.37.1
+
+**fix(personnalisation) : le volet « Configurer » passe sous la carte au lieu d'écraser le nom.**
+
+`.isp-field` était en `flex` sans `flex-wrap` : le volet d'édition (`flex-basis:100%`)
+ne pouvait pas passer à la ligne et se calait à droite, réduisant la colonne du nom à
+un filet où le texte se coupait lettre par lettre (« Re / a / la / fin / de / fabrication »).
+Ajout de `flex-wrap: wrap` (le volet tombe sur sa propre ligne pleine largeur) +
+`min-width` sur la colonne du nom. Bump asset `informations-specifiques.css` (2.37.1).
+
+## 2.37.0
+
+**feat(personnalisation) : édition des valeurs sans rechargement + volet d'ajout repliable.**
+
+Ergonomie de l'éditeur d'informations (cartes sous-ensemble ET référence) :
+
+- **Ajout de valeurs sans reload** : le champ « Ajouter une valeur » a désormais un
+  bouton **« + valeur »** (et la touche Entrée) qui insère la valeur comme **ligne
+  éditable côté client**, sans recharger la page. On en ajoute autant qu'on veut,
+  chaque ligne a sa croix pour l'enlever ; c'est **un seul « Enregistrer »** qui écrit
+  tout en un POST (un seul rechargement).
+- **Bouton « Enregistrer »** (or) ajouté à gauche de **« Supprimer l'information »**
+  dans le volet « Configurer », aux deux niveaux — enregistre ce champ d'un coup.
+- **Volet « Ajouter une information » repliable**, **indépendant** par sous-ensemble
+  et par référence : **plié par défaut**, le **« + » à gauche** déplie/replie.
+
+Aucun changement back ni migration (le serveur encaissait déjà plusieurs
+`field_option[]` par envoi) ; JS ajouté dans `initInformationsSpecifiques`
+(`data-isp-optadd` / `data-isp-optbase` / `data-isp-addtoggle`). Bump assets
+`app.js` (`20260703-1`) + `informations-specifiques.css` (`2.37.0`).
+
+## 2.36.0
+
+**feat(personnalisation) : retour des valeurs de menu déroulant sur les cartes (sous-ensemble + référence).**
+
+Le thème harmonisé (lots A/B) n'exposait plus que le libellé + l'étape à la création
+d'une information : chaque champ était donc créé en **saisie libre**. On remet le
+comportement d'**avant le thème** — une information peut porter **plusieurs valeurs**,
+qui se traduisent côté opérateur par un **menu déroulant** (aucune valeur = saisie
+libre). Concrètement, sur les cartes `.isp-` : (1) la ligne « + information »
+(sous-ensemble **et** référence) reçoit une saisie « Choix du menu déroulant »
+(`new_field_options`, séparées par des virgules) ; (2) le volet « Configurer » d'une
+information existante liste ses **valeurs éditables/supprimables** + une case d'ajout
+(`field_option_<id>[]` / `field_new_option_<id>`), et un compteur « · N choix » apparaît
+sur le nom. Les cartes **référence** passent des pastilles à des **lignes éditables**
+(un seul formulaire `/products/classes` par référence : édition + suppression + ajout).
+**Aucun changement back ni migration** (le service `save_attribute_classes` gérait déjà
+ces champs) ; nouveau partial `partials/isp_options_editor.html`. Bump asset
+`informations-specifiques.css`.
+
+## 2.35.1
+
+**feat(personnalisation) : refonte « Références » en cartes (handoff design) — lot B.**
+
+La section « Références (versions) » passe en **cartes** conformes à la maquette :
+formulaire « + Nouvelle référence » en haut (code mono + désignation + bouton or),
+barre d'outils (compteur, recherche code/désignation, toggle « Masquer les
+désactivées »), puis une carte par référence — code (pastille mono bleue) +
+désignation éditables, chip « N info » qui déplie les **informations propres en
+pastilles** + ligne d'ajout (segmented Fin de fab / Logistique), et pied
+**Enregistrer (or) · interrupteur Activée · Supprimer (rouge)**. Recherche /
+dépliage / filtre en JS (`initInformationsSpecifiques`). Câblé sur les routes
+existantes (`/products/references[/archive|/delete]`, `/products/classes`) — le
+bouton « Enregistrer » du pied pilote le formulaire de renommage via l'attribut
+HTML `form=`. Bump assets `app.js` + `informations-specifiques.css`.
+
+## 2.35.0
+
+**feat(personnalisation) : refonte « Informations spécifiques » (handoff design) — lot A.**
+
+Première étape de l'implémentation du design « Hiérarchie produit avec référence
+et désignation » (variante harmonisée). La section « Informations spécifiques »
+du sous-ensemble passe en **cartes** : interrupteur actif/inactif, badge d'étape,
+lien « Configurer » qui révèle l'édition, et surtout un **sélecteur segmenté
+« Remplie en : Fin de fab / Logistique »** (2 étapes, mappées sur `entry_stage`
+production / logistique). Bouton or « Enregistrer le sous-ensemble ». Nouveau CSS
+`pages/informations-specifiques.css` (préfixe `.isp-`, sous `[data-isp]`) ;
+interactions dans `app.js` (`initInformationsSpecifiques`). Aucun changement
+backend : câblé sur la route `/products/classes` existante. Lots B (références en
+cartes) et C (aperçu live cumulé) à suivre.
+
+## 2.34.2
+
+**fix(personnalisation) : aperçu fiche interne cohérent avec la sélection.**
+
+Dans l'aperçu de la page « Personnalisation fiche produit interne », les valeurs
+« Numéro de série » et « Produit » étaient figées sur « MUZA » quel que soit le
+sous-ensemble sélectionné. Désormais **« Produit » (famille) suit la sélection**
+(famille du sous-ensemble affiché) et le bandeau d'aperçu aussi ; le **numéro de
+série** devient un exemple générique (`SN000042`, non lié à une famille). Statut,
+Client et Date de fabrication restent des exemples fixes (illustration).
+
+## 2.34.1
+
+**refactor(qualité) : retrait du bandeau « Nettoyage historique QC ».**
+
+Le panneau admin de suppression en masse de l'historique QC (par liste de numéros
+ou « Tout supprimer ») est retiré de la page Contrôle qualité. La suppression de
+l'historique QC se fait désormais uniquement **par produit, depuis la fiche
+produit** (bouton « Supprimer historique QC »). La route `/quality/history/delete`
+est conservée pour cet usage par numéro de série.
+
+## 2.34.0
+
+**feat(tableaux) : Réf + Désignation dans Produits et Contrôle qualité ; QC épuré.**
+
+- **Colonnes Réf + Désignation** ajoutées aux tableaux **Produits** et **Contrôle
+  qualité**, juste après « Sous-ensemble ». Les lignes de liste (qui ne portaient
+  que `reference_id`) sont enrichies en une requête groupée
+  (`ReferenceRepository.codes_by_ids` + `attach_reference_labels`).
+- **Page Produits** : ordre par défaut Numéro · Sous-ensemble · Réf · Désignation ·
+  Statut · Emplacement · Client · Date (= date de fabrication) · Ordre de
+  fabrication · Action. Les colonnes « Produit » (famille), « Dernière modif
+  par/le » sont **masquées par défaut** (réactivables dans le personnalisateur).
+- **Page Contrôle qualité** : le **sous-ensemble n'est plus un menu déroulant** →
+  affiché en lecture seule (il est fixé à l'affectation ; sa valeur est postée
+  telle quelle, le save ne la modifie pas). Colonnes réordonnées (Numéro ·
+  Sous-ensemble · Réf · Désignation · Résultat · Contrôles demandés · Commentaire ·
+  Statut actuel · État). Colonne **« Reset test » supprimée**. Les 4 colonnes de
+  détail (Saisi par · Date saisie · Dernière modif · Historique) sont **masquées
+  par défaut** et n'apparaissent qu'en **mode personnalisation**
+  (`body.ui-customize-active`). Bouton « Enregistrer le contrôle ».
+
+## 2.33.1
+
+**fix(affectation) : ne plus verrouiller un numéro fraîchement scanné.**
+
+Le verrouillage (v2.32.0) s'appuyait sur `product.sous_ensemble_id` pour décider
+si un produit était affecté. Or un numéro non affecté est rattaché à la catégorie
+sentinelle « Numéro de série non affecté » (id non nul) → le formulaire
+d'affectation se retrouvait **verrouillé dès le premier scan**, bloquant
+l'affectation. La condition inclut désormais `produit != « non affecté »` : seul
+un produit réellement affecté est verrouillé.
+
+## 2.33.0
+
+**feat(catalogue) : champs spécifiques à deux niveaux — sous-ensemble + référence.**
+
+Les champs personnalisés spécifiques peuvent désormais descendre au niveau
+**référence** : un sous-ensemble porte ses champs **communs** (partagés par
+toutes ses références) et chaque **référence** peut porter ses champs **propres**.
+Sur la fiche d'un produit, on affiche les champs communs de son sous-ensemble
+**plus** ceux de sa référence (« deux références d'un même sous-ensemble peuvent
+différer »). Le moteur de portée (v2.31.0) est désormais **alimenté** par la
+référence du produit sur toutes les surfaces.
+
+- Gestion (page « Personnalisation ») : sous chaque référence, un bloc « Champs
+  propres à cette référence » (liste + ajout), en plus des champs communs du
+  sous-ensemble. `save_attribute_classes` lit `new_field_reference_id`.
+- Affichage/saisie câblés à `product.reference_id` : fiche interne (`/product`,
+  `/products/create`), **fin de fabrication** (liste + validation), **logistique**
+  (validation avant expédition/bundle), et les endpoints **mobile** équivalents
+  (scan, contexte fin de fab/logistique, save). Un produit sans référence ne voit
+  que les champs communs (rétro-compatible).
+- Correction connexe : le save produit **mobile** conserve désormais la référence
+  déjà affectée (il ne l'envoie pas encore) au lieu de l'effacer, et lit une
+  `reference_id` fournie par le client si présente (prêt pour le contrat mobile).
+
+## 2.32.0
+
+**feat(affectation) : verrouillage de l'affectation (sous-ensemble + référence).**
+
+Une fois un numéro de série affecté à un sous-ensemble, le sous-ensemble et la
+référence sont **verrouillés** sur la fiche produit : ils s'affichent pré-remplis
+mais non modifiables. Un bouton « Modifier l'affectation » demande une
+confirmation explicite (accessible à **tous les rôles**) avant de déverrouiller
+les champs. Toute modification de sous-ensemble ou de référence sur un produit
+déjà affecté est tracée dans les **logs du produit** (action
+`affectation_modifiee`).
+
+- Détail produit (`detail_by_serial`) : expose désormais `reference_id`,
+  `reference_code` et `reference_designation` (jointure `product_references`) ;
+  `product_dict` inclut `reference_id` (donc capturé dans les snapshots de logs).
+- Fiche `create.html` : les `<select>` sous-ensemble et référence sont `disabled`
+  quand le produit est affecté ; des champs miroir cachés portent les valeurs
+  verrouillées (un `<select disabled>` n'étant pas soumis). Le déverrouillage JS
+  (après confirmation) réactive les `<select>`, désactive les miroirs et
+  reconstruit la liste des références.
+- `ProductSaveService.persist` journalise `affectation_modifiee` (ancien/nouveau
+  sous-ensemble + référence) uniquement sur un produit **déjà affecté** dont
+  l'affectation change (jamais à la première affectation).
+- Bump de l'asset `app.js` (cache-busting) pour diffuser le nouveau comportement.
+
+## 2.31.0
+
+**feat(catalogue) : références/désignations — 3e niveau sous le sous-ensemble (socle données).**
+
+Introduit les « références » : un sous-ensemble peut exister en plusieurs
+versions référencées, chaque référence portant un **code** court (ex. « TPN52 »,
+la contraction) et une **désignation** textuelle claire (ex. « Tête T4 CCT avec
+carte HF »), saisie par un administrateur et affichée en lecture seule aux
+opérateurs. Un numéro de série pointera vers sa référence à l'affectation.
+
+- Nouvelle table `product_references` (id, `sous_ensemble_id`, `family_id`,
+  `code` UNIQUE global, `designation`, `is_active`, `sort_order`) + colonne
+  `Serial_Number.reference_id` (nullable). Migration `0005_add_product_references`
+  (additive, réversible).
+- `ReferenceRepository` : liste par sous-ensemble (actives / archivées), recherche
+  par code/id, création (code unique global, `family_id` déduit du sous-ensemble),
+  renommage, **archivage** (`is_active`) et **suppression bloquée** si la référence
+  est utilisée par un produit (aucune perte d'historique).
+- **Champs personnalisés scopés référence** : un champ perso peut viser une
+  référence précise (`product_custom_fields.reference_id`, migration `0006`).
+  Portée à 3 niveaux **global / sous-ensemble / référence** ; rétrocompatible (les
+  champs existants restent globaux ou de sous-ensemble). La suppression d'une
+  référence est bloquée si elle porte des champs.
+- **Règles qualité scopées référence** : une règle QC peut viser une référence
+  précise (`quality_control_rules.reference_id`, migration `0007`). Résolution
+  **famille → sous-ensemble → référence** ; une référence sans règle propre hérite
+  des contrôles de son sous-ensemble. Rétrocompatible. Suppression d'une référence
+  bloquée si elle porte des règles.
+- **Référentiel admin** : CRUD des références sous chaque sous-ensemble de
+  l'accordéon (ajouter / renommer / **archiver** / supprimer), avec code + désignation.
+  Routes `POST /products/references` (+ `/delete`, `/archive`) ; suppression bloquée
+  si la référence est portée par un produit/champ/règle (message explicite).
+- Reste : cascade d'affectation (choix de référence **obligatoire** au scan +
+  désignation en lecture seule + câblage des résolveurs), fiches interne/publique et
+  mobile (lots suivants).
+
+Tests : `test_reference_repository.py` (CRUD complet, SQLite) + `test_alembic_no_drift.py`
+(migration appliquée + parité modèle vérifiées sur MariaDB testcontainers).
+
 ## 2.27.2
 
 **fix(alembic) : id de révision miroir 0003 trop long pour MariaDB (`VARCHAR(32)`).**

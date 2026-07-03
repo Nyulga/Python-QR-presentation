@@ -130,15 +130,21 @@ async def manufacturing_finish(
     custom_values = field_repo.values_for_products(all_product_ids)
     # Champs perso SPECIFIQUES au sous-ensemble, par produit (v2.23.5) : affiches
     # par ligne sur la fiche fin de fab (les globaux restent dans production_fields).
-    _spec_cache: dict[int, list] = {}
+    # Deux niveaux (v2.33.0) : les champs propres à la référence du produit
+    # s'ajoutent aux communs du sous-ensemble → cache par (sous-ensemble, référence).
+    _spec_cache: dict[tuple[int, int], list] = {}
 
     def _specific_production(row: dict) -> list:
         cat = int(row.get("sous_ensemble_id") or 0)
         if not cat:
             return []
-        if cat not in _spec_cache:
-            _spec_cache[cat] = field_repo.active_specific_fields(cat, "production")
-        return _spec_cache[cat]
+        ref = int(row.get("reference_id") or 0)
+        key = (cat, ref)
+        if key not in _spec_cache:
+            _spec_cache[key] = field_repo.active_specific_fields(
+                cat, "production", reference_id=ref or None
+            )
+        return _spec_cache[key]
 
     specific_production_by_product = {
         int(row["id"]): _specific_production(row) for row in pending_rows
@@ -225,13 +231,19 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
         # globaux) pour qu'ils soient enregistrés ET satisfassent le blocage
         # ci-dessous (sinon un champ spécifique obligatoire = deadlock).
         category_id = (old_product.sous_ensemble_id if old_product else None) or row.get("sous_ensemble_id")
-        product_fields = production_fields + field_repo.active_specific_fields(category_id, "production")
+        # Deux niveaux (v2.33.0) : inclure les champs propres à la référence du
+        # produit → collectés ET exigés en fin de fab au même titre que les communs.
+        reference_id = (old_product.reference_id if old_product else None) or row.get("reference_id")
+        product_fields = production_fields + field_repo.active_specific_fields(
+            category_id, "production", reference_id=reference_id
+        )
         custom_values = _custom_values_for_product(form, product_fields, serial)
         missing = field_repo.missing_required_labels(
             "production",
             custom_values,
             field_repo.values_for_product(old_product.id) if old_product else {},
             category_id=category_id,
+            reference_id=reference_id,
         )
         if missing:
             errors.append(f"{serial} : champ(s) obligatoire(s) a remplir : {', '.join(missing)}.")

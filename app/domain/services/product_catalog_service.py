@@ -9,6 +9,7 @@ from app.domain.repositories import (
     AbstractCategoryRepository,
     AbstractProductFieldRepository,
     AbstractProductLogger,
+    ReferenceRepository,
 )
 
 
@@ -20,10 +21,14 @@ class ProductCatalogService:
         categories: AbstractCategoryRepository,
         fields: AbstractProductFieldRepository,
         logger: AbstractProductLogger,
+        references: ReferenceRepository | None = None,
     ) -> None:
         self.categories = categories
         self.fields = fields
         self.logger = logger
+        # Optionnel : seul le référentiel (CRUD références) l'injecte ; les autres
+        # usages du service catalogue n'en ont pas besoin (rétrocompatible).
+        self.references = references
 
     def save_product_categories(self, form: Any, user: User) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -116,6 +121,65 @@ class ProductCatalogService:
             )
         return result
 
+    def save_product_references(self, form: Any, user: User) -> dict[str, Any]:
+        """Ajoute / renomme des références sous un sous-ensemble (référentiel admin).
+
+        Formulaire attendu :
+          - ajout : ``reference_category_id`` + ``new_reference_code`` +
+            ``new_reference_designation`` ;
+          - renommage : ``reference_id[]`` + ``reference_code_<id>`` +
+            ``reference_designation_<id>``.
+        Un code en doublon (unicité globale) est ignoré silencieusement : la
+        référence existante n'est pas écrasée (``ReferenceRepository.add`` renvoie None).
+        """
+        result: dict[str, Any] = {"new_reference": False, "renamed": 0}
+        if self.references is None:
+            return result
+        for raw_id in form.getlist("reference_id[]"):
+            ref_id = self._to_int(raw_id)
+            if not ref_id:
+                continue
+            code = str(form.get(f"reference_code_{ref_id}", "")).strip()
+            designation = str(form.get(f"reference_designation_{ref_id}", "")).strip()
+            if code and self.references.update(ref_id, code, designation):
+                result["renamed"] += 1
+        new_code = str(form.get("new_reference_code", "")).strip()
+        category_id = self._to_int(form.get("reference_category_id", "0"))
+        if new_code and category_id:
+            created = self.references.add(
+                category_id,
+                new_code,
+                str(form.get("new_reference_designation", "")).strip(),
+            )
+            result["new_reference"] = bool(created)
+        self.logger.log(user, "*", "product_references_updated", None, result)
+        return result
+
+    def delete_product_reference(self, reference_id: int, user: User) -> dict[str, Any]:
+        """Supprime une référence si rien ne la porte (produits / champs / règles QC)."""
+        if self.references is None:
+            return {"deleted": False, "label": "", "usage_count": 0}
+        deleted, code, usage_count = self.references.delete_unused(reference_id)
+        result = {"deleted": deleted, "label": code, "usage_count": usage_count}
+        if deleted:
+            self.logger.log(user, "*", "product_reference_deleted", {"code": code}, None)
+        return result
+
+    def set_reference_active(self, reference_id: int, is_active: bool, user: User) -> bool:
+        """Archive / réactive une référence (la retire des menus sans perte d'historique)."""
+        if self.references is None:
+            return False
+        changed = self.references.set_active(reference_id, is_active)
+        if changed:
+            self.logger.log(
+                user,
+                "*",
+                "product_reference_archived" if not is_active else "product_reference_restored",
+                None,
+                {"reference_id": reference_id, "is_active": is_active},
+            )
+        return changed
+
     def save_attribute_classes(self, form: Any, user: User) -> int:
         updates: list[dict[str, Any]] = []
         for raw_id in form.getlist("field_id[]"):
@@ -149,6 +213,9 @@ class ProductCatalogService:
             # ce sous-ensemble ; absent/0 => global. Même logique d'étape dans les
             # deux cas (general / production / logistique).
             new_category_id = self._to_int(form.get("new_field_category_id", "0")) or None
+            # Portée référence (v2.33.0) : new_field_reference_id présent => champ
+            # PROPRE à cette référence (add() en déduit/valide le sous-ensemble parent).
+            new_reference_id = self._to_int(form.get("new_field_reference_id", "0")) or None
             self.fields.add(
                 new_label,
                 self._to_int(form.get("new_field_order", "0")),
@@ -162,6 +229,7 @@ class ProductCatalogService:
                 True,
                 str(form.get("new_field_entry_stage", "general")).strip(),
                 new_category_id,
+                reference_id=new_reference_id,
             )
             changed += 1
 

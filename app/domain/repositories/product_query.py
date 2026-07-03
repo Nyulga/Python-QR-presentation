@@ -21,6 +21,7 @@ from app.domain.models import (
     Product,
     ProductFamily,
     QualityControl,
+    Reference,
     User,
 )
 from app.domain.repositories.product_mapper import product_dict
@@ -230,6 +231,7 @@ class ProductQueryMixin:
                 "product_family": family_name or "",
                 "product_family_id": family_id,
                 "sous_ensemble_id": category_id,
+                "reference_id": product.reference_id,
                 "produit": category_name or product.produit,
                 "statut": product.statut,
                 "emplacement": product.emplacement,
@@ -299,6 +301,7 @@ class ProductQueryMixin:
                 "product_family": family_name or "",
                 "product_family_id": family_id,
                 "sous_ensemble_id": category_id,
+                "reference_id": product.reference_id,
                 "produit": category_name or product.produit,
                 "statut": product.statut,
                 "emplacement": product.emplacement,
@@ -323,22 +326,37 @@ class ProductQueryMixin:
                 Category.nom.label("category_name"),
                 ProductFamily.name.label("family_name"),
                 ProductFamily.id.label("family_id"),
+                Reference.code.label("reference_code"),
+                Reference.designation.label("reference_designation"),
             )
             .outerjoin(created_user, Product.created_by_user_id == created_user.id)
             .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
             .outerjoin(Category, Product.sous_ensemble_id == Category.id)
             .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .outerjoin(Reference, Product.reference_id == Reference.id)
             .where(Product.serial == serial, Product.deleted_at.is_(None))
             .limit(1)
         ).first()
         if row is None:
             return None
-        product, created_by_username, updated_by_username, category_id, category_name, family_name, family_id = row
+        (
+            product,
+            created_by_username,
+            updated_by_username,
+            category_id,
+            category_name,
+            family_name,
+            family_id,
+            reference_code,
+            reference_designation,
+        ) = row
         payload = product_dict(product) or {}
         payload["product_family"] = family_name or ""
         payload["product_family_id"] = family_id
         payload["sous_ensemble_id"] = category_id
         payload["produit"] = category_name or product.produit
+        payload["reference_code"] = reference_code or ""
+        payload["reference_designation"] = reference_designation or ""
         payload["created_by_username"] = created_by_username
         payload["updated_by_username"] = updated_by_username or product.updated_by
         return payload

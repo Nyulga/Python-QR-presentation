@@ -1,0 +1,243 @@
+"""Repository des références (versions) de sous-ensemble.
+
+Rôle du fichier :
+    Encapsule les requêtes de la table ``product_references`` (3e niveau du
+    catalogue : un sous-ensemble peut avoir plusieurs versions référencées, cf.
+    modèle ``Reference``). Utilisé par le référentiel intranet (CRUD admin) et,
+    dans les lots suivants, par la sélection de référence à l'affectation d'un
+    numéro de série.
+
+Couche : infrastructure (accès données). Ne décide PAS de la transaction : les
+    routes appellent ``db.commit()`` (règle d'architecture du projet). Le CRUD
+    utilise du SQL portable (pas d'upsert MySQL), donc testable sur SQLite.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.domain.models import (
+    Category,
+    Product,
+    ProductCustomField,
+    QualityControlRule,
+    Reference,
+    utc_now,
+)
+
+
+class ReferenceRepository:
+    """Références de sous-ensemble : liste, recherche, création, édition, archivage."""
+
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    @staticmethod
+    def _to_dict(ref: Reference) -> dict[str, Any]:
+        return {
+            "id": ref.id,
+            "sous_ensemble_id": ref.sous_ensemble_id,
+            "family_id": ref.family_id,
+            "code": ref.code,
+            "designation": ref.designation or "",
+            "is_active": bool(ref.is_active),
+            "sort_order": ref.sort_order,
+        }
+
+    def by_id(self, reference_id: int | None) -> dict[str, Any] | None:
+        ref = self.db.get(Reference, int(reference_id or 0)) if reference_id else None
+        return self._to_dict(ref) if ref else None
+
+    def codes_by_ids(self, reference_ids: list[int | None]) -> dict[int, dict[str, str]]:
+        """Code + désignation par id de référence, en UNE requête (lot d'ids).
+
+        Sert à enrichir des listes produit (tableaux Produits / Contrôle qualité)
+        avec « Réf » + « Désignation » sans jointure dans chaque requête de liste.
+        Les ids nuls sont ignorés.
+        """
+        ids = {int(r) for r in reference_ids if r}
+        if not ids:
+            return {}
+        rows = self.db.scalars(select(Reference).where(Reference.id.in_(ids))).all()
+        return {
+            int(r.id): {"code": r.code, "designation": r.designation or ""} for r in rows
+        }
+
+    def by_code(self, code: str) -> dict[str, Any] | None:
+        clean = str(code or "").strip()
+        if not clean:
+            return None
+        ref = self.db.scalar(select(Reference).where(Reference.code == clean).limit(1))
+        return self._to_dict(ref) if ref else None
+
+    def list_for_sous_ensemble(
+        self, sous_ensemble_id: int | None, include_inactive: bool = False
+    ) -> list[dict[str, Any]]:
+        """Références d'un sous-ensemble, triées (ordre d'affichage puis code).
+
+        Par défaut ne renvoie que les références actives (menus de saisie) ;
+        ``include_inactive=True`` inclut les archivées (écran d'administration).
+        """
+        clean = int(sous_ensemble_id or 0)
+        if not clean:
+            return []
+        stmt = select(Reference).where(Reference.sous_ensemble_id == clean)
+        if not include_inactive:
+            stmt = stmt.where(Reference.is_active.is_(True))
+        stmt = stmt.order_by(Reference.sort_order.asc(), Reference.code.asc())
+        return [self._to_dict(ref) for ref in self.db.scalars(stmt).all()]
+
+    def by_category_map(self, include_inactive: bool = True) -> dict[int, list[dict[str, Any]]]:
+        """Références groupées par sous-ensemble (une seule requête) pour le référentiel.
+
+        ``include_inactive`` par défaut True : l'écran d'administration montre aussi
+        les références archivées. Clé du dict = ``sous_ensemble_id``.
+        """
+        stmt = select(Reference)
+        if not include_inactive:
+            stmt = stmt.where(Reference.is_active.is_(True))
+        stmt = stmt.order_by(
+            Reference.sous_ensemble_id.asc(),
+            Reference.sort_order.asc(),
+            Reference.code.asc(),
+        )
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for ref in self.db.scalars(stmt).all():
+            grouped.setdefault(int(ref.sous_ensemble_id), []).append(self._to_dict(ref))
+        return grouped
+
+    def add(
+        self,
+        sous_ensemble_id: int,
+        code: str,
+        designation: str = "",
+        family_id: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Crée une référence sous un sous-ensemble.
+
+        Le ``code`` est unique dans tout le catalogue : un doublon renvoie
+        ``None`` (création refusée, pas d'écrasement silencieux). ``family_id``
+        est déduit du sous-ensemble s'il n'est pas fourni (lien explicite vers le
+        produit/famille demandé au niveau catalogue).
+
+        Renvoie la référence créée (dict), ou ``None`` si entrée vide/doublon.
+        """
+        clean_code = str(code or "").strip()[:80]
+        clean_sous = int(sous_ensemble_id or 0)
+        if not clean_code or not clean_sous:
+            return None
+        if self.db.scalar(select(Reference.id).where(Reference.code == clean_code).limit(1)):
+            return None
+        resolved_family = (
+            int(family_id)
+            if family_id
+            else self.db.scalar(select(Category.family_id).where(Category.id == clean_sous))
+        )
+        ref = Reference(
+            sous_ensemble_id=clean_sous,
+            family_id=resolved_family,
+            code=clean_code,
+            designation=str(designation or "").strip()[:255],
+        )
+        self.db.add(ref)
+        self.db.flush()
+        return self._to_dict(ref)
+
+    def update(self, reference_id: int, code: str, designation: str) -> bool:
+        """Renomme/édite une référence (code + désignation).
+
+        Un ``code`` déjà porté par une AUTRE référence fait échouer (``False``)
+        pour préserver l'unicité globale. La propagation de la désignation sur les
+        produits rattachés est câblée dans un lot ultérieur (affectation).
+        """
+        ref = self.db.get(Reference, int(reference_id or 0))
+        if ref is None:
+            return False
+        clean_code = str(code or "").strip()[:80]
+        if not clean_code:
+            return False
+        duplicate = self.db.scalar(
+            select(Reference.id)
+            .where(Reference.code == clean_code, Reference.id != ref.id)
+            .limit(1)
+        )
+        if duplicate:
+            return False
+        ref.code = clean_code
+        ref.designation = str(designation or "").strip()[:255]
+        ref.updated_at = utc_now()
+        self.db.flush()
+        return True
+
+    def set_active(self, reference_id: int, is_active: bool) -> bool:
+        """Archive (``is_active=False``) ou réactive une référence.
+
+        L'archivage la retire des menus de saisie sans détruire l'historique des
+        produits qui la portent déjà (règle métier de « suppression »).
+        """
+        ref = self.db.get(Reference, int(reference_id or 0))
+        if ref is None:
+            return False
+        ref.is_active = bool(is_active)
+        ref.updated_at = utc_now()
+        self.db.flush()
+        return True
+
+    def usage_count(self, reference_id: int) -> int:
+        """Nombre de produits (n° de série) rattachés à cette référence."""
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(Product)
+                .where(Product.reference_id == int(reference_id or 0))
+            )
+            or 0
+        )
+
+    def config_count(self, reference_id: int) -> int:
+        """Nombre d'éléments de configuration scopés à cette référence.
+
+        v2.31.0 : champs personnalisés + règles qualité spécifiques à la référence.
+        Sert à bloquer la suppression d'une référence qui porte de la configuration,
+        sans perte silencieuse.
+        """
+        rid = int(reference_id or 0)
+        fields = (
+            self.db.scalar(
+                select(func.count())
+                .select_from(ProductCustomField)
+                .where(ProductCustomField.reference_id == rid)
+            )
+            or 0
+        )
+        rules = (
+            self.db.scalar(
+                select(func.count())
+                .select_from(QualityControlRule)
+                .where(QualityControlRule.reference_id == rid)
+            )
+            or 0
+        )
+        return int(fields) + int(rules)
+
+    def delete_unused(self, reference_id: int) -> tuple[bool, str, int]:
+        """Supprime une référence UNIQUEMENT si rien ne la porte.
+
+        Renvoie ``(supprimée, code, nombre_de_blocages)``. Bloquée si des produits
+        la portent OU si de la configuration (champs perso) lui est rattachée : il
+        faut d'abord réaffecter/supprimer, ou archiver la référence
+        (``set_active(False)``). Aucune perte de donnée.
+        """
+        ref = self.db.get(Reference, int(reference_id or 0))
+        if ref is None:
+            return False, "", 0
+        blockers = self.usage_count(ref.id) + self.config_count(ref.id)
+        if blockers:
+            return False, ref.code, blockers
+        code = ref.code
+        self.db.delete(ref)
+        self.db.flush()
+        return True, code, 0

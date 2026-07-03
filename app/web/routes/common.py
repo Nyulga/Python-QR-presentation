@@ -24,6 +24,7 @@ from app.domain.repositories import (
     ProductFieldRepository,
     ProductRepository,
     QualityControlRepository,
+    ReferenceRepository,
 )
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.services import ProductCatalogService
@@ -31,6 +32,20 @@ from app.domain.services import ProductCatalogService
 
 def redirect_to(path: str, **params: object) -> RedirectResponse:
     return RedirectResponse(route_path(path, **params), status_code=303)
+
+
+def attach_reference_labels(db: Session, rows: list[dict[str, Any]]) -> None:
+    """Ajoute `reference_code` + `reference_designation` aux lignes produit (in place).
+
+    Les lignes portent déjà `reference_id` (via `product_dict`) ; on résout le code
+    + la désignation en un seul appel groupé, pour les colonnes « Réf » /
+    « Désignation » des tableaux Produits et Contrôle qualité (v2.34.0).
+    """
+    ref_map = ReferenceRepository(db).codes_by_ids([row.get("reference_id") for row in rows])
+    for row in rows:
+        info = ref_map.get(row.get("reference_id")) or {}
+        row["reference_code"] = info.get("code", "")
+        row["reference_designation"] = info.get("designation", "")
 
 
 def filter_int(value: object, default: int = 0) -> int:
@@ -172,10 +187,13 @@ def _public_sheet_preview_rows(
 def resolve_rules_family_context(
     categories_repo: CategoryRepository,
     raw_family_id: object,
+    references_repo: ReferenceRepository | None = None,
 ) -> dict:
     """Contexte de famille partagé par les 4 pages Règles.
 
-    Sélectionne la première famille si l'ID est absent ou invalide.
+    Sélectionne la première famille si l'ID est absent ou invalide. Si
+    ``references_repo`` est fourni, ajoute ``references_by_category`` (les
+    références de chaque sous-ensemble, archivées comprises) pour le référentiel.
     """
     families = categories_repo.family_rows()
     fid = filter_int(raw_family_id)
@@ -193,9 +211,13 @@ def resolve_rules_family_context(
         if cat.get("family_id"):
             fam_id = int(cat["family_id"])
             subsets_by_family.setdefault(fam_id, []).append(cat)
+    references_by_category = (
+        references_repo.by_category_map(include_inactive=True) if references_repo else {}
+    )
     return {
         "rules_families": families,
         "rules_selected_family_id": fid,
         "rules_selected_family": selected,
         "rules_subsets_by_family": subsets_by_family,
+        "references_by_category": references_by_category,
     }

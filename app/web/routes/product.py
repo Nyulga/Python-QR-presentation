@@ -34,6 +34,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
+    ReferenceRepository,
     TableColumnLayoutRepository,
     product_dict,
 )
@@ -41,6 +42,7 @@ from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import ProductImportService, RolePolicy
 
 from app.web.routes.common import (
+    attach_reference_labels,
     filter_int,
     redirect_to,
     require_web_user,
@@ -92,7 +94,11 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
     fiche_fields: list[Any] = []
     field_values: dict[int, str] = {}
     if product:
-        fiche_fields = field_repo.active_fields(None, product.sous_ensemble_id)
+        # Deux niveaux : globaux + spécifiques du sous-ensemble (communs) + ceux
+        # propres à la référence du produit (v2.33.0).
+        fiche_fields = field_repo.active_fields(
+            None, product.sous_ensemble_id, product.reference_id
+        )
         field_values = field_repo.values_for_product(product.id)
     login_error = request.session.pop("login_error", "")
     return render(
@@ -154,6 +160,9 @@ async def products(
         product_type_filter,
         product_family_filter,
     )
+    # Colonnes « Réf » / « Désignation » (v2.34.0) : enrichit les lignes (qui ne
+    # portent que reference_id) avec le code + la désignation de la référence.
+    attach_reference_labels(db, product_rows)
     custom_fields = field_repo.table_fields()
     product_labels = settings_repo.product_field_labels()
     default_product_columns = TableColumnLayoutRepository.product_columns(
@@ -412,6 +421,7 @@ async def product_attributes(
     msg: str = "",
     product_family_id: int | str = 0,
     category_id: int | str = 0,
+    reference_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -423,7 +433,9 @@ async def product_attributes(
     system_stages = settings_repo.product_system_field_stages()
     field_repo = ProductFieldRepository(db)
     categories_repo = CategoryRepository(db)
-    rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
+    rules_ctx = resolve_rules_family_context(
+        categories_repo, product_family_id, ReferenceRepository(db)
+    )
 
     # Sous-ensemble sélectionné (bloc « Informations spécifiques »). Doit appartenir
     # à la famille courante ; à défaut le premier sous-ensemble, sinon aucun.
@@ -438,17 +450,63 @@ async def product_attributes(
     )
 
     global_fields = field_repo.global_fields()
-    specific_fields = (
+    # Deux niveaux (v2.33.0) : les champs spécifiques d'un sous-ensemble se
+    # répartissent en COMMUNS (reference_id NULL, partagés par toutes ses
+    # références) et PROPRES à une référence (reference_id renseigné).
+    all_specific_fields = (
         field_repo.fields_for_category(selected_subset_id) if selected_subset_id else []
+    )
+    specific_fields = [f for f in all_specific_fields if not f.get("reference_id")]
+    reference_fields_by_id: dict[int, list[dict[str, Any]]] = {}
+    for field in all_specific_fields:
+        rid = field.get("reference_id")
+        if rid:
+            reference_fields_by_id.setdefault(int(rid), []).append(field)
+
+    # Référence sélectionnée pour l'aperçu cumulé (Lot C) : param ``reference_id``
+    # sinon la première référence ACTIVE du sous-ensemble (à défaut la première,
+    # sinon aucune). L'aperçu de droite cumule les infos communes du sous-ensemble
+    # et les infos PROPRES à cette référence.
+    sub_references = rules_ctx["references_by_category"].get(selected_subset_id, [])
+    ref_ids = {int(r["id"]) for r in sub_references}
+    selected_reference_id = filter_int(reference_id)
+    if selected_reference_id not in ref_ids:
+        active_refs = [r for r in sub_references if r.get("is_active")]
+        fallback = active_refs[0] if active_refs else (sub_references[0] if sub_references else None)
+        selected_reference_id = int(fallback["id"]) if fallback else 0
+    selected_reference = next(
+        (r for r in sub_references if int(r["id"]) == selected_reference_id), None
     )
 
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
     # ligne selon la bascule « afficher sur la fiche ».
+    # v2.34.2 : « Produit » (famille) et « Sous-ensemble » suivent la sélection ; le
+    # n° de série est un exemple GÉNÉRIQUE (non lié à une famille). Statut / Client /
+    # Date restent des exemples fixes (valeurs d'illustration).
+    selected_family = rules_ctx.get("rules_selected_family") or {}
+    preview_family = (
+        (selected_subset or {}).get("family_name") or selected_family.get("name") or "—"
+    )
+    preview_serial = "SN000042"
     sheet_fixed_rows = [
-        {"label": "Numero de serie", "value": "MUZA0042"},
-        {"label": "Produit", "value": "MUZA"},
-        {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "Carte LED"},
+        {"label": "Numero de serie", "value": preview_serial},
+        {"label": "Produit", "value": preview_family},
+        {"label": "Sous-ensemble", "value": selected_subset["nom"] if selected_subset else "—"},
+    ]
+    # Réf + Désignation mises en avant dans l'aperçu (Lot C).
+    if selected_reference:
+        sheet_fixed_rows.append(
+            {"label": "Réf", "value": selected_reference["code"], "highlight": True}
+        )
+        sheet_fixed_rows.append(
+            {
+                "label": "Désignation",
+                "value": selected_reference["designation"] or "—",
+                "highlight": True,
+            }
+        )
+    sheet_fixed_rows += [
         {"label": "Statut", "value": "Produit fabriqué"},
         {"label": "Client", "value": "Innled"},
         {"label": "Date fabrication", "value": "13/06/2026"},
@@ -460,6 +518,7 @@ async def product_attributes(
             "label": field["label"],
             "value": (field["options"][0] if field.get("options") else "Valeur exemple"),
             "is_active": bool(field.get("is_active")),
+            "entry_stage": field.get("entry_stage", "general"),
         }
 
     return render(
@@ -485,12 +544,20 @@ async def product_attributes(
             "system_field_stages": list(AppSettingRepository.SYSTEM_FIELD_STAGES),
             "global_attribute_classes": global_fields,
             "specific_attribute_classes": specific_fields,
+            "reference_fields_by_id": reference_fields_by_id,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
+            "selected_reference": selected_reference,
+            "selected_reference_id": selected_reference_id,
+            "preview_family": preview_family,
+            "preview_serial": preview_serial,
             "sheet_fixed_rows": sheet_fixed_rows,
             "sheet_global_rows": [_preview_row(f) for f in global_fields],
             "sheet_specific_rows": [_preview_row(f) for f in specific_fields],
+            "sheet_reference_rows": [
+                _preview_row(f) for f in reference_fields_by_id.get(selected_reference_id, [])
+            ],
         },
     )
 
@@ -556,17 +623,15 @@ async def product_create(
                 for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
             ],
             "custom_fields": field_repo.active_fields("general"),
-            # Champs spécifiques au sous-ensemble du produit (toutes étapes) :
-            # saisis et affichés sur la fiche. (v2.17.0)
+            # Champs spécifiques saisis/affichés sur la fiche (toutes étapes) :
+            # communs au sous-ensemble + propres à la référence du produit (deux
+            # niveaux, v2.33.0). Un produit sans référence ne voit que les communs.
             "specific_custom_fields": (
-                [
-                    field
-                    for field in field_repo.fields_for_category(
-                        int((product_detail or {}).get("sous_ensemble_id") or 0)
-                    )
-                    if field.get("is_active")
-                ]
-                if product_detail and (product_detail.get("sous_ensemble_id"))
+                field_repo.active_specific_fields(
+                    int(product_detail["sous_ensemble_id"]),
+                    reference_id=int(product_detail.get("reference_id") or 0) or None,
+                )
+                if product_detail and product_detail.get("sous_ensemble_id")
                 else []
             ),
             "specific_subset_name": (product_detail or {}).get("produit") if product_detail else "",
@@ -581,7 +646,15 @@ async def product_create(
             "product_categories": categories.all_rows(),
             "product_category_tree": categories.category_tree(),
             "unassigned_product": UNASSIGNED_PRODUCT,
-            **(resolve_rules_family_context(categories, product_family_id) if not serial else {}),
+            # Références pour la cascade d'affectation — nécessaires MÊME avec un n°
+            # scanné (le bloc resolve_rules_family_context ci-dessous n'est ajouté
+            # qu'en mode catalogue, sans n°).
+            "references_by_category": ReferenceRepository(db).by_category_map(include_inactive=False),
+            **(
+                resolve_rules_family_context(categories, product_family_id, ReferenceRepository(db))
+                if not serial
+                else {}
+            ),
             "rules_active_tab": "structure",
         },
     )

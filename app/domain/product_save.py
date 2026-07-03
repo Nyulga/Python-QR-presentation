@@ -67,6 +67,9 @@ class ProductSaveCommand:
     commentaire: str
     is_admin: bool
     user: User
+    # v2.31.0 : référence (version) choisie à l'affectation. None = non fournie
+    # (mobile/legacy) → l'affectation reste au niveau sous-ensemble.
+    reference_id: int | None = None
     custom_form_values: dict[int, str] = field(default_factory=dict)
 
 
@@ -156,6 +159,7 @@ class ProductSaveService:
             "serial": command.serial,
             "produit": command.product_name,
             "sous_ensemble_id": command.product_category_id,
+            "reference_id": command.reference_id or None,
             "product_family_id": command.product_family_id or None,
             "statut": command.status_value,
             "emplacement": command.emplacement_value,
@@ -195,6 +199,20 @@ class ProductSaveService:
 
         logger = ProductLogger(self.db)
         logger.log(command.user, command.serial, action, old_snapshot, new)
+        # Verrouillage affectation : trace explicite d'un changement de sous-ensemble
+        # ou de référence sur un produit DÉJÀ affecté (exigence PO — entrée dédiée,
+        # filtrable, en plus du diff porté par le log ``updated`` générique).
+        if old_snapshot and previous_product != UNASSIGNED_PRODUCT and new:
+            old_subset = old_snapshot.get("sous_ensemble_id")
+            old_reference = old_snapshot.get("reference_id")
+            if old_subset != new.sous_ensemble_id or old_reference != new.reference_id:
+                logger.log(
+                    command.user,
+                    command.serial,
+                    "affectation_modifiee",
+                    {"sous_ensemble_id": old_subset, "reference_id": old_reference},
+                    {"sous_ensemble_id": new.sous_ensemble_id, "reference_id": new.reference_id},
+                )
         if custom_changed:
             logger.log(command.user, command.serial, "custom_fields_updated", custom_old, custom_new)
         self.db.commit()

@@ -349,6 +349,10 @@ class TableColumnLayoutRepository:
                 "ui_key": "products.column_family",
                 "label": texts.get("products.column_family")
                 or product_labels.get("product_family", "Produit"),
+                # v2.34.0 : la famille (« Produit ») n'est plus qu'un tri auto-dérivé
+                # du sous-ensemble → masquée par défaut, réactivable dans le
+                # personnalisateur de colonnes.
+                "default_visible": False,
             },
             {
                 "id": "produit",
@@ -356,6 +360,18 @@ class TableColumnLayoutRepository:
                 "ui_key": "products.column_product",
                 "label": texts.get("products.column_product")
                 or product_labels.get("produit", "Sous-ensemble"),
+            },
+            {
+                "id": "reference_code",
+                "kind": "reference_code",
+                "ui_key": "products.column_reference",
+                "label": texts.get("products.column_reference") or "Réf",
+            },
+            {
+                "id": "reference_designation",
+                "kind": "reference_designation",
+                "ui_key": "products.column_designation",
+                "label": texts.get("products.column_designation") or "Désignation",
             },
             {
                 "id": "statut",
@@ -413,6 +429,9 @@ class TableColumnLayoutRepository:
                     "ui_key": "products.column_updated_by",
                     "label": texts.get("products.column_updated_by")
                     or product_labels.get("updated_by", "Derniere modif par"),
+                    # v2.34.0 : métadonnées masquées par défaut (réactivables dans le
+                    # personnalisateur) — la vue par défaut suit la liste demandée PO.
+                    "default_visible": False,
                 },
                 {
                     "id": "updated_at",
@@ -420,6 +439,7 @@ class TableColumnLayoutRepository:
                     "ui_key": "products.column_updated_at",
                     "label": texts.get("products.column_updated_at")
                     or product_labels.get("updated_at", "Derniere modif le"),
+                    "default_visible": False,
                 },
                 {
                     "id": "action",

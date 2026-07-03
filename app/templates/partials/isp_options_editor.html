@@ -1,0 +1,23 @@
+{# Éditeur « Choix du menu déroulant » harmonisé (.isp-), réutilisé par les cartes
+   sous-ensemble ET référence pour éditer les valeurs d'une information EXISTANTE.
+   Une information avec des valeurs => menu déroulant côté opérateur ; sans valeur
+   => saisie libre. Contexte attendu : field (dict avec .id + .options).
+   Câblage back (inchangé) : field_option_<id>[] (valeurs existantes, éditables /
+   supprimables) + field_new_option_<id> (une valeur à ajouter au prochain save).
+   Le bouton × réutilise le handler JS data-remove-reference-row (retire .reference-row). #}
+<div class="isp-opts" style="flex-basis:100%">
+  <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
+  <div class="isp-optlist">
+    {% for opt in field.options %}
+      <div class="reference-row isp-optrow">
+        <input class="isp-optinput" name="field_option_{{ field.id }}[]" value="{{ opt }}" maxlength="80">
+        <button type="button" class="isp-pill-x" data-remove-reference-row aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}">×</button>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="isp-optadd">
+    <input class="isp-optinput" name="field_new_option_{{ field.id }}" data-isp-optbase="field_option_{{ field.id }}" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter une valeur, ex : V4') }}" maxlength="80">
+    <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-isp-optadd>+ {{ ui_text('attributes.add_value', 'valeur') }}</button>
+  </div>
+  <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre. Ajoutez-en autant que nécessaire, puis Enregistrer.') }}</p>
+</div>

@@ -26,6 +26,7 @@ from app.domain.models import (
     QualityControl,
     QualityControlHistory,
     QualityControlRule,
+    Reference,
     User,
     utc_now,
 )
@@ -102,6 +103,7 @@ class QualityControlRuleRepository:
     PRODUCT_SCOPE_PREFIX = "__product__:"
     FAMILY_SCOPE_PREFIX = "family:"
     SUBSET_SCOPE_PREFIX = "subset:"
+    REFERENCE_SCOPE_PREFIX = "reference:"
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -129,6 +131,11 @@ class QualityControlRuleRepository:
         clean_id = int(category_id or 0)
         return f"{cls.SUBSET_SCOPE_PREFIX}{clean_id}" if clean_id else ""
 
+    @classmethod
+    def reference_target_key(cls, reference_id: int | None) -> str:
+        clean_id = int(reference_id or 0)
+        return f"{cls.REFERENCE_SCOPE_PREFIX}{clean_id}" if clean_id else ""
+
     @staticmethod
     def default_rules(product_name: str = "", *, sous_ensemble_id: int | None = None, product_family_id: int | None = None) -> list[dict[str, Any]]:
         return [
@@ -137,6 +144,7 @@ class QualityControlRuleRepository:
                 "product_name": product_name,
                 "product_family_id": product_family_id,
                 "sous_ensemble_id": sous_ensemble_id,
+                "reference_id": None,
                 "target_key": QualityControlRuleRepository.subset_target_key(sous_ensemble_id)
                 or QualityControlRuleRepository.family_target_key(product_family_id)
                 or product_name,
@@ -153,7 +161,8 @@ class QualityControlRuleRepository:
     @staticmethod
     def _rule_dict(rule: QualityControlRule) -> dict[str, Any]:
         target_key = (
-            QualityControlRuleRepository.subset_target_key(rule.sous_ensemble_id)
+            QualityControlRuleRepository.reference_target_key(rule.reference_id)
+            or QualityControlRuleRepository.subset_target_key(rule.sous_ensemble_id)
             or QualityControlRuleRepository.family_target_key(rule.product_family_id)
             or rule.product_name
         )
@@ -162,6 +171,7 @@ class QualityControlRuleRepository:
             "product_name": rule.product_name,
             "product_family_id": rule.product_family_id,
             "sous_ensemble_id": rule.sous_ensemble_id,
+            "reference_id": rule.reference_id,
             "target_key": target_key,
             "label": rule.label,
             "step_order": rule.step_order,
@@ -194,6 +204,25 @@ class QualityControlRuleRepository:
                 "product_family_id": int(family.id),
                 "sous_ensemble_id": None,
                 "display_name": family.name,
+            }
+
+        if clean_target.startswith(self.REFERENCE_SCOPE_PREFIX):
+            try:
+                reference_id = int(clean_target.removeprefix(self.REFERENCE_SCOPE_PREFIX))
+            except ValueError:
+                return None
+            reference = self.db.get(Reference, reference_id)
+            if reference is None:
+                return None
+            category = self.db.get(Category, reference.sous_ensemble_id)
+            return {
+                "scope": "reference",
+                "target_key": self.reference_target_key(reference.id),
+                "product_name": category.nom if category else "",
+                "product_family_id": reference.family_id,
+                "sous_ensemble_id": reference.sous_ensemble_id,
+                "reference_id": int(reference.id),
+                "display_name": reference.code,
             }
 
         if clean_target.startswith(self.SUBSET_SCOPE_PREFIX):
@@ -240,21 +269,35 @@ class QualityControlRuleRepository:
     def _target_filter(self, descriptor: dict[str, Any]) -> Any:
         product_family_id = descriptor.get("product_family_id")
         sous_ensemble_id = descriptor.get("sous_ensemble_id")
+        reference_id = descriptor.get("reference_id")
         legacy_name = str(descriptor.get("product_name") or "")
+        if reference_id:
+            return QualityControlRule.reference_id == int(reference_id)
+        # Les niveaux famille / sous-ensemble / produit NE capturent JAMAIS une
+        # règle scopée référence : celle-ci porte le sous_ensemble_id ET le
+        # product_name du parent (donc le fallback legacy product_name la
+        # rattraperait). On impose reference_id IS NULL à tous ces niveaux.
+        no_reference = QualityControlRule.reference_id.is_(None)
         if sous_ensemble_id:
-            return or_(
-                QualityControlRule.sous_ensemble_id == int(sous_ensemble_id),
-                QualityControlRule.product_name == legacy_name,
+            return and_(
+                no_reference,
+                or_(
+                    QualityControlRule.sous_ensemble_id == int(sous_ensemble_id),
+                    QualityControlRule.product_name == legacy_name,
+                ),
             )
         if product_family_id:
-            return or_(
-                and_(
-                    QualityControlRule.product_family_id == int(product_family_id),
-                    QualityControlRule.sous_ensemble_id.is_(None),
+            return and_(
+                no_reference,
+                or_(
+                    and_(
+                        QualityControlRule.product_family_id == int(product_family_id),
+                        QualityControlRule.sous_ensemble_id.is_(None),
+                    ),
+                    QualityControlRule.product_name == legacy_name,
                 ),
-                QualityControlRule.product_name == legacy_name,
             )
-        return QualityControlRule.product_name == legacy_name
+        return and_(no_reference, QualityControlRule.product_name == legacy_name)
 
     def _rule_target_key(self, rule: QualityControlRule) -> str:
         return (
@@ -292,6 +335,7 @@ class QualityControlRuleRepository:
         sous_ensemble_id: int | None,
         product_family_id: int | None = None,
         product_name: str = "",
+        reference_id: int | None = None,
     ) -> list[dict[str, Any]]:
         family_rules: list[dict[str, Any]] = []
         if product_family_id:
@@ -303,7 +347,16 @@ class QualityControlRuleRepository:
             self.subset_target_key(sous_ensemble_id) or product_name,
             default_if_missing=True,
         )
-        return family_rules + subset_rules
+        # v2.31.0 : contrôles spécifiques à la référence, EN PLUS de ceux du
+        # sous-ensemble. Pas de défaut : une référence sans règle propre hérite
+        # simplement des contrôles de son sous-ensemble.
+        reference_rules: list[dict[str, Any]] = []
+        if reference_id:
+            reference_rules = self.active_for_target(
+                self.reference_target_key(reference_id),
+                default_if_missing=False,
+            )
+        return family_rules + subset_rules + reference_rules
 
     def active_for_product(self, product_name: str, product_family: str = "") -> list[dict[str, Any]]:
         """Combine les controles du Produit complet et ceux du sous-ensemble.
@@ -470,6 +523,7 @@ class QualityControlRuleRepository:
             product_name=clean_product,
             product_family_id=descriptor.get("product_family_id"),
             sous_ensemble_id=descriptor.get("sous_ensemble_id"),
+            reference_id=descriptor.get("reference_id"),
             label=clean_label,
             step_order=clean_step_order,
             step_name=clean_step_name,
@@ -497,8 +551,13 @@ class QualityControlRuleRepository:
             return False
         clean_step_order = self._step_order(step_order)
         clean_step_name = self._step_name(step_name, clean_step_order)
-        if rule.sous_ensemble_id:
-            target_filter = QualityControlRule.sous_ensemble_id == rule.sous_ensemble_id
+        if rule.reference_id:
+            target_filter = QualityControlRule.reference_id == rule.reference_id
+        elif rule.sous_ensemble_id:
+            target_filter = and_(
+                QualityControlRule.sous_ensemble_id == rule.sous_ensemble_id,
+                QualityControlRule.reference_id.is_(None),
+            )
         elif rule.product_family_id:
             target_filter = and_(
                 QualityControlRule.product_family_id == rule.product_family_id,

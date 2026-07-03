@@ -21,6 +21,7 @@ from app.domain.repositories import (
     CategoryRepository,
     ProductFieldRepository,
     ProductLogger,
+    ReferenceRepository,
 )
 from app.domain.services import ProductCatalogService
 from app.web.routes.common import (
@@ -142,6 +143,95 @@ async def product_family_delete(request: Request, db: Session = Depends(get_db))
             ),
         )
     return redirect_to("/products/create", msg="Produit introuvable.")
+
+
+def _reference_catalog(db: Session) -> ProductCatalogService:
+    """Service catalogue équipé du repo références (CRUD du référentiel)."""
+    return ProductCatalogService(
+        CategoryRepository(db),
+        ProductFieldRepository(db),
+        ProductLogger(db),
+        ReferenceRepository(db),
+    )
+
+
+def _redirect_create_family(form: Any, msg: str) -> RedirectResponse:
+    """Retour à l'écran d'origine (référentiel OU personnalisation) en conservant le
+    contexte : Produit courant + sous-ensemble sélectionné (page personnalisation)."""
+    target = str(form.get("redirect_to", "")).strip()
+    if target not in {"/products/attributes", "/products/create"}:
+        target = "/products/create"
+    params: dict = {"msg": msg}
+    fid = filter_int(form.get("product_family_id", 0))
+    if fid:
+        params["product_family_id"] = fid
+    cid = filter_int(form.get("category_id", 0))
+    if cid and target == "/products/attributes":
+        params["category_id"] = cid
+    return redirect_to(target, **params)
+
+
+@router.post("/products/references", name="product_references_save")
+async def product_references_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    result = _reference_catalog(db).save_product_references(form, user)
+    db.commit()
+    parts: list[str] = []
+    if result["new_reference"]:
+        parts.append("1 référence ajoutée.")
+    if result["renamed"]:
+        parts.append(f"{result['renamed']} référence(s) mise(s) à jour.")
+    return _redirect_create_family(form, " ".join(parts) or "Aucune modification detectee.")
+
+
+@router.post("/products/references/delete", name="product_reference_delete")
+async def product_reference_delete(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    result = _reference_catalog(db).delete_product_reference(
+        ProductCatalogService._to_int(form.get("reference_id", "0")),
+        user,
+    )
+    if result["deleted"]:
+        db.commit()
+        return _redirect_create_family(form, f"Référence {result['label']} supprimée.")
+    db.rollback()
+    if result["label"] and result["usage_count"]:
+        return _redirect_create_family(
+            form,
+            f"Suppression impossible : la référence {result['label']} est utilisée par "
+            f"{result['usage_count']} élément(s) (produits / champs / règles). "
+            "Archivez-la ou réaffectez d'abord.",
+        )
+    return _redirect_create_family(form, "Référence introuvable.")
+
+
+@router.post("/products/references/archive", name="product_reference_archive")
+async def product_reference_archive(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    reference_id = ProductCatalogService._to_int(form.get("reference_id", "0"))
+    # Bascule : reference_active=1 réactive, 0 archive (input caché du template).
+    is_active = ProductCatalogService._is_truthy(form.get("reference_active", "0"))
+    changed = _reference_catalog(db).set_reference_active(reference_id, is_active, user)
+    db.commit()
+    label = "réactivée" if is_active else "archivée"
+    return _redirect_create_family(
+        form, f"Référence {label}." if changed else "Référence introuvable."
+    )
 
 
 def _apply_system_attributes(form, db: Session, user) -> None:

@@ -15,6 +15,7 @@ def product_dict(product: Product | None) -> dict[str, Any] | None:
         "serial": product.serial,
         "product_family_id": product.product_family_id,
         "sous_ensemble_id": product.sous_ensemble_id,
+        "reference_id": product.reference_id,
         "produit": product.produit,
         "statut": product.statut,
         "emplacement": product.emplacement,

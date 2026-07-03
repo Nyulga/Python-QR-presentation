@@ -198,6 +198,10 @@
                   <td data-label="{{ column.label }}">{{ product.product_family or "" }}</td>
                 {% elif column.kind == "produit" %}
                   <td data-label="{{ column.label }}">{{ product.produit }}</td>
+                {% elif column.kind == "reference_code" %}
+                  <td data-label="{{ column.label }}">{{ product.reference_code or "" }}</td>
+                {% elif column.kind == "reference_designation" %}
+                  <td data-label="{{ column.label }}">{{ product.reference_designation or "" }}</td>
                 {% elif column.kind == "statut" %}
                   <td data-label="{{ column.label }}">{{ status_chip(product.statut) }}</td>
                 {% elif column.kind == "emplacement" %}
