@@ -2899,7 +2899,16 @@ class MainActivity : AppCompatActivity() {
       // M20 : reference choisie (null si aucune -> le serveur conserve l'ancienne).
       val selectedReferenceId =
         referenceOptions.firstOrNull { it.code == selected(referenceSpinner) }?.id
-      saveProductFromEditor(
+      // M20 point c : reference obligatoire quand le sous-ensemble en propose. Garde-fou
+      // UX (retour immediat) ; le serveur reste la source de verite (400/409). Si le
+      // sous-ensemble n'a aucune reference, on laisse passer (le serveur tranchera).
+      if (referenceOptions.isNotEmpty() && selectedReferenceId == null) {
+        addText(
+          "Reference obligatoire : choisis une reference pour ce sous-ensemble.",
+          textSize = 15f,
+          bold = true
+        )
+      } else saveProductFromEditor(
         serialInput.text?.toString().orEmpty(),
         apiProduct,
         newProductInput?.text?.toString().orEmpty(),
