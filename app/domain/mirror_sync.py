@@ -474,6 +474,8 @@ class MirrorSyncService:
               p.product_family_id,
               f.name AS product_family,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
+              r.code AS reference_code,
+              r.designation AS reference_designation,
               p.statut,
               p.client,
               p.date_fab,
@@ -487,6 +489,7 @@ class MirrorSyncService:
             FROM Serial_Number p
             LEFT JOIN product_families f ON f.id = p.product_family_id
             LEFT JOIN sous_ensemble_produit c ON c.id = p.sous_ensemble_id
+            LEFT JOIN product_references r ON r.id = p.reference_id
             LEFT JOIN controles_qualite q ON q.serial = p.serial
             WHERE p.deleted_at IS NULL
             ORDER BY p.id
@@ -547,6 +550,29 @@ class MirrorSyncService:
                         "label": self.PUBLIC_FIELDS[field]["label"],
                         "value": self._public_value(value_by_field.get(field)),
                         "source": self.PUBLIC_FIELDS[field]["source"],
+                    }
+                )
+            # Référence + désignation : TOUJOURS exposées sur la fiche publique
+            # (exigence campagne références), indépendamment des champs choisis en
+            # réglage. Affichées seulement si le produit porte une référence.
+            ref_code = str(row.get("reference_code") or "").strip()
+            ref_designation = str(row.get("reference_designation") or "").strip()
+            if ref_code:
+                payload.append(
+                    {
+                        "key": "reference_code",
+                        "label": "Référence",
+                        "value": ref_code,
+                        "source": "product_references.code",
+                    }
+                )
+            if ref_designation:
+                payload.append(
+                    {
+                        "key": "reference_designation",
+                        "label": "Désignation",
+                        "value": ref_designation,
+                        "source": "product_references.designation",
                     }
                 )
             custom_payload = custom_values.get(int(row["id"]), [])
