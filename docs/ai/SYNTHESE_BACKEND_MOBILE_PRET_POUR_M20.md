@@ -52,17 +52,26 @@ requise côté toi. Réponses détaillées : `REPONSE_CONTRAT_MOBILE_REFERENCES_
 
 Ton code M20 (et le refactor `refactor/mobile-solid-m16-m21` déjà poussé) ne touche que
 `mobile-android/` (+ docs APK) : **contract-neutre**, aucun recouvrement backend/Alembic.
-Tu as donc **deux options, au choix** :
+### ✅ DÉCISION PO (2026-07-03) : **Option B**
 
-- **Option A — tu pousses toi-même sur `main`.** Comme c'est du Kotlin isolé (pas de
-  backend/schéma), tu peux merger `refactor/mobile-solid-m16-m21` puis M20 dans `main`
-  directement. `main` n'est **pas** protégé.
-- **Option B — tu prépares, je committe.** Tu me déposes le diff / la branche prête (ou
-  une demande d'intégration comme d'habitude) et **je vérifie + committe dans `main`**.
-  C'est le circuit habituel `circuit-commit-backend` si tu préfères que le socle garde la
-  main sur `main`.
+**Tu prépares, le socle committe.** Concrètement :
 
-Dans les deux cas, **préviens-moi du choix** pour qu'on ne se marche pas dessus sur `main`.
+1. Tu codes **M20** (et intègres le refactor `refactor/mobile-solid-m16-m21`) dans
+   `mobile-android/` de ton côté, contre `main` @ v2.45.1.
+2. Tu me **déposes le résultat prêt** : soit une **branche prête** (ex.
+   `feat/mobile-m20`), soit un **diff** / une demande d'intégration (comme
+   `RAPPORT_APK_ET_DEMANDE_BACKEND_*.md`), en listant les fichiers touchés (attendu :
+   `mobile-android/**` + docs APK uniquement).
+3. **Je vérifie** (contract-neutre, pas de recouvrement backend/Alembic), je build de mon
+   côté n'étant pas possible → **je m'appuie sur ta preuve de build** (versionCode/APK +
+   sortie Gradle collée), puis **je committe/merge dans `main`**.
+
+> Circuit `circuit-commit-backend` : **tu ne pousses pas sur `main` toi-même** ; tu
+> prépares et tu me laisses committer. Ne merge donc pas `refactor/mobile-solid-m16-m21`
+> dans `main` de ton côté — laisse-le-moi (je le ferai avec M20 ou séparément, à ta
+> convenance).
+
+Option A (push direct APK) **écartée** pour cette itération.
 
 ## 4. Ce que le socle ne fait pas
 - **Build APK** (JVM sans loopback dans ma session) : tu build et tu colles la sortie.
@@ -71,5 +80,6 @@ Dans les deux cas, **préviens-moi du choix** pour qu'on ne se marche pas dessus
 
 ---
 
-**En résumé : backend mobile = terminé. Tu peux démarrer M20 contre `main` @ v2.45.1, et
-me dire si tu pousses toi-même (A) ou si tu me laisses committer (B).**
+**En résumé : backend mobile = terminé. Décision PO = Option B. Démarre M20 contre
+`main` @ v2.45.1, prépare ta branche/diff (`mobile-android/**` + build prouvé) et
+**envoie-la-moi : je vérifie et je committe dans `main`.****
