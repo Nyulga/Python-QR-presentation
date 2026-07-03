@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.40.0
+
+**feat(mobile) : contrat Références exposé sur `/api/mobile/*` (points a/b/d — additif, zéro rupture).**
+
+Aligne les endpoints mobiles sur le socle Références (v2.31→2.38) pour débloquer le
+lot APK M20. **Aucune migration, aucun changement de comportement** (tout est additif).
+
+- **(a) Session** (`login` / `me`, `mobile_base_payload`) expose la cascade :
+  `reference_tree` (map `sous_ensemble_id → [références actives]`) + `references`
+  (liste à plat). Objet référence = `{ id, sous_ensemble_id, family_id, code,
+  designation, is_active }`. Archivées exclues.
+- **(b) `GET /scan/check`** expose `reference_id` / `reference_code` /
+  `reference_designation` **au niveau racine** (toujours présents ; `null` / `""`
+  quand le n° n'est pas affecté). Restaient jusqu'ici uniquement imbriqués dans
+  `product`.
+- **(d) Plan QC par référence** : `active_by_product_ids` passe désormais le
+  `reference_id` du produit au résolveur → les règles QC **propres à la référence**
+  s'ajoutent à celles du sous-ensemble (transparent pour l'APK). Sans référence,
+  comportement historique inchangé.
+
+Non inclus (choix PO) : le point **c** (`reference_id` *obligatoire* à l'affectation
+avec 400/409) — laissé backward-safe pour l'instant.
+
 ## 2.39.0
 
 **feat(mobile) : avertissement (non bloquant) avant réécriture d'un contrôle qualité au rescan production.** *(Préparé sur `feat/mobile-qc-overwrite-warning`, intégré à `main` après la campagne références.)*

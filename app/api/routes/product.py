@@ -44,6 +44,7 @@ from app.domain.repositories import (
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    ReferenceRepository,
     product_dict,
 )
 from app.domain.quality_details import quality_overwrite_reason
@@ -117,6 +118,16 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
     quality = QualityControlRepository(db).find_by_serial(serial)
     payload["quality_control"] = quality
     payload["quality_labels"] = QUALITY_RESULT_LABELS
+    # Référence au niveau racine (contrat mobile C15) : toujours présents, null / ""
+    # tant que le n° n'est pas affecté. code/designation résolus depuis la référence.
+    reference = (
+        ReferenceRepository(db).by_id(product.reference_id)
+        if product and product.reference_id
+        else None
+    )
+    payload["reference_id"] = product.reference_id if product else None
+    payload["reference_code"] = (reference or {}).get("code", "")
+    payload["reference_designation"] = (reference or {}).get("designation", "")
     payload["needs_product_type"] = bool(
         product and product.deleted_at is None and product.produit == UNASSIGNED_PRODUCT
     )

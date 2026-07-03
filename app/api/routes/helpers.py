@@ -31,6 +31,7 @@ from app.domain.repositories import (
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    ReferenceRepository,
 )
 from app.domain.services import RolePolicy
 
@@ -61,6 +62,12 @@ async def request_data(request: Request) -> dict[str, Any]:
 def mobile_session_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
     policy = RolePolicy(user.role)
     settings_repo = AppSettingRepository(categories.db)
+    # Cascade Références (contrat mobile C15) exposée dès la session (login/me) :
+    # `reference_tree` = map sous_ensemble_id -> [références actives] pour le menu
+    # déroulant après le choix du sous-ensemble ; `references` = même liste à plat.
+    # Objet réf. = { id, sous_ensemble_id, family_id, code, designation, is_active }.
+    reference_tree = ReferenceRepository(categories.db).by_category_map(include_inactive=False)
+    references_flat = [ref for refs in reference_tree.values() for ref in refs]
     return {
         "user": {"username": user.username, "role": user.role},
         "csrf_token": csrf_token(request),
@@ -68,6 +75,8 @@ def mobile_session_payload(request: Request, user: User, categories: CategoryRep
         "product_families": categories.family_rows(),
         "product_categories": categories.category_payload(),
         "category_tree": categories.category_tree(),
+        "references": references_flat,
+        "reference_tree": reference_tree,
         "statuses": policy.statuses(),
         "system_field_options": settings_repo.product_system_field_options(),
         "site_url": str(request.base_url),
@@ -83,6 +92,12 @@ def require_mobile_role(user: User, roles: tuple[str, ...]) -> User:
 def mobile_base_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
     policy = RolePolicy(user.role)
     settings_repo = AppSettingRepository(categories.db)
+    # Cascade Références (contrat mobile C15) : arbre sous_ensemble_id -> [références
+    # actives] pour alimenter le menu déroulant après le choix du sous-ensemble, +
+    # liste à plat pour un accès direct. Archivées exclues (l'opérateur ne les choisit
+    # pas). Objet réf. = { id, sous_ensemble_id, family_id, code, designation, is_active }.
+    reference_tree = ReferenceRepository(categories.db).by_category_map(include_inactive=False)
+    references_flat = [ref for refs in reference_tree.values() for ref in refs]
     return {
         "user": {"username": user.username, "role": user.role},
         "csrf_token": csrf_token(request),
@@ -94,6 +109,8 @@ def mobile_base_payload(request: Request, user: User, categories: CategoryReposi
         "category_tree": categories.category_tree(),
         "all_categories": categories.selectable_categories(),
         "operator_categories": categories.selectable_categories(),
+        "references": references_flat,
+        "reference_tree": reference_tree,
         "statuses": policy.statuses(),
         "unassigned_product": UNASSIGNED_PRODUCT,
         "system_field_options": settings_repo.product_system_field_options(),

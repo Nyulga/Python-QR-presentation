@@ -403,6 +403,10 @@ class QualityControlRuleRepository:
                 int(sous_ensemble_id or 0) or None,
                 int(product_family_id or 0) or None,
                 product_name,
+                # v2.40.0 : applique aussi les règles QC PROPRES à la référence du
+                # produit (le résolveur les ajoute à celles du sous-ensemble). Sans
+                # reference_id, comportement historique (règles réf. exclues).
+                reference_id=int(product.get("reference_id") or 0) or None,
             )
             if sous_ensemble_id:
                 rules_by_product[int(sous_ensemble_id)] = rules
