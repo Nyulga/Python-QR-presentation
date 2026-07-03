@@ -159,6 +159,11 @@
                     </div>
                     <input type="hidden" name="field_entry_stage_{{ field.id }}" value="{{ 'logistique' if _logi else 'production' }}" data-isp-seg-input>
                     {% include "partials/isp_options_editor.html" %}
+                    <div class="isp-sheetrow" style="flex-basis:100%;display:flex;align-items:center;gap:10px">
+                      <input type="hidden" name="field_show_in_sheet_{{ field.id }}" value="{{ 1 if field.show_in_manufacturing_sheet else 0 }}" data-isp-sheet>
+                      <button type="button" class="isp-toggle isp-toggle--sm{% if field.show_in_manufacturing_sheet %} is-on{% endif %}" data-isp-sheet-toggle aria-label="{{ ui_text('attributes.sheet_toggle', 'Afficher dans le PDF de fin de fabrication') }}"><span class="isp-toggle__knob"></span></button>
+                      <span class="isp-add__label">{{ ui_edit('attributes.show_in_sheet', 'Afficher dans le PDF de fin de fabrication') }}</span>
+                    </div>
                     <div class="isp-editactions">
                       <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit">{{ ui_edit('attributes.save', 'Enregistrer') }}</button>
                       <button class="isp-btn isp-btn--sm" style="border:1px solid var(--isp-red-bd);background:var(--isp-red-bg);color:var(--isp-red-tx);box-shadow:none" type="submit" formaction="/products/classes/delete" name="field_id" value="{{ field.id }}" data-confirm="{{ ui_text('attributes.delete_class_confirm', 'Supprimer cette information ?') }}">{{ ui_edit('attributes.delete_class', 'Supprimer') }}</button>

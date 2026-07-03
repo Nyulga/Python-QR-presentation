@@ -204,6 +204,16 @@ function initInformationsSpecifiques() {
       if (edit) edit.hidden = !edit.hidden;
     });
   });
+  // Bascule « afficher dans le PDF de fin de fabrication » (champ spécifique).
+  document.querySelectorAll("[data-isp-sheet-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const on = !btn.classList.contains("is-on");
+      btn.classList.toggle("is-on", on);
+      const row = btn.closest(".isp-sheetrow");
+      const hidden = row ? row.querySelector("[data-isp-sheet]") : null;
+      if (hidden) hidden.value = on ? "1" : "0";
+    });
+  });
   document.querySelectorAll("[data-isp-seg]").forEach(function (seg) {
     seg.querySelectorAll(".isp-seg__opt").forEach(function (opt) {
       opt.addEventListener("click", function () {

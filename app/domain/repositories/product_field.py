@@ -203,6 +203,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
         entry_stage: str = "general",
         category_id: int | None = None,
         reference_id: int | None = None,
+        show_in_manufacturing_sheet: bool = False,
     ) -> ProductCustomField | None:
         clean_label = label.strip()[: self.MAX_LABEL_LENGTH]
         if not clean_label:
@@ -226,6 +227,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             sort_order=sort_order,
             is_active=is_active,
             show_in_table=show_in_table,
+            show_in_manufacturing_sheet=show_in_manufacturing_sheet,
             entry_stage=self._clean_entry_stage(entry_stage),
             category_id=clean_category_id,
             reference_id=clean_reference_id,
@@ -273,6 +275,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             field.sort_order = int(item.get("sort_order") or 0)
             field.is_active = bool(item.get("is_active"))
             field.show_in_table = bool(item.get("show_in_table"))
+            field.show_in_manufacturing_sheet = bool(item.get("show_in_manufacturing_sheet"))
             field.entry_stage = self._clean_entry_stage(str(item.get("entry_stage", "general")))
             field.updated_at = utc_now()
             changed += 1
@@ -465,6 +468,7 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             "options_text": "\n".join(options),
             "is_active": bool(field.is_active),
             "show_in_table": bool(field.show_in_table),
+            "show_in_manufacturing_sheet": bool(field.show_in_manufacturing_sheet),
             "entry_stage": field.entry_stage or "general",
             "sort_order": field.sort_order,
             "category_id": field.category_id,

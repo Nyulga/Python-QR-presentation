@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.41.0
+
+**feat + fix : récupération de `feat/batch-specific-sheet-fields` (partiel) — toggle PDF fin de fab + 2 bugs.**
+
+Récupération sélective de la branche `feat/batch-specific-sheet-fields` (jamais
+fusionnée, désynchronisée). La **saisie par lot** est abandonnée (sera refaite au
+niveau **référence**) ; on garde ici :
+
+- **fix** : `count_stock` / `stock_list` excluent les produits `Non conforme` remis
+  en stock (ils remontaient à tort en logistique / expédiables).
+- **fix** : `create.html` enregistrait le texte « None » (`.get(key,'')` renvoie
+  `None` si la clé vaut `None`) → `(… ) or ''`.
+- **feat — toggle « afficher dans le PDF de fin de fabrication »** par champ
+  spécifique (opt-in, masqué par défaut). Colonne `product_custom_fields.show_in_manufacturing_sheet`
+  (**migration `0008`**, re-chaînée après `0007`) ; bascule dans la config d'un champ
+  spécifique de sous-ensemble (carte ISP) ; le PDF de fin de fab = champs globaux
+  **+** spécifiques marqués. **Le niveau référence/désignation reste à câbler** (le
+  filtre PDF est encore indexé par sous-ensemble).
+
 ## 2.40.0
 
 **feat(mobile) : contrat Références exposé sur `/api/mobile/*` (points a/b/d — additif, zéro rupture).**

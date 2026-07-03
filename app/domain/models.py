@@ -235,6 +235,11 @@ class ProductCustomField(Base):
     show_in_table: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("1")
     )
+    # Afficher ce champ (spécifique) dans le PDF de fin de fabrication. Opt-in :
+    # masqué par défaut, activé par un toggle dans la config des champs. (migration 0008)
+    show_in_manufacturing_sheet: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
     entry_stage: Mapped[str] = mapped_column(
         String(30), nullable=False, default="general", server_default=text("'general'")
     )
