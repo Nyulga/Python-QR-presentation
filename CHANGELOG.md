@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.29.0
+
+**feat(mobile) : avertissement avant réécriture d'un contrôle qualité au rescan production.**
+
+Jusqu'ici, rescanner en mode production un produit déjà contrôlé (QC enregistré)
+ou avancé (statut « Fiche de fin de fab », « Produit fabriqué », « Expédié », en
+stock/chez le client, ou « Non conforme ») rouvrait l'écran de contrôle qualité
+sans aucun avertissement : un opérateur pouvait écraser silencieusement des
+données validées.
+
+Le comportement n'est **pas** bloqué (la correction reste possible), mais :
+
+- l'endpoint mobile `GET /api/mobile/scan/check` expose désormais
+  `warn_quality_overwrite` (booléen) et `warn_quality_reason` (libellé) ; l'APK
+  affiche un dialogue de confirmation « Attention, vous allez modifier les QC de
+  ce/ces produit(s) » avant de rouvrir le contrôle ;
+- `POST /api/mobile/quality/save` journalise chaque réécriture via un log dédié
+  `controle_qualite_reecriture`, consultable dans l'historique produit.
+
+La règle « écraserait des données ? » est calculée côté serveur
+(`quality_overwrite_reason`, source unique partagée scan/check ↔ quality/save),
+conformément au principe « aucune règle métier critique uniquement côté APK ».
+
 ## 2.26.1
 
 **fix(manufacturing) : les produits expédiés ne réapparaissent plus en « Fin de fabrication ».**

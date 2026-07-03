@@ -16,6 +16,22 @@
 - Garde-fou principal : M20 References reste bloque tant que C15-bis backend n'est pas confirme ; ne pas livrer une APK exigeant `reference_id` avant backend reel.
 - Avancement estime au transfert : SOLID mobile environ 41 %, APK prod environ 83 %, produit final environ 74 %.
 - Prochaine action exacte : Claude commence M16 ; Codex relit quand Claude declare un lot termine.
+## Mise a jour Claude - 2026-07-01 - Lot 4a campagne References : referentiel CRUD references (v2.31.0)
+- Branche `feat/references-sous-ensemble`, commit `0fc97830` (suite Lots 2-3). NON pousse. AUCUNE migration (routes/service/template/repo).
+- CRUD references dans l'accordeon referentiel (create.html) : sous chaque sous-ensemble, bloc <details> (CSP-safe, ADDITIF - chips existantes intactes) pour ajouter/renommer(code+designation)/archiver/supprimer.
+- Backend : ReferenceRepository.by_category_map (bulk) ; resolve_rules_family_context(+references_repo) expose references_by_category ; ProductCatalogService(+references opt) save_product_references / delete_product_reference / set_reference_active ; routes referentiel.py POST /products/references (+/delete +/archive) ; product.py cable ReferenceRepository dans la route create. Suppression bloquee si ref portee (produit/champ/regle) via config_count.
+- VERIF : import app.main OK, create.html COMPILE via templates.env (syntaxe+filtres), test_reference_catalog_service (3) + 17 tests references verts, ruff OK. ATTENTION : PAS de verif VISUELLE navigateur (pas d'instance) -> rendu du bloc a valider en preview.
+- RESTE Lot 4b (le risque) : cascade Famille->Sous-ens->Reference au scan/affectation, reference_id OBLIGATOIRE, designation lecture seule, STOCKER product.reference_id (product_write) + PASSER product.reference_id aux resolveurs (l'engine Lot 3 attend ca). Puis Lot 5 (fiches+miroir), 6 (recherche), 7 (mobile Codex C15), 8 (doc+PR).
+
+## Mise a jour Claude - 2026-07-01 - Lot 3 campagne References : portee QC/perso par reference (v2.31.0)
+- Branche `feat/references-sous-ensemble` (suite Lot 2). 2 commits : `506b5e53` (champs perso) + `ca828ad3` (regles QC). NON pousse (1 PR en fin de campagne).
+- Design BACKWARD-SAFE : un champ/regle scope reference porte AUSSI son category_id/sous_ensemble_id parent -> vues globales (category_id IS NULL) inchangees ; toutes les lignes existantes ont reference_id NULL -> comportement historique preserve PAR CONSTRUCTION.
+- Champs perso : `product_custom_fields.reference_id` (migration 0006) + resolveur 3 niveaux (global/sous-ensemble/reference) dans ProductFieldRepository (active_fields / active_specific_fields / required_fields / missing_required_labels / add gagnent reference_id defaut None).
+- Regles QC : `quality_control_rules.reference_id` (migration 0007) + scope "reference:" dans QualityControlRuleRepository (target_key/descriptor/filtre ; active_for_product_ids + reference_id). BUG attrape : une regle reference fuyait dans la requete sous-ensemble via le fallback legacy product_name (la regle ref porte le product_name du parent) -> reference_id IS NULL impose a TOUS les niveaux non-reference.
+- ReferenceRepository.delete_unused bloque aussi si des champs OU regles pointent la reference (config_count). Regle Q1 : pas de perte silencieuse.
+- Tests : ~17 verts portee reference + 27 non-regression (product_save_service, quality_*, mobile_logistique) + 2x test_alembic_no_drift MariaDB (0006 & 0007, parite 1er coup). Ruff OK. Tete Alembic unique 0007->0006->0005->0003.
+- RESTE : Lot 4 (referentiel CRUD admin + cascade saisie Famille->Sous-ens->Reference OBLIGATOIRE + designation lecture seule ; + CABLER les callers pour passer product.reference_id aux resolveurs -- l'engine est pret mais pas encore alimente), Lot 5 (fiches interne+publique + migration miroir), Lot 6 (recherche/tri/filtre), Lot 7 (contrat mobile Codex, deja pre-redige C15), Lot 8 (doc+PR).
+
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.49 refactor dialogues batch/QC
 - Declencheur : poursuite du lot M15 du refactor SOLID mobile.
 - Perimetre : `mobile-android/` + docs Codex. Aucun fichier backend modifie/stage par Codex.
@@ -27,6 +43,13 @@
 - Pack APK mis a jour : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` avec nouveaux SHA256 0.9.49.
 - Avancement estime : SOLID mobile environ 41 %, APK prod environ 83 %, produit final environ 74 %.
 - Prochaine action exacte : lot M16, extraire le rendu de la liste de scans et du tableau serials, ou attendre spec Claude references/designations.
+## Mise a jour Claude - 2026-07-01 - Lot 2 campagne References : socle donnees (v2.31.0) committe local
+- Branche `feat/references-sous-ensemble` (depuis origin/main). Commit `8d6831df`. **NON pousse** : campagne = 1 seule PR a la fin (Lots 2-8 sur cette branche), pas 1 PR par lot.
+- Modele Reference + table `product_references` (id, sous_ensemble_id FK CASCADE, family_id FK SET NULL, code UNIQUE global, designation, is_active, sort_order) + `Serial_Number.reference_id` (nullable, FK SET NULL). Migration `0005_add_product_references` (additive, reversible ; PRINCIPALE seule, miroir repousse au Lot 5 ; tete Alembic unique 0005->0003).
+- ReferenceRepository (SQL portable, testable SQLite) : list_for_sous_ensemble (actives/archivees), by_code/by_id, add (code unique global, family_id deduit du sous-ensemble), update (renommage+garde unicite), set_active (archivage), delete_unused (bloquee si utilisee).
+- Tests : 8 verts = test_reference_repository (7 SQLite) + test_alembic_no_drift (1 MariaDB : upgrade head + alembic check = 0 derive, parite au 1er coup). Ruff OK. Perimetre : 5 modifs + 3 nouveaux, zero docs/uv.lock.
+- RESTE campagne : Lot 3 (portee QC prod + perso au niveau reference + backfill 1 ref/defaut par sous-ensemble), Lot 4 (referentiel CRUD admin + cascade saisie Famille->Sous-ens->Reference, reference obligatoire, designation lecture seule), Lot 5 (fiches interne+publique + migration miroir), Lot 6 (recherche/tri/filtre), Lot 7 (contrat mobile Codex), Lot 8 (doc+PR).
+
 ## Mise a jour Codex - 2026-07-01 - Decoupage SOLID v2 Codex/Claude
 - Declencheur : demande PO de decouper le travail entre Codex et Claude pour le refactor SOLID.
 - Fichier mission mis a jour : `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md`.
@@ -46,6 +69,16 @@
 - Validation : `compileIntranetReleaseKotlin` OK ; `assembleIntranetRelease` OK ; `assembleUltraDebug` OK ; `aapt` OK sur les deux APK ; `apksigner verify` OK v1/v2 sur les deux APK.
 - Pack APK mis a jour : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` avec nouveaux SHA256 0.9.48.
 - Prochaine action exacte : continuer l'extraction des dialogues batch/QC specialises ou attendre les retours recette telephone.
+
+## Mise a jour Claude - 2026-07-01 - Lot 1 campagne References : avertissement reecriture QC integre (v2.30.0)
+- Contexte : nouvelle campagne PO "references/designations" = intercaler un 3e niveau (Produit/famille -> Sous-ensemble -> REFERENCE -> n. serie). Sur demande PO, le Lot 1 = integrer d'abord la DEMANDE_INTEGRATION_BACKEND_QC (avertissement reecriture QC mobile), AVANT le socle references.
+- Branche `feat/mobile-qc-overwrite-warning` depuis origin/main (2.27.2). Commit `ac565ce9`, POUSSEE. PR a ouvrir : https://github.com/Nyulga/Python-QR-Code/pull/new/feat/mobile-qc-overwrite-warning (gh non authentifie).
+- Version : collision evitee. 2.28.0->2.29.1 sont pris par `feat/batch-specific-sheet-fields` (non mergee) -> QC-warning saute a **2.30.0** ; references a venir = 2.31.0.
+- Code (delta strictement identique au code prepare/teste dans le banc ; marqueurs commentaires v2.29.0 -> v2.30.0) : quality_details.py (fonction pure quality_overwrite_reason + _ADVANCED_STATUSES), api/routes/product.py (scan/check expose warn_quality_overwrite:bool + warn_quality_reason:str, retrocompat), api/routes/quality.py (quality/save logue action controle_qualite_reecriture). AUCUNE migration.
+- Tests : 27 verts = test_quality_overwrite (6 pur) + test_mobile_workflows (19 SQLite) + test_mobile_quality_save_mariadb (2 MariaDB testcontainers). Ruff OK. test_mobile_resolve_token EXCLU (LOT 4, hors perimetre).
+- Perimetre commit : 6 modifs + 3 tests, ZERO docs/ai/ ni uv.lock (pas de git add -A).
+- APK : Codex a livre le dialogue natif (0.9.45/0.9.46) puis l'a refactore (0.9.47, QualityOverwriteWarningPresenter.kt) -> branche sur ce drapeau, debloque des que ce commit est merge+deploye.
+- RESTE campagne references (Lots 2-8) : table `references` (id + FK sous_ensemble_id + FK family_id, code, designation TEXTE clair saisi ADMIN lecture-seule operateur, is_active) ; `Serial_Number.reference_id` OBLIGATOIRE a l'affectation ; QC prod + perso portee DESCENDUE au niveau REFERENCE (1 ref/defaut par sous-ens en migration) ; renommage libre ; suppression BLOQUEE si utilisee + archivage is_active ; reference+designation OBLIGATOIRES fiche interne+publique (miroir) ; recherche/tri/filtre ; migration 0005 (principale+miroir) ; contrat mobile Codex (cascade Famille->Sous-ens->Reference). Etiquettes L6008 INCHANGEES.
 
 ## Mise a jour Codex - 2026-07-01 - APK v0.9.47 refactor presentation QC
 - Declencheur : demande utilisateur de continuer sans toucher au backend.

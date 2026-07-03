@@ -46,6 +46,7 @@ from app.domain.repositories import (
     QualityControlRuleRepository,
     product_dict,
 )
+from app.domain.quality_details import quality_overwrite_reason
 from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
 
 from app.api.routes.helpers import (
@@ -119,6 +120,19 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
     payload["needs_product_type"] = bool(
         product and product.deleted_at is None and product.produit == UNASSIGNED_PRODUCT
     )
+    # v2.29.0 : avertir (sans bloquer) l'opérateur qui rescanne en production un
+    # produit dont le contrôle qualité / la fabrication sont déjà renseignés — un
+    # nouveau contrôle écraserait alors des données validées. La règle est calculée
+    # serveur (source unique) ; l'APK affiche un dialogue de confirmation si le
+    # drapeau est vrai. Cf. quality_overwrite_reason().
+    active_product = product if product and product.deleted_at is None else None
+    warn_reason = quality_overwrite_reason(
+        active_product.statut if active_product else "",
+        quality,
+        active_product.emplacement if active_product else "",
+    )
+    payload["warn_quality_overwrite"] = bool(warn_reason)
+    payload["warn_quality_reason"] = warn_reason
     if product and product.deleted_at is None and product.produit != UNASSIGNED_PRODUCT:
         rules = QualityControlRuleRepository(db).active_for_product_ids(
             product.sous_ensemble_id,
