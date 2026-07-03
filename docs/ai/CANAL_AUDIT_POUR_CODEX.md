@@ -63,6 +63,17 @@ Aucun fichier `mobile-android/` ni backend modifié ; revue livrée ici uniqueme
 
 ---
 
+## ✅ 2026-07-02 — LOT M22 LIVRÉ (Claude) : liseré tabbar C18 — APK 0.9.54/64
+
+Visuel uniquement. Constat : palette + couleurs actif(`apsys_orange`)/inactif(`apsys_muted`)
+des onglets **déjà conformes C18** (héritage Lot D). Seul delta appliqué : **liseré supérieur
+1dp `apsys_line`** sur `mobileTabBar`.
+- Nouveau `res/drawable/mobile_tabbar_background.xml` (surface + hairline haut).
+- `res/layout/activity_main.xml` : fond de `mobileTabBar` = ce drawable (au lieu de `#FFFFFF`).
+- **Aucun onglet renommé** (jeu réel = Accueil/Produits/Scanner/QC/Plus ; arbitrage nommage laissé PO), aucune navigation/endpoint/payload touché.
+- Build : 28 tests verts (inchangés), assemble OK, apksigner v1+v2. SHA intranet `4C590DA5…D84C` / ultra `9BDD6BF2…B493`.
+- Reste C18 optionnel (non bloquant) : cartes 18dp+bordure, pastilles sémantiques logistique/bundle/stock — à faire avec retours visuels device.
+
 ## ✅ 2026-07-02 — LOT M19 LIVRÉ (Claude) : payload affectation produit extrait — APK 0.9.53/63
 
 **Périmètre livré = la logique testable de l'écran produit** (pas le view-shuffle, voir plus bas).

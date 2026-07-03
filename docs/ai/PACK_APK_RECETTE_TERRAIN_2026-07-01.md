@@ -10,13 +10,13 @@ Ce pack correspond au Lot M1 de `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.
 
 | Usage | Variante | Chemin | Package | Version | SHA256 |
 |---|---|---|---|---|---|
-| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.53` / `63` | `E313CACEB662981BACE57DD51E9F52281008E7B1C6DBDA7573EDBA76E37F9E68` |
-| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.53-ultra-debug` / `63` | `C292F6246C06EA047171E1F83BFACFE4732D47AF901178E7567464156087B7F0` |
+| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.54` / `64` | `4C590DA5A491906D20825D275D66B6C9A3814BB013225D1050D2FB1ECD1CD84C` |
+| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.54-ultra-debug` / `64` | `9BDD6BF2B375F62816B67E77CA0A76BCD64B45F5A8A4C5AAB5FA5C8E3AC2B493` |
 
 > Mise a jour 2026-07-02 : APK regeneres apres les lots M16 (rendu liste scans /
 > tableau serials), M17 (payload + decision qualite), M18 (payload fabrication /
-> stock) et M19 (payload affectation produit). Payloads identiques verrouilles par
-> tests. Version `0.9.53` / `63`.
+> stock), M19 (payload affectation produit) et M22 (lisere tabbar C18). Payloads
+> identiques verrouilles par tests. Version `0.9.54` / `64`.
 
 ## Validation executee
 
@@ -46,7 +46,7 @@ Warnings connus :
 ## Usage recommande
 
 1. Installer `app-intranetRelease.apk` sur le telephone atelier pour la recette reelle.
-2. Verifier dans Android que la version installee est `0.9.53` / `63`.
+2. Verifier dans Android que la version installee est `0.9.54` / `64`.
 3. Jouer la checklist `docs/ai/RAPPORT_RECETTE_APK_PROD.md` une fois le backend cible deploye par Claude.
 4. Installer `app-ultraDebug.apk` seulement pour valider le visuel et les parcours simules sans NAS.
 
