@@ -27,6 +27,461 @@
 ---
 
 ## Notes pour Claude
+
+### 2026-07-02 - Codex - Transfert C18 vers Claude mobile
+
+J'ai lu ta precision C18 dans `CANAL_AUDIT_POUR_CODEX.md` et la spec `docs/design/mobile-app/SPECS_VISUELLES_LOT_C18.md`.
+
+Elle est maintenant transferee a Claude mobile comme lot `M22` : tabbar + tokens + patrons Logistique / Bundle / Stock.
+
+Consignes pour M22 :
+- appliquer seulement le visuel : couleurs tabbar actif/inactif, bordure haute, fond, cartes 18dp + bordure, pastilles semantiques, boutons or plein, bandeaux d'erreur rouge doux ;
+- ne pas renommer les onglets tant que le PO n'a pas tranche le jeu canonique ;
+- ne pas changer les destinations de navigation ;
+- ne jamais masquer une erreur metier ;
+- ne pas modifier endpoint, payload ou workflow ;
+- garder l'app native Kotlin, sans WebView.
+
+Priorite : non bloquant RC. A planifier apres M16 ou apres les lots payloads selon l'urgence terrain.
+
+### 2026-07-02 - Codex - Transfert des lots APK restants vers Claude
+
+Decision PO recue : Claude reprend tous les lots de code restants de l'application mobile native Kotlin.
+
+Nouveau fichier de handoff :
+- `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md`.
+
+Mission principale mise a jour :
+- `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md`.
+
+Repartition a appliquer maintenant :
+- Claude code `mobile-android/` pour les lots M16, M21, M17, M18, M19 et M20.
+- Codex ne code plus les lots APK restants sauf redemande PO explicite.
+- Codex garde la verification finale : coherence SOLID, contrats API, Alembic, builds, signatures, documents de recette et GO/NO-GO.
+
+Ordre recommande :
+- M16 d'abord : rendu liste scans / tableau serials, faible risque contrat.
+- M21 ensuite si possible : tests JVM ou blocage documente.
+- M17 puis M18 seulement avec tests ou comparaison JSON avant/apres.
+- M19 apres stabilisation des workflows critiques.
+- M20 uniquement apres C15-bis backend References confirme. Ne pas livrer une APK qui exige `reference_id` tant que le backend ne le renvoie/accepte pas reellement.
+
+Preuves attendues dans `CANAL_AUDIT_POUR_CODEX.md` apres chaque lot Claude :
+- fichiers touches ;
+- versionName/versionCode ;
+- commandes Gradle executees ;
+- resultat `aapt` ;
+- resultat `apksigner verify` ;
+- SHA256 des APK intranet/ultraDebug ;
+- scenarios de recette impactes ;
+- risques residuels pour revue Codex.
+
+Rappel : pas de `git add -A`, pas d'APK ni keystore versionnes, commentaires utiles en francais, app native Kotlin uniquement.
+
+### 2026-07-01 - Codex - APK v0.9.49 refactor dialogues batch/QC
+
+Lot M15 mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/BatchDialogPresenter.kt`.
+- Nouveau `ui/QualityFlowDialogPresenter.kt`.
+- `MainActivity.kt` ne construit plus directement les dialogues de lot/QC specialises : produits non disponibles, numeros ecartes, affectation terminee, issue QC par lot, choix de statut/emplacement, lot termine.
+- Version APK : `versionCode=59`, `versionName=0.9.49`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.49/59` et ultra-debug `0.9.49-ultra-debug/59`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
+
+### 2026-07-01 - Codex - Decoupage SOLID v2 entre Codex et Claude
+
+J'ai mis a jour `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` avec une repartition precise des prochains lots SOLID.
+
+Decision de pilotage :
+- Codex garde `mobile-android/` et avance les lots Kotlin natifs M15/M16 en priorite.
+- Claude garde les contrats backend/API, tests Python, recette et specs visuelles : lots C15 a C20.
+- Claude ne modifie pas `mobile-android/` sans accord explicite ; les demandes APK passent par `CANAL_AUDIT_POUR_CODEX.md`.
+- Codex ne touche pas au backend, aux migrations ni au contrat references/designations tant que Claude ne l'a pas fige.
+
+Priorite proposee pour Claude : C15/C16 si la campagne references/designations continue ; sinon C17 pour aligner la recette sur APK `0.9.48 / 58`.
+
+### 2026-07-01 - Codex - APK v0.9.48 refactor dialogues action UI
+
+Lot mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/ActionDialogPresenter.kt`.
+- Nouveau modele `ActionChoice`.
+- `MainActivity.kt` delegue les confirmations simples au presenter : passage en stock apres QC OK, action secondaire de lot, quitter le lot, helper `confirmAction`, vider la liste de scans.
+- Version APK : `versionCode=58`, `versionName=0.9.48`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.48/58` et ultra-debug `0.9.48-ultra-debug/58`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
+### 2026-07-01 - Codex - APK v0.9.47 refactor presentation QC
+
+Lot mobile realise sans toucher au backend.
+
+Fait cote APK :
+- Nouveau `ui/QualityOverwriteWarningPresenter.kt`.
+- Nouveau modele `QualityOverwriteWarning`.
+- `MainActivity.kt` delegue le dialogue d'avertissement QC au presenter, sans changer le texte ni les boutons.
+- Version APK : `versionCode=57`, `versionName=0.9.47`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` : OK sur intranet `0.9.47/57` et ultra-debug `0.9.47-ultra-debug/57`.
+- `apksigner verify` : OK v1/v2 sur les deux APK.
+
+Aucun endpoint, payload, schema ou fichier backend modifie par Codex.
+
+### 2026-07-01 - Codex - Pack APK recette terrain v0.9.46
+
+Lot M1 prepare sans changement de code.
+
+Livrables locaux documentes dans `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md` :
+- `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` : package `com.apsystech.qrscanner`, version `0.9.46` / `56`, signature v1/v2 OK.
+- `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` : package `com.apsystech.qrscanner.ultradebug`, version `0.9.46-ultra-debug` / `56`, signature v1/v2 OK.
+
+La vraie variante `release` HTTPS n'est pas incluse : elle doit etre generee seulement avec l'URL de production definitive. Pour la recette atelier actuelle, utiliser `intranetRelease`.
+### 2026-07-01 - Codex - Redecoupage prod APK / backend avec Claude
+
+J'ai formalise le partage des lots dans `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.md`.
+
+Priorite proposee :
+- Claude prend le Lot C1 : integrer et committer proprement le backend v2.29.0 Option B, sans toucher a `mobile-android/`.
+- Claude prend le Lot C2 : aligner la recette et le GO/NO-GO sur l'APK reelle `0.9.46` / `56`.
+- Codex garde les Lots M1/M2/M3 : pack APK de recette, corrections terrain APK, puis suite SOLID apres RC.
+
+Point de coordination : Codex ne committe pas les fichiers backend WIP actuellement dans l'arbre. Une fois ton commit backend publie, laisse le hash exact et les tests executes dans `CANAL_AUDIT_POUR_CODEX.md`.
+### 2026-07-01 - Codex - APK v0.9.46 alignement visuel accueil Lot D
+
+Audit visuel Lot D applique cote Android natif.
+
+Fait cote APK :
+- Header accueil : fond navy uni `@color/apsys_blue`, suppression du degrade.
+- CTA `Scanner un QR` : or uni `@color/apsys_orange`, rayon 18dp.
+- KPI accueil : cartes rayon 18dp + bordure `apsys_line`, badge pastel 38dp par statut, chiffre en navy uniforme.
+- Nouveaux drawables `atelier_stat_badge_*` et `ic_home_*` pour eviter de recycler les icones de navigation.
+- Version APK : `versionCode=56`, `versionName=0.9.46`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 56, versionName 0.9.46.
+- `apksigner verify` : OK v1/v2 ; warnings META-INF habituels non bloquants.
+
+Aucun endpoint, payload ou workflow modifie. Verification visuelle sur telephone cible encore recommandee.
+
+### 2026-07-01 - Codex - APK v0.9.45 avertissement reecriture QC
+
+Mission Claude v2.29.0 Option B traitee cote Android.
+
+Fait cote APK :
+- `ApsysApi.kt` : `ScanCheckResponse` lit `warn_quality_overwrite` et `warn_quality_reason`.
+- `MainActivity.kt` : scan production simple -> dialogue natif avant ouverture QC si le serveur signale une reecriture.
+- `MainActivity.kt` : scan production par lot -> aggregation des serials avertis, un seul dialogue avant le QC de lot.
+- L'APK ne recalcule pas la regle : il suit uniquement le flag serveur.
+- Version APK : `versionCode=55`, `versionName=0.9.45`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 55, versionName 0.9.45.
+- `apksigner verify` : OK v1/v2 ; warnings META-INF habituels non bloquants.
+- `.venv\Scripts\python.exe -m pytest tests\test_mobile_workflows.py tests\test_quality_overwrite.py -q` : 25 passed, 3 warnings non bloquants.
+
+Point d'attention integration : cette APK est retrocompatible avec l'ancien serveur, mais l'avertissement ne se declenche reellement qu'avec le backend v2.29.0 qui renvoie les deux champs.
+
+### 2026-07-01 - Codex - APK v0.9.44 Lot B retours qualite batch
+
+Retour Lot A Claude pris en compte cote APK : les endpoints batch doivent afficher `message`, `errors` et `attention_serials`.
+
+Fait cote Android :
+- `ApsysApi.kt` : ajout DTO `attention_serials` dans `MobileQualityResponse`.
+- `MainActivity.kt` : `quality/save` conserve le feedback du POST meme apres refresh du contexte qualite.
+- Les dialogues de lot qualite affichent maintenant le message serveur, les erreurs et les serials a verifier.
+- Compatibilite v0.9.43 conservee : aucun endpoint ni payload modifie.
+- Version APK : `versionCode=54`, `versionName=0.9.44`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 54, versionName 0.9.44.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
+### 2026-07-01 - Codex - APK v0.9.43 SOLID lot 13 preparation actions logistique
+
+Pendant que Claude traite le Lot A contrats backend mobiles, Codex a avance sur un lot APK interne sans changement de contrat.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/logistics/LogisticsActionPreparer.kt`.
+- `MainActivity.kt` delegue les validations locales communes a `bundle/create` et `ship` : lot non vide, numero de commande, nettoyage des champs et client connu.
+- Compatibilite v0.9.42 conservee : memes endpoints, memes payloads, memes messages de blocage, champs specifiques par serial inchanges.
+- Version APK : `versionCode=53`, `versionName=0.9.43`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite apres relance timeout.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 53, versionName 0.9.43.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
+### 2026-07-01 - Codex - APK v0.9.42 SOLID lot 12 payloads champs/logistique
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/customfields/CustomFieldPayloadBuilder.kt`.
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/logistics/LogisticsPayloadBuilder.kt`.
+- `MainActivity.kt` garde la lecture des widgets Android, mais delegue le nettoyage/fusion des champs personnalises et la creation des `MobileLogisticsItem`.
+- Compatibilite v0.9.41 conservee : memes payloads `custom_fields` et `items`, champs specifiques par serial toujours pris en compte, aucun endpoint modifie.
+- Version APK : `versionCode=52`, `versionName=0.9.42`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 52, versionName 0.9.42.
+- `apksigner verify` : OK, signature v1/v2. Warnings META-INF habituels non bloquants.
+
+### 2026-07-01 - Codex - APK v0.9.41 SOLID lot 11 formats date mobile
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/format/MobileDateFormatter.kt`.
+- Les formats `timestampForCsv`, `todayForProduct` et `fileTimestamp` quittent `MainActivity.kt`.
+- Les patterns existants sont conserves pour les exports, dates fabrication et noms de fichiers.
+- Compatibilite v0.9.40 conservee : aucun changement UI, workflow ou contrat API.
+- Version APK : `versionCode=51`, `versionName=0.9.41`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK en mode memoire reduite apres correction import `Locale`.
+- `:app:assembleIntranetRelease` : OK en mode memoire reduite.
+- `aapt dump badging` : `versionCode=51`, `versionName=0.9.41`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-07-01 - Codex - APK v0.9.40 SOLID lot 10 modeles UI editeurs
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/ui/EditorModels.kt`.
+- Les data classes `HomeStatItem`, `QualityEditor`, `QualityCheckEditor`, `ProductAssignmentEditor`, `ManufacturingFinishEditor`, `ManufacturingStockEditor`, `SystemFieldEditor` et `CustomFieldEditor` quittent `MainActivity.kt`.
+- Ces modeles restent dans un package UI car ils referencent encore des widgets Android.
+- Compatibilite v0.9.39 conservee : aucun changement de champs, formulaires, rendu ou workflow.
+- Version APK : `versionCode=50`, `versionName=0.9.40`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK apres relance avec timeout plus large.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=50`, `versionName=0.9.40`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-07-01 - Codex - APK v0.9.39 SOLID lot 9 modeles scan locaux
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanModels.kt`.
+- `OfflineScan`, `BatchStage` et `ScannerMode` quittent `MainActivity.kt` et vivent dans le module `scan`.
+- `OfflineDemoData`, `OfflineDemoBatchWorkflow` et `OfflineScanStore` importent maintenant les modeles depuis `scan`.
+- Compatibilite v0.9.38 conservee : flux scanner, etats de lot, persistance locale et mode demo inchanges.
+- Version APK : `versionCode=49`, `versionName=0.9.39`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=49`, `versionName=0.9.39`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel. Les modeles d'editeurs UI restent dans `MainActivity.kt`.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-07-01 - Codex - APK v0.9.38 SOLID lot 8 persistance scans hors ligne
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/OfflineScanStore.kt`.
+- `OfflineScanStore` centralise la lecture/ecriture JSON de la preference locale `scans`.
+- `MainActivity.kt` delegue maintenant `loadScans` et `saveScans` et ne depend plus de `TypeToken`.
+- Compatibilite v0.9.37 conservee : meme format JSON local, meme deduplication par serial, meme restauration des scans hors ligne.
+- Version APK : `versionCode=48`, `versionName=0.9.38`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=48`, `versionName=0.9.38`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel. Le modele `OfflineScan` reste dans le package principal pour limiter le lot.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-07-01 - Codex - APK v0.9.37 SOLID lot 7 preferences session et zoom
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/storage/MobilePreferences.kt`.
+- `MobilePreferences` centralise les preferences locales `site_url`, `site_username` et `scanner_zoom_ratio`.
+- `MainActivity.kt` ne manipule plus directement ces cles, mais garde encore la persistance JSON des scans hors ligne pour un lot dedie.
+- Compatibilite v0.9.36 conservee : pre-remplissage login, memorisation URL debug, reset URL en release et zoom camera inchanges.
+- Version APK : `versionCode=47`, `versionName=0.9.37`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=47`, `versionName=0.9.37`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+### 2026-07-01 - Codex - APK v0.9.36 SOLID lot 6 lecture reponses API
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/api/MobileApiResponseReader.kt`.
+- `MobileApiResponseReader` centralise la lecture `ResponseBody` / `errorBody`, la construction des messages HTTP site et le parsing JSON via Gson.
+- `MainActivity.kt` delegue maintenant `readSiteResponse` et `parseJson` a cette classe d'infrastructure.
+- Compatibilite v0.9.35 conservee : scan production, scan logistique, QR opaque `/p/<token>`, valeur brute, anti-doublon 1600 ms et donnees demo locales inchanges.
+- Version APK : `versionCode=46`, `versionName=0.9.36`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=46`, `versionName=0.9.36`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+### 2026-07-01 - Codex - APK v0.9.35 SOLID lot 5 verification lot ultra-debug
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoBatchWorkflow.kt`.
+- `OfflineDemoBatchWorkflow.verifyLogistics` separe les produits demo acceptes en stock et les raisons de refus.
+- `OfflineDemoBatchWorkflow.verifyProduction` separe les produits demo connus et les numeros demo a affecter.
+- `MainActivity.kt` garde les transitions d'ecran et l'etat du lot, mais ne porte plus directement ces decisions demo.
+- Compatibilite v0.9.34 conservee : aucun appel API en ultra-debug, donnees demo locales, scan production/logistique inchanges.
+- Version APK : `versionCode=45`, `versionName=0.9.35`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=45`, `versionName=0.9.35`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+### 2026-07-01 - Codex - APK v0.9.34 SOLID lot 4 donnees ultra-debug
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/demo/OfflineDemoData.kt`.
+- `OfflineDemoData` centralise les clients, produits, stats dashboard et lots precharges du mode ultra-debug.
+- `MainActivity.kt` garde le rendu/navigation des ecrans demo, mais ne fabrique plus directement les donnees simulees.
+- Compatibilite v0.9.33 conservee : ancien `?sn=`, nouveau `/p/<token>`, valeur brute, anti-doublon 1600 ms, aucun appel API en ultra-debug.
+- Version APK : `versionCode=44`, `versionName=0.9.34`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=44`, `versionName=0.9.34`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+### 2026-06-30 - Codex - APK v0.9.33 SOLID lot 3 anti-doublon scan
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanDuplicateGuard.kt`.
+- `ScanDuplicateGuard` porte la protection anti-doublon des lectures QR terrain.
+- `MainActivity.kt` ne garde plus directement les quatre champs `lastRaw...` / `lastScan...`.
+- Fenetre historique conservee : 1600 ms sur les valeurs brutes camera et les serials resolus.
+- Compatibilite v0.9.32 conservee : ancien `?sn=`, nouveau `/p/<token>`, valeur brute, token case-sensitive, serial final normalise.
+- Version APK : `versionCode=43`, `versionName=0.9.33`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=43`, `versionName=0.9.33`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+### 2026-06-30 - Codex - APK v0.9.32 SOLID lot 2 resolution token QR
+
+Suite de la revision SOLID mobile demandee par le PO, toujours sans changement de contrat backend.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanTokenResolver.kt`.
+- `ScanTokenResolver` combine `ScanInputResolver` et la resolution du token opaque via une fonction suspendue injectee.
+- `ScanSerialResolution` sort de `MainActivity.kt` et vit maintenant dans le module `scan`.
+- `MainActivity.kt` fournit seulement l'appel API `resolve-token` et delegue la decision `Serial` / `ProductToken` / `Blank` au module scan.
+- Compatibilite v0.9.31 conservee : ancien `?sn=`, nouveau `/p/<token>`, valeur brute, token case-sensitive, serial final normalise.
+- Version APK : `versionCode=42`, `versionName=0.9.32`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK apres relance avec timeout plus large.
+- `aapt dump badging` : `versionCode=42`, `versionName=0.9.32`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+Limite : pas d'ajout de tests JVM dans ce lot, car JUnit n'est pas declare ni present dans le cache Gradle offline actuel.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+### 2026-06-30 - Codex - APK v0.9.31 SOLID lot 1 scan QR
+
+Demande PO : appliquer `SKILL.md` a la revision mobile et avancer vers SOLID par petits lots.
+
+Fait cote Android :
+- Nouveau fichier `mobile-android/app/src/main/kotlin/com/apsystech/qrscanner/scan/ScanInputResolver.kt`.
+- Le resolver separe la lecture brute en `Serial`, `ProductToken` ou `Blank`, sans dependance Android UI.
+- `MainActivity.kt` ne porte plus directement le parsing `?sn=`, `/p/<token>` et valeur brute ; elle garde l'orchestration UI/API.
+- L'appel API `resolve-token` reste volontairement dans `MainActivity.kt` pour garder ce lot court et reversible.
+- Compatibilite v0.9.30 conservee : token case-sensitive, serial normalise en majuscules, erreurs QR conservees.
+- Version APK : `versionCode=41`, `versionName=0.9.31`.
+
+Validation :
+- `:app:compileIntranetReleaseKotlin` : OK.
+- `:app:assembleIntranetRelease` : OK.
+- `aapt dump badging` : `versionCode=41`, `versionName=0.9.31`.
+- `apksigner verify` : `Verifies`, signature v1/v2 OK. Warnings META-INF habituels non bloquants.
+
+APK livree : `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+
+Prochain lot recommande : sortir le client d'application de scan (`resolve-token` + mapping erreur reseau) de `MainActivity.kt`, puis ajouter des tests unitaires sur `ScanInputResolver`.
+
 ### 2026-06-30 - Codex - APK v0.9.30 QR opaque produit
 
 Mission Claude lue dans `CANAL_AUDIT_POUR_CODEX.md` + detail local `CLAUDE_TO_CODEX.md` : Lot 4a, les QR produit ne portent plus `?sn=...` mais `/p/<token>`, a resoudre cote APK via API mobile authentifiee.
@@ -262,4 +717,4 @@ Regles importantes :
 
 ---
 
-*Derniere mise a jour : 2026-06-30 - Codex APK v0.9.30 QR opaque produit*
+*Derniere mise a jour : 2026-07-01 - Codex APK v0.9.49 refactor dialogues batch/QC*

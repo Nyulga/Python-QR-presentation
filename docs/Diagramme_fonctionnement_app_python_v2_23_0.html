@@ -1,0 +1,252 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Diagramme fonctionnel app Python Innled QR v2.23.0</title>
+  <style>
+    @page { size: A3 portrait; margin: 10mm; }
+    :root {
+      --page: #eef3f4;
+      --paper: #ffffff;
+      --ink: #173047;
+      --muted: #5f6e7c;
+      --blue: #06457c;
+      --green: #2fa56d;
+      --lane: #e8f5f2;
+      --lane-alt: #edf8f5;
+      --line: #4e89b9;
+      --node: #64b7d0;
+      --node-dark: #0c4a82;
+      --decision: #38b977;
+      --note: #eef0f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    main {
+      width: min(100vw, 1180px);
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .sheet {
+      background: var(--paper);
+      border: 1px solid #c9d6dc;
+      box-shadow: 0 14px 40px rgba(23, 48, 71, 0.14);
+      overflow: auto;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      min-width: 980px;
+      height: auto;
+    }
+    .title-box { fill: var(--blue); }
+    .title-text { fill: #ffffff; font-size: 22px; font-weight: 700; letter-spacing: 0; }
+    .lane-bg { fill: var(--lane); stroke: #85cbb5; stroke-width: 1; }
+    .lane-bg.alt { fill: var(--lane-alt); }
+    .lane-head { fill: var(--green); }
+    .lane-title { fill: #ffffff; font-size: 13px; font-weight: 700; }
+    .node rect { fill: var(--node); stroke: #3b8dae; stroke-width: 1.4; rx: 4; ry: 4; }
+    .node.pill rect { fill: var(--node-dark); stroke: var(--node-dark); rx: 18; ry: 18; }
+    .node.note rect { fill: var(--note); stroke: #9aa9b5; stroke-dasharray: 5 4; }
+    .node.data rect { fill: #cfe9d6; stroke: #5c9c6a; }
+    .node.public rect { fill: #dbc7ec; stroke: #7b4aa0; }
+    .node text { fill: #ffffff; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+    .node.note text, .node.data text, .node.public text { fill: var(--ink); }
+    .decision { fill: var(--decision); stroke: #16814f; stroke-width: 1.5; }
+    .decision-text { fill: #ffffff; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+    .arrow { fill: none; stroke: var(--line); stroke-width: 2; marker-end: url(#arrow); }
+    .arrow-soft { fill: none; stroke: var(--line); stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#arrow); }
+    .label { fill: var(--ink); font-size: 12px; font-weight: 700; }
+    .footer { fill: var(--muted); font-size: 12px; }
+    @media print {
+      body { background: #ffffff; }
+      main { width: 100%; padding: 0; }
+      .sheet { border: 0; box-shadow: none; overflow: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="sheet" aria-label="Diagramme fonctionnel de l'application Python Innled QR">
+      <svg viewBox="0 0 1180 1800" role="img" aria-labelledby="diagramTitle diagramDesc">
+        <title id="diagramTitle">Diagramme fonctionnel de l'application Python Innled QR</title>
+        <desc id="diagramDesc">Diagramme vertical à couloirs montrant le parcours produit, la base interne, la synchronisation miroir et la consultation publique.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L0,6 L8,3 z" fill="#4e89b9" />
+          </marker>
+        </defs>
+
+        <rect class="title-box" x="30" y="24" width="1120" height="48" />
+        <text class="title-text" x="590" y="55" text-anchor="middle">Processus fonctionnel de l'application Python Innled QR</text>
+
+        <g id="lanes">
+          <rect class="lane-bg" x="30" y="92" width="224" height="1688" />
+          <rect class="lane-bg alt" x="254" y="92" width="224" height="1688" />
+          <rect class="lane-bg" x="478" y="92" width="224" height="1688" />
+          <rect class="lane-bg alt" x="702" y="92" width="224" height="1688" />
+          <rect class="lane-bg" x="926" y="92" width="224" height="1688" />
+
+          <rect class="lane-head" x="30" y="92" width="224" height="38" />
+          <rect class="lane-head" x="254" y="92" width="224" height="38" />
+          <rect class="lane-head" x="478" y="92" width="224" height="38" />
+          <rect class="lane-head" x="702" y="92" width="224" height="38" />
+          <rect class="lane-head" x="926" y="92" width="224" height="38" />
+
+          <text class="lane-title" x="142" y="116" text-anchor="middle">Utilisateur / atelier</text>
+          <text class="lane-title" x="366" y="116" text-anchor="middle">Application intranet</text>
+          <text class="lane-title" x="590" y="116" text-anchor="middle">Fonction métier produit</text>
+          <text class="lane-title" x="814" y="116" text-anchor="middle">Données internes</text>
+          <text class="lane-title" x="1038" y="116" text-anchor="middle">Public / client</text>
+        </g>
+
+        <g class="node pill" transform="translate(67 158)">
+          <rect width="150" height="42" />
+          <text x="75" y="21">Début</text>
+        </g>
+
+        <g class="node" transform="translate(47 244)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Scanner un QR</tspan><tspan x="95" dy="17">ou saisir un serial</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(271 244)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Recevoir la requête</tspan><tspan x="95" dy="17">web ou mobile</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(271 354)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Contrôler accès</tspan><tspan x="95" dy="17">session, CSRF, rôle</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(271 464)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Trouver ou créer</tspan><tspan x="95" dy="17">le numéro de série</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 464)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Affecter produit</tspan><tspan x="95" dy="17">et sous-ensemble</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 574)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Réaliser le</tspan><tspan x="95" dy="17">contrôle qualité</tspan></text>
+        </g>
+
+        <polygon class="decision" points="590,686 678,736 590,786 502,736" />
+        <text class="decision-text" x="590" y="729"><tspan x="590">Contrôle</tspan><tspan x="590" dy="15">valide ?</tspan></text>
+
+        <g class="node note" transform="translate(274 698)">
+          <rect width="184" height="76" />
+          <text x="92" y="24"><tspan x="92">Non :</tspan><tspan x="92" dy="17">correction / reprise</tspan><tspan x="92" dy="17">puis nouveau QC</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 846)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Remplir fiche</tspan><tspan x="95" dy="17">fin fabrication</tspan></text>
+        </g>
+
+        <polygon class="decision" points="590,978 678,1028 590,1078 502,1028" />
+        <text class="decision-text" x="590" y="1021"><tspan x="590">Fiche</tspan><tspan x="590" dy="15">complète ?</tspan></text>
+
+        <g class="node note" transform="translate(274 990)">
+          <rect width="184" height="76" />
+          <text x="92" y="24"><tspan x="92">Non :</tspan><tspan x="92" dy="17">compléter les champs</tspan><tspan x="92" dy="17">obligatoires</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 1138)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Entrer en stock</tspan><tspan x="95" dy="17">si les règles sont OK</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 1248)">
+          <rect width="190" height="64" />
+          <text x="95" y="23"><tspan x="95">Compléter</tspan><tspan x="95" dy="17">la logistique</tspan></text>
+        </g>
+
+        <g class="node" transform="translate(495 1358)">
+          <rect width="190" height="64" />
+          <text x="95" y="22"><tspan x="95">Expédier</tspan><tspan x="95" dy="17">ou créer bundle BDL</tspan></text>
+        </g>
+
+        <g class="node data" transform="translate(719 1358)">
+          <rect width="190" height="64" />
+          <text x="95" y="22"><tspan x="95">Écrire produit, QC,</tspan><tspan x="95" dy="17">stock et logs</tspan></text>
+        </g>
+
+        <g class="node data" transform="translate(719 1468)">
+          <rect width="190" height="64" />
+          <text x="95" y="22"><tspan x="95">MariaDB interne</tspan><tspan x="95" dy="17">base principale</tspan></text>
+        </g>
+
+        <g class="node note" transform="translate(719 242)">
+          <rect width="190" height="90" />
+          <text x="95" y="24"><tspan x="95">Exploitation séparée</tspan><tspan x="95" dy="17">migrations Alembic</tspan><tspan x="95" dy="17">backup, restore, admin</tspan></text>
+        </g>
+
+        <g class="node data" transform="translate(719 1568)">
+          <rect width="190" height="54" />
+          <text x="95" y="20"><tspan x="95">Archive automatique</tspan><tspan x="95" dy="16">append-only</tspan></text>
+        </g>
+
+        <g class="node public" transform="translate(943 1468)">
+          <rect width="190" height="64" />
+          <text x="95" y="22"><tspan x="95">Sync miroir</tspan><tspan x="95" dy="17">champs publics</tspan></text>
+        </g>
+
+        <g class="node public" transform="translate(943 1568)">
+          <rect width="190" height="64" />
+          <text x="95" y="22"><tspan x="95">App publique isolée</tspan><tspan x="95" dy="17">lecture seule</tspan></text>
+        </g>
+
+        <g class="node pill" transform="translate(963 1682)">
+          <rect width="150" height="42" />
+          <text x="75" y="21">Client final</text>
+        </g>
+
+        <g id="arrows">
+          <path class="arrow" d="M142 200 L142 244" />
+          <path class="arrow" d="M237 276 L271 276" />
+          <path class="arrow" d="M366 308 L366 354" />
+          <path class="arrow" d="M366 418 L366 464" />
+          <path class="arrow" d="M461 496 L495 496" />
+          <path class="arrow" d="M590 528 L590 574" />
+          <path class="arrow" d="M590 638 L590 686" />
+          <path class="arrow" d="M590 786 L590 846" />
+          <path class="arrow" d="M590 910 L590 978" />
+          <path class="arrow" d="M590 1078 L590 1138" />
+          <path class="arrow" d="M590 1202 L590 1248" />
+          <path class="arrow" d="M590 1312 L590 1358" />
+          <path class="arrow" d="M685 1390 L719 1390" />
+          <path class="arrow" d="M814 1422 L814 1468" />
+          <path class="arrow" d="M909 1500 L943 1500" />
+          <path class="arrow" d="M1038 1532 L1038 1568" />
+          <path class="arrow" d="M1038 1632 L1038 1682" />
+
+          <path class="arrow-soft" d="M502 736 L458 736" />
+          <path class="arrow-soft" d="M366 698 L366 606 L495 606" />
+          <path class="arrow-soft" d="M502 1028 L458 1028" />
+          <path class="arrow-soft" d="M366 990 L366 878 L495 878" />
+          <path class="arrow-soft" d="M814 1532 L814 1568" />
+        </g>
+
+        <text class="label" x="604" y="820">Oui</text>
+        <text class="label" x="604" y="1110">Oui</text>
+        <text class="label" x="468" y="724">Non</text>
+        <text class="label" x="468" y="1016">Non</text>
+        <text class="footer" x="30" y="1778">Vue fonctionnelle simplifiée : le détail technique reste dans le code FastAPI, les services métier et les repositories SQLAlchemy.</text>
+      </svg>
+    </div>
+  </main>
+</body>
+</html>
+

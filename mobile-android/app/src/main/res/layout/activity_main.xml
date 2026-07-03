@@ -526,7 +526,7 @@
       android:id="@+id/mobileTabBar"
       android:layout_width="match_parent"
       android:layout_height="92dp"
-      android:background="#FFFFFF"
+      android:background="@drawable/mobile_tabbar_background"
       android:elevation="16dp"
       android:gravity="center"
       android:orientation="horizontal"

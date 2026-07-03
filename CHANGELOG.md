@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.46.0
+
+**merge(mobile) : intégration du travail APK M16–M22 + M20 (contrat Références / cascade).**
+
+Fusionne la branche `refactor/mobile-solid-m16-m21` (préparée par l'instance APK,
+circuit Option B : l'APK prépare, le socle committe). Apporte dans `main` le refactor
+SOLID du client Android (`mobile-android/`) — extraction des payloads (scan, qualité,
+fabrication, logistique, produit), presenters de dialogues, resolvers de scan/token,
+filet de tests JVM — et le **lot M20** : consommation du contrat Références (cascade
+Famille → Sous-ensemble → Référence, `reference_id` dans les payloads `product/save` et
+`scan/save`, garde-fou UX « référence obligatoire ») aligné sur le backend v2.45.1.
+Ajoute aussi les docs de coordination/recette APK (`docs/ai/`, `docs/design/mobile-app/`).
+
+Périmètre **strictement mobile + docs** : le backend `app/`, les migrations Alembic et
+les tests serveur restent ceux de `main` (v2.45.1) — la branche portait un backend
+antérieur (v2.29.0) volontairement **écarté** au profit de `main`. Aucune migration,
+aucun changement de contrat serveur. Build APK à la charge de l'instance APK.
+
 ## 2.45.1
 
 **feat(web) : point c — parité de l'enforcement « référence obligatoire » sur le save web.**

@@ -5,6 +5,181 @@ Version auditee : 0.9.29 / versionCode 39
 Perimetre : `mobile-android/`
 Source principale : `app/src/main/kotlin/com/apsystech/qrscanner/`
 
+## Revision appliquee - 2026-07-01 - v0.9.49
+
+Lot SOLID mobile realise sans backend : extraction de la presentation des dialogues batch/QC specialises dans `ui/BatchDialogPresenter.kt` et `ui/QualityFlowDialogPresenter.kt`.
+
+Effet architectural : `MainActivity.kt` ne construit plus directement les dialogues de lot complexes. Elle garde l'orchestration et delegue le rendu Android aux presenters UI.
+
+Dialogues couverts : produits non disponibles, numeros ecartes, affectation terminee, issue de controle qualite par lot, choix de statut/emplacement du lot, lot termine.
+
+Comportement attendu inchange : memes textes, memes boutons, memes callbacks, aucun endpoint ni payload modifie.
+
+Validation : compile/assemble intranetRelease OK, assembleUltraDebug OK, `aapt` confirme 59 / 0.9.49, `apksigner` OK v1/v2 sur les deux APK de recette.
+## Revision appliquee - 2026-07-01 - v0.9.48
+
+Lot SOLID mobile realise sans backend : extraction de la presentation des confirmations et choix simples dans `ui/ActionDialogPresenter.kt`.
+
+Effet architectural : `MainActivity.kt` ne construit plus directement plusieurs `AlertDialog` generiques. Elle garde l'orchestration metier et delegue le rendu Android au presenter.
+
+Dialogues couverts : passage en stock apres QC OK, action secondaire de lot, quitter le lot, helper `confirmAction`, vider la liste de scans.
+
+Comportement attendu inchange : memes textes, memes boutons, memes callbacks, aucun endpoint ni payload modifie.
+
+Validation : compile/assemble intranetRelease OK, assembleUltraDebug OK, `aapt` confirme 58 / 0.9.48, `apksigner` OK v1/v2 sur les deux APK de recette.
+## Revision appliquee - 2026-07-01 - v0.9.47
+
+Lot SOLID mobile realise sans backend : extraction de la presentation de l'avertissement de reecriture QC dans `ui/QualityOverwriteWarningPresenter.kt`.
+
+Effet architectural : `MainActivity.kt` ne construit plus directement l'`AlertDialog` QC. Elle garde seulement l'orchestration et la transformation du flag serveur en modele UI `QualityOverwriteWarning`.
+
+Comportement attendu inchange : meme texte, memes boutons Annuler/Confirmer, meme source de verite serveur `warn_quality_overwrite` / `warn_quality_reason`, aucun endpoint ni payload modifie.
+
+Validation : compile/assemble intranetRelease OK, assembleUltraDebug OK, `aapt` confirme 57 / 0.9.47, `apksigner` OK v1/v2 sur les deux APK de recette.
+
+## Revision appliquee - 2026-07-01 - v0.9.46
+
+Lot visuel Lot D realise : application des ecarts P0/P1 signales par Claude sur l'accueil atelier natif.
+
+Effet visuel : header accueil navy uni, CTA scan or uni, cartes KPI en rayon 18dp avec bordure et badge pastel par statut. Les chiffres KPI restent en texte navy uniforme, comme dans la maquette.
+
+Effet fonctionnel : aucun changement d'endpoint, de payload, de workflow scan ou de regle metier. L'application reste Kotlin native et ne charge pas le site Python en WebView.
+
+Validation : compile/assemble intranetRelease OK, `aapt` confirme 56 / 0.9.46, `apksigner` OK v1/v2. Verification visuelle sur telephone cible encore recommandee.
+## Revision appliquee - 2026-07-01 - v0.9.45
+
+Lot contrat v2.29.0 realise : l'APK lit `warn_quality_overwrite` / `warn_quality_reason` depuis `scan/check` et affiche un dialogue natif avant d'ouvrir l'ecran QC lorsqu'une reecriture est possible.
+
+Effet fonctionnel : en scan production simple et par lot, l'operateur doit confirmer avant de modifier des controles qualite deja enregistres ou des produits avances. Annuler conserve le lot et n'ouvre pas le QC.
+
+Effet architectural : pas de recalcul metier cote Kotlin. Le serveur reste la source de verite ; l'APK se limite a l'affichage et a l'orchestration UI.
+
+Validation : compile/assemble intranetRelease OK, `aapt` confirme 55 / 0.9.45, `apksigner` OK v1/v2, tests Python ciblant le contrat QC et mobile : 25 passed.
+## Revision appliquee - 2026-07-01 - v0.9.44
+
+Lot B prod realise apres audit Claude Lot A : affichage complet des retours `quality/save`.
+
+Effet fonctionnel : l'APK conserve et affiche `message`, `errors` et `attention_serials` renvoyes par le serveur, meme lorsque l'ecran qualite recharge le contexte du lot apres sauvegarde.
+
+Comportement attendu inchange : aucun endpoint, payload ou workflow modifie. Les dialogues de lot qualite affichent simplement le feedback serveur en plus du message d'orientation existant.
+
+Limite assumee : pas encore de tests JVM Android faute de dependance JUnit dans le cache offline.
+## Revision appliquee - 2026-07-01 - v0.9.43
+
+Lot 13 SOLID realise : extraction de la preparation locale des actions logistique dans `logistics/LogisticsActionPreparer.kt`.
+
+Effet architectural : `MainActivity.kt` ne porte plus en double les controles communs bundle/expedition (lot non vide, numero de commande, nettoyage des champs, client connu). L'activite orchestre l'UI et l'appel API.
+
+Comportement attendu inchange : memes messages de blocage, memes champs `system_fields` / `custom_fields`, memes `serials`, aucun endpoint modifie. Le serveur reste source de verite pour les regles metier finales.
+
+Limite assumee : pas encore de tests JVM faute de dependance JUnit dans le cache offline.
+## Revision appliquee - 2026-07-01 - v0.9.42
+
+Lot 12 SOLID realise : extraction des builders de payloads de champs personnalises et logistique dans `customfields/CustomFieldPayloadBuilder.kt` et `logistics/LogisticsPayloadBuilder.kt`.
+
+Effet architectural : `MainActivity.kt` lit encore les widgets Android, mais ne porte plus la regle de nettoyage/fusion des champs ni la creation des `MobileLogisticsItem` par serial.
+
+Comportement attendu inchange : memes maps `custom_fields`, memes `items`, meme priorite champ produit > champ lot pour la logistique, et conservation des champs de fabrication vides pour laisser la validation serveur repondre.
+
+Limite assumee : pas encore de tests JVM faute de dependance JUnit dans le cache offline.
+## Revision appliquee - 2026-07-01 - v0.9.41
+
+Lot 11 SOLID realise : extraction des formats de date dans `format/MobileDateFormatter.kt`.
+
+Effet architectural : `MainActivity.kt` ne depend plus directement de `SimpleDateFormat`, `Date` et `Locale`. Les formats utilises par les exports, les dates fabrication et les noms de fichiers sont centralises.
+
+Comportement attendu inchange : memes patterns `yyyy-MM-dd HH:mm:ss`, `yyyy-MM-dd` et `yyyyMMdd_HHmmss`.
+
+Limite assumee : pas encore de tests JVM faute de dependance JUnit dans le cache offline.
+
+## Revision appliquee - 2026-07-01 - v0.9.40
+
+Lot 10 SOLID realise : extraction des modeles d'ecran Android dans `ui/EditorModels.kt`.
+
+Effet architectural : `MainActivity.kt` ne porte plus les data classes d'editeurs UI en fin de fichier. Elles restent dans un package UI explicite, car elles dependent encore de widgets Android (`EditText`, `Spinner`, `CheckBox`).
+
+Comportement attendu inchange : memes champs, memes formulaires, meme rendu et memes workflows atelier.
+
+Limite assumee : ces modeles ne sont pas encore purs JVM ; leur extraction sert d'abord a nettoyer le god-file et clarifier les responsabilites.
+
+## Revision appliquee - 2026-07-01 - v0.9.39
+
+Lot 9 SOLID realise : extraction des modeles locaux de scan dans `scan/ScanModels.kt`.
+
+Effet architectural : `OfflineScan`, `BatchStage` et `ScannerMode` ne vivent plus dans `MainActivity.kt`. Les modules `demo` et `storage` dependent maintenant du module `scan`, ce qui clarifie leur role et prepare des tests JVM.
+
+Comportement attendu inchange : aucune modification du flux scanner, des statuts de lot, du mode demo ou du format de persistance.
+
+Limite assumee : les modeles d'editeurs UI restent dans `MainActivity.kt` car ils dependent directement de widgets Android.
+
+## Revision appliquee - 2026-07-01 - v0.9.38
+
+Lot 8 SOLID realise : extraction de la persistance JSON des scans hors ligne dans `storage/OfflineScanStore.kt`.
+
+Effet architectural : `MainActivity.kt` ne lit/ecrit plus directement la preference `scans` et ne porte plus le `TypeToken` Gson. Elle garde seulement la liste en memoire et delegue le chargement/sauvegarde au store local.
+
+Comportement attendu inchange : meme format JSON local, meme deduplication par numero de serie, meme restauration de l'index courant apres chargement.
+
+Limite assumee : le modele `OfflineScan` reste dans le package principal pour eviter un deplacement trop large dans ce lot.
+
+## Revision appliquee - 2026-07-01 - v0.9.37
+
+Lot 7 SOLID realise : extraction des preferences locales de session et de zoom dans `storage/MobilePreferences.kt`.
+
+Effet architectural : `MainActivity.kt` ne connait plus directement les cles `site_url`, `site_username` et `scanner_zoom_ratio`. Elle garde encore la persistance JSON des scans hors ligne pour un lot separe, afin de ne pas melanger plusieurs refactors.
+
+Comportement attendu inchange : meme memorisation de l'URL debug, meme identifiant pre-rempli, meme reset URL en release, meme conservation du zoom camera.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
+## Revision appliquee - 2026-07-01 - v0.9.36
+
+Lot 6 SOLID realise : extraction de la lecture des reponses HTTP et du parsing JSON API dans `api/MobileApiResponseReader.kt`.
+
+Effet architectural : `MainActivity.kt` garde l'orchestration UI et les cas d'usage terrain, mais ne lit plus directement les corps Retrofit ni les erreurs JSON du site. La traduction technique `ResponseBody` / `Gson` / message HTTP est isolee dans une classe d'infrastructure reutilisable.
+
+Comportement attendu inchange : memes endpoints mobiles, memes messages d'erreur issus du site, aucun changement de contrat backend, aucune migration et aucune modification visuelle.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+## Revision appliquee - 2026-07-01 - v0.9.35
+
+Lot 5 SOLID realise : extraction de la verification des lots ultra-debug dans `demo/OfflineDemoBatchWorkflow.kt`.
+
+Effet architectural : `MainActivity.kt` garde les transitions d'ecran et l'etat du lot, mais ne decide plus directement quels scans demo logistique sont acceptes/refuses ni quels scans demo production doivent etre affectes.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
+## Revision appliquee - 2026-07-01 - v0.9.34
+
+Lot 4 SOLID realise : extraction des donnees ultra-debug dans `demo/OfflineDemoData.kt`.
+
+Effet architectural : `MainActivity.kt` garde le rendu des ecrans demo, mais ne fabrique plus directement les produits, clients, stats et lots precharges. Le mode demo reste local, sans NAS ni API.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
+## Revision appliquee - 2026-06-30 - v0.9.33
+
+Lot 3 SOLID realise : extraction de la protection anti-doublon dans `scan/ScanDuplicateGuard.kt`.
+
+Effet architectural : `MainActivity.kt` ne stocke plus directement les quatre valeurs `last...` liees aux lectures QR. La fenetre historique de 1600 ms reste conservee pour les scans bruts et les serials resolus.
+
+Limite assumee : les tests unitaires JVM restent a preparer lorsque la dependance JUnit sera disponible hors mode offline.
+
+## Revision appliquee - 2026-06-30 - v0.9.32
+
+Lot 2 SOLID realise : extraction de la coordination de resolution token dans `scan/ScanTokenResolver.kt`.
+
+Effet architectural : `MainActivity.kt` injecte l'appel API mobile `resolve-token`, mais ne porte plus la decision `Serial` / `ProductToken` / `Blank` ni la normalisation finale du serial resolu. Le module `scan` porte maintenant le resultat `ScanSerialResolution`.
+
+Limite assumee : les tests unitaires JVM ne sont pas ajoutes tant que la dependance JUnit n'est pas disponible en cache Gradle offline.
+## Revision appliquee - 2026-06-30 - v0.9.31
+
+Lot 1 SOLID realise : extraction de la resolution locale des lectures QR dans `scan/ScanInputResolver.kt`.
+
+Effet architectural : `MainActivity.kt` garde l'orchestration UI/API, mais ne porte plus directement le parsing `?sn=`, `/p/<token>` et valeur brute. Le nouveau resolver reste pur Kotlin/JVM pour faciliter l'ajout de tests unitaires sans demarrer Android.
+
+Comportement attendu inchange : ancien QR `?sn=<serial>`, nouveau QR opaque `/p/<token>` resolu ensuite via API mobile, et saisie brute de numero de serie.
+
 ## Evaluation demandee par SKILL.md
 
 Modele ou agent utilise : Codex

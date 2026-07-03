@@ -44,11 +44,11 @@
 
 
 ### Session Codex Mobile APK - 2026-06-30
-- Perimetre : `mobile-android/` + notes de coordination liees.
-- Objectif : environnement APK propre, audit SOLID, version Android 0.9.30 / code 40.
-- Etat : lot QR opaque build valide ; ne pas modifier `mobile-android/` en parallele sans coordination tant que le commit APK n'est pas termine.
-- Memoire : `docs/ai/PROJECT_MEMORY.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
-- Derniere maj : 2026-06-30.
+- Perimetre initial : `mobile-android/` + notes de coordination liees.
+- Objectif : sortie prod APK + revision SOLID ciblee, version Android 0.9.49 / code 59.
+- Etat : APK 0.9.49 en validation ; depuis le 2026-07-02, Claude reprend le codage des lots APK restants et Codex garde la verification finale.
+- Memoire : `docs/ai/PROJECT_MEMORY.md` + `docs/ai/MISSION_PROD_APK_SOLID_CODEX_CLAUDE.md` + `docs/ai/HANDOFF_CLAUDE_LOTS_APK_RESTANTS.md` + `mobile-android/docs/AUDIT_SOLID_APK_2026-06-30.md`.
+- Derniere maj : 2026-07-02.
 
 ## Verrous souples (fichiers « possédés » tant que le travail n'est pas commité)
 
@@ -65,7 +65,7 @@
 | `app/web/routes/shortcuts.py` · `app/templates/shortcuts/` | B | Raccourcis (non commité) |
 | `app/web/routes/admin.py` · `app/templates/admin/index.html` · `app/templates/base.html` | B | Widget raccourcis dashboard (non commité) |
 | `app/web/routes/__init__.py` · `app/domain/repositories/__init__.py` | B | Enregistrement des routers/repos raccourcis |
-| `mobile-android/` | Codex Mobile APK | QR opaque produit + version Android 0.9.30 |
+| `mobile-android/` | Claude Mobile APK | Lots APK restants M16-M21 transferes par decision PO ; Codex verifie la coherence finale |
 
 ## Réservation de version
 

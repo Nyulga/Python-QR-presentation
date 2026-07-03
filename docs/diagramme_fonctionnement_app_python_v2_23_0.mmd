@@ -1,0 +1,32 @@
+﻿flowchart TB
+    START["Utilisateur interne\nweb intranet ou mobile atelier"]
+    APP["Application Python FastAPI\napp.main"]
+    SEC["Controle acces\nreseau prive, session, CSRF, roles"]
+
+    START --> APP --> SEC
+
+    F1["1. Generer ou scanner\nun numero de serie"]
+    F2["2. Affecter\nproduit + sous-ensemble"]
+    F3["3. Realiser\nle controle qualite"]
+    OK{"Controle valide ?"}
+    FIX["Correction / reprise\npuis nouveau controle"]
+    F4["4. Remplir\nla fiche fin fabrication"]
+    F5["5. Entrer en stock\nsi QC OK + fiche complete"]
+    F6["6. Completer\nla logistique"]
+    F7["7. Expedier\nou creer un bundle BDL"]
+
+    SEC --> F1 --> F2 --> F3 --> OK
+    OK -->|"Non"| FIX --> F3
+    OK -->|"Oui"| F4 --> F5 --> F6 --> F7
+
+    DB["Base interne MariaDB\nproduits, QC, stock, logs"]
+    ARCHIVE["Archive append-only\ncopie automatique par triggers"]
+    SYNC["Synchronisation miroir\nchamps publics autorises"]
+    MIRROR["Base miroir publique\nlecture separee"]
+    PUBLIC["Application publique\nlecture seule + rate limit"]
+    CLIENT["Client final\nfiche produit ou bundle via QR"]
+
+    F7 --> DB --> ARCHIVE --> SYNC --> MIRROR --> PUBLIC --> CLIENT
+
+    TOOLS["Exploitation hors flux utilisateur\nAlembic, admin-cli, backup, restore"]
+    TOOLS -.-> DB

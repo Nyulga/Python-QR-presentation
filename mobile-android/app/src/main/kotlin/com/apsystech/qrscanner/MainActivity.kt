@@ -9,7 +9,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -22,6 +21,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -29,7 +29,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -45,9 +44,45 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import com.apsystech.qrscanner.api.MobileApiResponseReader
+import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
+import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
+import com.apsystech.qrscanner.demo.OfflineDemoData
+import com.apsystech.qrscanner.format.MobileDateFormatter
+import com.apsystech.qrscanner.logistics.LogisticsActionPayload
+import com.apsystech.qrscanner.logistics.LogisticsActionPreparation
+import com.apsystech.qrscanner.logistics.LogisticsActionPreparer
+import com.apsystech.qrscanner.logistics.LogisticsPayloadBuilder
+import com.apsystech.qrscanner.scan.ScanDuplicateGuard
+import com.apsystech.qrscanner.scan.ScannerMode
+import com.apsystech.qrscanner.scan.OfflineScan
+import com.apsystech.qrscanner.scan.BatchStage
+import com.apsystech.qrscanner.scan.ScanInputResolver
+import com.apsystech.qrscanner.scan.ScanSerialResolution
+import com.apsystech.qrscanner.scan.ScanTokenResolver
+import com.apsystech.qrscanner.storage.MobilePreferences
+import com.apsystech.qrscanner.storage.OfflineScanStore
+import com.apsystech.qrscanner.ui.ActionChoice
+import com.apsystech.qrscanner.ui.ActionDialogPresenter
+import com.apsystech.qrscanner.ui.BatchDialogPresenter
+import com.apsystech.qrscanner.ui.CustomFieldEditor
+import com.apsystech.qrscanner.ui.HomeStatItem
+import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
+import com.apsystech.qrscanner.ui.ManufacturingStockEditor
+import com.apsystech.qrscanner.ui.ProductAssignmentEditor
+import com.apsystech.qrscanner.ui.QualityOverwriteWarning
+import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
+import com.apsystech.qrscanner.ui.QualityCheckEditor
+import com.apsystech.qrscanner.ui.QualityFlowDialogPresenter
+import com.apsystech.qrscanner.manufacturing.ManufacturingPayloadBuilder
+import com.apsystech.qrscanner.product.ProductAssignmentPayloadBuilder
+import com.apsystech.qrscanner.quality.QualityBatchOutcome
+import com.apsystech.qrscanner.quality.QualityPayloadBuilder
+import com.apsystech.qrscanner.ui.QualityEditor
+import com.apsystech.qrscanner.ui.ScanListRenderer
+import com.apsystech.qrscanner.ui.SerialTableRenderer
+import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
-import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -58,14 +93,14 @@ import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
   private lateinit var prefs: SharedPreferences
+  private lateinit var mobilePreferences: MobilePreferences
+  private lateinit var offlineScanStore: OfflineScanStore
   private lateinit var scanner: BarcodeScanner
   private lateinit var cameraExecutor: ExecutorService
 
@@ -74,6 +109,19 @@ class MainActivity : AppCompatActivity() {
   private val shippedStatus = "Expédié"
   private val stockLocation = "Stock"
   private val clientLocation = "Client"
+  private val offlineDemoData = OfflineDemoData(
+    today = { MobileDateFormatter.todayForProduct() },
+    finishedManufacturingStatus = finishedManufacturingStatus,
+    qualityInProgressStatus = qualityInProgressStatus,
+    shippedStatus = shippedStatus,
+    stockLocation = stockLocation,
+    clientLocation = clientLocation
+  )
+  private val offlineDemoBatchWorkflow = OfflineDemoBatchWorkflow(
+    product = { serial -> offlineDemoData.product(serial) },
+    finishedManufacturingStatus = finishedManufacturingStatus,
+    stockLocation = stockLocation
+  )
 
   private lateinit var loginPanel: View
   private lateinit var menuPanel: View
@@ -99,20 +147,31 @@ class MainActivity : AppCompatActivity() {
   private lateinit var scanStatus: TextView
   private lateinit var lastSerialText: TextView
   private lateinit var serialTable: LinearLayout
+  // M16 : le placement des cellules du tableau des numeros est delegue a un renderer
+  // UI pur ; MainActivity garde le calcul metier des cellules (texte/couleur/mode).
+  private val serialTableRenderer: SerialTableRenderer by lazy { SerialTableRenderer(serialTable) }
+  // M16 : l'en-tete de la liste de scans (compteur, libelles/etats des boutons, titre
+  // « dernier numero ») est delegue a ScanListRenderer ; MainActivity ne fournit que les
+  // comptes bruts et l'etat du lot.
+  private val scanListRenderer: ScanListRenderer by lazy {
+    ScanListRenderer(countText, updateLastButton, exportSiteButton, lastSerialText)
+  }
   private lateinit var productSpinner: Spinner
   private lateinit var updateLastButton: Button
   private lateinit var exportSiteButton: Button
   private lateinit var clearButton: Button
 
   private val gson = Gson()
+  private val apiResponseReader = MobileApiResponseReader(gson)
   private val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
   private val scans = mutableListOf<OfflineScan>()
   private var camera: Camera? = null
   private var cameraProvider: ProcessCameraProvider? = null
-  private var lastScanValue = ""
-  private var lastScanAt = 0L
-  private var lastRawScanValue = ""
-  private var lastRawScanAt = 0L
+  private val scanDuplicateGuard = ScanDuplicateGuard()
+  private val actionDialogPresenter by lazy { ActionDialogPresenter(this) }
+  private val batchDialogPresenter by lazy { BatchDialogPresenter(this) }
+  private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
+  private val qualityFlowDialogPresenter by lazy { QualityFlowDialogPresenter(this) }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -124,6 +183,7 @@ class MainActivity : AppCompatActivity() {
   private val batchProducts = linkedMapOf<String, ProductDto>()
   private var batchRejectedSerials = setOf<String>()
   private val batchRejectedReasons = linkedMapOf<String, String>()
+  private val batchQualityOverwriteWarnings = linkedMapOf<String, QualityOverwriteWarning>()
   private var batchNeedsAssignmentSerials = setOf<String>()
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
@@ -170,7 +230,9 @@ class MainActivity : AppCompatActivity() {
     applySystemBarInsets()
 
     prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
-    scannerZoomRatio = prefs.getFloat("scanner_zoom_ratio", 0f)
+    mobilePreferences = MobilePreferences(prefs)
+    offlineScanStore = OfflineScanStore(prefs, gson)
+    scannerZoomRatio = mobilePreferences.scannerZoomRatio()
     cameraExecutor = Executors.newSingleThreadExecutor()
     scanner = BarcodeScanning.getClient(
       BarcodeScannerOptions.Builder()
@@ -333,13 +395,13 @@ class MainActivity : AppCompatActivity() {
     } else {
       if (BuildConfig.DEBUG) {
         loginSiteInput.visibility = View.VISIBLE
-        loginSiteInput.setText(prefs.getString("site_url", BuildConfig.API_BASE_URL))
+        loginSiteInput.setText(mobilePreferences.loginSiteUrl(BuildConfig.API_BASE_URL))
       } else {
         loginSiteInput.visibility = View.GONE
         loginSiteInput.setText(BuildConfig.API_BASE_URL)
-        prefs.edit().remove("site_url").apply()
+        mobilePreferences.clearSiteUrl()
       }
-      loginUsernameInput.setText(prefs.getString("site_username", ""))
+      loginUsernameInput.setText(mobilePreferences.loginUsername())
       loginButton.setOnClickListener {
         loginToSite(
           configuredSiteUrl(),
@@ -410,7 +472,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
-          prefs.edit().putFloat("scanner_zoom_ratio", scannerZoomRatio).apply()
+          mobilePreferences.saveScannerZoomRatio(scannerZoomRatio)
         }
       }
     )
@@ -494,7 +556,7 @@ class MainActivity : AppCompatActivity() {
     activePassword = ""
     activeRole = "superadmin"
     activeStatuses = fallbackStatuses
-    activeClientOptions = listOf("Hotel Neptune", "Atelier demo", "Client test")
+    activeClientOptions = offlineDemoData.clientOptions
     setSpinnerItems(productSpinner, fallbackProducts)
     showAtelierHomeScreen()
   }
@@ -549,13 +611,14 @@ class MainActivity : AppCompatActivity() {
     addHomeStatGrid(
       body,
       listOf(
-        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.color.apsys_orange),
-        HomeStatItem("En stock", stat(response.stats, "stock"), R.color.apsys_green),
-        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.color.apsys_green),
-        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), android.R.color.holo_red_dark)
+        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.drawable.atelier_stat_badge_gold, R.drawable.ic_home_box, R.color.apsys_orange),
+        HomeStatItem("En stock", stat(response.stats, "stock"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_layers, R.color.apsys_green),
+        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_check, R.color.apsys_green),
+        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), R.drawable.atelier_stat_badge_red, R.drawable.ic_home_alert, android.R.color.holo_red_dark)
       )
     )
   }
+
   private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
     currentNativeScreen = reload
     stopCamera()
@@ -572,37 +635,15 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun demoDashboardResponse(): MobileDashboardResponse {
-    return MobileDashboardResponse(
-      csrfToken = "demo-csrf",
-      isAdmin = true,
-      isSuperadmin = true,
-      categories = fallbackProducts,
-      statuses = fallbackStatuses,
-      stats = mapOf(
-        "actifs" to 192,
-        "non_affecte" to 185,
-        "stock" to 3,
-        "sav" to 2,
-        "corbeille" to 4
-      ),
-      qualityStats = mapOf("ok" to 4, "a_traiter" to 0),
-      qualityAlerts = demoProducts().filter { it.statut == qualityInProgressStatus },
-      systemFieldOptions = mapOf("client" to activeClientOptions)
-    )
+    return offlineDemoData.dashboardResponse(fallbackProducts, fallbackStatuses, activeClientOptions)
   }
 
   private fun demoProducts(): List<ProductDto> {
-    return listOf(
-      ProductDto(serial = "T4-0004821", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "T4-0004822", productFamily = "Tete T4", produit = "Tete T4", statut = finishedManufacturingStatus, emplacement = stockLocation, dateFab = todayForProduct(), ordreFabrication = "OF-2406"),
-      ProductDto(serial = "MUZA-000318", productFamily = "Muza", produit = "Muza Touch", statut = qualityInProgressStatus, emplacement = qualityInProgressStatus, dateFab = todayForProduct(), ordreFabrication = "OF-2410"),
-      ProductDto(serial = "T4-0004760", productFamily = "Rallonge T4", produit = "Rallonge T4", statut = shippedStatus, emplacement = clientLocation, client = "Hotel Neptune", dateFab = "2026-06-20", ordreFabrication = "OF-2380"),
-      ProductDto(serial = "T4-0004698", productFamily = "Embase T4", produit = "Embase T4", statut = "KO", emplacement = "SAV", dateFab = "2026-06-18", ordreFabrication = "OF-2375")
-    )
+    return offlineDemoData.products()
   }
 
   private fun demoProduct(serial: String): ProductDto? {
-    return demoProducts().firstOrNull { it.serial == serial }
+    return offlineDemoData.product(serial)
   }
 
   private fun openProductsScreen() {
@@ -655,7 +696,7 @@ class MainActivity : AppCompatActivity() {
       listOf("T4-0004821", "T4-0004822").forEach { serial ->
         val card = addCard()
         addText(serial, card, 16f, true)
-        addText("Date fabrication : ${todayForProduct()} | OF : OF-2406", card, 13f)
+        addText("Date fabrication : ${MobileDateFormatter.todayForProduct()} | OF : OF-2406", card, 13f)
         addButton("Mettre en stock", card, primary = true) { addText("$serial passe en stock dans la simulation.", textSize = 14f, bold = true) }
       }
     }
@@ -818,12 +859,10 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    if (rawScan == lastRawScanValue && now - lastRawScanAt < 1600L) {
+    if (!scanDuplicateGuard.shouldAcceptRaw(rawScan, now)) {
       return
     }
 
-    lastRawScanValue = rawScan
-    lastRawScanAt = now
     scanStatus.text = "Lecture QR..."
 
     lifecycleScope.launch {
@@ -842,12 +881,10 @@ class MainActivity : AppCompatActivity() {
           }
 
           val resolvedAt = System.currentTimeMillis()
-          if (serial == lastScanValue && resolvedAt - lastScanAt < 1600L) {
+          if (!scanDuplicateGuard.shouldAcceptResolved(serial, resolvedAt)) {
             return@onSuccess
           }
 
-          lastScanValue = serial
-          lastScanAt = resolvedAt
           addOfflineScan(serial)
         }
         .onFailure { error ->
@@ -882,9 +919,9 @@ class MainActivity : AppCompatActivity() {
       produit = "",
       statut = "",
       client = "",
-      dateFab = todayForProduct(),
+      dateFab = MobileDateFormatter.todayForProduct(),
       commentaire = "",
-      scannedAt = timestampForCsv()
+      scannedAt = MobileDateFormatter.timestampForCsv()
     )
 
     scans.add(scan)
@@ -902,6 +939,7 @@ class MainActivity : AppCompatActivity() {
   private fun resetBatchProgress() {
     batchStage = BatchStage.SCANNING
     batchProducts.clear()
+    batchQualityOverwriteWarnings.clear()
     batchRejectedSerials = emptySet()
     batchRejectedReasons.clear()
     batchNeedsAssignmentSerials = emptySet()
@@ -910,10 +948,7 @@ class MainActivity : AppCompatActivity() {
 
   private fun seedDemoScansForMode() {
     // Donnees de test chargees uniquement en ultra debug pour pouvoir tester sans QR ni NAS.
-    val serials = when (scannerMode) {
-      ScannerMode.PRODUCTION_BATCH -> listOf("T4-0004821", "SN-A-AFFECTER")
-      ScannerMode.LOGISTICS -> listOf("T4-0004821", "MUZA-000318")
-    }
+    val serials = offlineDemoData.seedSerials(scannerMode)
     scans.clear()
     serials.forEach { serial ->
       scans.add(
@@ -922,9 +957,9 @@ class MainActivity : AppCompatActivity() {
           produit = demoProduct(serial)?.produit.orEmpty(),
           statut = demoProduct(serial)?.statut.orEmpty(),
           client = demoProduct(serial)?.client.orEmpty(),
-          dateFab = todayForProduct(),
+          dateFab = MobileDateFormatter.todayForProduct(),
           commentaire = "Demo ultra debug",
-          scannedAt = timestampForCsv()
+          scannedAt = MobileDateFormatter.timestampForCsv()
         )
       )
     }
@@ -940,16 +975,11 @@ class MainActivity : AppCompatActivity() {
 
     if (scannerMode == ScannerMode.LOGISTICS) {
       if (batchStage == BatchStage.SCANNING) {
+        val verification = offlineDemoBatchWorkflow.verifyLogistics(scans)
         batchProducts.clear()
+        batchProducts.putAll(verification.acceptedProducts)
         batchRejectedReasons.clear()
-        scans.forEach { scan ->
-          val product = demoProduct(scan.serial)
-          if (product?.statut == finishedManufacturingStatus && product.emplacement == stockLocation) {
-            batchProducts[scan.serial] = product
-          } else {
-            batchRejectedReasons[scan.serial] = "Refuse : ${product?.emplacement ?: "introuvable"}"
-          }
-        }
+        batchRejectedReasons.putAll(verification.rejectedReasons)
         batchRejectedSerials = batchRejectedReasons.keys
         batchStage = BatchStage.VERIFIED
         renderScans()
@@ -962,17 +992,10 @@ class MainActivity : AppCompatActivity() {
 
     when (batchStage) {
       BatchStage.SCANNING -> {
+        val verification = offlineDemoBatchWorkflow.verifyProduction(scans)
         batchProducts.clear()
-        batchNeedsAssignmentSerials = emptySet()
-        scans.forEach { scan ->
-          val product = demoProduct(scan.serial)
-          if (product == null) {
-            batchProducts[scan.serial] = ProductDto(serial = scan.serial, produit = "Sous-ensemble non affecte", statut = "Non affecte")
-            batchNeedsAssignmentSerials = batchNeedsAssignmentSerials + scan.serial
-          } else {
-            batchProducts[scan.serial] = product
-          }
-        }
+        batchProducts.putAll(verification.products)
+        batchNeedsAssignmentSerials = verification.needsAssignmentSerials
         batchRejectedSerials = emptySet()
         batchStage = BatchStage.VERIFIED
         renderScans()
@@ -986,6 +1009,7 @@ class MainActivity : AppCompatActivity() {
       BatchStage.ASSIGNED -> showDemoQualityScreen()
     }
   }
+
   private fun handleScanWorkflow(serial: String) {
     scanStatus.text = "Analyse du numero : $serial"
     lifecycleScope.launch {
@@ -996,24 +1020,36 @@ class MainActivity : AppCompatActivity() {
       }
       result
         .onSuccess { response ->
+          // M20 : suffixe reference (code + designation) affiche sur le scan quand le
+          // produit en a une. Vide si non affecte ou backend sans References.
+          val refInfo = response.referenceCode
+            ?.takeIf { it.isNotBlank() }
+            ?.let { code ->
+              val desig = response.referenceDesignation?.takeIf { it.isNotBlank() }
+              if (desig != null) " — Ref. $code : $desig" else " — Ref. $code"
+            }
+            .orEmpty()
           when {
             response.needsProductType || response.status == "unassigned" -> {
               addOfflineScan(serial)
               scanStatus.text = "Numero non affecte : choisis le Produit et le sous-ensemble puis applique a la liste."
             }
             response.nonConforming || response.nextAction == "non_conforming" -> {
-              scanStatus.text = "$serial est non conforme. Consulte la fiche pour le detail."
+              scanStatus.text = "$serial est non conforme.$refInfo Consulte la fiche pour le detail."
               showDashboardScreen(serial)
             }
             response.needsManufacturingSheet || response.nextAction == "manufacturing_sheet" -> {
-              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock."
+              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock.$refInfo"
               showManufacturingScreen(listOf(serial))
             }
             response.readyForStock || response.nextAction == "move_to_stock" -> {
               confirmMoveToStock(response.product)
             }
             response.needsQualityControl || response.nextAction == "quality_control" -> {
-              showQualityScreen(serial)
+              qualityOverwriteWarningPresenter.confirmIfNeeded(
+                warnings = qualityOverwriteWarnings(listOf(serial to response)),
+                onConfirm = { showQualityScreen(serial) }
+              )
             }
             else -> {
               showDashboardScreen(serial)
@@ -1036,12 +1072,14 @@ class MainActivity : AppCompatActivity() {
       scanStatus.text = "Produit introuvable pour passage en stock"
       return
     }
-    AlertDialog.Builder(this)
-      .setTitle("Controle OK")
-      .setMessage("Passer $serial en stock ?")
-      .setNegativeButton("Non") { _, _ -> showDashboardScreen(serial) }
-      .setPositiveButton("Oui") { _, _ -> moveProductToStock(product) }
-      .show()
+    actionDialogPresenter.confirm(
+      title = "Controle OK",
+      message = "Passer $serial en stock ?",
+      negativeLabel = "Non",
+      positiveLabel = "Oui",
+      onCancel = { showDashboardScreen(serial) },
+      onConfirm = { moveProductToStock(product) }
+    )
   }
 
   private fun moveProductToStock(product: ProductDto) {
@@ -1082,65 +1120,18 @@ class MainActivity : AppCompatActivity() {
   }
 
   private suspend fun extractSerial(rawValue: String): ScanSerialResolution {
-    val trimmed = rawValue.trim()
-    if (trimmed.isBlank()) {
-      return ScanSerialResolution("")
-    }
-
-    return try {
-      val uri = Uri.parse(trimmed)
-      val serial = uri.getQueryParameter("sn")
-      if (!serial.isNullOrBlank()) {
-        return ScanSerialResolution(normalizeSerial(serial))
-      }
-
-      val token = opaqueProductToken(uri)
-      if (!token.isNullOrBlank()) {
-        return resolveTokenToSerial(token)
-      }
-
-      ScanSerialResolution(normalizeSerial(trimmed))
-    } catch (error: Exception) {
-      if (trimmed.contains("/p/")) {
-        throw IllegalStateException("QR inconnu ou illisible", error)
-      }
-      ScanSerialResolution(normalizeSerial(trimmed))
-    }
+    return scanTokenResolver().resolve(rawValue)
   }
 
-  private fun opaqueProductToken(uri: Uri): String? {
-    val segments = uri.pathSegments
-    val markerIndex = segments.indexOf("p")
-    if (markerIndex < 0 || markerIndex >= segments.lastIndex) {
-      return null
+  private fun scanTokenResolver(): ScanTokenResolver {
+    return ScanTokenResolver { token ->
+      readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
     }
-    return segments.lastOrNull()?.trim()?.takeIf { it.isNotBlank() }
-  }
-
-  private fun normalizeSerial(value: String): String {
-    return value.trim().uppercase(Locale.ROOT)
   }
 
   private fun qrScanErrorMessage(error: Throwable): String {
-    val message = error.localizedMessage.orEmpty()
-    return when {
-      message.contains("ultra debug", ignoreCase = true) -> "Mode demo : QR token non resolu sans serveur"
-      message.contains("Jeton", ignoreCase = true) -> "QR inconnu ou illisible"
-      message.contains("HTTP 400", ignoreCase = true) -> "QR inconnu ou illisible"
-      message.contains("HTTP 404", ignoreCase = true) -> "QR inconnu ou illisible"
-      else -> message.ifBlank { "Lecture QR impossible" }
-    }
+    return ScanInputResolver.errorMessage(error)
   }
-
-  private suspend fun resolveTokenToSerial(token: String): ScanSerialResolution {
-    val response = readJson(api().resolveToken(token), ResolveTokenResponse::class.java)
-    val serial = response.serial.orEmpty()
-    if (serial.isBlank()) {
-      throw IllegalStateException("QR inconnu ou illisible")
-    }
-    return ScanSerialResolution(normalizeSerial(serial), response.csrfToken)
-  }
-
   private fun handleBatchPrimaryAction() {
     if (BuildConfig.OFFLINE_DEMO) {
       handleDemoBatchPrimaryAction()
@@ -1169,26 +1160,24 @@ class MainActivity : AppCompatActivity() {
     if (batchStage == BatchStage.SCANNING) {
       return
     }
-    val options = arrayOf("Creer un bundle", "Expedier (sortie de stock)", "Quitter le lot")
-    AlertDialog.Builder(this)
-      .setTitle("Action sur le lot")
-      .setItems(options) { _, which ->
-        when (which) {
-          0 -> createBundleFromBatch()
-          1 -> shipBatch()
-          else -> confirmQuitLot()
-        }
-      }
-      .show()
+    actionDialogPresenter.choose(
+      title = "Action sur le lot",
+      options = listOf(
+        ActionChoice("Creer un bundle") { createBundleFromBatch() },
+        ActionChoice("Expedier (sortie de stock)") { shipBatch() },
+        ActionChoice("Quitter le lot") { confirmQuitLot() }
+      )
+    )
   }
 
   private fun confirmQuitLot() {
-    AlertDialog.Builder(this)
-      .setTitle("Quitter le lot ?")
-      .setMessage("La liste reste conservee sur ce telephone.")
-      .setNegativeButton("Rester", null)
-      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
-      .show()
+    actionDialogPresenter.confirm(
+      title = "Quitter le lot ?",
+      message = "La liste reste conservee sur ce telephone.",
+      negativeLabel = "Rester",
+      positiveLabel = "Quitter",
+      onConfirm = { showMenuScreen() }
+    )
   }
 
   private fun showLogisticsActions() {
@@ -1362,8 +1351,9 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun customValuesFromEditors(editors: List<CustomFieldEditor>): Map<String, String> {
-    return editors.associate { it.fieldId.toString() to customEditorValue(it).trim() }
-      .filterValues { it.isNotBlank() }
+    return CustomFieldPayloadBuilder.nonBlankValues(
+      editors.associate { it.fieldId to customEditorValue(it) }
+    )
   }
 
   private fun logisticsItemsFromEditors(
@@ -1372,12 +1362,10 @@ class MainActivity : AppCompatActivity() {
     rowEditorsBySerial: Map<String, List<CustomFieldEditor>>
   ): List<MobileLogisticsItem> {
     val batchValues = customValuesFromEditors(batchEditors)
-    return serials.map { serial ->
-      MobileLogisticsItem(
-        serial = serial,
-        customFields = batchValues + customValuesFromEditors(rowEditorsBySerial[serial].orEmpty())
-      )
+    val rowValuesBySerial = rowEditorsBySerial.mapValues { (_, rowEditors) ->
+      customValuesFromEditors(rowEditors)
     }
+    return LogisticsPayloadBuilder.items(serials, batchValues, rowValuesBySerial)
   }
   private fun createBundleFromBatch(
     orderNumber: String = "",
@@ -1385,23 +1373,7 @@ class MainActivity : AppCompatActivity() {
     customFields: Map<String, String> = emptyMap(),
     items: List<MobileLogisticsItem> = emptyList()
   ) {
-    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
-    if (serials.isEmpty()) {
-      showLogisticsMessage("Aucun produit verifie dans le lot")
-      return
-    }
-    val cleanOrderNumber = orderNumber.trim()
-    if (cleanOrderNumber.isBlank()) {
-      showLogisticsMessage("Numero de commande obligatoire")
-      return
-    }
-    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
-    if (missingClients.isNotEmpty()) {
-      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
-      return
-    }
+    val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
     updateLastButton.isEnabled = false
     exportSiteButton.isEnabled = false
     showLogisticsMessage("Creation du bundle...")
@@ -1412,10 +1384,10 @@ class MainActivity : AppCompatActivity() {
             api().createBundle(
               BundleCreateRequest(
                 csrfToken = activeCsrfToken,
-                serials = serials,
-                orderNumber = cleanOrderNumber,
-                systemFields = cleanSystemFields,
-                customFields = cleanCustomFields,
+                serials = payload.serials,
+                orderNumber = payload.orderNumber,
+                systemFields = payload.systemFields,
+                customFields = payload.customFields,
                 items = items
               )
             ),
@@ -1448,23 +1420,7 @@ class MainActivity : AppCompatActivity() {
     orderNumber: String = "",
     items: List<MobileLogisticsItem> = emptyList()
   ) {
-    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
-    if (serials.isEmpty()) {
-      showLogisticsMessage("Aucun produit verifie dans le lot")
-      return
-    }
-    val cleanOrderNumber = orderNumber.trim()
-    if (cleanOrderNumber.isBlank()) {
-      showLogisticsMessage("Numero de commande obligatoire")
-      return
-    }
-    val cleanSystemFields = systemFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val cleanCustomFields = customFields.mapValues { it.value.trim() }.filterValues { it.isNotBlank() }
-    val missingClients = missingClientSerials(serials, cleanSystemFields["client"].orEmpty())
-    if (missingClients.isNotEmpty()) {
-      showLogisticsMessage("Client obligatoire pour : ${missingClients.joinToString(", ")}")
-      return
-    }
+    val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
     updateLastButton.isEnabled = false
     exportSiteButton.isEnabled = false
     showLogisticsMessage("Expedition...")
@@ -1475,10 +1431,10 @@ class MainActivity : AppCompatActivity() {
             api().shipProducts(
               ShipRequest(
                 csrfToken = activeCsrfToken,
-                serials = serials,
-                orderNumber = cleanOrderNumber,
-                systemFields = cleanSystemFields,
-                customFields = cleanCustomFields,
+                serials = payload.serials,
+                orderNumber = payload.orderNumber,
+                systemFields = payload.systemFields,
+                customFields = payload.customFields,
                 items = items
               )
             ),
@@ -1491,7 +1447,7 @@ class MainActivity : AppCompatActivity() {
           updateCsrf(response.csrfToken)
           renderScans()
           if (response.status == "ok") {
-            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande $cleanOrderNumber.")
+            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}.")
           } else {
             showLogisticsMessage(response.message ?: "Expedition impossible")
           }
@@ -1503,11 +1459,28 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun missingClientSerials(serials: List<String>, client: String): List<String> {
-    if (client.trim().isNotBlank()) {
-      return emptyList()
+  private fun prepareLogisticsAction(
+    orderNumber: String,
+    systemFields: Map<String, String>,
+    customFields: Map<String, String>
+  ): LogisticsActionPayload? {
+    val serials = verifiedBatchSerials().ifEmpty { batchProducts.keys.toList() }
+    val clientBySerial = batchProducts.mapValues { (_, product) -> product.client.orEmpty() }
+    return when (
+      val preparation = LogisticsActionPreparer.prepare(
+        serials = serials,
+        orderNumber = orderNumber,
+        systemFields = systemFields,
+        customFields = customFields,
+        clientBySerial = clientBySerial
+      )
+    ) {
+      is LogisticsActionPreparation.Ready -> preparation.payload
+      is LogisticsActionPreparation.Blocked -> {
+        showLogisticsMessage(preparation.message)
+        null
+      }
     }
-    return serials.filter { serial -> batchProducts[serial]?.client.orEmpty().trim().isBlank() }
   }
 
   private suspend fun saveLogisticsClientIfNeeded(
@@ -1629,17 +1602,11 @@ class MainActivity : AppCompatActivity() {
           val rejectedCount = batchRejectedReasons.size
           scanStatus.text = "$validCount produit(s) en stock, $rejectedCount ecarte(s)."
           if (batchRejectedReasons.isNotEmpty()) {
-            val dialog = AlertDialog.Builder(this@MainActivity)
-              .setTitle("Produits non disponibles")
-              .setMessage(batchRejectedReasons.values.joinToString("\n"))
-            if (validCount > 0) {
-              dialog
-                .setNegativeButton("Voir liste", null)
-                .setPositiveButton("Actions logistique") { _, _ -> showLogisticsActions() }
-            } else {
-              dialog.setPositiveButton("OK", null)
-            }
-            dialog.show()
+            batchDialogPresenter.showUnavailableProducts(
+              reasons = batchRejectedReasons.values,
+              canContinueToLogistics = validCount > 0,
+              onContinueToLogistics = { showLogisticsActions() }
+            )
           } else if (validCount > 0) {
             showLogisticsActions()
           }
@@ -1688,6 +1655,8 @@ class MainActivity : AppCompatActivity() {
           acceptedChecks.forEach { (scan, check) ->
             check.product?.let { batchProducts[scan.serial] = it }
           }
+          batchQualityOverwriteWarnings.clear()
+          batchQualityOverwriteWarnings.putAll(qualityOverwriteWarnings(acceptedChecks.map { (scan, check) -> scan.serial to check }).associateBy { it.serial })
           batchRejectedSerials = rejected.map { it.first.serial }.toSet()
           batchNeedsAssignmentSerials = acceptedChecks
             .filter { (_, check) -> check.needsProductType || check.status == "unassigned" }
@@ -1703,11 +1672,7 @@ class MainActivity : AppCompatActivity() {
           val assignmentCount = batchNeedsAssignmentSerials.size
           scanStatus.text = "${verifiedBatchSerials().size} numero(s) trouve(s), $assignmentCount a affecter, ${rejectedSerials.size} ecarte(s)."
           if (rejectedSerials.isNotEmpty()) {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Numeros ecartes")
-              .setMessage(rejectedSerials.joinToString("\n"))
-              .setPositiveButton("OK", null)
-              .show()
+            batchDialogPresenter.showRejectedSerials(rejectedSerials)
           }
         }
         .onFailure {
@@ -1811,7 +1776,7 @@ class MainActivity : AppCompatActivity() {
         produit = product,
         sousEnsembleId = categoryIdForName(categories, product),
         statut = qualityInProgressStatus,
-        dateFab = todayForProduct()
+        dateFab = MobileDateFormatter.todayForProduct()
       )
     }
 
@@ -1858,20 +1823,13 @@ class MainActivity : AppCompatActivity() {
           val message = "${response.saved} affecte(s), $alerted alerte(s), $refused refuse(s)."
           scanStatus.text = message
           val qcSerials = assignedBatchSerials()
-          if (qcSerials.isEmpty()) {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Affectation terminee")
-              .setMessage(message)
-              .setPositiveButton("Retour scanner") { _, _ -> showScannerScreen() }
-              .show()
-          } else {
-            AlertDialog.Builder(this@MainActivity)
-              .setTitle("Affectation terminee")
-              .setMessage("$message\nPasser au controle qualite etape 1 ?")
-              .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-              .setPositiveButton("Controle etape 1") { _, _ -> showQualityScreen(batchSerials = qcSerials) }
-              .show()
-          }
+          batchDialogPresenter.showAssignmentCompleted(
+            message = message,
+            canStartQuality = qcSerials.isNotEmpty(),
+            onReturnToScanner = { showScannerScreen() },
+            onQuit = { showMenuScreen() },
+            onStartQuality = { startBatchQuality(qcSerials) }
+          )
         }
         .onFailure {
           addText(it.localizedMessage ?: "Affectation impossible", textSize = 15f, bold = true)
@@ -1879,137 +1837,74 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun startBatchQuality() {
-    val serials = assignedBatchSerials()
-    if (serials.isEmpty()) {
+  private fun startBatchQuality(serials: List<String> = assignedBatchSerials()) {
+    val cleanSerials = serials.distinct()
+    if (cleanSerials.isEmpty()) {
       scanStatus.text = "Aucun produit affecte a controler"
       return
     }
-    showQualityScreen(batchSerials = serials)
+    qualityOverwriteWarningPresenter.confirmIfNeeded(
+      warnings = batchQualityOverwriteWarnings.filterKeys { it in cleanSerials }.values,
+      onConfirm = { showQualityScreen(batchSerials = cleanSerials) }
+    )
+  }
+
+  private fun qualityOverwriteWarnings(checks: List<Pair<String, ScanCheckResponse>>): List<QualityOverwriteWarning> {
+    // Le serveur reste la source de verite : l'APK affiche seulement le drapeau recu.
+    return checks
+      .filter { (_, check) -> check.warnQualityOverwrite }
+      .map { (serial, check) ->
+        val cleanSerial = check.product?.serial?.takeIf { it.isNotBlank() } ?: check.serial ?: serial
+        val reason = check.warnQualityReason.orEmpty().ifBlank {
+          QualityOverwriteWarningPresenter.DEFAULT_REASON
+        }
+        QualityOverwriteWarning(cleanSerial, reason)
+      }
   }
 
   private fun renderScans() {
-    val count = scans.size
-    val validCount = verifiedBatchSerials().size
-    val rejectedCount = batchRejectedSerials.size
-    countText.text = if (scannerMode == ScannerMode.LOGISTICS) {
-      when {
-        batchStage == BatchStage.SCANNING -> "$count scan(s) logistique"
-        rejectedCount > 0 -> "$validCount en stock / $rejectedCount ecarte(s)"
-        else -> "$validCount en stock"
-      }
-    } else {
-      when {
-        batchStage == BatchStage.SCANNING -> if (count <= 1) "$count scan" else "$count scans"
-        rejectedCount > 0 -> "$validCount valide(s) / $rejectedCount ecarte(s)"
-        else -> "$validCount valide(s)"
-      }
-    }
-    updateLastButton.isEnabled = scans.isNotEmpty()
-    exportSiteButton.isEnabled = if (scannerMode == ScannerMode.LOGISTICS) {
-      scans.isNotEmpty()
-    } else {
-      batchStage != BatchStage.SCANNING
-    }
-    if (scannerMode == ScannerMode.LOGISTICS) {
-      when (batchStage) {
-        BatchStage.SCANNING -> {
-          updateLastButton.text = "Verifier stock"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.VERIFIED,
-        BatchStage.ASSIGNED -> {
-          updateLastButton.text = "Creer / expedier"
-          exportSiteButton.text = "Quitter lot"
-        }
-      }
-    } else {
-      when (batchStage) {
-        BatchStage.SCANNING -> {
-          updateLastButton.text = "Verifier la liste"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.VERIFIED -> {
-          updateLastButton.text = "Continuer"
-          exportSiteButton.text = "Quitter lot"
-        }
-        BatchStage.ASSIGNED -> {
-          updateLastButton.text = "Controle qualite"
-          exportSiteButton.text = "Quitter lot"
-        }
-      }
-    }
-    lastSerialText.text = if (scans.isEmpty()) {
-      if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
-    } else {
-      val title = if (scannerMode == ScannerMode.LOGISTICS) "Lot logistique" else "Tableau des numeros"
-      "$title - dernier : ${scans.last().serial}"
-    }
+    // M16 : le rendu de l'en-tete (compteur, boutons, titre) est delegue a
+    // ScanListRenderer ; MainActivity ne fournit que l'etat brut du lot.
+    scanListRenderer.render(
+      mode = scannerMode,
+      stage = batchStage,
+      scanCount = scans.size,
+      validCount = verifiedBatchSerials().size,
+      rejectedCount = batchRejectedSerials.size,
+      lastSerial = scans.lastOrNull()?.serial,
+    )
     renderSerialTable()
   }
 
   private fun renderSerialTable() {
-    serialTable.removeAllViews()
-    val columns = 2
-    val rowCount = maxOf(1, (scans.size + columns - 1) / columns)
-
-    for (rowIndex in 0 until rowCount) {
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-          topMargin = if (rowIndex == 0) 0 else dp(6)
+    // M16 : MainActivity garde le calcul metier de chaque cellule (texte/couleur selon
+    // le mode et le statut), puis delegue le placement en grille a SerialTableRenderer.
+    val logistics = scannerMode == ScannerMode.LOGISTICS
+    val textSizeSp = if (logistics) 13f else 14f
+    val defaultColor = ContextCompat.getColor(this, R.color.apsys_text)
+    val cells = scans.map { scan ->
+      val serial = scan.serial
+      val product = batchProducts[serial]
+      val rejectedReason = batchRejectedReasons[serial]
+      val cellText = when {
+        logistics && product != null -> {
+          val statut = product.statut.orEmpty().ifBlank { "Statut vide" }
+          "${scan.serial}\nStock - $statut"
         }
+        logistics && rejectedReason != null -> "${scan.serial}\nEcarte"
+        else -> scan.serial
       }
-
-      for (columnIndex in 0 until columns) {
-        val cellIndex = rowIndex * columns + columnIndex
-        val scan = scans.getOrNull(cellIndex)
-        val serial = scan?.serial.orEmpty()
-        val product = batchProducts[serial]
-        val rejectedReason = batchRejectedReasons[serial]
-        val cellText = when {
-          scan == null -> "-"
-          scannerMode == ScannerMode.LOGISTICS && product != null -> {
-            val statut = product.statut.orEmpty().ifBlank { "Statut vide" }
-            "${scan.serial}\nStock - $statut"
-          }
-          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null -> {
-            "${scan.serial}\nEcarte"
-          }
-          else -> scan.serial
-        }
-        val cellColor = when {
-          scannerMode == ScannerMode.LOGISTICS && product != null ->
-            ContextCompat.getColor(this@MainActivity, R.color.apsys_green)
-          scannerMode == ScannerMode.LOGISTICS && rejectedReason != null ->
-            ContextCompat.getColor(this@MainActivity, R.color.apsys_orange)
-          else -> ContextCompat.getColor(this@MainActivity, R.color.apsys_text)
-        }
-        val cell = TextView(this).apply {
-          text = cellText
-          gravity = Gravity.CENTER
-          minHeight = dp(42)
-          setTextColor(cellColor)
-          textSize = if (scannerMode == ScannerMode.LOGISTICS) 13f else 14f
-          setBackgroundResource(R.drawable.control_background)
-          layoutParams = LinearLayout.LayoutParams(
-            0,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            1f
-          ).apply {
-            if (columnIndex == 1) {
-              marginStart = dp(6)
-            }
-          }
-        }
-        row.addView(cell)
+      val cellColor = when {
+        logistics && product != null ->
+          ContextCompat.getColor(this, R.color.apsys_green)
+        logistics && rejectedReason != null ->
+          ContextCompat.getColor(this, R.color.apsys_orange)
+        else -> defaultColor
       }
-
-      serialTable.addView(row)
+      SerialTableRenderer.Cell(cellText, cellColor, textSizeSp)
     }
+    val placeholder = SerialTableRenderer.Cell("-", defaultColor, textSizeSp)
+    serialTableRenderer.render(cells, placeholder)
   }
 
   private fun playGoodScanFeedback() {
@@ -2060,14 +1955,11 @@ class MainActivity : AppCompatActivity() {
           activeUsername = session.user.username
           activePassword = password
           activeRole = session.user.role
-          prefs.edit().apply {
-            if (BuildConfig.DEBUG) {
-              putString("site_url", activeSiteUrl)
-            } else {
-              remove("site_url")
-            }
-            putString("site_username", activeUsername)
-          }.apply()
+          mobilePreferences.saveLoginIdentity(
+            siteUrl = activeSiteUrl,
+            username = activeUsername,
+            keepSiteUrl = BuildConfig.DEBUG
+          )
           setSpinnerItems(productSpinner, session.categories.ifEmpty { fallbackProducts })
           activeStatuses = session.statuses.ifEmpty { fallbackStatuses }
           activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))
@@ -2520,7 +2412,7 @@ class MainActivity : AppCompatActivity() {
       rowItems.forEachIndexed { index, item ->
         row.addView(
           homeStatCell(item),
-          LinearLayout.LayoutParams(0, dp(84), 1f).apply {
+          LinearLayout.LayoutParams(0, dp(122), 1f).apply {
             if (index > 0) leftMargin = dp(14)
           }
         )
@@ -2532,13 +2424,20 @@ class MainActivity : AppCompatActivity() {
     return LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(18), dp(10), dp(14), dp(10))
+      setPadding(dp(16), dp(12), dp(14), dp(12))
       setBackgroundResource(R.drawable.atelier_home_stat_card)
+      addView(ImageView(this@MainActivity).apply {
+        setImageResource(item.iconRes)
+        setColorFilter(ContextCompat.getColor(this@MainActivity, item.iconColorRes))
+        setBackgroundResource(item.badgeBackgroundRes)
+        scaleType = ImageView.ScaleType.CENTER
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+      }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { bottomMargin = dp(8) })
       addView(TextView(this@MainActivity).apply {
         text = item.value.toString()
         textSize = 27f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, item.colorRes))
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
       })
       addView(TextView(this@MainActivity).apply {
         text = item.label
@@ -2843,12 +2742,11 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun confirmAction(title: String, message: String, onConfirm: () -> Unit) {
-    AlertDialog.Builder(this)
-      .setTitle(title)
-      .setMessage(message)
-      .setNegativeButton("Annuler", null)
-      .setPositiveButton("Confirmer") { _, _ -> onConfirm() }
-      .show()
+    actionDialogPresenter.confirm(
+      title = title,
+      message = message,
+      onConfirm = onConfirm
+    )
   }
 
   private fun stat(stats: Map<String, Int>?, key: String): Int {
@@ -2931,6 +2829,46 @@ class MainActivity : AppCompatActivity() {
       product?.produit.orEmpty(),
       if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
     )
+    // M20 : cascade Reference (Famille -> Sous-ensemble -> Reference). L'operateur choisit
+    // une reference du sous-ensemble scanne ; la designation s'affiche en lecture seule.
+    // L'operateur ne cree jamais de reference. Si le backend ne renvoie pas de references
+    // (ancien serveur), la liste reste vide -> flux 2 niveaux inchange (reference_id null =
+    // le serveur conserve l'ancienne valeur).
+    val referenceTree = response.referenceTree.orEmpty()
+    var referenceOptions: List<MobileReferenceDto> = emptyList()
+    val referenceSpinner = addSpinner("Reference", listOf(""), "")
+    val referenceDesignationText = addText("", textSize = 13f)
+    fun updateReferenceDesignation() {
+      val code = selected(referenceSpinner)
+      referenceDesignationText.text =
+        referenceOptions.firstOrNull { it.code == code }?.designation.orEmpty()
+    }
+    fun refreshReferences(preselectCode: String = "") {
+      val catId = categoryIdForName(categories, selected(productSpinner))
+      referenceOptions = referenceTree[catId?.toString()].orEmpty().filter { it.isActive }
+      setSpinnerItems(referenceSpinner, listOf("") + referenceOptions.map { it.code })
+      if (preselectCode.isNotBlank()) setSpinnerSelection(referenceSpinner, preselectCode)
+      updateReferenceDesignation()
+    }
+    refreshReferences(product?.referenceCode.orEmpty())
+    productSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        refreshReferences()
+      }
+
+      override fun onNothingSelected(parent: AdapterView<*>?) {
+        refreshReferences()
+      }
+    }
+    referenceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        updateReferenceDesignation()
+      }
+
+      override fun onNothingSelected(parent: AdapterView<*>?) {
+        updateReferenceDesignation()
+      }
+    }
     val newProductInput = if (isAdmin) {
       addInput("Nouveau sous-ensemble", "")
     } else {
@@ -2956,12 +2894,21 @@ class MainActivity : AppCompatActivity() {
 
     addButton("Enregistrer", primary = true) {
       val selectedProduct = selected(productSpinner)
-      val apiProduct = if (selectedProduct == "Creer un nouveau sous-ensemble") {
-        "Creer un nouvel article"
-      } else {
-        selectedProduct
-      }
-      saveProductFromEditor(
+      // M19 : traduction du choix UI vers la valeur API centralisee dans le builder.
+      val apiProduct = ProductAssignmentPayloadBuilder.apiProductValue(selectedProduct)
+      // M20 : reference choisie (null si aucune -> le serveur conserve l'ancienne).
+      val selectedReferenceId =
+        referenceOptions.firstOrNull { it.code == selected(referenceSpinner) }?.id
+      // M20 point c : reference obligatoire quand le sous-ensemble en propose. Garde-fou
+      // UX (retour immediat) ; le serveur reste la source de verite (400/409). Si le
+      // sous-ensemble n'a aucune reference, on laisse passer (le serveur tranchera).
+      if (referenceOptions.isNotEmpty() && selectedReferenceId == null) {
+        addText(
+          "Reference obligatoire : choisis une reference pour ce sous-ensemble.",
+          textSize = 15f,
+          bold = true
+        )
+      } else saveProductFromEditor(
         serialInput.text?.toString().orEmpty(),
         apiProduct,
         newProductInput?.text?.toString().orEmpty(),
@@ -2977,7 +2924,8 @@ class MainActivity : AppCompatActivity() {
             editor.spinner?.let { selected(it) }
               ?: editor.input?.text?.toString().orEmpty()
           )
-        }
+        },
+        selectedReferenceId
       )
     }
 
@@ -3005,28 +2953,32 @@ class MainActivity : AppCompatActivity() {
     comment: String,
     productFamilyId: Int? = null,
     sousEnsembleId: Int? = null,
-    customFields: Map<String, String> = emptyMap()
+    customFields: Map<String, String> = emptyMap(),
+    referenceId: Int? = null
   ) {
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
           readJson(
             api().saveProduct(
-              SaveProductRequest(
+              // M19 : construction du payload d'affectation deleguee au builder pur.
+              // M20 : reference_id transmis (facultatif) pour l'affectation par reference.
+              ProductAssignmentPayloadBuilder.build(
                 csrfToken = activeCsrfToken,
                 serial = serial,
-                produit = product,
-                produitSelect = product,
-                produitNew = newProduct,
-                productFamilyId = productFamilyId,
-                sousEnsembleId = sousEnsembleId,
-                statut = status,
-                emplacement = if (status == finishedManufacturingStatus) stockLocation else "",
+                product = product,
+                newProduct = newProduct,
+                status = status,
                 client = client,
                 dateFab = dateFab,
                 ordreFabrication = ordreFabrication,
-                commentaire = comment,
-                customFields = customFields
+                comment = comment,
+                productFamilyId = productFamilyId,
+                sousEnsembleId = sousEnsembleId,
+                customFields = customFields,
+                finishedManufacturingStatus = finishedManufacturingStatus,
+                stockLocation = stockLocation,
+                referenceId = referenceId,
               )
             ),
             MobileDashboardResponse::class.java
@@ -3079,7 +3031,7 @@ class MainActivity : AppCompatActivity() {
 
     if (pendingProducts.isNotEmpty()) {
       addSection("Fiches fin fabrication")
-      val batchDateInput = addInput("Date fabrication pour le lot", todayForProduct())
+      val batchDateInput = addInput("Date fabrication pour le lot", MobileDateFormatter.todayForProduct())
       val batchOrderInput = addInput("Ordre fabrication pour le lot")
       val batchCustomEditors = response.productionFields.orEmpty().map { field ->
         addCustomFieldEditor(field, "", nativeContent, "Lot - ")
@@ -3096,7 +3048,7 @@ class MainActivity : AppCompatActivity() {
         addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
         addText("Statut : ${product.statut.orEmpty()}", card, 13f)
         val selectedInput = addCheckBox("Selectionner pour validation", defaultChecked, card)
-        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { todayForProduct() }, card)
+        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { MobileDateFormatter.todayForProduct() }, card)
         val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
         val values = response.customValues?.get(serial).orEmpty()
         val customEditors = customFieldsForItem(
@@ -3177,18 +3129,24 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    val items = selectedEditors.map { editor ->
-      ManufacturingSaveItem(
-        serial = editor.serial,
-        dateFab = batchDate.ifBlank { editor.dateInput.text?.toString().orEmpty().trim() },
-        ordreFabrication = batchOrder.ifBlank { editor.orderInput.text?.toString().orEmpty().trim() },
-        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
-      )
-    }
-    val invalid = items.filter { it.dateFab.isBlank() || it.ordreFabrication.isBlank() }
+    // M18 : construction du payload fin de fabrication deleguee au builder pur (repli
+    // lot/ligne date+OF, champs perso deja fusionnes). Aucune valeur perdue.
+    val items = ManufacturingPayloadBuilder.finishItems(
+      batchDate,
+      batchOrder,
+      selectedEditors.map { editor ->
+        ManufacturingPayloadBuilder.FinishInput(
+          serial = editor.serial,
+          rowDate = editor.dateInput.text?.toString().orEmpty(),
+          rowOrder = editor.orderInput.text?.toString().orEmpty(),
+          customFields = mergedCustomValues(batchCustomEditors, editor.customEditors),
+        )
+      }
+    )
+    val invalid = ManufacturingPayloadBuilder.invalidFinishSerials(items)
     if (invalid.isNotEmpty()) {
       addText(
-        "Date fabrication et ordre fabrication obligatoires pour : ${invalid.joinToString(", ") { it.serial }}",
+        "Date fabrication et ordre fabrication obligatoires pour : ${invalid.joinToString(", ")}",
         textSize = 15f,
         bold = true
       )
@@ -3222,12 +3180,15 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    val items = selectedEditors.map { editor ->
-      ManufacturingStockItem(
-        serial = editor.serial,
-        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
-      )
-    }
+    // M18 : payload mise en stock delegue au builder pur (champs perso deja fusionnes).
+    val items = ManufacturingPayloadBuilder.stockItems(
+      selectedEditors.map { editor ->
+        ManufacturingPayloadBuilder.StockInput(
+          serial = editor.serial,
+          customFields = mergedCustomValues(batchCustomEditors, editor.customEditors),
+        )
+      }
+    )
 
     lifecycleScope.launch {
       val result = runCatching {
@@ -3280,11 +3241,10 @@ class MainActivity : AppCompatActivity() {
     batchEditors: List<CustomFieldEditor>,
     rowEditors: List<CustomFieldEditor>
   ): Map<String, String> {
-    val batchValues = batchEditors.associate { it.fieldId to customEditorValue(it).trim() }
-    return rowEditors.associate { editor ->
-      val batchValue = batchValues[editor.fieldId].orEmpty()
-      editor.fieldId.toString() to batchValue.ifBlank { customEditorValue(editor).trim() }
-    }
+    return CustomFieldPayloadBuilder.mergeBatchValuesIntoRow(
+      batchEditors.associate { it.fieldId to customEditorValue(it) },
+      rowEditors.associate { it.fieldId to customEditorValue(it) }
+    )
   }
 
   private fun showProductsScreen() {
@@ -3368,7 +3328,11 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
-  private fun showQualityScreen(serial: String = "", batchSerials: List<String> = emptyList()) {
+  private fun showQualityScreen(
+    serial: String = "",
+    batchSerials: List<String> = emptyList(),
+    feedback: MobileQualityResponse? = null
+  ) {
     val cleanBatch = batchSerials
       .map { it.trim().uppercase(Locale.ROOT) }
       .filter { it.isNotBlank() }
@@ -3381,8 +3345,7 @@ class MainActivity : AppCompatActivity() {
       { it.quality(serial, batchQuery) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
+      showQualityFeedback(feedback ?: response)
       val editors = mutableListOf<QualityEditor>()
       val options = qualityOptions(response.qualityLabels)
       response.products.orEmpty().forEach { product ->
@@ -3449,6 +3412,28 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  private fun showQualityFeedback(response: MobileQualityResponse) {
+    qualityFeedbackLines(response).forEachIndexed { index, line ->
+      addText(line, textSize = if (index == 0) 15f else 13f, bold = true)
+    }
+  }
+
+  private fun qualityFeedbackLines(response: MobileQualityResponse): List<String> {
+    val lines = mutableListOf<String>()
+    response.message?.takeIf { it.isNotBlank() }?.let { lines.add(it) }
+    lines.addAll(response.errors.orEmpty().filter { it.isNotBlank() })
+    response.attentionSerials.orEmpty()
+      .filter { it.isNotBlank() }
+      .takeIf { it.isNotEmpty() }
+      ?.let { lines.add("A verifier : ${it.joinToString(", ")}") }
+    return lines
+  }
+
+  private fun qualityDialogMessage(base: String, response: MobileQualityResponse): String {
+    val feedback = qualityFeedbackLines(response).joinToString("\n")
+    return if (feedback.isBlank()) base else "$base\n\n$feedback"
+  }
+
   private fun qualityOptions(labels: Map<String, String>?): List<Pair<String, String>> {
     val source = labels ?: mapOf(
       "en_attente" to "A controler",
@@ -3475,29 +3460,29 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun saveQuality(editors: List<QualityEditor>, batchSerials: List<String> = emptyList()) {
-    val items = editors.map {
-      val checks = it.checkEditors.mapIndexed { index, editor ->
-        QualityCheckValueDto(
-          ruleId = editor.rule.id?.toString().orEmpty().ifBlank { "default_$index" },
-          label = editor.rule.label.orEmpty(),
-          stepOrder = editor.rule.stepOrder ?: it.qualityStep,
-          stepName = editor.rule.stepName ?: "Etape ${it.qualityStep}",
-          isBlocking = editor.rule.isBlocking,
-          value = qualityValue(it.options, selected(editor.spinner))
+    // M17 : MainActivity lit l'etat des vues (valeur du spinner, commentaire, case stock)
+    // et delegue la construction du payload a QualityPayloadBuilder (regles de repli
+    // identiques a l'ancien code inline, aucune regle metier recalculee cote APK).
+    val items = QualityPayloadBuilder.buildItems(
+      editors.map { editor ->
+        QualityPayloadBuilder.ItemInput(
+          serial = editor.serial,
+          qualityStep = editor.qualityStep,
+          comment = editor.commentInput.text?.toString().orEmpty(),
+          moveToStock = editor.moveToStockInput.isChecked,
+          checks = editor.checkEditors.map { checkEditor ->
+            QualityPayloadBuilder.CheckInput(
+              ruleId = checkEditor.rule.id,
+              label = checkEditor.rule.label,
+              stepOrder = checkEditor.rule.stepOrder,
+              stepName = checkEditor.rule.stepName,
+              isBlocking = checkEditor.rule.isBlocking,
+              value = qualityValue(editor.options, selected(checkEditor.spinner)),
+            )
+          },
         )
       }
-      QualitySaveItem(
-        serial = it.serial,
-        resultat = "en_attente",
-        controleVisuel = checks.getOrNull(0)?.value ?: "en_attente",
-        controleFonctionnel = checks.getOrNull(1)?.value ?: "en_attente",
-        controleEtiquette = checks.getOrNull(2)?.value ?: "en_attente",
-        commentaire = it.commentInput.text?.toString().orEmpty(),
-        checks = checks,
-        qualityStep = it.qualityStep,
-        moveToStock = it.moveToStockInput.isChecked
-      )
-    }
+    )
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
@@ -3509,9 +3494,15 @@ class MainActivity : AppCompatActivity() {
           if (batchSerials.isEmpty()) {
             saved
           } else {
-            readJson(
+            val refreshed = readJson(
               api().quality("", batchSerials.joinToString(",")),
               MobileQualityResponse::class.java
+            )
+            refreshed.copy(
+              csrfToken = refreshed.csrfToken ?: saved.csrfToken,
+              message = saved.message ?: refreshed.message,
+              errors = saved.errors ?: refreshed.errors,
+              attentionSerials = saved.attentionSerials ?: refreshed.attentionSerials
             )
           }
         }
@@ -3520,7 +3511,7 @@ class MainActivity : AppCompatActivity() {
         .onSuccess { response ->
           updateCsrf(response.csrfToken)
           if (batchSerials.isEmpty()) {
-            showQualityScreen()
+            showQualityScreen(feedback = response)
           } else {
             handleBatchQualitySaved(response, batchSerials)
           }
@@ -3538,51 +3529,40 @@ class MainActivity : AppCompatActivity() {
     val relevantSerials = serials.filter { serial ->
       response.products.orEmpty().any { it.serial == serial }
     }
-    val failed = relevantSerials.any { plans[it]?.hasFailed == true }
-    val allOk = relevantSerials.isNotEmpty() && relevantSerials.all { plans[it]?.allOk == true }
-    val canContinue = relevantSerials.any {
-      val plan = plans[it]
-      plan != null && !plan.allOk && !plan.hasFailed &&
-        (plan.totalSteps ?: 1) > (plan.completedSteps ?: 0)
-    }
-    val hasMultipleSteps = relevantSerials.any { (plans[it]?.totalSteps ?: 1) > 1 }
-
-    when {
-      failed -> {
+    // M17 : la decision (issue du lot) est calculee par QualityBatchOutcome a partir des
+    // plans qualite renvoyes par le serveur ; MainActivity ne garde que le dispatch UI.
+    when (QualityBatchOutcome.decide(relevantSerials, plans)) {
+      QualityBatchOutcome.FAILED -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        AlertDialog.Builder(this)
-          .setTitle("Lot non conforme")
-          .setMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.")
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showNonConformingLot(
+          message = qualityDialogMessage("Au moins un controle bloquant est KO. Les produits concernes passent en non conforme.", response),
+          onQuit = { showMenuScreen() },
+          onResumeQuality = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
-      allOk -> {
+      QualityBatchOutcome.ALL_OK -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        AlertDialog.Builder(this)
-          .setTitle("Controle qualite OK")
-          .setMessage("Remplis la fiche fin de fabrication avant l'entree en stock.")
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Fiche fin fabrication") { _, _ -> showManufacturingScreen(relevantSerials) }
-          .show()
+        qualityFlowDialogPresenter.showQualityOk(
+          message = qualityDialogMessage("Remplis la fiche fin de fabrication avant l'entree en stock.", response),
+          onQuit = { showMenuScreen() },
+          onOpenManufacturing = { showManufacturingScreen(relevantSerials) }
+        )
       }
-      hasMultipleSteps && canContinue -> {
-        AlertDialog.Builder(this)
-          .setTitle("Etape enregistree")
-          .setMessage("Une autre etape de controle est disponible pour ce lot.")
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Controle suivant") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+      QualityBatchOutcome.NEXT_STEP -> {
+        qualityFlowDialogPresenter.showNextStepAvailable(
+          message = qualityDialogMessage("Une autre etape de controle est disponible pour ce lot.", response),
+          onQuit = { showMenuScreen() },
+          onOpenNextStep = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
-      else -> {
-        AlertDialog.Builder(this)
-          .setTitle("Controle enregistre")
-          .setMessage("Le lot reste en controle qualite.")
-          .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-          .setPositiveButton("Reprendre") { _, _ -> showQualityScreen(batchSerials = relevantSerials) }
-          .show()
+      QualityBatchOutcome.SAVED -> {
+        qualityFlowDialogPresenter.showQualitySaved(
+          message = qualityDialogMessage("Le lot reste en controle qualite.", response),
+          onQuit = { showMenuScreen() },
+          onResumeQuality = { showQualityScreen(batchSerials = relevantSerials) }
+        )
       }
     }
   }
@@ -3593,18 +3573,12 @@ class MainActivity : AppCompatActivity() {
       finishBatchLot("Controle OK. Aucun statut disponible.")
       return
     }
-    var selectedIndex = statuses.indexOf(finishedManufacturingStatus).takeIf { it >= 0 } ?: 0
-    AlertDialog.Builder(this)
-      .setTitle("Situer les produits")
-      .setMessage("Tous les controles sont OK. Choisis ou placer le lot.")
-      .setSingleChoiceItems(statuses.toTypedArray(), selectedIndex) { _, which ->
-        selectedIndex = which
-      }
-      .setNegativeButton("Quitter") { _, _ -> showMenuScreen() }
-      .setPositiveButton("Valider") { _, _ ->
-        assignBatchStatus(serials, statuses[selectedIndex])
-      }
-      .show()
+    batchDialogPresenter.showLocationChoice(
+      statuses = statuses,
+      defaultStatus = finishedManufacturingStatus,
+      onQuit = { showMenuScreen() },
+      onValidate = { status -> assignBatchStatus(serials, status) }
+    )
   }
 
   private fun assignBatchStatus(serials: List<String>, status: String) {
@@ -3657,11 +3631,10 @@ class MainActivity : AppCompatActivity() {
     batchStage = BatchStage.SCANNING
     saveScans()
     renderScans()
-    AlertDialog.Builder(this)
-      .setTitle("Lot termine")
-      .setMessage(message)
-      .setPositiveButton("Quitter") { _, _ -> showMenuScreen() }
-      .show()
+    batchDialogPresenter.showLotFinished(
+      message = message,
+      onQuit = { showMenuScreen() }
+    )
   }
 
   private fun showSerialGenerateScreen(prefix: String = "", width: Int = 7) {
@@ -3918,7 +3891,7 @@ class MainActivity : AppCompatActivity() {
   private fun shareExcelText(filename: String, xlsText: String) {
     val exportDir = File(getExternalFilesDir("exports") ?: filesDir, "xls")
     exportDir.mkdirs()
-    val safeName = filename.ifBlank { "apsys_qr_export_${fileTimestamp()}.xls" }
+    val safeName = filename.ifBlank { "apsys_qr_export_${MobileDateFormatter.fileTimestamp()}.xls" }
     val file = File(exportDir, safeName)
     file.writeText(xlsText, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
@@ -3932,51 +3905,11 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun readSiteResponse(response: Response<ResponseBody>): String {
-    val raw = if (response.isSuccessful) {
-      response.body()?.string().orEmpty()
-    } else {
-      response.errorBody()?.string().orEmpty()
-    }
-
-    if (!response.isSuccessful) {
-      throw IllegalStateException(siteErrorMessage(response.code(), response.message(), raw))
-    }
-
-    if (raw.isBlank()) {
-      throw IllegalStateException("Reponse site vide")
-    }
-
-    return raw
-  }
-
-  private fun siteErrorMessage(code: Int, status: String, raw: String): String {
-    val siteMessage = parseSiteError(raw)
-    return if (siteMessage.isBlank()) {
-      "Site HTTP $code $status"
-    } else {
-      "Site HTTP $code : $siteMessage"
-    }
-  }
-
-  private fun parseSiteError(raw: String): String {
-    val cleaned = raw.trim()
-    if (cleaned.isBlank()) return ""
-
-    val parsed = runCatching {
-      gson.fromJson(cleaned, ApiErrorResponse::class.java)
-    }.getOrNull()
-
-    return listOf(parsed?.error, parsed?.detail)
-      .firstOrNull { !it.isNullOrBlank() }
-      ?: cleaned.take(180)
+    return apiResponseReader.readResponse(response)
   }
 
   private fun <T> parseJson(raw: String, type: Class<T>): T {
-    return try {
-      gson.fromJson(raw, type)
-    } catch (error: JsonSyntaxException) {
-      throw IllegalStateException("Reponse site invalide : ${raw.take(120)}", error)
-    }
+    return apiResponseReader.parseJson(raw, type)
   }
 
   private fun confirmClear() {
@@ -3985,11 +3918,11 @@ class MainActivity : AppCompatActivity() {
       return
     }
 
-    AlertDialog.Builder(this)
-      .setTitle("Vider la liste ?")
-      .setMessage("Les scans hors ligne seront supprimes de ce telephone.")
-      .setNegativeButton("Annuler", null)
-      .setPositiveButton("Vider") { _, _ ->
+    actionDialogPresenter.confirm(
+      title = "Vider la liste ?",
+      message = "Les scans hors ligne seront supprimes de ce telephone.",
+      positiveLabel = "Vider",
+      onConfirm = {
         scans.clear()
         resetBatchProgress()
         currentIndex = -1
@@ -3997,7 +3930,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         scanStatus.text = "Liste videe"
       }
-      .show()
+    )
   }
 
   private fun setSpinnerItems(spinner: Spinner, values: List<String>) {
@@ -4086,30 +4019,13 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun loadScans() {
-    val json = prefs.getString("scans", null) ?: return
-    val type = object : TypeToken<List<OfflineScan>>() {}.type
-    val restored = runCatching {
-      gson.fromJson<List<OfflineScan>>(json, type)
-    }.getOrNull().orEmpty()
     scans.clear()
-    scans.addAll(restored.distinctBy { it.serial })
+    scans.addAll(offlineScanStore.load())
     currentIndex = scans.lastIndex
   }
 
   private fun saveScans() {
-    prefs.edit().putString("scans", gson.toJson(scans)).apply()
-  }
-
-  private fun timestampForCsv(): String {
-    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.FRANCE).format(Date())
-  }
-
-  private fun todayForProduct(): String {
-    return SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE).format(Date())
-  }
-
-  private fun fileTimestamp(): String {
-    return SimpleDateFormat("yyyyMMdd_HHmmss", Locale.FRANCE).format(Date())
+    offlineScanStore.save(scans)
   }
 
   private fun dp(value: Int): Int {
@@ -4117,80 +4033,3 @@ class MainActivity : AppCompatActivity() {
   }
 
 }
-
-data class ScanSerialResolution(
-  val serial: String,
-  val csrfToken: String? = null
-)
-
-data class HomeStatItem(
-  val label: String,
-  val value: Int,
-  val colorRes: Int
-)
-
-data class OfflineScan(
-  val serial: String,
-  val produit: String,
-  val statut: String,
-  val client: String,
-  val dateFab: String,
-  val commentaire: String,
-  val scannedAt: String
-)
-
-enum class BatchStage {
-  SCANNING,
-  VERIFIED,
-  ASSIGNED
-}
-
-enum class ScannerMode {
-  PRODUCTION_BATCH,
-  LOGISTICS
-}
-
-data class QualityEditor(
-  val serial: String,
-  val checkEditors: List<QualityCheckEditor>,
-  val commentInput: EditText,
-  val moveToStockInput: CheckBox,
-  val options: List<Pair<String, String>>,
-  val qualityStep: Int
-)
-
-data class QualityCheckEditor(
-  val rule: QualityRuleDto,
-  val spinner: Spinner
-)
-
-data class ProductAssignmentEditor(
-  val familySpinner: Spinner,
-  val productSpinner: Spinner
-)
-
-data class ManufacturingFinishEditor(
-  val serial: String,
-  val selectedInput: CheckBox,
-  val dateInput: EditText,
-  val orderInput: EditText,
-  val customEditors: List<CustomFieldEditor>
-)
-
-data class ManufacturingStockEditor(
-  val serial: String,
-  val selectedInput: CheckBox,
-  val customEditors: List<CustomFieldEditor>
-)
-
-data class SystemFieldEditor(
-  val key: String,
-  val input: EditText? = null,
-  val spinner: Spinner? = null
-)
-
-data class CustomFieldEditor(
-  val fieldId: Int,
-  val input: EditText? = null,
-  val spinner: Spinner? = null
-)

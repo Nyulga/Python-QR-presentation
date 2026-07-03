@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fond de la barre d'onglets basse (lot M22, spec visuelle C18).
+  Surface blanche + liseré superieur 1dp apsys_line, pour separer la tabbar du
+  contenu comme sur la maquette. Purement visuel : aucune navigation modifiee.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape android:shape="rectangle">
+      <solid android:color="@color/apsys_line" />
+    </shape>
+  </item>
+  <item android:top="1dp">
+    <shape android:shape="rectangle">
+      <solid android:color="@color/apsys_surface" />
+    </shape>
+  </item>
+</layer-list>

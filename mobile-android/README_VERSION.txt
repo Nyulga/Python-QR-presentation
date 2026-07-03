@@ -1,36 +1,42 @@
-Innled QR Mobile v0.9.30 - QR opaque produit + resolve-token
+Innled QR Mobile v0.9.58 - Reference obligatoire : garde-fou APK (point c)
 
-Date : 2026-06-30
+Date : 2026-07-03
 
 Objectif :
-- Adapter l'APK au cutover serveur v2.26.0 : les nouveaux QR produit encodent `/p/<token>` au lieu de `?sn=<serial>`.
-- Conserver la retrocompat des anciennes etiquettes `?sn=<serial>` et la saisie brute d'un numero de serie.
-- Resoudre les jetons via l'endpoint mobile authentifie `GET /api/mobile/resolve-token?token=...` avant de poursuivre le flux scanner habituel.
-- Conserver les acquis 0.9.29 : environnement APK propre, audit SOLID, visuel maquette, statuts v2.23+, champs specifiques sous-ensemble.
+- Activer le point c de la campagne References (PO 2026-07-03) : reference obligatoire a
+  l'affectation quand le sous-ensemble propose des references.
+- Cote APK : garde-fou UX (retour immediat) ; le serveur reste la source de verite.
 
 Version Android :
-- versionName 0.9.30
-- versionCode 40
+- versionName 0.9.58
+- versionCode 68
 
 Changements Kotlin :
-- `ApsysApi.kt` : ajout de `resolveToken(token)` et du DTO `ResolveTokenResponse`.
-- `MainActivity.kt` : `extractSerial` devient suspendu et renvoie `ScanSerialResolution`.
-- `MainActivity.kt` : `/p/<token>` est resolu par API, `?sn=` reste lu localement, les valeurs brutes restent traitees comme numeros de serie.
-- `MainActivity.kt` : erreurs 400/404/jeton invalide affichees comme `QR inconnu ou illisible` avec toast terrain.
+- `MainActivity.kt` (renderProductEditor) : au clic Enregistrer, si le sous-ensemble propose
+  des references et qu'aucune n'est choisie, le save est bloque avec « Reference obligatoire :
+  choisis une reference pour ce sous-ensemble. » Si le sous-ensemble n'a aucune reference, on
+  laisse passer (le serveur tranchera via 409).
 
-Builds recommandes :
-- Intranet : `./scripts/build-clean-apk.ps1 -Variant intranetRelease -Offline`
-- Ultra debug autonome : `./scripts/build-clean-apk.ps1 -Variant ultraDebug -Offline`
-- Tous : `./scripts/build-clean-apk.ps1 -Variant all -Offline`
+Repartition :
+- Enforcement reel du point c = BACKEND (socle), demande dans
+  `docs/ai/DEMANDE_BACKEND_POINT_C_REFERENCE_OBLIGATOIRE.md` (400 obligatoire / 400 invalide /
+  409 aucune reference). L'APK affiche deja ces erreurs (`MobileApiResponseReader`).
+- Aucune regle metier critique uniquement cote APK : le garde-fou est un pre-controle UX.
 
 Validations executees pour ce lot :
-- `:app:compileIntranetReleaseKotlin` : OK
-- `:app:assembleIntranetRelease` : OK
-- `aapt dump badging` : OK, package `com.apsystech.qrscanner`, versionCode 40, versionName 0.9.30
-- `apksigner verify` : OK, signature v1/v2
+- `:app:testDebugUnitTest` : OK (29 tests verts).
+- `:app:assembleIntranetRelease` + `:app:assembleUltraDebug` : OK.
+- `aapt dump badging` intranet : package `com.apsystech.qrscanner`, versionCode 68, versionName 0.9.58.
+- `aapt dump badging` ultra-debug : package `com.apsystech.qrscanner.ultradebug`, versionCode 68, versionName 0.9.58-ultra-debug.
+- `apksigner verify --verbose` : OK v1 + v2 sur les deux APK, 1 signataire.
 
 Notes :
-- Warnings restants : Gradle deprecated features / `kotlinOptions`, et warnings META-INF apksigner non bloquants (`Verifies`).
-- Le token QR est sensible a la casse ; seul le serial final est normalise en majuscules.
-- En ultra-debug, un QR `/p/<token>` ne peut pas etre resolu sans serveur et affiche un message dedie.
-- Les bundles ne sont pas concernes par ce lot 4a ; lot 4b a venir cote serveur.
+- Aucun endpoint ni payload modifie ; comportement inchange tant que le sous-ensemble n'a pas de references.
+- Verification device recommandee une fois le backend point c actif.
+
+Pack de recette terrain :
+- Manifest : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.
+- Intranet : `app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
+- Ultra debug : `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`.
+- SHA256 intranet : `46EEA9701AD7F3225A210A9313683C412A1CC1D6709D1B816CC774F3E13AC537`.
+- SHA256 ultra-debug : `3BB29DC656EE973219BDDE15E3992796C6C5957290E24C85FFDCAFD687740869`.
