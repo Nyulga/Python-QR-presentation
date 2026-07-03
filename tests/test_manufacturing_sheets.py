@@ -177,6 +177,28 @@ def test_repository_no_entries_returns_none(factory):
 # --------------------------------------------------------------------------
 
 
+def test_finish_sheet_reference_columns_are_mandatory():
+    """Réf + Désignation = colonnes obligatoires du PDF (v2.49.0).
+
+    Elles sont présentes même sans aucun champ spécifique, et leur valeur est lue
+    directement sur la ligne d'instantané (``reference_code`` / ``reference_designation``).
+    """
+    from app.domain.labels.documents import _finish_cell_value, _finish_columns
+
+    keys = [col[0] for col in _finish_columns([])]
+    assert "reference_code" in keys
+    assert "reference_designation" in keys
+    # Ordre : juste après le sous-ensemble.
+    assert keys.index("reference_code") == keys.index("sous_ensemble") + 1
+    assert keys.index("reference_designation") == keys.index("reference_code") + 1
+
+    row = {"serial": "HH0002", "reference_code": "TP458N", "reference_designation": "Tête 4 spots"}
+    assert _finish_cell_value("reference_code", row, 1) == "TP458N"
+    assert _finish_cell_value("reference_designation", row, 1) == "Tête 4 spots"
+    # Produit sans référence : cellule vide, la colonne reste présente.
+    assert _finish_cell_value("reference_code", {"serial": "X"}, 1) == ""
+
+
 def test_pdf_generation_from_snapshot():
     pytest.importorskip("reportlab")
     from app.domain.labels import manufacturing_finish_sheet_pdf

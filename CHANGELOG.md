@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.49.0
+
+**feat(pdf) : Référence + Désignation en colonnes OBLIGATOIRES de la fiche de fin de fabrication.**
+
+Le PDF de fin de fabrication affiche désormais **Référence** et **Désignation** comme
+colonnes fixes (juste après le sous-ensemble), toujours présentes — au même titre que le
+numéro de série, et indépendamment du toggle « afficher dans le PDF » (qui reste réservé
+aux champs spécifiques). Les valeurs sont figées dans l'instantané de la fiche à la
+validation (web `_sheet_entry` + mobile), résolues via `reference_id`. Largeurs de
+colonnes rééquilibrées pour tenir sur l'A4. Produit sans référence = cellule vide (colonne
+conservée). Fiches déjà persistées (instantané antérieur) : colonnes vides, sans erreur.
+Aucune migration.
+
 ## 2.48.0
 
 **feat(web) : toggle « afficher dans le PDF de fin de fabrication » au niveau référence.**

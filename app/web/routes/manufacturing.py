@@ -22,7 +22,12 @@ from app.domain.repositories import (
     ProductRepository,
     product_dict,
 )
-from app.web.routes.common import filter_int, redirect_to, require_web_user
+from app.web.routes.common import (
+    attach_reference_labels,
+    filter_int,
+    redirect_to,
+    require_web_user,
+)
 
 MANUFACTURING_SHEETS_PER_PAGE = 100
 
@@ -41,6 +46,9 @@ def _sheet_entry(
         "serial": serial,
         "product_family": row.get("product_family") or "",
         "sous_ensemble": row.get("produit") or "",
+        # Réf + Désignation figées dans l'instantané → colonnes obligatoires du PDF.
+        "reference_code": row.get("reference_code") or "",
+        "reference_designation": row.get("reference_designation") or "",
         "date_fab": date_fab,
         "ordre_fabrication": ordre_fabrication,
         "values": {str(fid): str(values.get(fid, "") or "") for fid in field_ids},
@@ -201,6 +209,9 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
     logger = ProductLogger(db)
     production_fields = field_repo.active_fields("production")
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    # Réf + Désignation (colonnes obligatoires du PDF) : les lignes portent
+    # reference_id → on résout code + désignation en un appel groupé.
+    attach_reference_labels(db, list(rows_by_serial.values()))
     # Colonnes du PDF « Fiche de fin de fabrication » = champs GLOBAUX + champs
     # SPÉCIFIQUES marqués « afficher dans la fiche » (show_in_manufacturing_sheet),
     # pour les sous-ensembles présents dans la sélection. Opt-in : par défaut aucun

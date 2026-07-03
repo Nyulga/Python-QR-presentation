@@ -68,14 +68,18 @@ def _finish_columns(fields: list[dict[str, Any]]) -> list[tuple[str, str, float,
     place restante).
     """
 
+    # Réf + Désignation = colonnes OBLIGATOIRES de la fiche (toujours présentes,
+    # au même titre que le n° de série), pas un champ spécifique optionnel. (v2.49.0)
     base_before: list[tuple[str, str, float, bool]] = [
-        ("index", "N", 9.0, False),
-        ("serial", "Numero de serie", 33.0, True),
-        ("sous_ensemble", "Sous-ensemble", 34.0, False),
+        ("index", "N", 8.0, False),
+        ("serial", "Numero de serie", 30.0, True),
+        ("sous_ensemble", "Sous-ensemble", 28.0, False),
+        ("reference_code", "Reference", 20.0, True),
+        ("reference_designation", "Designation", 34.0, False),
     ]
     base_after: list[tuple[str, str, float, bool]] = [
-        ("date_fab", "Date fab.", 22.0, False),
-        ("ordre_fabrication", "Ordre fab.", 28.0, False),
+        ("date_fab", "Date fab.", 20.0, False),
+        ("ordre_fabrication", "Ordre fab.", 24.0, False),
     ]
     columns = list(base_before)
     count = len(fields)

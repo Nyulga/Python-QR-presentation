@@ -26,6 +26,7 @@ from app.domain.repositories import (
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
+    ReferenceRepository,
     product_dict,
 )
 
@@ -575,6 +576,11 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
             row["serial"]: row
             for row in products.active_by_serials([serial for serial, _, _ in validated])
         }
+        # Réf + Désignation (colonnes obligatoires du PDF, parité web) : résolution
+        # groupée code + désignation à partir du reference_id des lignes.
+        ref_map = ReferenceRepository(db).codes_by_ids(
+            [row.get("reference_id") for row in enriched.values()]
+        )
         field_ids = [int(field["id"]) for field in production_fields]
         entries: list[dict] = []
         for serial, item_date_fab, item_ordre in validated:
@@ -582,11 +588,14 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
             if not row:
                 continue
             final_values = fields.values_for_product(int(row["id"]))
+            ref_info = ref_map.get(row.get("reference_id")) or {}
             entries.append(
                 {
                     "serial": serial,
                     "product_family": row.get("product_family") or "",
                     "sous_ensemble": row.get("produit") or "",
+                    "reference_code": ref_info.get("code", ""),
+                    "reference_designation": ref_info.get("designation", ""),
                     "date_fab": item_date_fab,
                     "ordre_fabrication": item_ordre,
                     "values": {str(fid): str(final_values.get(fid, "") or "") for fid in field_ids},
