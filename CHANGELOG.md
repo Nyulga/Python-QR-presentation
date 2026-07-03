@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.48.0
+
+**feat(web) : toggle « afficher dans le PDF de fin de fabrication » au niveau référence.**
+
+Prolonge le toggle PDF (jusqu'ici réservé aux champs communs du sous-ensemble) aux
+**champs propres à une référence**. Page « Personnalisation fiche produit interne » :
+chaque information spécifique d'une référence porte désormais la même bascule
+« Afficher dans le PDF de fin de fabrication » que les champs communs (même endpoint
+`/products/classes`, persistance via le parseur existant `field_show_in_sheet_<id>`).
+
+Génération du PDF (`/fin-fabrication`) : la collecte des colonnes spécifiques résout
+maintenant par **(sous-ensemble, référence)** du produit — elle incluait uniquement les
+champs communs (`reference_id NULL`) et manquait les champs de référence cochés. Les
+valeurs par produit étaient déjà collectées avec la référence. Opt-in inchangé (par
+défaut aucun spécifique). Aucune migration (colonne `show_in_manufacturing_sheet`
+existante, migration 0008).
+
 ## 2.47.0
 
 **feat(web) : recherche + filtre par référence dans les tableaux Produits et Contrôle qualité.**

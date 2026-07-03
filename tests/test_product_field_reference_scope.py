@@ -80,6 +80,34 @@ def test_specific_fields_reference_aware(field_env):
     assert _labels(fields.active_specific_fields(cat.id, reference_id=r1["id"])) == ["R1", "SE"]
 
 
+def test_manufacturing_sheet_fields_include_reference_scope(field_env):
+    """Toggle PDF fin de fab au niveau référence (v2.48.0).
+
+    Un champ PROPRE à une référence marqué ``show_in_manufacturing_sheet`` doit être
+    collecté pour le PDF SEULEMENT quand on résout avec la ``reference_id`` du produit
+    (l'ancienne collecte, sans référence, le manquait). Un champ commun du sous-ensemble
+    reste toujours collecté.
+    """
+    db, fields, user, cat, r1, r2 = field_env
+    fields.add("Commun PDF", 1, user, category_id=cat.id, entry_stage="production", show_in_manufacturing_sheet=True)
+    fields.add("Ref PDF", 2, user, reference_id=r1["id"], entry_stage="production", show_in_manufacturing_sheet=True)
+    fields.add("Ref non PDF", 3, user, reference_id=r1["id"], entry_stage="production", show_in_manufacturing_sheet=False)
+    db.flush()
+
+    def sheet(reference_id=None):
+        return sorted(
+            f["label"]
+            for f in fields.active_specific_fields(cat.id, "production", reference_id=reference_id)
+            if f.get("show_in_manufacturing_sheet")
+        )
+
+    # Sans référence (ancienne collecte) : seul le champ commun est marqué PDF.
+    assert sheet() == ["Commun PDF"]
+    # Avec la référence du produit : le champ propre à la référence s'ajoute,
+    # mais pas celui non coché.
+    assert sheet(reference_id=r1["id"]) == ["Commun PDF", "Ref PDF"]
+
+
 def test_reference_delete_blocked_by_scoped_field(field_env):
     db, fields, user, cat, r1, r2 = field_env
     from app.domain.repositories.reference import ReferenceRepository

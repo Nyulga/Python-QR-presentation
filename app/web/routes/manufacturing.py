@@ -205,20 +205,25 @@ async def manufacturing_finish_save(request: Request, db: Session = Depends(get_
     # SPÉCIFIQUES marqués « afficher dans la fiche » (show_in_manufacturing_sheet),
     # pour les sous-ensembles présents dans la sélection. Opt-in : par défaut aucun
     # spécifique. (toggle récupéré de feat/batch-specific-sheet-fields)
+    # Portée référence (v2.48.0) : on résout par (sous-ensemble, référence) du produit
+    # afin d'inclure aussi les champs PROPRES à la référence marqués « afficher »
+    # (pas seulement les champs communs du sous-ensemble, reference_id NULL).
     sheet_specific_fields: list[dict[str, Any]] = []
     _seen_sheet_ids: set[int] = set()
-    _sheet_spec_cache: dict[int, list] = {}
+    _sheet_spec_cache: dict[tuple[int, int], list] = {}
     for _row in rows_by_serial.values():
         _cat = int(_row.get("sous_ensemble_id") or 0)
         if not _cat:
             continue
-        if _cat not in _sheet_spec_cache:
-            _sheet_spec_cache[_cat] = [
+        _ref = int(_row.get("reference_id") or 0)
+        _key = (_cat, _ref)
+        if _key not in _sheet_spec_cache:
+            _sheet_spec_cache[_key] = [
                 f
-                for f in field_repo.active_specific_fields(_cat, "production")
+                for f in field_repo.active_specific_fields(_cat, "production", _ref or None)
                 if f.get("show_in_manufacturing_sheet")
             ]
-        for f in _sheet_spec_cache[_cat]:
+        for f in _sheet_spec_cache[_key]:
             if int(f["id"]) not in _seen_sheet_ids:
                 sheet_specific_fields.append(f)
                 _seen_sheet_ids.add(int(f["id"]))
