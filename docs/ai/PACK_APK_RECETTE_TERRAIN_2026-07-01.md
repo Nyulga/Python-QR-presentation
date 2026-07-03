@@ -10,13 +10,14 @@ Ce pack correspond au Lot M1 de `docs/ai/MISSION_PARTAGEE_PROD_APK_CLAUDE_CODEX.
 
 | Usage | Variante | Chemin | Package | Version | SHA256 |
 |---|---|---|---|---|---|
-| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.54` / `64` | `4C590DA5A491906D20825D275D66B6C9A3814BB013225D1050D2FB1ECD1CD84C` |
-| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.54-ultra-debug` / `64` | `9BDD6BF2B375F62816B67E77CA0A76BCD64B45F5A8A4C5AAB5FA5C8E3AC2B493` |
+| Recette terrain intranet/NAS | `intranetRelease` | `mobile-android/app/build/outputs/apk/intranetRelease/app-intranetRelease.apk` | `com.apsystech.qrscanner` | `0.9.57` / `67` | `95CE3EA60EACDF3B51738C9EBE7AEABD9890771DDB8DA5995C286CA6ECB987E6` |
+| Demo autonome sans NAS/API | `ultraDebug` | `mobile-android/app/build/outputs/apk/ultraDebug/app-ultraDebug.apk` | `com.apsystech.qrscanner.ultradebug` | `0.9.57-ultra-debug` / `67` | `E88CE0E67CC3E3DE2FD4D3AC1C988B909DCE126D5B39F45FCE28F6B560C34C1A` |
 
 > Mise a jour 2026-07-02 : APK regeneres apres les lots M16 (rendu liste scans /
 > tableau serials), M17 (payload + decision qualite), M18 (payload fabrication /
 > stock), M19 (payload affectation produit) et M22 (lisere tabbar C18). Payloads
-> identiques verrouilles par tests. Version `0.9.54` / `64`.
+> identiques verrouilles par tests. **M20 (2026-07-03) : contrat References / cascade
+> Famille-Sous-ensemble-Reference contre backend main v2.40.0.** Version `0.9.57` / `67`.
 
 ## Validation executee
 
