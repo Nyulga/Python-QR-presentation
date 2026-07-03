@@ -289,6 +289,67 @@ def test_routes_list_pdf_and_admin_delete(client, factory):
 # --------------------------------------------------------------------------
 
 
+def test_finish_bundle_stocks_without_shipping(client, factory):
+    """Bundle en fin de fab (v2.51.0) : regroupe + met en stock, sans expédier.
+
+    Pré-requis = produit validé (statut « Produit fabriqué » + date/ordre fab).
+    Après POST /fin-fabrication/bundle : un Bundle existe, les produits passent en
+    emplacement Stock, le statut RESTE « Produit fabriqué » (jamais « Expédié »).
+    """
+    from app.domain.constants import (
+        FINISHED_MANUFACTURING_STATUS,
+        SHIPPED_STATUS,
+        STOCK_LOCATION,
+    )
+    from app.domain.models import Bundle, BundleItem, Product
+
+    username, password = _seed_user(factory)
+    db = factory()
+    try:
+        db.add(
+            Product(
+                serial="BND00001",
+                produit="Tete T4",
+                statut=FINISHED_MANUFACTURING_STATUS,
+                date_fab="2026-06-26",
+                ordre_fabrication="OF-777",
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    _login(client, username, password)
+    page = client.get("/fin-fabrication")
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+
+    response = client.post(
+        "/fin-fabrication/bundle",
+        data={
+            "csrf_token": token,
+            "serial[]": "BND00001",
+            "bundle_label": "Palette client X",
+        },
+        follow_redirects=False,
+    )
+    # Redirection vers la fiche du bundle créé (BDL…).
+    assert response.status_code in (302, 303)
+    assert "/logistique/bundle/BDL" in response.headers["location"]
+
+    db = factory()
+    try:
+        product = db.query(Product).filter(Product.serial == "BND00001").one()
+        assert product.emplacement == STOCK_LOCATION
+        assert product.statut == FINISHED_MANUFACTURING_STATUS
+        assert product.statut != SHIPPED_STATUS  # jamais expédié par un bundle
+        bundle = db.query(Bundle).one()
+        assert bundle.label == "Palette client X"
+        item = db.query(BundleItem).filter(BundleItem.bundle_id == bundle.id).one()
+        assert item.product_serial == "BND00001"
+    finally:
+        db.close()
+
+
 def test_validation_creates_sheet(client, factory):
     from app.domain.models import Product, QualityControl
     from app.domain.repositories import ManufacturingSheetRepository

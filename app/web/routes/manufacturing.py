@@ -15,6 +15,7 @@ from app.core.templating import render
 from app.domain.constants import ADMIN_ROLES, FINISHED_MANUFACTURING_STATUS, SCAN_ROLES, STOCK_LOCATION
 from app.domain.labels import manufacturing_finish_sheet_pdf
 from app.domain.repositories import (
+    BundleRepository,
     CategoryRepository,
     ManufacturingSheetRepository,
     ProductFieldRepository,
@@ -479,3 +480,86 @@ async def manufacturing_stock_save(request: Request, db: Session = Depends(get_d
     db.commit()
     suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
     return redirect_to("/fin-fabrication", msg=f"{count} produit(s) mis en stock.{suffix}")
+
+
+@router.post("/fin-fabrication/bundle", name="manufacturing_bundle_create")
+async def manufacturing_bundle_create(request: Request, db: Session = Depends(get_db)):
+    """Regroupe des produits validés en bundle **et** les met en stock (v2.51.0).
+
+    Alternative à l'« Entrée en stock » simple : même pré-requis (fiche fin de fab
+    validée, statut « Produit fabriqué »), mais crée en plus un bundle (regroupement)
+    identifié par un libellé libre. Contrairement à l'ancien bundle logistique, cela
+    **n'expédie pas** : les produits partent en stock, groupés — l'expédition se fait
+    ensuite via un bon de livraison en Logistique.
+    """
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    serials = _selected_serials(form.getlist("serial[]"))
+    if not serials:
+        return redirect_to("/fin-fabrication", msg="Aucun produit sélectionné pour le bundle.")
+    label = str(form.get("bundle_label", "")).strip()[:150]
+
+    products = ProductRepository(db)
+    field_repo = ProductFieldRepository(db)
+    logger = ProductLogger(db)
+    logistique_fields = field_repo.active_fields("logistique")
+    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
+    accepted: list[str] = []
+    errors: list[str] = []
+
+    for serial in serials:
+        row = rows_by_serial.get(serial)
+        if not row:
+            errors.append(f"{serial} : produit introuvable.")
+            continue
+        if not row.get("date_fab") or not row.get("ordre_fabrication"):
+            errors.append(f"{serial} : fiche fin de fabrication incomplete.")
+            continue
+        if row.get("statut") != FINISHED_MANUFACTURING_STATUS:
+            errors.append(f"{serial} : statut fin de fabrication requis.")
+            continue
+        # Champs logistique éventuellement saisis (mêmes préfixes que l'entrée en
+        # stock) : enregistrés s'ils sont fournis, non obligatoires ici.
+        old_product = products.find_active_by_serial(serial)
+        custom_values = _custom_values_for_product(
+            form,
+            logistique_fields,
+            serial,
+            row_prefix="stock_custom_field",
+            batch_prefix="stock_batch_custom_field",
+        )
+        custom_old, custom_new, custom_changed = (
+            field_repo.save_values(old_product.id, custom_values, user)
+            if old_product and custom_values
+            else ({}, {}, False)
+        )
+        if custom_changed:
+            logger.log(user, serial, "custom_fields_updated", custom_old, custom_new)
+        accepted.append(serial)
+
+    if not accepted:
+        suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
+        return redirect_to("/fin-fabrication", msg=f"Aucun produit valide pour le bundle.{suffix}")
+
+    bundle = BundleRepository(db).create_bundle(accepted, label, user)
+    if bundle is None:
+        return redirect_to("/fin-fabrication", msg="Creation du bundle impossible.")
+    # Bundle en fin de fab : on GROUPE + on met en STOCK, sans expédier (v2.51.0).
+    count = products.set_emplacement(accepted, STOCK_LOCATION, user)
+    logger.log(
+        user,
+        bundle.serial,
+        "bundle_created",
+        None,
+        {"products": accepted, "count": len(accepted), "label": label, "stocked": count},
+    )
+    db.commit()
+    suffix = f" Erreurs : {' | '.join(errors)}" if errors else ""
+    return redirect_to(
+        f"/logistique/bundle/{bundle.serial}",
+        msg=f"Bundle {bundle.serial} cree — {count} produit(s) en stock.{suffix}",
+    )

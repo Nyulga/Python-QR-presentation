@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.51.0
+
+**feat(fin-fab) : création de bundle en fin de fabrication (regroupe + met en stock, sans expédier).**
+
+Le regroupement en bundle quitte la Logistique pour la **Fin de fabrication**. Sur le
+panneau « Entrée en stock » (produits validés, statut « Produit fabriqué »), un
+nouveau bouton **« Créer un bundle (mise en stock) »** — avec un **libellé libre** —
+regroupe les produits sélectionnés **et** les met en stock, **sans les expédier**
+(contrairement à l'ancien bundle logistique qui expédiait). Nouvelle route
+`POST /fin-fabrication/bundle`. L'expédition se fait désormais uniquement via un bon
+de livraison en Logistique (Phase B). Aucune migration.
+
 ## 2.50.0
 
 **feat(web) : filtre par référence étendu à toutes les pages de recherche internes.**
