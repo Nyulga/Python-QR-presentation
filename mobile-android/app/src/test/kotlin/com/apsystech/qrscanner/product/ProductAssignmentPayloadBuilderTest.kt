@@ -53,4 +53,25 @@ class ProductAssignmentPayloadBuilderTest {
     )
     assertEquals("", req.emplacement)
   }
+
+  @Test
+  fun build_passes_reference_id_when_provided_and_null_by_default() {
+    // M20 : reference_id facultatif — transmis si fourni, null sinon (serveur conserve).
+    val withRef = ProductAssignmentPayloadBuilder.build(
+      csrfToken = "t", serial = "S1", product = "Module", newProduct = "",
+      status = "", client = "", dateFab = "", ordreFabrication = "", comment = "",
+      productFamilyId = null, sousEnsembleId = 2, customFields = emptyMap(),
+      finishedManufacturingStatus = "Produit fabrique", stockLocation = "Stock",
+      referenceId = 9,
+    )
+    assertEquals(9, withRef.referenceId)
+
+    val withoutRef = ProductAssignmentPayloadBuilder.build(
+      csrfToken = "t", serial = "S1", product = "Module", newProduct = "",
+      status = "", client = "", dateFab = "", ordreFabrication = "", comment = "",
+      productFamilyId = null, sousEnsembleId = 2, customFields = emptyMap(),
+      finishedManufacturingStatus = "Produit fabrique", stockLocation = "Stock",
+    )
+    assertEquals(null, withoutRef.referenceId)
+  }
 }

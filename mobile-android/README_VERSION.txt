@@ -1,39 +1,52 @@
-Innled QR Mobile v0.9.54 - Lisere superieur de la barre d'onglets (M22)
+Innled QR Mobile v0.9.57 - Contrat References / cascade (M20)
 
-Date : 2026-07-02
+Date : 2026-07-03
 
 Objectif :
-- Lot M22 : appliquer la spec visuelle C18 sur la barre d'onglets basse.
-- Purement visuel : aucune navigation, aucun endpoint, aucun workflow modifie.
+- Lot M20 : integrer le 3e niveau catalogue Reference (Famille -> Sous-ensemble -> Reference).
+- Consommer le contrat mobile References expose par le backend (main, v2.40.0) : session
+  `references`/`reference_tree`, `scan/check` `reference_id`/`reference_code`/`reference_designation`,
+  `product/save` `reference_id` (facultatif). Point c (reference obligatoire) differe par le PO.
 
 Version Android :
-- versionName 0.9.54
-- versionCode 64
+- versionName 0.9.57
+- versionCode 67
 
-Changements :
-- Nouveau `res/drawable/mobile_tabbar_background.xml` : surface blanche (`apsys_surface`) + lisere superieur 1dp `apsys_line`, pour separer la tabbar du contenu comme sur la maquette.
-- `res/layout/activity_main.xml` : le fond de `mobileTabBar` passe de `#FFFFFF` en dur au drawable ci-dessus.
-- Les couleurs actif (`apsys_orange`) / inactif (`apsys_muted`) des onglets etaient deja conformes C18 (palette Lot D) : rien change de ce cote. Aucun onglet renomme (arbitrage du jeu canonique laisse au PO).
+Changements Kotlin :
+- `ApsysApi.kt` : nouveau `MobileReferenceDto` ; `references`/`reference_tree` sur SessionResponse
+  et MobileDashboardResponse ; `reference_id`/`reference_code`/`reference_designation` sur
+  ScanCheckResponse et ProductDto ; `reference_id` facultatif sur SaveProductRequest.
+- `product/ProductAssignmentPayloadBuilder.kt` : parametre `referenceId` (facultatif) transmis au payload.
+- `MainActivity.kt` (renderProductEditor) : cascade Reference — spinner Reference alimente depuis
+  `reference_tree[sous_ensemble_id]`, designation en lecture seule, repopulee au changement de
+  sous-ensemble, pre-selection de la reference courante du produit. `reference_id` envoye au save.
+- `MainActivity.kt` (handleScanWorkflow) : affichage de la reference (code + designation) sur le scan.
 
-Reste C18 (optionnel, non bloquant, a faire avec les retours visuels device) :
-- convergence des cartes vers 18dp + bordure ;
-- pastilles pastel semantiques sur logistique / bundle / stock.
+Regles respectees :
+- L'operateur ne cree jamais de reference ; designation en lecture seule.
+- `reference_id` facultatif : si aucune reference choisie -> null -> le serveur conserve l'ancienne
+  (backward-safe, point c differe). Pas de gestion d'erreur 400/409.
+- Degradation propre : si le backend ne renvoie pas de references (ancien serveur), la cascade reste
+  vide et le flux 2 niveaux fonctionne comme avant. Aucune regression.
+
+Filet de tests (M21, JVM, offline) :
+- `product/ProductAssignmentPayloadBuilderTest.kt` : + `reference_id` fourni / null par defaut.
+- Total suite : 29 tests, `:app:testDebugUnitTest` BUILD SUCCESSFUL.
 
 Validations executees pour ce lot :
-- `:app:testDebugUnitTest` : OK (28 tests verts, inchanges).
+- `:app:testDebugUnitTest` : OK (29 tests verts).
 - `:app:assembleIntranetRelease` + `:app:assembleUltraDebug` : OK.
-- `aapt dump badging` intranet : package `com.apsystech.qrscanner`, versionCode 64, versionName 0.9.54.
-- `aapt dump badging` ultra-debug : package `com.apsystech.qrscanner.ultradebug`, versionCode 64, versionName 0.9.54-ultra-debug.
+- `aapt dump badging` intranet : package `com.apsystech.qrscanner`, versionCode 67, versionName 0.9.57.
+- `aapt dump badging` ultra-debug : package `com.apsystech.qrscanner.ultradebug`, versionCode 67, versionName 0.9.57-ultra-debug.
 - `apksigner verify --verbose` : OK v1 + v2 sur les deux APK, 1 signataire.
 
 Notes :
-- Aucun endpoint ni payload modifie.
-- Aucun fichier backend modifie.
-- Verification visuelle sur device recommandee (rendu du lisere sur ecran reel).
+- Contrat backend cible : `main` v2.40.0 (branche `feat/mobile-references-contract` mergee).
+- Verification bout-en-bout sur device recommandee une fois le backend References deploye.
 
 Pack de recette terrain :
 - Manifest : `docs/ai/PACK_APK_RECETTE_TERRAIN_2026-07-01.md`.
 - Intranet : `app/build/outputs/apk/intranetRelease/app-intranetRelease.apk`.
 - Ultra debug : `app/build/outputs/apk/ultraDebug/app-ultraDebug.apk`.
-- SHA256 intranet : `4C590DA5A491906D20825D275D66B6C9A3814BB013225D1050D2FB1ECD1CD84C`.
-- SHA256 ultra-debug : `9BDD6BF2B375F62816B67E77CA0A76BCD64B45F5A8A4C5AAB5FA5C8E3AC2B493`.
+- SHA256 intranet : `95CE3EA60EACDF3B51738C9EBE7AEABD9890771DDB8DA5995C286CA6ECB987E6`.
+- SHA256 ultra-debug : `E88CE0E67CC3E3DE2FD4D3AC1C988B909DCE126D5B39F45FCE28F6B560C34C1A`.

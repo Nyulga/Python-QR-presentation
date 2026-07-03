@@ -118,6 +118,9 @@ data class SessionResponse(
   val categories: List<String>,
   @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
   @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  // M20 : catalogue des references pour la cascade (map clef string sous_ensemble_id).
+  val references: List<MobileReferenceDto>? = null,
+  @SerializedName("reference_tree") val referenceTree: Map<String, List<MobileReferenceDto>>? = null,
   val statuses: List<String>,
   @SerializedName("system_field_options") val systemFieldOptions: Map<String, List<String>>? = null,
   @SerializedName("site_url") val siteUrl: String?
@@ -156,7 +159,11 @@ data class ProductDto(
   @SerializedName("updated_by_username") val updatedByUsername: String? = null,
   @SerializedName("created_at") val createdAt: String? = null,
   @SerializedName("updated_at") val updatedAt: String? = null,
-  @SerializedName("deleted_at") val deletedAt: String? = null
+  @SerializedName("deleted_at") val deletedAt: String? = null,
+  // M20 : reference du produit (null si non affecte ou backend sans References).
+  @SerializedName("reference_id") val referenceId: Int? = null,
+  @SerializedName("reference_code") val referenceCode: String? = null,
+  @SerializedName("reference_designation") val referenceDesignation: String? = null
 )
 
 data class ResolveTokenResponse(
@@ -185,7 +192,11 @@ data class ScanCheckResponse(
   @SerializedName("quality_steps") val qualitySteps: List<QualityStepGroupDto>? = null,
   @SerializedName("quality_labels") val qualityLabels: Map<String, String>? = null,
   @SerializedName("warn_quality_overwrite") val warnQualityOverwrite: Boolean = false,
-  @SerializedName("warn_quality_reason") val warnQualityReason: String? = null
+  @SerializedName("warn_quality_reason") val warnQualityReason: String? = null,
+  // M20 : reference du produit scanne (racine du payload, toujours presents).
+  @SerializedName("reference_id") val referenceId: Int? = null,
+  @SerializedName("reference_code") val referenceCode: String? = null,
+  @SerializedName("reference_designation") val referenceDesignation: String? = null
 )
 
 data class SaveScanRequest(
@@ -232,7 +243,10 @@ data class SaveProductRequest(
   @SerializedName("date_fab") val dateFab: String = "",
   @SerializedName("ordre_fabrication") val ordreFabrication: String = "",
   val commentaire: String = "",
-  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
+  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap(),
+  // M20 : reference choisie a l'affectation (facultatif ; le serveur conserve
+  // l'ancienne valeur si absent — point c "obligatoire" differe par le PO).
+  @SerializedName("reference_id") val referenceId: Int? = null
 )
 
 data class ProductTrashRequest(
@@ -437,6 +451,18 @@ data class ProductCategoryDto(
   @SerializedName("family_name") val familyName: String? = null
 )
 
+// M20 : reference (3e niveau catalogue Famille -> Sous-ensemble -> Reference).
+// Objet expose par le backend (references / reference_tree). L'operateur ne cree
+// jamais de reference ; designation en lecture seule.
+data class MobileReferenceDto(
+  val id: Int = 0,
+  @SerializedName("sous_ensemble_id") val sousEnsembleId: Int = 0,
+  @SerializedName("family_id") val familyId: Int? = null,
+  val code: String = "",
+  val designation: String = "",
+  @SerializedName("is_active") val isActive: Boolean = true
+)
+
 data class MobileDashboardResponse(
   @SerializedName("csrf_token") val csrfToken: String? = null,
   @SerializedName("is_admin") val isAdmin: Boolean = false,
@@ -444,6 +470,9 @@ data class MobileDashboardResponse(
   val categories: List<String>? = null,
   @SerializedName("product_families") val productFamilies: List<ProductFamilyDto>? = null,
   @SerializedName("product_categories") val productCategories: List<ProductCategoryDto>? = null,
+  // M20 : catalogue des references pour la cascade d'affectation.
+  val references: List<MobileReferenceDto>? = null,
+  @SerializedName("reference_tree") val referenceTree: Map<String, List<MobileReferenceDto>>? = null,
   @SerializedName("all_categories") val allCategories: List<String>? = null,
   @SerializedName("operator_categories") val operatorCategories: List<String>? = null,
   val statuses: List<String>? = null,

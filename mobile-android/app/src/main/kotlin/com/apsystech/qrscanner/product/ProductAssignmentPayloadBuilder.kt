@@ -41,6 +41,7 @@ object ProductAssignmentPayloadBuilder {
     customFields: Map<String, String>,
     finishedManufacturingStatus: String,
     stockLocation: String,
+    referenceId: Int? = null,
   ): SaveProductRequest = SaveProductRequest(
     csrfToken = csrfToken,
     serial = serial,
@@ -56,5 +57,7 @@ object ProductAssignmentPayloadBuilder {
     ordreFabrication = ordreFabrication,
     commentaire = comment,
     customFields = customFields,
+    // M20 : reference choisie (facultatif ; null = le serveur conserve l'ancienne).
+    referenceId = referenceId,
   )
 }

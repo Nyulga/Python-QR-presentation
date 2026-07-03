@@ -1020,17 +1020,26 @@ class MainActivity : AppCompatActivity() {
       }
       result
         .onSuccess { response ->
+          // M20 : suffixe reference (code + designation) affiche sur le scan quand le
+          // produit en a une. Vide si non affecte ou backend sans References.
+          val refInfo = response.referenceCode
+            ?.takeIf { it.isNotBlank() }
+            ?.let { code ->
+              val desig = response.referenceDesignation?.takeIf { it.isNotBlank() }
+              if (desig != null) " — Ref. $code : $desig" else " — Ref. $code"
+            }
+            .orEmpty()
           when {
             response.needsProductType || response.status == "unassigned" -> {
               addOfflineScan(serial)
               scanStatus.text = "Numero non affecte : choisis le Produit et le sous-ensemble puis applique a la liste."
             }
             response.nonConforming || response.nextAction == "non_conforming" -> {
-              scanStatus.text = "$serial est non conforme. Consulte la fiche pour le detail."
+              scanStatus.text = "$serial est non conforme.$refInfo Consulte la fiche pour le detail."
               showDashboardScreen(serial)
             }
             response.needsManufacturingSheet || response.nextAction == "manufacturing_sheet" -> {
-              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock."
+              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock.$refInfo"
               showManufacturingScreen(listOf(serial))
             }
             response.readyForStock || response.nextAction == "move_to_stock" -> {
@@ -2820,6 +2829,46 @@ class MainActivity : AppCompatActivity() {
       product?.produit.orEmpty(),
       if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
     )
+    // M20 : cascade Reference (Famille -> Sous-ensemble -> Reference). L'operateur choisit
+    // une reference du sous-ensemble scanne ; la designation s'affiche en lecture seule.
+    // L'operateur ne cree jamais de reference. Si le backend ne renvoie pas de references
+    // (ancien serveur), la liste reste vide -> flux 2 niveaux inchange (reference_id null =
+    // le serveur conserve l'ancienne valeur).
+    val referenceTree = response.referenceTree.orEmpty()
+    var referenceOptions: List<MobileReferenceDto> = emptyList()
+    val referenceSpinner = addSpinner("Reference", listOf(""), "")
+    val referenceDesignationText = addText("", textSize = 13f)
+    fun updateReferenceDesignation() {
+      val code = selected(referenceSpinner)
+      referenceDesignationText.text =
+        referenceOptions.firstOrNull { it.code == code }?.designation.orEmpty()
+    }
+    fun refreshReferences(preselectCode: String = "") {
+      val catId = categoryIdForName(categories, selected(productSpinner))
+      referenceOptions = referenceTree[catId?.toString()].orEmpty().filter { it.isActive }
+      setSpinnerItems(referenceSpinner, listOf("") + referenceOptions.map { it.code })
+      if (preselectCode.isNotBlank()) setSpinnerSelection(referenceSpinner, preselectCode)
+      updateReferenceDesignation()
+    }
+    refreshReferences(product?.referenceCode.orEmpty())
+    productSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        refreshReferences()
+      }
+
+      override fun onNothingSelected(parent: AdapterView<*>?) {
+        refreshReferences()
+      }
+    }
+    referenceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        updateReferenceDesignation()
+      }
+
+      override fun onNothingSelected(parent: AdapterView<*>?) {
+        updateReferenceDesignation()
+      }
+    }
     val newProductInput = if (isAdmin) {
       addInput("Nouveau sous-ensemble", "")
     } else {
@@ -2847,6 +2896,9 @@ class MainActivity : AppCompatActivity() {
       val selectedProduct = selected(productSpinner)
       // M19 : traduction du choix UI vers la valeur API centralisee dans le builder.
       val apiProduct = ProductAssignmentPayloadBuilder.apiProductValue(selectedProduct)
+      // M20 : reference choisie (null si aucune -> le serveur conserve l'ancienne).
+      val selectedReferenceId =
+        referenceOptions.firstOrNull { it.code == selected(referenceSpinner) }?.id
       saveProductFromEditor(
         serialInput.text?.toString().orEmpty(),
         apiProduct,
@@ -2863,7 +2915,8 @@ class MainActivity : AppCompatActivity() {
             editor.spinner?.let { selected(it) }
               ?: editor.input?.text?.toString().orEmpty()
           )
-        }
+        },
+        selectedReferenceId
       )
     }
 
@@ -2891,15 +2944,16 @@ class MainActivity : AppCompatActivity() {
     comment: String,
     productFamilyId: Int? = null,
     sousEnsembleId: Int? = null,
-    customFields: Map<String, String> = emptyMap()
+    customFields: Map<String, String> = emptyMap(),
+    referenceId: Int? = null
   ) {
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
           readJson(
             api().saveProduct(
-              // M19 : construction du payload d'affectation deleguee au builder pur
-              // (regle emplacement/statut conservee ; point d'insertion futur de reference_id).
+              // M19 : construction du payload d'affectation deleguee au builder pur.
+              // M20 : reference_id transmis (facultatif) pour l'affectation par reference.
               ProductAssignmentPayloadBuilder.build(
                 csrfToken = activeCsrfToken,
                 serial = serial,
@@ -2915,6 +2969,7 @@ class MainActivity : AppCompatActivity() {
                 customFields = customFields,
                 finishedManufacturingStatus = finishedManufacturingStatus,
                 stockLocation = stockLocation,
+                referenceId = referenceId,
               )
             ),
             MobileDashboardResponse::class.java
