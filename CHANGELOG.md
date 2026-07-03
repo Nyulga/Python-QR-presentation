@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.37.0
+
+**feat(personnalisation) : édition des valeurs sans rechargement + volet d'ajout repliable.**
+
+Ergonomie de l'éditeur d'informations (cartes sous-ensemble ET référence) :
+
+- **Ajout de valeurs sans reload** : le champ « Ajouter une valeur » a désormais un
+  bouton **« + valeur »** (et la touche Entrée) qui insère la valeur comme **ligne
+  éditable côté client**, sans recharger la page. On en ajoute autant qu'on veut,
+  chaque ligne a sa croix pour l'enlever ; c'est **un seul « Enregistrer »** qui écrit
+  tout en un POST (un seul rechargement).
+- **Bouton « Enregistrer »** (or) ajouté à gauche de **« Supprimer l'information »**
+  dans le volet « Configurer », aux deux niveaux — enregistre ce champ d'un coup.
+- **Volet « Ajouter une information » repliable**, **indépendant** par sous-ensemble
+  et par référence : **plié par défaut**, le **« + » à gauche** déplie/replie.
+
+Aucun changement back ni migration (le serveur encaissait déjà plusieurs
+`field_option[]` par envoi) ; JS ajouté dans `initInformationsSpecifiques`
+(`data-isp-optadd` / `data-isp-optbase` / `data-isp-addtoggle`). Bump assets
+`app.js` (`20260703-1`) + `informations-specifiques.css` (`2.37.0`).
+
 ## 2.36.0
 
 **feat(personnalisation) : retour des valeurs de menu déroulant sur les cartes (sous-ensemble + référence).**

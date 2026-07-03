@@ -251,6 +251,65 @@ function initInformationsSpecifiques() {
       ispApplyRefFilter();
     });
   }
+
+  // Éditeur de valeurs : « + valeur » ajoute une ligne éditable côté client (aucun
+  // rechargement) ; c'est le bouton « Enregistrer » qui écrit tout en un seul POST.
+  function ispAddOption(input) {
+    const val = (input.value || "").trim();
+    const base = input.getAttribute("data-isp-optbase");
+    if (!val || !base) return;
+    const opts = input.closest(".isp-opts");
+    const list = opts ? opts.querySelector(".isp-optlist") : null;
+    if (!list) return;
+    const row = document.createElement("div");
+    row.className = "reference-row isp-optrow";
+    const field = document.createElement("input");
+    field.className = "isp-optinput";
+    field.name = base + "[]";
+    field.value = val;
+    field.maxLength = 80;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "isp-pill-x";
+    del.setAttribute("aria-label", "Supprimer");
+    del.textContent = "×";
+    del.addEventListener("click", function () {
+      row.remove();
+    });
+    row.appendChild(field);
+    row.appendChild(del);
+    list.appendChild(row);
+    input.value = "";
+    input.focus();
+  }
+  document.querySelectorAll("[data-isp-optadd]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const wrap = btn.closest(".isp-optadd");
+      const input = wrap ? wrap.querySelector("[data-isp-optbase]") : null;
+      if (input) ispAddOption(input);
+    });
+  });
+  document.querySelectorAll("[data-isp-optbase]").forEach(function (input) {
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        ispAddOption(input);
+      }
+    });
+  });
+
+  // Volet « Ajouter une information » repliable, indépendant par sous-ensemble /
+  // référence : plié par défaut, le « + » à gauche déplie/replie.
+  document.querySelectorAll("[data-isp-addtoggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const wrap = btn.closest(".isp-addwrap");
+      const body = wrap ? wrap.querySelector("[data-isp-addbody]") : null;
+      if (body) {
+        body.hidden = !body.hidden;
+        btn.classList.toggle("is-open", !body.hidden);
+      }
+    });
+  });
 }
 
 function initInnledUiBindings() {

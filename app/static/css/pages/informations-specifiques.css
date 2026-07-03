@@ -145,3 +145,19 @@
 .isp-optinput { flex: 1; min-width: 150px; max-width: 340px; background: var(--isp-input); border: 1px solid var(--isp-border); border-radius: 9px; padding: 7px 11px; font-size: 13.5px; outline: none; }
 .isp-optrow .isp-pill-x { font-size: 18px; color: var(--isp-red-tx); }
 .isp-opt-hint { font-size: 12px; color: var(--isp-muted2); margin: 1px 0 0; }
+
+/* Ligne « Ajouter une valeur » : saisie + bouton « + valeur » (clone JS, sans reload). */
+.isp-optadd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Actions du volet Configurer : Enregistrer (or) à gauche de Supprimer (rouge). */
+.isp-editactions { flex-basis: 100%; display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+
+/* Volet « Ajouter une information » repliable (plié par défaut, +/− à gauche). */
+.isp-addtoggle {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  border: 1px dashed #c9b98c; background: transparent; color: #6b5210;
+  border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 700; font-family: inherit;
+}
+.isp-addtoggle .material-symbols-rounded { font-size: 20px; transition: transform .15s ease; }
+.isp-addtoggle.is-open .material-symbols-rounded { transform: rotate(45deg); }
+.isp-addwrap .isp-add { margin-top: 10px; }
+.isp-addwrap .isp-add[hidden] { display: none; }
