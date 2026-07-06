@@ -1,6 +1,6 @@
 # Architecture du futur Hub d'intégrations APSYS QR
 
-> Statut : **préparation dormante** (v2.57.0). La première release de
+> Statut : **préparation dormante** (v2.58.0). La première release de
 > production ne contient **aucun connecteur réel** — ce document décrit la
 > cible pour les missions futures, et les règles déjà verrouillées aujourd'hui.
 

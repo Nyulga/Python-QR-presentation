@@ -1,4 +1,4 @@
-"""Tests du socle DORMANT du hub d'intégrations (v2.57.0).
+"""Tests du socle DORMANT du hub d'intégrations (v2.58.0).
 
 Vérifie les garanties de la mission « integration-readiness » :
 - toutes les intégrations sont désactivées par défaut ;
