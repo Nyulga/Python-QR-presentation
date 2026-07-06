@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.57.0
+
+**fix(logistique) : les champs spécifiques se masquent vraiment + garde-fou sélection multi-réf.**
+
+- **Correctif d'affichage** : l'attribut `hidden` sur les champs spécifiques était
+  écrasé par `display:flex` (`.logi-field`/`.logi-field-group`) → tous les champs
+  restaient visibles en permanence. Règle CSS `.logi-field[hidden] { display:none }`
+  ajoutée : seuls les champs de la sélection s'affichent désormais.
+- **Garde-fou multi-références** : si on sélectionne des **produits libres de
+  références différentes** dont au moins une a des champs spécifiques, on affiche un
+  message (« Merci de vérifier votre sélection… ») et l'**expédition est bloquée**
+  (bouton désactivé) tant que la sélection n'est pas homogène. Les **bundles** ne
+  sont pas concernés : un bundle affiche toujours l'union de tous ses champs, même
+  si ses réf diffèrent. Chaque case produit porte `data-ref`. Front-only.
+
 ## 2.56.0
 
 **feat(logistique) : champs spécifiques affichés EN LIVE selon la sélection.**

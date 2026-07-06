@@ -4,7 +4,7 @@
 {% set page_band_title_default = "Logistique" %}
 {% from "_chips.html" import status_chip %}
 {% block head %}
-<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.54.0">
+<link rel="stylesheet" href="/static/css/pages/logistics.css?v=2.57.0">
 {% endblock %}
 
 {% macro custom_field_input(field, base_name, current_value) -%}
@@ -169,7 +169,8 @@
                   <td>
                     <label class="pg-check-row">
                       <input type="checkbox" name="serial[]" form="logiForm" value="{{ product.serial }}"
-                             data-spec-fields="{{ product.spec_field_ids | join(',') }}">
+                             data-spec-fields="{{ product.spec_field_ids | join(',') }}"
+                             data-ref="{{ product.reference_id or '' }}">
                       <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
                     </label>
                   </td>
@@ -302,6 +303,13 @@
                tout est pré-rendu masqué ; le JS montre les champs des produits/
                bundles cochés (sous Client). #}
             {% if selectable_specific_fields %}
+              {# Avertissement (v2.57.0) : produits libres de réf différentes dont au
+                 moins une a des champs spécifiques → sélection ambiguë, expédition
+                 bloquée. Les bundles ne sont pas concernés. #}
+              <div class="logi-ready logi-ready-no" data-spec-warning hidden>
+                <span class="material-symbols-rounded" aria-hidden="true" style="vertical-align:middle">warning</span>
+                {{ ui_edit("logistique.multi_ref_warning", "Merci de vérifier votre sélection : plusieurs références avec des informations supplémentaires ont été sélectionnées. Sélectionne une seule référence à la fois (ou passe par un bundle).") }}
+              </div>
               <div class="logi-field-group" data-spec-group hidden>
                 <p class="logi-field-group-title">{{ ui_edit("logistique.ref_batch_title", "Champs spécifiques de la sélection") }} *</p>
                 {% for field in selectable_specific_fields %}
@@ -331,7 +339,7 @@
 
             {# Action unique : créer le bon de livraison (expédie produits + bundles) #}
             <div class="logi-actions">
-              <button class="ds-btn ds-btn-green" type="submit" form="logiForm"
+              <button class="ds-btn ds-btn-green" type="submit" form="logiForm" data-logi-submit
                       data-confirm="{{ ui_text('logistique.ship_confirm', 'Créer le bon de livraison et expédier la sélection ?') }}">
                 <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
                 {{ ui_edit("logistique.create_delivery_note", "Créer un bon de livraison") }}
@@ -349,5 +357,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/logistique-rail.js?v=2.56.0"></script>
+<script src="/static/js/logistique-rail.js?v=2.57.0"></script>
 {% endblock %}

@@ -30,26 +30,48 @@
   }
 
   // Champs spécifiques affichés EN LIVE (v2.56.0) : union des ids taggés sur les
-  // produits/bundles cochés → on montre les conteneurs correspondants, on masque
-  // les autres, et le groupe entier si rien n'est concerné.
-  function renderSpecFields(checked) {
-    var wanted = {};
-    checked.forEach(function (b) {
-      var raw = b.getAttribute("data-spec-fields");
-      if (!raw) return;
-      raw.split(",").forEach(function (x) { x = x.trim(); if (x) wanted[x] = true; });
+  // produits/bundles cochés → on montre les conteneurs correspondants.
+  // v2.57.0 : produits LIBRES de réf différentes dont ≥1 a des champs spécifiques
+  // → sélection ambiguë : on affiche un message et on BLOQUE l'expédition (les
+  // bundles ne sont PAS concernés : un bundle affiche toujours l'union de ses champs).
+  function renderSpecFields(loose, bundles) {
+    var refs = {};
+    var looseHasFields = false;
+    loose.forEach(function (b) {
+      var r = b.getAttribute("data-ref");
+      if (r) refs[r] = true;
+      if ((b.getAttribute("data-spec-fields") || "").trim()) looseHasFields = true;
     });
-    var any = false;
-    Array.prototype.forEach.call(
-      document.querySelectorAll("[data-spec-field]"),
-      function (el) {
+    var warn = Object.keys(refs).length >= 2 && looseHasFields;
+
+    var warnEl = document.querySelector("[data-spec-warning]");
+    var group = document.querySelector("[data-spec-group]");
+    var fields = document.querySelectorAll("[data-spec-field]");
+
+    if (warn) {
+      if (warnEl) warnEl.hidden = false;
+      if (group) group.hidden = true;
+      Array.prototype.forEach.call(fields, function (el) { el.hidden = true; });
+    } else {
+      if (warnEl) warnEl.hidden = true;
+      var wanted = {};
+      loose.concat(bundles).forEach(function (b) {
+        var raw = b.getAttribute("data-spec-fields");
+        if (!raw) return;
+        raw.split(",").forEach(function (x) { x = x.trim(); if (x) wanted[x] = true; });
+      });
+      var any = false;
+      Array.prototype.forEach.call(fields, function (el) {
         var on = wanted[el.getAttribute("data-spec-field")] === true;
         el.hidden = !on;
         if (on) any = true;
-      }
-    );
-    var group = document.querySelector("[data-spec-group]");
-    if (group) group.hidden = !any;
+      });
+      if (group) group.hidden = !any;
+    }
+    // Blocage de l'expédition tant que la sélection reste ambiguë.
+    var submit = document.querySelector("[data-logi-submit]");
+    if (submit) submit.disabled = warn;
+    return warn;
   }
 
   function render() {
@@ -58,7 +80,7 @@
     var bundleN = selBundles.length;
     // Comptage combiné produits + bundles pour le compteur et l'indicateur.
     var n = sel.length + bundleN;
-    renderSpecFields(sel.concat(selBundles));
+    renderSpecFields(sel, selBundles);
 
     if (selsum) {
       if (!n) {
