@@ -1163,8 +1163,8 @@ class MainActivity : AppCompatActivity() {
     actionDialogPresenter.choose(
       title = "Action sur le lot",
       options = listOf(
-        ActionChoice("Creer un bundle") { createBundleFromBatch() },
-        ActionChoice("Expedier (sortie de stock)") { shipBatch() },
+        // v2.53.0 : action unique « bon de livraison » (le bundle se cree en fin de fab).
+        ActionChoice("Creer un bon de livraison") { shipBatch() },
         ActionChoice("Quitter le lot") { confirmQuitLot() }
       )
     )
@@ -1254,20 +1254,29 @@ class MainActivity : AppCompatActivity() {
     }
     val orderNumberInput = addInput("Numero de commande")
 
-    addButton("Creer un bundle", primary = true) {
-      createBundleFromBatch(
-        orderNumberInput.text?.toString().orEmpty(),
-        systemValuesFromEditors(systemEditors),
-        customValuesFromEditors(customEditors),
-        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial)
-      )
+    // v2.53.0 : selecteur de bundles expediables — le bon de livraison peut inclure des
+    // produits libres (scannes) ET/OU des bundles entiers.
+    val stockBundles = context.stockBundles.orEmpty()
+    val bundleChecks = if (stockBundles.isNotEmpty()) {
+      addSection("Bundles a expedier (optionnel)")
+      stockBundles.map { bundle ->
+        val label = bundle.serial +
+          (if (bundle.label.isNotBlank()) " — ${bundle.label}" else "") +
+          " (${bundle.count} produit(s))"
+        bundle.serial to addCheckBox(label, false, nativeContent)
+      }
+    } else {
+      emptyList()
     }
-    addButton("Expedier sans bundle", primary = true) {
+
+    // v2.53.0 : action unique « bon de livraison » (remplace bundle + expedier).
+    addButton("Creer un bon de livraison", primary = true) {
       shipBatch(
         systemValuesFromEditors(systemEditors),
         customValuesFromEditors(customEditors),
         orderNumberInput.text?.toString().orEmpty(),
-        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial)
+        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial),
+        bundleChecks.filter { it.second.isChecked }.map { it.first }
       )
     }
     addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
@@ -1367,63 +1376,20 @@ class MainActivity : AppCompatActivity() {
     }
     return LogisticsPayloadBuilder.items(serials, batchValues, rowValuesBySerial)
   }
-  private fun createBundleFromBatch(
-    orderNumber: String = "",
-    systemFields: Map<String, String> = emptyMap(),
-    customFields: Map<String, String> = emptyMap(),
-    items: List<MobileLogisticsItem> = emptyList()
-  ) {
-    val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
-    updateLastButton.isEnabled = false
-    exportSiteButton.isEnabled = false
-    showLogisticsMessage("Creation du bundle...")
-    lifecycleScope.launch {
-      val result = runCatching {
-        withContext(Dispatchers.IO) {
-          readJson(
-            api().createBundle(
-              BundleCreateRequest(
-                csrfToken = activeCsrfToken,
-                serials = payload.serials,
-                orderNumber = payload.orderNumber,
-                systemFields = payload.systemFields,
-                customFields = payload.customFields,
-                items = items
-              )
-            ),
-            BundleCreateResponse::class.java
-          )
-        }
-      }
-      result
-        .onSuccess { response ->
-          updateCsrf(response.csrfToken)
-          renderScans()
-          if (response.status == "ok") {
-            finishBatchLot(
-              "Bundle ${response.serial} cree (${response.count} produit(s), ${response.shipped} expedie(s)).\n${response.publicUrl}"
-            )
-          } else {
-            showLogisticsMessage(response.message ?: "Creation du bundle impossible")
-          }
-        }
-        .onFailure {
-          renderScans()
-          showLogisticsMessage(it.localizedMessage ?: "Creation du bundle impossible")
-        }
-    }
-  }
+  // v2.53.0 : createBundleFromBatch retire — le bundle se cree en fin de fabrication
+  // (POST /manufacturing/bundle) ; l'expedition passe par le bon de livraison (shipBatch).
 
   private fun shipBatch(
     systemFields: Map<String, String> = emptyMap(),
     customFields: Map<String, String> = emptyMap(),
     orderNumber: String = "",
-    items: List<MobileLogisticsItem> = emptyList()
+    items: List<MobileLogisticsItem> = emptyList(),
+    bundleSerials: List<String> = emptyList()
   ) {
     val payload = prepareLogisticsAction(orderNumber, systemFields, customFields) ?: return
     updateLastButton.isEnabled = false
     exportSiteButton.isEnabled = false
-    showLogisticsMessage("Expedition...")
+    showLogisticsMessage("Creation du bon de livraison...")
     lifecycleScope.launch {
       val result = runCatching {
         withContext(Dispatchers.IO) {
@@ -1432,6 +1398,8 @@ class MainActivity : AppCompatActivity() {
               ShipRequest(
                 csrfToken = activeCsrfToken,
                 serials = payload.serials,
+                // v2.53.0 : bundles entiers a expedier avec les produits libres.
+                bundleSerials = bundleSerials,
                 orderNumber = payload.orderNumber,
                 systemFields = payload.systemFields,
                 customFields = payload.customFields,
@@ -1447,7 +1415,8 @@ class MainActivity : AppCompatActivity() {
           updateCsrf(response.csrfToken)
           renderScans()
           if (response.status == "ok") {
-            finishBatchLot("${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}.")
+            val bl = response.deliveryNoteSerial?.takeIf { it.isNotBlank() }?.let { "Bon de livraison $it — " }.orEmpty()
+            finishBatchLot("$bl${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}.")
           } else {
             showLogisticsMessage(response.message ?: "Expedition impossible")
           }
@@ -3109,8 +3078,53 @@ class MainActivity : AppCompatActivity() {
       addButton("Mettre en stock les selectionnes", primary = true) {
         saveManufacturingStock(stockEditors, batchLogistiqueEditors, batchSerials)
       }
+      // v2.53.0 : creer un bundle en fin de fab (regroupe + met en stock, n'expedie pas).
+      val bundleLabelInput = addInput("Libelle du bundle (optionnel)")
+      addButton("Creer un bundle") {
+        saveManufacturingBundle(
+          stockEditors,
+          batchLogistiqueEditors,
+          batchSerials,
+          bundleLabelInput.text?.toString().orEmpty().trim()
+        )
+      }
     } else {
       addText("Aucun produit pret a entrer en stock.", textSize = 14f, bold = true)
+    }
+  }
+
+  private fun saveManufacturingBundle(
+    editors: List<ManufacturingStockEditor>,
+    batchCustomEditors: List<CustomFieldEditor>,
+    batchSerials: List<String>,
+    label: String
+  ) {
+    val selectedEditors = editors.filter { it.selectedInput.isChecked }
+    if (selectedEditors.isEmpty()) {
+      addText("Selectionne au moins un produit pour le bundle.", textSize = 15f, bold = true)
+      return
+    }
+    // Même sélection + champs logistique que la mise en stock ; le serveur regroupe
+    // et met en stock (statut inchangé, PAS d'expédition).
+    val items = selectedEditors.map { editor ->
+      MobileLogisticsItem(
+        serial = editor.serial,
+        customFields = mergedCustomValues(batchCustomEditors, editor.customEditors)
+      )
+    }
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().bundleManufacturing(ManufacturingBundleRequest(activeCsrfToken, label, items)),
+            MobileManufacturingResponse::class.java
+          )
+        }
+      }
+      nativeContent.removeAllViews()
+      result
+        .onSuccess { renderManufacturingScreen(it, batchSerials) }
+        .onFailure { addText(it.localizedMessage ?: "Creation du bundle impossible", textSize = 15f, bold = true) }
     }
   }
 
