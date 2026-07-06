@@ -168,7 +168,8 @@
                 <tr>
                   <td>
                     <label class="pg-check-row">
-                      <input type="checkbox" name="serial[]" form="logiForm" value="{{ product.serial }}">
+                      <input type="checkbox" name="serial[]" form="logiForm" value="{{ product.serial }}"
+                             data-spec-fields="{{ product.spec_field_ids | join(',') }}">
                       <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
                     </label>
                   </td>
@@ -245,7 +246,8 @@
                 <tr>
                   <td>
                     <label class="pg-check-row">
-                      <input type="checkbox" name="bundle_serial[]" form="logiForm" value="{{ bundle.serial }}" data-logi-bundle>
+                      <input type="checkbox" name="bundle_serial[]" form="logiForm" value="{{ bundle.serial }}" data-logi-bundle
+                           data-spec-fields="{{ bundle.spec_field_ids | join(',') }}">
                       <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
                     </label>
                   </td>
@@ -296,12 +298,14 @@
               </div>
             {% endif %}
 
-            {# Champs spécifiques de la référence filtrée → saisie par lot, sous Client (v2.55.0) #}
-            {% if batch_specific_fields %}
-              <div class="logi-field-group">
-                <p class="logi-field-group-title">{{ ui_edit("logistique.ref_batch_title", "Champs spécifiques de la référence") }} *</p>
-                {% for field in batch_specific_fields %}
-                  <div class="logi-field">
+            {# Champs spécifiques affichés EN LIVE selon la sélection (v2.56.0) :
+               tout est pré-rendu masqué ; le JS montre les champs des produits/
+               bundles cochés (sous Client). #}
+            {% if selectable_specific_fields %}
+              <div class="logi-field-group" data-spec-group hidden>
+                <p class="logi-field-group-title">{{ ui_edit("logistique.ref_batch_title", "Champs spécifiques de la sélection") }} *</p>
+                {% for field in selectable_specific_fields %}
+                  <div class="logi-field" data-spec-field="{{ field.id }}" hidden>
                     <label>{{ field.label }}</label>
                     {{ custom_field_input(field, "logistique_batch_custom_field_" ~ field.id, "") }}
                   </div>
@@ -345,5 +349,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/logistique-rail.js?v=2.54.0"></script>
+<script src="/static/js/logistique-rail.js?v=2.56.0"></script>
 {% endblock %}

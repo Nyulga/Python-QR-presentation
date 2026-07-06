@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.56.0
+
+**feat(logistique) : champs spécifiques affichés EN LIVE selon la sélection.**
+
+Dans le rail Logistique, les champs spécifiques (sous « Client ») n'apparaissent
+plus seulement quand la liste est filtrée par référence : ils s'affichent/masquent
+**en direct** au fur et à mesure qu'on **coche des produits et/ou des bundles**,
+en montrant exactement les champs requis pour la sélection. Chaque produit et
+chaque bundle porte `data-spec-fields` (ids de ses champs spécifiques) ; l'ensemble
+est pré-rendu masqué et le JS `logistique-rail.js` révèle les conteneurs concernés.
+Route : `spec_field_ids` par produit et par bundle + jeu complet
+`selectable_specific_fields`. Front-only, aucune migration.
+
 ## 2.55.0
 
 **feat(web) : Réf/Désignation cliquables (filtre) + champs spécifiques par lot quand filtré par réf + « tout sélectionner » en fin de fab.**

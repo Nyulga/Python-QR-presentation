@@ -273,6 +273,44 @@ def test_batch_specific_fields_surface_when_filtered_by_reference(client, factor
     assert f"batch_custom_field_{pid}" in ff.text  # rendu en batch (à côté d'ordre fab)
 
 
+def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, factory):
+    """v2.56.0 : les champs spécifiques logistique sont pré-rendus (masqués) et
+    chaque case produit/bundle porte data-spec-fields (ids) → affichage live JS.
+    Vérifié SANS filtre référence (l'affichage dépend de la sélection, pas du filtre)."""
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_LOCATION
+    from app.domain.models import Category, Product, ProductCustomField, Reference
+
+    username, password = _seed_user(factory)
+    db = factory()
+    try:
+        cat = Category(nom="Tête T4")
+        db.add(cat)
+        db.flush()
+        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True)
+        db.add(ref)
+        db.flush()
+        field = ProductCustomField(
+            field_key="lot_bl", label="N° lot BL", field_type="text",
+            entry_stage="logistique", is_active=True, category_id=cat.id,
+        )
+        db.add(field)
+        db.add(Product(
+            serial="SP0001", produit="Tête", statut=FINISHED_MANUFACTURING_STATUS,
+            emplacement=STOCK_LOCATION, sous_ensemble_id=cat.id, reference_id=ref.id, client="ACME",
+        ))
+        db.commit()
+        lid = field.id
+    finally:
+        db.close()
+
+    _login(client, username, password)
+    page = client.get("/logistique")  # AUCUN filtre référence
+    assert page.status_code == 200
+    # conteneur pré-rendu (masqué) + case produit taguée avec l'id du champ
+    assert f'data-spec-field="{lid}"' in page.text
+    assert f'data-spec-fields="{lid}"' in page.text
+
+
 def test_delivery_note_ships_products_and_bundles(client, factory):
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
     from app.domain.models import Product

@@ -99,15 +99,55 @@ async def logistique(
         if _norm_label(f.get("label", "")) not in _LOGISTIQUE_SYSTEM_LABELS
     ]
     logistique_system_fields = _logistique_system_fields(AppSettingRepository(db))
-    # Filtre sur UNE référence → champs spécifiques (logistique) de cette réf en
-    # saisie PAR LOT, dans le rail sous « Client » (v2.55.0).
-    batch_specific_fields: list = []
-    if reference_filter:
-        ref = ReferenceRepository(db).by_id(reference_filter)
-        if ref and ref.get("sous_ensemble_id"):
-            batch_specific_fields = field_repo.active_specific_fields(
-                int(ref["sous_ensemble_id"]), "logistique", reference_id=reference_filter
+
+    # Champs spécifiques (logistique) affichés EN LIVE dans le rail selon la
+    # sélection (v2.56.0) : chaque produit et chaque bundle est tagué avec les ids
+    # de ses champs spécifiques (``spec_field_ids``) ; l'ensemble est pré-rendu
+    # (masqué) dans le rail et un JS montre ceux de la sélection.
+    bundle_repo = BundleRepository(db)
+    stock_bundles = bundle_repo.stock_bundles()
+    _spec_cache: dict[tuple[int, int], list] = {}
+
+    def _specific_logistique(cat_id: object, ref_id: object) -> list:
+        cat = int(cat_id or 0)
+        if not cat:
+            return []
+        ref = int(ref_id or 0)
+        key = (cat, ref)
+        if key not in _spec_cache:
+            _spec_cache[key] = field_repo.active_specific_fields(
+                cat, "logistique", reference_id=ref or None
             )
+        return _spec_cache[key]
+
+    fields_by_id: dict[int, dict] = {}
+    for row in rows:
+        flds = _specific_logistique(row.get("sous_ensemble_id"), row.get("reference_id"))
+        row["spec_field_ids"] = [int(f["id"]) for f in flds]
+        for f in flds:
+            fields_by_id[int(f["id"])] = f
+
+    # Bundles : union des champs spécifiques de leurs produits (une requête groupée).
+    bundle_serial_map: dict[str, list[str]] = {
+        b["serial"]: bundle_repo.product_serials(b["serial"]) for b in stock_bundles
+    }
+    all_bundle_serials = [s for serials in bundle_serial_map.values() for s in serials]
+    bundle_rows = (
+        {r["serial"]: r for r in products.active_by_serials(all_bundle_serials)}
+        if all_bundle_serials else {}
+    )
+    for bundle in stock_bundles:
+        ids: set[int] = set()
+        for s in bundle_serial_map.get(bundle["serial"], []):
+            pr = bundle_rows.get(s)
+            if not pr:
+                continue
+            for f in _specific_logistique(pr.get("sous_ensemble_id"), pr.get("reference_id")):
+                ids.add(int(f["id"]))
+                fields_by_id[int(f["id"])] = f
+        bundle["spec_field_ids"] = sorted(ids)
+
+    selectable_specific_fields = [fields_by_id[i] for i in sorted(fields_by_id)]
     return render(
         request,
         "logistique/index.html",
@@ -123,12 +163,12 @@ async def logistique(
             "product_type_filter": product_type_filter,
             "reference_filter": reference_filter,
             "reference_tree": ReferenceRepository(db).by_category_map(include_inactive=False),
-            "stock_bundles": BundleRepository(db).stock_bundles(),
+            "stock_bundles": stock_bundles,
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "logistique_fields": logistique_fields,
             "logistique_system_fields": logistique_system_fields,
-            "batch_specific_fields": batch_specific_fields,
+            "selectable_specific_fields": selectable_specific_fields,
             "custom_values": field_repo.values_for_products([int(row["id"]) for row in rows]),
             "page": current_page,
             "per_page": LOGISTIQUE_PER_PAGE,

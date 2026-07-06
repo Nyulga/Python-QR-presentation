@@ -29,11 +29,36 @@
     ).filter(function (b) { return b.checked; });
   }
 
+  // Champs spécifiques affichés EN LIVE (v2.56.0) : union des ids taggés sur les
+  // produits/bundles cochés → on montre les conteneurs correspondants, on masque
+  // les autres, et le groupe entier si rien n'est concerné.
+  function renderSpecFields(checked) {
+    var wanted = {};
+    checked.forEach(function (b) {
+      var raw = b.getAttribute("data-spec-fields");
+      if (!raw) return;
+      raw.split(",").forEach(function (x) { x = x.trim(); if (x) wanted[x] = true; });
+    });
+    var any = false;
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-spec-field]"),
+      function (el) {
+        var on = wanted[el.getAttribute("data-spec-field")] === true;
+        el.hidden = !on;
+        if (on) any = true;
+      }
+    );
+    var group = document.querySelector("[data-spec-group]");
+    if (group) group.hidden = !any;
+  }
+
   function render() {
     var sel = selected();
-    var bundleN = selectedBundles().length;
+    var selBundles = selectedBundles();
+    var bundleN = selBundles.length;
     // Comptage combiné produits + bundles pour le compteur et l'indicateur.
     var n = sel.length + bundleN;
+    renderSpecFields(sel.concat(selBundles));
 
     if (selsum) {
       if (!n) {
