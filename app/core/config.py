@@ -88,6 +88,24 @@ class Settings(BaseSettings):
     public_qr_enabled: bool = False
     public_sav_enabled: bool = False
 
+    # ------------------------------------------------------------------
+    # Hub d'intégrations externes (TopBox, Avery, transporteurs, ERP/CRM…)
+    # SOCLE DORMANT : aucun connecteur réel dans cette release. Tout est
+    # désactivé par défaut ; tant que integrations_enabled=False, aucun
+    # appel DNS/HTTP, aucun secret, aucun worker et aucun webhook n'est
+    # requis ni déclenché. Les modes restent des chaînes brutes ici (le
+    # cœur technique ne dépend pas du module app.integrations) ; ils sont
+    # validés contre IntegrationMode par app/integrations/bootstrap.py au
+    # point d'usage. Voir docs/integrations/architecture.md.
+    # ------------------------------------------------------------------
+    integrations_enabled: bool = False
+    integration_worker_enabled: bool = False
+    integration_gateway_enabled: bool = False
+    topbox_enabled: bool = False
+    topbox_mode: str = "disabled"
+    avery_enabled: bool = False
+    avery_mode: str = "disabled"
+
     # Journalisation / capture des bugs (voir app/core/logging.py).
     log_level: str = "INFO"
     log_dir: str = "/app/logs"

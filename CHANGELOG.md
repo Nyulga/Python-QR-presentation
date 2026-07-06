@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.58.0
+
+**feat(integrations) : socle DORMANT du futur hub d'intégrations externes (TopBox, Avery, transporteurs, ERP/CRM).**
+
+Préparation sécurisée, sans aucun connecteur réel ni impact utilisateur :
+- nouveaux drapeaux `APSYS_INTEGRATIONS_ENABLED`, `APSYS_INTEGRATION_WORKER_ENABLED`,
+  `APSYS_INTEGRATION_GATEWAY_ENABLED`, `APSYS_TOPBOX_ENABLED`/`_MODE`,
+  `APSYS_AVERY_ENABLED`/`_MODE` — tous désactivés par défaut, documentés dans
+  `.env.example` (aucun secret, aucune URL réelle) ;
+- nouveau module dormant `app/integrations/` (Clean Architecture légère +
+  Ports & Adapters : enums de domaine, port de statut, `DisabledProviderAdapter`
+  neutre, bootstrap) — branché sur AUCUN flux existant, n'importe aucune
+  bibliothèque HTTP, n'exige aucun secret ;
+- documentation `docs/integrations/` (architecture cible, principes de sécurité,
+  fournisseurs pressentis) + `app/integrations/README.md` (règles du module) ;
+- tests `tests/test_integrations_foundation.py` : défauts sûrs, zéro secret,
+  zéro activité socket/DNS, garde d'architecture AST (pas de httpx/requests/
+  fastapi/sqlalchemy dans les couches concernées), boot avec config par défaut.
+
+Aucune migration Alembic, aucune dépendance ajoutée, aucune route/webhook/worker,
+aucun port ou service Docker supplémentaire. Comportement de l'application inchangé.
+
 ## 2.57.1
 
 **fix(tests) : la suite complète ne déclenche plus le rate-limit de connexion (429).**
@@ -13,6 +35,8 @@
   à chaque test un `LoginRateGuard` vierge aux seuils de production (monkeypatch,
   restauré après chaque test). Tests/fixtures uniquement : aucun changement de code
   applicatif ni de configuration, le rate-limit de production est inchangé.
+
+## 2.57.0
 
 **fix(logistique) : les champs spécifiques se masquent vraiment + garde-fou sélection multi-réf.**
 
