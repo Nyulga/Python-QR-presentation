@@ -145,6 +145,13 @@
                 {{ custom_field_input(field, "batch_custom_field_" ~ field.id, "") }}
               </div>
             {% endfor %}
+            {# Champs spécifiques de la référence filtrée → saisie par lot (v2.55.0) #}
+            {% for field in batch_specific_fields %}
+              <div>
+                <label>{{ field.label }} <span style="color:var(--text-muted);font-weight:400">({{ ui_edit("manufacturing.batch_ref_tag", "réf.") }})</span></label>
+                {{ custom_field_input(field, "batch_custom_field_" ~ field.id, "") }}
+              </div>
+            {% endfor %}
           </div>
         </div>
 
@@ -153,7 +160,7 @@
           <table class="pg-table manufacturing-table">
             <thead>
               <tr>
-                <th>{{ ui_edit("logistique.select", "Sélection") }}</th>
+                <th><input type="checkbox" data-mfg-all aria-label="{{ ui_text('logistique.select_all', 'Tout sélectionner') }}"></th>
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
@@ -180,8 +187,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
-                  <td>{{ product.reference_code or "" }}</td>
-                  <td>{{ product.reference_designation or "" }}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/fin-fabrication', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_code or "" }}</a>{% else %}{{ product.reference_code or "" }}{% endif %}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/fin-fabrication', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_designation or "" }}</a>{% else %}{{ product.reference_designation or "" }}{% endif %}</td>
                   <td><input type="date" name="date_fab_{{ product.serial }}" value="{{ product.date_fab or today_iso }}"></td>
                   <td><input name="ordre_fabrication_{{ product.serial }}" value="{{ product.ordre_fabrication or '' }}" maxlength="150"></td>
                   {% for field in production_fields %}
@@ -242,7 +249,7 @@
           <table class="pg-table manufacturing-table">
             <thead>
               <tr>
-                <th>{{ ui_edit("logistique.select", "Sélection") }}</th>
+                <th><input type="checkbox" data-mfg-all aria-label="{{ ui_text('logistique.select_all', 'Tout sélectionner') }}"></th>
                 <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
                 <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
                 <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
@@ -265,8 +272,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
-                  <td>{{ product.reference_code or "" }}</td>
-                  <td>{{ product.reference_designation or "" }}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/fin-fabrication', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_code or "" }}</a>{% else %}{{ product.reference_code or "" }}{% endif %}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/fin-fabrication', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_designation or "" }}</a>{% else %}{{ product.reference_designation or "" }}{% endif %}</td>
                   <td>{{ product.ordre_fabrication or "" }}</td>
                   <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a></td>
                 </tr>
@@ -315,4 +322,8 @@
   </div>
 
 </div>{# /pg #}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/manufacturing-finish.js?v=2.55.0"></script>
 {% endblock %}

@@ -175,8 +175,8 @@
                   <td><a class="pg-serial-link" href="{{ path('/products/create', sn=product.serial) }}">{{ product.serial }}</a></td>
                   <td>{{ product.product_family or "" }}</td>
                   <td>{{ product.produit }}</td>
-                  <td>{{ product.reference_code or "" }}</td>
-                  <td>{{ product.reference_designation or "" }}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/logistique', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_code or "" }}</a>{% else %}{{ product.reference_code or "" }}{% endif %}</td>
+                  <td>{% if product.reference_id %}<a class="pg-serial-link" href="{{ path('/logistique', q=query, product_type=product_type_filter, product_family=product_family_filter, reference=product.reference_id) }}" title="{{ ui_text('catalog.filter_by_reference', 'Filtrer sur cette référence') }}">{{ product.reference_designation or "" }}</a>{% else %}{{ product.reference_designation or "" }}{% endif %}</td>
                   <td style="font-size:12.5px">{{ product.ordre_fabrication or "" }}</td>
                   {% for field in logistique_system_fields %}
                     <td>{{ system_field_input(field, product.serial, product.get(field.key) or "") }}</td>
@@ -291,6 +291,19 @@
                   <div class="logi-field">
                     <label>{{ field.label }}</label>
                     {{ system_field_input(field, "batch", "") }}
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {# Champs spécifiques de la référence filtrée → saisie par lot, sous Client (v2.55.0) #}
+            {% if batch_specific_fields %}
+              <div class="logi-field-group">
+                <p class="logi-field-group-title">{{ ui_edit("logistique.ref_batch_title", "Champs spécifiques de la référence") }} *</p>
+                {% for field in batch_specific_fields %}
+                  <div class="logi-field">
+                    <label>{{ field.label }}</label>
+                    {{ custom_field_input(field, "logistique_batch_custom_field_" ~ field.id, "") }}
                   </div>
                 {% endfor %}
               </div>

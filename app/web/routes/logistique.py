@@ -99,6 +99,15 @@ async def logistique(
         if _norm_label(f.get("label", "")) not in _LOGISTIQUE_SYSTEM_LABELS
     ]
     logistique_system_fields = _logistique_system_fields(AppSettingRepository(db))
+    # Filtre sur UNE référence → champs spécifiques (logistique) de cette réf en
+    # saisie PAR LOT, dans le rail sous « Client » (v2.55.0).
+    batch_specific_fields: list = []
+    if reference_filter:
+        ref = ReferenceRepository(db).by_id(reference_filter)
+        if ref and ref.get("sous_ensemble_id"):
+            batch_specific_fields = field_repo.active_specific_fields(
+                int(ref["sous_ensemble_id"]), "logistique", reference_id=reference_filter
+            )
     return render(
         request,
         "logistique/index.html",
@@ -119,6 +128,7 @@ async def logistique(
             "product_categories": categories_repo.category_payload(),
             "logistique_fields": logistique_fields,
             "logistique_system_fields": logistique_system_fields,
+            "batch_specific_fields": batch_specific_fields,
             "custom_values": field_repo.values_for_products([int(row["id"]) for row in rows]),
             "page": current_page,
             "per_page": LOGISTIQUE_PER_PAGE,
@@ -226,15 +236,24 @@ def _save_logistique_custom_fields(form, serials, db, products, user) -> int:  #
     fusionnee dans les actions Expedier / Creer un bundle (v2.4.0).
     """
     field_repo = ProductFieldRepository(db)
-    fields = field_repo.active_fields("logistique")
-    if not fields:
-        return 0
+    global_fields = field_repo.active_fields("logistique")
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
     logger = ProductLogger(db)
     saved = 0
     for serial in serials:
         product = rows_by_serial.get(serial)
         if not product:
+            continue
+        # Champs à enregistrer pour CE produit : globaux + SPÉCIFIQUES (sous-ensemble
+        # + référence du produit). Les spécifiques saisis PAR LOT dans le rail (quand
+        # la liste est filtrée par réf) sont ainsi persistés, pas seulement les
+        # globaux (v2.55.0) — sinon un champ spécifique obligatoire resterait bloquant.
+        fields = list(global_fields)
+        sous_id = product.get("sous_ensemble_id")
+        if sous_id:
+            ref_id = int(product.get("reference_id") or 0) or None
+            fields += field_repo.active_specific_fields(int(sous_id), "logistique", reference_id=ref_id)
+        if not fields:
             continue
         values: dict[int, str] = {}
         for field in fields:

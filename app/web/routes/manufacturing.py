@@ -166,6 +166,15 @@ async def manufacturing_finish(
     specific_production_by_product = {
         int(row["id"]): _specific_production(row) for row in pending_rows
     }
+    # Filtre sur UNE référence → champs spécifiques (production) de cette réf en
+    # saisie PAR LOT, à côté d'ordre de fabrication (v2.55.0).
+    batch_specific_fields: list = []
+    if reference_filter:
+        ref = ReferenceRepository(db).by_id(reference_filter)
+        if ref and ref.get("sous_ensemble_id"):
+            batch_specific_fields = field_repo.active_specific_fields(
+                int(ref["sous_ensemble_id"]), "production", reference_id=reference_filter
+            )
     today_iso = date.today().isoformat()
     return render(
         request,
@@ -188,6 +197,7 @@ async def manufacturing_finish(
             "production_fields": field_repo.active_fields("production"),
             "logistique_fields": field_repo.active_fields("logistique"),
             "specific_production_by_product": specific_production_by_product,
+            "batch_specific_fields": batch_specific_fields,
             "custom_values": custom_values,
             "today_iso": today_iso,
             "page": current_page,

@@ -211,6 +211,68 @@ def test_delivery_pdf_has_bundle_and_reference_columns():
 # --------------------------------------------------------------------------
 
 
+def test_batch_specific_fields_surface_when_filtered_by_reference(client, factory):
+    """v2.55.0 : filtré par UNE référence, ses champs spécifiques apparaissent en
+    saisie PAR LOT — logistique (rail, préfixe logistique_batch_custom_field_) et
+    fin de fab (batch, préfixe batch_custom_field_). SQLite (SELECT seulement)."""
+    from app.domain.constants import (
+        FINISHED_MANUFACTURING_STATUS,
+        MANUFACTURING_SHEET_STATUS,
+        QUALITY_OK,
+        STOCK_LOCATION,
+    )
+    from app.domain.models import (
+        Category,
+        Product,
+        ProductCustomField,
+        QualityControl,
+        Reference,
+    )
+
+    username, password = _seed_user(factory)
+    db = factory()
+    try:
+        cat = Category(nom="Tête T4")
+        db.add(cat)
+        db.flush()
+        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True)
+        db.add(ref)
+        db.flush()
+        logi_field = ProductCustomField(
+            field_key="lot_bl", label="N° lot BL", field_type="text",
+            entry_stage="logistique", is_active=True, category_id=cat.id,
+        )
+        prod_field = ProductCustomField(
+            field_key="couleur_ref", label="Couleur ref", field_type="text",
+            entry_stage="production", is_active=True, category_id=cat.id,
+        )
+        db.add_all([logi_field, prod_field])
+        db.add(Product(
+            serial="SP0001", produit="Tête", statut=FINISHED_MANUFACTURING_STATUS,
+            emplacement=STOCK_LOCATION, sous_ensemble_id=cat.id, reference_id=ref.id, client="ACME",
+        ))
+        db.add(Product(
+            serial="MF0001", produit="Tête", statut=MANUFACTURING_SHEET_STATUS,
+            sous_ensemble_id=cat.id, reference_id=ref.id,
+        ))
+        db.add(QualityControl(serial="MF0001", resultat=QUALITY_OK))
+        db.commit()
+        ref_id, lid, pid = ref.id, logi_field.id, prod_field.id
+    finally:
+        db.close()
+
+    _login(client, username, password)
+
+    logi = client.get("/logistique", params={"reference": ref_id})
+    assert logi.status_code == 200
+    assert f"logistique_batch_custom_field_{lid}" in logi.text  # rendu en batch (rail)
+    assert "N° lot BL" in logi.text
+
+    ff = client.get("/fin-fabrication", params={"reference": ref_id})
+    assert ff.status_code == 200
+    assert f"batch_custom_field_{pid}" in ff.text  # rendu en batch (à côté d'ordre fab)
+
+
 def test_delivery_note_ships_products_and_bundles(client, factory):
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
     from app.domain.models import Product

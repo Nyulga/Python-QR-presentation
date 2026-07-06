@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.55.0
+
+**feat(web) : Réf/Désignation cliquables (filtre) + champs spécifiques par lot quand filtré par réf + « tout sélectionner » en fin de fab.**
+
+- **Réf / Désignation cliquables** dans les tableaux Fin de fab et Logistique :
+  un clic recharge la liste filtrée sur cette référence (ne montre que ses produits).
+- **Champs spécifiques par lot** : quand la liste est filtrée sur **une** référence,
+  ses champs spécifiques à remplir apparaissent en saisie par lot —
+  **Fin de fab** à côté d'Ordre de fabrication (« Valeurs communes au lot »),
+  **Logistique** dans le rail sous « Client ». Remplis une fois → appliqués à toute
+  la sélection. `_save_logistique_custom_fields` enregistre désormais aussi les
+  champs **spécifiques** par lot (avant : seulement les globaux).
+- **Case « tout sélectionner »** ajoutée aux deux tableaux de Fin de fabrication
+  (utile pour l'affectation par lot). JS scoped par formulaire, CSP-safe.
+
+Front + logique d'enregistrement, aucune migration.
+
 ## 2.54.0
 
 **feat(web) : bascule Stock individuel / Stock bundle en Logistique + colonnes Réf/Désignation + bouton Bundles en Fin de fab.**
