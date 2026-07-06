@@ -300,6 +300,7 @@ def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, fact
         ))
         db.commit()
         lid = field.id
+        rid = ref.id
     finally:
         db.close()
 
@@ -309,6 +310,10 @@ def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, fact
     # conteneur pré-rendu (masqué) + case produit taguée avec l'id du champ
     assert f'data-spec-field="{lid}"' in page.text
     assert f'data-spec-fields="{lid}"' in page.text
+    # v2.57.0 : câblage du garde-fou multi-réf que le JS exploite
+    assert f'data-ref="{rid}"' in page.text            # ref sur la case produit
+    assert "data-spec-warning" in page.text            # élément message
+    assert "data-logi-submit" in page.text             # bouton expédition (blocable)
 
 
 def test_delivery_note_ships_products_and_bundles(client, factory):

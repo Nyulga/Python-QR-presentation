@@ -43,6 +43,9 @@
 .logi-sel-tag button:hover { color:var(--danger); }
 
 .logi-field { display:flex; flex-direction:column; gap:4px; }
+/* L'attribut [hidden] doit l'emporter sur display:flex (affichage live des champs
+   spécifiques selon la sélection, v2.57.0) — sinon les conteneurs restent visibles. */
+.logi-field[hidden], .logi-field-group[hidden] { display:none; }
 .logi-field > label { font-size:12px; font-weight:600; color:var(--ink); }
 .logi-field input, .logi-field select { width:100%; }
 .logi-field-group { display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px dashed var(--border); }
