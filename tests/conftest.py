@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import sys
 
 import pytest
 from sqlalchemy import create_engine
@@ -43,6 +44,39 @@ def test_env(monkeypatch):
     monkeypatch.setenv("APSYS_ALLOWED_NETWORKS", "127.0.0.0/8")
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_login_guard(monkeypatch):
+    """Repart d'un rate-limit de connexion vierge pour chaque test.
+
+    Les modules d'authentification instancient ``_login_guard`` au niveau du
+    module : sa fenêtre glissante (en mémoire de process) est donc partagée par
+    toute la suite. ``allow()`` étant appelé avant la vérification des
+    identifiants, les logins réussis comptent aussi — au-delà de
+    ``login_ip_attempts_per_window`` connexions en 300 s depuis l'IP unique du
+    TestClient, les tests suivants recevaient un 429 inattendu. On substitue
+    donc un guard neuf aux mêmes seuils que la production (monkeypatch le
+    restaure après chaque test) ; le comportement de production est inchangé.
+
+    Ordre pytest : les fixtures autouse s'exécutent avant les fixtures
+    explicites de même portée, donc ``tight_guard`` (test_login_ratelimit)
+    garde le dernier mot dans ses tests.
+    """
+
+    from app.core.login_rate_guard import LoginRateGuard
+
+    for module_name in ("app.api.routes.auth", "app.web.routes.auth"):
+        module = sys.modules.get(module_name)
+        if module is None:
+            # Module jamais importé par ce test : aucun état à purger.
+            continue
+        guard = LoginRateGuard(
+            ip_max=module.settings.login_ip_attempts_per_window,
+            user_max=module.settings.login_attempts_per_window,
+            window_seconds=module.settings.login_window_seconds,
+        )
+        monkeypatch.setattr(module, "_login_guard", guard)
 
 
 @pytest.fixture()

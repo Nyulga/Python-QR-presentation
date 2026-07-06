@@ -1,4 +1,11 @@
-## Mise a jour Codex - 2026-07-02 - Transfert C18 vers Claude mobile
+## Mise a jour Claude - 2026-07-06 - Fix flaky 429 de la suite pytest (v2.57.1)
+- Branche `fix/tests-rate-guard-reset` (depuis origin/main v2.57.0). Probleme preexistant sur main : en suite complete (~388 tests, ~8 min), 2 tests echouaient en 429 au login mobile alors qu'ils passent isolement (`test_mobile_resolve_token::test_resolve_token_success`, `test_product_save_route_wiring::test_mobile_product_save_builds_normalized_command`).
+- Cause racine : `_login_guard` (LoginRateGuard) est instancie au niveau module dans `app/api/routes/auth.py` et `app/web/routes/auth.py` -> fenetre glissante en memoire de process partagee par toute la suite. `allow()` est appele AVANT la verification des identifiants, donc les logins REUSSIS comptent aussi ; avec l'IP unique du TestClient (127.0.0.1), la limite `login_ip_attempts_per_window=20` / 300 s finit par bloquer les logins legitimes des tests suivants.
+- Correctif TESTS UNIQUEMENT : fixture autouse `_fresh_login_guard` dans `tests/conftest.py` qui substitue par monkeypatch un guard vierge (seuils de prod) a chaque test — meme idiome que `tight_guard` de `test_login_ratelimit.py`. Les autouse s'executent avant les fixtures explicites, donc `tight_guard` garde la priorite dans ses tests. AUCUN changement dans `app/` ni dans la config par defaut.
+- A savoir : d'autres limiteurs vivent aussi au niveau module (`product_limiter` dans `app/api/routes/product.py` et `app/public_main.py`, `sav_limiter` dans `app/web/routes/sav.py`) ; seuils plus larges, pas de flakiness observee a ce jour — a traiter pareil si un cas apparait.
+- Validation : ruff OK ; 23 tests rate-limit/ex-flaky verts en cible ; suite complete `pytest tests -q` -> 377 passed, 0 failed en 8 min 08 (les 2 ex-flaky inclus).
+
+
 - Declencheur : demande PO de transferer a Claude mobile les nouvelles precisions de Claude sur les ajouts visuels.
 - Source lue : `docs/ai/CANAL_AUDIT_POUR_CODEX.md` section Lot C18 + `docs/design/mobile-app/SPECS_VISUELLES_LOT_C18.md`.
 - Decision : creation du lot mobile `M22` dans le handoff et la mission, pour appliquer tabbar/tokens/logistique-bundle-stock cote APK native Kotlin.

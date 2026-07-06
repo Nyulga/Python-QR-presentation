@@ -1,6 +1,18 @@
 # Changelog
 
-## 2.57.0
+## 2.57.1
+
+**fix(tests) : la suite complète ne déclenche plus le rate-limit de connexion (429).**
+
+- Deux tests échouaient uniquement en suite complète (`test_resolve_token_success`,
+  `test_mobile_product_save_builds_normalized_command`) : les gardes `_login_guard`
+  (API mobile + web) vivent au niveau module et comptent chaque tentative de login —
+  y compris les réussites — depuis l'IP unique du TestClient ; au-delà de
+  20 logins en 300 s, tout login suivant recevait un 429.
+- Nouvelle fixture autouse `_fresh_login_guard` dans `tests/conftest.py` : substitue
+  à chaque test un `LoginRateGuard` vierge aux seuils de production (monkeypatch,
+  restauré après chaque test). Tests/fixtures uniquement : aucun changement de code
+  applicatif ni de configuration, le rate-limit de production est inchangé.
 
 **fix(logistique) : les champs spécifiques se masquent vraiment + garde-fou sélection multi-réf.**
 
