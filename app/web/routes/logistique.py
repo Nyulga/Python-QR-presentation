@@ -20,6 +20,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    ClientRepository,
     DeliveryNoteRepository,
     ProductFieldRepository,
     ProductLogger,
@@ -98,7 +99,9 @@ async def logistique(
         f for f in field_repo.active_fields("logistique")
         if _norm_label(f.get("label", "")) not in _LOGISTIQUE_SYSTEM_LABELS
     ]
-    logistique_system_fields = _logistique_system_fields(AppSettingRepository(db))
+    logistique_system_fields = _logistique_system_fields(
+        AppSettingRepository(db), ClientRepository(db).names()
+    )
 
     # Champs spécifiques (logistique) affichés EN LIVE dans le rail selon la
     # sélection (v2.56.0) : chaque produit et chaque bundle est tagué avec les ids
@@ -216,22 +219,32 @@ def _field_value(form, field: dict[str, object], base_name: str) -> str:  # type
     return str(form.get(base_name, "")).strip()
 
 
-def _logistique_system_fields(settings_repo):  # type: ignore[no-untyped-def]
-    """Champs fixes (client, emplacement...) regles sur l'etape "logistique" :
-    ils s'affichent en menu deroulant + saisie libre sur la page Logistique."""
+def _logistique_system_fields(settings_repo, client_names=None):  # type: ignore[no-untyped-def]
+    """Champs fixes (client, emplacement...) regles sur l'etape "logistique".
+
+    Le champ « client » est un menu deroulant STRICT alimente par le registre
+    Fiche Client (``client_names``) ; les autres champs proposent leurs options
+    reglees + saisie libre.
+    """
     options = settings_repo.product_system_field_options()
     stages = settings_repo.product_system_field_stages()
     labels = settings_repo.product_field_labels()
-    return [
-        {"key": key, "label": labels.get(key, key), "options": options.get(key, [])}
-        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
-        if key == "client" or stages.get(key) == "logistique"
-    ]
+    fields = []
+    for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS:
+        if key != "client" and stages.get(key) != "logistique":
+            continue
+        field_options = list(client_names) if (key == "client" and client_names is not None) else options.get(key, [])
+        fields.append({"key": key, "label": labels.get(key, key), "options": field_options})
+    return fields
 
 
 def _resolve_system_value(form, field, base):  # type: ignore[no-untyped-def]
-    """Valeur d'un champ fixe logistique : menu deroulant ou saisie libre."""
-    if field.get("options"):
+    """Valeur d'un champ fixe logistique : menu deroulant ou saisie libre.
+
+    Le champ « client » est TOUJOURS un menu deroulant strict (registre Fiche
+    Client), meme sans option — on lit donc son ``_select`` sans saisie libre.
+    """
+    if field.get("options") or field.get("key") == "client":
         selected = str(form.get(f"{base}_select", "")).strip()
         if selected == "__manual__":
             selected = str(form.get(f"{base}_manual", "")).strip()

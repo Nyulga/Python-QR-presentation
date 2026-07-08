@@ -23,7 +23,7 @@ from app.domain.constants import (
 from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
-    DistributeurRepository,
+    ClientRepository,
     ProductFieldRepository,
     ProductLogger,
     QualityControlRuleRepository,
@@ -35,6 +35,7 @@ from app.domain.services import build_public_token_url
 
 from app.web.routes.common import (
     filter_int,
+    is_live_fragment,
     redirect_to,
     require_web_user,
     resolve_rules_family_context,
@@ -720,41 +721,43 @@ async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends
 
 
 # --------------------------------------------------------------------------
-# Distributeurs SAV (v2.60.0) : référentiel + correspondance client → distributeur
+# Fiche Client (v2.63.0) : registre des clients (nom, adresse, contact SAV).
+# Chaque client porte son email SAV ; le champ « client » des produits pointe ici.
 # --------------------------------------------------------------------------
 
-_DISTRIB_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_CLIENT_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-@router.get("/settings/distributeurs", name="settings_distributeurs")
-async def settings_distributeurs(request: Request, msg: str = "", db: Session = Depends(get_db)):
+def _clients_context(db: Session, user: Any, message: str = "") -> dict[str, Any]:
+    clients = ClientRepository(db).all()
+    return {
+        "title": "Fiche Client",
+        "user": user,
+        "role": user.role,
+        "message": message,
+        "clients": clients,
+    }
+
+
+def _clients_response(request: Request, db: Session, user: Any, message: str):
+    """Fragment « sans refresh » si demandé (live-forms.js), sinon redirection."""
+    if is_live_fragment(request):
+        return render(
+            request, "settings/_clients_body.html", _clients_context(db, user, message)
+        )
+    return redirect_to("/settings/clients", msg=message)
+
+
+@router.get("/settings/clients", name="settings_clients")
+async def settings_clients(request: Request, msg: str = "", db: Session = Depends(get_db)):
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    repo = DistributeurRepository(db)
-    distributeurs = repo.all()
-    by_id = {d.id: d for d in distributeurs}
-    mappings = [
-        {"client": m.client, "distributeur": by_id.get(m.distributeur_id)}
-        for m in repo.mappings()
-    ]
-    return render(
-        request,
-        "settings/distributeurs.html",
-        {
-            "title": "Distributeurs SAV",
-            "user": user,
-            "role": user.role,
-            "message": msg,
-            "distributeurs": distributeurs,
-            "active_distributeurs": [d for d in distributeurs if d.actif],
-            "mappings": mappings,
-        },
-    )
+    return render(request, "settings/clients.html", _clients_context(db, user, msg))
 
 
-@router.post("/settings/distributeurs", name="settings_distributeurs_save")
-async def settings_distributeurs_save(request: Request, db: Session = Depends(get_db)):
+@router.post("/settings/clients", name="settings_clients_save")
+async def settings_clients_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -762,55 +765,36 @@ async def settings_distributeurs_save(request: Request, db: Session = Depends(ge
         return user
 
     action = str(form.get("action", "create")).strip()
-    repo = DistributeurRepository(db)
+    repo = ClientRepository(db)
 
     if action == "delete":
-        repo.delete(filter_int(form.get("distributeur_id", 0)))
-        ProductLogger(db).log(user, "*", "distributeur_deleted", None, None)
+        repo.delete(filter_int(form.get("client_id", 0)))
+        ProductLogger(db).log(user, "*", "client_deleted", None, None)
         db.commit()
-        return redirect_to("/settings/distributeurs", msg="Distributeur supprime.")
+        return _clients_response(request, db, user, "Client supprime.")
 
     nom = str(form.get("nom", "")).strip()
     email = str(form.get("email_sav", "")).strip()
-    if not nom or not _DISTRIB_EMAIL_RE.fullmatch(email):
-        return redirect_to("/settings/distributeurs", msg="Nom ou email SAV invalide.")
+    if not nom:
+        return _clients_response(request, db, user, "Nom du client obligatoire.")
+    # Email SAV facultatif ; s'il est saisi, il doit être valide.
+    if email and not _CLIENT_EMAIL_RE.fullmatch(email):
+        return _clients_response(request, db, user, "Email SAV invalide.")
     data = {
         "nom": nom,
+        "adresse": str(form.get("adresse", "")).strip(),
         "email_sav": email,
         "telephone": str(form.get("telephone", "")).strip(),
         "site_url": str(form.get("site_url", "")).strip(),
         "actif": str(form.get("actif", "")).strip() == "1",
     }
     if action == "update":
-        repo.update(filter_int(form.get("distributeur_id", 0)), data)
-        message = "Distributeur mis a jour."
+        repo.update(filter_int(form.get("client_id", 0)), data)
+        message = "Client mis a jour."
     else:
-        repo.create(data)
-        message = "Distributeur ajoute."
-    ProductLogger(db).log(user, "*", "distributeur_saved", None, {"nom": nom})
+        if repo.create(data) is None:
+            return _clients_response(request, db, user, "Ce client existe déjà.")
+        message = "Client ajoute."
+    ProductLogger(db).log(user, "*", "client_saved", None, {"nom": nom})
     db.commit()
-    return redirect_to("/settings/distributeurs", msg=message)
-
-
-@router.post("/settings/distributeurs/mapping", name="settings_distributeurs_mapping")
-async def settings_distributeurs_mapping(request: Request, db: Session = Depends(get_db)):
-    form = await request.form()
-    verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
-    if isinstance(user, RedirectResponse):
-        return user
-
-    repo = DistributeurRepository(db)
-    client = str(form.get("client", "")).strip()
-    if str(form.get("action", "set")).strip() == "remove":
-        repo.remove_mapping(client)
-        db.commit()
-        return redirect_to("/settings/distributeurs", msg="Correspondance retiree.")
-
-    distributeur_id = filter_int(form.get("distributeur_id", 0))
-    if not client or not repo.get(distributeur_id):
-        return redirect_to("/settings/distributeurs", msg="Client ou distributeur invalide.")
-    repo.set_mapping(client, distributeur_id)
-    ProductLogger(db).log(user, "*", "distributeur_mapping_set", None, {"client": client})
-    db.commit()
-    return redirect_to("/settings/distributeurs", msg="Correspondance enregistree.")
+    return _clients_response(request, db, user, message)

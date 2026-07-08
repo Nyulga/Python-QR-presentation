@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "client.title" %}
+{% set page_band_title_default = "Fiche Client" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("client.subtitle", "Registre des clients : chaque fiche alimente le menu déroulant « client » des produits et porte son contact SAV (email pré-rempli sur la fiche publique).") }}</p>
+    </div>
+  </div>
+
+  {# Région « sans refresh » : les formulaires data-live y échangent ce partiel. #}
+  <div id="client-live" data-live-region>
+    {% include "settings/_clients_body.html" %}
+  </div>
+
+</div>
+{% endblock %}

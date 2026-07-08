@@ -20,6 +20,7 @@ from app.domain.constants import (
 from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
+    ClientRepository,
     CategoryRepository,
     DeliveryNoteRepository,
     ManufacturingSheetRepository,
@@ -85,16 +86,26 @@ def _order_number_from_data(data: dict[str, object]) -> str:
     return str(data.get("order_number") or data.get("label") or "").strip()[:150]
 
 
-def _logistique_system_fields(settings_repo: AppSettingRepository) -> list[dict[str, object]]:
-    """Champs fixes a remplir dans l'etape logistique, comme sur l'interface web."""
+def _logistique_system_fields(
+    settings_repo: AppSettingRepository, client_names: list[str] | None = None
+) -> list[dict[str, object]]:
+    """Champs fixes a remplir dans l'etape logistique, comme sur l'interface web.
+
+    Le champ « client » est un menu deroulant strict alimente par le registre
+    Fiche Client (``client_names``) : l'APK propose ces choix a l'operateur.
+    """
     options = settings_repo.product_system_field_options()
     stages = settings_repo.product_system_field_stages()
     labels = settings_repo.product_field_labels()
-    return [
-        {"key": key, "label": labels.get(key, key), "options": options.get(key, [])}
-        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
-        if key == "client" or stages.get(key) == "logistique"
-    ]
+    fields: list[dict[str, object]] = []
+    for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS:
+        if key != "client" and stages.get(key) != "logistique":
+            continue
+        field_options = (
+            list(client_names) if (key == "client" and client_names is not None) else options.get(key, [])
+        )
+        fields.append({"key": key, "label": labels.get(key, key), "options": field_options})
+    return fields
 
 
 def _logistique_displayed_custom_fields(db: Session) -> list[dict[str, object]]:
@@ -313,7 +324,9 @@ def _logistique_context_payload(
             # Bundles expédiables (v2.53.0) : sélecteur du bon de livraison mobile.
             "stock_bundles": BundleRepository(db).stock_bundles(),
             "logistique_fields": _logistique_displayed_custom_fields(db),
-            "logistique_system_fields": _logistique_system_fields(AppSettingRepository(db)),
+            "logistique_system_fields": _logistique_system_fields(
+                AppSettingRepository(db), ClientRepository(db).names()
+            ),
             # LOT champs spécifiques par lot : expose aussi les spécifiques d'étape
             # logistique pour que l'APK les affiche (le save les enregistre déjà).
             "specific_logistique_fields_by_serial": _specific_fields_by_serial(

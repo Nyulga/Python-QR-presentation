@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.63.0
+
+**feat(clients) : « Distributeurs SAV » devient « Fiche Client » — registre unique des clients.**
+
+- la page/nav « Distributeurs SAV » devient **Fiche Client** (`/settings/clients`) ;
+- **modèle unique `Client`** (nom unique, **adresse**, email SAV facultatif,
+  téléphone, site, actif) ; chaque client porte son propre contact SAV. La table
+  de correspondance « client → distributeur » est supprimée — **migration `0012`**
+  (renomme `distributeurs`→`clients`, ajoute `adresse`, email SAV nullable, nom
+  unique, drop `client_distributeurs`) ;
+- le **champ « client »** des fiches produit (logistique web + contexte API
+  mobile) devient un **menu déroulant strict** alimenté par ce registre ;
+- **SAV public** : le bouton route vers l'email de la fiche client correspondante
+  (résolu par nom à la synchro miroir), sans jamais exposer le nom du client ;
+- écran « Fiche Client » en **amélioration progressive « sans refresh »**
+  (nouveau module `live-forms.js` : ajout/édition/suppression sans recharger,
+  repli POST classique sans JS, CSP-safe) ;
+- registre repart de zéro (les anciens noms restent sur les produits mais ne sont
+  dans le menu qu'une fois créés en Fiche Client) ;
+- tests : `test_clients.py`, `test_clients_routes.py` (dont fragment live).
+
+⚠️ Déploiement : appliquer `0012` avant le boot, puis resynchro miroir (SAV).
+
 ## 2.62.1
 
 **fix(serials) : numéro séquentiel simple sur 7 chiffres (au lieu de 8).**

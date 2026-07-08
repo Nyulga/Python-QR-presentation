@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
-from app.domain.repositories import AppSettingRepository, DistributeurRepository
+from app.domain.repositories import AppSettingRepository, ClientRepository
 from app.domain.services import build_public_token_url
 
 
@@ -498,8 +498,8 @@ class MirrorSyncService:
         custom_values = self._custom_values_for_public_sheet(selected_custom_ids)
         # Distributeur SAV du client (v2.60.0) : index chargé une fois. Résolu par
         # produit pour router le bouton SAV public sans jamais exposer le client.
-        distributeur_repo = DistributeurRepository(self.source_db)
-        sav_index = distributeur_repo.sav_index()
+        client_repo = ClientRepository(self.source_db)
+        sav_index = client_repo.sav_index()
         mirror_rows: list[dict[str, Any]] = []
         for row in rows:
             quality_progress = ""
@@ -582,13 +582,11 @@ class MirrorSyncService:
             custom_payload = custom_values.get(int(row["id"]), [])
             payload.extend(custom_payload)
             # Entrées « méta » (clé préfixée « _ ») : jamais affichées comme champ,
-            # extraites côté lecture pour router le bouton SAV vers le distributeur.
-            distributeur = sav_index.get(
-                DistributeurRepository.normalize_client(row.get("client") or "")
-            )
-            if distributeur is not None:
-                payload.append({"key": "_sav_email", "label": "", "value": distributeur.email_sav, "source": ""})
-                payload.append({"key": "_sav_title", "label": "", "value": distributeur.nom, "source": ""})
+            # extraites côté lecture pour router le bouton SAV vers le client.
+            client_sav = sav_index.get(ClientRepository.normalize(row.get("client") or ""))
+            if client_sav is not None:
+                payload.append({"key": "_sav_email", "label": "", "value": client_sav.email_sav, "source": ""})
+                payload.append({"key": "_sav_title", "label": "", "value": client_sav.nom, "source": ""})
             clean_row["custom_values_json"] = json.dumps(custom_payload, ensure_ascii=False)
             clean_row["payload_json"] = json.dumps(payload, ensure_ascii=False)
             clean_row["visible_fields_json"] = visible_fields_json

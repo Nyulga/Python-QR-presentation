@@ -100,7 +100,7 @@ def _login(client, username, password):
 
 
 def _csrf(client):
-    page = client.get("/settings/distributeurs")
+    page = client.get("/settings/clients")
     assert page.status_code == 200, page.text
     return re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 

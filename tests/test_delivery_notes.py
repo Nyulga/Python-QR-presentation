@@ -352,8 +352,8 @@ def test_delivery_note_ships_products_and_bundles(client, factory):
             "serial[]": "SL0001",
             "bundle_serial[]": "BDL000001",
             "order_number": "CMD-2026-1",
-            # « client » est un champ système logistique obligatoire.
-            "logistique_sysfield_client_batch": "ACME",
+            # « client » = menu déroulant strict (registre Fiche Client) : posté en _select.
+            "logistique_sysfield_client_batch_select": "ACME",
         },
         follow_redirects=False,
     )

@@ -34,6 +34,16 @@ def redirect_to(path: str, **params: object) -> RedirectResponse:
     return RedirectResponse(route_path(path, **params), status_code=303)
 
 
+def is_live_fragment(request: Request) -> bool:
+    """Vrai si la requête vient du module « sans refresh » (live-forms.js).
+
+    Dans ce cas, une route renvoie le PARTIEL HTML à échanger dans le DOM au lieu
+    d'une redirection. Sans cet en-tête (JS absent), le comportement historique
+    (POST → redirect) est conservé — repli intégral, zéro fonctionnalité perdue.
+    """
+    return request.headers.get("X-Live-Fragment") == "1"
+
+
 def attach_reference_labels(db: Session, rows: list[dict[str, Any]]) -> None:
     """Ajoute `reference_code` + `reference_designation` aux lignes produit (in place).
 

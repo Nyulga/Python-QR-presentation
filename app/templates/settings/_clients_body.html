@@ -1,0 +1,104 @@
+{# Corps « Fiche Client » — rendu en page complète ET en fragment « sans
+   refresh » (live-forms.js). Les formulaires data-live échangent ce partiel
+   dans #client-live (swap inner). #}
+{% if message %}
+  <div class="ds-alert ds-alert-success">
+    <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+    <span>{{ message }}</span>
+  </div>
+{% endif %}
+
+<div class="ds-panel">
+  <div class="ds-panel-head">
+    <span class="ds-panel-head-title">{{ ui_edit("client.list_title", "Clients") }}</span>
+    <span class="ds-muted-sm">{{ clients | selectattr('actif') | list | length }} {{ ui_text("client.active_count", "actif(s)") }}</span>
+  </div>
+
+  <div style="padding:18px">
+    {% if clients %}
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="text-align:left;font-size:13px;color:var(--ds-muted,#667)">
+            <th style="padding:6px 8px">{{ ui_edit("client.col_name", "Nom") }}</th>
+            <th style="padding:6px 8px">{{ ui_edit("client.col_address", "Adresse") }}</th>
+            <th style="padding:6px 8px">{{ ui_edit("client.col_email", "Email SAV") }}</th>
+            <th style="padding:6px 8px">{{ ui_edit("client.col_status", "Statut") }}</th>
+            <th style="padding:6px 8px;text-align:right">{{ ui_edit("client.col_actions", "Actions") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in clients %}
+            <tr style="border-top:1px solid var(--ds-border,#e5e7eb)">
+              <td style="padding:9px 8px;font-weight:600">{{ c.nom }}</td>
+              <td style="padding:9px 8px;color:var(--ds-muted,#667)">{{ c.adresse or '—' }}</td>
+              <td style="padding:9px 8px">{{ c.email_sav or '—' }}</td>
+              <td style="padding:9px 8px">
+                {% if c.actif %}
+                  <span style="font-size:12px;padding:2px 10px;border-radius:6px;background:rgba(34,153,84,.14);color:#1e7e42">{{ ui_text("client.status_active", "Actif") }}</span>
+                {% else %}
+                  <span style="font-size:12px;padding:2px 10px;border-radius:6px;background:rgba(120,120,120,.14);color:#777">{{ ui_text("client.status_inactive", "Inactif") }}</span>
+                {% endif %}
+              </td>
+              <td style="padding:9px 8px;text-align:right;white-space:nowrap">
+                <details>
+                  <summary class="ds-btn ds-btn-ghost" style="display:inline-flex;cursor:pointer;list-style:none">
+                    <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">edit</span>
+                  </summary>
+                  <form method="post" action="/settings/clients" data-live style="margin-top:10px;display:grid;gap:8px;text-align:left">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="client_id" value="{{ c.id }}">
+                    <input type="text" name="nom" value="{{ c.nom }}" maxlength="150" required placeholder="{{ ui_text('client.ph_name', 'Nom du client') }}">
+                    <input type="text" name="adresse" value="{{ c.adresse or '' }}" maxlength="255" placeholder="{{ ui_text('client.ph_address', 'Adresse') }}">
+                    <input type="email" name="email_sav" value="{{ c.email_sav or '' }}" maxlength="190" placeholder="{{ ui_text('client.ph_email', 'Email SAV (facultatif)') }}">
+                    <input type="text" name="telephone" value="{{ c.telephone or '' }}" maxlength="50" placeholder="{{ ui_text('client.ph_phone', 'Téléphone (option)') }}">
+                    <input type="text" name="site_url" value="{{ c.site_url or '' }}" maxlength="255" placeholder="{{ ui_text('client.ph_site', 'Site web (option)') }}">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+                      <input type="checkbox" name="actif" value="1" {% if c.actif %}checked{% endif %}> {{ ui_text("client.field_active", "Actif") }}
+                    </label>
+                    <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("client.save", "Enregistrer") }}</button>
+                  </form>
+                </details>
+                <form method="post" action="/settings/clients" data-live style="display:inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="client_id" value="{{ c.id }}">
+                  <button class="ds-btn ds-btn-ghost" type="submit" aria-label="{{ ui_text('client.delete', 'Supprimer') }}">
+                    <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">delete</span>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="ds-muted-sm">{{ ui_text("client.empty", "Aucun client pour le moment.") }}</p>
+    {% endif %}
+
+    {# Ajout d'un client #}
+    <div style="border-top:1px solid var(--ds-border,#e5e7eb);margin-top:14px;padding-top:16px">
+      <div class="ds-muted-sm" style="margin-bottom:8px">{{ ui_edit("client.add_title", "Ajouter un client") }}</div>
+      <form method="post" action="/settings/clients" data-live style="display:grid;gap:10px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="create">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+          <input type="text" name="nom" maxlength="150" required placeholder="{{ ui_text('client.ph_name', 'Nom du client') }}">
+          <input type="text" name="adresse" maxlength="255" placeholder="{{ ui_text('client.ph_address', 'Adresse') }}">
+          <input type="email" name="email_sav" maxlength="190" placeholder="{{ ui_text('client.ph_email', 'Email SAV (facultatif)') }}">
+          <input type="text" name="telephone" maxlength="50" placeholder="{{ ui_text('client.ph_phone', 'Téléphone (option)') }}">
+          <input type="text" name="site_url" maxlength="255" placeholder="{{ ui_text('client.ph_site', 'Site web (option)') }}">
+        </div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+            <input type="checkbox" name="actif" value="1" checked> {{ ui_text("client.field_active", "Actif") }}
+          </label>
+          <button class="ds-btn ds-btn-gold" type="submit" style="margin-left:auto">
+            <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
+            {{ ui_edit("client.add_button", "Ajouter") }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
