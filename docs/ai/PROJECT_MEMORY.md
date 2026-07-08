@@ -4,7 +4,7 @@
 - `app/api/routes/helpers.py` renomme/splitte en `mobile_payloads.py` (payloads/role mobile) et `request_parsing.py` (parsing JSON/CSV/form). Imports mis a jour uniquement dans `app/api/routes/*`.
 - Contrat mobile preserve : comparaison routeur ancien/nouveau identique (9 routes methode/chemin/nom/ordre) + test `tests/test_api_mobile_split.py` ajoute.
 - Validation locale finale : `pytest tests -q` = 365 passed, 24 skipped ; `ruff check .` = baseline historique 4 erreurs dans `docs/build_*`, aucune nouvelle erreur dans `app/api/routes`.
-- Prochaine action : obtenir l'autorisation explicite post-avertissement pour pousser `refactor/api-mobile-split` vers `origin`, puis ouvrir la PR M3 vers `main` (Lot 4 termine localement).
+- PR M3 ouverte : https://github.com/Nyulga/Python-QR-Code/pull/17 (draft). CI GitHub verte : jobs Security + lint-and-test pass. Prochaine action : PO relit/merge ; si collision version/CHANGELOG apres merge concurrent, rebase main puis rebump patch.
 
 ## Mise a jour Claude - 2026-07-06 - Fix flaky 429 de la suite pytest (v2.57.1)
 - Branche `fix/tests-rate-guard-reset` (depuis origin/main v2.57.0). Probleme preexistant sur main : en suite complete (~388 tests, ~8 min), 2 tests echouaient en 429 au login mobile alors qu'ils passent isolement (`test_mobile_resolve_token::test_resolve_token_success`, `test_product_save_route_wiring::test_mobile_product_save_builds_normalized_command`).

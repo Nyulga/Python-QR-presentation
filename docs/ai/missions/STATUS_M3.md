@@ -1,12 +1,13 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 11:48 +02:00
-- Branche : refactor/api-mobile-split @ 80471da (poussee : oui)
-- Etat : en attente PR
+- Mise a jour : 2026-07-08 11:53 +02:00
+- Branche : refactor/api-mobile-split @ origin/refactor/api-mobile-split (poussee : oui)
+- Etat : termine cote M3 - PR draft #17 ouverte, CI verte, merge PO restant
 - Lots : L0 d9a968b | L1 5f99759 | L2 33421d6 | L3 21c9ae6 | L4 1d41637 | correction worktree HEAD local
 - Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:23 +02:00, inclus dans 43 tests mobiles cibles verts)
-- Tests : pytest tests -q => 365 passed, 24 skipped, 3 warnings en 228.62s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes + test_api_mobile_split OK ; CI : non lancee
+- Tests : pytest tests -q => 365 passed, 24 skipped, 3 warnings en 228.62s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes + test_api_mobile_split OK ; CI : verte sur PR #17 (Security + lint-and-test pass)
 - Demandes emises / recues : aucune
-- Dependances de merge : PR a ouvrir vers main ; CI GitHub a verifier avant merge.
+- PR : https://github.com/Nyulga/Python-QR-Code/pull/17
+- Dependances de merge : merge PO de la PR #17 vers main.
 - Worktree : D:/missions/m3 (corrige le 2026-07-08 apres demarrage initial par erreur dans D:/New project). Le tronc D:/New project est revenu sur fix/tests-rate-guard-reset.
 - Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
 - Cartographie L1 :
@@ -37,5 +38,5 @@
   - Version patch : 2.58.1 dans pyproject.toml et app/__init__.py.
   - CHANGELOG.md : entree 2.58.1 refactor(api) ajoutee.
   - docs/ai/PROJECT_MEMORY.md : section M3 ajoutee.
-- Prochaine action : ouvrir la PR M3 vers main, verifier la CI GitHub, puis passer STATUS a termine apres PR prete.
-- Risques / blocages : PR/CI non encore lancees ; contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre non embarques.
+- Prochaine action : PO relit/merge la PR #17 ; si collision version/CHANGELOG apres merge concurrent, rebase main puis rebump patch.
+- Risques / blocages : PR #17 encore draft ; contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre non embarques.
