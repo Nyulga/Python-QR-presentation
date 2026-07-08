@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5a codé (NativeUiHost + manufacturing), en attente build PO** ; L2/L3a/L4 validés.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅ (build vert)** · **L5a codé** (à builder) · L5b/c/d à venir.
-- MainActivity : **3 602 lignes** (départ 4 049 ; L2 -53, L3a -172, L4 -170, L5a -52 ; total -447).
+- État : **L5a validé (build vert 2026-07-08)** ; L5b (quality) analysé, prêt à coder.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅ (build vert)** · L5b/c/d à venir.
+- MainActivity : **3 602 lignes** (départ 4 049 ; total -447).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,8 +19,24 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : build PO du Lot 5a → puis L5b (quality), L5c (logistics), L5d (product editor)
-  sur le même `NativeUiHost` (désormais quasi-suppressions pures).
+- Prochaine action : **L5b (quality)** — plan turnkey ci-dessous.
+
+### Plan L5b — écran qualité (analysé, prêt à coder)
+- `showQualityScreen` rend **en ligne** dans le callback `loadNativeScreen` (pas de méthode
+  `renderQualityScreen` séparée) → extraire ce bloc (2913-2979) vers `ui/QualityScreenRenderer`,
+  appelé depuis le callback : `updateCsrf` + `qualityScreenRenderer.render(response, feedback, cleanBatch)`.
+- **Ajouter `uiSpinner` à `NativeUiHost`** (+ délégation MainActivity) : la qualité appelle
+  `addSpinner` directement. Signature : `addSpinner(label, values, selectedValue, parent): Spinner`.
+- **Déplacer dans le renderer** (helpers pur render-only) : `qualityOptions`, `qualityLabel`,
+  `defaultQualityRules` (vérifié : appelés seulement dans le bloc de rendu).
+- **Rester dans MainActivity** (partagés par save/dialogue) : `qualityFeedbackLines`,
+  `qualityDialogMessage`, `qualityValue` ; `showQualityFeedback` passé en callback `onRenderFeedback`.
+- Callbacks du renderer : `onRenderFeedback = ::showQualityFeedback`, `onSaveQuality = ::saveQuality`.
+- Types renderer : `MobileQualityResponse`, `QualityEditor`, `QualityCheckEditor`, `QualityRuleDto`,
+  `Spinner`. Iso strict (mêmes libellés « (bloquant)/(non bloquant) », « en_attente », ordre).
+
+### Puis L5c (logistics : `renderLogisticsActions`) et L5d (product editor : `renderProductEditor`,
+le + interactif — cascade Produit→Sous-ensemble→Référence). Ensuite verrou primitives si utile.
 
 ### Lot 5a — livré (à builder)
 - Nouveau : `ui/NativeUiHost.kt` = interface des primitives partagées (méthodes `ui…` pour éviter
