@@ -5,10 +5,15 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **en attente build PO** (Lot 2 codé, à valider).
-- Lots : **L0 ✅** · **L1 ✅** (cartographie) · **L2 ✅** (écrans démo extraits — à builder) · L3→L6 à venir.
+- État : **Lot 2 validé (build vert)** — prêt pour Lot 3.
+- Lots : **L0 ✅** · **L1 ✅** (cartographie) · **L2 ✅ (build PO vert 2026-07-08)** · L3→L6 à venir.
 - MainActivity : **3 996 lignes** (départ 4 049 ; -53 net ce lot, échafaudage Host inclus).
-- Dernier build APK : **en attente build PO** (Lot 2) ; tests Kotlin : inchangés (pas de builder pur ajouté).
+- Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
+  (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
+  Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
+  **`"-Pkotlin.compiler.execution.strategy=in-process"`** (Kotlin en processus = évite le crash
+  du daemon Kotlin / OOM ; guillemets obligatoires en PowerShell). `local.properties` recopié dans
+  le worktree (gitignoré). Tests Kotlin : inchangés (pas de builder pur ajouté ce lot).
 - Demandes émises : aucune.
 - Demandes reçues : aucune.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
