@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5d codé (product editor), en attente build PO** ; L2→L5c validés.
-- Lots : **L0..L5c ✅ (builds verts)** · **L5d codé** (à builder) — tous les gros écrans extraits.
-- MainActivity : **3 382 lignes** (départ 4 049 ; total -667, -16,5 %).
+- État : **L5d validé (build vert 2026-07-08) — TOUS les gros écrans extraits** ; décision de cap en attente PO.
+- Lots : **L0..L5d ✅ (builds verts)** — démo, accueil, sélecteur, manufacturing, quality, logistics, product editor.
+- MainActivity : **3 382 lignes** (départ 4 049 ; total -667, -16,5 %). Cible mission ≤ ~1 000 → voir §Après L5d.
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
