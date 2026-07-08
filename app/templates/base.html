@@ -131,6 +131,13 @@
                 </span>
                 <span>{{ ui_edit("nav.public_product_sheet", "Fiche publique") }}</span>
               </a>
+
+              <a href="/settings/distributeurs" class="nav-item {% if request.url.path == '/settings/distributeurs' %}active{% endif %}">
+                <span class="nav-icon nav-icon-public" aria-hidden="true">
+                  <span class="material-symbols-rounded">local_shipping</span>
+                </span>
+                <span>{{ ui_edit("nav.distributeurs", "Distributeurs SAV") }}</span>
+              </a>
             </div>
 
             {# --- DONNEES --- #}

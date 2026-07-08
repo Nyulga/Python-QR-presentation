@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -403,6 +404,14 @@ class QualityControlRule(Base):
     sort_order: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
+    # v2.61.0 : procédure de contrôle attachée au point de contrôle. Texte d'aide
+    # (info-bulle opérateur) + PDF de procédure uploadé (stocké en base, comme les
+    # assets publics). ``procedure_pdf_filename`` sert d'indicateur « a un PDF »
+    # sans charger le BLOB.
+    help_text: Mapped[str | None] = mapped_column(Text)
+    procedure_pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    procedure_pdf_filename: Mapped[str | None] = mapped_column(String(200))
+    procedure_pdf_content_type: Mapped[str | None] = mapped_column(String(100))
     created_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -430,6 +439,47 @@ class SavRequest(Base):
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
     )
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Distributeur(Base):
+    """Distributeur SAV : destinataire des demandes SAV publiques (v2.60.0).
+
+    Chaque client (texte libre porté par le produit) peut être rattaché à un
+    distributeur via ``ClientDistributeur``. La fiche publique route alors le
+    bouton SAV vers l'``email_sav`` de ce distributeur (mailto pré-rempli).
+    """
+
+    __tablename__ = "distributeurs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    nom: Mapped[str] = mapped_column(String(150), nullable=False)
+    email_sav: Mapped[str] = mapped_column(String(190), nullable=False)
+    telephone: Mapped[str | None] = mapped_column(String(50))
+    site_url: Mapped[str | None] = mapped_column(String(255))
+    actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ClientDistributeur(Base):
+    """Correspondance nom de client (texte libre) → distributeur SAV.
+
+    Le champ ``client`` du produit reste un texte libre ; cette table légère
+    associe un nom de client à un distributeur sans refondre la saisie client.
+    """
+
+    __tablename__ = "client_distributeurs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    distributeur_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("distributeurs.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
 
 
 class SerialGeneration(Base):

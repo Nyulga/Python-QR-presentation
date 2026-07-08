@@ -50,13 +50,13 @@ from app.domain.repositories import (
 from app.domain.quality_details import quality_overwrite_reason
 from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
 
-from app.api.routes.helpers import (
-    request_data,
-    require_mobile_role,
+from app.api.routes.mobile_payloads import (
+    _selected_category,
     mobile_base_payload,
     mobile_product_payload,
-    _selected_category,
+    require_mobile_role,
 )
+from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
 settings = get_settings()

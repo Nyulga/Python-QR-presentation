@@ -1,0 +1,408 @@
+"""Lectures produit générales : recherche, listes, fiches, stock, corbeille.
+
+Couche : domaine (accès données). Module métier : produits — lecture.
+Mixin des lectures produit hors « listes qualité » : résolution par numéro de
+série / jeton, statistiques, recherche filtrée, liste active, liste stock
+(logistique), fiche détaillée, lecture par lot, corbeille et utilitaires de
+numéros de série. Hérite des primitives de ``ProductQueryBaseMixin``.
+
+Extrait de l'ancien ``product_query.py`` — déplacement pur, comportement inchangé.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import aliased
+
+from app.domain.constants import (
+    NON_CONFORMING_STATUS,
+    STOCK_LOCATION,
+    UNASSIGNED_PRODUCT,
+)
+from app.domain.models import (
+    Category,
+    Product,
+    ProductFamily,
+    Reference,
+    User,
+)
+from app.domain.repositories.product_mapper import product_dict
+from app.domain.repositories.product_query_base import ProductQueryBaseMixin
+
+
+class ProductSearchQueryMixin(ProductQueryBaseMixin):
+    """Lectures produit générales (recherche, listes, fiches, stock, corbeille)."""
+
+    def find_active_by_serial(self, serial: str) -> Product | None:
+        return self.db.scalar(
+            select(Product)
+            .where(Product.serial == serial, Product.deleted_at.is_(None))
+            .limit(1)
+        )
+
+    def find_any_by_serial(self, serial: str) -> Product | None:
+        return self.db.scalar(select(Product).where(Product.serial == serial).limit(1))
+
+    def public_tokens_for(self, serials: list[str]) -> dict[str, str]:
+        """Retourne ``{serial: public_token}`` pour les numéros demandés (1 requête).
+
+        Utilisé à la génération d'étiquettes : permet de construire le lien QR à
+        jeton opaque sans une requête par étiquette. Les numéros sans jeton (cas
+        hérité non backfillé) sont simplement absents du dictionnaire.
+        """
+        clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
+        if not clean:
+            return {}
+        rows = self.db.execute(
+            select(Product.serial, Product.public_token).where(
+                Product.serial.in_(clean),
+                Product.public_token.is_not(None),
+            )
+        ).all()
+        return {str(serial): str(token) for serial, token in rows if token}
+
+    def serial_for_public_token(self, public_token: str) -> str | None:
+        """Résout un jeton opaque → numéro de série (endpoint mobile resolve).
+
+        Réservé à un appel authentifié (l'ouvrier scanne la nouvelle étiquette à
+        jeton et doit retrouver le numéro de série pour son flux métier). Renvoie
+        ``None`` si le jeton est inconnu ou si le produit est en corbeille.
+        """
+        clean = str(public_token or "").strip()
+        if not clean:
+            return None
+        return self.db.scalar(
+            select(Product.serial).where(
+                Product.public_token == clean,
+                Product.deleted_at.is_(None),
+            ).limit(1)
+        )
+
+    def is_trashed(self, serial: str) -> bool:
+        product = self.find_any_by_serial(serial)
+        return bool(product and product.deleted_at is not None)
+
+    def stats(self) -> dict[str, int]:
+        row = self.db.execute(
+            select(
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                Product.deleted_at.is_(None)
+                                & (Product.produit != UNASSIGNED_PRODUCT)
+                                & Product.produit.notlike("Article non cr%"),
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("actifs"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                Product.deleted_at.is_(None)
+                                & (Product.produit == UNASSIGNED_PRODUCT),
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("non_affecte"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Product.deleted_at.is_(None) & (Product.emplacement == STOCK_LOCATION), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("stock"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Product.deleted_at.is_(None) & (Product.statut == "SAV"), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("sav"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Product.deleted_at.is_(None) & (Product.statut == NON_CONFORMING_STATUS), 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("non_conforme"),
+                func.coalesce(
+                    func.sum(case((Product.deleted_at.is_not(None), 1), else_=0)),
+                    0,
+                ).label("corbeille"),
+            )
+        ).one()
+        return {
+            "actifs": int(row.actifs or 0),
+            "non_affecte": int(row.non_affecte or 0),
+            "stock": int(row.stock or 0),
+            "sav": int(row.sav or 0),
+            "non_conforme": int(row.non_conforme or 0),
+            "corbeille": int(row.corbeille or 0),
+        }
+
+    def count_active(self) -> int:
+        return self._count(Product.deleted_at.is_(None))
+
+    def count_trash(self) -> int:
+        return self._count(Product.deleted_at.is_not(None))
+
+    def count_active_filtered(
+        self,
+        search: str = "",
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        reference_id: int = 0,
+    ) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(Product)
+                .where(*self._active_search_criteria(search, product_type, product_family_id, reference_id))
+            )
+            or 0
+        )
+
+    def active_list(
+        self,
+        search: str = "",
+        limit: int = 200,
+        offset: int = 0,
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        reference_id: int = 0,
+    ) -> list[dict[str, Any]]:
+        updated_user = aliased(User)
+        safe_limit = max(1, min(int(limit or 200), 500))
+        safe_offset = max(0, int(offset or 0))
+        rows = self.db.execute(
+            select(
+                Product,
+                updated_user.username.label("updated_by_username"),
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+            )
+            .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .where(*self._active_search_criteria(search, product_type, product_family_id, reference_id))
+            .order_by(Product.id.desc())
+            .limit(safe_limit)
+            .offset(safe_offset)
+        ).all()
+        return [
+            {
+                "id": product.id,
+                "serial": product.serial,
+                "product_family": family_name or "",
+                "product_family_id": family_id,
+                "sous_ensemble_id": category_id,
+                "reference_id": product.reference_id,
+                "produit": category_name or product.produit,
+                "statut": product.statut,
+                "emplacement": product.emplacement,
+                "client": product.client,
+                "date_fab": product.date_fab,
+                "ordre_fabrication": product.ordre_fabrication,
+                "updated_by": updated_by_username or product.updated_by,
+                "updated_at": product.updated_at,
+            }
+            for product, updated_by_username, category_id, category_name, family_name, family_id in rows
+        ]
+
+    def count_stock(
+        self,
+        search: str = "",
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        reference_id: int = 0,
+    ) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(Product)
+                .where(
+                    *self._active_search_criteria(search, product_type, product_family_id, reference_id),
+                    Product.emplacement == STOCK_LOCATION,
+                    # v2.29.1 : un produit re-contrôlé KO puis remis en stock ne doit plus
+                    # remonter en logistique (ni être expédiable).
+                    Product.statut != NON_CONFORMING_STATUS,
+                )
+            )
+            or 0
+        )
+
+    def stock_list(
+        self,
+        search: str = "",
+        limit: int = 100,
+        offset: int = 0,
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        reference_id: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Produits disponibles en stock (Emplacement = Stock) pour la Logistique."""
+        updated_user = aliased(User)
+        safe_limit = max(1, min(int(limit or 100), 500))
+        safe_offset = max(0, int(offset or 0))
+        rows = self.db.execute(
+            select(
+                Product,
+                updated_user.username.label("updated_by_username"),
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+            )
+            .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .where(
+                *self._active_search_criteria(search, product_type, product_family_id, reference_id),
+                Product.emplacement == STOCK_LOCATION,
+                # v2.29.1 : exclut les non-conformes du stock logistique (cf. count_stock).
+                Product.statut != NON_CONFORMING_STATUS,
+            )
+            .order_by(Product.id.desc())
+            .limit(safe_limit)
+            .offset(safe_offset)
+        ).all()
+        return [
+            {
+                "id": product.id,
+                "serial": product.serial,
+                "product_family": family_name or "",
+                "product_family_id": family_id,
+                "sous_ensemble_id": category_id,
+                "reference_id": product.reference_id,
+                "produit": category_name or product.produit,
+                "statut": product.statut,
+                "emplacement": product.emplacement,
+                "client": product.client,
+                "date_fab": product.date_fab,
+                "ordre_fabrication": product.ordre_fabrication,
+                "updated_by": updated_by_username or product.updated_by,
+                "updated_at": product.updated_at,
+            }
+            for product, updated_by_username, category_id, category_name, family_name, family_id in rows
+        ]
+
+    def detail_by_serial(self, serial: str) -> dict[str, Any] | None:
+        created_user = aliased(User)
+        updated_user = aliased(User)
+        row = self.db.execute(
+            select(
+                Product,
+                created_user.username.label("created_by_username"),
+                updated_user.username.label("updated_by_username"),
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+                Reference.code.label("reference_code"),
+                Reference.designation.label("reference_designation"),
+            )
+            .outerjoin(created_user, Product.created_by_user_id == created_user.id)
+            .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .outerjoin(Reference, Product.reference_id == Reference.id)
+            .where(Product.serial == serial, Product.deleted_at.is_(None))
+            .limit(1)
+        ).first()
+        if row is None:
+            return None
+        (
+            product,
+            created_by_username,
+            updated_by_username,
+            category_id,
+            category_name,
+            family_name,
+            family_id,
+            reference_code,
+            reference_designation,
+        ) = row
+        payload = product_dict(product) or {}
+        payload["product_family"] = family_name or ""
+        payload["product_family_id"] = family_id
+        payload["sous_ensemble_id"] = category_id
+        payload["produit"] = category_name or product.produit
+        payload["reference_code"] = reference_code or ""
+        payload["reference_designation"] = reference_designation or ""
+        payload["created_by_username"] = created_by_username
+        payload["updated_by_username"] = updated_by_username or product.updated_by
+        return payload
+
+    def active_by_serials(self, serials: list[str]) -> list[dict[str, Any]]:
+        if not serials:
+            return []
+        rows = self.db.execute(
+            select(
+                Product,
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+            )
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .where(Product.serial.in_(serials), Product.deleted_at.is_(None))
+        ).all()
+        by_serial = {}
+        for row, category_id, category_name, family_name, family_id in rows:
+            payload = product_dict(row) or {}
+            payload["product_family"] = family_name or ""
+            payload["product_family_id"] = family_id
+            payload["sous_ensemble_id"] = category_id
+            payload["produit"] = category_name or row.produit
+            by_serial[row.serial] = payload
+        return [by_serial[serial] for serial in serials if serial in by_serial]
+
+    def trash_list(self, limit: int = 200) -> list[dict[str, Any]]:
+        rows = self.db.scalars(
+            select(Product)
+            .where(Product.deleted_at.is_not(None))
+            .order_by(Product.deleted_at.desc(), Product.id.desc())
+            .limit(limit)
+        ).all()
+        return [
+            {
+                "serial": row.serial,
+                "produit": row.produit,
+                "statut": row.statut,
+                "client": row.client,
+                "date_fab": row.date_fab,
+                "deleted_at": row.deleted_at,
+            }
+            for row in rows
+        ]
+
+    def serials_by_prefix(self, prefix: str) -> list[str]:
+        return list(
+            self.db.scalars(
+                select(Product.serial).where(Product.serial.like(f"{prefix}%"))
+            ).all()
+        )
+
+    def existing_serials(self, serials: list[str]) -> list[str]:
+        if not serials:
+            return []
+        return list(self.db.scalars(select(Product.serial).where(Product.serial.in_(serials))).all())

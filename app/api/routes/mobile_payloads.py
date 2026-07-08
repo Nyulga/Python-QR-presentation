@@ -1,19 +1,18 @@
-"""Fonctions partagees entre les routes API (payloads mobiles, parsing)."""
+"""Payloads et controles partages du contrat mobile.
+
+Couche presentation API mobile. Le module construit les payloads session,
+base et fiche produit consommes par l'APK, et centralise les petits gardes de
+role/categorie reutilises par les routes mobiles.
+"""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
-from app.core.security import (
-    ApiError,
-    csrf_token,
-    normalize_serial,
-)
+from app.core.security import ApiError, csrf_token, normalize_serial
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
@@ -34,30 +33,6 @@ from app.domain.repositories import (
     ReferenceRepository,
 )
 from app.domain.services import RolePolicy
-
-settings = get_settings()
-
-async def request_data(request: Request) -> dict[str, Any]:
-    content_type = request.headers.get("content-type", "")
-
-    if "application/json" in content_type:
-        raw = (await request.body()).decode("utf-8", errors="replace").strip()
-        if raw.startswith("(") and raw.endswith(")"):
-            raw = raw[1:-1].strip()
-        if not raw:
-            return {}
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            raise ApiError(400, "JSON invalide.") from None
-        return data if isinstance(data, dict) else {}
-
-    if "text/csv" in content_type:
-        return {"csv": (await request.body()).decode("utf-8-sig", errors="replace")}
-
-    form = await request.form()
-    return dict(form)
-
 
 def mobile_session_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
     policy = RolePolicy(user.role)

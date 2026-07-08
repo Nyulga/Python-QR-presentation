@@ -44,10 +44,8 @@ from app.domain.repositories import (
 )
 from app.domain.services import build_public_token_url, SerialService
 
-from app.web.routes.common import (
-    redirect_to,
-    require_web_user,
-)
+from app.web.routes.access_control import require_web_user
+from app.web.routes.routing import redirect_to
 
 router = APIRouter()
 settings = get_settings()
@@ -56,6 +54,9 @@ DEFAULT_SERIAL_QUANTITY = 189
 
 
 MAX_SERIAL_QUANTITY = 5000
+
+# Largeur par defaut du numero sequentiel simple (sans prefixe ni famille).
+SIMPLE_SERIAL_WIDTH = 7
 
 
 def _parse_quantity(raw: object) -> tuple[int, str | None]:
@@ -146,19 +147,28 @@ async def serials_generate_store(request: Request, db: Session = Depends(get_db)
     errors: list[str] = []
     result: list[dict[str, Any]] = []
 
-    if not prefix:
-        errors.append("Prefixe obligatoire.")
-    elif not is_valid_serial_prefix(prefix):
+    # Prefixe facultatif : sans prefixe, generation sequentielle simple
+    # (ex. 00000001, 00000002...). S'il est fourni, il doit rester valide.
+    if prefix and not is_valid_serial_prefix(prefix):
         errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
     if quantity_error:
         errors.append(quantity_error)
-    try:
-        SerialService.split_start(start_raw)
-    except ValueError:
-        errors.append(
-            "Numero de depart invalide. Il doit se terminer par des chiffres, "
-            "par exemple 00001 ou A00001."
-        )
+
+    # Numero de depart facultatif : si vide, on calcule automatiquement le
+    # prochain numero disponible pour ce prefixe (ou global si sans prefixe).
+    if not start_raw:
+        if not errors:
+            start_raw = SerialService(products).next_parts(
+                prefix, separator, preferred_width=SIMPLE_SERIAL_WIDTH
+            )["raw"]
+    else:
+        try:
+            SerialService.split_start(start_raw)
+        except ValueError:
+            errors.append(
+                "Numero de depart invalide. Il doit se terminer par des chiffres, "
+                "par exemple 00001 ou A00001."
+            )
 
     generation = None
     if not errors:

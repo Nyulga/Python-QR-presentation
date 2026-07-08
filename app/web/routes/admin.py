@@ -46,11 +46,9 @@ from app.domain.repositories import (
 )
 from app.domain.services import ProductCatalogService, RolePolicy
 
-from app.web.routes.common import (
-    redirect_to,
-    require_web_user,
-    _selected_category,
-)
+from app.web.routes.access_control import require_web_user
+from app.web.routes.category_selection import _selected_category
+from app.web.routes.routing import redirect_to
 
 router = APIRouter()
 settings = get_settings()

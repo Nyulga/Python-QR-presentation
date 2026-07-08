@@ -49,13 +49,13 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
           <div class="gen-field">
-            <label for="prefixeInput">{{ ui_edit("serial.prefix", "Préfixe") }}</label>
-            <input type="text" name="prefixe" id="prefixeInput" placeholder="AA" required>
+            <label for="prefixeInput">{{ ui_edit("serial.prefix", "Préfixe") }} <span style="font-weight:400;opacity:.6;font-size:.85em">{{ ui_text("serial.optional", "(facultatif)") }}</span></label>
+            <input type="text" name="prefixe" id="prefixeInput" placeholder="{{ ui_text('serial.prefix_placeholder', 'Laisser vide pour une numérotation simple') }}">
           </div>
 
           <div class="gen-field">
-            <label for="startNumberInput">{{ ui_edit("serial.start_number", "Numéro de départ") }}</label>
-            <input type="text" name="numero_depart" id="startNumberInput" placeholder="0000001" required>
+            <label for="startNumberInput">{{ ui_edit("serial.start_number", "Numéro de départ") }} <span style="font-weight:400;opacity:.6;font-size:.85em">{{ ui_text("serial.optional", "(facultatif)") }}</span></label>
+            <input type="text" name="numero_depart" id="startNumberInput" placeholder="{{ ui_text('serial.start_placeholder', 'Auto (numéro suivant)') }}">
           </div>
 
           <div class="gen-field" style="margin-bottom:18px">
@@ -141,8 +141,10 @@
           </div>
         </div>
         <p class="gen-hint">
-          {{ ui_text("serial.format_hint", "La longueur de la partie numérique finale est conservée.") }}
-          Exemples : <strong>AA00001</strong>, <strong>AA000014</strong>, <strong>AAA0001</strong>.
+          {{ ui_text("serial.format_hint_simple", "Sans préfixe ni numéro de départ, les numéros sont générés en séquence simple.") }}
+          Exemples : <strong>0000001</strong>, <strong>0000002</strong>.
+          {{ ui_text("serial.format_hint", "Avec un préfixe, la longueur de la partie numérique est conservée") }} :
+          <strong>AA00001</strong>, <strong>AAA0001</strong>.
         </p>
       {% endif %}
     </div>

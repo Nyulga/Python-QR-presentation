@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
+from starlette.responses import Response
 
 from app.core.auth import require_api_user
 from app.core.config import get_settings
@@ -47,12 +48,12 @@ from app.domain.quality_details import (
     quality_value as _quality_value,
 )
 
-from app.api.routes.helpers import (
-    request_data,
-    require_mobile_role,
-    mobile_base_payload,
+from app.api.routes.mobile_payloads import (
     _selected_category,
+    mobile_base_payload,
+    require_mobile_role,
 )
+from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
 settings = get_settings()
@@ -149,6 +150,24 @@ async def mobile_quality(
         }
     )
     return payload
+
+
+@router.get("/mobile/quality/procedure/{rule_id}.pdf", name="api_mobile_quality_procedure")
+async def mobile_quality_procedure(rule_id: int, request: Request, db: Session = Depends(get_db)):
+    """PDF de procédure d'un point de contrôle, pour l'opérateur mobile.
+
+    Le contexte ``/mobile/quality`` expose ``help_text`` et ``has_procedure_pdf``
+    par règle ; l'APK récupère le PDF ici avec l'auth API (id de la règle).
+    """
+    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    pdf = QualityControlRuleRepository(db).get_procedure_pdf(rule_id)
+    if pdf is None:
+        raise ApiError(404, "Procedure introuvable.")
+    return Response(
+        content=pdf["content"],
+        media_type=pdf["content_type"],
+        headers={"Content-Disposition": f'inline; filename="{pdf["filename"]}"'},
+    )
 
 
 @router.post("/mobile/quality/save", name="api_mobile_quality_save")

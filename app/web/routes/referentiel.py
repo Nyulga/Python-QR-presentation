@@ -24,11 +24,8 @@ from app.domain.repositories import (
     ReferenceRepository,
 )
 from app.domain.services import ProductCatalogService
-from app.web.routes.common import (
-    filter_int,
-    redirect_to,
-    require_web_user,
-)
+from app.web.routes.access_control import require_web_user
+from app.web.routes.routing import filter_int, redirect_to
 
 
 router = APIRouter()
