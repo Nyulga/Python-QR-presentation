@@ -42,8 +42,13 @@ from app.domain.repositories import (
     SerialGenerationRepository,
     product_dict,
 )
-from app.domain.services import build_public_token_url, SerialService
+from app.domain.services import build_public_token_url
 
+from app.application.serials import (
+    generer_numeros_serie,
+    tracer_export_etiquettes_serials,
+    tracer_export_serials,
+)
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
 
@@ -51,24 +56,6 @@ router = APIRouter()
 settings = get_settings()
 
 DEFAULT_SERIAL_QUANTITY = 189
-
-
-MAX_SERIAL_QUANTITY = 5000
-
-# Largeur par defaut du numero sequentiel simple (sans prefixe ni famille).
-SIMPLE_SERIAL_WIDTH = 7
-
-
-def _parse_quantity(raw: object) -> tuple[int, str | None]:
-    try:
-        quantity = int(str(raw or "").strip())
-    except ValueError:
-        return 0, "Quantite invalide. Saisis un nombre entier."
-    if quantity < 1:
-        return quantity, "Quantite invalide. Minimum 1 numero."
-    if quantity > MAX_SERIAL_QUANTITY:
-        return quantity, f"Quantite invalide. Maximum {MAX_SERIAL_QUANTITY} numeros."
-    return quantity, None
 
 
 def _serial_url(serial: str, db: Session) -> str:
@@ -139,80 +126,19 @@ async def serials_generate_store(request: Request, db: Session = Depends(get_db)
     if isinstance(user, RedirectResponse):
         return user
 
-    products = ProductRepository(db)
-    quantity, quantity_error = _parse_quantity(form.get("quantite"))
-    prefix = normalize_serial(form.get("prefixe", ""))
-    separator = ""
-    start_raw = normalize_serial(form.get("numero_depart", ""))
-    errors: list[str] = []
-    result: list[dict[str, Any]] = []
-
-    # Prefixe facultatif : sans prefixe, generation sequentielle simple
-    # (ex. 00000001, 00000002...). S'il est fourni, il doit rester valide.
-    if prefix and not is_valid_serial_prefix(prefix):
-        errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
-    if quantity_error:
-        errors.append(quantity_error)
-
-    # Numero de depart facultatif : si vide, on calcule automatiquement le
-    # prochain numero disponible pour ce prefixe (ou global si sans prefixe).
-    if not start_raw:
-        if not errors:
-            start_raw = SerialService(products).next_parts(
-                prefix, separator, preferred_width=SIMPLE_SERIAL_WIDTH
-            )["raw"]
-    else:
-        try:
-            SerialService.split_start(start_raw)
-        except ValueError:
-            errors.append(
-                "Numero de depart invalide. Il doit se terminer par des chiffres, "
-                "par exemple 00001 ou A00001."
-            )
-
-    generation = None
-    if not errors:
-        serials = SerialService(products).build_range(prefix, separator, start_raw, quantity)
-        existing = products.existing_serials(serials)
-        if existing:
-            errors.append(
-                "Generation annulee : doublon(s) deja presents : "
-                + ", ".join(existing[:10])
-                + ("..." if len(existing) > 10 else "")
-            )
-        else:
-            for serial in serials:
-                products.insert_generated(serial, user)
-                result.append(
-                    {
-                        "serial": serial,
-                        "produit": UNASSIGNED_PRODUCT,
-                        "statut": UNASSIGNED_STATUS,
-                        "url": _serial_url(serial, db),
-                    }
-                )
-            generation = SerialGenerationRepository(db).create(user, prefix, serials)
-            ProductLogger(db).log(
-                user,
-                serials[0],
-                "serials_generated",
-                None,
-                {
-                    "generation_id": generation.id,
-                    "quantity": len(serials),
-                    "prefix": prefix,
-                    "separator": separator,
-                    "first_serial": serials[0],
-                    "last_serial": serials[-1],
-                },
-            )
-
-    if errors:
-        db.rollback()
-    else:
-        db.commit()
-        if generation:
-            request.session["last_generation_id"] = generation.id
+    # Génération + insertion + journal + commit/rollback : couche application.
+    serials, errors, generation_id = generer_numeros_serie(db, user, form)
+    result = [
+        {
+            "serial": serial,
+            "produit": UNASSIGNED_PRODUCT,
+            "statut": UNASSIGNED_STATUS,
+            "url": _serial_url(serial, db),
+        }
+        for serial in serials
+    ]
+    if generation_id:
+        request.session["last_generation_id"] = generation_id
     request.session["generate_message"] = f"{len(result)} numero(s) genere(s)."
     request.session["generate_errors"] = errors
     request.session["generate_result"] = result
@@ -523,14 +449,7 @@ def _serial_generation_xls_response(db: Session, user: User, generation_id: int)
             ]
         )
 
-    ProductLogger(db).log(
-        user,
-        generation.first_serial or f"generation-{generation.id}",
-        "serials_exported",
-        None,
-        {"generation_id": generation.id, "rows": len(rows)},
-    )
-    db.commit()
+    tracer_export_serials(db, user, generation, len(rows))
     filename = f"innled-qr-serials-generation-{generation.id}.xls"
     return Response(
         _xls_table(
@@ -585,19 +504,7 @@ def _serial_labels_pdf_response(
         lambda serial: _serial_url(serial, db),
     )
 
-    ProductLogger(db).log(
-        user,
-        generation.first_serial or f"generation-{generation.id}",
-        "serials_labels_exported",
-        None,
-        {
-            "generation_id": generation.id,
-            "rows": len(serials),
-            "format": "Avery L6008",
-            "produit": str(product_name or "")[:50],
-        },
-    )
-    db.commit()
+    tracer_export_etiquettes_serials(db, user, generation, len(serials), product_name)
     filename = f"innled-qr-etiquettes-L6008-generation-{generation.id}.pdf"
     return Response(
         pdf_bytes,

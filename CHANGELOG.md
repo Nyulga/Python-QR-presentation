@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.62.9
+
+**refactor(web) : couche application pour les numéros de série — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2), à comportement STRICTEMENT identique :
+- `app/application/serials/` : génération de numéros (validation, plage, anti-doublon,
+  insertion, journal, commit/rollback) + traçage des exports (XLS / étiquettes PDF) ;
+- `app/web/routes/serial.py` : plus aucun `db.commit()`/`db.rollback()` brut (la
+  génération et le log d'export vivent dans les use-cases ; `serials_action` utilisait
+  déjà le context manager `transaction`).
+
 ## 2.62.8
 
 **refactor(web) : couche application pour identité / journaux / raccourcis — routes sans transactions (§10, vague 2).**
