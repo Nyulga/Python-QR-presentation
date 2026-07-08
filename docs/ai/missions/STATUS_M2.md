@@ -1,11 +1,11 @@
 # STATUS M2 — Couche application logistique/fin de fab
 - Mise à jour : 2026-07-08
 - Branche : refactor/web-application-logistique (poussée : oui)
-- État : L2 terminé, GO PO reçu pour industrialiser ; enchaîne sur L3
-- Lots : L0 ✅ | L1 ✅ pilote (validé PO) | L2 ✅ logistique complète (0 commit/rollback dans logistique.py) | L3 en cours (manufacturing.py) | L4 renommage common.py | L5 finition/version/PR
-- Compteur : logistique.py = **0 commit()/0 rollback()** ✅ ; manufacturing.py = 4 commit() restants (L3) → total campagne 4/10
-- Tests : pytest 391 passed / 1 skipped (Docker MariaDB indispo), suite complète (2026-07-08) ; ruff : baseline 4 OK
+- État : L3 terminé ; prochaine étape L4 (renommage common.py) puis L5 (finition/version/PR)
+- Lots : L0 ✅ | L1 ✅ pilote (validé PO) | L2 ✅ logistique (0 commit/rollback) | L3 ✅ fin de fab (0 commit/rollback) | L4 renommage common.py | L5 finition/version/PR
+- Compteur : logistique.py = **0/0** ✅ ; manufacturing.py = **0/0** ✅ → **total campagne 0 commit()/0 rollback() dans les 2 routes** 🎯
+- Tests : pytest 397 passed / 0 skipped (Docker dispo, MariaDB inclus), suite complète (2026-07-08 8 min 16) ; ruff : baseline 4 OK. Nouveaux tests unitaires use-cases : expedier + ship route + manufacturing (mise en stock/bundle/suppression)
 - Demandes émises / reçues : aucune
 - Dépendances de merge : aucune (M4 garantit des ré-exports rétrocompat sur quality.py/product_query.py que j'appelle indirectement)
-- Prochaine action : L3 — migrer manufacturing.py (finish_save, stock_save, bundle_create, sheet_delete) vers app/application/manufacturing/*
-- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; logistique.py à 516 L (cible ~300 : le reste = présentation légitime — gros contexte de rendu GET + routes GET read-only)
+- Prochaine action : L4 — renommer/éclater common.py (14 importeurs) en modules explicites ; imports-only ailleurs. `attach_reference_labels` DÉJÀ relocalisé en app/application/reference_labels.py (common.py le ré-exporte) pour rompre un cycle d'import.
+- Risques / blocages : common.py (Lot 4) importé par 14 modules ; logistique.py=516 L / manufacturing.py=314 L (cible ~300 : reste = présentation légitime — gros contexte de rendu GET + routes GET read-only)
