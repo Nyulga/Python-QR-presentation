@@ -1,0 +1,11 @@
+# STATUS M2 — Couche application logistique/fin de fab
+- Mise à jour : 2026-07-08
+- Branche : refactor/web-application-logistique @ 50acf90 (poussée : non — en attente feu vert PO)
+- État : en cours
+- Lots : L0 en cours (fiche + STATUS, local) | L1 pilote à valider avec le PO
+- Compteur : commit()/rollback() dans logistique.py+manufacturing.py : 10 commit() + 3 rollback() (départ) → cible 0/0
+- Tests : non relancés à ce lot (Lot 0 = docs seulement) ; ruff : baseline 4 (référence)
+- Demandes émises / reçues : aucune
+- Dépendances de merge : aucune (M4 garantit des ré-exports rétrocompat sur quality.py/product_query.py que j'appelle indirectement)
+- Prochaine action : Lot 1 — use-case `app/application/logistique/expedier_produits.py` (route `logistique_ship`) + test unitaire, à valider avec le PO avant industrialisation
+- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; frontière transactionnelle de `_prepare_logistique_action` (flush+rollback en helper, commit en route) à porter entièrement dans le use-case
