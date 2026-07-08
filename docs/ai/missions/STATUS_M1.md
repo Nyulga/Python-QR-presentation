@@ -5,8 +5,8 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **Lot 3a codé (accueil atelier), en attente build PO** ; L2 validé.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅ (build vert 2026-07-08)** · **L3a codé** (accueil → à builder) · L3b (login/menu/nav) + L4→L6 à venir.
+- État : **L3a validé (build vert 2026-07-08)** ; prêt pour la suite (cible = écrans UD lourds).
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅ (build vert)** · **L3a ✅ (accueil, build vert)** · L4/L5 à venir.
 - MainActivity : **3 824 lignes** (départ 4 049 ; L2 -53, L3a -172).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
@@ -17,7 +17,23 @@
 - Demandes émises : aucune.
 - Demandes reçues : aucune.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : build PO du Lot 3a (accueil) → puis Lot 3b (login + menu + navigation).
+- Prochaine action : Lot 4 — extraire les gros écrans UI programmatiques (voir §Révision du plan).
+
+### Révision du plan après L3a (finding SKILL §14)
+Le vrai gain de « login/menu/nav » était l'accueil (L3a, fait). Le reste **reste dans l'Activity** :
+- `showLoginScreen` / `showMenuScreen` / `configureMenuForRole` / `setupBackHandling` =
+  **câblage panneaux** (court, ≤15 L chacun) → la mission dit que le câblage reste ; les extraire
+  ajouterait du couplage pour ~0 ligne gagnée.
+- `loginToSite` (+ `exportScansToSite`) = **orchestration de session** liée à 7+ champs d'état de
+  l'Activity → à ne bouger qu'avec un futur « SessionController » dédié, pas en isolé maintenant.
+Donc on ré-oriente vers les **écrans UI lourds** (là où sont les lignes) :
+- **Lot 4** : sélecteur de mode scan (`showScannerModePicker` + `addScannerModeHeader` +
+  `addScannerModeCard`, ~130 L pur UI) → `ui/ScannerModePickerRenderer` ; puis contrôleur caméra.
+- **Lot 5** : `renderProductEditor`, `renderManufacturingScreen`, `showQualityScreen`,
+  `renderLogisticsActions` (les gros builders d'écran métier) → renderers `ui/` sur le modèle
+  AtelierHomeRenderer (lambdas `::dp`/`::addText`/…), état métier passé en paramètre.
+- **Verrou final** : extraire les primitives (`addCard/addText/...`, ~400 L) vers
+  `ui/NativeScreenBuilder` une fois les écrans sortis, pour finir sous ~1 000 L.
 
 ### Lot 3a — livré (à builder)
 - Nouveau : `ui/AtelierHomeRenderer.kt` (222 L) = rendu complet de l'accueil atelier (bandeau
