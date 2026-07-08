@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **Lot 2 validé (build vert)** — prêt pour Lot 3.
-- Lots : **L0 ✅** · **L1 ✅** (cartographie) · **L2 ✅ (build PO vert 2026-07-08)** · L3→L6 à venir.
-- MainActivity : **3 996 lignes** (départ 4 049 ; -53 net ce lot, échafaudage Host inclus).
+- État : **Lot 3a codé (accueil atelier), en attente build PO** ; L2 validé.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅ (build vert 2026-07-08)** · **L3a codé** (accueil → à builder) · L3b (login/menu/nav) + L4→L6 à venir.
+- MainActivity : **3 824 lignes** (départ 4 049 ; L2 -53, L3a -172).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -17,7 +17,18 @@
 - Demandes émises : aucune.
 - Demandes reçues : aucune.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : après build vert Lot 2 → Lot 3 (login/menu/navigation vers `ui/`).
+- Prochaine action : build PO du Lot 3a (accueil) → puis Lot 3b (login + menu + navigation).
+
+### Lot 3a — livré (à builder)
+- Nouveau : `ui/AtelierHomeRenderer.kt` (222 L) = rendu complet de l'accueil atelier (bandeau
+  focus, carte scan, grille stats « vue rapide »), déplacé verbatim de MainActivity.
+- Découplé sans nouvelle interface : le renderer reçoit `activity` + 3 lambdas (`::dp`,
+  `::addText`, `::showScannerModePicker`). MainActivity garde `renderAtelierHome` en 3 lignes
+  (useNativeHomeLayout + purge + délégation) ; `useNativeHomeLayout` (câblage layout) reste.
+- Retirés de MainActivity : `addHomeHeader/addHomeScanCard/addHomeSectionLabel/addHomeStatGrid/
+  homeStatCell` + imports `HomeStatItem` et `ImageView` devenus inutiles.
+- **Iso** : expressions/couleurs/tailles/ordre identiques. Diff MainActivity = 9 ins / 181 del.
+- Preuve attendue : `assembleUltraDebug` (accueil visible en démo) + smoke accueil.
 
 ### Lot 2 — livré (à builder)
 - Nouveau : `demo/DemoScreenPresenter.kt` (217 L) = interface `DemoScreenHost` (contrat étroit :

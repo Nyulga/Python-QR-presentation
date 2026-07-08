@@ -21,7 +21,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -66,9 +65,9 @@ import com.apsystech.qrscanner.storage.MobilePreferences
 import com.apsystech.qrscanner.storage.OfflineScanStore
 import com.apsystech.qrscanner.ui.ActionChoice
 import com.apsystech.qrscanner.ui.ActionDialogPresenter
+import com.apsystech.qrscanner.ui.AtelierHomeRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
-import com.apsystech.qrscanner.ui.HomeStatItem
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
@@ -184,6 +183,11 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
       qualityInProgressStatus = qualityInProgressStatus,
       stockLocation = stockLocation
     )
+  }
+  // Lot 3 (éclatement) : le rendu de l'accueil atelier est délégué à un renderer dédié ;
+  // MainActivity ne garde que la mise en page d'écran (useNativeHomeLayout) et le chargement.
+  private val atelierHomeRenderer by lazy {
+    AtelierHomeRenderer(this, ::dp, ::addText, ::showScannerModePicker)
   }
   private var currentIndex = -1
   private var activeSiteUrl = ""
@@ -600,36 +604,11 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
   }
 
   private fun renderAtelierHome(response: MobileDashboardResponse, demo: Boolean) {
+    // La mise en page d'écran (layout home + purge du contenu) reste ici (câblage) ;
+    // le rendu proprement dit est délégué à AtelierHomeRenderer (comportement identique).
     useNativeHomeLayout()
     nativeContent.removeAllViews()
-
-    addHomeHeader()
-
-    val body = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = resources.displayMetrics.heightPixels - dp(190)
-      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
-      setPadding(dp(12), dp(18), dp(12), dp(116))
-    }
-    nativeContent.addView(
-      body,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    addHomeScanCard(body)
-    addHomeSectionLabel("VUE RAPIDE", body)
-    addHomeStatGrid(
-      body,
-      listOf(
-        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.drawable.atelier_stat_badge_gold, R.drawable.ic_home_box, R.color.apsys_orange),
-        HomeStatItem("En stock", stat(response.stats, "stock"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_layers, R.color.apsys_green),
-        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_check, R.color.apsys_green),
-        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), R.drawable.atelier_stat_badge_red, R.drawable.ic_home_alert, android.R.color.holo_red_dark)
-      )
-    )
+    atelierHomeRenderer.render(nativeContent, response)
   }
 
   private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
@@ -2211,157 +2190,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
       setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
       alpha = 0.42f
     }, LinearLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT))
-  }
-  private fun addHomeHeader() {
-    val header = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = dp(198)
-      setBackgroundResource(R.drawable.atelier_home_header_background)
-      setPadding(dp(16), dp(24), dp(16), dp(22))
-    }
-    nativeContent.addView(
-      header,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    val brandRow = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-    }
-    header.addView(brandRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
-
-    brandRow.addView(TextView(this).apply {
-      text = "innled"
-      textSize = 21f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    })
-    brandRow.addView(TextView(this).apply {
-      text = "QR"
-      textSize = 9f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-      setPadding(dp(8), dp(2), 0, 0)
-    })
-    brandRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-    brandRow.addView(TextView(this).apply {
-      text = "◔"
-      gravity = Gravity.CENTER
-      textSize = 19f
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-      setBackgroundResource(R.drawable.atelier_moon_badge)
-    }, LinearLayout.LayoutParams(dp(42), dp(42)))
-
-    addText("FOCUS DU JOUR", header, 11f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(0, dp(14), 0, dp(3))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-    }
-    addText("Pensez à renseigner les contrôles\nqualité !", header, 21f, true).apply {
-      setLineSpacing(0f, 1.05f)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    }
-  }
-
-  private fun addHomeScanCard(parent: LinearLayout) {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(82)
-      setPadding(dp(18), dp(14), dp(18), dp(14))
-      setBackgroundResource(R.drawable.atelier_home_scan_background)
-      setOnClickListener { showScannerModePicker() }
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { bottomMargin = dp(20) }
-    )
-
-    card.addView(TextView(this).apply {
-      text = "▣"
-      gravity = Gravity.CENTER
-      textSize = 20f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      setBackgroundResource(R.drawable.atelier_home_icon_badge)
-    }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(16) })
-
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText("Scanner un QR", texts, 17f, true).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-    addText("Ouvrir un produit instantanément", texts, 11f, false).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      alpha = 0.72f
-    }
-  }
-
-  private fun addHomeSectionLabel(title: String, parent: LinearLayout) {
-    addText(title, parent, 11f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(dp(4), 0, 0, dp(8))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-    }
-  }
-
-  private fun addHomeStatGrid(parent: LinearLayout, items: List<HomeStatItem>) {
-    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
-      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-      parent.addView(
-        row,
-        LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { if (rowIndex > 0) topMargin = dp(12) }
-      )
-      rowItems.forEachIndexed { index, item ->
-        row.addView(
-          homeStatCell(item),
-          LinearLayout.LayoutParams(0, dp(122), 1f).apply {
-            if (index > 0) leftMargin = dp(14)
-          }
-        )
-      }
-    }
-  }
-
-  private fun homeStatCell(item: HomeStatItem): LinearLayout {
-    return LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(16), dp(12), dp(14), dp(12))
-      setBackgroundResource(R.drawable.atelier_home_stat_card)
-      addView(ImageView(this@MainActivity).apply {
-        setImageResource(item.iconRes)
-        setColorFilter(ContextCompat.getColor(this@MainActivity, item.iconColorRes))
-        setBackgroundResource(item.badgeBackgroundRes)
-        scaleType = ImageView.ScaleType.CENTER
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-      }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { bottomMargin = dp(8) })
-      addView(TextView(this@MainActivity).apply {
-        text = item.value.toString()
-        textSize = 27f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      })
-      addView(TextView(this@MainActivity).apply {
-        text = item.label
-        textSize = 12f
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-        alpha = 0.78f
-      })
-    }
   }
   private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
     val card = LinearLayout(this).apply {
