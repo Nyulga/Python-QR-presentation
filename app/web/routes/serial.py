@@ -58,7 +58,7 @@ DEFAULT_SERIAL_QUANTITY = 189
 MAX_SERIAL_QUANTITY = 5000
 
 # Largeur par defaut du numero sequentiel simple (sans prefixe ni famille).
-SIMPLE_SERIAL_WIDTH = 8
+SIMPLE_SERIAL_WIDTH = 7
 
 
 def _parse_quantity(raw: object) -> tuple[int, str | None]:

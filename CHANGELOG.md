@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.62.1
+
+**fix(serials) : numéro séquentiel simple sur 7 chiffres (au lieu de 8).**
+
+- la largeur par défaut de la génération séquentielle sans préfixe passe de 8 à
+  **7 chiffres** (`0000001`, `0000002`…), à la demande du PO (un zéro de moins).
+
 ## 2.62.0
 
 **feat(qualite) : règles QC spécifiques à une référence, en plus du sous-ensemble.**

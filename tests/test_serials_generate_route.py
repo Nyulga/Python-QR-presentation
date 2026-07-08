@@ -115,7 +115,7 @@ def test_generate_without_prefix_creates_simple_sequential(client, factory):
         follow_redirects=False,
     )
     assert response.status_code in (302, 303), response.text
-    assert _serials(factory) == ["00000001", "00000002", "00000003"]
+    assert _serials(factory) == ["0000001", "0000002", "0000003"]
 
 
 def test_generate_without_prefix_continues_sequence(client, factory):
@@ -135,4 +135,4 @@ def test_generate_without_prefix_continues_sequence(client, factory):
         follow_redirects=False,
     )
 
-    assert _serials(factory) == ["00000001", "00000002", "00000003", "00000004"]
+    assert _serials(factory) == ["0000001", "0000002", "0000003", "0000004"]
