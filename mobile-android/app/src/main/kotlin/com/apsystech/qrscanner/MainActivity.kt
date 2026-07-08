@@ -68,6 +68,7 @@ import com.apsystech.qrscanner.ui.ActionDialogPresenter
 import com.apsystech.qrscanner.ui.AtelierHomeRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
+import com.apsystech.qrscanner.ui.LogisticsActionsRenderer
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
 import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
@@ -214,6 +215,25 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       host = this,
       onRenderFeedback = ::showQualityFeedback,
       onSaveQuality = ::saveQuality
+    )
+  }
+  private val logisticsActionsRenderer by lazy {
+    LogisticsActionsRenderer(
+      host = this,
+      productBySerial = { batchProducts[it] },
+      clientOptions = { activeClientOptions },
+      buildSystemEditor = ::addSystemFieldEditor,
+      commonCustomValueFor = ::commonCustomValue,
+      onShip = { systemEditors, customEditors, orderNumber, serials, itemEditors, bundleSerials ->
+        shipBatch(
+          systemValuesFromEditors(systemEditors),
+          customValuesFromEditors(customEditors),
+          orderNumber,
+          logisticsItemsFromEditors(serials, customEditors, itemEditors),
+          bundleSerials
+        )
+      },
+      onBackToScanner = { showScannerScreen(ScannerMode.LOGISTICS) }
     )
   }
   private var currentIndex = -1
@@ -1221,65 +1241,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     serials: List<String>,
     context: MobileLogisticsContextResponse
   ) {
-    addText("${serials.size} produit(s) en stock selectionne(s).", textSize = 16f, bold = true)
-    val itemCustomEditorsBySerial = mutableMapOf<String, List<CustomFieldEditor>>()
-    serials.forEach { serial ->
-      val product = batchProducts[serial]
-      val card = addCard()
-      addText(serial, card, 15f, true)
-      val productLabel = listOf(product?.productFamily.orEmpty(), product?.produit.orEmpty())
-        .filter { it.isNotBlank() }
-        .joinToString(" / ")
-      addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-      addText("Client : ${product?.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
-      addText("Date : ${product?.dateFab.orEmpty()}  |  OF : ${product?.ordreFabrication.orEmpty()}", card, 13f)
-
-      val specificFields = context.specificLogistiqueFieldsBySerial?.get(serial).orEmpty()
-      if (specificFields.isNotEmpty()) {
-        addText("Champs logistique du produit", card, 13f, true)
-      }
-      val values = context.customValues?.get(serial).orEmpty()
-      itemCustomEditorsBySerial[serial] = specificFields.map { field ->
-        addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-      }
-    }
-
-    addSection("Champs logistique du lot")
-    val systemFields = context.logistiqueSystemFields.orEmpty().ifEmpty {
-      listOf(SystemFieldDto("client", "Client", activeClientOptions))
-    }
-    val systemEditors = systemFields.map { field -> addSystemFieldEditor(field, serials, context) }
-    val customEditors = context.logistiqueFields.orEmpty().map { field ->
-      addCustomFieldEditor(field, commonCustomValue(serials, field.id, context), nativeContent, "Lot - ")
-    }
-    val orderNumberInput = addInput("Numero de commande")
-
-    // v2.53.0 : selecteur de bundles expediables — le bon de livraison peut inclure des
-    // produits libres (scannes) ET/OU des bundles entiers.
-    val stockBundles = context.stockBundles.orEmpty()
-    val bundleChecks = if (stockBundles.isNotEmpty()) {
-      addSection("Bundles a expedier (optionnel)")
-      stockBundles.map { bundle ->
-        val label = bundle.serial +
-          (if (bundle.label.isNotBlank()) " — ${bundle.label}" else "") +
-          " (${bundle.count} produit(s))"
-        bundle.serial to addCheckBox(label, false, nativeContent)
-      }
-    } else {
-      emptyList()
-    }
-
-    // v2.53.0 : action unique « bon de livraison » (remplace bundle + expedier).
-    addButton("Creer un bon de livraison", primary = true) {
-      shipBatch(
-        systemValuesFromEditors(systemEditors),
-        customValuesFromEditors(customEditors),
-        orderNumberInput.text?.toString().orEmpty(),
-        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial),
-        bundleChecks.filter { it.second.isChecked }.map { it.first }
-      )
-    }
-    addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
+    logisticsActionsRenderer.render(serials, context)
   }
   private fun addSystemFieldEditor(
     field: SystemFieldDto,

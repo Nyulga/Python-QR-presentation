@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5b validé (build vert 2026-07-08)** ; L5c (logistics) analysé, prêt à coder.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅** · **L5b ✅ (build vert)** · L5c/d à venir.
-- MainActivity : **3 533 lignes** (départ 4 049 ; total -516, -13 %).
+- État : **L5c codé (logistics), en attente build PO** ; L2/L3a/L4/L5a/L5b validés.
+- Lots : **L0..L5b ✅ (builds verts)** · **L5c codé** (à builder) · L5d à venir.
+- MainActivity : **3 494 lignes** (départ 4 049 ; total -555, -14 %).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,7 +19,20 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : **L5c (logistics)** — plan turnkey ci-dessous.
+- Prochaine action : build PO du Lot 5c → puis L5d (product editor, dernier gros écran).
+
+### Lot 5c — livré (à builder)
+- Nouveau : `ui/LogisticsActionsRenderer.kt` = rendu de l'écran bon de livraison (produits stock +
+  champs spécifiques + champs lot système/perso + n° commande + sélecteur bundles + boutons).
+  `renderLogisticsActions` réduit à `logisticsActionsRenderer.render(serials, context)`.
+- Écran le + couplé : les bouts stateful **restent** dans MainActivity, injectés en callbacks —
+  `productBySerial={batchProducts[it]}`, `clientOptions={activeClientOptions}`,
+  `buildSystemEditor=::addSystemFieldEditor`, `commonCustomValueFor=::commonCustomValue`,
+  `onShip=` (convertit via `systemValuesFromEditors`/`customValuesFromEditors`/`logisticsItemsFromEditors`
+  puis `shipBatch`), `onBackToScanner=`. Ces helpers + convertisseurs restent (dont `customEditorValue`
+  partagé manufacturing).
+- **Iso** : mêmes libellés (« Creer un bon de livraison », « — », « (n produit(s)) »), sections, ordre.
+  MainActivity 3533 → 3494. Preuve attendue : `assembleUltraDebug` + smoke logistique (bon de livraison).
 
 ### Plan L5c — écran logistique (analysé, prêt à coder)
 - Extraire `renderLogisticsActions` (1220-1283) vers `ui/LogisticsActionsRenderer.render(serials, context)`.
