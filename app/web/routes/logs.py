@@ -9,6 +9,7 @@ from starlette.responses import RedirectResponse
 from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.core.templating import render
+from app.application.journaux import purger_bugs, resoudre_bug
 from app.domain.repositories import ErrorLogRepository
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
@@ -98,8 +99,7 @@ async def admin_bug_resolve(
         return user
 
     resolved = str(form.get("resolved", "1")) == "1"
-    ErrorLogRepository(db).set_resolved(error_id, resolved)
-    db.commit()
+    resoudre_bug(db, error_id, resolved)
     label = "resolue" if resolved else "rouverte"
     return redirect_to("/admin/bugs", msg=f"Entree #{error_id} marquee {label}.")
 
@@ -115,6 +115,5 @@ async def admin_bugs_purge(
     if isinstance(user, RedirectResponse):
         return user
 
-    count = ErrorLogRepository(db).purge_all()
-    db.commit()
+    count = purger_bugs(db)
     return redirect_to("/admin/bugs", msg=f"{count} entree(s) supprimee(s).")

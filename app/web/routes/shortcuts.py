@@ -24,12 +24,12 @@ from starlette.responses import RedirectResponse
 
 from app.core.database import get_db
 from app.core.security import verify_csrf
-from app.core.uow import transaction
 from app.core.templating import render
 from app.domain import shortcuts as registry
 from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import UserShortcutRepository
 
+from app.application.raccourcis import enregistrer_raccourcis, reinitialiser_raccourcis
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
 
@@ -130,11 +130,10 @@ async def shortcuts_save(request: Request, db: Session = Depends(get_db)):
     if isinstance(user, RedirectResponse):
         return user
     raw = _parse_form_preference(form, user.role)
-    _resolved, errors = UserShortcutRepository(db).save(user.id, user.role, raw)
+    errors = enregistrer_raccourcis(db, user.id, user.role, raw)
     if errors:
         # Rien n'a été persisté : on signale sans bloquer l'utilisateur.
         return redirect_to("/raccourcis", msg="Certains raccourcis ont été ignorés.")
-    db.commit()
     return redirect_to("/raccourcis", msg="Raccourcis enregistrés.")
 
 
@@ -147,6 +146,5 @@ async def shortcuts_reset(request: Request, db: Session = Depends(get_db)):
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    with transaction(db):
-        UserShortcutRepository(db).reset(user.id)
+    reinitialiser_raccourcis(db, user.id)
     return redirect_to("/raccourcis", msg="Raccourcis réinitialisés.")
