@@ -86,6 +86,7 @@ import com.apsystech.qrscanner.ui.QualityEditor
 import com.apsystech.qrscanner.ui.QualityScreenRenderer
 import com.apsystech.qrscanner.ui.ScanListRenderer
 import com.apsystech.qrscanner.ui.ScannerModePickerRenderer
+import com.apsystech.qrscanner.ui.SerialScreensRenderer
 import com.apsystech.qrscanner.ui.SerialTableRenderer
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
@@ -247,6 +248,16 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onSave = ::saveProductFromEditor,
       onHistory = ::showHistoryScreen,
       onQuality = { showQualityScreen(it) }
+    )
+  }
+  private val serialScreensRenderer by lazy {
+    SerialScreensRenderer(
+      host = this,
+      csrfToken = { activeCsrfToken },
+      onGenerate = { prefix, start, quantity -> generateSerials(prefix, "", start, quantity) },
+      onSerialAction = ::postSerialAction,
+      onExportSerials = ::exportSerials,
+      onExportLast = ::exportLastGeneration
     )
   }
   private var currentIndex = -1
@@ -762,6 +773,9 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   override fun uiSection(title: String, parent: LinearLayout) = addSection(title, parent)
 
   override fun uiStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
+
+  override fun uiConfirm(title: String, message: String, onConfirm: () -> Unit) =
+    confirmAction(title, message, onConfirm)
 
   override fun uiCustomFieldEditor(
     field: CustomFieldDto,
@@ -2992,24 +3006,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.serialGenerateConfig(prefix, width) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
-      val lastSerial = response.nextSerialPreview?.takeIf { it.isNotBlank() } ?: "aucun"
-      addText("Dernier numero genere: $lastSerial", textSize = 15f, bold = true)
-      val prefixInput = addInput("Prefixe")
-      val startInput = addInput("Numero de depart")
-      val quantityInput = addInput("Quantite")
-      addButton("Generer les numeros", primary = true) {
-        generateSerials(
-          prefixInput.text?.toString().orEmpty(),
-          "",
-          startInput.text?.toString().orEmpty(),
-          quantityInput.text?.toString()?.toIntOrNull() ?: 0
-        )
-      }
-      addButton("Exporter les actifs XLS") { exportSerials(false, false) }
-      if (response.lastCount > 0) {
-        addButton("Exporter la derniere generation XLS (${response.lastCount})") { exportLastGeneration() }
-      }
+      serialScreensRenderer.renderGenerate(response)
     }
   }
 
@@ -3051,66 +3048,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.serialsManage() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
-      addButton("Exporter corbeille XLS") { exportSerials(true, false) }
-
-      addSection("Mettre en corbeille")
-      val serialInput = addInput("Numero precis")
-      addButton("Mettre ce numero en corbeille") {
-        confirmAction("Corbeille", "Deplacer ce numero dans la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_serial", serial = serialInput.text?.toString().orEmpty()))
-        }
-      }
-      val prefixInput = addInput("Prefixe")
-      addButton("Mettre un prefixe en corbeille") {
-        confirmAction("Corbeille", "Deplacer tous les produits avec ce prefixe ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_prefixe", deletePrefixe = prefixInput.text?.toString().orEmpty()))
-        }
-      }
-      val categorySpinner = addSpinner("Categorie", response.categories.orEmpty())
-      addButton("Mettre une categorie en corbeille") {
-        confirmAction("Corbeille", "Deplacer cette categorie dans la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_categorie", deleteCategorie = selected(categorySpinner)))
-        }
-      }
-      val rangePrefix = addInput("Prefixe plage")
-      val rangeStart = addInput("Debut plage")
-      val rangeEnd = addInput("Fin plage")
-      addButton("Mettre une plage en corbeille") {
-        confirmAction("Corbeille", "Deplacer cette plage dans la corbeille ?") {
-          postSerialAction(
-            SerialActionRequest(
-              activeCsrfToken,
-              "delete_plage",
-              plagePrefixe = rangePrefix.text?.toString().orEmpty(),
-              plageDebut = rangeStart.text?.toString().orEmpty(),
-              plageFin = rangeEnd.text?.toString().orEmpty()
-            )
-          )
-        }
-      }
-
-      addSection("Corbeille")
-      addButton("Restaurer toute la corbeille", primary = true) {
-        confirmAction("Restaurer", "Restaurer toute la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_all"))
-        }
-      }
-      addButton("Vider definitivement", primary = true) {
-        confirmAction("Suppression definitive", "Supprimer definitivement toute la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "empty_trash"))
-        }
-      }
-      response.trashRows.orEmpty().forEach { row ->
-        val card = addCard()
-        addText(row.serial.orEmpty(), card, 15f, true)
-        addText("${row.produit.orEmpty()} - ${row.statut.orEmpty()}", card)
-        addText("Supprime le: ${row.deletedAt.orEmpty()}", card, 12f)
-        addButton("Restaurer", card) {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_serial", serial = row.serial.orEmpty()))
-        }
-      }
+      serialScreensRenderer.renderManage(response)
     }
   }
 

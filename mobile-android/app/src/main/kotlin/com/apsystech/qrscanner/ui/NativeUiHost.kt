@@ -65,6 +65,9 @@ interface NativeUiHost {
     /** Bande de statistiques (paires libellé/valeur) ajoutée au conteneur racine. */
     fun uiStatStrip(items: List<Pair<String, Int>>)
 
+    /** Boîte de confirmation ([onConfirm] exécuté si l'utilisateur valide). */
+    fun uiConfirm(title: String, message: String, onConfirm: () -> Unit)
+
     /** Éditeur de champ personnalisé (select → spinner, sinon input) ajouté à [parent]. */
     fun uiCustomFieldEditor(
         field: CustomFieldDto,

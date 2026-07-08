@@ -5,9 +5,19 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5d validé (build vert 2026-07-08) — TOUS les gros écrans extraits** ; décision de cap en attente PO.
-- Lots : **L0..L5d ✅ (builds verts)** — démo, accueil, sélecteur, manufacturing, quality, logistics, product editor.
-- MainActivity : **3 382 lignes** (départ 4 049 ; total -667, -16,5 %). Cible mission ≤ ~1 000 → voir §Après L5d.
+- État : **L6 codé (écrans série admin), en attente build PO** ; L2..L5d validés. **PO a tranché : cap ≤ ~1 000.**
+- Lots : **L0..L5d ✅ (builds verts)** · **L6 codé** (à builder). Roadmap restant : L7 users/password + dashboard/produits/historique · L8 workflows lot/scan · L9 caméra · L10 verrou primitives.
+- MainActivity : **3 320 lignes** (départ 4 049 ; total -729, -18 %).
+
+### Lot 6 — livré (à builder)
+- Nouveau : `ui/SerialScreensRenderer.kt` = écrans admin numéros (génération + corbeille).
+  `showSerialGenerateScreen`/`showSerialManageScreen` gardent `loadNativeScreen` (câblage) +
+  `updateCsrf` puis délèguent `renderGenerate`/`renderManage`.
+- `NativeUiHost` étendu : `uiConfirm` (boîte de confirmation). Renderer bâtit `SerialActionRequest`
+  via callback `csrfToken()` ; actions réseau restent (`generateSerials`/`postSerialAction`/exports)
+  passées en callbacks (`onGenerate`/`onSerialAction`/`onExportSerials`/`onExportLast`).
+- **Iso** : mêmes libellés/confirmations/actions. MainActivity 3382 → 3320. Diff = 19 ins / 78 del.
+- Preuve : `assembleUltraDebug` + smoke génération/corbeille (admin).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
