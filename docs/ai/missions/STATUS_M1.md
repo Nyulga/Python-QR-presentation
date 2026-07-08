@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5c validé (build vert 2026-07-08)** ; L5d (product editor) analysé, prêt à coder.
-- Lots : **L0..L5c ✅ (builds verts)** · L5d à venir (dernier gros écran).
-- MainActivity : **3 494 lignes** (départ 4 049 ; total -555, -14 %).
+- État : **L5d codé (product editor), en attente build PO** ; L2→L5c validés.
+- Lots : **L0..L5c ✅ (builds verts)** · **L5d codé** (à builder) — tous les gros écrans extraits.
+- MainActivity : **3 382 lignes** (départ 4 049 ; total -667, -16,5 %).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,7 +19,32 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : **L5d (product editor)** — plan turnkey ci-dessous (le + délicat).
+- Prochaine action : build PO du Lot 5d → puis bilan lignes vs cible ≤ ~1 000 (voir §Après L5d).
+
+### Lot 5d — livré (à builder) — LE PLUS DÉLICAT
+- Nouveau : `ui/ProductEditorRenderer.kt` = fiche produit / éditeur d'affectation (cascade M20
+  Produit→Sous-ensemble→Référence avec closures `refreshReferences`/`updateReferenceDesignation`
+  + `var referenceOptions` capturé + 2 listeners, garde-fou « référence obligatoire », champs
+  admin, champs perso, actions historique/QC/logs). Bloc de closures gardé local à `render()`.
+- `NativeUiHost` étendu : `uiSelected` + `uiSetSpinnerItems` + `uiSetSpinnerSelection` (primitives
+  spinner génériques). Helpers métier partagés avec l'écran d'affectation de lot restent dans
+  MainActivity, passés en callbacks (`categoryIdForName`/`productCategoryOptions`/
+  `productFamilyOptions`/`bindProductCategorySpinners`) ; `onSave=::saveProductFromEditor` (12 args,
+  méthode-référence), `onHistory`/`onQuality` en callbacks.
+- **Iso STRICT** : mêmes libellés/ordre/`lines=3`, textes M20, logique du garde-fou (referenceOptions
+  non vide + id null → message, sinon save). MainActivity 3494 → 3382. Diff = 29 ins / 132 del.
+- Preuve IMPÉRATIVE : `assembleUltraDebug` + smoke fiche produit (scan → cascade réf → enregistrer).
+
+### Après L5d — bilan et cible ≤ ~1 000
+Tous les **gros écrans** sont extraits (démo, accueil, sélecteur, manufacturing, quality, logistics,
+product editor). MainActivity ≈ 3 382 L restantes = **cycle de vie + câblage + navigation + workflows
+de lot/scan (verifyScannedBatch/saveBatchAssignments/startBatchQuality/handleBatch*), caméra/scanner,
+écrans admin (génération série/users/password/exports), les save* réseau, et les ~400 L de primitives
+UI**. Atteindre ≤ ~1 000 L exigerait d'extraire AUSSI : (a) le **verrou primitives** (`addCard/addText/…`
+→ builder, ~400 L), (b) les **workflows de lot/scan** (coordinateurs), (c) la **caméra**, (d) les **écrans
+admin**. À arbitrer avec le PO : soit poursuivre ces lots (L6+), soit considérer que l'objectif « plus de
+god file » est atteint (7 écrans + primitives découplés, responsabilités claires) et viser une cible
+révisée (~1 500-2 000 L en fin de campagne) avec finition KDoc + PR.
 
 ### Plan L5d — fiche produit / éditeur (analysé, prêt à coder — LE PLUS RISQUÉ)
 `renderProductEditor` (≈137 L) = le seul écran vraiment interactif. Points sensibles :

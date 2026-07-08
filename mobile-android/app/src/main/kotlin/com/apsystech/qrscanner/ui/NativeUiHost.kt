@@ -47,6 +47,15 @@ interface NativeUiHost {
         parent: LinearLayout,
     ): Spinner
 
+    /** Valeur actuellement sélectionnée d'un spinner (chaîne vide si aucune). */
+    fun uiSelected(spinner: Spinner): String
+
+    /** Remplace les items d'un spinner par [values]. */
+    fun uiSetSpinnerItems(spinner: Spinner, values: List<String>)
+
+    /** Sélectionne [value] dans un spinner si cette valeur y est présente. */
+    fun uiSetSpinnerSelection(spinner: Spinner, value: String)
+
     /** Case à cocher ajoutée à [parent]. */
     fun uiCheckBox(label: String, checked: Boolean, parent: LinearLayout): CheckBox
 
