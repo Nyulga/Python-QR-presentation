@@ -6,7 +6,9 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface ApsysApi {
   @POST("api/mobile/login")
@@ -66,6 +68,11 @@ interface ApsysApi {
 
   @POST("api/mobile/quality/save")
   suspend fun saveQuality(@Body request: QualitySaveRequest): Response<ResponseBody>
+
+  // v0.9.63 (backend v2.61.0) : procédure QC en PDF (binaire), lecture seule.
+  @Streaming
+  @GET("api/mobile/quality/procedure/{ruleId}.pdf")
+  suspend fun qualityProcedurePdf(@Path("ruleId") ruleId: Int): Response<ResponseBody>
 
   @GET("api/mobile/serials/generate")
   suspend fun serialGenerateConfig(
@@ -410,7 +417,11 @@ data class QualityRuleDto(
   @SerializedName("step_name") val stepName: String? = null,
   @SerializedName("is_blocking") val isBlocking: Boolean = true,
   @SerializedName("sort_order") val sortOrder: Int? = null,
-  @SerializedName("is_default") val isDefault: Boolean = false
+  @SerializedName("is_default") val isDefault: Boolean = false,
+  // v0.9.63 (backend v2.61.0) : aide + procédure PDF par contrôle QC (lecture seule côté mobile).
+  @SerializedName("help_text") val helpText: String? = null,
+  @SerializedName("has_procedure_pdf") val hasProcedurePdf: Boolean = false,
+  @SerializedName("procedure_pdf_filename") val procedurePdfFilename: String? = null
 )
 
 data class QualityCheckValueDto(

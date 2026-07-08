@@ -47,13 +47,10 @@ from app.domain.quality_details import (
     quality_value as _quality_value,
 )
 
-from app.web.routes.common import (
-    attach_reference_labels,
-    filter_int,
-    redirect_to,
-    require_web_user,
-    _selected_category,
-)
+from app.application.reference_labels import attach_reference_labels
+from app.web.routes.access_control import require_web_user
+from app.web.routes.category_selection import _selected_category
+from app.web.routes.routing import filter_int, redirect_to
 
 router = APIRouter()
 settings = get_settings()

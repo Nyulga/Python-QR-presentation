@@ -41,15 +41,10 @@ from app.domain.repositories import (
 from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import ProductImportService, RolePolicy
 
-from app.web.routes.common import (
-    attach_reference_labels,
-    filter_int,
-    redirect_to,
-    require_web_user,
-    resolve_rules_family_context,
-    _remember_login_redirect,
-    _public_feature_requires_login,
-)
+from app.application.reference_labels import attach_reference_labels
+from app.web.routes.access_control import _public_feature_requires_login, _remember_login_redirect, require_web_user
+from app.web.routes.routing import filter_int, redirect_to
+from app.web.routes.rules_context import resolve_rules_family_context
 
 router = APIRouter()
 settings = get_settings()

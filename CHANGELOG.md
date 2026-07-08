@@ -41,6 +41,116 @@
 
 ⚠️ Déploiement : appliquer `0012` avant le boot, puis resynchro miroir (SAV).
 
+## Mobile 0.9.63 (vc73)
+
+**feat(mobile) : aide + procédure PDF par contrôle qualité (lecture seule, backend v2.61.0).**
+
+À côté de chaque point de contrôle qualité, l'APK affiche désormais, quand le serveur les fournit :
+- le **texte d'aide** (`help_text`) sous le libellé du contrôle ;
+- un bouton **« Procedure »** (si `has_procedure_pdf`) qui télécharge la procédure via
+  `GET /api/mobile/quality/procedure/{rule_id}.pdf` et l'ouvre dans un viewer PDF natif.
+
+Détails :
+- 3 champs ajoutés à `QualityRuleDto` (`help_text`, `has_procedure_pdf`, `procedure_pdf_filename`),
+  valeurs par défaut → rétrocompatible avec les réponses `/api/mobile/quality` sans ces champs ;
+- nouvel appel Retrofit `qualityProcedurePdf(ruleId)` (`@Streaming`, binaire) ;
+- PDF écrit dans `getExternalFilesDir("procedures")/pdf` et partagé via `FileProvider`
+  (nouvelle entrée `external-files-path` `procedures/`), ouverture en `ACTION_VIEW` ;
+- l'APK reste **lecture seule** : l'aide et le PDF se gèrent côté intranet
+  (`/settings/quality-controls`). Aucun changement de contrat sur `scan/check` ni `quality/save`.
+
+## 2.62.5
+
+**refactor(web) : couche application pour le référentiel/catalogue — routes sans transactions (§10, vague 2).**
+
+Poursuite du pattern `app/application/` (posé par la mission M2) sur les routes du
+catalogue, à comportement STRICTEMENT identique (aucune migration, aucun changement
+d'URL/message/redirection/permission) :
+- nouveau paquet `app/application/catalogue/` (use-cases portant `commit`/`rollback`) :
+  `categories.py` (sous-ensembles + familles), `references.py` (références : ajout /
+  suppression / archivage) et `attributs.py` (classes d'attributs + champs système
+  « Informations standard ») ;
+- `app/web/routes/referentiel.py` ne fait plus que présentation (parsing, message,
+  redirection) : **0 `db.commit()`/`db.rollback()`** (13 migrés).
+
+## Mobile 0.9.62 (vc72)
+
+**refactor(mobile) : éclatement du god object `MainActivity.kt` (mission M1), strictement iso-fonctionnel.**
+
+Aucun changement de comportement, d'écran, de texte, de flux ni de contrat `/api/mobile/*` ;
+aucune dépendance ajoutée. `MainActivity.kt` passe de **4 049 à 2 947 lignes (-27 %)** par extraction
+de responsabilités dans des collaborateurs cohésifs et documentés (KDoc FR) :
+- **écrans** → renderers `ui/` : accueil, sélecteur de scan, fin de fabrication, contrôle qualité,
+  logistique, fiche produit (cascade Référence M20), numéros de série (génération/corbeille),
+  affichage (produits/historique/utilisateurs/mot de passe), affectation de lot ;
+- **primitives d'UI programmatique** → `ui/NativeScreenBuilder` (cartes, textes, champs, listes,
+  boutons, bandeau de statistiques) ; `MainActivity` conserve des délégués d'une ligne ;
+- **caméra CameraX + lecture QR ML Kit** → `camera/CameraController` (aperçu, analyse, zoom persisté,
+  cycle de vie) ;
+- suppression de code mort (`addActionCard`) et d'imports inutilisés.
+
+`MainActivity` garde son rôle de coordination (cycle de vie, liaison des vues, navigation, machine à
+états scan/lot) — état mutable partagé volontairement gardé ensemble (SKILL §14). Build APK vert,
+comportement inchangé.
+
+## 2.62.4
+
+**refactor(domain) : découpage des repositories `quality` et `product_query`, imports rétrocompatibles.**
+
+Éclatement de deux god files du domaine (SKILL §14), à comportement SQL
+STRICTEMENT identique (déplacement pur, aucune migration, aucune dépendance,
+**aucun import consommateur modifié** grâce aux façades) :
+- `app/domain/repositories/quality.py` (955 L) → façade de ré-export +
+  `quality_controls.py` (contrôles + historique + sérialisation),
+  `quality_rule_scopes.py` (mixin de résolution de portée des règles) et
+  `quality_rules.py` (règles QC : lecture / CRUD / procédure PDF / plan) ;
+- `app/domain/repositories/product_query.py` (878 L) → façade recomposant
+  `ProductQueryMixin` + `product_query_base.py` (primitives SQL partagées),
+  `product_query_search.py` (lectures générales) et
+  `product_query_quality_lists.py` (listes filtrées par état qualité/fabrication).
+
+Tous les modules font ≤ ~460 lignes (hors façades). Les classmethods publiques de
+`QualityControlRuleRepository` (clés de portée, plan qualité…) restent accessibles
+à l'identique via composition de mixins. Comportement de l'application inchangé.
+
+## 2.62.3
+
+**refactor(web) : couche application pour la logistique et la fin de fabrication — routes sans transactions (§10).**
+
+Éclatement de « god files » à comportement STRICTEMENT identique (aucun changement
+d'URL, de message, de redirection, de permission, de schéma ; aucune migration) :
+- nouveau paquet `app/application/` (couche des cas d'usage) : chaque cas d'usage
+  porte sa transaction (`commit`/`rollback`), les routes ne font plus que
+  présentation (parsing, CSRF, permissions, appel du use-case, redirection) ;
+- `app/application/logistique/` : expédition, bon de livraison (création/suppression),
+  bundles (suppression/étiquette), champs logistique (application + validation +
+  enregistrement) → `app/web/routes/logistique.py` passe de 758 à ~516 lignes,
+  **0 `db.commit()`/`db.rollback()`** ;
+- `app/application/manufacturing/` : validation des fiches de fin de fabrication,
+  mise en stock, bundle fin de fab, suppression de fiche → `manufacturing.py`
+  passe de 579 à ~314 lignes, **0 `db.commit()`/`db.rollback()`** ;
+- `app/web/routes/common.py` (nom vague, 5 concerns mélangés, §14) supprimé et
+  éclaté en modules explicites : `routing.py`, `access_control.py`,
+  `category_selection.py`, `public_sheet_preview.py`, `rules_context.py` ;
+  `attach_reference_labels` déplacé en `app/application/reference_labels.py` ;
+- nouveaux tests unitaires des cas d'usage (expédition, mise en stock, bundle,
+  suppression) + test d'intégration de la route web `/logistique/ship` (jusqu'ici
+  non couverte).
+
+Aucune migration Alembic, aucune dépendance, aucun changement de contrat API/UI.
+
+## 2.62.2
+
+**refactor(api) : decoupage API mobile par domaines, contrat inchange.**
+
+- Remplacement du monolithe `app/api/routes/mobile.py` par le paquet
+  `app/api/routes/mobile/` : dashboard/jeton, fabrication, logistique et champs
+  payloads partages.
+- Renommage de `app/api/routes/helpers.py` en modules explicites
+  `mobile_payloads.py` et `request_parsing.py`, avec imports de routes mis a jour.
+- Ajout d'un test de cablage qui verrouille les methodes, chemins, noms et ordre
+  des routes mobiles de l'ancien contrat.
+
 ## 2.62.1
 
 **fix(serials) : numéro séquentiel simple sur 7 chiffres (au lieu de 8).**

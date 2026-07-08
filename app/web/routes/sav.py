@@ -24,11 +24,8 @@ from app.domain.repositories import (
     SavRepository,
 )
 
-from app.web.routes.common import (
-    redirect_to,
-    _remember_login_redirect,
-    _public_feature_requires_login,
-)
+from app.web.routes.access_control import _public_feature_requires_login, _remember_login_redirect
+from app.web.routes.routing import redirect_to
 
 router = APIRouter()
 settings = get_settings()
