@@ -26,21 +26,18 @@ from app.domain.repositories import ProductLogger, ProductRepository
 def expedier_produits(
     db: Session,
     user: User,
-    products: ProductRepository,
     serials: list[str],
     order_number: str,
 ) -> int:
     """Expédie les produits ``serials`` pour la commande ``order_number``.
 
     Préconditions (assurées par la route appelante) : ``serials`` déjà normalisés
-    et non vides, champs logistique obligatoires déjà appliqués et validés, CSRF
-    et permissions déjà vérifiés.
+    et non vides, champs logistique obligatoires déjà appliqués et validés
+    (``appliquer_et_valider_champs_logistique``), CSRF et permissions vérifiés.
 
     Paramètres :
         db : session SQLAlchemy injectée par la route ; le cas d'usage porte la transaction.
         user : utilisateur authentifié (auteur de l'action, tracé dans le journal).
-        products : dépôt produits déjà instancié par la route (validation logistique)
-            et réutilisé ici pour l'écriture — même session que ``db``.
         serials : numéros de série des produits à expédier.
         order_number : numéro de commande associé (tracé dans le journal, non persisté
             sur le produit — comportement historique inchangé).
@@ -48,8 +45,10 @@ def expedier_produits(
     Retour :
         Nombre de produits réellement expédiés (``ship`` ne compte que les produits actifs).
 
-    Effets de bord : voir l'en-tête du module (écritures BD + commit).
+    Effets de bord : voir l'en-tête du module (écritures BD + commit). Le commit
+    valide aussi les écritures de champs logistique appliquées en amont (même session).
     """
+    products = ProductRepository(db)
     count = products.ship(serials, user)
     # Journal d'audit de l'expédition : cible « * » car l'action porte sur un lot.
     ProductLogger(db).log(

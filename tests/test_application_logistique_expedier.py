@@ -42,8 +42,8 @@ def test_expedier_produits_ships_and_commits(logi_env):
     from app.application.logistique import expedier_produits
     from app.domain.models import Product, ProductLog
 
-    db, products, user = logi_env
-    count = expedier_produits(db, user, products, ["EXP-001"], "CMD-42")
+    db, _products, user = logi_env
+    count = expedier_produits(db, user, ["EXP-001"], "CMD-42")
 
     assert count == 1
     # expire_all : on relit depuis la BD pour prouver que le commit a bien persisté.
@@ -59,8 +59,8 @@ def test_expedier_produits_ignores_unknown_serial(logi_env):
     from app.application.logistique import expedier_produits
     from app.domain.models import Product
 
-    db, products, user = logi_env
-    count = expedier_produits(db, user, products, ["NOPE-999"], "CMD-1")
+    db, _products, user = logi_env
+    count = expedier_produits(db, user, ["NOPE-999"], "CMD-1")
 
     assert count == 0
     db.expire_all()

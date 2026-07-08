@@ -1,11 +1,11 @@
 # STATUS M2 — Couche application logistique/fin de fab
 - Mise à jour : 2026-07-08
-- Branche : refactor/web-application-logistique @ 023b043→(pilote) (poussée : oui)
-- État : en attente validation PO du pilote (L1)
-- Lots : L0 ✅ | L1 ✅ PILOTE (use-case expedier_produits + route allégée + 4 tests) — à VALIDER avec le PO avant d'industrialiser L2/L3
-- Compteur : commit()/rollback() dans logistique.py+manufacturing.py : 9 commit() + 3 rollback() restants (1 commit migré en L1) — cible 0/0
-- Tests : pytest 392 passed (2026-07-08, suite complète 7 min 49) ; ruff : baseline 4 OK (préexistant reportlab, inchangé)
+- Branche : refactor/web-application-logistique (poussée : oui)
+- État : L2 terminé, GO PO reçu pour industrialiser ; enchaîne sur L3
+- Lots : L0 ✅ | L1 ✅ pilote (validé PO) | L2 ✅ logistique complète (0 commit/rollback dans logistique.py) | L3 en cours (manufacturing.py) | L4 renommage common.py | L5 finition/version/PR
+- Compteur : logistique.py = **0 commit()/0 rollback()** ✅ ; manufacturing.py = 4 commit() restants (L3) → total campagne 4/10
+- Tests : pytest 391 passed / 1 skipped (Docker MariaDB indispo), suite complète (2026-07-08) ; ruff : baseline 4 OK
 - Demandes émises / reçues : aucune
 - Dépendances de merge : aucune (M4 garantit des ré-exports rétrocompat sur quality.py/product_query.py que j'appelle indirectement)
-- Prochaine action : sur GO du PO → L2 (toute la logistique : bon de livraison, champs, bundles stock) + décider de la profondeur (absorber _prepare_logistique_action dans la couche application)
-- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; frontière transactionnelle de `_prepare_logistique_action` (flush+rollback en helper partagé avec le bon de livraison) laissée en présentation au L1 pilote (volontaire), à porter en couche application au L2
+- Prochaine action : L3 — migrer manufacturing.py (finish_save, stock_save, bundle_create, sheet_delete) vers app/application/manufacturing/*
+- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; logistique.py à 516 L (cible ~300 : le reste = présentation légitime — gros contexte de rendu GET + routes GET read-only)

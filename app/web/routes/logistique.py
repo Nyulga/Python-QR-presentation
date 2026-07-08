@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
 from app.application.logistique import (
+    appliquer_et_valider_champs_logistique,
+    enregistrer_champs_logistique,
     expedier_produits,
+    finaliser_bon_livraison,
+    logistique_displayed_custom_fields,
+    logistique_system_fields,
+    order_number_from_form,
     supprimer_bon_livraison,
     supprimer_bundle,
     tracer_export_etiquette_bundle,
@@ -28,7 +34,6 @@ from app.domain.repositories import (
     CategoryRepository,
     DeliveryNoteRepository,
     ProductFieldRepository,
-    ProductLogger,
     ProductRepository,
     ReferenceRepository,
     TableColumnLayoutRepository,
@@ -45,15 +50,6 @@ router = APIRouter()
 settings = get_settings()
 
 LOGISTIQUE_PER_PAGE = 100
-
-_LOGISTIQUE_SYSTEM_LABELS = frozenset({
-    "serial", "numero", "numeroserie", "produit", "soussemble", "sousensemble",
-    "ordrefabrication", "client", "statut", "emplacement", "fiche",
-})
-
-
-def _norm_label(s: str) -> str:
-    return "".join(c for c in str(s or "").lower() if c.isalnum())
 
 
 def _bundle_public_url(db: Session, bundle_serial: str) -> str:
@@ -100,11 +96,8 @@ async def logistique(
     # Colonnes Référence + Désignation du tableau stock (v2.54.0).
     attach_reference_labels(db, rows)
     field_repo = ProductFieldRepository(db)
-    logistique_fields = [
-        f for f in field_repo.active_fields("logistique")
-        if _norm_label(f.get("label", "")) not in _LOGISTIQUE_SYSTEM_LABELS
-    ]
-    logistique_system_fields = _logistique_system_fields(AppSettingRepository(db))
+    logistique_fields = logistique_displayed_custom_fields(db)
+    system_fields = logistique_system_fields(db)
 
     # Champs spécifiques (logistique) affichés EN LIVE dans le rail selon la
     # sélection (v2.56.0) : chaque produit et chaque bundle est tagué avec les ids
@@ -173,7 +166,7 @@ async def logistique(
             "product_family_options": categories_repo.family_rows(),
             "product_categories": categories_repo.category_payload(),
             "logistique_fields": logistique_fields,
-            "logistique_system_fields": logistique_system_fields,
+            "logistique_system_fields": system_fields,
             "selectable_specific_fields": selectable_specific_fields,
             "custom_values": field_repo.values_for_products([int(row["id"]) for row in rows]),
             "page": current_page,
@@ -195,195 +188,30 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    serials, order_number, products, error = _prepare_logistique_action(form, db, user, "expedier")
-    if error is not None:
-        return error
+    serials = list(dict.fromkeys(s for s in (normalize_serial(v) for v in form.getlist("serial[]")) if s))
+    if not serials:
+        return redirect_to("/logistique", msg="Selectionne au moins un produit avant de expedier.")
+    order_number = order_number_from_form(form)
+    if not order_number:
+        return redirect_to("/logistique", msg="Numero de commande obligatoire avant de expedier.")
+    # Application + contrôle des champs logistique obligatoires (couche application ;
+    # rollback interne si un champ manque).
+    validation = appliquer_et_valider_champs_logistique(db, form, user, serials)
+    if not validation.ok:
+        return redirect_to(
+            "/logistique",
+            msg=(
+                "Tous les champs sont obligatoires avant de expedier. "
+                f"Champ(s) manquant(s) : {', '.join(validation.missing_labels[:6])} — "
+                f"pour {', '.join(validation.missing_serials[:10])}."
+            ),
+        )
     # La transaction (ship + journal + commit) vit dans la couche application.
-    count = expedier_produits(db, user, products, serials, order_number)
+    count = expedier_produits(db, user, serials, order_number)
     return redirect_to(
         "/logistique",
         msg=f"{count} produit(s) expedie(s) pour la commande {order_number}.",
     )
-
-
-def _field_value(form, field: dict[str, object], base_name: str) -> str:  # type: ignore[no-untyped-def]
-    if field.get("field_type") == "select" and field.get("options"):
-        selected = str(form.get(f"{base_name}_select", "")).strip()
-        if selected == "__manual__":
-            selected = str(form.get(f"{base_name}_manual", "")).strip()
-        return selected
-    return str(form.get(base_name, "")).strip()
-
-
-def _logistique_system_fields(settings_repo):  # type: ignore[no-untyped-def]
-    """Champs fixes (client, emplacement...) regles sur l'etape "logistique" :
-    ils s'affichent en menu deroulant + saisie libre sur la page Logistique."""
-    options = settings_repo.product_system_field_options()
-    stages = settings_repo.product_system_field_stages()
-    labels = settings_repo.product_field_labels()
-    return [
-        {"key": key, "label": labels.get(key, key), "options": options.get(key, [])}
-        for key in AppSettingRepository.SYSTEM_ATTRIBUTE_KEYS
-        if key == "client" or stages.get(key) == "logistique"
-    ]
-
-
-def _resolve_system_value(form, field, base):  # type: ignore[no-untyped-def]
-    """Valeur d'un champ fixe logistique : menu deroulant ou saisie libre."""
-    if field.get("options"):
-        selected = str(form.get(f"{base}_select", "")).strip()
-        if selected == "__manual__":
-            selected = str(form.get(f"{base}_manual", "")).strip()
-        return selected
-    return str(form.get(base, "")).strip()
-
-
-def _apply_logistique_system_fields(form, serials, products, fields, user):  # type: ignore[no-untyped-def]
-    """Affecte les champs fixes logistique : saisie par lot prioritaire, sinon
-    valeur de la ligne. Les valeurs vides ne touchent pas l'existant."""
-    for field in fields:
-        key = field["key"]
-        batch = _resolve_system_value(form, field, f"logistique_sysfield_{key}_batch")
-        for serial in serials:
-            row = _resolve_system_value(form, field, f"logistique_sysfield_{key}_{serial}")
-            value = batch or row
-            if value:
-                products.set_system_field(serial, key, value, user)
-
-
-def _order_number_from_form(form) -> str:  # type: ignore[no-untyped-def]
-    """Numero de commande saisi dans l'action logistique.
-
-    `bundle_label` reste lu en compatibilite avec les anciens formulaires/API.
-    """
-    return str(form.get("order_number") or form.get("bundle_label") or "").strip()[:150]
-
-
-def _logistique_displayed_custom_fields(db):  # type: ignore[no-untyped-def]
-    """Champs personnalises de l'etape "logistique" reellement affiches dans le
-    volet (on exclut les libelles qui doublent un champ systeme)."""
-    return [
-        f for f in ProductFieldRepository(db).active_fields("logistique")
-        if _norm_label(f.get("label", "")) not in _LOGISTIQUE_SYSTEM_LABELS
-    ]
-
-
-def _save_logistique_custom_fields(form, serials, db, products, user) -> int:  # type: ignore[no-untyped-def]
-    """Enregistre les valeurs des champs personnalises logistique (lot ou ligne).
-
-    Extrait de l'ancien bouton "Enregistrer champs" : la sauvegarde est desormais
-    fusionnee dans les actions Expedier / Creer un bundle (v2.4.0).
-    """
-    field_repo = ProductFieldRepository(db)
-    global_fields = field_repo.active_fields("logistique")
-    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
-    logger = ProductLogger(db)
-    saved = 0
-    for serial in serials:
-        product = rows_by_serial.get(serial)
-        if not product:
-            continue
-        # Champs à enregistrer pour CE produit : globaux + SPÉCIFIQUES (sous-ensemble
-        # + référence du produit). Les spécifiques saisis PAR LOT dans le rail (quand
-        # la liste est filtrée par réf) sont ainsi persistés, pas seulement les
-        # globaux (v2.55.0) — sinon un champ spécifique obligatoire resterait bloquant.
-        fields = list(global_fields)
-        sous_id = product.get("sous_ensemble_id")
-        if sous_id:
-            ref_id = int(product.get("reference_id") or 0) or None
-            fields += field_repo.active_specific_fields(int(sous_id), "logistique", reference_id=ref_id)
-        if not fields:
-            continue
-        values: dict[int, str] = {}
-        for field in fields:
-            field_id = int(field["id"])
-            batch_value = _field_value(form, field, f"logistique_batch_custom_field_{field_id}")
-            row_value = _field_value(form, field, f"logistique_custom_field_{field_id}_{serial}")
-            values[field_id] = batch_value or row_value
-        if values:
-            old, new, changed = field_repo.save_values(int(product["id"]), values, user)
-            if changed:
-                logger.log(user, serial, "custom_fields_updated", old, new)
-                saved += 1
-    return saved
-
-
-def _missing_all_logistique_fields(db, serials, products) -> dict[str, list[str]]:  # type: ignore[no-untyped-def]
-    """Pour chaque serial : libelles des champs AFFICHES (systeme + personnalises)
-    encore vides apres application. v2.4.0 : *tous* les champs du volet sont
-    obligatoires (et plus seulement ceux marques "requis")."""
-    settings_repo = AppSettingRepository(db)
-    sys_fields = _logistique_system_fields(settings_repo)
-    custom_fields = _logistique_displayed_custom_fields(db)
-    field_repo = ProductFieldRepository(db)
-    rows = {row["serial"]: row for row in products.active_by_serials(serials)}
-    result: dict[str, list[str]] = {}
-    for serial in serials:
-        row = rows.get(serial, {})
-        missing: list[str] = []
-        for field in sys_fields:
-            if not str(row.get(field["key"]) or "").strip():
-                missing.append(field["label"])
-        existing: dict[int, str] | None = None
-        if custom_fields and row.get("id"):
-            existing = field_repo.values_for_product(int(row["id"]))
-            for field in custom_fields:
-                if not str(existing.get(int(field["id"])) or "").strip():
-                    missing.append(field["label"])
-        # v2.19.0 : champs spécifiques (logistique) du sous-ensemble du produit,
-        # saisis sur la fiche → obligatoires avant expédition/bundle.
-        # v2.33.0 : deux niveaux → communs du sous-ensemble + propres à la référence
-        # du produit uniquement (jamais ceux des AUTRES références).
-        sous_id = row.get("sous_ensemble_id")
-        if sous_id and row.get("id"):
-            if existing is None:
-                existing = field_repo.values_for_product(int(row["id"]))
-            ref_id = int(row.get("reference_id") or 0) or None
-            for field in field_repo.active_specific_fields(
-                int(sous_id), "logistique", reference_id=ref_id
-            ):
-                if not str(existing.get(int(field["id"])) or "").strip():
-                    missing.append(field["label"])
-        if missing:
-            result[serial] = missing
-    return result
-
-
-def _prepare_logistique_action(form, db, user, action_word):  # type: ignore[no-untyped-def]
-    """Tronc commun Expedier / Creer un bundle : applique les champs (systeme +
-    personnalises), puis valide que TOUT est rempli (selection, numero de
-    commande, tous les champs affiches). Renvoie (serials, order_number,
-    products, erreur_redirect|None)."""
-    serials = [normalize_serial(value) for value in form.getlist("serial[]")]
-    serials = list(dict.fromkeys(s for s in serials if s))
-    products = ProductRepository(db)
-    if not serials:
-        return None, "", products, redirect_to(
-            "/logistique", msg=f"Selectionne au moins un produit avant de {action_word}."
-        )
-    order_number = _order_number_from_form(form)
-    if not order_number:
-        return serials, "", products, redirect_to(
-            "/logistique", msg=f"Numero de commande obligatoire avant de {action_word}."
-        )
-    _apply_logistique_system_fields(
-        form, serials, products, _logistique_system_fields(AppSettingRepository(db)), user
-    )
-    _save_logistique_custom_fields(form, serials, db, products, user)
-    db.flush()
-    missing = _missing_all_logistique_fields(db, serials, products)
-    if missing:
-        db.rollback()
-        labels = sorted({label for labels in missing.values() for label in labels})
-        return serials, order_number, products, redirect_to(
-            "/logistique",
-            msg=(
-                f"Tous les champs sont obligatoires avant de {action_word}. "
-                f"Champ(s) manquant(s) : {', '.join(labels[:6])} — "
-                f"pour {', '.join(list(missing.keys())[:10])}."
-            ),
-        )
-    return serials, order_number, products, None
 
 
 @router.post("/logistique/fields/save", name="logistique_fields_save")
@@ -393,35 +221,11 @@ async def logistique_fields_save(request: Request, db: Session = Depends(get_db)
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    serials = [normalize_serial(value) for value in form.getlist("serial[]")]
-    serials = list(dict.fromkeys(s for s in serials if s))
+    serials = list(dict.fromkeys(s for s in (normalize_serial(v) for v in form.getlist("serial[]")) if s))
     if not serials:
         return redirect_to("/logistique", msg="Selectionne au moins un produit pour enregistrer les champs logistiques.")
-
-    products = ProductRepository(db)
-    _apply_logistique_system_fields(
-        form, serials, products, _logistique_system_fields(AppSettingRepository(db)), user
-    )
-    field_repo = ProductFieldRepository(db)
-    fields = field_repo.active_fields("logistique")
-    rows_by_serial = {row["serial"]: row for row in products.active_by_serials(serials)}
-    saved = 0
-    logger = ProductLogger(db)
-    for serial in serials:
-        product = rows_by_serial.get(serial)
-        if not product:
-            continue
-        values: dict[int, str] = {}
-        for field in fields:
-            field_id = int(field["id"])
-            batch_value = _field_value(form, field, f"logistique_batch_custom_field_{field_id}")
-            row_value = _field_value(form, field, f"logistique_custom_field_{field_id}_{serial}")
-            values[field_id] = batch_value or row_value
-        old, new, changed = field_repo.save_values(int(product["id"]), values, user) if values else ({}, {}, False)
-        if changed:
-            logger.log(user, serial, "custom_fields_updated", old, new)
-            saved += 1
-    db.commit()
+    # Application des champs + enregistrement + commit : couche application.
+    saved = enregistrer_champs_logistique(db, form, user, serials)
     return redirect_to("/logistique", msg=f"{saved} fiche(s) logistique mise(s) a jour.")
 
 
@@ -460,32 +264,26 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
         return redirect_to(
             "/logistique", msg="Selectionne au moins un produit ou un bundle avant d'expedier."
         )
-    order_number = _order_number_from_form(form)
+    order_number = order_number_from_form(form)
     if not order_number:
         return redirect_to("/logistique", msg="Numero de commande obligatoire avant d'expedier.")
 
-    # Application + contrôle des champs logistique (parité avec l'expédition simple).
-    _apply_logistique_system_fields(
-        form, all_serials, products, _logistique_system_fields(AppSettingRepository(db)), user
-    )
-    _save_logistique_custom_fields(form, all_serials, db, products, user)
-    db.flush()
-    missing = _missing_all_logistique_fields(db, all_serials, products)
-    if missing:
-        db.rollback()
-        labels = sorted({label for labels in missing.values() for label in labels})
+    # Application + contrôle des champs logistique (parité avec l'expédition simple ;
+    # couche application, rollback interne si un champ manque).
+    validation = appliquer_et_valider_champs_logistique(db, form, user, all_serials)
+    if not validation.ok:
         return redirect_to(
             "/logistique",
             msg=(
                 "Tous les champs sont obligatoires avant d'expedier. "
-                f"Champ(s) manquant(s) : {', '.join(labels[:6])} — "
-                f"pour {', '.join(list(missing.keys())[:10])}."
+                f"Champ(s) manquant(s) : {', '.join(validation.missing_labels[:6])} — "
+                f"pour {', '.join(validation.missing_serials[:10])}."
             ),
         )
 
     # Instantané des lignes (valeurs finales) AVANT expédition.
     field_repo = ProductFieldRepository(db)
-    note_fields = _logistique_displayed_custom_fields(db)
+    note_fields = logistique_displayed_custom_fields(db)
     field_ids = [int(f["id"]) for f in note_fields]
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(all_serials)}
     attach_reference_labels(db, list(rows_by_serial.values()))
@@ -507,8 +305,6 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
             }
         )
 
-    count = products.ship(all_serials, user)
-
     # Bundles réellement expédiés (au moins un produit) → métadonnées du snapshot.
     shipped_bundles = [b for b in selected_bundles if b in set(serial_bundle.values())]
     bundle_counts: dict[str, int] = {}
@@ -522,32 +318,16 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
         for b in shipped_bundles
     ]
 
-    note = DeliveryNoteRepository(db).create_from_entries(
-        fields=[{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in note_fields],
-        entries=entries,
-        bundles=bundles_meta,
-        user=user,
-        order_number=order_number,
+    # Expédition + création du bon persisté + journal + commit : couche application.
+    result = finaliser_bon_livraison(
+        db, user, all_serials, order_number, note_fields, entries, bundles_meta, shipped_bundles
     )
-    if note is None:
-        db.rollback()
+    if result is None:
         return redirect_to("/logistique", msg="Aucun produit expedie : bon de livraison non cree.")
-    ProductLogger(db).log(
-        user,
-        note.serial,
-        "delivery_note_created",
-        None,
-        {
-            "products": all_serials,
-            "count": count,
-            "bundles": shipped_bundles,
-            "order_number": order_number,
-        },
-    )
-    db.commit()
+    note_serial, count = result
     return redirect_to(
-        f"/logistique/delivery-note/{note.serial}",
-        msg=f"Bon de livraison {note.serial} cree — {count} produit(s) expedie(s).",
+        f"/logistique/delivery-note/{note_serial}",
+        msg=f"Bon de livraison {note_serial} cree — {count} produit(s) expedie(s).",
     )
 
 
