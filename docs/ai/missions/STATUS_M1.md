@@ -5,8 +5,8 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L4 codé (sélecteur mode scan), en attente build PO** ; L2 + L3a validés.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅ (build vert)** · **L4 codé** (à builder) · L5 à venir.
+- État : **L4 validé (build vert 2026-07-08)** ; prêt pour Lot 5 (écrans métier).
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅ (build vert)** · L5 en préparation.
 - MainActivity : **3 654 lignes** (départ 4 049 ; L2 -53, L3a -172, L4 -170 ; total -395).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
@@ -19,7 +19,20 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : build PO du Lot 4 → puis Lot 5 (gros écrans métier).
+- Prochaine action : **Lot 5a — introduire `ui/NativeUiHost`** (interface primitives partagée),
+  puis extraire les écrans métier dessus (manufacturing d'abord).
+
+### Décision d'archi pour Lot 5 (inflexion)
+Les écrans d'affichage (L3a/L4) marchaient avec 3-4 lambdas injectées. Les écrans **métier**
+(`renderManufacturingScreen`, `renderProductEditor`, `showQualityScreen`, `renderLogisticsActions`)
+dépendent de ~13 primitives + callbacks de save → passer 13 lambdas ne passe pas à l'échelle.
+Solution retenue : une interface **`ui/NativeUiHost`** exposant les primitives partagées
+(`addText/addCard/addButton/addInput/addCheckBox/addSection/addStatStrip/addCustomFieldEditor/dp` +
+`contentRoot`), implémentée par MainActivity en **délégations fines** (même patron sûr que
+`DemoScreenHost`, sans toucher les ~100 appelants internes). Chaque renderer métier prendra
+`(host, callbacks de save)`. Ordre L5 : a) NativeUiHost + brancher un 1er écran (manufacturing) ;
+b) quality ; c) logistics ; d) product editor (le + interactif : cascade référence).
+Ensuite seulement, verrou final = déplacer physiquement les primitives dans un builder si utile.
 
 ### Lot 4 — livré (à builder)
 - Nouveau : `ui/ScannerModePickerRenderer.kt` (~230 L) = rendu du sélecteur de mode scan
