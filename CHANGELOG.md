@@ -41,6 +41,48 @@
 
 ⚠️ Déploiement : appliquer `0012` avant le boot, puis resynchro miroir (SAV).
 
+## 2.62.8
+
+**refactor(web) : couche application pour identité / journaux / raccourcis — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2), à comportement STRICTEMENT identique
+(aucune migration, aucun changement d'URL/message/redirection/permission) :
+- `app/application/utilisateurs/` : comptes (création/màj, réinitialisation, suppression
+  avec garde-fou d'intégrité) + changement de mot de passe personnel ;
+- `app/application/journaux/` : résolution / purge du journal de bugs ;
+- `app/application/raccourcis/` : enregistrement / réinitialisation des raccourcis.
+
+Routes `users.py`, `auth.py`, `logs.py`, `shortcuts.py` ramenées à de la présentation
+pure : **0 `db.commit()`/`db.rollback()`** (8 migrés).
+
+## 2.62.7
+
+**refactor(web) : couche application pour les produits — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2) appliqué aux routes `product.py`, à
+comportement STRICTEMENT identique (aucune migration, aucun changement
+d'URL/message/redirection/permission) :
+- nouveau paquet `app/application/product/` (use-cases portant `commit`/`rollback`) :
+  `tableau.py` (colonnes du tableau : réinitialisation + enregistrement) et
+  `produits.py` (mise en corbeille, import CSV, résolution d'alerte article) ;
+- `app/web/routes/product.py` ne fait plus que présentation : **0 `db.commit()`/`db.rollback()`** (7 migrés).
+
+## 2.62.6
+
+**refactor(web) : couche application pour les réglages — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2) appliqué aux routes `settings.py`, à
+comportement STRICTEMENT identique (aucune migration, aucun changement
+d'URL/message/redirection/permission) :
+- nouveau paquet `app/application/settings/` (use-cases portant `commit`/`rollback`) :
+  `interface.py` (message d'accueil, textes d'interface), `fiche_publique.py`
+  (sync miroir, URL publique, assets fiche publique), `regles_qc.py` (règles QC :
+  défauts, enregistrement, suppression, procédure PDF) et `distributeurs.py`
+  (CRUD distributeurs SAV + correspondance client) ;
+- `app/web/routes/settings.py` ne fait plus que présentation (parsing, lecture des
+  fichiers uploadés, validation → redirect, message) : **0 `db.commit()`/`db.rollback()`**
+  (17 migrés).
+
 ## Mobile 0.9.63 (vc73)
 
 **feat(mobile) : aide + procédure PDF par contrôle qualité (lecture seule, backend v2.61.0).**

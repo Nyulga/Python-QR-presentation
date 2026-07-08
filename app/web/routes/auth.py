@@ -15,7 +15,6 @@ from app.core.security import (
     safe_redirect_target,
     validate_password_strength,
     verify_csrf,
-    verify_password,
     verify_password_or_dummy,
 )
 from app.core.templating import render
@@ -23,6 +22,7 @@ from app.domain.repositories import (
     UserRepository,
 )
 
+from app.application.utilisateurs import changer_mot_de_passe
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
 
@@ -106,10 +106,8 @@ async def password_update(request: Request, db: Session = Depends(get_db)):
     if strength_errors:
         return redirect_to("/password", error="Mot de passe trop faible : " + ", ".join(strength_errors))
 
-    stored = UserRepository(db).find_by_username(user.username)
-    if not stored or not verify_password(current_password, stored.password_hash):
+    session_version = changer_mot_de_passe(db, user, current_password, new_password)
+    if session_version is None:
         return redirect_to("/password", error="Mot de passe actuel incorrect.")
-    session_version = UserRepository(db).update_password(user.id, new_password)
-    db.commit()
     rotate_session(request, user.id, session_version)
     return redirect_to("/password", msg="Mot de passe mis a jour.")
