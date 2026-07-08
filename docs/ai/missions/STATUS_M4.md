@@ -1,0 +1,18 @@
+# STATUS M4 — Découpage repositories
+- Mise à jour : 2026-07-08
+- Branche : refactor/repositories-split @ ac4437b (poussée : oui) — branchée sur main COURANT (M2+M3 déjà mergés) pour éviter toute re-fusion
+- État : en cours (L0 fait, cartographie L1 faite)
+- Lots : L0 ✅ | L1 ✅ (cartographie) | L2 quality.py | L3 product_query.py | L4 finition
+- Compat imports : ré-exports prévus (façades quality.py + product_query.py) → 0 fichier consommateur modifié, __init__.py inchangé
+- Tests : à lancer par lot (suite complète ~8 min)
+- Demandes émises / reçues : aucune
+- Dépendances de merge : merger APRÈS M3/M2 (déjà mergés) → pas de dépendance restante
+- Cartographie L1 :
+  - `quality.py` (955 L) : `quality_control_dict`/`quality_history_dict` + `QualityControlRuleRepository` (~630 L) + `QualityControlRepository` (~227 L). ⚠️ classmethods/staticmethods de la classe Rules très appelées à l'extérieur (quality_plan, *_target_key, step_groups, merge_step_details, result_from_plan, _step_order/_step_name) → doivent RESTER sur la classe (découpe par mixins hérités uniquement).
+  - `product_query.py` (878 L) : 1 mixin `ProductQueryMixin` → 2 thèmes (lectures/recherche/stock ~420 L ; listes qualité ~420 L).
+  - Consommateurs importent via le paquet `app.domain.repositories` ; aucun `isinstance`/import dynamique sur ces modules.
+- Plan de découpe (plus fin que la fiche sur quality.py pour tenir ≤500) :
+  - quality.py → `quality_controls.py` (~290) + `quality_rule_scopes.py` (mixin portée ~230) + `quality_rules.py` (~400) + façade.
+  - product_query.py → `product_query_search.py` + `product_query_quality_lists.py` + façade composant `ProductQueryMixin`.
+- Prochaine action : L2 — découper quality.py
+- Risques / blocages : préserver l'accès aux classmethods de `QualityControlRuleRepository` (via composition de mixins) ; déplacement PUR (aucune réécriture SQL).
