@@ -5,14 +5,28 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : en cours — cartographie livrée, en attente feu vert PO pour Lot 2.
-- Lots : **L0 ✅** (fiche + STATUS) · **L1 ✅** (cartographie, ci-dessous) · L2→L6 à venir.
-- MainActivity : **4 049 lignes** actuellement (cible ≤ ~1 000).
-- Dernier build APK : aucun (pas encore de modif de code) ; tests Kotlin : inchangés.
+- État : **en attente build PO** (Lot 2 codé, à valider).
+- Lots : **L0 ✅** · **L1 ✅** (cartographie) · **L2 ✅** (écrans démo extraits — à builder) · L3→L6 à venir.
+- MainActivity : **3 996 lignes** (départ 4 049 ; -53 net ce lot, échafaudage Host inclus).
+- Dernier build APK : **en attente build PO** (Lot 2) ; tests Kotlin : inchangés (pas de builder pur ajouté).
 - Demandes émises : aucune.
 - Demandes reçues : aucune.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : Lot 2 — extraire le mode démo vers `demo/` (voir plan §Lot 2).
+- Prochaine action : après build vert Lot 2 → Lot 3 (login/menu/navigation vers `ui/`).
+
+### Lot 2 — livré (à builder)
+- Nouveau : `demo/DemoScreenPresenter.kt` (217 L) = interface `DemoScreenHost` (contrat étroit :
+  primitives UI + navigation) + les 6 écrans démo (produits, fiche, fin de fab, QC, logistique, Plus).
+- `MainActivity` implémente `DemoScreenHost` via ~9 délégations vers ses primitives internes
+  (`addCard/addText/addButton/addInput/addSection/addStatStrip` + `showDemoNativeScreen` + accueil).
+- Écrans démo retirés de MainActivity ; entrées recâblées : `openProducts/Manufacturing/Quality/Plus`
+  **+ les 3 appels internes de `handleDemoBatchPrimaryAction`** (logistique/fab/QC).
+- `demoProducts()` supprimé (plus utilisé) ; `demoProduct()` + `demoDashboardResponse()` **conservés**
+  (utilisés respectivement par le seed batch et l'accueil).
+- **Comportement iso** : mêmes textes, tailles, ordres d'empilement, parents de vue. Diff = 48 ins / 101 del.
+- **Reporté au Lot 4** (touchent l'état scan/batch) : `seedDemoScansForMode`, `handleDemoBatchPrimaryAction`.
+- Preuve attendue : compil `assembleUltraDebug` (le démo vit dans le build `OFFLINE_DEMO`) + un
+  smoke sur les 6 écrans démo.
 - Risques / blocages : build Gradle impossible dans la session Claude (loopback) → build PO
   requis à chaque fin de lot ; couplage fort via champs d'instance + primitives UI partagées.
 
@@ -40,7 +54,7 @@ Pattern d'extraction déjà en place dans le dépôt (à POURSUIVRE, pas réinve
 |---|---|---|---|
 | **Cycle de vie + câblage** (RESTE) | `onCreate` (222), `onDestroy` (256), `bindViews` (264), `applySystemBarInsets` (295), `setupLists` (383), `setupActions` (388), `setupBackHandling` (494), launcher permission caméra | MainActivity | — |
 | **Primitives UI** (le verrou) | `addCard` (2419), `addText` (2438), `addSection` (2464), `addInput` (2471), `addSpinner` (2512), `addCheckBox` (2541), `addActionCard` (2566), `addButton` (2614), `addStatStrip` (2649), `statCell` (2693), `addStatGrid`/`homeStatCell`, `showNativeLoading` (2046), `useNativeDefaultLayout` (2061), `useNativeHomeLayout` (2067), `dp` (4045), helpers spinner `setSpinnerItems`/`createSpinnerAdapter`/`selected`/`cleanOptions`/`setSpinnerSelection` | `ui/NativeScreenBuilder.kt` (nouveau) | **Lot pré-requis** |
-| **Mode démo** | `startOfflineDemoSession` (550), `showDemoNativeScreen` (622), `demoDashboardResponse` (637), `demoProducts` (641), `demoProduct` (645), `showDemoProductsScreen` (665), `showDemoProductDetail` (678), `showDemoManufacturingScreen` (692), `showDemoQualityScreen` (705), `showDemoLogisticsScreen` (723), `showDemoPlusScreen` (745), `seedDemoScansForMode` (949), `handleDemoBatchPrimaryAction` (970) | `demo/` | **Lot 2** |
+| **Mode démo** | ~~6 écrans démo~~ **✅ Lot 2 → `demo/DemoScreenPresenter.kt`**. Restent dans MainActivity : `startOfflineDemoSession`, `showDemoNativeScreen` (câblage), `demoDashboardResponse`, `demoProduct` ; **reportés Lot 4** (état scan) : `seedDemoScansForMode`, `handleDemoBatchPrimaryAction` | `demo/` | **Lot 2 ✅** |
 | **Login + menu + rôle + navigation + accueil** | `showLoginScreen` (512), `showMenuScreen` (524), `configureMenuForRole` (541), `logoutToLogin` (790), `loginToSite` (1893), `openProductsScreen` (649), `openManufacturingScreen` (653), `openQualityScreen` (657), `openPlusScreen` (661), `showScannerScreen` (755/759), `showAtelierHomeScreen` (564), `renderAtelierHome` (589), `addHomeHeader` (2268), `addHomeScanCard` (2322), `addHomeSectionLabel` (2363), `addHomeStatGrid` (2371), `homeStatCell` (2392) | `ui/` (présentateurs d'écran + navigateur) | **Lot 3** |
 | **Caméra / scanner** | `showScannerScreen(mode)` (759), `stopCamera` (801), `requestCameraIfNeeded` (806), `startCamera` (814), `handleQr` (854), `addOfflineScan` (898), `extractSerial` (1122), `scanTokenResolver` (1126), `qrScanErrorMessage` (1132), `playGoodScanFeedback` (1879), `showScannerModePicker` (2073), `addScannerModeHeader` (2153), `addScannerModeCard` (2206), gestes `onScale*`, `resetBatchProgress` (939) | `scan/` (contrôleur caméra) | **Lot 4** |
 | **Workflows métier — scan simple** | `handleScanWorkflow` (1013), `confirmMoveToStock` (1065), `moveProductToStock` (1085), `handleBatchPrimaryAction` (1135), `handleBatchSecondaryAction` (1155), `confirmQuitLot` (1173) | `manufacturing/` coord. | **Lot 5** |

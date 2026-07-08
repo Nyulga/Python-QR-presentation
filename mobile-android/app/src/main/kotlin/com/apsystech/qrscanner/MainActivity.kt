@@ -46,6 +46,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.apsystech.qrscanner.api.MobileApiResponseReader
 import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
+import com.apsystech.qrscanner.demo.DemoScreenHost
+import com.apsystech.qrscanner.demo.DemoScreenPresenter
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.format.MobileDateFormatter
@@ -97,7 +99,7 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), DemoScreenHost {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
   private lateinit var offlineScanStore: OfflineScanStore
@@ -172,6 +174,17 @@ class MainActivity : AppCompatActivity() {
   private val batchDialogPresenter by lazy { BatchDialogPresenter(this) }
   private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
   private val qualityFlowDialogPresenter by lazy { QualityFlowDialogPresenter(this) }
+  // Lot 2 (éclatement) : le rendu des écrans du mode démo est délégué à un présentateur
+  // dédié ; MainActivity ne garde que le câblage (panneaux) via l'interface DemoScreenHost.
+  private val demoScreenPresenter by lazy {
+    DemoScreenPresenter(
+      host = this,
+      demoData = offlineDemoData,
+      finishedManufacturingStatus = finishedManufacturingStatus,
+      qualityInProgressStatus = qualityInProgressStatus,
+      stockLocation = stockLocation
+    )
+  }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -638,120 +651,54 @@ class MainActivity : AppCompatActivity() {
     return offlineDemoData.dashboardResponse(fallbackProducts, fallbackStatuses, activeClientOptions)
   }
 
-  private fun demoProducts(): List<ProductDto> {
-    return offlineDemoData.products()
-  }
-
   private fun demoProduct(serial: String): ProductDto? {
     return offlineDemoData.product(serial)
   }
 
+  // --- Implémentation de DemoScreenHost : délègue aux primitives UI internes de l'Activity.
+  // Le mode démo (DemoScreenPresenter) ne voit que ce contrat étroit, pas toute l'Activity.
+  override val demoContentRoot: LinearLayout get() = nativeContent
+
+  override fun demoScreen(title: String, reload: () -> Unit, render: () -> Unit) =
+    showDemoNativeScreen(title, reload, render)
+
+  override fun demoSection(title: String, parent: LinearLayout) = addSection(title, parent)
+
+  override fun demoCard(parent: LinearLayout): LinearLayout = addCard(parent)
+
+  override fun demoText(text: String, parent: LinearLayout, textSize: Float, bold: Boolean): TextView =
+    addText(text, parent, textSize, bold)
+
+  override fun demoButton(
+    label: String,
+    parent: LinearLayout,
+    primary: Boolean,
+    onClick: () -> Unit
+  ): MaterialButton = addButton(label, parent, primary, onClick)
+
+  override fun demoInput(label: String, value: String, parent: LinearLayout): EditText =
+    addInput(label, value, parent)
+
+  override fun demoStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
+
+  override fun openAtelierHome() = showAtelierHomeScreen()
+
   private fun openProductsScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoProductsScreen() else showProductsScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showProducts() else showProductsScreen()
   }
 
   private fun openManufacturingScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoManufacturingScreen() else showManufacturingScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showManufacturing() else showManufacturingScreen()
   }
 
   private fun openQualityScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoQualityScreen() else showQualityScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showQuality() else showQualityScreen()
   }
 
   private fun openPlusScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoPlusScreen() else showSerialGenerateScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showPlus() else showSerialGenerateScreen()
   }
 
-  private fun showDemoProductsScreen() {
-    showDemoNativeScreen("Produits", { showDemoProductsScreen() }) {
-      addSection("Liste produits demo")
-      demoProducts().forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 16f, true)
-        addText("${product.produit.orEmpty()} - ${product.statut.orEmpty()}", card, 13f)
-        addText("Emplacement : ${product.emplacement.orEmpty().ifBlank { "non renseigne" }}", card, 12f)
-        addButton("Ouvrir la fiche", card, primary = true) { showDemoProductDetail(product.serial.orEmpty()) }
-      }
-    }
-  }
-
-  private fun showDemoProductDetail(serial: String) {
-    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = finishedManufacturingStatus, emplacement = stockLocation)
-    showDemoNativeScreen("Fiche produit", { showDemoProductDetail(serial) }) {
-      val card = addCard()
-      addText(product.serial.orEmpty(), card, 22f, true)
-      addText(product.produit.orEmpty().ifBlank { "Produit non renseigne" }, card, 15f, true)
-      addText("Statut : ${product.statut.orEmpty()} | Emplacement : ${product.emplacement.orEmpty()}", card, 13f)
-      addText("Client : ${product.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
-      addButton("Mouvement de stock", primary = true) { addText("Mouvement simule en ultra debug.", textSize = 14f, bold = true) }
-      addButton("Controle qualite") { showDemoQualityScreen(serial) }
-      addButton("Actions logistique") { showDemoLogisticsScreen(listOf(product.serial.orEmpty())) }
-    }
-  }
-
-  private fun showDemoManufacturingScreen() {
-    showDemoNativeScreen("Fin fabrication", { showDemoManufacturingScreen() }) {
-      addStatStrip(listOf("Fiches a remplir" to 2, "Prets stock" to 2))
-      addSection("Lot atelier demo")
-      listOf("T4-0004821", "T4-0004822").forEach { serial ->
-        val card = addCard()
-        addText(serial, card, 16f, true)
-        addText("Date fabrication : ${MobileDateFormatter.todayForProduct()} | OF : OF-2406", card, 13f)
-        addButton("Mettre en stock", card, primary = true) { addText("$serial passe en stock dans la simulation.", textSize = 14f, bold = true) }
-      }
-    }
-  }
-
-  private fun showDemoQualityScreen(serial: String = "") {
-    showDemoNativeScreen("Controle qualite", { showDemoQualityScreen(serial) }) {
-      val products = if (serial.isBlank()) demoProducts().filter { it.statut == qualityInProgressStatus } else listOfNotNull(demoProduct(serial))
-      if (products.isEmpty()) {
-        addText("Aucun controle qualite demo en attente.", textSize = 15f, bold = true)
-      }
-      products.forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 18f, true)
-        addText("${product.produit.orEmpty()} - etape 2 / 5", card, 13f)
-        addText("Aspect visuel : OK", card, 13f)
-        addText("Intensite LED : 4980", card, 13f)
-        addText("Test tactile : a controler", card, 13f, true)
-        addButton("Valider etape demo", card, primary = true) { addText("Etape QC simulee : serveur non appele.", textSize = 14f, bold = true) }
-      }
-    }
-  }
-
-  private fun showDemoLogisticsScreen(serials: List<String> = listOf("T4-0004821", "T4-0004822")) {
-    showDemoNativeScreen("Logistique", { showDemoLogisticsScreen(serials) }) {
-      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == finishedManufacturingStatus && it.emplacement == stockLocation }
-      addText("${accepted.size} produit(s) stock acceptes pour expedition.", textSize = 16f, bold = true)
-      accepted.forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 15f, true)
-        addText(product.produit.orEmpty(), card, 13f)
-      }
-      val clientInput = addInput("Client", "Hotel Neptune")
-      val orderInput = addInput("Commande", "CMD-8742")
-      addInput("Bon de livraison", "BL-2026-0627")
-      addInput("Transporteur", "Colissimo")
-      addButton("Creer bundle + expedier", primary = true) {
-        addText("Bundle demo cree pour ${clientInput.text} / ${orderInput.text}. Aucun serveur appele.", textSize = 14f, bold = true)
-      }
-      addButton("Expedier sans bundle") {
-        addText("Expedition demo simulee sans bundle.", textSize = 14f, bold = true)
-      }
-    }
-  }
-
-  private fun showDemoPlusScreen() {
-    showDemoNativeScreen("Plus", { showDemoPlusScreen() }) {
-      addSection("Fonctions conservees")
-      addButton("Generer numeros demo", primary = true) { addText("25 numeros demo generes localement.", textSize = 14f, bold = true) }
-      addButton("Exports demo") { addText("Export demo pret, sans ecriture serveur.", textSize = 14f, bold = true) }
-      addButton("Utilisateurs demo") { addText("operateur / admin / superadmin visibles en simulation.", textSize = 14f, bold = true) }
-      addButton("Mot de passe demo") { addText("Changement de mot de passe non envoye en ultra debug.", textSize = 14f, bold = true) }
-      addButton("Retour accueil") { showAtelierHomeScreen() }
-    }
-  }
   private fun showScannerScreen() {
     showScannerScreen(scannerMode)
   }
@@ -985,7 +932,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         scanStatus.text = "${verifiedBatchSerials().size} en stock / ${batchRejectedSerials.size} refuse(s)"
       } else {
-        showDemoLogisticsScreen(verifiedBatchSerials())
+        demoScreenPresenter.showLogistics(verifiedBatchSerials())
       }
       return
     }
@@ -1004,9 +951,9 @@ class MainActivity : AppCompatActivity() {
       BatchStage.VERIFIED -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        showDemoManufacturingScreen()
+        demoScreenPresenter.showManufacturing()
       }
-      BatchStage.ASSIGNED -> showDemoQualityScreen()
+      BatchStage.ASSIGNED -> demoScreenPresenter.showQuality()
     }
   }
 
