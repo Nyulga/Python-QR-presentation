@@ -1,10 +1,10 @@
 # STATUS M4 — Découpage repositories
 - Mise à jour : 2026-07-08
 - Branche : refactor/repositories-split @ ac4437b (poussée : oui) — branchée sur main COURANT (M2+M3 déjà mergés) pour éviter toute re-fusion
-- État : en cours (L0 fait, cartographie L1 faite)
-- Lots : L0 ✅ | L1 ✅ (cartographie) | L2 quality.py | L3 product_query.py | L4 finition
-- Compat imports : ré-exports prévus (façades quality.py + product_query.py) → 0 fichier consommateur modifié, __init__.py inchangé
-- Tests : à lancer par lot (suite complète ~8 min)
+- État : L2 + L3 faits (splits + façades) ; reste L4 (version + PR)
+- Lots : L0 ✅ | L1 ✅ | L2 ✅ quality.py (→ quality_controls 321 + quality_rule_scopes 246 + quality_rules 462 + façade 27) | L3 ✅ product_query.py (→ base 130 + search 409 + quality_lists 412 + façade 28) | L4 en cours
+- Compat imports : façades quality.py + product_query.py en place → **0 fichier consommateur modifié, __init__.py inchangé** ; classmethods de QualityControlRuleRepository préservées via composition de mixins
+- Tests : suite complète **421 passed / 1 skipped** (conteneur MariaDB), ruff baseline 4 OK. Tous fichiers repositories ≤ ~460 L (hors façades)
 - Demandes émises / reçues : aucune
 - Dépendances de merge : merger APRÈS M3/M2 (déjà mergés) → pas de dépendance restante
 - Cartographie L1 :
