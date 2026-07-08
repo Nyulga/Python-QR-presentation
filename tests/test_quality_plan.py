@@ -60,9 +60,11 @@ def test_build_plan_en_attente_si_incomplet():
 
 
 def test_build_plan_sans_regle():
+    """v2.64.0 : aucun contrôle QC configuré = QC OK (le produit passe sans contrôle)."""
     plan = qp.build_plan([], None)
     assert plan["total_steps"] == 0
-    assert qp.result_from_plan(plan) == QUALITY_PENDING
+    assert plan["all_ok"] is True
+    assert qp.result_from_plan(plan) == QUALITY_OK
 
 
 def test_merge_step_details_remplace_l_etape_ciblee():

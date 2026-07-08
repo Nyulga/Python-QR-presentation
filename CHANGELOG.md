@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.64.0
+
+**feat(qualite) : Règles QC harmonisées (design réf/désignation) + sous-ensemble sans QC possible.**
+
+- **refonte visuelle** de l'écran Règles QC alignée sur réf/désignation (classes
+  `isp-`) : blocs d'ajout en cartes inline, contrôles en **cartes** avec
+  « Configurer » dépliable, puces de portée (Produit / sous-ensemble / référence) ;
+- le « Bloquant » devient un **interrupteur** (toggle CSS pur, sans JS) ;
+- **un sous-ensemble peut rester vide** : plus de recréation automatique ni
+  d'injection de contrôles « par défaut » (`default_if_missing=False` partout) ;
+- **aucun contrôle QC = QC OK** : le produit passe l'étape sans blocage (web +
+  mobile) — `product_ready_for_stock*` et `build_plan` traitent l'absence de règle
+  comme conforme ;
+- **fix** : la suppression d'un contrôle passe par un formulaire dédié (`form=`)
+  → plus de « contrôle introuvable » (collision avec les `rule_id[]` du formulaire) ;
+- aucune migration. Tests : `test_quality_plan`, `test_quality_rule_reference_scope`,
+  `test_qc_reference_rules_ui` mis à jour (comportement « sans défaut »).
+
 ## 2.63.0
 
 **feat(clients) : « Distributeurs SAV » devient « Fiche Client » — registre unique des clients.**

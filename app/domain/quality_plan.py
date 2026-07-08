@@ -68,6 +68,8 @@ def build_plan(
     """
     groups = step_groups(rules)
     if not groups:
+        # v2.64.0 : aucun contrôle QC configuré = QC OK (le produit passe sans
+        # contrôle requis). all_ok=True → pas de « contrôle nécessaire », résultat OK.
         return {
             "steps": [],
             "total_steps": 0,
@@ -75,7 +77,7 @@ def build_plan(
             "current_step": 0,
             "current_step_name": "",
             "current_rules": [],
-            "all_ok": False,
+            "all_ok": True,
             "has_failed": False,
         }
     checks = quality.get("checks", []) if quality else []

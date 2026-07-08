@@ -437,8 +437,8 @@ async def settings_quality_controls(
     # Filtrer sur la famille sélectionnée + ses sous-ensembles + références.
     quality_targets = [t for t in all_quality_targets if t["product_family_id"] == fid]
     rules_repo = QualityControlRuleRepository(db)
-    if rules_repo.ensure_defaults_for_products(product_categories, user):
-        db.commit()
+    # v2.64.0 : plus de recréation automatique des contrôles par défaut — un
+    # sous-ensemble peut rester VIDE (= aucun QC requis, le produit passe QC OK).
     configured = rules_repo.all_configured_grouped()
 
     def _target_rules(target: dict[str, Any]) -> list[dict[str, Any]]:
@@ -446,10 +446,9 @@ async def settings_quality_controls(
             return configured.get(target["target_name"], [])
         # Une référence démarre VIDE (pas de contrôles par défaut) : ses règles
         # s'ajoutent à celles du sous-ensemble au moment du contrôle.
-        return rules_repo.active_for_target(
-            target["target_name"],
-            default_if_missing=(target["scope"] != "reference"),
-        )
+        # v2.64.0 : aucun contrôle « par défaut » injecté — un sous-ensemble (comme
+        # une référence) sans règle reste VIDE (= aucun QC requis, le produit passe).
+        return rules_repo.active_for_target(target["target_name"], default_if_missing=False)
 
     rules_by_target = {target["target_name"]: _target_rules(target) for target in quality_targets}
     step_groups_by_target = {

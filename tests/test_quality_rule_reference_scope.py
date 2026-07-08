@@ -63,6 +63,15 @@ def test_reference_rules_add_to_subset(rule_env):
     assert "Contrôle carte HF" not in with_r2
 
 
+def test_empty_subset_has_no_default_and_passes(rule_env):
+    """v2.64.0 : un sous-ensemble sans règle n'injecte PLUS de contrôles par
+    défaut, et un produit sans QC est considéré prêt (QC OK, il passe)."""
+    db, rules, user, family, cat, r1, r2 = rule_env
+    resolved = rules.active_for_product_ids(cat.id, family.id, "Caisson Muza")
+    assert resolved == []  # aucun contrôle « par défaut » fantôme
+    assert rules.product_ready_for_stock_ids(cat.id, family.id, None, "Caisson Muza") is True
+
+
 def test_reference_rule_carries_parent_and_target_key(rule_env):
     db, rules, user, family, cat, r1, r2 = rule_env
     created = rules.add_rule(rules.reference_target_key(r1["id"]), "Contrôle HF", 1, user)

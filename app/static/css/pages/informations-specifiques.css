@@ -77,6 +77,16 @@
 .isp-toggle--sm .isp-toggle__knob { width: 18px; height: 18px; }
 .isp-toggle--sm.is-on .isp-toggle__knob { left: 19px; }
 
+/* Toggle « switch » CSS pur pilote par une case a cocher (aucun JS, CSP-safe).
+   Utilise pour « Bloquant » sur les regles QC. */
+.qc-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: 0 0 auto; }
+.qc-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.qc-switch .qc-slider { position: absolute; inset: 0; background: #ccc3ad; border-radius: 999px; transition: background .15s ease; }
+.qc-switch .qc-slider::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s ease; }
+.qc-switch input:checked + .qc-slider { background: linear-gradient(180deg, #2fa36b, #1f8a5b); }
+.qc-switch input:checked + .qc-slider::before { left: 21px; }
+.qc-switch input:focus-visible + .qc-slider { outline: 2px solid var(--isp-sel, #1267d8); outline-offset: 2px; }
+
 /* Ligne d'ajout d'information (pointillé) */
 .isp-add {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
