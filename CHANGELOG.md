@@ -18,6 +18,20 @@ Détails :
 - l'APK reste **lecture seule** : l'aide et le PDF se gèrent côté intranet
   (`/settings/quality-controls`). Aucun changement de contrat sur `scan/check` ni `quality/save`.
 
+## 2.62.5
+
+**refactor(web) : couche application pour le référentiel/catalogue — routes sans transactions (§10, vague 2).**
+
+Poursuite du pattern `app/application/` (posé par la mission M2) sur les routes du
+catalogue, à comportement STRICTEMENT identique (aucune migration, aucun changement
+d'URL/message/redirection/permission) :
+- nouveau paquet `app/application/catalogue/` (use-cases portant `commit`/`rollback`) :
+  `categories.py` (sous-ensembles + familles), `references.py` (références : ajout /
+  suppression / archivage) et `attributs.py` (classes d'attributs + champs système
+  « Informations standard ») ;
+- `app/web/routes/referentiel.py` ne fait plus que présentation (parsing, message,
+  redirection) : **0 `db.commit()`/`db.rollback()`** (13 migrés).
+
 ## Mobile 0.9.62 (vc72)
 
 **refactor(mobile) : éclatement du god object `MainActivity.kt` (mission M1), strictement iso-fonctionnel.**
