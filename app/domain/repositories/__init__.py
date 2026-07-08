@@ -20,6 +20,7 @@ from app.domain.repositories.base import (
 )
 from app.domain.repositories.category import CategoryRepository
 from app.domain.repositories.delivery_note import DeliveryNoteRepository
+from app.domain.repositories.distributeur import DistributeurRepository
 from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.error_log import ErrorLogRepository
 from app.domain.repositories.layout import (
@@ -57,6 +58,7 @@ __all__ = [
     "AppSettingRepository",
     "CategoryRepository",
     "DeliveryNoteRepository",
+    "DistributeurRepository",
     "ErrorLogRepository",
     "ManufacturingSheetRepository",
     "PageModuleLayoutRepository",

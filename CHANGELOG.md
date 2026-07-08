@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.58.1
+## 2.60.1
 
 **refactor(api) : decoupage API mobile par domaines, contrat inchange.**
 
@@ -11,6 +11,44 @@
   `mobile_payloads.py` et `request_parsing.py`, avec imports de routes mis a jour.
 - Ajout d'un test de cablage qui verrouille les methodes, chemins, noms et ordre
   des routes mobiles de l'ancien contrat.
+
+## 2.60.0
+
+**feat(sav) : le bouton SAV de la fiche publique route vers le distributeur du client (email pré-rempli).**
+
+- nouveau référentiel **Distributeurs** (nom, email SAV, téléphone, site, actif)
+  et **correspondance client → distributeur** (le champ `client` du produit reste
+  un texte libre ; la correspondance ignore casse et espaces) — écran de réglages
+  `/settings/distributeurs` (admin) ;
+- tables `distributeurs` + `client_distributeurs` (**migration principale 0010**,
+  additive, aucun impact tant qu'aucune correspondance n'est saisie) ;
+- à la **synchronisation miroir**, le distributeur du client est résolu et son
+  email est embarqué dans le payload public via des entrées « méta » (`_sav_email`,
+  `_sav_title`) — **le nom du client n'est jamais exposé** ;
+- **fiche publique** : le bouton SAV ouvre un email pré-rempli (mailto) vers le
+  distributeur du client ; il surcharge le bouton SAV par famille, ou est
+  synthétisé si la famille n'en a pas ; repli sur le bouton par famille sinon ;
+- tests : `test_distributeurs.py`, `test_distributeurs_routes.py`,
+  `test_public_sav_distributeur.py` (filtrage des entrées méta + helper mailto).
+
+⚠️ Déploiement : appliquer la migration `0010` puis **relancer une synchro miroir**
+pour que les produits déjà expédiés récupèrent leur distributeur.
+
+## 2.59.0
+
+**feat(serials) : génération de numéros de série séquentielle simple, sans préfixe ni famille obligatoires.**
+
+- le **préfixe** et le **numéro de départ** deviennent **facultatifs** sur la page
+  « Générer des numéros » : laissés vides, l'application génère des numéros
+  séquentiels simples (`00000001`, `00000002`…), sans avoir à renseigner une
+  famille produit ;
+- si le numéro de départ est vide, le **prochain numéro disponible** est calculé
+  automatiquement (largeur 8 par défaut) — pour un préfixe donné ou en global ;
+- le comportement historique reste possible : en saisissant un préfixe et/ou un
+  numéro de départ, la génération par plage préfixée fonctionne comme avant ;
+- tests : `test_serial_service.py` (mode séquentiel sans préfixe) et
+  `test_serials_generate_route.py` (route de bout en bout : `00000001…` +
+  continuation de séquence).
 
 ## 2.58.0
 
