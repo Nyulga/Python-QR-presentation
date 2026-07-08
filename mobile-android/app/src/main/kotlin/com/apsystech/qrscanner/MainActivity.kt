@@ -69,7 +69,9 @@ import com.apsystech.qrscanner.ui.AtelierHomeRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
+import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
+import com.apsystech.qrscanner.ui.NativeUiHost
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
 import com.apsystech.qrscanner.ui.QualityOverwriteWarning
 import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
@@ -99,7 +101,7 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity(), DemoScreenHost {
+class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
   private lateinit var offlineScanStore: OfflineScanStore
@@ -196,6 +198,16 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
     ScannerModePickerRenderer(this, ::dp, ::addText, ::showAtelierHomeScreen) { mode ->
       showScannerScreen(mode)
     }
+  }
+  // Lot 5a (éclatement) : écrans métier délégués à des renderers via l'interface partagée
+  // NativeUiHost (primitives) ; MainActivity garde les actions de save (réseau + état).
+  private val manufacturingScreenRenderer by lazy {
+    ManufacturingScreenRenderer(
+      host = this,
+      onSaveFinish = ::saveManufacturingFinish,
+      onSaveStock = ::saveManufacturingStock,
+      onSaveBundle = ::saveManufacturingBundle
+    )
   }
   private var currentIndex = -1
   private var activeSiteUrl = ""
@@ -669,6 +681,46 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
   override fun demoStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
 
   override fun openAtelierHome() = showAtelierHomeScreen()
+
+  // --- Implémentation de NativeUiHost : délègue aux primitives UI internes de l'Activity.
+  // Les renderers d'écrans métier ne voient que ce contrat étroit, pas toute l'Activity.
+  override val uiContentRoot: LinearLayout get() = nativeContent
+
+  override fun uiDp(value: Int): Int = dp(value)
+
+  override fun uiText(text: String, parent: LinearLayout, textSize: Float, bold: Boolean): TextView =
+    addText(text, parent, textSize, bold)
+
+  override fun uiCard(parent: LinearLayout): LinearLayout = addCard(parent)
+
+  override fun uiButton(
+    label: String,
+    parent: LinearLayout,
+    primary: Boolean,
+    onClick: () -> Unit
+  ): MaterialButton = addButton(label, parent, primary, onClick)
+
+  override fun uiInput(label: String, value: String, parent: LinearLayout): EditText =
+    addInput(label, value, parent)
+
+  override fun uiCheckBox(label: String, checked: Boolean, parent: LinearLayout): CheckBox =
+    addCheckBox(label, checked, parent)
+
+  override fun uiSection(title: String, parent: LinearLayout) = addSection(title, parent)
+
+  override fun uiStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
+
+  override fun uiCustomFieldEditor(
+    field: CustomFieldDto,
+    currentValue: String,
+    parent: LinearLayout,
+    labelPrefix: String
+  ): CustomFieldEditor = addCustomFieldEditor(field, currentValue, parent, labelPrefix)
+
+  override fun uiCustomFieldsForItem(
+    commonFields: List<CustomFieldDto>?,
+    specificFields: List<CustomFieldDto>?
+  ): List<CustomFieldDto> = customFieldsForItem(commonFields, specificFields)
 
   private fun openProductsScreen() {
     if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showProducts() else showProductsScreen()
@@ -2591,111 +2643,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
     batchSerials: List<String>
   ) {
     updateCsrf(response.csrfToken)
-    response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-    response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
-
-    val pendingProducts = response.pendingProducts.orEmpty()
-    val readyStockProducts = response.readyStockProducts.orEmpty()
-    addStatStrip(
-      listOf(
-        "Fiches a remplir" to pendingProducts.size,
-        "Prets stock" to readyStockProducts.size
-      )
-    )
-
-    if (pendingProducts.isNotEmpty()) {
-      addSection("Fiches fin fabrication")
-      val batchDateInput = addInput("Date fabrication pour le lot", MobileDateFormatter.todayForProduct())
-      val batchOrderInput = addInput("Ordre fabrication pour le lot")
-      val batchCustomEditors = response.productionFields.orEmpty().map { field ->
-        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
-      }
-      val editors = mutableListOf<ManufacturingFinishEditor>()
-      val defaultChecked = batchSerials.isNotEmpty() || pendingProducts.size == 1
-      pendingProducts.forEach { product ->
-        val card = addCard()
-        val serial = product.serial.orEmpty()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText(serial, card, 15f, true)
-        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
-        val selectedInput = addCheckBox("Selectionner pour validation", defaultChecked, card)
-        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { MobileDateFormatter.todayForProduct() }, card)
-        val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
-        val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = customFieldsForItem(
-          response.productionFields,
-          response.specificProductionFieldsBySerial?.get(serial)
-        ).map { field ->
-          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-        }
-        editors.add(
-          ManufacturingFinishEditor(
-            serial = serial,
-            selectedInput = selectedInput,
-            dateInput = dateInput,
-            orderInput = orderInput,
-            customEditors = customEditors
-          )
-        )
-      }
-      addButton("Valider les fiches selectionnees", primary = true) {
-        saveManufacturingFinish(editors, batchDateInput, batchOrderInput, batchCustomEditors, batchSerials)
-      }
-    } else {
-      addText("Aucune fiche fin fabrication a remplir.", textSize = 14f, bold = true)
-    }
-
-    if (readyStockProducts.isNotEmpty()) {
-      addSection("Entree en stock")
-      val batchLogistiqueEditors = response.logistiqueFields.orEmpty().map { field ->
-        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
-      }
-      val stockEditors = mutableListOf<ManufacturingStockEditor>()
-      val defaultChecked = batchSerials.isNotEmpty() || readyStockProducts.size == 1
-      readyStockProducts.forEach { product ->
-        val card = addCard()
-        val serial = product.serial.orEmpty()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText(serial, card, 15f, true)
-        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-        addText("Date : ${product.dateFab.orEmpty()}  |  OF : ${product.ordreFabrication.orEmpty()}", card, 13f)
-        val selectedInput = addCheckBox("Selectionner pour entree stock", defaultChecked, card)
-        val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = customFieldsForItem(
-          response.logistiqueFields,
-          response.specificLogistiqueFieldsBySerial?.get(serial)
-        ).map { field ->
-          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-        }
-        stockEditors.add(
-          ManufacturingStockEditor(
-            serial = serial,
-            selectedInput = selectedInput,
-            customEditors = customEditors
-          )
-        )
-      }
-      addButton("Mettre en stock les selectionnes", primary = true) {
-        saveManufacturingStock(stockEditors, batchLogistiqueEditors, batchSerials)
-      }
-      // v2.53.0 : creer un bundle en fin de fab (regroupe + met en stock, n'expedie pas).
-      val bundleLabelInput = addInput("Libelle du bundle (optionnel)")
-      addButton("Creer un bundle") {
-        saveManufacturingBundle(
-          stockEditors,
-          batchLogistiqueEditors,
-          batchSerials,
-          bundleLabelInput.text?.toString().orEmpty().trim()
-        )
-      }
-    } else {
-      addText("Aucun produit pret a entrer en stock.", textSize = 14f, bold = true)
-    }
+    manufacturingScreenRenderer.render(response, batchSerials)
   }
 
   private fun saveManufacturingBundle(

@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L4 validé (build vert 2026-07-08)** ; prêt pour Lot 5 (écrans métier).
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅ (build vert)** · L5 en préparation.
-- MainActivity : **3 654 lignes** (départ 4 049 ; L2 -53, L3a -172, L4 -170 ; total -395).
+- État : **L5a codé (NativeUiHost + manufacturing), en attente build PO** ; L2/L3a/L4 validés.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅ (build vert)** · **L5a codé** (à builder) · L5b/c/d à venir.
+- MainActivity : **3 602 lignes** (départ 4 049 ; L2 -53, L3a -172, L4 -170, L5a -52 ; total -447).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,8 +19,23 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : **Lot 5a — introduire `ui/NativeUiHost`** (interface primitives partagée),
-  puis extraire les écrans métier dessus (manufacturing d'abord).
+- Prochaine action : build PO du Lot 5a → puis L5b (quality), L5c (logistics), L5d (product editor)
+  sur le même `NativeUiHost` (désormais quasi-suppressions pures).
+
+### Lot 5a — livré (à builder)
+- Nouveau : `ui/NativeUiHost.kt` = interface des primitives partagées (méthodes `ui…` pour éviter
+  la collision avec les primitives privées homonymes) ; `ui/ManufacturingScreenRenderer.kt` = rendu
+  complet de l'écran fin de fabrication (fiches + entrée stock + bundle), déplacé verbatim.
+- MainActivity implémente `NativeUiHost` (~11 délégations fines vers `addText/addCard/...`,
+  ~100 appelants internes NON touchés) ; `renderManufacturingScreen` réduit à `updateCsrf` +
+  `manufacturingScreenRenderer.render(...)`. Saves (`saveManufacturing*`) restent (réseau+état),
+  passées en méthodes-référence au renderer.
+- **Iso** : mêmes libellés/tailles/ordre ; parents de vue préservés (défaut → `uiContentRoot`).
+  Diff MainActivity = 54 ins / 106 del (les 40 lignes de délégations = investissement unique
+  amorti par L5b/c/d). MainActivity 3654 → 3602.
+- **Dette légère** : `DemoScreenHost` et `NativeUiHost` ont des délégations parallèles (demo*/ui*) ;
+  unification possible plus tard (non urgent, ne pas perturber le démo qui marche).
+- Preuve attendue : `assembleUltraDebug` + smoke fin de fabrication (fiche + entrée stock + bundle).
 
 ### Décision d'archi pour Lot 5 (inflexion)
 Les écrans d'affichage (L3a/L4) marchaient avec 3-4 lambdas injectées. Les écrans **métier**
