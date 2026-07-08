@@ -15,7 +15,9 @@ import com.apsystech.qrscanner.QualityRuleDto
  * - [host] : primitives UI partagées (voir [NativeUiHost]) ;
  * - [onRenderFeedback] : rendu du bandeau de retour serveur (reste dans l'`Activity` car
  *   `qualityFeedbackLines` est aussi utilisé par les messages de dialogue de sauvegarde) ;
- * - [onSaveQuality] : action métier du bouton (réseau + état + re-rendu), reste dans l'`Activity`.
+ * - [onSaveQuality] : action métier du bouton (réseau + état + re-rendu), reste dans l'`Activity` ;
+ * - [onOpenProcedure] : ouverture de la procédure PDF d'un contrôle (réseau + viewer), reste
+ *   dans l'`Activity` — l'APK est en lecture seule sur la procédure (backend v2.61.0).
  *
  * Les helpers purs `qualityOptions` / `qualityLabel` / `defaultQualityRules` sont ici car ils
  * ne servaient qu'au rendu. `qualityValue` (inverse de `qualityLabel`) reste dans l'`Activity`
@@ -25,6 +27,7 @@ class QualityScreenRenderer(
     private val host: NativeUiHost,
     private val onRenderFeedback: (MobileQualityResponse) -> Unit,
     private val onSaveQuality: (editors: List<QualityEditor>, batchSerials: List<String>) -> Unit,
+    private val onOpenProcedure: (ruleId: Int) -> Unit,
 ) {
     private val root get() = host.uiContentRoot
 
@@ -68,10 +71,16 @@ class QualityScreenRenderer(
                 val label = rule.label.orEmpty().ifBlank { "Controle ${index + 1}" }
                 val displayLabel = if (rule.isBlocking) "$label (bloquant)" else "$label (non bloquant)"
                 val saved = savedByLabel[label]?.value ?: "en_attente"
-                QualityCheckEditor(
+                val editor = QualityCheckEditor(
                     rule = rule,
                     spinner = host.uiSpinner(displayLabel, options.map { it.second }, qualityLabel(options, saved), card),
                 )
+                // v0.9.63 : aide + procédure PDF par contrôle (affichés seulement si présents).
+                rule.helpText?.takeIf { it.isNotBlank() }?.let { host.uiText(it, card, 12f, false) }
+                if (rule.hasProcedurePdf) {
+                    rule.id?.let { ruleId -> host.uiButton("Procedure", card, false) { onOpenProcedure(ruleId) } }
+                }
+                editor
             }
             val commentInput = host.uiInput("Commentaire qualite", quality?.commentaire.orEmpty(), card, 2)
             val moveToStockInput = host.uiCheckBox("Fiche fin fabrication requise avant stock", false, card)
