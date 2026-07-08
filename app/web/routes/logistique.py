@@ -10,7 +10,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
-from app.application.logistique import expedier_produits
+from app.application.logistique import (
+    expedier_produits,
+    supprimer_bon_livraison,
+    supprimer_bundle,
+    tracer_export_etiquette_bundle,
+)
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
@@ -631,11 +636,9 @@ async def logistique_delivery_note_delete(request: Request, serial: str, db: Ses
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    info = DeliveryNoteRepository(db).delete(normalize_serial(serial))
+    info = supprimer_bon_livraison(db, user, serial)
     if info is None:
         return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
-    ProductLogger(db).log(user, info["serial"], "delivery_note_deleted", info, None)
-    db.commit()
     return redirect_to("/logistique/bons-livraison", msg=f"Bon de livraison {info['serial']} supprime.")
 
 
@@ -683,20 +686,9 @@ async def logistique_bundle_delete(request: Request, serial: str, db: Session = 
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    clean = normalize_serial(serial)
-    info = BundleRepository(db).delete_bundle(clean)
+    info = supprimer_bundle(db, user, serial)
     if info is None:
         return redirect_to("/products", view="bundles", msg="Bundle introuvable.")
-    # Les produits restent a leur statut/emplacement courant : on ne defait que le
-    # regroupement. La fiche publique du bundle disparaitra a la prochaine sync miroir.
-    ProductLogger(db).log(
-        user,
-        info["serial"],
-        "bundle_deleted",
-        {"label": info["label"], "item_count": info["item_count"]},
-        None,
-    )
-    db.commit()
     return redirect_to("/products", view="bundles", msg=f"Bundle {info['serial']} supprime.")
 
 
@@ -735,14 +727,7 @@ async def logistique_bundle_label(
         _bundle_public_url(db, clean),
         copies=copies_n,
     )
-    ProductLogger(db).log(
-        user,
-        bundle_serial,
-        "bundle_label_exported",
-        None,
-        {"format": "Avery J8165", "copies": copies_n},
-    )
-    db.commit()
+    tracer_export_etiquette_bundle(db, user, bundle_serial, copies_n)
     filename = f"bundle-{bundle_serial}-J8165.pdf"
     return Response(
         pdf_bytes,

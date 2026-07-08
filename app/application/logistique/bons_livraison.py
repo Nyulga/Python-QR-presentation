@@ -1,0 +1,34 @@
+"""Cas d'usage LOGISTIQUE : bons de livraison (création, suppression).
+
+Couche : application. Module métier : logistique.
+Porte les transactions liées aux bons de livraison. La création complète
+(expédition produits + bundles + snapshot) est ajoutée au Lot 2 ; ce module
+commence par la suppression, qui journalise et valide la transaction.
+
+Effets de bord : écritures BD (suppression du bon, journal d'audit) + commit.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.core.security import normalize_serial
+from app.domain.models import User
+from app.domain.repositories import DeliveryNoteRepository, ProductLogger
+
+
+def supprimer_bon_livraison(db: Session, user: User, serial: str) -> dict[str, Any] | None:
+    """Supprime un bon de livraison et journalise l'action.
+
+    Retour : les infos du bon supprimé (dont ``serial``), ou ``None`` si introuvable
+    (la route rend alors le message idoine). Réservé aux rôles admin (contrôlé en route).
+    Effets de bord : suppression BD du bon, ligne de journal ``delivery_note_deleted``, commit.
+    """
+    info = DeliveryNoteRepository(db).delete(normalize_serial(serial))
+    if info is None:
+        return None
+    ProductLogger(db).log(user, info["serial"], "delivery_note_deleted", info, None)
+    db.commit()
+    return info

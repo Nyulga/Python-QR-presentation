@@ -7,6 +7,16 @@ pure (parsing du formulaire, CSRF, permissions, appel du cas d'usage, redirectio
 Couche architecturale : application.
 """
 
+from app.application.logistique.bons_livraison import supprimer_bon_livraison
+from app.application.logistique.bundles import (
+    supprimer_bundle,
+    tracer_export_etiquette_bundle,
+)
 from app.application.logistique.expedier_produits import expedier_produits
 
-__all__ = ["expedier_produits"]
+__all__ = [
+    "expedier_produits",
+    "supprimer_bon_livraison",
+    "supprimer_bundle",
+    "tracer_export_etiquette_bundle",
+]
