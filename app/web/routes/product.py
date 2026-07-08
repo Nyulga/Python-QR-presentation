@@ -29,7 +29,6 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
-    ProductAlertRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -41,6 +40,13 @@ from app.domain.repositories import (
 from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import ProductImportService, RolePolicy
 
+from app.application.product import (
+    enregistrer_colonnes_produits,
+    importer_produits,
+    mettre_produit_corbeille,
+    reinitialiser_colonnes_produits,
+    resoudre_alerte_produit,
+)
 from app.application.reference_labels import attach_reference_labels
 from app.web.routes.access_control import _public_feature_requires_login, _remember_login_redirect, require_web_user
 from app.web.routes.routing import filter_int, redirect_to
@@ -232,8 +238,7 @@ async def product_columns_save(request: Request, db: Session = Depends(get_db)):
         settings_repo.ui_texts(),
     )
     if str(form.get("action", "")).strip() == "reset":
-        TableColumnLayoutRepository(db).reset_columns(user.id, TableColumnLayoutRepository.TABLE_PRODUCTS)
-        db.commit()
+        reinitialiser_colonnes_produits(db, user)
         return redirect_to("/products", msg="Affichage du tableau reinitialise.")
 
     default_ids = {str(column["id"]) for column in defaults}
@@ -255,17 +260,9 @@ async def product_columns_save(request: Request, db: Session = Depends(get_db)):
         }
         for column_id in ordered_ids
     ]
-    layout, errors = TableColumnLayoutRepository(db).save_columns(
-        user.id,
-        TableColumnLayoutRepository.TABLE_PRODUCTS,
-        raw_columns,
-        defaults,
-    )
+    _layout, errors = enregistrer_colonnes_produits(db, user, raw_columns, defaults)
     if errors:
-        db.rollback()
         return redirect_to("/products", msg="Colonnes invalides : " + " ".join(errors))
-    ProductLogger(db).log(user, "*", "table_columns_visibility_updated", None, {"columns": layout})
-    db.commit()
     return redirect_to("/products", msg="Affichage du tableau mis a jour.")
 
 
@@ -277,18 +274,11 @@ async def product_trash(request: Request, db: Session = Depends(get_db)):
     if isinstance(user, RedirectResponse):
         return user
 
-    products = ProductRepository(db)
-    logger = ProductLogger(db)
     serial = normalize_serial(form.get("serial", ""))
     if not serial:
         return redirect_to("/products", msg="Numero de serie manquant.")
 
-    old = products.find_active_by_serial(serial)
-    old_snapshot = product_dict(old) if old else None
-    count = products.soft_delete_by_serial(serial, user)
-    if old:
-        logger.log(user, serial, "deleted", old_snapshot, {"source": "products_list"})
-    db.commit()
+    count, _existed = mettre_produit_corbeille(db, user, serial)
     return redirect_to("/products", msg=f"{count} produit deplace dans la corbeille.")
 
 
@@ -381,8 +371,7 @@ async def products_import_store(request: Request, db: Session = Depends(get_db))
             },
         )
 
-    summary = service.import_items(items, user, "created", "assigned")
-    db.commit()
+    summary = importer_produits(db, service, items, user)
     return render(
         request,
         "product/import.html",
@@ -407,12 +396,9 @@ async def product_alert_resolve(request: Request, db: Session = Depends(get_db))
         alert_id = int(str(form.get("alert_id", "0") or "0"))
     except ValueError:
         alert_id = 0
-    resolved, serial = ProductAlertRepository(db).resolve(alert_id, user)
+    resolved, serial = resoudre_alerte_produit(db, user, alert_id)
     if resolved:
-        ProductLogger(db).log(user, serial, "article_alert_resolved", None, {"alert_id": alert_id})
-        db.commit()
         return redirect_to("/admin", msg=f"Alerte {serial} marquee traitee.")
-    db.rollback()
     return redirect_to("/admin", msg="Alerte introuvable.")
 
 

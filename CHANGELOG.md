@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.62.7
+
+**refactor(web) : couche application pour les produits — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2) appliqué aux routes `product.py`, à
+comportement STRICTEMENT identique (aucune migration, aucun changement
+d'URL/message/redirection/permission) :
+- nouveau paquet `app/application/product/` (use-cases portant `commit`/`rollback`) :
+  `tableau.py` (colonnes du tableau : réinitialisation + enregistrement) et
+  `produits.py` (mise en corbeille, import CSV, résolution d'alerte article) ;
+- `app/web/routes/product.py` ne fait plus que présentation : **0 `db.commit()`/`db.rollback()`** (7 migrés).
+
 ## 2.62.6
 
 **refactor(web) : couche application pour les réglages — routes sans transactions (§10, vague 2).**
