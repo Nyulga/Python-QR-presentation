@@ -74,6 +74,7 @@ import com.apsystech.qrscanner.ui.LogisticsActionsRenderer
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
 import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
+import com.apsystech.qrscanner.ui.NativeScreenBuilder
 import com.apsystech.qrscanner.ui.NativeUiHost
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
 import com.apsystech.qrscanner.ui.ProductEditorRenderer
@@ -262,6 +263,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onExportLast = ::exportLastGeneration
     )
   }
+  private val screenBuilder by lazy { NativeScreenBuilder(this) { nativeContent } }
   private val batchAssignmentScreenRenderer by lazy {
     BatchAssignmentScreenRenderer(
       host = this,
@@ -2078,57 +2080,18 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
 
     scannerModePickerRenderer.render(nativeContent)
   }
-  private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(16), dp(14), dp(16), dp(14))
-      setBackgroundResource(R.drawable.atelier_card_background)
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(4)
-      }
-    )
-    return card
-  }
+  private fun addCard(parent: LinearLayout = nativeContent): LinearLayout =
+    screenBuilder.addCard(parent)
 
   private fun addText(
     text: String,
     parent: LinearLayout = nativeContent,
     textSize: Float = 14f,
     bold: Boolean = false
-  ): TextView {
-    val view = TextView(this).apply {
-      this.text = text
-      this.textSize = textSize
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      if (bold) {
-        setTypeface(typeface, Typeface.BOLD)
-      }
-      setLineSpacing(0f, 1.08f)
-      setPadding(0, dp(3), 0, dp(3))
-    }
-    parent.addView(
-      view,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-    return view
-  }
+  ): TextView = screenBuilder.addText(text, parent, textSize, bold)
 
-  private fun addSection(title: String, parent: LinearLayout = nativeContent) {
-    addText(title, parent, 21f, true).apply {
-      setPadding(0, dp(20), 0, dp(8))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-  }
+  private fun addSection(title: String, parent: LinearLayout = nativeContent) =
+    screenBuilder.addSection(title, parent)
 
   private fun addInput(
     label: String,
@@ -2136,94 +2099,20 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     parent: LinearLayout = nativeContent,
     lines: Int = 1,
     password: Boolean = false
-  ): EditText {
-    addText(label, parent, 13f, true)
-    val input = EditText(this).apply {
-      setText(value)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      setBackgroundResource(R.drawable.control_background)
-      setPadding(dp(12), 0, dp(12), 0)
-      minHeight = dp(if (lines > 1) 86 else 48)
-      if (password) {
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-      } else {
-        inputType = InputType.TYPE_CLASS_TEXT
-      }
-      if (lines > 1) {
-        minLines = lines
-        gravity = Gravity.TOP or Gravity.START
-        setSingleLine(false)
-      } else {
-        setSingleLine(true)
-      }
-    }
-    parent.addView(
-      input,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(4)
-        bottomMargin = dp(8)
-      }
-    )
-    return input
-  }
+  ): EditText = screenBuilder.addInput(label, value, parent, lines, password)
 
   private fun addSpinner(
     label: String,
     values: List<String>,
     selectedValue: String = "",
     parent: LinearLayout = nativeContent
-  ): Spinner {
-    addText(label, parent, 13f, true)
-    val spinner = Spinner(this).apply {
-      adapter = createSpinnerAdapter(values.ifEmpty { listOf("") })
-      setBackgroundResource(R.drawable.control_background)
-      setPadding(dp(10), 0, dp(10), 0)
-    }
-    val index = values.indexOf(selectedValue)
-    if (index >= 0) {
-      spinner.setSelection(index)
-    }
-    parent.addView(
-      spinner,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        dp(48)
-      ).apply {
-        topMargin = dp(4)
-        bottomMargin = dp(8)
-      }
-    )
-    return spinner
-  }
+  ): Spinner = screenBuilder.addSpinner(label, values, selectedValue, parent)
 
   private fun addCheckBox(
     label: String,
     checked: Boolean = false,
     parent: LinearLayout = nativeContent
-  ): CheckBox {
-    val checkBox = CheckBox(this).apply {
-      text = label
-      isChecked = checked
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      buttonTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-      setPadding(0, dp(6), 0, dp(6))
-    }
-    parent.addView(
-      checkBox,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(6)
-        bottomMargin = dp(6)
-      }
-    )
-    return checkBox
-  }
+  ): CheckBox = screenBuilder.addCheckBox(label, checked, parent)
 
   private fun addActionCard(
     tag: String,
@@ -2278,99 +2167,10 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     parent: LinearLayout = nativeContent,
     primary: Boolean = false,
     onClick: () -> Unit
-  ): MaterialButton {
-    val button = MaterialButton(this).apply {
-      text = label
-      isAllCaps = false
-      textSize = 14f
-      letterSpacing = 0f
-      minHeight = dp(52)
-      minimumHeight = dp(52)
-      cornerRadius = dp(7)
-      setPadding(dp(12), dp(7), dp(12), dp(7))
-      maxLines = 2
-      setTextColor(ContextCompat.getColor(this@MainActivity, if (primary) android.R.color.white else R.color.apsys_blue))
-      backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, if (primary) R.color.apsys_blue else android.R.color.white))
-      strokeWidth = if (primary) 0 else dp(1)
-      strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-      setOnClickListener { onClick() }
-    }
-    parent.addView(
-      button,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(4)
-      }
-    )
-    return button
-  }
+  ): MaterialButton = screenBuilder.addButton(label, parent, primary, onClick)
 
-  private fun addStatStrip(items: List<Pair<String, Int>>) {
-    val container = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(12), dp(12), dp(12), dp(12))
-      setBackgroundResource(R.drawable.atelier_soft_panel)
-    }
-    nativeContent.addView(
-      container,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(8)
-      }
-    )
-
-    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-      }
-      container.addView(
-        row,
-        LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-          if (rowIndex > 0) topMargin = dp(10)
-        }
-      )
-      rowItems.forEachIndexed { index, item ->
-        row.addView(
-          statCell(item.first, item.second),
-          LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            if (index > 0) leftMargin = dp(10)
-          }
-        )
-      }
-      if (rowItems.size == 1) {
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(10) })
-      }
-    }
-  }
-
-  private fun statCell(label: String, value: Int): LinearLayout {
-    return LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = dp(82)
-      setPadding(dp(12), dp(10), dp(12), dp(10))
-      setBackgroundResource(R.drawable.atelier_card_background)
-      addView(TextView(this@MainActivity).apply {
-        text = value.toString()
-        textSize = 31f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      })
-      addView(TextView(this@MainActivity).apply {
-        text = label
-        textSize = 14f
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      })
-    }
-  }
+  private fun addStatStrip(items: List<Pair<String, Int>>) =
+    screenBuilder.addStatStrip(items)
 
   private fun confirmAction(title: String, message: String, onConfirm: () -> Unit) {
     actionDialogPresenter.confirm(
@@ -3150,19 +2950,10 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     )
   }
 
-  private fun setSpinnerItems(spinner: Spinner, values: List<String>) {
-    spinner.adapter = createSpinnerAdapter(values)
-  }
+  private fun setSpinnerItems(spinner: Spinner, values: List<String>) =
+    screenBuilder.setSpinnerItems(spinner, values)
 
-  private fun createSpinnerAdapter(values: List<String>): ArrayAdapter<String> {
-    return ArrayAdapter(this, R.layout.spinner_item, values).also {
-      it.setDropDownViewResource(R.layout.spinner_dropdown_item)
-    }
-  }
-
-  private fun selected(spinner: Spinner): String {
-    return spinner.selectedItem?.toString().orEmpty()
-  }
+  private fun selected(spinner: Spinner): String = screenBuilder.selected(spinner)
 
   private fun cleanOptions(values: List<String>?): List<String> {
     return values.orEmpty()
@@ -3175,12 +2966,8 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     return categories.firstOrNull { it.nom == productName }?.id?.takeIf { it > 0 }
   }
 
-  private fun setSpinnerSelection(spinner: Spinner, value: String) {
-    val index = (0 until spinner.count).firstOrNull {
-      spinner.getItemAtPosition(it).toString() == value
-    }
-    if (index != null) spinner.setSelection(index)
-  }
+  private fun setSpinnerSelection(spinner: Spinner, value: String) =
+    screenBuilder.setSpinnerSelection(spinner, value)
 
   private fun productCategoryOptions(response: MobileDashboardResponse): List<ProductCategoryDto> {
     val categories = response.productCategories.orEmpty()

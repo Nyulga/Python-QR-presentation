@@ -5,13 +5,29 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L8 codé (écran affectation de lot), en attente build PO** ; L2..L7 validés (builds verts). **PO a tranché : cap ≤ ~1 000.**
-- Lots : **L0..L7 ✅ (builds verts)** · **L8 codé** (à builder). Roadmap restant : **L9 caméra/scanner · L10 verrou primitives (le plus gros gain)**.
-- MainActivity : **3 252 lignes** (départ 4 049 ; total -797, -20 %).
+- État : **L10 codé (verrou primitives → `NativeScreenBuilder`), en attente build PO** ; L2..L8 validés (builds verts). **PO a tranché : cap ≤ ~1 000.**
+- Lots : **L0..L8 ✅ (builds verts)** · **L10 codé** (à builder ; L9 caméra reportée après L10). Roadmap restant : **L9 caméra/scanner · L11+ machine à états scan + appels réseau (pour approcher 1 000)**.
+- MainActivity : **3 039 lignes** (départ 4 049 ; total -1 010, -25 %).
+- 🧹 À nettoyer en finition : imports désormais inutilisés dans MainActivity après L10 (ArrayAdapter, éventuellement Typeface/Gravity/InputType/ColorStateList si plus référencés) — **warnings seulement**, non bloquants ; `addActionCard` = **code mort** (aucun appelant module-wide depuis que L3a a extrait l'accueil) → à supprimer en finition (hors périmètre iso-strict de ce lot).
 - ⚠️ Leçon L7 : en ajoutant un renderer, **ne pas oublier la ligne `import com.apsystech.qrscanner.ui.<Renderer>`** dans MainActivity (chaque renderer a la sienne). Oubli au 1er build L7 → `Unresolved reference`, corrigé `bb70d66`.
 - 📌 Cadrage ≤ 1 000 : les **écrans** sont désormais tous extraits (démo, accueil, sélecteur, manuf., qualité, logistique, fiche produit, série admin, produits/histo/users/password, **affectation lot**). Le reste de MainActivity = **primitives UI (~400 L → L10), caméra/scanner (L9), machine à états scan/lot + méthodes réseau save*, login/menu/nav, cycle de vie**. Atteindre ≤ 1 000 exige L10 (primitives → `NativeScreenBuilder`) + L9 (caméra) + probablement extraire la **machine à états scan** et les **appels réseau** en contrôleurs cohésifs. À réévaluer après L9/L10.
 
-### Lot 8 — livré (à builder)
+### Lot 10 — livré (à builder) — LE PLUS GROS GAIN
+- Nouveau : `ui/NativeScreenBuilder.kt` = fabrique des primitives d'UI programmatique
+  (`dp`, `addCard`, `addText`, `addSection`, `addInput`, `addSpinner`, `addCheckBox`, `addButton`,
+  `addStatStrip` + `statCell` privé, `createSpinnerAdapter` privé, `setSpinnerItems`,
+  `setSpinnerSelection`, `selected`). Classe simple `(context: Context, rootProvider: () -> LinearLayout)`
+  — `rootProvider` lit `nativeContent` paresseusement (lateinit après onCreate).
+- MainActivity : les primitives privées homonymes deviennent des **délégués d'une ligne** vers
+  `screenBuilder` (les ~100 appelants internes + les overrides `ui*` de `NativeUiHost` + tous les
+  renderers **inchangés**). `statCell`/`createSpinnerAdapter` supprimés (internes, désormais dans le
+  builder). `dp` **reste** dans MainActivity (utilisé partout : caméra, etc.) ; le builder a son propre `dp`.
+- **Iso STRICT** : bodies copiés à l'identique (mêmes marges/tailles/couleurs/styles), seuls
+  `this`/`this@MainActivity`→`context` et `nativeContent`→`rootProvider()`. MainActivity 3252 → 3039.
+- Preuve : `assembleUltraDebug` + smoke visuel de plusieurs écrans (cartes, sections, spinners,
+  boutons, bandeau stats du dashboard) — rendu identique.
+
+### Lot 8 — livré ✅ (build vert 2026-07-08)
 - Nouveau : `ui/BatchAssignmentScreenRenderer.kt` = écran « Affectation Produit / sous-ensemble »
   du flux de lot (sélecteur lot + carte par n° série + enregistrer/retour). Même patron que L5d
   (helpers `productCategoryOptions`/`productFamilyOptions`/`bindProductCategorySpinners` en callbacks).
