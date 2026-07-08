@@ -5,8 +5,8 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5c codé (logistics), en attente build PO** ; L2/L3a/L4/L5a/L5b validés.
-- Lots : **L0..L5b ✅ (builds verts)** · **L5c codé** (à builder) · L5d à venir.
+- État : **L5c validé (build vert 2026-07-08)** ; L5d (product editor) analysé, prêt à coder.
+- Lots : **L0..L5c ✅ (builds verts)** · L5d à venir (dernier gros écran).
 - MainActivity : **3 494 lignes** (départ 4 049 ; total -555, -14 %).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
@@ -19,7 +19,32 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : build PO du Lot 5c → puis L5d (product editor, dernier gros écran).
+- Prochaine action : **L5d (product editor)** — plan turnkey ci-dessous (le + délicat).
+
+### Plan L5d — fiche produit / éditeur (analysé, prêt à coder — LE PLUS RISQUÉ)
+`renderProductEditor` (≈137 L) = le seul écran vraiment interactif. Points sensibles :
+- **Cascade Référence M20 (métier critique)** : fonctions locales `refreshReferences(preselectCode)`
+  et `updateReferenceDesignation()` + `var referenceOptions` muté, capturé par les listeners ET
+  par le bouton Enregistrer (garde-fou « référence obligatoire » = point c). **Tout ce bloc de
+  closures + le `var` restent ENSEMBLE dans `render()`** (locaux) — ne rien casser de la capture.
+- **2 listeners** `AdapterView.OnItemSelectedListener` (productSpinner → refreshReferences ;
+  referenceSpinner → updateReferenceDesignation).
+- **Déps externes à fournir** (pas encore sur `NativeUiHost`) : `selected(spinner)`,
+  `setSpinnerItems`, `setSpinnerSelection`, `categoryIdForName`, `productCategoryOptions`,
+  `productFamilyOptions`, `bindProductCategorySpinners`. Décision : **ajouter au host** les 3
+  primitives spinner génériques (`uiSelected`/`uiSetSpinnerItems`/`uiSetSpinnerSelection`,
+  réutiles ailleurs) ; passer en **callbacks** les helpers métier (`categoryIdForName`,
+  `productCategoryOptions`, `productFamilyOptions`, `bindProductCategorySpinners`) qui restent
+  dans l'Activity. `ProductAssignmentPayloadBuilder.apiProductValue` = static, import direct.
+- **Callbacks d'action** : `onSave = ::saveProductFromEditor` (11 args — méthode-référence OK),
+  `onHistory = { showHistoryScreen(it) }`, `onQuality = { showQualityScreen(it) }`.
+- Iso STRICT obligatoire : mêmes libellés, `lines=3` du commentaire, ordre des champs, textes
+  M20 (« Reference obligatoire … », « Creer un nouveau sous-ensemble »), logique du garde-fou
+  (referenceOptions non vide + selectedReferenceId null → message, sinon save). Build + smoke
+  fiche produit (scan → cascade réf → enregistrer) IMPÉRATIFS.
+
+### Après L5d : bilan lignes ; si > ~1 000, envisager le verrou primitives (déplacer
+`addCard/addText/... ` dans un builder). Sinon, finition KDoc (L6) + PR.
 
 ### Lot 5c — livré (à builder)
 - Nouveau : `ui/LogisticsActionsRenderer.kt` = rendu de l'écran bon de livraison (produits stock +
