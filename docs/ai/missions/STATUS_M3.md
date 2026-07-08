@@ -1,0 +1,42 @@
+# STATUS M3 - Decoupage API mobile
+- Mise a jour : 2026-07-08 15:18 +02:00
+- Branche : refactor/api-mobile-split @ merge origin/main local (poussee : en attente apres commit)
+- Etat : conflits PR resolus localement - push post-merge en attente
+- Lots : L0 d9a968b | L1 5f99759 | L2 33421d6 | L3 21c9ae6 | L4 1d41637 | correction worktree HEAD local
+- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:23 +02:00, inclus dans 43 tests mobiles cibles verts)
+- Tests : pytest tests -q => 413 passed, 2 warnings en 562.83s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; tests cibles post-merge 73 passed ; CI : a relancer apres push du merge origin/main v2.62.1
+- Demandes emises / recues : aucune
+- PR : https://github.com/Nyulga/Python-QR-Code/pull/17
+- Dependances de merge : push du merge origin/main, CI GitHub, puis merge PO de la PR #17 vers main.
+- Worktree : D:/missions/m3 (corrige le 2026-07-08 apres demarrage initial par erreur dans D:/New project). Le tronc D:/New project est revenu sur fix/tests-rate-guard-reset.
+- Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
+- Cartographie L1 :
+  - app/api/routes/mobile.py : 853 lignes, 9 routes, 19 helpers locaux.
+  - Routes dashboard/jeton : mobile_dashboard -> mobile/dashboard ; mobile_resolve_token -> mobile/resolve-token.
+  - Routes fabrication : mobile_manufacturing -> mobile/manufacturing ; mobile_manufacturing_save -> mobile/manufacturing/save ; mobile_manufacturing_stock -> mobile/manufacturing/stock ; mobile_manufacturing_bundle -> mobile/manufacturing/bundle.
+  - Routes logistique : mobile_logistique_context -> mobile/logistique/context ; mobile_ship -> mobile/ship ; mobile_bundle_list -> mobile/bundle/list.
+  - Helpers serial/payload champs partages : _mobile_serials, _custom_values_from_item, _specific_fields_by_serial.
+  - Helpers champs logistique : _norm_label, _order_number_from_data, _logistique_system_fields, _logistique_displayed_custom_fields, _dict_payload, _field_payload_value, _mobile_items_by_serial, _mobile_system_value, _mobile_custom_values, _logistique_custom_fields_for_product, _apply_mobile_logistique_fields, _missing_all_logistique_fields, _mobile_logistique_error.
+  - Helpers payloads domaine : _logistique_context_payload ; _manufacturing_payload.
+- Decoupage L2 realise :
+  - app/api/routes/mobile/__init__.py (26 L) : routeur agrege, ordre conserve, re-export test de _logistique_custom_fields_for_product et _specific_fields_by_serial.
+  - app/api/routes/mobile/dashboard.py (54 L) : dashboard + resolve-token.
+  - app/api/routes/mobile/manufacturing.py (324 L) : GET/save/stock/bundle fabrication.
+  - app/api/routes/mobile/manufacturing_payload.py (93 L) : payload contexte fabrication.
+  - app/api/routes/mobile/logistique.py (208 L) : contexte logistique, ship, bundle/list.
+  - app/api/routes/mobile/payload_fields.py (273 L) : serials/items, champs specifiques par serial, champs logistique, application/validation mobile.
+  - app/api/routes/mobile.py supprime ; aucun fichier du paquet > 350 L.
+  - Comparaison routes ancien/nouveau : identique (9 tuples methode, chemin, nom, ordre).
+- Renommage L3 realise :
+  - app/api/routes/helpers.py supprime.
+  - app/api/routes/request_parsing.py (35 L) : request_data, parsing JSON/CSV/form historique.
+  - app/api/routes/mobile_payloads.py (189 L) : mobile_session_payload, require_mobile_role, mobile_base_payload, mobile_product_payload, _selected_category.
+  - Imports mis a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et modules app/api/routes/mobile/*.py.
+  - Aucun import stale vers app.api.routes.helpers (rg OK).
+- Finition L4 realisee :
+  - Test de cablage ajoute : tests/test_api_mobile_split.py verrouille methode/chemin/nom/ordre des 9 routes mobiles.
+  - Version patch : 2.62.2 dans pyproject.toml et app/__init__.py (rebump apres main v2.62.1).
+  - CHANGELOG.md : entree 2.62.2 refactor(api) empilee au-dessus de 2.62.1.
+  - docs/ai/PROJECT_MEMORY.md : section M3 ajoutee.
+- Prochaine action : commit/push du merge origin/main, verifier CI GitHub, puis PO relit/merge la PR #17.
+- Risques / blocages : CI GitHub a relancer apres push ; PR #17 encore draft ; contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre non embarques.
