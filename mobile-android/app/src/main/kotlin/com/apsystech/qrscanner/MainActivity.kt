@@ -44,6 +44,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.apsystech.qrscanner.api.MobileApiResponseReader
+import com.apsystech.qrscanner.camera.CameraController
 import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
 import com.apsystech.qrscanner.demo.DemoScreenHost
 import com.apsystech.qrscanner.demo.DemoScreenPresenter
@@ -111,8 +112,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
   private lateinit var offlineScanStore: OfflineScanStore
-  private lateinit var scanner: BarcodeScanner
-  private lateinit var cameraExecutor: ExecutorService
+  private lateinit var cameraController: CameraController
 
   private val finishedManufacturingStatus = "Produit fabriqué"
   private val qualityInProgressStatus = "Contrôle qualité en cours"
@@ -175,8 +175,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private val apiResponseReader = MobileApiResponseReader(gson)
   private val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
   private val scans = mutableListOf<OfflineScan>()
-  private var camera: Camera? = null
-  private var cameraProvider: ProcessCameraProvider? = null
   private val scanDuplicateGuard = ScanDuplicateGuard()
   private val actionDialogPresenter by lazy { ActionDialogPresenter(this) }
   private val batchDialogPresenter by lazy { BatchDialogPresenter(this) }
@@ -303,7 +301,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
   private var currentNativeScreen: (() -> Unit)? = null
-  private var scannerZoomRatio = 0f
 
   private val fallbackProducts = listOf(
     "Numéro de série non affecté",
@@ -347,13 +344,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
     mobilePreferences = MobilePreferences(prefs)
     offlineScanStore = OfflineScanStore(prefs, gson)
-    scannerZoomRatio = mobilePreferences.scannerZoomRatio()
-    cameraExecutor = Executors.newSingleThreadExecutor()
-    scanner = BarcodeScanning.getClient(
-      BarcodeScannerOptions.Builder()
-        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-        .build()
-    )
+    cameraController = CameraController(this, mobilePreferences)
 
     bindViews()
     setupLists()
@@ -370,10 +361,8 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
 
   override fun onDestroy() {
     super.onDestroy()
-    cameraProvider?.unbindAll()
-    scanner.close()
+    cameraController.shutdown()
     toneGenerator.release()
-    cameraExecutor.shutdown()
   }
 
   private fun bindViews() {
@@ -578,16 +567,11 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       this,
       object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-          val zoomState = camera?.cameraInfo?.zoomState?.value ?: return false
-          val nextZoom = (zoomState.zoomRatio * detector.scaleFactor)
-            .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
-          camera?.cameraControl?.setZoomRatio(nextZoom)
-          scannerZoomRatio = nextZoom
-          return true
+          return cameraController.onScale(detector.scaleFactor)
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
-          mobilePreferences.saveScannerZoomRatio(scannerZoomRatio)
+          cameraController.onScaleEnd()
         }
       }
     )
@@ -884,8 +868,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   }
 
   private fun stopCamera() {
-    cameraProvider?.unbindAll()
-    camera = null
+    cameraController.stop()
   }
 
   private fun requestCameraIfNeeded() {
@@ -897,43 +880,17 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   }
 
   private fun startCamera() {
-    val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
-
-    cameraProviderFuture.addListener({
-      val provider = cameraProviderFuture.get()
-      cameraProvider = provider
-      val preview = Preview.Builder()
-        .build()
-        .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-      val analysis = ImageAnalysis.Builder()
-        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-        .build()
-        .also {
-          it.setAnalyzer(cameraExecutor, QrAnalyzer(scanner) { rawValue ->
-            runOnUiThread { handleQr(rawValue) }
-          })
+    cameraController.start(
+      lifecycleOwner = this,
+      previewView = previewView,
+      onRawQr = ::handleQr,
+      onReady = {
+        scanStatus.text = when (scannerMode) {
+          ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
+          ScannerMode.LOGISTICS -> "Scan logistique - vérifie Produit fabriqué + Stock"
         }
-
-      provider.unbindAll()
-      camera = provider.bindToLifecycle(
-        this,
-        CameraSelector.DEFAULT_BACK_CAMERA,
-        preview,
-        analysis
-      )
-      val zoomState = camera?.cameraInfo?.zoomState?.value
-      if (zoomState != null && scannerZoomRatio > 0f) {
-        val restoredZoom = scannerZoomRatio.coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
-        scannerZoomRatio = restoredZoom
-        camera?.cameraControl?.setZoomRatio(restoredZoom)
-      } else {
-        camera?.cameraControl?.setLinearZoom(0.05f)
       }
-      scanStatus.text = when (scannerMode) {
-        ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
-        ScannerMode.LOGISTICS -> "Scan logistique - vérifie Produit fabriqué + Stock"
-      }
-    }, ContextCompat.getMainExecutor(this))
+    )
   }
 
   private fun handleQr(rawValue: String) {
