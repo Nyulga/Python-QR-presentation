@@ -78,3 +78,34 @@ def test_next_parts_uses_same_numeric_width_and_static_start():
 
 def test_serial_prefix_has_no_arbitrary_length_limit():
     assert is_valid_serial_prefix("GLA123" * 20)
+
+
+def test_next_parts_simple_sequential_without_prefix_starts_at_one():
+    """Sans prefixe, la generation demarre a 0000001 en ignorant les seriaux prefixes."""
+    service = SerialService(FakeProductRepository(["AA0001", "AA0002"]))
+
+    result = service.next_parts("", "", preferred_width=7)
+
+    assert result["raw"] == "0000001"
+    assert result["preview"] == "0000001"
+
+
+def test_next_parts_simple_sequential_increments_existing_numeric():
+    """Seuls les seriaux purement numeriques de meme largeur comptent pour le prochain."""
+    service = SerialService(
+        FakeProductRepository(["0000001", "0000002", "AA0009"])
+    )
+
+    result = service.next_parts("", "", preferred_width=7)
+
+    assert result["raw"] == "0000003"
+
+
+def test_build_range_simple_sequential_without_prefix():
+    service = SerialService(FakeProductRepository())
+
+    assert service.build_range("", "", "0000001", 3) == [
+        "0000001",
+        "0000002",
+        "0000003",
+    ]

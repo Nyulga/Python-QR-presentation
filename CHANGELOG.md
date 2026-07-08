@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.58.1
+## 2.62.2
 
 **refactor(web) : couche application pour la logistique et la fin de fabrication — routes sans transactions (§10).**
 
@@ -25,6 +25,92 @@ d'URL, de message, de redirection, de permission, de schéma ; aucune migration)
   non couverte).
 
 Aucune migration Alembic, aucune dépendance, aucun changement de contrat API/UI.
+
+## 2.62.1
+
+**fix(serials) : numéro séquentiel simple sur 7 chiffres (au lieu de 8).**
+
+- la largeur par défaut de la génération séquentielle sans préfixe passe de 8 à
+  **7 chiffres** (`0000001`, `0000002`…), à la demande du PO (un zéro de moins).
+
+## 2.62.0
+
+**feat(qualite) : règles QC spécifiques à une référence, en plus du sous-ensemble.**
+
+- l'écran **Réglages → Règles QC** propose désormais les **références** comme
+  portée (puces « Références : … » sous le sous-ensemble courant), à côté de
+  « Produit complet » et des sous-ensembles ;
+- une référence démarre **sans contrôle** (pas de contrôles par défaut) : ses
+  règles **s'ajoutent** à celles de son sous-ensemble au moment du contrôle
+  (coexistence, jamais de remplacement) — le moteur de résolution le faisait déjà
+  (v2.31.0/v2.40.0), il ne manquait que l'écran pour créer ces règles ;
+- routes de réglages QC (création/màj/suppression + procédure PDF) valident et
+  conservent la portée référence (`reference_id`) ;
+- aucune migration (colonne `reference_id` déjà présente sur
+  `quality_control_rules`) ;
+- tests : `test_qc_reference_rules_ui.py` (création via l'écran + résolution
+  cumulative sous-ensemble + référence + isolation).
+
+## 2.61.0
+
+**feat(qualite) : procédure (texte d'aide + PDF) attachée à chaque point de contrôle.**
+
+- chaque règle/point de contrôle QC peut porter un **texte d'aide** (info-bulle
+  affichée à l'opérateur) et un **PDF de procédure uploadé** (« Ajouter un PDF »),
+  stocké en base (validé par magic bytes, 20 Mo max) ;
+- **réglages QC** (`/settings/quality-controls`) : champ d'aide par contrôle +
+  upload / consultation / retrait du PDF (formulaires dédiés via l'attribut
+  `form=`, sans JS inline) ;
+- **page opérateur** (`/quality`) : icône (i) avec le texte d'aide en info-bulle
+  et un lien pour ouvrir la procédure PDF, à côté de chaque contrôle ;
+- **service du PDF** : `GET /quality-controls/{id}/procedure.pdf` (tout utilisateur
+  connecté) et `GET /api/mobile/quality/procedure/{id}.pdf` (auth API, rôle scan) ;
+  le contexte `/api/mobile/quality` expose `help_text` et `has_procedure_pdf` par
+  règle pour l'APK ;
+- 4 colonnes ajoutées à `quality_control_rules` (**migration principale 0011**,
+  additive) : `help_text`, `procedure_pdf`, `procedure_pdf_filename`,
+  `procedure_pdf_content_type` ;
+- tests : `test_qc_procedure.py` (repo + upload/service web+mobile/suppression).
+
+⚠️ Déploiement : appliquer la migration `0011` avant le boot.
+
+## 2.60.0
+
+**feat(sav) : le bouton SAV de la fiche publique route vers le distributeur du client (email pré-rempli).**
+
+- nouveau référentiel **Distributeurs** (nom, email SAV, téléphone, site, actif)
+  et **correspondance client → distributeur** (le champ `client` du produit reste
+  un texte libre ; la correspondance ignore casse et espaces) — écran de réglages
+  `/settings/distributeurs` (admin) ;
+- tables `distributeurs` + `client_distributeurs` (**migration principale 0010**,
+  additive, aucun impact tant qu'aucune correspondance n'est saisie) ;
+- à la **synchronisation miroir**, le distributeur du client est résolu et son
+  email est embarqué dans le payload public via des entrées « méta » (`_sav_email`,
+  `_sav_title`) — **le nom du client n'est jamais exposé** ;
+- **fiche publique** : le bouton SAV ouvre un email pré-rempli (mailto) vers le
+  distributeur du client ; il surcharge le bouton SAV par famille, ou est
+  synthétisé si la famille n'en a pas ; repli sur le bouton par famille sinon ;
+- tests : `test_distributeurs.py`, `test_distributeurs_routes.py`,
+  `test_public_sav_distributeur.py` (filtrage des entrées méta + helper mailto).
+
+⚠️ Déploiement : appliquer la migration `0010` puis **relancer une synchro miroir**
+pour que les produits déjà expédiés récupèrent leur distributeur.
+
+## 2.59.0
+
+**feat(serials) : génération de numéros de série séquentielle simple, sans préfixe ni famille obligatoires.**
+
+- le **préfixe** et le **numéro de départ** deviennent **facultatifs** sur la page
+  « Générer des numéros » : laissés vides, l'application génère des numéros
+  séquentiels simples (`00000001`, `00000002`…), sans avoir à renseigner une
+  famille produit ;
+- si le numéro de départ est vide, le **prochain numéro disponible** est calculé
+  automatiquement (largeur 8 par défaut) — pour un préfixe donné ou en global ;
+- le comportement historique reste possible : en saisissant un préfixe et/ou un
+  numéro de départ, la génération par plage préfixée fonctionne comme avant ;
+- tests : `test_serial_service.py` (mode séquentiel sans préfixe) et
+  `test_serials_generate_route.py` (route de bout en bout : `00000001…` +
+  continuation de séquence).
 
 ## 2.58.0
 

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "distrib.title" %}
+{% set page_band_title_default = "Distributeurs SAV" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("distrib.subtitle", "Le bouton SAV de la fiche publique ouvre un email pré-rempli vers le distributeur du client. Sans correspondance, le bouton SAV par famille reste utilisé.") }}</p>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {# ─────────── Panneau 1 : Distributeurs ─────────── #}
+  <div class="ds-panel" style="margin-bottom:22px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("distrib.list_title", "Distributeurs") }}</span>
+      <span class="ds-muted-sm">{{ active_distributeurs | length }} {{ ui_text("distrib.active_count", "actif(s)") }}</span>
+    </div>
+
+    <div style="padding:18px">
+      {% if distributeurs %}
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="text-align:left;font-size:13px;color:var(--ds-muted,#667)">
+              <th style="padding:6px 8px">{{ ui_edit("distrib.col_name", "Nom") }}</th>
+              <th style="padding:6px 8px">{{ ui_edit("distrib.col_email", "Email SAV") }}</th>
+              <th style="padding:6px 8px">{{ ui_edit("distrib.col_status", "Statut") }}</th>
+              <th style="padding:6px 8px;text-align:right">{{ ui_edit("distrib.col_actions", "Actions") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in distributeurs %}
+              <tr style="border-top:1px solid var(--ds-border,#e5e7eb)">
+                <td style="padding:9px 8px;font-weight:600">{{ d.nom }}</td>
+                <td style="padding:9px 8px">{{ d.email_sav }}</td>
+                <td style="padding:9px 8px">
+                  {% if d.actif %}
+                    <span style="font-size:12px;padding:2px 10px;border-radius:6px;background:rgba(34,153,84,.14);color:#1e7e42">{{ ui_text("distrib.status_active", "Actif") }}</span>
+                  {% else %}
+                    <span style="font-size:12px;padding:2px 10px;border-radius:6px;background:rgba(120,120,120,.14);color:#777">{{ ui_text("distrib.status_inactive", "Inactif") }}</span>
+                  {% endif %}
+                </td>
+                <td style="padding:9px 8px;text-align:right;white-space:nowrap">
+                  <details>
+                    <summary class="ds-btn ds-btn-ghost" style="display:inline-flex;cursor:pointer;list-style:none">
+                      <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">edit</span>
+                    </summary>
+                    <form method="post" action="/settings/distributeurs" style="margin-top:10px;display:grid;gap:8px;text-align:left">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="action" value="update">
+                      <input type="hidden" name="distributeur_id" value="{{ d.id }}">
+                      <input type="text" name="nom" value="{{ d.nom }}" maxlength="150" required placeholder="{{ ui_text('distrib.ph_name', 'Nom du distributeur') }}">
+                      <input type="email" name="email_sav" value="{{ d.email_sav }}" maxlength="190" required placeholder="sav@distributeur.fr">
+                      <input type="text" name="telephone" value="{{ d.telephone or '' }}" maxlength="50" placeholder="{{ ui_text('distrib.ph_phone', 'Téléphone (option)') }}">
+                      <input type="text" name="site_url" value="{{ d.site_url or '' }}" maxlength="255" placeholder="{{ ui_text('distrib.ph_site', 'Site web (option)') }}">
+                      <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+                        <input type="checkbox" name="actif" value="1" {% if d.actif %}checked{% endif %}> {{ ui_text("distrib.field_active", "Actif") }}
+                      </label>
+                      <button class="ds-btn ds-btn-gold" type="submit">{{ ui_edit("distrib.save", "Enregistrer") }}</button>
+                    </form>
+                  </details>
+                  <form method="post" action="/settings/distributeurs" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="distributeur_id" value="{{ d.id }}">
+                    <button class="ds-btn ds-btn-ghost" type="submit" aria-label="{{ ui_text('distrib.delete', 'Supprimer') }}">
+                      <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">delete</span>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="ds-muted-sm">{{ ui_text("distrib.empty", "Aucun distributeur pour le moment.") }}</p>
+      {% endif %}
+
+      {# Ajout d'un distributeur #}
+      <div style="border-top:1px solid var(--ds-border,#e5e7eb);margin-top:14px;padding-top:16px">
+        <div class="ds-muted-sm" style="margin-bottom:8px">{{ ui_edit("distrib.add_title", "Ajouter un distributeur") }}</div>
+        <form method="post" action="/settings/distributeurs" style="display:grid;gap:10px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="create">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+            <input type="text" name="nom" maxlength="150" required placeholder="{{ ui_text('distrib.ph_name', 'Nom du distributeur') }}">
+            <input type="email" name="email_sav" maxlength="190" required placeholder="sav@distributeur.fr">
+            <input type="text" name="telephone" maxlength="50" placeholder="{{ ui_text('distrib.ph_phone', 'Téléphone (option)') }}">
+            <input type="text" name="site_url" maxlength="255" placeholder="{{ ui_text('distrib.ph_site', 'Site web (option)') }}">
+          </div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+              <input type="checkbox" name="actif" value="1" checked> {{ ui_text("distrib.field_active", "Actif") }}
+            </label>
+            <button class="ds-btn ds-btn-gold" type="submit" style="margin-left:auto">
+              <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
+              {{ ui_edit("distrib.add_button", "Ajouter") }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# ─────────── Panneau 2 : Correspondance client → distributeur ─────────── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("distrib.map_title", "Correspondance client → distributeur") }}</span>
+    </div>
+
+    <div style="padding:18px">
+      <p class="ds-muted-sm" style="margin-bottom:12px">{{ ui_help("distrib.map_help", "Le nom du client est celui saisi à l'expédition. La correspondance ignore la casse et les espaces.") }}</p>
+
+      {% if mappings %}
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="text-align:left;font-size:13px;color:var(--ds-muted,#667)">
+              <th style="padding:6px 8px">{{ ui_edit("distrib.map_col_client", "Client") }}</th>
+              <th style="padding:6px 8px">{{ ui_edit("distrib.map_col_distrib", "Distributeur") }}</th>
+              <th style="padding:6px 8px;text-align:right">{{ ui_edit("distrib.map_col_remove", "Retirer") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in mappings %}
+              <tr style="border-top:1px solid var(--ds-border,#e5e7eb)">
+                <td style="padding:9px 8px;font-weight:600">{{ m.client }}</td>
+                <td style="padding:9px 8px">
+                  {% if m.distributeur %}{{ m.distributeur.nom }}{% else %}<span class="ds-muted-sm">{{ ui_text("distrib.map_orphan", "(distributeur supprimé)") }}</span>{% endif %}
+                </td>
+                <td style="padding:9px 8px;text-align:right">
+                  <form method="post" action="/settings/distributeurs/mapping" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="remove">
+                    <input type="hidden" name="client" value="{{ m.client }}">
+                    <button class="ds-btn ds-btn-ghost" type="submit" aria-label="{{ ui_text('distrib.map_remove', 'Retirer la correspondance') }}">
+                      <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">close</span>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="ds-muted-sm">{{ ui_text("distrib.map_empty", "Aucune correspondance pour le moment.") }}</p>
+      {% endif %}
+
+      {# Ajout d'une correspondance #}
+      <div style="border-top:1px solid var(--ds-border,#e5e7eb);margin-top:14px;padding-top:16px">
+        <div class="ds-muted-sm" style="margin-bottom:8px">{{ ui_edit("distrib.map_add_title", "Ajouter une correspondance") }}</div>
+        {% if active_distributeurs %}
+          <form method="post" action="/settings/distributeurs/mapping" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="set">
+            <input type="text" name="client" maxlength="150" required placeholder="{{ ui_text('distrib.map_ph_client', 'Nom du client') }}" style="flex:1;min-width:150px">
+            <select name="distributeur_id" required style="flex:1;min-width:150px">
+              {% for d in active_distributeurs %}
+                <option value="{{ d.id }}">{{ d.nom }}</option>
+              {% endfor %}
+            </select>
+            <button class="ds-btn ds-btn-gold" type="submit">
+              <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">link</span>
+              {{ ui_edit("distrib.map_add_button", "Associer") }}
+            </button>
+          </form>
+        {% else %}
+          <p class="ds-muted-sm">{{ ui_text("distrib.map_need_distrib", "Ajoutez d'abord un distributeur actif.") }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

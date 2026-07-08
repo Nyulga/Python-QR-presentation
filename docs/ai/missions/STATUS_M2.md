@@ -1,7 +1,8 @@
 # STATUS M2 — Couche application logistique/fin de fab
 - Mise à jour : 2026-07-08
 - Branche : refactor/web-application-logistique (poussée : oui)
-- État : **TERMINÉ** — PR #18 ouverte (https://github.com/Nyulga/Python-QR-Code/pull/18), en attente de merge PO
+- État : **TERMINÉ** — PR #18 (https://github.com/Nyulga/Python-QR-Code/pull/18), `main` re-mergé (collision version résolue → **v2.62.2**, main était passé à 2.62.1), en attente de merge PO
+- Collision résolue : main avait avancé v2.59→2.62.1 (features Mission 3) pendant M2 ; 3 conflits admin seulement (version + CHANGELOG), 0 conflit de code ; rebump 2.62.2, CHANGELOG empilé, suite complète **421 passed**
 - Lots : L0 ✅ | L1 ✅ pilote | L2 ✅ logistique (0/0) | L3 ✅ fin de fab (0/0) | L4 ✅ common.py éclaté | L5 ✅ version 2.58.1 + CHANGELOG + PROJECT_MEMORY + PR
 - Compteur : logistique.py = **0/0** ✅ ; manufacturing.py = **0/0** ✅ → **total campagne 0 commit()/0 rollback() dans les 2 routes** 🎯
 - Tests : pytest 397 passed / 0 skipped (Docker dispo, MariaDB inclus), suite complète (2026-07-08 8 min 16) ; ruff : baseline 4 OK. Nouveaux tests unitaires use-cases : expedier + ship route + manufacturing (mise en stock/bundle/suppression)

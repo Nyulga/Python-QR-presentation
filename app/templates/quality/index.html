@@ -193,6 +193,14 @@
                             {% else %}
                               <small class="qc-nonblocking-badge">Non bloquant</small>
                             {% endif %}
+                            {% if rule.help_text %}
+                              <span class="material-symbols-rounded" style="font-size:15px;vertical-align:-2px;color:var(--text-muted);cursor:help" title="{{ rule.help_text }}" aria-label="{{ rule.help_text }}">info</span>
+                            {% endif %}
+                            {% if rule.has_procedure_pdf %}
+                              <a href="/quality-controls/{{ rule.id }}/procedure.pdf" target="_blank" rel="noopener" title="{{ ui_text('quality.open_procedure', 'Ouvrir la procédure PDF') }}" style="text-decoration:none;vertical-align:-2px">
+                                <span class="material-symbols-rounded" style="font-size:15px;color:var(--blue-innled,#1267d8)" aria-hidden="true">picture_as_pdf</span>
+                              </a>
+                            {% endif %}
                           </span>
                           <select name="quality_check_{{ product.serial }}_{{ rule_key }}">
                             {% for value, label in quality_options %}
