@@ -3,6 +3,7 @@ package com.apsystech.qrscanner.ui
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import com.apsystech.qrscanner.CustomFieldDto
 import com.google.android.material.button.MaterialButton
@@ -35,8 +36,16 @@ interface NativeUiHost {
     /** Bouton ajouté à [parent]. */
     fun uiButton(label: String, parent: LinearLayout, primary: Boolean, onClick: () -> Unit): MaterialButton
 
-    /** Champ de saisie (prérempli avec [value]) ajouté à [parent]. */
-    fun uiInput(label: String, value: String, parent: LinearLayout): EditText
+    /** Champ de saisie (prérempli avec [value], [lines] lignes) ajouté à [parent]. */
+    fun uiInput(label: String, value: String, parent: LinearLayout, lines: Int = 1): EditText
+
+    /** Liste déroulante ([values], présélection [selectedValue]) ajoutée à [parent]. */
+    fun uiSpinner(
+        label: String,
+        values: List<String>,
+        selectedValue: String,
+        parent: LinearLayout,
+    ): Spinner
 
     /** Case à cocher ajoutée à [parent]. */
     fun uiCheckBox(label: String, checked: Boolean, parent: LinearLayout): CheckBox

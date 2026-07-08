@@ -75,13 +75,13 @@ import com.apsystech.qrscanner.ui.NativeUiHost
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
 import com.apsystech.qrscanner.ui.QualityOverwriteWarning
 import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
-import com.apsystech.qrscanner.ui.QualityCheckEditor
 import com.apsystech.qrscanner.ui.QualityFlowDialogPresenter
 import com.apsystech.qrscanner.manufacturing.ManufacturingPayloadBuilder
 import com.apsystech.qrscanner.product.ProductAssignmentPayloadBuilder
 import com.apsystech.qrscanner.quality.QualityBatchOutcome
 import com.apsystech.qrscanner.quality.QualityPayloadBuilder
 import com.apsystech.qrscanner.ui.QualityEditor
+import com.apsystech.qrscanner.ui.QualityScreenRenderer
 import com.apsystech.qrscanner.ui.ScanListRenderer
 import com.apsystech.qrscanner.ui.ScannerModePickerRenderer
 import com.apsystech.qrscanner.ui.SerialTableRenderer
@@ -207,6 +207,13 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onSaveFinish = ::saveManufacturingFinish,
       onSaveStock = ::saveManufacturingStock,
       onSaveBundle = ::saveManufacturingBundle
+    )
+  }
+  private val qualityScreenRenderer by lazy {
+    QualityScreenRenderer(
+      host = this,
+      onRenderFeedback = ::showQualityFeedback,
+      onSaveQuality = ::saveQuality
     )
   }
   private var currentIndex = -1
@@ -700,8 +707,15 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     onClick: () -> Unit
   ): MaterialButton = addButton(label, parent, primary, onClick)
 
-  override fun uiInput(label: String, value: String, parent: LinearLayout): EditText =
-    addInput(label, value, parent)
+  override fun uiInput(label: String, value: String, parent: LinearLayout, lines: Int): EditText =
+    addInput(label, value, parent, lines)
+
+  override fun uiSpinner(
+    label: String,
+    values: List<String>,
+    selectedValue: String,
+    parent: LinearLayout
+  ): Spinner = addSpinner(label, values, selectedValue, parent)
 
   override fun uiCheckBox(label: String, checked: Boolean, parent: LinearLayout): CheckBox =
     addCheckBox(label, checked, parent)
@@ -2912,70 +2926,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.quality(serial, batchQuery) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      showQualityFeedback(feedback ?: response)
-      val editors = mutableListOf<QualityEditor>()
-      val options = qualityOptions(response.qualityLabels)
-      response.products.orEmpty().forEach { product ->
-        val card = addCard()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("${product.serial.orEmpty()} - $productLabel", card, 15f, true)
-        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
-        val quality = response.qualityBySerial?.get(product.serial.orEmpty())
-        val plan = response.qualityPlanBySerial?.get(product.serial.orEmpty())
-        val currentStep = plan?.currentStep ?: quality?.currentStep ?: 1
-        val currentStepName = plan?.currentStepName.orEmpty().ifBlank { "Etape $currentStep" }
-        addText(
-          "$currentStepName - ${(plan?.completedSteps ?: quality?.completedSteps ?: 0)} / ${(plan?.totalSteps ?: quality?.totalSteps ?: 1)} etape(s) validee(s)",
-          card,
-          13f,
-          true
-        )
-        val rules = plan?.currentRules
-          .orEmpty()
-          .ifEmpty {
-            response.qualityRulesByProduct
-              ?.get(product.produit.orEmpty())
-              .orEmpty()
-              .filter { (it.stepOrder ?: 1) == currentStep }
-          }
-          .ifEmpty { defaultQualityRules(product.produit.orEmpty(), currentStep, currentStepName) }
-        val savedByLabel = quality?.checks.orEmpty().associateBy { it.label }
-        val checkEditors = rules.mapIndexed { index, rule ->
-          val label = rule.label.orEmpty().ifBlank { "Controle ${index + 1}" }
-          val displayLabel = if (rule.isBlocking) "$label (bloquant)" else "$label (non bloquant)"
-          val saved = savedByLabel[label]?.value ?: "en_attente"
-          QualityCheckEditor(
-            rule = rule,
-            spinner = addSpinner(displayLabel, options.map { it.second }, qualityLabel(options, saved), card)
-          )
-        }
-        val commentInput = addInput("Commentaire qualite", quality?.commentaire.orEmpty(), card, lines = 2)
-        val moveToStockInput = addCheckBox(
-          "Fiche fin fabrication requise avant stock",
-          checked = false,
-          parent = card
-        )
-        moveToStockInput.isEnabled = false
-        editors.add(
-          QualityEditor(
-            serial = product.serial.orEmpty(),
-            checkEditors = checkEditors,
-            commentInput = commentInput,
-            moveToStockInput = moveToStockInput,
-            options = options,
-            qualityStep = currentStep
-          )
-        )
-      }
-      if (editors.isEmpty()) {
-        addText("Aucun controle qualite en attente.", textSize = 15f, bold = true)
-      } else {
-        addButton("Enregistrer le controle qualite", primary = true) {
-          saveQuality(editors, cleanBatch)
-        }
-      }
+      qualityScreenRenderer.render(response, feedback, cleanBatch)
     }
   }
 
@@ -3001,29 +2952,8 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     return if (feedback.isBlank()) base else "$base\n\n$feedback"
   }
 
-  private fun qualityOptions(labels: Map<String, String>?): List<Pair<String, String>> {
-    val source = labels ?: mapOf(
-      "en_attente" to "A controler",
-      "ok" to "Controle OK",
-      "ko" to "Non conforme"
-    )
-    return listOf("en_attente", "ok", "ko").map { value -> value to (source[value] ?: value) }
-  }
-
-  private fun qualityLabel(options: List<Pair<String, String>>, value: String?): String {
-    return options.firstOrNull { it.first == value }?.second ?: options.first().second
-  }
-
   private fun qualityValue(options: List<Pair<String, String>>, label: String): String {
     return options.firstOrNull { it.second == label }?.first ?: options.first().first
-  }
-
-  private fun defaultQualityRules(productName: String, stepOrder: Int = 1, stepName: String = "Etape 1"): List<QualityRuleDto> {
-    return listOf(
-      QualityRuleDto(productName = productName, label = "Controle visuel", stepOrder = stepOrder, stepName = stepName, sortOrder = 1, isDefault = true),
-      QualityRuleDto(productName = productName, label = "Controle fonctionnel", stepOrder = stepOrder, stepName = stepName, sortOrder = 2, isDefault = true),
-      QualityRuleDto(productName = productName, label = "Controle etiquette", stepOrder = stepOrder, stepName = stepName, sortOrder = 3, isDefault = true)
-    )
   }
 
   private fun saveQuality(editors: List<QualityEditor>, batchSerials: List<String> = emptyList()) {

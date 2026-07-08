@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5a validé (build vert 2026-07-08)** ; L5b (quality) analysé, prêt à coder.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅ (build vert)** · L5b/c/d à venir.
-- MainActivity : **3 602 lignes** (départ 4 049 ; total -447).
+- État : **L5b codé (quality), en attente build PO** ; L2/L3a/L4/L5a validés.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅** · **L5b codé** (à builder) · L5c/d à venir.
+- MainActivity : **3 533 lignes** (départ 4 049 ; total -516).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,7 +19,19 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : **L5b (quality)** — plan turnkey ci-dessous.
+- Prochaine action : build PO du Lot 5b → puis L5c (logistics), L5d (product editor).
+
+### Lot 5b — livré (à builder)
+- Nouveau : `ui/QualityScreenRenderer.kt` = rendu de l'écran QC (par produit : étape, contrôles
+  spinner par règle, commentaire), + les 3 helpers purs déplacés (`qualityOptions`, `qualityLabel`,
+  `defaultQualityRules`). Le bloc rendait **en ligne** dans `loadNativeScreen` → désormais
+  `updateCsrf` + `qualityScreenRenderer.render(response, feedback, cleanBatch)`.
+- `NativeUiHost` étendu : ajout `uiSpinner(...)` + paramètre `lines: Int = 1` sur `uiInput`
+  (le défaut préserve les appels manufacturing à 3 args). Délégations MainActivity ajoutées.
+- Restés dans MainActivity (partagés save/dialogue) : `qualityFeedbackLines`, `qualityDialogMessage`,
+  `qualityValue` ; `showQualityFeedback` passé en callback. Import `QualityCheckEditor` retiré (inutile).
+- **Iso** : mêmes libellés « (bloquant)/(non bloquant) », « en_attente », ordre, `lines=2` du commentaire.
+  MainActivity 3602 → 3533. Preuve attendue : `assembleUltraDebug` + smoke contrôle qualité.
 
 ### Plan L5b — écran qualité (analysé, prêt à coder)
 - `showQualityScreen` rend **en ligne** dans le callback `loadNativeScreen` (pas de méthode
