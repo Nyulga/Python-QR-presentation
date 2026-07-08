@@ -81,6 +81,7 @@ import com.apsystech.qrscanner.quality.QualityBatchOutcome
 import com.apsystech.qrscanner.quality.QualityPayloadBuilder
 import com.apsystech.qrscanner.ui.QualityEditor
 import com.apsystech.qrscanner.ui.ScanListRenderer
+import com.apsystech.qrscanner.ui.ScannerModePickerRenderer
 import com.apsystech.qrscanner.ui.SerialTableRenderer
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
@@ -188,6 +189,13 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
   // MainActivity ne garde que la mise en page d'écran (useNativeHomeLayout) et le chargement.
   private val atelierHomeRenderer by lazy {
     AtelierHomeRenderer(this, ::dp, ::addText, ::showScannerModePicker)
+  }
+  // Lot 4 (éclatement) : le rendu du sélecteur de mode scan est délégué à un renderer dédié ;
+  // MainActivity garde la commutation de panneaux (câblage) dans showScannerModePicker.
+  private val scannerModePickerRenderer by lazy {
+    ScannerModePickerRenderer(this, ::dp, ::addText, ::showAtelierHomeScreen) { mode ->
+      showScannerScreen(mode)
+    }
   }
   private var currentIndex = -1
   private var activeSiteUrl = ""
@@ -2011,185 +2019,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost {
     webPanel.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
     nativeContent.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
 
-    addScannerModeHeader()
-
-    val body = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = resources.displayMetrics.heightPixels - dp(120)
-      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
-      setPadding(dp(26), dp(22), dp(26), dp(116))
-    }
-    nativeContent.addView(
-      body,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    addText("Que voulez-vous scanner ?", body, 19f, true).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      setPadding(0, 0, 0, dp(4))
-    }
-    addText(
-      "Choisissez le mode adapté à votre poste. La liste de scan en cours est propre à chaque mode.",
-      body,
-      13f,
-      false
-    ).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      setLineSpacing(0f, 1.18f)
-      setPadding(0, 0, 0, dp(22))
-    }
-
-    addScannerModeCard(
-      parent = body,
-      icon = "▣",
-      eyebrow = "LOT DE FABRICATION",
-      title = "Scan production",
-      description = "Scanner le lot atelier, vérifier les numéros, affecter le type, lancer les contrôles qualité puis la mise en stock.",
-      iconBackground = R.drawable.atelier_mode_icon_production
-    ) {
-      showScannerScreen(ScannerMode.PRODUCTION_BATCH)
-    }
-    addScannerModeCard(
-      parent = body,
-      icon = "■",
-      eyebrow = "STOCK → EXPÉDITION",
-      title = "Scan logistique",
-      description = "Vérifier les produits en stock, préparer l’expédition, créer un bundle et expédier.",
-      iconBackground = R.drawable.atelier_mode_icon_logistics
-    ) {
-      showScannerScreen(ScannerMode.LOGISTICS)
-    }
-
-    if (BuildConfig.OFFLINE_DEMO) {
-      addText(
-        "ⓘ  Mode ultra debug actif : données simulées, sans NAS ni API.",
-        body,
-        12f,
-        false
-      ).apply {
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-        setPadding(dp(4), dp(10), 0, 0)
-      }
-    }
-  }
-
-  private fun addScannerModeHeader() {
-    val header = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      minimumHeight = dp(120)
-      setBackgroundResource(R.drawable.atelier_home_header_background)
-      setPadding(dp(26), dp(28), dp(26), dp(16))
-    }
-    nativeContent.addView(
-      header,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    header.addView(TextView(this).apply {
-      text = "‹"
-      gravity = Gravity.CENTER
-      textSize = 34f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-      setBackgroundResource(R.drawable.atelier_mode_back_button)
-      setOnClickListener { showAtelierHomeScreen() }
-    }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
-
-    val titles = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_VERTICAL
-    }
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText("Scanner un QR", titles, 18f, true).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    }
-    addText("CHOISIR LE MODE", titles, 10f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(0, dp(2), 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-    }
-
-    if (BuildConfig.OFFLINE_DEMO) {
-      header.addView(TextView(this).apply {
-        text = "• DÉMO"
-        gravity = Gravity.CENTER
-        textSize = 10f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-        setBackgroundResource(R.drawable.atelier_demo_badge)
-      }, LinearLayout.LayoutParams(dp(58), dp(26)))
-    }
-  }
-
-  private fun addScannerModeCard(
-    parent: LinearLayout,
-    icon: String,
-    eyebrow: String,
-    title: String,
-    description: String,
-    iconBackground: Int,
-    onClick: () -> Unit
-  ) {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(150)
-      setPadding(dp(20), dp(18), dp(18), dp(18))
-      setBackgroundResource(R.drawable.atelier_mode_card_background)
-      setOnClickListener { onClick() }
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { bottomMargin = dp(16) }
-    )
-
-    card.addView(TextView(this).apply {
-      text = icon
-      gravity = Gravity.CENTER
-      textSize = 22f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
-      setBackgroundResource(iconBackground)
-    }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(14) })
-
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText(eyebrow, texts, 10f, true).apply {
-      letterSpacing = 0.16f
-      setPadding(0, 0, 0, dp(2))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
-    }
-    addText(title, texts, 19f, true).apply {
-      setPadding(0, 0, 0, dp(10))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-    }
-    addText(description, texts, 13f, false).apply {
-      setPadding(0, 0, 0, 0)
-      setLineSpacing(0f, 1.18f)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-    }
-
-    card.addView(TextView(this).apply {
-      text = "›"
-      gravity = Gravity.CENTER
-      textSize = 30f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      alpha = 0.42f
-    }, LinearLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT))
+    scannerModePickerRenderer.render(nativeContent)
   }
   private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
     val card = LinearLayout(this).apply {

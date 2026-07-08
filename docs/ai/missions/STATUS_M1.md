@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L3a validé (build vert 2026-07-08)** ; prêt pour la suite (cible = écrans UD lourds).
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅ (build vert)** · **L3a ✅ (accueil, build vert)** · L4/L5 à venir.
-- MainActivity : **3 824 lignes** (départ 4 049 ; L2 -53, L3a -172).
+- État : **L4 codé (sélecteur mode scan), en attente build PO** ; L2 + L3a validés.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅ (build vert)** · **L4 codé** (à builder) · L5 à venir.
+- MainActivity : **3 654 lignes** (départ 4 049 ; L2 -53, L3a -172, L4 -170 ; total -395).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -15,9 +15,21 @@
   du daemon Kotlin / OOM ; guillemets obligatoires en PowerShell). `local.properties` recopié dans
   le worktree (gitignoré). Tests Kotlin : inchangés (pas de builder pur ajouté ce lot).
 - Demandes émises : aucune.
-- Demandes reçues : aucune.
+- Demandes reçues : **PARKÉE** — nouvelle mission mobile « procédure QC » (contrat
+  `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
+  APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : Lot 4 — extraire les gros écrans UI programmatiques (voir §Révision du plan).
+- Prochaine action : build PO du Lot 4 → puis Lot 5 (gros écrans métier).
+
+### Lot 4 — livré (à builder)
+- Nouveau : `ui/ScannerModePickerRenderer.kt` (~230 L) = rendu du sélecteur de mode scan
+  (bandeau retour + carte « Scan production » + carte « Scan logistique » + note démo).
+- Découplé par lambdas : `activity` + `::dp` + `::addText` + `onBack` (=showAtelierHomeScreen)
+  + `onModeSelected` (=showScannerScreen(mode)). `showScannerModePicker` garde la commutation
+  de panneaux (câblage) puis appelle `render(nativeContent)`.
+- Retirés de MainActivity : `addScannerModeHeader` + `addScannerModeCard`. Diff = 9 ins / 179 del.
+- **Iso** : mêmes libellés (é/→/'/▣/■/ⓘ/DÉMO conservés au caractère près), tailles, ordre.
+- Preuve attendue : `assembleUltraDebug` + smoke « Scanner un QR » (accueil → sélecteur → mode).
 
 ### Révision du plan après L3a (finding SKILL §14)
 Le vrai gain de « login/menu/nav » était l'accueil (L3a, fait). Le reste **reste dans l'Activity** :
