@@ -1,13 +1,13 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 10:58 +02:00
-- Branche : refactor/api-mobile-split @ d9a968b + Lot 1 local (poussee : non, push bloque sans autorisation explicite du PO)
+- Mise a jour : 2026-07-08 11:11 +02:00
+- Branche : refactor/api-mobile-split @ 5f99759 + Lot 2 local (poussee : non, push bloque sans autorisation explicite du PO)
 - Etat : en cours
-- Lots : L0 commit local d9a968b, push bloque | L1 termine localement | L2 en attente | L3 en attente | L4 en attente
-- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 10:54 +02:00, inclus dans 42 tests mobiles cibles verts)
-- Tests : pytest tests -q => 364 passed, 24 skipped, 3 warnings en 234.42s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; CI : non lancee
+- Lots : L0 commit local d9a968b, push bloque | L1 commit local 5f99759 | L2 termine localement | L3 en attente | L4 en attente
+- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:07 +02:00, inclus dans 42 tests mobiles cibles verts)
+- Tests : pytest tests -q => 364 passed, 24 skipped, 3 warnings en 225.21s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes/mobile OK ; CI : non lancee
 - Demandes emises / recues : aucune
 - Dependances de merge : aucune identifiee
-- Coordination : refs origin/refactor/mobile-mainactivity-split, origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin ; seule ref proche visible : origin/refactor/mobile-solid-m16-m21.
+- Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
 - Cartographie L1 :
   - app/api/routes/mobile.py : 853 lignes, 9 routes, 19 helpers locaux.
   - Routes dashboard/jeton : mobile_dashboard -> mobile/dashboard ; mobile_resolve_token -> mobile/resolve-token.
@@ -16,14 +16,17 @@
   - Helpers serial/payload champs partages : _mobile_serials, _custom_values_from_item, _specific_fields_by_serial.
   - Helpers champs logistique : _norm_label, _order_number_from_data, _logistique_system_fields, _logistique_displayed_custom_fields, _dict_payload, _field_payload_value, _mobile_items_by_serial, _mobile_system_value, _mobile_custom_values, _logistique_custom_fields_for_product, _apply_mobile_logistique_fields, _missing_all_logistique_fields, _mobile_logistique_error.
   - Helpers payloads domaine : _logistique_context_payload ; _manufacturing_payload.
-- Plan de decoupage L2 :
-  - app/api/routes/mobile/__init__.py : agregation des sous-routeurs en un routeur unique ; re-export limite de _logistique_custom_fields_for_product et _specific_fields_by_serial pour conserver les tests existants.
-  - app/api/routes/mobile/dashboard.py : dashboard + resolve-token.
-  - app/api/routes/mobile/manufacturing.py : payload fabrication + GET/save/stock/bundle.
-  - app/api/routes/mobile/logistique.py : contexte logistique + ship + bundle/list.
-  - app/api/routes/mobile/payload_fields.py : parsing serials/items, champs specifiques par serial, champs logistique, application/validation des champs mobiles.
+- Decoupage L2 realise :
+  - app/api/routes/mobile/__init__.py (26 L) : routeur agrege, ordre conserve, re-export test de _logistique_custom_fields_for_product et _specific_fields_by_serial.
+  - app/api/routes/mobile/dashboard.py (50 L) : dashboard + resolve-token.
+  - app/api/routes/mobile/manufacturing.py (323 L) : GET/save/stock/bundle fabrication.
+  - app/api/routes/mobile/manufacturing_payload.py (93 L) : payload contexte fabrication.
+  - app/api/routes/mobile/logistique.py (207 L) : contexte logistique, ship, bundle/list.
+  - app/api/routes/mobile/payload_fields.py (273 L) : serials/items, champs specifiques par serial, champs logistique, application/validation mobile.
+  - app/api/routes/mobile.py supprime ; aucun fichier du paquet > 350 L.
+  - Comparaison routes ancien/nouveau : identique (9 tuples methode, chemin, nom, ordre).
 - Plan renommage L3 :
   - app/api/routes/helpers.py sera remplace par des noms explicites : app/api/routes/request_parsing.py pour request_data ; app/api/routes/mobile_payloads.py pour mobile_session_payload, require_mobile_role, mobile_base_payload, mobile_product_payload, _selected_category.
-  - Imports a mettre a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et les nouveaux modules mobile.
-- Prochaine action : Lot 2, creer app/api/routes/mobile/ et deplacer le code par domaines a contrat identique.
+  - Imports a mettre a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et les modules mobile.
+- Prochaine action : Lot 3, renommer helpers.py en modules explicites et mettre a jour les imports sans changer le contrat.
 - Risques / blocages : contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre a ne pas embarquer ; push distant bloque tant que le PO n'autorise pas explicitement la publication vers origin.
