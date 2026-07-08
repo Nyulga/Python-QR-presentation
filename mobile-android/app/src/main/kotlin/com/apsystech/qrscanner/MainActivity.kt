@@ -216,7 +216,8 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     QualityScreenRenderer(
       host = this,
       onRenderFeedback = ::showQualityFeedback,
-      onSaveQuality = ::saveQuality
+      onSaveQuality = ::saveQuality,
+      onOpenProcedure = ::openQualityProcedure
     )
   }
   private val logisticsActionsRenderer by lazy {
@@ -2827,6 +2828,46 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     startActivity(Intent.createChooser(intent, "Envoyer le fichier Excel"))
+  }
+
+  // v0.9.63 (backend v2.61.0) : recupere la procedure QC en PDF (binaire, lecture seule) et
+  // l'ouvre dans un viewer PDF natif. L'APK ne modifie jamais la procedure.
+  private fun openQualityProcedure(ruleId: Int) {
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          val response = api().qualityProcedurePdf(ruleId)
+          if (!response.isSuccessful) {
+            throw IllegalStateException(
+              if (response.code() == 404) "Procedure introuvable pour ce controle"
+              else "Procedure indisponible (HTTP ${response.code()})"
+            )
+          }
+          val bytes = response.body()?.bytes() ?: throw IllegalStateException("Procedure vide")
+          val procedureDir = File(getExternalFilesDir("procedures") ?: filesDir, "pdf")
+          procedureDir.mkdirs()
+          val file = File(procedureDir, "procedure_qc_$ruleId.pdf")
+          file.writeBytes(bytes)
+          file
+        }
+      }
+      result
+        .onSuccess { file -> openPdfFile(file) }
+        .onFailure { addText(it.localizedMessage ?: "Procedure indisponible", textSize = 15f, bold = true) }
+    }
+  }
+
+  private fun openPdfFile(file: File) {
+    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+      setDataAndType(uri, "application/pdf")
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+      startActivity(Intent.createChooser(intent, "Ouvrir la procedure"))
+    } catch (error: android.content.ActivityNotFoundException) {
+      addText("Aucune application pour ouvrir un PDF sur cet appareil.", textSize = 15f, bold = true)
+    }
   }
 
   private fun readSiteResponse(response: Response<ResponseBody>): String {
