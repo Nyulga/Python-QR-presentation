@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.59.0
+
+**feat(serials) : génération de numéros de série séquentielle simple, sans préfixe ni famille obligatoires.**
+
+- le **préfixe** et le **numéro de départ** deviennent **facultatifs** sur la page
+  « Générer des numéros » : laissés vides, l'application génère des numéros
+  séquentiels simples (`00000001`, `00000002`…), sans avoir à renseigner une
+  famille produit ;
+- si le numéro de départ est vide, le **prochain numéro disponible** est calculé
+  automatiquement (largeur 8 par défaut) — pour un préfixe donné ou en global ;
+- le comportement historique reste possible : en saisissant un préfixe et/ou un
+  numéro de départ, la génération par plage préfixée fonctionne comme avant ;
+- tests : `test_serial_service.py` (mode séquentiel sans préfixe) et
+  `test_serials_generate_route.py` (route de bout en bout : `00000001…` +
+  continuation de séquence).
+
 ## 2.58.0
 
 **feat(integrations) : socle DORMANT du futur hub d'intégrations externes (TopBox, Avery, transporteurs, ERP/CRM).**
