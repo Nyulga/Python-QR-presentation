@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
+from app.application.logistique import expedier_produits
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
@@ -192,15 +193,8 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
     serials, order_number, products, error = _prepare_logistique_action(form, db, user, "expedier")
     if error is not None:
         return error
-    count = products.ship(serials, user)
-    ProductLogger(db).log(
-        user,
-        "*",
-        "products_shipped",
-        None,
-        {"serials": serials, "count": count, "order_number": order_number},
-    )
-    db.commit()
+    # La transaction (ship + journal + commit) vit dans la couche application.
+    count = expedier_produits(db, user, products, serials, order_number)
     return redirect_to(
         "/logistique",
         msg=f"{count} produit(s) expedie(s) pour la commande {order_number}.",

@@ -1,11 +1,11 @@
 # STATUS M2 — Couche application logistique/fin de fab
 - Mise à jour : 2026-07-08
-- Branche : refactor/web-application-logistique @ 50acf90 (poussée : non — en attente feu vert PO)
-- État : en cours
-- Lots : L0 en cours (fiche + STATUS, local) | L1 pilote à valider avec le PO
-- Compteur : commit()/rollback() dans logistique.py+manufacturing.py : 10 commit() + 3 rollback() (départ) → cible 0/0
-- Tests : non relancés à ce lot (Lot 0 = docs seulement) ; ruff : baseline 4 (référence)
+- Branche : refactor/web-application-logistique @ 023b043→(pilote) (poussée : oui)
+- État : en attente validation PO du pilote (L1)
+- Lots : L0 ✅ | L1 ✅ PILOTE (use-case expedier_produits + route allégée + 4 tests) — à VALIDER avec le PO avant d'industrialiser L2/L3
+- Compteur : commit()/rollback() dans logistique.py+manufacturing.py : 9 commit() + 3 rollback() restants (1 commit migré en L1) — cible 0/0
+- Tests : pytest 392 passed (2026-07-08, suite complète 7 min 49) ; ruff : baseline 4 OK (préexistant reportlab, inchangé)
 - Demandes émises / reçues : aucune
 - Dépendances de merge : aucune (M4 garantit des ré-exports rétrocompat sur quality.py/product_query.py que j'appelle indirectement)
-- Prochaine action : Lot 1 — use-case `app/application/logistique/expedier_produits.py` (route `logistique_ship`) + test unitaire, à valider avec le PO avant industrialisation
-- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; frontière transactionnelle de `_prepare_logistique_action` (flush+rollback en helper, commit en route) à porter entièrement dans le use-case
+- Prochaine action : sur GO du PO → L2 (toute la logistique : bon de livraison, champs, bundles stock) + décider de la profondeur (absorber _prepare_logistique_action dans la couche application)
+- Risques / blocages : renommage `common.py` (Lot 4) importé par 14 modules ; frontière transactionnelle de `_prepare_logistique_action` (flush+rollback en helper partagé avec le bon de livraison) laissée en présentation au L1 pilote (volontaire), à porter en couche application au L2
