@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
+from app.application.settings import (
+    definir_correspondance_distributeur,
+    definir_procedure_pdf,
+    enregistrer_assets_fiche_publique,
+    enregistrer_distributeur,
+    enregistrer_message_accueil,
+    enregistrer_regles_qc,
+    enregistrer_sync_miroir,
+    enregistrer_textes_interface,
+    enregistrer_url_publique,
+    garantir_regles_qc_par_defaut,
+    supprimer_procedure_pdf,
+    supprimer_regle_qc,
+)
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
@@ -25,7 +38,6 @@ from app.domain.repositories import (
     CategoryRepository,
     DistributeurRepository,
     ProductFieldRepository,
-    ProductLogger,
     QualityControlRuleRepository,
     ReferenceRepository,
 )
@@ -123,9 +135,7 @@ async def settings_home_message(request: Request, db: Session = Depends(get_db))
     if isinstance(user, RedirectResponse):
         return user
 
-    message = str(form.get("home_welcome_message", "")).strip()
-    AppSettingRepository(db).set(AppSettingRepository.HOME_WELCOME_MESSAGE, message, user)
-    db.commit()
+    enregistrer_message_accueil(db, form, user)
     return redirect_to("/admin", msg="Message d'accueil mis a jour.")
 
 
@@ -148,14 +158,7 @@ async def settings_interface_save(request: Request, db: Session = Depends(get_db
     if isinstance(user, RedirectResponse):
         return user
 
-    values = {
-        key: str(form.get(f"ui_text_{key}", "")).strip()
-        for key in AppSettingRepository.default_ui_texts()
-    }
-    settings_repo = AppSettingRepository(db)
-    settings_repo.set_ui_texts(values, user)
-    ProductLogger(db).log(user, "*", "ui_texts_updated", None, {"keys": len(values)})
-    db.commit()
+    enregistrer_textes_interface(db, form, user)
     return redirect_to("/admin", msg="Personnalisation mise a jour.")
 
 
@@ -238,49 +241,7 @@ async def settings_mirror_sync_save(request: Request, db: Session = Depends(get_
     user = require_web_user(request, db, ("superadmin",))
     if isinstance(user, RedirectResponse):
         return user
-    enabled = str(form.get("enabled", "")).strip() == "1"
-    settings_repo = AppSettingRepository(db)
-    service = MirrorSyncService(db, settings)
-    selected_fields = service.clean_public_fields([str(value) for value in form.getlist("public_fields[]")])
-    selected_custom_ids = service.clean_custom_field_ids([str(value) for value in form.getlist("public_custom_field_ids[]")])
-    selected_bundle_fields = service.clean_public_bundle_fields(
-        [str(value) for value in form.getlist("public_bundle_fields[]")]
-    )
-    bundle_show_order_number = str(form.get("bundle_show_order_number", "")).strip() == "1"
-    datasets = ["public_product_sheet"]
-    settings_repo.set_public_product_sheet_settings(
-        selected_fields,
-        selected_custom_ids,
-        selected_bundle_fields,
-        user,
-        bundle_show_order_number=bundle_show_order_number,
-    )
-    settings_repo.set_mirror_sync_settings(enabled, datasets, user)
-    message = "Configuration de synchronisation enregistree."
-    if str(form.get("run_now", "")).strip() == "1":
-        result = service.run(datasets)
-        settings_repo.set_mirror_sync_result(
-            str(result["status"]),
-            str(result["message"]),
-            result.get("counts") if isinstance(result.get("counts"), dict) else {},
-            user,
-        )
-        message = str(result["message"])
-    ProductLogger(db).log(
-        user,
-        "*",
-        "mirror_sync_settings_updated",
-        None,
-        {
-            "enabled": enabled,
-            "datasets": datasets,
-            "public_fields": selected_fields,
-            "public_custom_field_ids": selected_custom_ids,
-            "public_bundle_fields": selected_bundle_fields,
-            "bundle_show_order_number": bundle_show_order_number,
-        },
-    )
-    db.commit()
+    message = enregistrer_sync_miroir(db, form, user)
     return redirect_to("/settings/mirror-sync", msg=message)
 
 
@@ -346,11 +307,7 @@ async def settings_public_base_url_save(request: Request, db: Session = Depends(
     user = require_web_user(request, db, ("superadmin",))
     if isinstance(user, RedirectResponse):
         return user
-    settings_repo = AppSettingRepository(db)
-    value = str(form.get("public_base_url", "")).strip()
-    settings_repo.set_public_base_url(value, user)
-    ProductLogger(db).log(user, "*", "public_base_url_updated", None, {"value": value})
-    db.commit()
+    enregistrer_url_publique(db, form, user)
     fid = filter_int(form.get("product_family_id", 0))
     base_url_rp: dict = {"msg": "URL publique mise a jour. Les nouveaux QR codes l'utilisent."}
     if fid:
@@ -382,28 +339,7 @@ async def settings_public_product_sheet_save(request: Request, db: Session = Dep
         key: await _public_asset_update_from_form(form, key)
         for key in PublicAssetManager.PUBLIC_ASSETS
     }
-    assets_ok, assets_message = PublicAssetManager(settings).save(asset_updates, product_family_id)
-    if not assets_ok:
-        return redirect_to(
-            "/settings/public-product-sheet",
-            msg=assets_message,
-            product_family_id=product_family_id,
-        )
-    ProductLogger(db).log(
-        user,
-        "*",
-        "public_product_sheet_assets_updated",
-        None,
-        {
-            "product_family_id": product_family_id,
-            "public_assets": [
-                key
-                for key, values in asset_updates.items()
-                if values.get("enabled")
-            ],
-        },
-    )
-    db.commit()
+    _ok, assets_message = enregistrer_assets_fiche_publique(db, user, product_family_id, asset_updates)
     return redirect_to(
         "/settings/public-product-sheet",
         msg=assets_message,
@@ -433,8 +369,7 @@ async def settings_quality_controls(
     # Filtrer sur la famille sélectionnée + ses sous-ensembles + références.
     quality_targets = [t for t in all_quality_targets if t["product_family_id"] == fid]
     rules_repo = QualityControlRuleRepository(db)
-    if rules_repo.ensure_defaults_for_products(product_categories, user):
-        db.commit()
+    garantir_regles_qc_par_defaut(db, product_categories, user)
     configured = rules_repo.all_configured_grouped()
 
     def _target_rules(target: dict[str, Any]) -> list[dict[str, Any]]:
@@ -528,79 +463,7 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
         or product_name not in valid_targets
     ):
         return redirect_to("/settings/quality-controls", msg="Produit, sous-ensemble ou référence invalide.")
-    rules_repo = QualityControlRuleRepository(db)
-    updated = 0
-    for raw_id in form.getlist("rule_id[]"):
-        try:
-            rule_id = int(str(raw_id or "0"))
-        except ValueError:
-            rule_id = 0
-        if not rule_id:
-            continue
-        label = str(form.get(f"rule_label_{rule_id}", "")).strip()
-        try:
-            sort_order = int(str(form.get(f"rule_order_{rule_id}", "0") or "0"))
-        except ValueError:
-            sort_order = 0
-        try:
-            step_order = int(str(form.get(f"rule_step_order_{rule_id}", "1") or "1"))
-        except ValueError:
-            step_order = 1
-        step_name = str(form.get(f"rule_step_name_{rule_id}", "")).strip()
-        is_blocking = str(form.get(f"rule_blocking_{rule_id}", "")).strip() == "1"
-        help_text = str(form.get(f"rule_help_{rule_id}", "")).strip()
-        if rules_repo.update_rule(
-            rule_id, label, sort_order, step_order, step_name, is_blocking, help_text=help_text
-        ):
-            updated += 1
-
-    # Nouveaux contrôles ajoutés dans des étapes existantes (un par étape, refonte
-    # design : « + Ajouter un contrôle » dans chaque carte d'étape). Noms uniques
-    # par étape (add_ctrl_*__<ordre_étape>) pour éviter toute collision de champ.
-    seen_add: set[str] = set()
-    for key in form.keys():
-        if not key.startswith("add_ctrl_label__") or key in seen_add:
-            continue
-        seen_add.add(key)
-        suffix = key[len("add_ctrl_label__"):]
-        ctrl_label = str(form.get(key, "")).strip()
-        if not ctrl_label:
-            continue
-        try:
-            ctrl_step_order = int(suffix)
-        except ValueError:
-            ctrl_step_order = 1
-        try:
-            ctrl_order = int(str(form.get(f"add_ctrl_order__{suffix}", "0") or "0"))
-        except ValueError:
-            ctrl_order = 0
-        ctrl_step_name = str(form.get(f"add_ctrl_stepname__{suffix}", "")).strip()
-        ctrl_blocking = str(form.get(f"add_ctrl_blocking__{suffix}", "")).strip() == "1"
-        if rules_repo.add_rule(
-            product_name, ctrl_label, ctrl_order, user, ctrl_step_order, ctrl_step_name, ctrl_blocking
-        ):
-            updated += 1
-
-    # Nouvelle étape QC (« + Ajouter une étape QC ») : crée son premier contrôle.
-    new_step_label = str(form.get("add_step_label", "")).strip()
-    if new_step_label:
-        try:
-            ns_order = int(str(form.get("add_step_order", "1") or "1"))
-        except ValueError:
-            ns_order = 1
-        ns_name = str(form.get("add_step_name", "")).strip()
-        ns_blocking = str(form.get("add_step_blocking", "")).strip() == "1"
-        if rules_repo.add_rule(product_name, new_step_label, 1, user, ns_order, ns_name, ns_blocking):
-            updated += 1
-
-    ProductLogger(db).log(
-        user,
-        "*",
-        "quality_rules_updated",
-        None,
-        {"product": product_name, "changed": updated, "new_rule": bool(new_step_label)},
-    )
-    db.commit()
+    enregistrer_regles_qc(db, form, user, product_name)
     fid = filter_int(form.get("product_family_id", 0))
     cat = filter_int(form.get("category_id", 0))
     ref = filter_int(form.get("reference_id", 0))
@@ -621,11 +484,7 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    try:
-        rule_id = int(str(form.get("rule_id", "0") or "0"))
-    except ValueError:
-        rule_id = 0
-    deleted, label = QualityControlRuleRepository(db).delete_rule(rule_id)
+    deleted, label = supprimer_regle_qc(db, form, user)
     fid = filter_int(form.get("product_family_id", 0))
     cat = filter_int(form.get("category_id", 0))
     ref = filter_int(form.get("reference_id", 0))
@@ -639,10 +498,7 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
             p["reference_id"] = ref
         return redirect_to("/settings/quality-controls", **p)
     if deleted:
-        ProductLogger(db).log(user, "*", "quality_rule_deleted", {"label": label}, None)
-        db.commit()
         return _redir_qc(f"Controle QC {label} supprime.")
-    db.rollback()
     return _redir_qc("Controle QC introuvable.")
 
 
@@ -672,14 +528,9 @@ async def settings_qc_procedure_upload(request: Request, db: Session = Depends(g
     if upload is None or not hasattr(upload, "read"):
         return _redir_qc_scope(form, "Aucun fichier PDF fourni.")
     content = await upload.read()
-    ok, message = QualityControlRuleRepository(db).set_procedure_pdf(
-        rule_id, getattr(upload, "filename", "procedure.pdf") or "procedure.pdf", content
+    _ok, message = definir_procedure_pdf(
+        db, user, rule_id, getattr(upload, "filename", "procedure.pdf") or "procedure.pdf", content
     )
-    if ok:
-        ProductLogger(db).log(user, "*", "qc_procedure_pdf_set", None, {"rule_id": rule_id})
-        db.commit()
-    else:
-        db.rollback()
     return _redir_qc_scope(form, message)
 
 
@@ -691,11 +542,8 @@ async def settings_qc_procedure_delete(request: Request, db: Session = Depends(g
     if isinstance(user, RedirectResponse):
         return user
     rule_id = filter_int(form.get("rule_id", 0))
-    if QualityControlRuleRepository(db).clear_procedure_pdf(rule_id):
-        ProductLogger(db).log(user, "*", "qc_procedure_pdf_cleared", None, {"rule_id": rule_id})
-        db.commit()
+    if supprimer_procedure_pdf(db, user, rule_id):
         return _redir_qc_scope(form, "Procédure PDF retirée.")
-    db.rollback()
     return _redir_qc_scope(form, "Règle introuvable.")
 
 
@@ -719,8 +567,6 @@ async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends
 # --------------------------------------------------------------------------
 # Distributeurs SAV (v2.60.0) : référentiel + correspondance client → distributeur
 # --------------------------------------------------------------------------
-
-_DISTRIB_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 @router.get("/settings/distributeurs", name="settings_distributeurs")
@@ -758,34 +604,7 @@ async def settings_distributeurs_save(request: Request, db: Session = Depends(ge
     if isinstance(user, RedirectResponse):
         return user
 
-    action = str(form.get("action", "create")).strip()
-    repo = DistributeurRepository(db)
-
-    if action == "delete":
-        repo.delete(filter_int(form.get("distributeur_id", 0)))
-        ProductLogger(db).log(user, "*", "distributeur_deleted", None, None)
-        db.commit()
-        return redirect_to("/settings/distributeurs", msg="Distributeur supprime.")
-
-    nom = str(form.get("nom", "")).strip()
-    email = str(form.get("email_sav", "")).strip()
-    if not nom or not _DISTRIB_EMAIL_RE.fullmatch(email):
-        return redirect_to("/settings/distributeurs", msg="Nom ou email SAV invalide.")
-    data = {
-        "nom": nom,
-        "email_sav": email,
-        "telephone": str(form.get("telephone", "")).strip(),
-        "site_url": str(form.get("site_url", "")).strip(),
-        "actif": str(form.get("actif", "")).strip() == "1",
-    }
-    if action == "update":
-        repo.update(filter_int(form.get("distributeur_id", 0)), data)
-        message = "Distributeur mis a jour."
-    else:
-        repo.create(data)
-        message = "Distributeur ajoute."
-    ProductLogger(db).log(user, "*", "distributeur_saved", None, {"nom": nom})
-    db.commit()
+    message = enregistrer_distributeur(db, form, user)
     return redirect_to("/settings/distributeurs", msg=message)
 
 
@@ -797,17 +616,5 @@ async def settings_distributeurs_mapping(request: Request, db: Session = Depends
     if isinstance(user, RedirectResponse):
         return user
 
-    repo = DistributeurRepository(db)
-    client = str(form.get("client", "")).strip()
-    if str(form.get("action", "set")).strip() == "remove":
-        repo.remove_mapping(client)
-        db.commit()
-        return redirect_to("/settings/distributeurs", msg="Correspondance retiree.")
-
-    distributeur_id = filter_int(form.get("distributeur_id", 0))
-    if not client or not repo.get(distributeur_id):
-        return redirect_to("/settings/distributeurs", msg="Client ou distributeur invalide.")
-    repo.set_mapping(client, distributeur_id)
-    ProductLogger(db).log(user, "*", "distributeur_mapping_set", None, {"client": client})
-    db.commit()
-    return redirect_to("/settings/distributeurs", msg="Correspondance enregistree.")
+    message = definir_correspondance_distributeur(db, form, user)
+    return redirect_to("/settings/distributeurs", msg=message)
