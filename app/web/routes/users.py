@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
@@ -23,6 +22,11 @@ from app.domain.repositories import (
     UserRepository,
 )
 
+from app.application.utilisateurs import (
+    enregistrer_utilisateur,
+    reinitialiser_mot_de_passe_utilisateur,
+    supprimer_utilisateur,
+)
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
 
@@ -63,8 +67,7 @@ async def users_save(request: Request, db: Session = Depends(get_db)):
     role = str(form.get("role", "operateur"))
     strength_errors = validate_password_strength(password) if password else ["mot de passe requis"]
     if username and password and role in SCAN_ROLES and not strength_errors:
-        UserRepository(db).upsert(username, password, role)
-        db.commit()
+        enregistrer_utilisateur(db, username, password, role)
         return redirect_to("/users", msg="Utilisateur cree / mis a jour.")
     if strength_errors:
         return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
@@ -101,8 +104,7 @@ async def users_reset_password(request: Request, db: Session = Depends(get_db)):
     if strength_errors:
         return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
 
-    users_repository.update_password(target.id, new_password)
-    db.commit()
+    reinitialiser_mot_de_passe_utilisateur(db, target.id, new_password)
     _logger.warning(
         "password_reset actor=%s target=%s (id=%s)",
         user.username, target.username, target.id,
@@ -134,11 +136,7 @@ async def users_delete(request: Request, db: Session = Depends(get_db)):
 
     deleted_username = target.username
     deleted_id = target.id
-    users_repository.delete_by_id(target.id)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
+    if not supprimer_utilisateur(db, target.id):
         return redirect_to(
             "/users",
             msg=(

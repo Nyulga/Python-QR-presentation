@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.62.8
+
+**refactor(web) : couche application pour identité / journaux / raccourcis — routes sans transactions (§10, vague 2).**
+
+Suite du pattern `app/application/` (M2), à comportement STRICTEMENT identique
+(aucune migration, aucun changement d'URL/message/redirection/permission) :
+- `app/application/utilisateurs/` : comptes (création/màj, réinitialisation, suppression
+  avec garde-fou d'intégrité) + changement de mot de passe personnel ;
+- `app/application/journaux/` : résolution / purge du journal de bugs ;
+- `app/application/raccourcis/` : enregistrement / réinitialisation des raccourcis.
+
+Routes `users.py`, `auth.py`, `logs.py`, `shortcuts.py` ramenées à de la présentation
+pure : **0 `db.commit()`/`db.rollback()`** (8 migrés).
+
 ## 2.62.7
 
 **refactor(web) : couche application pour les produits — routes sans transactions (§10, vague 2).**
