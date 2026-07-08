@@ -1,5 +1,23 @@
 # Changelog
 
+## Mobile 0.9.63 (vc73)
+
+**feat(mobile) : aide + procédure PDF par contrôle qualité (lecture seule, backend v2.61.0).**
+
+À côté de chaque point de contrôle qualité, l'APK affiche désormais, quand le serveur les fournit :
+- le **texte d'aide** (`help_text`) sous le libellé du contrôle ;
+- un bouton **« Procedure »** (si `has_procedure_pdf`) qui télécharge la procédure via
+  `GET /api/mobile/quality/procedure/{rule_id}.pdf` et l'ouvre dans un viewer PDF natif.
+
+Détails :
+- 3 champs ajoutés à `QualityRuleDto` (`help_text`, `has_procedure_pdf`, `procedure_pdf_filename`),
+  valeurs par défaut → rétrocompatible avec les réponses `/api/mobile/quality` sans ces champs ;
+- nouvel appel Retrofit `qualityProcedurePdf(ruleId)` (`@Streaming`, binaire) ;
+- PDF écrit dans `getExternalFilesDir("procedures")/pdf` et partagé via `FileProvider`
+  (nouvelle entrée `external-files-path` `procedures/`), ouverture en `ACTION_VIEW` ;
+- l'APK reste **lecture seule** : l'aide et le PDF se gèrent côté intranet
+  (`/settings/quality-controls`). Aucun changement de contrat sur `scan/check` ni `quality/save`.
+
 ## Mobile 0.9.62 (vc72)
 
 **refactor(mobile) : éclatement du god object `MainActivity.kt` (mission M1), strictement iso-fonctionnel.**
