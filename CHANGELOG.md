@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.58.1
+
+**refactor(web) : couche application pour la logistique et la fin de fabrication — routes sans transactions (§10).**
+
+Éclatement de « god files » à comportement STRICTEMENT identique (aucun changement
+d'URL, de message, de redirection, de permission, de schéma ; aucune migration) :
+- nouveau paquet `app/application/` (couche des cas d'usage) : chaque cas d'usage
+  porte sa transaction (`commit`/`rollback`), les routes ne font plus que
+  présentation (parsing, CSRF, permissions, appel du use-case, redirection) ;
+- `app/application/logistique/` : expédition, bon de livraison (création/suppression),
+  bundles (suppression/étiquette), champs logistique (application + validation +
+  enregistrement) → `app/web/routes/logistique.py` passe de 758 à ~516 lignes,
+  **0 `db.commit()`/`db.rollback()`** ;
+- `app/application/manufacturing/` : validation des fiches de fin de fabrication,
+  mise en stock, bundle fin de fab, suppression de fiche → `manufacturing.py`
+  passe de 579 à ~314 lignes, **0 `db.commit()`/`db.rollback()`** ;
+- `app/web/routes/common.py` (nom vague, 5 concerns mélangés, §14) supprimé et
+  éclaté en modules explicites : `routing.py`, `access_control.py`,
+  `category_selection.py`, `public_sheet_preview.py`, `rules_context.py` ;
+  `attach_reference_labels` déplacé en `app/application/reference_labels.py` ;
+- nouveaux tests unitaires des cas d'usage (expédition, mise en stock, bundle,
+  suppression) + test d'intégration de la route web `/logistique/ship` (jusqu'ici
+  non couverte).
+
+Aucune migration Alembic, aucune dépendance, aucun changement de contrat API/UI.
+
 ## 2.58.0
 
 **feat(integrations) : socle DORMANT du futur hub d'intégrations externes (TopBox, Avery, transporteurs, ERP/CRM).**
