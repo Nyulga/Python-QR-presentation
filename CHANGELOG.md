@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.62.4
+
+**refactor(domain) : découpage des repositories `quality` et `product_query`, imports rétrocompatibles.**
+
+Éclatement de deux god files du domaine (SKILL §14), à comportement SQL
+STRICTEMENT identique (déplacement pur, aucune migration, aucune dépendance,
+**aucun import consommateur modifié** grâce aux façades) :
+- `app/domain/repositories/quality.py` (955 L) → façade de ré-export +
+  `quality_controls.py` (contrôles + historique + sérialisation),
+  `quality_rule_scopes.py` (mixin de résolution de portée des règles) et
+  `quality_rules.py` (règles QC : lecture / CRUD / procédure PDF / plan) ;
+- `app/domain/repositories/product_query.py` (878 L) → façade recomposant
+  `ProductQueryMixin` + `product_query_base.py` (primitives SQL partagées),
+  `product_query_search.py` (lectures générales) et
+  `product_query_quality_lists.py` (listes filtrées par état qualité/fabrication).
+
+Tous les modules font ≤ ~460 lignes (hors façades). Les classmethods publiques de
+`QualityControlRuleRepository` (clés de portée, plan qualité…) restent accessibles
+à l'identique via composition de mixins. Comportement de l'application inchangé.
+
 ## 2.62.3
 
 **refactor(web) : couche application pour la logistique et la fin de fabrication — routes sans transactions (§10).**
