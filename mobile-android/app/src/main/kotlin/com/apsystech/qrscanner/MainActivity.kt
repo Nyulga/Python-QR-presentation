@@ -68,6 +68,7 @@ import com.apsystech.qrscanner.ui.ActionDialogPresenter
 import com.apsystech.qrscanner.ui.AtelierHomeRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
+import com.apsystech.qrscanner.ui.DisplayScreensRenderer
 import com.apsystech.qrscanner.ui.LogisticsActionsRenderer
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
 import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
