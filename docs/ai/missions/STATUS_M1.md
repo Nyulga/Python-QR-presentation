@@ -5,11 +5,26 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L7 codé (écrans affichage produits/historique/users/password), en attente build PO** ; L2..L6 validés (builds verts). **PO a tranché : cap ≤ ~1 000.**
-- Lots : **L0..L6 ✅ (builds verts)** · **L7 codé** (à builder). Roadmap restant : L8 workflows lot/scan · L9 caméra · L10 verrou primitives.
-- MainActivity : **3 272 lignes** (départ 4 049 ; total -777, -19 %).
+- État : **L8 codé (écran affectation de lot), en attente build PO** ; L2..L7 validés (builds verts). **PO a tranché : cap ≤ ~1 000.**
+- Lots : **L0..L7 ✅ (builds verts)** · **L8 codé** (à builder). Roadmap restant : **L9 caméra/scanner · L10 verrou primitives (le plus gros gain)**.
+- MainActivity : **3 252 lignes** (départ 4 049 ; total -797, -20 %).
+- ⚠️ Leçon L7 : en ajoutant un renderer, **ne pas oublier la ligne `import com.apsystech.qrscanner.ui.<Renderer>`** dans MainActivity (chaque renderer a la sienne). Oubli au 1er build L7 → `Unresolved reference`, corrigé `bb70d66`.
+- 📌 Cadrage ≤ 1 000 : les **écrans** sont désormais tous extraits (démo, accueil, sélecteur, manuf., qualité, logistique, fiche produit, série admin, produits/histo/users/password, **affectation lot**). Le reste de MainActivity = **primitives UI (~400 L → L10), caméra/scanner (L9), machine à états scan/lot + méthodes réseau save*, login/menu/nav, cycle de vie**. Atteindre ≤ 1 000 exige L10 (primitives → `NativeScreenBuilder`) + L9 (caméra) + probablement extraire la **machine à états scan** et les **appels réseau** en contrôleurs cohésifs. À réévaluer après L9/L10.
 
-### Lot 7 — livré (à builder)
+### Lot 8 — livré (à builder)
+- Nouveau : `ui/BatchAssignmentScreenRenderer.kt` = écran « Affectation Produit / sous-ensemble »
+  du flux de lot (sélecteur lot + carte par n° série + enregistrer/retour). Même patron que L5d
+  (helpers `productCategoryOptions`/`productFamilyOptions`/`bindProductCategorySpinners` en callbacks).
+  `showBatchAssignmentScreen` garde `loadNativeScreen`+`updateCsrf` puis délègue `render(response, cleanSerials)`.
+- Coordinateurs du flux de lot **restent** dans l'Activity (état scanner + réseau) : `saveBatchAssignments`
+  (passé en callback `onSaveAssignments`), `startBatchQuality`, `verifyScannedBatch`, `handleBatch*`,
+  `seedDemoScansForMode`, `handleDemoBatchPrimaryAction` — SKILL §14 (câblage/état de cycle de vie).
+- `bindProductCategorySpinners` câblé en **lambda 5-args** (l'`extraOptions` par défaut = `emptyList()`,
+  comme l'appel d'origine ; une method-ref 6-args ne matcherait pas le type fonctionnel 5-args).
+- **Iso** : mêmes libellés/ordre/spinners/validation. MainActivity 3272 → 3252.
+- Preuve : `assembleUltraDebug` + smoke lot (scan multi → écran affectation → appliquer au lot → enregistrer).
+
+### Lot 7 — livré ✅ (build vert 2026-07-08)
 - Nouveau : `ui/DisplayScreensRenderer.kt` = écrans d'affichage simples : Produits (exports admin +
   liste modifier/historique/corbeille), Historique (entête + logs), Utilisateurs (form + liste),
   formulaire Mot de passe. `showProductsScreen`/`showHistoryScreen`/`showUsersScreen` gardent

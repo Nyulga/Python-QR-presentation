@@ -66,6 +66,7 @@ import com.apsystech.qrscanner.storage.OfflineScanStore
 import com.apsystech.qrscanner.ui.ActionChoice
 import com.apsystech.qrscanner.ui.ActionDialogPresenter
 import com.apsystech.qrscanner.ui.AtelierHomeRenderer
+import com.apsystech.qrscanner.ui.BatchAssignmentScreenRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
 import com.apsystech.qrscanner.ui.DisplayScreensRenderer
@@ -259,6 +260,18 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onSerialAction = ::postSerialAction,
       onExportSerials = ::exportSerials,
       onExportLast = ::exportLastGeneration
+    )
+  }
+  private val batchAssignmentScreenRenderer by lazy {
+    BatchAssignmentScreenRenderer(
+      host = this,
+      productCategoryOptions = ::productCategoryOptions,
+      productFamilyOptions = ::productFamilyOptions,
+      bindProductCategorySpinners = { familySpinner, productSpinner, families, categories, selectedProduct ->
+        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, selectedProduct)
+      },
+      onSaveAssignments = ::saveBatchAssignments,
+      onBackToScanner = { showScannerScreen() }
     )
   }
   private val displayScreensRenderer by lazy {
@@ -1699,41 +1712,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.dashboard("") }
     ) { response ->
       updateCsrf(response.csrfToken)
-      addText("Affecte les numeros non definis avant de lancer le controle qualite.", textSize = 15f, bold = true)
-      val categories = productCategoryOptions(response)
-      val families = productFamilyOptions(response, categories)
-      val familyChoices = listOf("") + families.map { it.name }
-      val editors = linkedMapOf<String, ProductAssignmentEditor>()
-      val lotFamilySpinner = addSpinner("Produit pour tout le lot", familyChoices, "")
-      val lotSpinner = addSpinner("Sous-ensemble pour tout le lot", listOf(""), "")
-      bindProductCategorySpinners(lotFamilySpinner, lotSpinner, families, categories, "")
-      addButton("Appliquer a toute la liste", primary = true) {
-        val lotProduct = selected(lotSpinner)
-        if (lotProduct.isBlank()) {
-          addText("Choisis d'abord un sous-ensemble pour le lot.", textSize = 15f, bold = true)
-          return@addButton
-        }
-        val category = categories.firstOrNull { it.nom == lotProduct }
-        editors.values.forEach { editor ->
-          category?.familyId?.let { familyId ->
-            val familyName = families.firstOrNull { it.id == familyId }?.name.orEmpty()
-            setSpinnerSelection(editor.familySpinner, familyName)
-          }
-          setSpinnerSelection(editor.productSpinner, lotProduct)
-        }
-      }
-      cleanSerials.forEach { serial ->
-        val card = addCard()
-        addText(serial, card, 16f, true)
-        val familySpinner = addSpinner("Produit", familyChoices, "", card)
-        val productSpinner = addSpinner("Sous-ensemble", listOf(""), "", card)
-        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, "")
-        editors[serial] = ProductAssignmentEditor(familySpinner, productSpinner)
-      }
-      addButton("Enregistrer les affectations", primary = true) {
-        saveBatchAssignments(editors, categories)
-      }
-      addButton("Retour scanner") { showScannerScreen() }
+      batchAssignmentScreenRenderer.render(response, cleanSerials)
     }
   }
 
