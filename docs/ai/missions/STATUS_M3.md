@@ -1,0 +1,12 @@
+# STATUS M3 - Decoupage API mobile
+- Mise a jour : 2026-07-08 10:50 +02:00
+- Branche : refactor/api-mobile-split @ 50acf90 (poussee : non)
+- Etat : en cours
+- Lots : L0 en cours | L1 en attente | L2 en attente | L3 en attente | L4 en attente
+- Contrat : 22 tests contrat verts NON MODIFIES : non (pas encore executes sur cette branche)
+- Tests : non executes sur cette branche ; ruff non execute ; CI : non lancee
+- Demandes emises / recues : aucune
+- Dependances de merge : aucune identifiee
+- Coordination : refs origin/refactor/mobile-mainactivity-split, origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin ; seule ref proche visible : origin/refactor/mobile-solid-m16-m21.
+- Prochaine action : commit/push Lot 0, puis cartographier app/api/routes/mobile.py et app/api/routes/helpers.py sans modifier le code.
+- Risques / blocages : contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre a ne pas embarquer.
