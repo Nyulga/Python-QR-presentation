@@ -44,10 +44,8 @@ from app.domain.repositories import (
 )
 from app.domain.services import build_public_token_url, SerialService
 
-from app.web.routes.common import (
-    redirect_to,
-    require_web_user,
-)
+from app.web.routes.access_control import require_web_user
+from app.web.routes.routing import redirect_to
 
 router = APIRouter()
 settings = get_settings()

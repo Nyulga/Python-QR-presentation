@@ -26,12 +26,9 @@ from app.domain.repositories import (
     ProductRepository,
     ReferenceRepository,
 )
-from app.web.routes.common import (
-    attach_reference_labels,
-    filter_int,
-    redirect_to,
-    require_web_user,
-)
+from app.application.reference_labels import attach_reference_labels
+from app.web.routes.access_control import require_web_user
+from app.web.routes.routing import filter_int, redirect_to
 
 MANUFACTURING_SHEETS_PER_PAGE = 100
 

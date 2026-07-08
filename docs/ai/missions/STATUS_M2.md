@@ -1,8 +1,8 @@
 # STATUS M2 — Couche application logistique/fin de fab
 - Mise à jour : 2026-07-08
 - Branche : refactor/web-application-logistique (poussée : oui)
-- État : L3 terminé ; prochaine étape L4 (renommage common.py) puis L5 (finition/version/PR)
-- Lots : L0 ✅ | L1 ✅ pilote (validé PO) | L2 ✅ logistique (0 commit/rollback) | L3 ✅ fin de fab (0 commit/rollback) | L4 renommage common.py | L5 finition/version/PR
+- État : L4 terminé ; prochaine étape L5 (version + CHANGELOG + PROJECT_MEMORY + PR)
+- Lots : L0 ✅ | L1 ✅ pilote (validé PO) | L2 ✅ logistique (0/0) | L3 ✅ fin de fab (0/0) | L4 ✅ common.py éclaté (supprimé → 5 modules explicites) | L5 en cours (version/PR)
 - Compteur : logistique.py = **0/0** ✅ ; manufacturing.py = **0/0** ✅ → **total campagne 0 commit()/0 rollback() dans les 2 routes** 🎯
 - Tests : pytest 397 passed / 0 skipped (Docker dispo, MariaDB inclus), suite complète (2026-07-08 8 min 16) ; ruff : baseline 4 OK. Nouveaux tests unitaires use-cases : expedier + ship route + manufacturing (mise en stock/bundle/suppression)
 - Demandes émises / reçues : aucune

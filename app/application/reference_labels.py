@@ -4,10 +4,9 @@ Couche : application. Ajoute aux lignes produit leur code de référence et leur
 désignation (colonnes « Réf » / « Désignation » des tableaux et des instantanés
 PDF), résolus en un seul appel groupé via ``ReferenceRepository``.
 
-Historiquement défini dans ``app/web/routes/common.py`` (présentation), déplacé
-ici car c'est une enrichissement de données du domaine, pas de la présentation —
-et pour rompre un cycle d'import application → présentation.
-``common.py`` le ré-exporte pour compatibilité des routes existantes.
+Historiquement défini dans ``app/web/routes/common.py`` (présentation, depuis
+éclaté), déplacé ici car c'est une enrichissement de données du domaine, pas de la
+présentation — et pour rompre un cycle d'import application → présentation.
 """
 
 from __future__ import annotations
