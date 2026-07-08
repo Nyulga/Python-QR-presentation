@@ -5,9 +5,9 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L5b codé (quality), en attente build PO** ; L2/L3a/L4/L5a validés.
-- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅** · **L5b codé** (à builder) · L5c/d à venir.
-- MainActivity : **3 533 lignes** (départ 4 049 ; total -516).
+- État : **L5b validé (build vert 2026-07-08)** ; L5c (logistics) analysé, prêt à coder.
+- Lots : **L0 ✅** · **L1 ✅** · **L2 ✅** · **L3a ✅** · **L4 ✅** · **L5a ✅** · **L5b ✅ (build vert)** · L5c/d à venir.
+- MainActivity : **3 533 lignes** (départ 4 049 ; total -516, -13 %).
 - Dernier build APK : **✅ BUILD SUCCESSFUL 2026-07-08** — `:app:compileIntranetReleaseKotlin`
   (UP-TO-DATE) + `:app:compileUltraDebugKotlin` + `:app:assembleUltraDebug` (APK produit).
   Recette PO : `.\gradlew.bat --stop` puis `:app:compileIntranetReleaseKotlin :app:assembleUltraDebug`
@@ -19,7 +19,28 @@
   `docs/ai/CONTRAT_MOBILE_QC_PROCEDURE_v2.61.0.md`) signalée par le PO le 2026-07-08, **à traiter
   APRÈS le découpage M1** (fichier pas encore présent au dépôt à cette date). Ne pas commencer avant.
 - Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
-- Prochaine action : build PO du Lot 5b → puis L5c (logistics), L5d (product editor).
+- Prochaine action : **L5c (logistics)** — plan turnkey ci-dessous.
+
+### Plan L5c — écran logistique (analysé, prêt à coder)
+- Extraire `renderLogisticsActions` (1220-1283) vers `ui/LogisticsActionsRenderer.render(serials, context)`.
+  `showLogisticsActions` (câblage/chargement) garde l'appel.
+- **Plus couplé que manufacturing/quality** : lit l'état membre (`batchProducts`, `activeClientOptions`)
+  et des helpers de valeur. Décision : passer les bouts « stateful » en **callbacks**, les garder
+  dans MainActivity (ne pas les déplacer) :
+  - `productBySerial: (String) -> ProductDto?` (= `{ batchProducts[it] }`) — libellés des cartes ;
+  - `clientOptions: () -> List<String>` (= `{ activeClientOptions }`) — fallback champ « client » ;
+  - `buildSystemEditor = ::addSystemFieldEditor` (garde `addSystemFieldEditor` dans MainActivity :
+    il lit `batchProducts`/`activeClientOptions` via `productSystemValue`/`commonSystemValue`) ;
+  - `commonCustomValueFor = ::commonCustomValue` ;
+  - `onShip(systemEditors, customEditors, orderNumber, serials, itemCustomEditorsBySerial, bundleSerials)`
+    → MainActivity convertit (`systemValuesFromEditors`/`customValuesFromEditors`/`logisticsItemsFromEditors`)
+    puis `shipBatch(...)` ; ces convertisseurs **restent** (dont `customEditorValue`, partagé manufacturing) ;
+  - `onBackToScanner = { showScannerScreen(ScannerMode.LOGISTICS) }`.
+- Host déjà suffisant (uiText/uiCard/uiSection/uiCheckBox/uiButton/uiInput/uiCustomFieldEditor). `uiSpinner` déjà là.
+- Iso strict : mêmes libellés (« Creer un bon de livraison », « — », « (n produit(s)) »), ordre, sections.
+
+### Puis L5d (product editor : `renderProductEditor`, le + interactif — cascade
+Produit→Sous-ensemble→Référence avec spinners + listeners). Ensuite verrou primitives si utile.
 
 ### Lot 5b — livré (à builder)
 - Nouveau : `ui/QualityScreenRenderer.kt` = rendu de l'écran QC (par produit : étape, contrôles
