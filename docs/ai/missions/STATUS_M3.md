@@ -1,12 +1,12 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 11:19 +02:00
-- Branche : refactor/api-mobile-split @ 33421d6 + Lot 3 local (poussee : oui apres push du lot, autorisation PO recue)
-- Etat : en cours
-- Lots : L0 commit local d9a968b | L1 commit local 5f99759 | L2 commit local 33421d6 | L3 termine localement | L4 en attente
-- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:15 +02:00, inclus dans 42 tests mobiles cibles verts)
-- Tests : pytest tests -q => 364 passed, 24 skipped, 3 warnings en 227.82s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes OK ; CI : non lancee
+- Mise a jour : 2026-07-08 11:27 +02:00
+- Branche : refactor/api-mobile-split @ 21c9ae6 + Lot 4 local (poussee : non, rejet politique escalade sur publication GitHub externe)
+- Etat : en attente push/PR
+- Lots : L0 commit local d9a968b | L1 commit local 5f99759 | L2 commit local 33421d6 | L3 commit local 21c9ae6 | L4 termine localement
+- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:23 +02:00, inclus dans 43 tests mobiles cibles verts)
+- Tests : pytest tests -q => 365 passed, 24 skipped, 3 warnings en 228.62s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes + test_api_mobile_split OK ; CI : non lancee (push bloque)
 - Demandes emises / recues : aucune
-- Dependances de merge : aucune identifiee
+- Dependances de merge : push vers origin requis pour coordination/PR, bloque par politique outil malgre demande PO initiale ; requires autorisation explicite apres avertissement de risque publication externe.
 - Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
 - Cartographie L1 :
   - app/api/routes/mobile.py : 853 lignes, 9 routes, 19 helpers locaux.
@@ -31,5 +31,10 @@
   - app/api/routes/mobile_payloads.py (189 L) : mobile_session_payload, require_mobile_role, mobile_base_payload, mobile_product_payload, _selected_category.
   - Imports mis a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et modules app/api/routes/mobile/*.py.
   - Aucun import stale vers app.api.routes.helpers (rg OK).
-- Prochaine action : Lot 4, ajouter le test de comparaison routes si utile, bump patch, CHANGELOG, PROJECT_MEMORY et compte rendu final.
-- Risques / blocages : contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre a ne pas embarquer.
+- Finition L4 realisee :
+  - Test de cablage ajoute : tests/test_api_mobile_split.py verrouille methode/chemin/nom/ordre des 9 routes mobiles.
+  - Version patch : 2.58.1 dans pyproject.toml et app/__init__.py.
+  - CHANGELOG.md : entree 2.58.1 refactor(api) ajoutee.
+  - docs/ai/PROJECT_MEMORY.md : section M3 ajoutee.
+- Prochaine action : obtenir une autorisation explicite post-avertissement acceptee par l'outil, pousser refactor/api-mobile-split, puis ouvrir la PR M3 vers main.
+- Risques / blocages : publication distante bloquee ; contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre non embarques.

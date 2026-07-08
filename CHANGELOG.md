@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.58.1
+
+**refactor(api) : decoupage API mobile par domaines, contrat inchange.**
+
+- Remplacement du monolithe `app/api/routes/mobile.py` par le paquet
+  `app/api/routes/mobile/` : dashboard/jeton, fabrication, logistique et champs
+  payloads partages.
+- Renommage de `app/api/routes/helpers.py` en modules explicites
+  `mobile_payloads.py` et `request_parsing.py`, avec imports de routes mis a jour.
+- Ajout d'un test de cablage qui verrouille les methodes, chemins, noms et ordre
+  des routes mobiles de l'ancien contrat.
+
 ## 2.58.0
 
 **feat(integrations) : socle DORMANT du futur hub d'intégrations externes (TopBox, Avery, transporteurs, ERP/CRM).**
