@@ -1,4 +1,4 @@
-## Mise a jour Claude - 2026-07-08 - Mission M2 : couche application logistique/fin de fab (v2.58.1)
+## Mise a jour Claude - 2026-07-08 - Mission M2 : couche application logistique/fin de fab (v2.62.3)
 - Campagne « éclatement god files » (4 missions parallèles depuis origin/main @ 50acf90). M2 = branche `refactor/web-application-logistique`. But : sortir les transactions des routes (SKILL §10) via une couche `app/application/`.
 - **Nouveau pattern `app/application/` (couche des cas d'usage)** : 1 fichier = 1 cas d'usage au nom métier explicite ; le use-case reçoit la `Session` (injectée par la route) et **porte le `commit()`/`rollback()`** ; les repositories ne committent jamais ; la route ne fait que présentation (parsing form, CSRF, `require_web_user`, appel du use-case, redirect/message). Plus simple que `app/integrations/` (pas d'interface, pas de `BaseService`).
 - Fait : `app/application/logistique/` (expedier_produits, bons_livraison [finaliser/supprimer], bundles [supprimer/tracer étiquette], champs_logistique [appliquer_et_valider + enregistrer]) et `app/application/manufacturing/` (valider_fiches, entree_stock [mettre_en_stock + creer_bundle_fin_fab], fiches [supprimer], champs_fabrication). **`logistique.py` 758→516 L et `manufacturing.py` 579→314 L, tous deux à 0 commit/0 rollback.**
@@ -6,6 +6,14 @@
 - Compromis assumé : les fonctions d'application des champs reçoivent le `form` (mapping lecture seule) pour éviter de pré-extraire des dizaines de clés dynamiques — documenté dans les docstrings.
 - Tests : suite complète **397 passed** ; ruff baseline 4 inchangé ; nouveaux tests unitaires de use-cases + intégration `/logistique/ship`. Aucune migration, aucune dépendance, iso-fonctionnel strict.
 - **Dette VAGUE 2 (réutiliser CE pattern)** : ~45 `commit()` restants dans les AUTRES routes (admin, settings, users, sav, serial, quality web, auth) → créer les use-cases correspondants dans `app/application/<domaine>/`. `app/domain/models.py` (ORM sous domain) volontairement non traité. Règles métier côté templates/JS jamais auditées.
+
+## Mise a jour Codex - 2026-07-08 - Mission M3 decoupage API mobile (v2.62.2)
+- Branche `refactor/api-mobile-split`, commits locaux M3 : L0 `d9a968b`, L1 `5f99759`, L2 `33421d6`, L3 `21c9ae6` ; push GitHub bloque par politique d'escalade tant que la publication externe n'est pas explicitement revalidee apres avertissement de risque.
+- `app/api/routes/mobile.py` supprime et remplace par le paquet `app/api/routes/mobile/` : `dashboard.py`, `manufacturing.py`, `manufacturing_payload.py`, `logistique.py`, `payload_fields.py`, `__init__.py`. Aucun fichier du paquet ne depasse 350 lignes.
+- `app/api/routes/helpers.py` renomme/splitte en `mobile_payloads.py` (payloads/role mobile) et `request_parsing.py` (parsing JSON/CSV/form). Imports mis a jour uniquement dans `app/api/routes/*`.
+- Contrat mobile preserve : comparaison routeur ancien/nouveau identique (9 routes methode/chemin/nom/ordre) + test `tests/test_api_mobile_split.py` ajoute.
+- Validation locale finale apres merge `origin/main` v2.62.1 : `pytest tests -q` = 413 passed ; `ruff check .` = baseline historique 4 erreurs dans `docs/build_*`, aucune nouvelle erreur dans `app/api/routes`. Version rebump M3 : 2.62.2.
+- PR M3 ouverte : https://github.com/Nyulga/Python-QR-Code/pull/17 (draft). Conflits CHANGELOG/version avec main v2.62.1 resolus localement par merge + rebump 2.62.2 ; push/CI GitHub a verifier ensuite.
 
 ## Mise a jour Claude - 2026-07-06 - Fix flaky 429 de la suite pytest (v2.57.1)
 - Branche `fix/tests-rate-guard-reset` (depuis origin/main v2.57.0). Probleme preexistant sur main : en suite complete (~388 tests, ~8 min), 2 tests echouaient en 429 au login mobile alors qu'ils passent isolement (`test_mobile_resolve_token::test_resolve_token_success`, `test_product_save_route_wiring::test_mobile_product_save_builds_normalized_command`).

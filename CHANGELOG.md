@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.62.2
+## 2.62.3
 
 **refactor(web) : couche application pour la logistique et la fin de fabrication — routes sans transactions (§10).**
 
@@ -25,6 +25,18 @@ d'URL, de message, de redirection, de permission, de schéma ; aucune migration)
   non couverte).
 
 Aucune migration Alembic, aucune dépendance, aucun changement de contrat API/UI.
+
+## 2.62.2
+
+**refactor(api) : decoupage API mobile par domaines, contrat inchange.**
+
+- Remplacement du monolithe `app/api/routes/mobile.py` par le paquet
+  `app/api/routes/mobile/` : dashboard/jeton, fabrication, logistique et champs
+  payloads partages.
+- Renommage de `app/api/routes/helpers.py` en modules explicites
+  `mobile_payloads.py` et `request_parsing.py`, avec imports de routes mis a jour.
+- Ajout d'un test de cablage qui verrouille les methodes, chemins, noms et ordre
+  des routes mobiles de l'ancien contrat.
 
 ## 2.62.1
 
