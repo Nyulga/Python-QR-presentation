@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from starlette.responses import RedirectResponse
+from starlette.responses import RedirectResponse, Response
 
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -503,7 +503,10 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
             step_order = 1
         step_name = str(form.get(f"rule_step_name_{rule_id}", "")).strip()
         is_blocking = str(form.get(f"rule_blocking_{rule_id}", "")).strip() == "1"
-        if rules_repo.update_rule(rule_id, label, sort_order, step_order, step_name, is_blocking):
+        help_text = str(form.get(f"rule_help_{rule_id}", "")).strip()
+        if rules_repo.update_rule(
+            rule_id, label, sort_order, step_order, step_name, is_blocking, help_text=help_text
+        ):
             updated += 1
 
     # Nouveaux contrôles ajoutés dans des étapes existantes (un par étape, refonte
@@ -590,6 +593,73 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
         return _redir_qc(f"Controle QC {label} supprime.")
     db.rollback()
     return _redir_qc("Controle QC introuvable.")
+
+
+def _redir_qc_scope(form: Any, msg: str) -> RedirectResponse:
+    params: dict = {"msg": msg}
+    fid = filter_int(form.get("product_family_id", 0))
+    cat = filter_int(form.get("category_id", 0))
+    if fid:
+        params["product_family_id"] = fid
+    if cat:
+        params["category_id"] = cat
+    return redirect_to("/settings/quality-controls", **params)
+
+
+@router.post("/settings/quality-controls/procedure", name="settings_qc_procedure_upload")
+async def settings_qc_procedure_upload(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    rule_id = filter_int(form.get("rule_id", 0))
+    upload = form.get("procedure_pdf")
+    if upload is None or not hasattr(upload, "read"):
+        return _redir_qc_scope(form, "Aucun fichier PDF fourni.")
+    content = await upload.read()
+    ok, message = QualityControlRuleRepository(db).set_procedure_pdf(
+        rule_id, getattr(upload, "filename", "procedure.pdf") or "procedure.pdf", content
+    )
+    if ok:
+        ProductLogger(db).log(user, "*", "qc_procedure_pdf_set", None, {"rule_id": rule_id})
+        db.commit()
+    else:
+        db.rollback()
+    return _redir_qc_scope(form, message)
+
+
+@router.post("/settings/quality-controls/procedure/delete", name="settings_qc_procedure_delete")
+async def settings_qc_procedure_delete(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    rule_id = filter_int(form.get("rule_id", 0))
+    if QualityControlRuleRepository(db).clear_procedure_pdf(rule_id):
+        ProductLogger(db).log(user, "*", "qc_procedure_pdf_cleared", None, {"rule_id": rule_id})
+        db.commit()
+        return _redir_qc_scope(form, "Procédure PDF retirée.")
+    db.rollback()
+    return _redir_qc_scope(form, "Règle introuvable.")
+
+
+@router.get("/quality-controls/{rule_id}/procedure.pdf", name="qc_procedure_pdf")
+async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends(get_db)):
+    # Accessible à tout utilisateur connecté (l'opérateur consulte la procédure
+    # pendant le contrôle), pas seulement aux admins.
+    user = require_web_user(request, db, ("superadmin", "admin", "operateur"))
+    if isinstance(user, RedirectResponse):
+        return user
+    pdf = QualityControlRuleRepository(db).get_procedure_pdf(rule_id)
+    if pdf is None:
+        raise HTTPException(status_code=404, detail="Procédure introuvable.")
+    return Response(
+        content=pdf["content"],
+        media_type=pdf["content_type"],
+        headers={"Content-Disposition": f'inline; filename="{pdf["filename"]}"'},
+    )
 
 
 # --------------------------------------------------------------------------

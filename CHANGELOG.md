@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.61.0
+
+**feat(qualite) : procédure (texte d'aide + PDF) attachée à chaque point de contrôle.**
+
+- chaque règle/point de contrôle QC peut porter un **texte d'aide** (info-bulle
+  affichée à l'opérateur) et un **PDF de procédure uploadé** (« Ajouter un PDF »),
+  stocké en base (validé par magic bytes, 20 Mo max) ;
+- **réglages QC** (`/settings/quality-controls`) : champ d'aide par contrôle +
+  upload / consultation / retrait du PDF (formulaires dédiés via l'attribut
+  `form=`, sans JS inline) ;
+- **page opérateur** (`/quality`) : icône (i) avec le texte d'aide en info-bulle
+  et un lien pour ouvrir la procédure PDF, à côté de chaque contrôle ;
+- **service du PDF** : `GET /quality-controls/{id}/procedure.pdf` (tout utilisateur
+  connecté) et `GET /api/mobile/quality/procedure/{id}.pdf` (auth API, rôle scan) ;
+  le contexte `/api/mobile/quality` expose `help_text` et `has_procedure_pdf` par
+  règle pour l'APK ;
+- 4 colonnes ajoutées à `quality_control_rules` (**migration principale 0011**,
+  additive) : `help_text`, `procedure_pdf`, `procedure_pdf_filename`,
+  `procedure_pdf_content_type` ;
+- tests : `test_qc_procedure.py` (repo + upload/service web+mobile/suppression).
+
+⚠️ Déploiement : appliquer la migration `0011` avant le boot.
+
 ## 2.60.0
 
 **feat(sav) : le bouton SAV de la fiche publique route vers le distributeur du client (email pré-rempli).**

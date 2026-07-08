@@ -47,6 +47,31 @@
                   formaction="/settings/quality-controls/delete" name="rule_id" value="{{ rule.id }}"
                   data-confirm="{{ ui_text('quality.delete_control_confirm', 'Supprimer ce contrôle QC ?') }}">{{ ui_text('quality.delete_control', 'Suppr.') }}</button>
         </div>
+
+        {# Procédure du point de contrôle : texte d'aide (info-bulle) + PDF. Le
+           champ d'aide est enregistré avec « Enregistrer le plan » ; le PDF est
+           géré par des formulaires dédiés (attribut form=) pour éviter les forms
+           imbriqués. #}
+        <div class="qcx-proc" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:2px 4px 12px">
+          <input class="qcx-in" style="flex:1;min-width:240px" name="rule_help_{{ rule.id }}"
+                 value="{{ rule.help_text }}" maxlength="1000"
+                 placeholder="{{ ui_text('quality.help_placeholder', 'Aide affichée à l’opérateur (info-bulle, facultatif)') }}">
+          {% if rule.has_procedure_pdf %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality-controls/{{ rule.id }}/procedure.pdf" target="_blank" rel="noopener">
+              <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">picture_as_pdf</span>
+              {{ ui_text('quality.view_procedure', 'Voir le PDF') }}
+            </a>
+            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" form="qcpdfdel{{ rule.id }}">
+              {{ ui_text('quality.remove_procedure', 'Retirer le PDF') }}
+            </button>
+          {% else %}
+            <input type="file" name="procedure_pdf" accept="application/pdf" form="qcpdfup{{ rule.id }}">
+            <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit" form="qcpdfup{{ rule.id }}">
+              <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">upload_file</span>
+              {{ ui_text('quality.add_procedure', 'Ajouter un PDF') }}
+            </button>
+          {% endif %}
+        </div>
       {% endfor %}
 
       {# Ajouter un contrôle dans CETTE étape (champs uniques par ordre d'étape) #}
@@ -108,3 +133,20 @@
     </button>
   </div>
 </form>
+
+{# Formulaires dédiés à la procédure PDF (hors du formulaire principal) : reliés
+   aux boutons via l'attribut HTML5 form=. Un par règle, upload + suppression. #}
+{% for step in step_groups %}{% for rule in step.rules %}
+  <form id="qcpdfup{{ rule.id }}" method="post" action="/settings/quality-controls/procedure" enctype="multipart/form-data" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+    <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+    <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+  </form>
+  <form id="qcpdfdel{{ rule.id }}" method="post" action="/settings/quality-controls/procedure/delete" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+    <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+    <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+  </form>
+{% endfor %}{% endfor %}

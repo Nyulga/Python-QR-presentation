@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -403,6 +404,14 @@ class QualityControlRule(Base):
     sort_order: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")
     )
+    # v2.61.0 : procédure de contrôle attachée au point de contrôle. Texte d'aide
+    # (info-bulle opérateur) + PDF de procédure uploadé (stocké en base, comme les
+    # assets publics). ``procedure_pdf_filename`` sert d'indicateur « a un PDF »
+    # sans charger le BLOB.
+    help_text: Mapped[str | None] = mapped_column(Text)
+    procedure_pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    procedure_pdf_filename: Mapped[str | None] = mapped_column(String(200))
+    procedure_pdf_content_type: Mapped[str | None] = mapped_column(String(100))
     created_by_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
