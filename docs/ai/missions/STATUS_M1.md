@@ -5,8 +5,8 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **FINITION codée (code mort + imports + KDoc + bump 0.9.62/vc72 + CHANGELOG), en attente build PO final** ; L2..L10 validés (builds verts). **DÉCISION PO 2026-07-08 (chiffrée) : S'ARRÊTER au plancher propre ~3 000 + finition + PR** (le ≤ 1 000 exigeait d'éclater un état partagé 122-réfs à couplage bidirectionnel → dégradation lisibilité, cf. SKILL §14 ; arbitrage rendu sur données).
-- Lots : **L0..L10 ✅ (builds verts)** · **Finition codée** (à builder puis PR).
+- État : **✅ M1 TERMINÉE — build APK final VERT + PR #20 ouverte** (https://github.com/Nyulga/Python-QR-Code/pull/20). **DÉCISION PO 2026-07-08 (chiffrée) : arrêt au plancher propre ~3 000 + finition + PR** (le ≤ 1 000 exigeait d'éclater un état partagé 122-réfs à couplage bidirectionnel → dégradation lisibilité, cf. SKILL §14 ; arbitrage rendu sur données).
+- Lots : **L0..L10 + finition ✅ (tous builds verts, final inclus)**. PR #20 = 19 fichiers (16 mobile + CHANGELOG + 2 docs). ⚠️ Conflit CHANGELOG probable au merge (main a avancé M2/M3) → re-merge PO.
 - MainActivity : **2 947 lignes** (départ 4 049 ; total -1 102, **-27 %**).
 
 ### Finition — livrée (à builder) puis PR
