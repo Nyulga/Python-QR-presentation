@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from starlette.responses import RedirectResponse
+from starlette.responses import RedirectResponse, Response
 
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -27,6 +27,7 @@ from app.domain.repositories import (
     ProductFieldRepository,
     ProductLogger,
     QualityControlRuleRepository,
+    ReferenceRepository,
 )
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.public_assets import PublicAssetManager
@@ -63,7 +64,11 @@ async def _public_asset_update_from_form(form: Any, key: str) -> dict[str, Any]:
     }
 
 
-def _quality_target_rows(categories_repo: CategoryRepository) -> list[dict[str, Any]]:
+def _quality_target_rows(
+    categories_repo: CategoryRepository,
+    references_by_category: dict[int, list[dict[str, Any]]] | None = None,
+) -> list[dict[str, Any]]:
+    references_by_category = references_by_category or {}
     targets: list[dict[str, Any]] = []
     for family in categories_repo.family_rows():
         targets.append(
@@ -75,20 +80,41 @@ def _quality_target_rows(categories_repo: CategoryRepository) -> list[dict[str, 
                 "family_name": family["name"],
                 "product_family_id": family["id"],
                 "sous_ensemble_id": None,
+                "reference_id": None,
             }
         )
     for category in categories_repo.category_payload():
+        cat_id = int(category["id"])
         targets.append(
             {
-                "target_name": QualityControlRuleRepository.subset_target_key(category["id"]),
+                "target_name": QualityControlRuleRepository.subset_target_key(cat_id),
                 "display_name": category["nom"],
                 "scope": "subset",
                 "scope_label": "Sous-ensemble",
                 "family_name": category.get("family_name") or "",
                 "product_family_id": category.get("family_id"),
-                "sous_ensemble_id": category["id"],
+                "sous_ensemble_id": cat_id,
+                "reference_id": None,
             }
         )
+        # Références du sous-ensemble : portée QC plus fine, EN PLUS du sous-ensemble
+        # (le résolveur cumule sous-ensemble + référence au moment du contrôle).
+        for ref in references_by_category.get(cat_id, []):
+            code = str(ref.get("code") or "").strip()
+            designation = str(ref.get("designation") or "").strip()
+            label = code if not designation else f"{code} — {designation}"
+            targets.append(
+                {
+                    "target_name": QualityControlRuleRepository.reference_target_key(ref["id"]),
+                    "display_name": label or code or f"Réf {ref['id']}",
+                    "scope": "reference",
+                    "scope_label": "Référence",
+                    "family_name": category.get("family_name") or "",
+                    "product_family_id": category.get("family_id"),
+                    "sous_ensemble_id": cat_id,
+                    "reference_id": int(ref["id"]),
+                }
+            )
     return targets
 
 
@@ -394,6 +420,7 @@ async def settings_quality_controls(
     msg: str = "",
     product_family_id: int | str = 0,
     category_id: int | str = 0,
+    reference_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
     user = require_web_user(request, db, ADMIN_ROLES)
@@ -402,47 +429,63 @@ async def settings_quality_controls(
     categories_repo = CategoryRepository(db)
     categories = categories_repo.operator_categories()
     product_categories = categories_repo.category_payload()
+    references_by_category = ReferenceRepository(db).by_category_map(include_inactive=False)
     rules_ctx = resolve_rules_family_context(categories_repo, product_family_id)
     fid = rules_ctx["rules_selected_family_id"]
-    all_quality_targets = _quality_target_rows(categories_repo)
-    # Filtrer sur la famille sélectionnée + ses sous-ensembles uniquement
+    all_quality_targets = _quality_target_rows(categories_repo, references_by_category)
+    # Filtrer sur la famille sélectionnée + ses sous-ensembles + références.
     quality_targets = [t for t in all_quality_targets if t["product_family_id"] == fid]
     rules_repo = QualityControlRuleRepository(db)
     if rules_repo.ensure_defaults_for_products(product_categories, user):
         db.commit()
     configured = rules_repo.all_configured_grouped()
-    rules_by_target = {
-        target["target_name"]: (
-            configured.get(target["target_name"], [])
-            if target["scope"] == "product"
-            else rules_repo.active_for_target(target["target_name"], default_if_missing=True)
+
+    def _target_rules(target: dict[str, Any]) -> list[dict[str, Any]]:
+        if target["scope"] == "product":
+            return configured.get(target["target_name"], [])
+        # Une référence démarre VIDE (pas de contrôles par défaut) : ses règles
+        # s'ajoutent à celles du sous-ensemble au moment du contrôle.
+        return rules_repo.active_for_target(
+            target["target_name"],
+            default_if_missing=(target["scope"] != "reference"),
         )
-        for target in quality_targets
-    }
+
+    rules_by_target = {target["target_name"]: _target_rules(target) for target in quality_targets}
     step_groups_by_target = {
         target["target_name"]: QualityControlRuleRepository.step_groups(
             rules_by_target.get(target["target_name"], [])
         )
         for target in quality_targets
     }
-    # Cible affichée (refonte design) : « Produit complet » (portée famille) ou un
-    # sous-ensemble choisi via les chips. Défaut = Produit complet.
+    # Cible affichée : « Produit complet » (famille), un sous-ensemble, ou une
+    # référence (portée plus fine). Défaut = 1er sous-ensemble.
     try:
         selected_cat = int(str(category_id or 0))
     except ValueError:
         selected_cat = 0
+    try:
+        selected_ref = int(str(reference_id or 0))
+    except ValueError:
+        selected_ref = 0
     qc_family_target = next((t for t in quality_targets if t["scope"] == "product"), None)
     qc_subset_targets = [t for t in quality_targets if t["scope"] == "subset"]
+    qc_reference_targets = [t for t in quality_targets if t["scope"] == "reference"]
     qc_selected = None
-    if selected_cat:
+    if selected_ref:
+        qc_selected = next(
+            (t for t in qc_reference_targets if t["reference_id"] == selected_ref), None
+        )
+    if qc_selected is None and selected_cat:
         qc_selected = next(
             (t for t in qc_subset_targets if t["sous_ensemble_id"] == selected_cat), None
         )
-    # Défaut : 1er sous-ensemble (plan déjà peuplé via les contrôles par défaut) ;
-    # « Produit complet » (portée famille, souvent vide au départ) reste accessible
-    # en chip. Si aucun sous-ensemble, on retombe sur la portée famille.
     if qc_selected is None:
         qc_selected = qc_subset_targets[0] if qc_subset_targets else qc_family_target
+    # Références proposées en chips = celles du sous-ensemble courant.
+    active_subset_id = int(qc_selected["sous_ensemble_id"] or 0) if qc_selected else 0
+    qc_active_references = [
+        t for t in qc_reference_targets if t["sous_ensemble_id"] == active_subset_id
+    ]
     return render(
         request,
         "settings/quality_controls.html",
@@ -458,6 +501,7 @@ async def settings_quality_controls(
             "quality_targets": quality_targets,
             "qc_family_target": qc_family_target,
             "qc_subset_targets": qc_subset_targets,
+            "qc_active_references": qc_active_references,
             "qc_selected": qc_selected,
             "rules_by_product": rules_by_target,
             "step_groups_by_product": step_groups_by_target,
@@ -475,14 +519,18 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
         return user
 
     product_name = str(form.get("product_name", "")).strip()
-    valid_targets = {target["target_name"] for target in _quality_target_rows(CategoryRepository(db))}
+    references_by_category = ReferenceRepository(db).by_category_map(include_inactive=False)
+    valid_targets = {
+        target["target_name"]
+        for target in _quality_target_rows(CategoryRepository(db), references_by_category)
+    }
     if (
         not product_name
         or product_name == UNASSIGNED_PRODUCT
         or is_missing_article_choice(product_name)
         or product_name not in valid_targets
     ):
-        return redirect_to("/settings/quality-controls", msg="Produit ou sous-ensemble invalide.")
+        return redirect_to("/settings/quality-controls", msg="Produit, sous-ensemble ou référence invalide.")
     rules_repo = QualityControlRuleRepository(db)
     updated = 0
     for raw_id in form.getlist("rule_id[]"):
@@ -503,7 +551,10 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
             step_order = 1
         step_name = str(form.get(f"rule_step_name_{rule_id}", "")).strip()
         is_blocking = str(form.get(f"rule_blocking_{rule_id}", "")).strip() == "1"
-        if rules_repo.update_rule(rule_id, label, sort_order, step_order, step_name, is_blocking):
+        help_text = str(form.get(f"rule_help_{rule_id}", "")).strip()
+        if rules_repo.update_rule(
+            rule_id, label, sort_order, step_order, step_name, is_blocking, help_text=help_text
+        ):
             updated += 1
 
     # Nouveaux contrôles ajoutés dans des étapes existantes (un par étape, refonte
@@ -555,11 +606,14 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
     db.commit()
     fid = filter_int(form.get("product_family_id", 0))
     cat = filter_int(form.get("category_id", 0))
+    ref = filter_int(form.get("reference_id", 0))
     qc_rp: dict = {"msg": f"Regles QC mises a jour pour {product_name}."}
     if fid:
         qc_rp["product_family_id"] = fid
     if cat:
         qc_rp["category_id"] = cat
+    if ref:
+        qc_rp["reference_id"] = ref
     return redirect_to("/settings/quality-controls", **qc_rp)
 
 
@@ -577,12 +631,15 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
     deleted, label = QualityControlRuleRepository(db).delete_rule(rule_id)
     fid = filter_int(form.get("product_family_id", 0))
     cat = filter_int(form.get("category_id", 0))
+    ref = filter_int(form.get("reference_id", 0))
     def _redir_qc(msg: str) -> RedirectResponse:
         p: dict = {"msg": msg}
         if fid:
             p["product_family_id"] = fid
         if cat:
             p["category_id"] = cat
+        if ref:
+            p["reference_id"] = ref
         return redirect_to("/settings/quality-controls", **p)
     if deleted:
         ProductLogger(db).log(user, "*", "quality_rule_deleted", {"label": label}, None)
@@ -590,6 +647,76 @@ async def settings_quality_controls_delete(request: Request, db: Session = Depen
         return _redir_qc(f"Controle QC {label} supprime.")
     db.rollback()
     return _redir_qc("Controle QC introuvable.")
+
+
+def _redir_qc_scope(form: Any, msg: str) -> RedirectResponse:
+    params: dict = {"msg": msg}
+    fid = filter_int(form.get("product_family_id", 0))
+    cat = filter_int(form.get("category_id", 0))
+    ref = filter_int(form.get("reference_id", 0))
+    if fid:
+        params["product_family_id"] = fid
+    if cat:
+        params["category_id"] = cat
+    if ref:
+        params["reference_id"] = ref
+    return redirect_to("/settings/quality-controls", **params)
+
+
+@router.post("/settings/quality-controls/procedure", name="settings_qc_procedure_upload")
+async def settings_qc_procedure_upload(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    rule_id = filter_int(form.get("rule_id", 0))
+    upload = form.get("procedure_pdf")
+    if upload is None or not hasattr(upload, "read"):
+        return _redir_qc_scope(form, "Aucun fichier PDF fourni.")
+    content = await upload.read()
+    ok, message = QualityControlRuleRepository(db).set_procedure_pdf(
+        rule_id, getattr(upload, "filename", "procedure.pdf") or "procedure.pdf", content
+    )
+    if ok:
+        ProductLogger(db).log(user, "*", "qc_procedure_pdf_set", None, {"rule_id": rule_id})
+        db.commit()
+    else:
+        db.rollback()
+    return _redir_qc_scope(form, message)
+
+
+@router.post("/settings/quality-controls/procedure/delete", name="settings_qc_procedure_delete")
+async def settings_qc_procedure_delete(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    rule_id = filter_int(form.get("rule_id", 0))
+    if QualityControlRuleRepository(db).clear_procedure_pdf(rule_id):
+        ProductLogger(db).log(user, "*", "qc_procedure_pdf_cleared", None, {"rule_id": rule_id})
+        db.commit()
+        return _redir_qc_scope(form, "Procédure PDF retirée.")
+    db.rollback()
+    return _redir_qc_scope(form, "Règle introuvable.")
+
+
+@router.get("/quality-controls/{rule_id}/procedure.pdf", name="qc_procedure_pdf")
+async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends(get_db)):
+    # Accessible à tout utilisateur connecté (l'opérateur consulte la procédure
+    # pendant le contrôle), pas seulement aux admins.
+    user = require_web_user(request, db, ("superadmin", "admin", "operateur"))
+    if isinstance(user, RedirectResponse):
+        return user
+    pdf = QualityControlRuleRepository(db).get_procedure_pdf(rule_id)
+    if pdf is None:
+        raise HTTPException(status_code=404, detail="Procédure introuvable.")
+    return Response(
+        content=pdf["content"],
+        media_type=pdf["content_type"],
+        headers={"Content-Disposition": f'inline; filename="{pdf["filename"]}"'},
+    )
 
 
 # --------------------------------------------------------------------------

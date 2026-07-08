@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.60.1
+## 2.62.2
 
 **refactor(api) : decoupage API mobile par domaines, contrat inchange.**
 
@@ -11,6 +11,54 @@
   `mobile_payloads.py` et `request_parsing.py`, avec imports de routes mis a jour.
 - Ajout d'un test de cablage qui verrouille les methodes, chemins, noms et ordre
   des routes mobiles de l'ancien contrat.
+
+## 2.62.1
+
+**fix(serials) : numéro séquentiel simple sur 7 chiffres (au lieu de 8).**
+
+- la largeur par défaut de la génération séquentielle sans préfixe passe de 8 à
+  **7 chiffres** (`0000001`, `0000002`…), à la demande du PO (un zéro de moins).
+
+## 2.62.0
+
+**feat(qualite) : règles QC spécifiques à une référence, en plus du sous-ensemble.**
+
+- l'écran **Réglages → Règles QC** propose désormais les **références** comme
+  portée (puces « Références : … » sous le sous-ensemble courant), à côté de
+  « Produit complet » et des sous-ensembles ;
+- une référence démarre **sans contrôle** (pas de contrôles par défaut) : ses
+  règles **s'ajoutent** à celles de son sous-ensemble au moment du contrôle
+  (coexistence, jamais de remplacement) — le moteur de résolution le faisait déjà
+  (v2.31.0/v2.40.0), il ne manquait que l'écran pour créer ces règles ;
+- routes de réglages QC (création/màj/suppression + procédure PDF) valident et
+  conservent la portée référence (`reference_id`) ;
+- aucune migration (colonne `reference_id` déjà présente sur
+  `quality_control_rules`) ;
+- tests : `test_qc_reference_rules_ui.py` (création via l'écran + résolution
+  cumulative sous-ensemble + référence + isolation).
+
+## 2.61.0
+
+**feat(qualite) : procédure (texte d'aide + PDF) attachée à chaque point de contrôle.**
+
+- chaque règle/point de contrôle QC peut porter un **texte d'aide** (info-bulle
+  affichée à l'opérateur) et un **PDF de procédure uploadé** (« Ajouter un PDF »),
+  stocké en base (validé par magic bytes, 20 Mo max) ;
+- **réglages QC** (`/settings/quality-controls`) : champ d'aide par contrôle +
+  upload / consultation / retrait du PDF (formulaires dédiés via l'attribut
+  `form=`, sans JS inline) ;
+- **page opérateur** (`/quality`) : icône (i) avec le texte d'aide en info-bulle
+  et un lien pour ouvrir la procédure PDF, à côté de chaque contrôle ;
+- **service du PDF** : `GET /quality-controls/{id}/procedure.pdf` (tout utilisateur
+  connecté) et `GET /api/mobile/quality/procedure/{id}.pdf` (auth API, rôle scan) ;
+  le contexte `/api/mobile/quality` expose `help_text` et `has_procedure_pdf` par
+  règle pour l'APK ;
+- 4 colonnes ajoutées à `quality_control_rules` (**migration principale 0011**,
+  additive) : `help_text`, `procedure_pdf`, `procedure_pdf_filename`,
+  `procedure_pdf_content_type` ;
+- tests : `test_qc_procedure.py` (repo + upload/service web+mobile/suppression).
+
+⚠️ Déploiement : appliquer la migration `0011` avant le boot.
 
 ## 2.60.0
 

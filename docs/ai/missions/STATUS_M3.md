@@ -1,10 +1,10 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 15:02 +02:00
+- Mise a jour : 2026-07-08 15:18 +02:00
 - Branche : refactor/api-mobile-split @ merge origin/main local (poussee : en attente apres commit)
 - Etat : conflits PR resolus localement - push post-merge en attente
 - Lots : L0 d9a968b | L1 5f99759 | L2 33421d6 | L3 21c9ae6 | L4 1d41637 | correction worktree HEAD local
 - Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:23 +02:00, inclus dans 43 tests mobiles cibles verts)
-- Tests : pytest tests -q => 405 passed, 1 skipped, 2 warnings en 564.11s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; tests cibles post-merge 66 passed ; CI : a relancer apres push du merge origin/main
+- Tests : pytest tests -q => 413 passed, 2 warnings en 562.83s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; tests cibles post-merge 73 passed ; CI : a relancer apres push du merge origin/main v2.62.1
 - Demandes emises / recues : aucune
 - PR : https://github.com/Nyulga/Python-QR-Code/pull/17
 - Dependances de merge : push du merge origin/main, CI GitHub, puis merge PO de la PR #17 vers main.
@@ -35,8 +35,8 @@
   - Aucun import stale vers app.api.routes.helpers (rg OK).
 - Finition L4 realisee :
   - Test de cablage ajoute : tests/test_api_mobile_split.py verrouille methode/chemin/nom/ordre des 9 routes mobiles.
-  - Version patch : 2.60.1 dans pyproject.toml et app/__init__.py (rebump apres main v2.60.0).
-  - CHANGELOG.md : entree 2.60.1 refactor(api) empilee au-dessus de 2.60.0.
+  - Version patch : 2.62.2 dans pyproject.toml et app/__init__.py (rebump apres main v2.62.1).
+  - CHANGELOG.md : entree 2.62.2 refactor(api) empilee au-dessus de 2.62.1.
   - docs/ai/PROJECT_MEMORY.md : section M3 ajoutee.
 - Prochaine action : commit/push du merge origin/main, verifier CI GitHub, puis PO relit/merge la PR #17.
 - Risques / blocages : CI GitHub a relancer apres push ; PR #17 encore draft ; contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre non embarques.

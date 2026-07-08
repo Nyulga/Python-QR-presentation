@@ -36,16 +36,30 @@
            href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}&category_id=0">{{ ui_edit('quality.scope_product_chip', 'Produit complet') }}</a>
       {% endif %}
       {% for target in qc_subset_targets %}
-        <a class="fi-subset-chip{% if qc_selected and qc_selected.sous_ensemble_id == target.sous_ensemble_id %} is-active{% endif %}"
+        <a class="fi-subset-chip{% if qc_selected and qc_selected.scope != 'product' and qc_selected.sous_ensemble_id == target.sous_ensemble_id %} is-active{% endif %}"
            href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}&category_id={{ target.sous_ensemble_id }}">{{ target.display_name }}</a>
       {% endfor %}
     </div>
+
+    {# ── Références du sous-ensemble courant : portée QC plus fine (cumulée) ── #}
+    {% if qc_active_references %}
+      <div class="fi-subset-chips" style="margin-top:8px">
+        <span class="ds-muted-sm" style="align-self:center;margin-right:4px">{{ ui_text('quality.references_label', 'Références :') }}</span>
+        {% for target in qc_active_references %}
+          <a class="fi-subset-chip{% if qc_selected and qc_selected.scope == 'reference' and qc_selected.reference_id == target.reference_id %} is-active{% endif %}"
+             href="/settings/quality-controls?product_family_id={{ rules_selected_family_id }}&category_id={{ target.sous_ensemble_id }}&reference_id={{ target.reference_id }}">{{ target.display_name }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
 
     {% if qc_selected %}
       {# ── En-tête de la cible sélectionnée ── #}
       <div class="qcx-head">
         <h2>{{ qc_selected.display_name }}</h2>
-        {% if qc_selected.scope == 'subset' %}
+        {% if qc_selected.scope == 'reference' %}
+          {% if qc_selected.family_name %}<span class="qcx-crumb">{{ qc_selected.family_name }} / {{ qc_selected.display_name }}</span>{% endif %}
+          <span class="rules-scope-badge rules-scope-badge--gold">{{ ui_edit("rules.scope_reference", "Spécifique à la référence (en plus du sous-ensemble)") }}</span>
+        {% elif qc_selected.scope == 'subset' %}
           {% if qc_selected.family_name %}<span class="qcx-crumb">{{ qc_selected.family_name }} / {{ qc_selected.display_name }}</span>{% endif %}
           <span class="rules-scope-badge rules-scope-badge--gold">{{ ui_edit("rules.scope_subset", "Spécifique au sous-ensemble") }}</span>
         {% else %}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from sqlalchemy import and_, case, delete, func, or_, select
@@ -154,6 +155,9 @@ class QualityControlRuleRepository:
                 "is_blocking": True,
                 "sort_order": index,
                 "is_default": True,
+                "help_text": "",
+                "has_procedure_pdf": False,
+                "procedure_pdf_filename": "",
             }
             for index, label in enumerate(QualityControlRuleRepository.DEFAULT_RULES, start=1)
         ]
@@ -179,6 +183,11 @@ class QualityControlRuleRepository:
             "is_blocking": bool(rule.is_blocking),
             "sort_order": rule.sort_order,
             "is_default": False,
+            "help_text": rule.help_text or "",
+            # Indicateur « a un PDF » basé sur le nom de fichier : évite de charger
+            # le BLOB (procedure_pdf) à chaque listing.
+            "has_procedure_pdf": bool(rule.procedure_pdf_filename),
+            "procedure_pdf_filename": rule.procedure_pdf_filename or "",
             "created_at": rule.created_at,
             "updated_at": rule.updated_at,
         }
@@ -548,6 +557,7 @@ class QualityControlRuleRepository:
         step_order: int = 1,
         step_name: str = "",
         is_blocking: bool = True,
+        help_text: str | None = None,
     ) -> bool:
         rule = self.db.get(QualityControlRule, int(rule_id))
         clean_label = str(label or "").strip()[: self.MAX_LABEL_LENGTH]
@@ -588,6 +598,9 @@ class QualityControlRuleRepository:
         rule.is_blocking = bool(is_blocking)
         rule.sort_order = max(0, int(sort_order or 0))
         rule.is_active = True
+        if help_text is not None:
+            clean_help = str(help_text).strip()
+            rule.help_text = clean_help or None
         rule.updated_at = utc_now()
         return True
 
@@ -665,6 +678,52 @@ class QualityControlRuleRepository:
         rule.is_active = False
         rule.updated_at = utc_now()
         return True, label
+
+    # ---- Procédure PDF attachée au point de contrôle (v2.61.0) --------------
+
+    MAX_PROCEDURE_PDF_BYTES = 20 * 1024 * 1024
+
+    def set_procedure_pdf(
+        self, rule_id: int, filename: str, content: bytes
+    ) -> tuple[bool, str]:
+        """Attache un PDF de procédure à une règle (validé par magic bytes)."""
+        rule = self.db.get(QualityControlRule, int(rule_id))
+        if rule is None:
+            return False, "Règle introuvable."
+        if not content or not bytes(content[:5]).startswith(b"%PDF-"):
+            return False, "Le fichier doit être un PDF valide."
+        if len(content) > self.MAX_PROCEDURE_PDF_BYTES:
+            return False, "PDF trop volumineux (20 Mo max)."
+        clean_name = str(filename or "").split("/")[-1].split("\\")[-1].strip()
+        clean_name = re.sub(r"[^A-Za-z0-9._-]+", "-", clean_name) or "procedure.pdf"
+        if not clean_name.lower().endswith(".pdf"):
+            clean_name = f"{clean_name}.pdf"
+        rule.procedure_pdf = content
+        rule.procedure_pdf_filename = clean_name[:200]
+        rule.procedure_pdf_content_type = "application/pdf"
+        rule.updated_at = utc_now()
+        return True, "Procédure PDF enregistrée."
+
+    def clear_procedure_pdf(self, rule_id: int) -> bool:
+        rule = self.db.get(QualityControlRule, int(rule_id))
+        if rule is None:
+            return False
+        rule.procedure_pdf = None
+        rule.procedure_pdf_filename = None
+        rule.procedure_pdf_content_type = None
+        rule.updated_at = utc_now()
+        return True
+
+    def get_procedure_pdf(self, rule_id: int) -> dict[str, Any] | None:
+        """Contenu du PDF de procédure pour le service HTTP, ou None."""
+        rule = self.db.get(QualityControlRule, int(rule_id))
+        if rule is None or not rule.procedure_pdf or not rule.is_active:
+            return None
+        return {
+            "filename": rule.procedure_pdf_filename or "procedure.pdf",
+            "content_type": rule.procedure_pdf_content_type or "application/pdf",
+            "content": rule.procedure_pdf,
+        }
 
 
 class QualityControlRepository:
