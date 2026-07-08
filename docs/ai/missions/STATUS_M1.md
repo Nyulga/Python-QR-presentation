@@ -1,0 +1,75 @@
+# STATUS M1 — Éclatement MainActivity.kt
+
+- Mise à jour : 2026-07-08
+- Branche : `refactor/mobile-mainactivity-split` @ (voir dernier commit) (poussée : oui)
+- Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
+- Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
+  `refactor/api-mobile-split` — je n'y touche pas).
+- État : en cours — cartographie livrée, en attente feu vert PO pour Lot 2.
+- Lots : **L0 ✅** (fiche + STATUS) · **L1 ✅** (cartographie, ci-dessous) · L2→L6 à venir.
+- MainActivity : **4 049 lignes** actuellement (cible ≤ ~1 000).
+- Dernier build APK : aucun (pas encore de modif de code) ; tests Kotlin : inchangés.
+- Demandes émises : aucune.
+- Demandes reçues : aucune.
+- Dépendances de merge : aucune (zone exclusive `mobile-android/**` ; M3 ne touche pas le contrat).
+- Prochaine action : Lot 2 — extraire le mode démo vers `demo/` (voir plan §Lot 2).
+- Risques / blocages : build Gradle impossible dans la session Claude (loopback) → build PO
+  requis à chaque fin de lot ; couplage fort via champs d'instance + primitives UI partagées.
+
+---
+
+## Lot 1 — Cartographie de MainActivity.kt (analyse, zéro modif)
+
+### Vue d'ensemble
+`MainActivity` est une **God Activity** : ~60 champs d'instance (vues liées + état de
+session + état de lot/batch) et ~150 méthodes qui **mutent ces champs** et s'appellent entre
+elles. Le rendu est **programmatique** (pas de fragments/XML par écran) : chaque écran est
+construit en vidant `nativeContent` puis en empilant des vues via des **primitives UI**
+(`addCard`, `addText`, `addInput`, `addSpinner`, `addButton`, `addSection`, `addActionCard`,
+`addStatStrip`, `dp`…). Ces primitives sont le **verrou** : ~tous les écrans en dépendent.
+
+Pattern d'extraction déjà en place dans le dépôt (à POURSUIVRE, pas réinventer) :
+- **builders purs** testables sans Android : `quality/`, `manufacturing/`, `product/`,
+  `logistics/`, `customfields/`, `format/`, `scan/` (résolveurs) ;
+- **renderers / presenters** qui reçoivent `this` (Activity) : `ui/SerialTableRenderer`,
+  `ui/ScanListRenderer`, `ui/*DialogPresenter`.
+
+### Familles de méthodes → fichier cible
+
+| Famille | Méthodes (lignes) | Cible | Lot |
+|---|---|---|---|
+| **Cycle de vie + câblage** (RESTE) | `onCreate` (222), `onDestroy` (256), `bindViews` (264), `applySystemBarInsets` (295), `setupLists` (383), `setupActions` (388), `setupBackHandling` (494), launcher permission caméra | MainActivity | — |
+| **Primitives UI** (le verrou) | `addCard` (2419), `addText` (2438), `addSection` (2464), `addInput` (2471), `addSpinner` (2512), `addCheckBox` (2541), `addActionCard` (2566), `addButton` (2614), `addStatStrip` (2649), `statCell` (2693), `addStatGrid`/`homeStatCell`, `showNativeLoading` (2046), `useNativeDefaultLayout` (2061), `useNativeHomeLayout` (2067), `dp` (4045), helpers spinner `setSpinnerItems`/`createSpinnerAdapter`/`selected`/`cleanOptions`/`setSpinnerSelection` | `ui/NativeScreenBuilder.kt` (nouveau) | **Lot pré-requis** |
+| **Mode démo** | `startOfflineDemoSession` (550), `showDemoNativeScreen` (622), `demoDashboardResponse` (637), `demoProducts` (641), `demoProduct` (645), `showDemoProductsScreen` (665), `showDemoProductDetail` (678), `showDemoManufacturingScreen` (692), `showDemoQualityScreen` (705), `showDemoLogisticsScreen` (723), `showDemoPlusScreen` (745), `seedDemoScansForMode` (949), `handleDemoBatchPrimaryAction` (970) | `demo/` | **Lot 2** |
+| **Login + menu + rôle + navigation + accueil** | `showLoginScreen` (512), `showMenuScreen` (524), `configureMenuForRole` (541), `logoutToLogin` (790), `loginToSite` (1893), `openProductsScreen` (649), `openManufacturingScreen` (653), `openQualityScreen` (657), `openPlusScreen` (661), `showScannerScreen` (755/759), `showAtelierHomeScreen` (564), `renderAtelierHome` (589), `addHomeHeader` (2268), `addHomeScanCard` (2322), `addHomeSectionLabel` (2363), `addHomeStatGrid` (2371), `homeStatCell` (2392) | `ui/` (présentateurs d'écran + navigateur) | **Lot 3** |
+| **Caméra / scanner** | `showScannerScreen(mode)` (759), `stopCamera` (801), `requestCameraIfNeeded` (806), `startCamera` (814), `handleQr` (854), `addOfflineScan` (898), `extractSerial` (1122), `scanTokenResolver` (1126), `qrScanErrorMessage` (1132), `playGoodScanFeedback` (1879), `showScannerModePicker` (2073), `addScannerModeHeader` (2153), `addScannerModeCard` (2206), gestes `onScale*`, `resetBatchProgress` (939) | `scan/` (contrôleur caméra) | **Lot 4** |
+| **Workflows métier — scan simple** | `handleScanWorkflow` (1013), `confirmMoveToStock` (1065), `moveProductToStock` (1085), `handleBatchPrimaryAction` (1135), `handleBatchSecondaryAction` (1155), `confirmQuitLot` (1173) | `manufacturing/` coord. | **Lot 5** |
+| **Workflows — logistique** | `showLogisticsActions` (1183), `renderLogisticsActions` (1220), `shipBatch` (1382), `prepareLogisticsAction` (1431), `saveLogisticsClientIfNeeded` (1455), `showLogisticsMessage` (1492), `verifyLogisticsBatch` (1499), `logisticsItemsFromEditors` (1368), éditeurs système (`addSystemFieldEditor` 1284…) | `logistics/` coord. | **Lot 5** |
+| **Workflows — lot/batch** | `verifyScannedBatch` (1590), `continueVerifiedBatch` (1654), `verifiedBatchSerials` (1670), `assignedBatchSerials` (1677), `showBatchAssignmentScreen` (1681), `saveBatchAssignments` (1728), `startBatchQuality` (1809), `qualityOverwriteWarnings` (1821), `showBatchLocationDialog` (3584), `assignBatchStatus` (3598), `finishBatchLot` (3642) | coord. quality/manufacturing | **Lot 5** |
+| **Workflows — fabrication** | `showManufacturingScreen` (2968), `renderManufacturingScreen` (2984), `saveManufacturingBundle` (3096), `saveManufacturingFinish` (3131), `saveManufacturingStock` (3186) | `manufacturing/` coord. | **Lot 5** |
+| **Workflows — fiche produit** | `showDashboardScreen` (2725), `renderProductEditor` (2775), `saveProductFromEditor` (2914), `showProductsScreen` (3264), `trashProduct` (3300), `showHistoryScreen` (3316) | `product/` coord. | **Lot 5** |
+| **Workflows — qualité** | `showQualityScreen` (3345), `showQualityFeedback` (3429), `qualityFeedbackLines` (3435), `qualityDialogMessage` (3446), `qualityOptions` (3451), `qualityLabel` (3460), `qualityValue` (3464), `defaultQualityRules` (3468), `saveQuality` (3476), `handleBatchQualitySaved` (3537) | `quality/` coord. | **Lot 5** |
+| **Champs perso/système** | `customFieldsForItem` (3223), `addCustomFieldEditor` (3232), `customEditorValue` (3249), `mergedCustomValues` (3254), `productSystemValue` (1320), `commonSystemValue` (1330), `commonCustomValue` (1338), `systemEditorValue` (1352), `systemValuesFromEditors` (1357), `customValuesFromEditors` (1362) | `customfields/` (étendre) | **Lot 5** |
+| **Écrans admin** | `showSerialGenerateScreen` (3654), `generateSerials` (3683), `showSerialManageScreen` (3713), `postSerialAction` (3784), `showUsersScreen` (3800), `saveUser` (3826), `showPasswordScreen` (3839), `updatePassword` (3854), `exportSerials` (3873), `exportLastGeneration` (3892), `shareExcelText` (3905), `exportScansToSite` (1943) | `ui/` (présentateurs admin) | **Lot 5** |
+| **Rendu liste / persistance scans** | `renderScans` (1834, déjà délégué à ScanListRenderer), `renderSerialTable` (1848, déjà délégué), `loadScans` (4035), `saveScans` (4041) | reste / `storage/` | — |
+| **Session / API** | `api` (2004), `updateCsrf` (2014), `readSiteResponse` (3921), `configuredSiteUrl` (486), `productCategoryOptions` (3982), `productFamilyOptions` (3992), `bindProductCategorySpinners` (4006), `categoryIdForName` (3971), `stat` (2721), `confirmAction` (2713) | reste / petit holder session | — |
+
+### Décision d'architecture clé (à valider implicitement par l'usage)
+Avant tout déplacement d'écran (Lots 3-5), extraire d'abord **`ui/NativeScreenBuilder.kt`** :
+une façade qui encapsule `nativeContent` + `context` et expose les primitives UI. Les
+presenters d'écran recevront ce builder (+ un accès à l'état de session via une petite
+interface `SessionContext`), au lieu de dupliquer la construction de vues. Sans ce socle,
+chaque presenter re-dépendrait de `this` en totalité → pas de vrai découplage.
+
+### Risques identifiés (Lot 1)
+1. **Iso-fonctionnel** : le rendu programmatique est sensible à l'ordre d'empilement des
+   vues et aux marges (`dp`) → tout déplacement doit préserver la séquence exacte.
+2. **État partagé** : `batchProducts`, `batchStage`, `activeCsrfToken`, `scans`… sont lus/écrits
+   par plusieurs familles → définir clairement qui possède quoi avant d'extraire les workflows.
+3. **Build** : validation compilation impossible en session → build PO obligatoire par lot.
+4. **Couplage caméra** : `startCamera` référence `previewView`, `cameraProvider`, `camera`,
+   `cameraExecutor` (cycle de vie) → le contrôleur caméra devra recevoir ces dépendances.
+
+### Cibles chiffrées (rappel mission)
+MainActivity ≤ ~1 000 L · aucune classe extraite > ~400 L · logique pure testée quand
+raisonnable · zéro changement visible à l'écran.
