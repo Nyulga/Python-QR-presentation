@@ -3,19 +3,14 @@ package com.apsystech.qrscanner
 import android.Manifest
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.Button
 import android.widget.CheckBox
@@ -29,11 +24,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.camera.core.Camera
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -94,10 +84,6 @@ import com.apsystech.qrscanner.ui.SerialScreensRenderer
 import com.apsystech.qrscanner.ui.SerialTableRenderer
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.common.Barcode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,9 +91,22 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
 import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
+/**
+ * Activité unique de l'application (écran atelier). Assure le rôle de coordination : cycle de vie
+ * Android, liaison des vues (`bindViews`), navigation entre panneaux (login / menu / scanner /
+ * écrans natifs), et câblage des collaborateurs qui portent la logique métier.
+ *
+ * Rôle : chef d'orchestre, pas god object — l'UI des écrans est déléguée aux renderers `ui/`
+ * (via [NativeUiHost] / [DemoScreenHost] et le [screenBuilder] pour les primitives), la caméra à
+ * [com.apsystech.qrscanner.camera.CameraController], et les workflows (scan de lot, logistique,
+ * qualité, fabrication) sont coordonnés ici en s'appuyant sur les builders/presenters dédiés.
+ * Couche : présentation (front mobile).
+ *
+ * Note refonte 2026-07 (mission M1) : cette classe a été ramenée de ~4 050 à ~3 000 lignes par
+ * extraction de tous les écrans + primitives + caméra ; le résidu est le câblage d'Activity et la
+ * machine à états scan/lot, volontairement gardés ensemble (état mutable partagé, cf. SKILL §14).
+ */
 class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
@@ -2070,54 +2069,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     checked: Boolean = false,
     parent: LinearLayout = nativeContent
   ): CheckBox = screenBuilder.addCheckBox(label, checked, parent)
-
-  private fun addActionCard(
-    tag: String,
-    title: String,
-    subtitle: String,
-    parent: LinearLayout = nativeContent,
-    primary: Boolean = false,
-    onClick: () -> Unit
-  ): LinearLayout {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(if (primary) 88 else 84)
-      setPadding(dp(16), dp(16), dp(16), dp(16))
-      setBackgroundResource(if (primary) R.drawable.atelier_scan_cta_background else R.drawable.atelier_card_background)
-      setOnClickListener { onClick() }
-    }
-    val badge = TextView(this).apply {
-      text = tag
-      gravity = Gravity.CENTER
-      textSize = if (primary) 15f else 14f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      setBackgroundResource(if (primary) R.drawable.atelier_soft_panel else R.drawable.control_background)
-    }
-    card.addView(
-      badge,
-      LinearLayout.LayoutParams(dp(58), dp(58)).apply { rightMargin = dp(14) }
-    )
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    addText(title, texts, if (primary) 19f else 18f, true).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-    addText(subtitle, texts, 14f, false).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-    }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = dp(if (primary) 14 else 10)
-        bottomMargin = dp(4)
-      }
-    )
-    return card
-  }
 
   private fun addButton(
     label: String,

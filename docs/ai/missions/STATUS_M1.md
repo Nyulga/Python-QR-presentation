@@ -5,9 +5,22 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L9 ✅ (build vert 2026-07-08, caméra → `CameraController`)** ; L2..L8 + L10 validés. **PO a tranché : ALLER AU BOUT ≤ 1 000.**
-- Lots : **L0..L10 ✅ (builds verts)**. Roadmap restant : **L11 réseau (`MobileApiActions`, save*/export) · L12 machine à états scan/lot** (le plus risqué) → pour approcher 1 000, puis finition (imports/code mort/KDoc) + PR.
-- MainActivity : **2 996 lignes** (départ 4 049 ; total -1 053, -26 %).
+- État : **FINITION codée (code mort + imports + KDoc + bump 0.9.62/vc72 + CHANGELOG), en attente build PO final** ; L2..L10 validés (builds verts). **DÉCISION PO 2026-07-08 (chiffrée) : S'ARRÊTER au plancher propre ~3 000 + finition + PR** (le ≤ 1 000 exigeait d'éclater un état partagé 122-réfs à couplage bidirectionnel → dégradation lisibilité, cf. SKILL §14 ; arbitrage rendu sur données).
+- Lots : **L0..L10 ✅ (builds verts)** · **Finition codée** (à builder puis PR).
+- MainActivity : **2 947 lignes** (départ 4 049 ; total -1 102, **-27 %**).
+
+### Finition — livrée (à builder) puis PR
+- Code mort supprimé : `addActionCard` (plus aucun appelant depuis L3a).
+- Imports inutilisés retirés (16) : Camera/CameraSelector/ImageAnalysis/Preview/ProcessCameraProvider,
+  BarcodeScanning/BarcodeScanner/BarcodeScannerOptions/Barcode, Executors/ExecutorService, ArrayAdapter,
+  Typeface/InputType/Gravity/ColorStateList.
+- KDoc FR ajouté : `MainActivity` (rôle coordinateur) + `ApiClient` (fabrique client HTTP). Les 2 autres
+  fichiers de la liste fiche (`MobileApiResponseReader`, `QualityPayloadBuilder`) avaient DÉJÀ un KDoc.
+- Bump mobile **0.9.61/vc71 → 0.9.62/vc72** (gradle seul) + entrée CHANGELOG racine (« Mobile 0.9.62 »).
+- **Bilan M1** : 4 049 → 2 947 L (-27 %), **14 collaborateurs cohésifs** (11 renderers `ui/` +
+  `NativeUiHost` + `NativeScreenBuilder` + `CameraController`), zéro god screen, iso-fonctionnel strict,
+  tous builds verts. Résidu = câblage d'Activity + machine à états scan/lot (gardé ensemble, SKILL §14).
+- Prochaine action : build PO final → si vert, **ouverture de la PR** `refactor/mobile-mainactivity-split`.
 - 🧹 À nettoyer en finition : imports désormais inutilisés dans MainActivity après L10 (ArrayAdapter, éventuellement Typeface/Gravity/InputType/ColorStateList si plus référencés) — **warnings seulement**, non bloquants ; `addActionCard` = **code mort** (aucun appelant module-wide depuis que L3a a extrait l'accueil) → à supprimer en finition (hors périmètre iso-strict de ce lot).
 - ⚠️ Leçon L7 : en ajoutant un renderer, **ne pas oublier la ligne `import com.apsystech.qrscanner.ui.<Renderer>`** dans MainActivity (chaque renderer a la sienne). Oubli au 1er build L7 → `Unresolved reference`, corrigé `bb70d66`.
 - 📌 Cadrage ≤ 1 000 : les **écrans** sont désormais tous extraits (démo, accueil, sélecteur, manuf., qualité, logistique, fiche produit, série admin, produits/histo/users/password, **affectation lot**). Le reste de MainActivity = **primitives UI (~400 L → L10), caméra/scanner (L9), machine à états scan/lot + méthodes réseau save*, login/menu/nav, cycle de vie**. Atteindre ≤ 1 000 exige L10 (primitives → `NativeScreenBuilder`) + L9 (caméra) + probablement extraire la **machine à états scan** et les **appels réseau** en contrôleurs cohésifs. À réévaluer après L9/L10.
