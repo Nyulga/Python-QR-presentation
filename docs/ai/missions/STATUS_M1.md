@@ -5,11 +5,25 @@
 - Base : `origin/main` @ `50acf90` (python v2.58.0, mobile 0.9.61 / vc71)
 - Worktree dédié : `D:/missions/m1` (le tronc `D:/New project` est occupé par M3 sur
   `refactor/api-mobile-split` — je n'y touche pas).
-- État : **L6 codé (écrans série admin), en attente build PO** ; L2..L5d validés. **PO a tranché : cap ≤ ~1 000.**
-- Lots : **L0..L5d ✅ (builds verts)** · **L6 codé** (à builder). Roadmap restant : L7 users/password + dashboard/produits/historique · L8 workflows lot/scan · L9 caméra · L10 verrou primitives.
-- MainActivity : **3 320 lignes** (départ 4 049 ; total -729, -18 %).
+- État : **L7 codé (écrans affichage produits/historique/users/password), en attente build PO** ; L2..L6 validés (builds verts). **PO a tranché : cap ≤ ~1 000.**
+- Lots : **L0..L6 ✅ (builds verts)** · **L7 codé** (à builder). Roadmap restant : L8 workflows lot/scan · L9 caméra · L10 verrou primitives.
+- MainActivity : **3 272 lignes** (départ 4 049 ; total -777, -19 %).
 
-### Lot 6 — livré (à builder)
+### Lot 7 — livré (à builder)
+- Nouveau : `ui/DisplayScreensRenderer.kt` = écrans d'affichage simples : Produits (exports admin +
+  liste modifier/historique/corbeille), Historique (entête + logs), Utilisateurs (form + liste),
+  formulaire Mot de passe. `showProductsScreen`/`showHistoryScreen`/`showUsersScreen` gardent
+  `loadNativeScreen` + `updateCsrf` puis délèguent `renderProducts`/`renderHistory`/`renderUsers` ;
+  `showPasswordScreen` garde `showNativeLoading`+`removeAllViews` puis `renderPasswordForm()`.
+- `NativeUiHost.uiInput` étendu d'un param `password: Boolean = false` (délégué à `addInput`,
+  défaut inchangé → aucun appelant existant touché). Actions réseau restent (`exportSerials`,
+  `showDashboardScreen`, `showHistoryScreen`, `trashProduct`, `saveUser`, `updatePassword`) passées
+  en callbacks.
+- **Iso** : mêmes libellés/ordre/tailles de texte (défauts `addText` 14f/false), confirmations,
+  spinner rôle `admin/operateur/superadmin` défaut `operateur`. MainActivity 3320 → 3272.
+- Preuve : `assembleUltraDebug` + smoke Produits/Historique/Utilisateurs/Mot de passe.
+
+### Lot 6 — livré ✅ (build vert 2026-07-08)
 - Nouveau : `ui/SerialScreensRenderer.kt` = écrans admin numéros (génération + corbeille).
   `showSerialGenerateScreen`/`showSerialManageScreen` gardent `loadNativeScreen` (câblage) +
   `updateCsrf` puis délèguent `renderGenerate`/`renderManage`.

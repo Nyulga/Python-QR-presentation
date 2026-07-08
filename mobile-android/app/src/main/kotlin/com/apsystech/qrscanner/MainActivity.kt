@@ -260,6 +260,17 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onExportLast = ::exportLastGeneration
     )
   }
+  private val displayScreensRenderer by lazy {
+    DisplayScreensRenderer(
+      host = this,
+      onExportSerials = ::exportSerials,
+      onEditProduct = { showDashboardScreen(it) },
+      onHistory = ::showHistoryScreen,
+      onTrashProduct = ::trashProduct,
+      onSaveUser = ::saveUser,
+      onUpdatePassword = ::updatePassword
+    )
+  }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -751,8 +762,13 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     onClick: () -> Unit
   ): MaterialButton = addButton(label, parent, primary, onClick)
 
-  override fun uiInput(label: String, value: String, parent: LinearLayout, lines: Int): EditText =
-    addInput(label, value, parent, lines)
+  override fun uiInput(
+    label: String,
+    value: String,
+    parent: LinearLayout,
+    lines: Int,
+    password: Boolean
+  ): EditText = addInput(label, value, parent, lines, password)
 
   override fun uiSpinner(
     label: String,
@@ -2700,31 +2716,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.products() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      if (response.isAdmin) {
-        addButton("Exporter les actifs XLS") { exportSerials(false, false) }
-        addButton("Exporter les non affectes XLS") { exportSerials(false, true) }
-      }
-      addSection("Liste des produits")
-      response.products.orEmpty().forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 15f, true)
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("$productLabel - ${product.statut.orEmpty()}", card)
-        addText("Client: ${product.client.orEmpty()}  |  Date: ${product.dateFab.orEmpty()}  |  OF: ${product.ordreFabrication.orEmpty()}", card, 13f)
-        addText("Derniere modif: ${product.updatedBy.orEmpty()} ${product.updatedAt.orEmpty()}", card, 12f)
-        addButton("Modifier", card, primary = true) { showDashboardScreen(product.serial.orEmpty()) }
-        addButton("Historique", card) { showHistoryScreen(product.serial.orEmpty()) }
-        if (response.isAdmin) {
-          addButton("Mettre en corbeille", card) {
-            confirmAction("Corbeille", "Mettre ${product.serial} dans la corbeille ?") {
-              trashProduct(product.serial.orEmpty())
-            }
-          }
-        }
-      }
+      displayScreensRenderer.renderProducts(response)
     }
   }
 
@@ -2752,24 +2744,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.productHistory(serial) }
     ) { response ->
       updateCsrf(response.csrfToken)
-        val product = response.product
-      if (product != null) {
-        addSection(product.serial.orEmpty())
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("$productLabel - ${product.statut.orEmpty()}")
-        addText("Cree par: ${product.createdByUsername ?: "system"} le ${product.createdAt.orEmpty()}")
-        addText("Modifie par: ${product.updatedByUsername ?: product.updatedBy ?: "system"} le ${product.updatedAt.orEmpty()}")
-      }
-      addSection("Logs")
-      response.logs.orEmpty().forEach { log ->
-        val card = addCard()
-        addText("${log.createdAt.orEmpty()} - ${log.action.orEmpty()}", card, 14f, true)
-        addText("${log.username ?: "system"} - ${log.role.orEmpty()}", card, 13f)
-        if (!log.ancienneValeur.isNullOrBlank()) addText("Avant: ${log.ancienneValeur}", card, 12f)
-        if (!log.nouvelleValeur.isNullOrBlank()) addText("Apres: ${log.nouvelleValeur}", card, 12f)
-      }
+      displayScreensRenderer.renderHistory(response)
     }
   }
 
@@ -3076,21 +3051,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       { it.users() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      val usernameInput = addInput("Nom utilisateur")
-      val passwordInput = addInput("Mot de passe", password = true)
-      val roleSpinner = addSpinner("Role", listOf("admin", "operateur", "superadmin"), "operateur")
-      addButton("Creer / mettre a jour", primary = true) {
-        saveUser(
-          usernameInput.text?.toString().orEmpty(),
-          passwordInput.text?.toString().orEmpty(),
-          selected(roleSpinner)
-        )
-      }
-      addSection("Utilisateurs")
-      response.users.orEmpty().forEach { user ->
-        addText("${user.username} - ${user.role}")
-      }
+      displayScreensRenderer.renderUsers(response)
     }
   }
 
@@ -3110,16 +3071,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private fun showPasswordScreen() {
     showNativeLoading("Mot de passe") { showPasswordScreen() }
     nativeContent.removeAllViews()
-    val currentInput = addInput("Mot de passe actuel", password = true)
-    val newInput = addInput("Nouveau mot de passe", password = true)
-    val confirmInput = addInput("Confirmer le nouveau mot de passe", password = true)
-    addButton("Mettre a jour", primary = true) {
-      updatePassword(
-        currentInput.text?.toString().orEmpty(),
-        newInput.text?.toString().orEmpty(),
-        confirmInput.text?.toString().orEmpty()
-      )
-    }
+    displayScreensRenderer.renderPasswordForm()
   }
 
   private fun updatePassword(current: String, next: String, confirm: String) {

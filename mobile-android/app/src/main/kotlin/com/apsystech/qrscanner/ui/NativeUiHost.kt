@@ -36,8 +36,14 @@ interface NativeUiHost {
     /** Bouton ajouté à [parent]. */
     fun uiButton(label: String, parent: LinearLayout, primary: Boolean, onClick: () -> Unit): MaterialButton
 
-    /** Champ de saisie (prérempli avec [value], [lines] lignes) ajouté à [parent]. */
-    fun uiInput(label: String, value: String, parent: LinearLayout, lines: Int = 1): EditText
+    /** Champ de saisie (prérempli avec [value], [lines] lignes, [password] masqué) ajouté à [parent]. */
+    fun uiInput(
+        label: String,
+        value: String,
+        parent: LinearLayout,
+        lines: Int = 1,
+        password: Boolean = false,
+    ): EditText
 
     /** Liste déroulante ([values], présélection [selectedValue]) ajoutée à [parent]. */
     fun uiSpinner(
