@@ -1,12 +1,13 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 11:27 +02:00
-- Branche : refactor/api-mobile-split @ 21c9ae6 + Lot 4 local (poussee : non, rejet politique escalade sur publication GitHub externe)
+- Mise a jour : 2026-07-08 11:35 +02:00
+- Branche : refactor/api-mobile-split @ HEAD local (poussee : non, rejet politique escalade sur publication GitHub externe)
 - Etat : en attente push/PR
-- Lots : L0 commit local d9a968b | L1 commit local 5f99759 | L2 commit local 33421d6 | L3 commit local 21c9ae6 | L4 termine localement
+- Lots : L0 d9a968b | L1 5f99759 | L2 33421d6 | L3 21c9ae6 | L4 1d41637 | correction worktree HEAD local
 - Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:23 +02:00, inclus dans 43 tests mobiles cibles verts)
 - Tests : pytest tests -q => 365 passed, 24 skipped, 3 warnings en 228.62s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes + test_api_mobile_split OK ; CI : non lancee (push bloque)
 - Demandes emises / recues : aucune
 - Dependances de merge : push vers origin requis pour coordination/PR, bloque par politique outil malgre demande PO initiale ; requires autorisation explicite apres avertissement de risque publication externe.
+- Worktree : D:/missions/m3 (corrige le 2026-07-08 apres demarrage initial par erreur dans D:/New project). Le tronc D:/New project est revenu sur fix/tests-rate-guard-reset.
 - Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
 - Cartographie L1 :
   - app/api/routes/mobile.py : 853 lignes, 9 routes, 19 helpers locaux.
