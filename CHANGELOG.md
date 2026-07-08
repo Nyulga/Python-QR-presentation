@@ -13,6 +13,25 @@ d'URL/message/redirection/permission) :
   « Informations standard ») ;
 - `app/web/routes/referentiel.py` ne fait plus que présentation (parsing, message,
   redirection) : **0 `db.commit()`/`db.rollback()`** (13 migrés).
+## Mobile 0.9.62 (vc72)
+
+**refactor(mobile) : éclatement du god object `MainActivity.kt` (mission M1), strictement iso-fonctionnel.**
+
+Aucun changement de comportement, d'écran, de texte, de flux ni de contrat `/api/mobile/*` ;
+aucune dépendance ajoutée. `MainActivity.kt` passe de **4 049 à 2 947 lignes (-27 %)** par extraction
+de responsabilités dans des collaborateurs cohésifs et documentés (KDoc FR) :
+- **écrans** → renderers `ui/` : accueil, sélecteur de scan, fin de fabrication, contrôle qualité,
+  logistique, fiche produit (cascade Référence M20), numéros de série (génération/corbeille),
+  affichage (produits/historique/utilisateurs/mot de passe), affectation de lot ;
+- **primitives d'UI programmatique** → `ui/NativeScreenBuilder` (cartes, textes, champs, listes,
+  boutons, bandeau de statistiques) ; `MainActivity` conserve des délégués d'une ligne ;
+- **caméra CameraX + lecture QR ML Kit** → `camera/CameraController` (aperçu, analyse, zoom persisté,
+  cycle de vie) ;
+- suppression de code mort (`addActionCard`) et d'imports inutilisés.
+
+`MainActivity` garde son rôle de coordination (cycle de vie, liaison des vues, navigation, machine à
+états scan/lot) — état mutable partagé volontairement gardé ensemble (SKILL §14). Build APK vert,
+comportement inchangé.
 
 ## 2.62.4
 

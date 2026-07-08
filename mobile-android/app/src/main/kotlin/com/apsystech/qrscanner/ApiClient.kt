@@ -16,6 +16,15 @@ import java.net.HttpCookie
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
+/**
+ * Fabrique du client HTTP Retrofit ([ApsysApi]) partagé par l'application mobile.
+ *
+ * Rôle : construire un client OkHttp/Retrofit (timeouts, cookies partagés, journalisation en debug,
+ * désenveloppage JSON via [JsonEnvelopeInterceptor]), normaliser l'URL de base saisie (schéma,
+ * suppression d'`index.php`, slash final ; http en intranet local, https sinon) et gérer les
+ * cookies de session (lecture/effacement).
+ * Couche : infrastructure réseau (front mobile).
+ */
 object ApiClient {
   private val cookieManager = CookieManager(null, CookiePolicy.ACCEPT_ALL)
 

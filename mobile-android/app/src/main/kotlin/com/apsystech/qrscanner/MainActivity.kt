@@ -3,25 +3,19 @@ package com.apsystech.qrscanner
 import android.Manifest
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -30,11 +24,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.camera.core.Camera
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -45,7 +34,10 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.apsystech.qrscanner.api.MobileApiResponseReader
+import com.apsystech.qrscanner.camera.CameraController
 import com.apsystech.qrscanner.customfields.CustomFieldPayloadBuilder
+import com.apsystech.qrscanner.demo.DemoScreenHost
+import com.apsystech.qrscanner.demo.DemoScreenPresenter
 import com.apsystech.qrscanner.demo.OfflineDemoBatchWorkflow
 import com.apsystech.qrscanner.demo.OfflineDemoData
 import com.apsystech.qrscanner.format.MobileDateFormatter
@@ -64,29 +56,34 @@ import com.apsystech.qrscanner.storage.MobilePreferences
 import com.apsystech.qrscanner.storage.OfflineScanStore
 import com.apsystech.qrscanner.ui.ActionChoice
 import com.apsystech.qrscanner.ui.ActionDialogPresenter
+import com.apsystech.qrscanner.ui.AtelierHomeRenderer
+import com.apsystech.qrscanner.ui.BatchAssignmentScreenRenderer
 import com.apsystech.qrscanner.ui.BatchDialogPresenter
 import com.apsystech.qrscanner.ui.CustomFieldEditor
-import com.apsystech.qrscanner.ui.HomeStatItem
+import com.apsystech.qrscanner.ui.DisplayScreensRenderer
+import com.apsystech.qrscanner.ui.LogisticsActionsRenderer
 import com.apsystech.qrscanner.ui.ManufacturingFinishEditor
+import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
+import com.apsystech.qrscanner.ui.NativeScreenBuilder
+import com.apsystech.qrscanner.ui.NativeUiHost
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
+import com.apsystech.qrscanner.ui.ProductEditorRenderer
 import com.apsystech.qrscanner.ui.QualityOverwriteWarning
 import com.apsystech.qrscanner.ui.QualityOverwriteWarningPresenter
-import com.apsystech.qrscanner.ui.QualityCheckEditor
 import com.apsystech.qrscanner.ui.QualityFlowDialogPresenter
 import com.apsystech.qrscanner.manufacturing.ManufacturingPayloadBuilder
 import com.apsystech.qrscanner.product.ProductAssignmentPayloadBuilder
 import com.apsystech.qrscanner.quality.QualityBatchOutcome
 import com.apsystech.qrscanner.quality.QualityPayloadBuilder
 import com.apsystech.qrscanner.ui.QualityEditor
+import com.apsystech.qrscanner.ui.QualityScreenRenderer
 import com.apsystech.qrscanner.ui.ScanListRenderer
+import com.apsystech.qrscanner.ui.ScannerModePickerRenderer
+import com.apsystech.qrscanner.ui.SerialScreensRenderer
 import com.apsystech.qrscanner.ui.SerialTableRenderer
 import com.apsystech.qrscanner.ui.SystemFieldEditor
 import com.google.gson.Gson
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.common.Barcode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,15 +91,27 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
 import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+/**
+ * Activité unique de l'application (écran atelier). Assure le rôle de coordination : cycle de vie
+ * Android, liaison des vues (`bindViews`), navigation entre panneaux (login / menu / scanner /
+ * écrans natifs), et câblage des collaborateurs qui portent la logique métier.
+ *
+ * Rôle : chef d'orchestre, pas god object — l'UI des écrans est déléguée aux renderers `ui/`
+ * (via [NativeUiHost] / [DemoScreenHost] et le [screenBuilder] pour les primitives), la caméra à
+ * [com.apsystech.qrscanner.camera.CameraController], et les workflows (scan de lot, logistique,
+ * qualité, fabrication) sont coordonnés ici en s'appuyant sur les builders/presenters dédiés.
+ * Couche : présentation (front mobile).
+ *
+ * Note refonte 2026-07 (mission M1) : cette classe a été ramenée de ~4 050 à ~3 000 lignes par
+ * extraction de tous les écrans + primitives + caméra ; le résidu est le câblage d'Activity et la
+ * machine à états scan/lot, volontairement gardés ensemble (état mutable partagé, cf. SKILL §14).
+ */
+class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private lateinit var prefs: SharedPreferences
   private lateinit var mobilePreferences: MobilePreferences
   private lateinit var offlineScanStore: OfflineScanStore
-  private lateinit var scanner: BarcodeScanner
-  private lateinit var cameraExecutor: ExecutorService
+  private lateinit var cameraController: CameraController
 
   private val finishedManufacturingStatus = "Produit fabriqué"
   private val qualityInProgressStatus = "Contrôle qualité en cours"
@@ -165,13 +174,116 @@ class MainActivity : AppCompatActivity() {
   private val apiResponseReader = MobileApiResponseReader(gson)
   private val toneGenerator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
   private val scans = mutableListOf<OfflineScan>()
-  private var camera: Camera? = null
-  private var cameraProvider: ProcessCameraProvider? = null
   private val scanDuplicateGuard = ScanDuplicateGuard()
   private val actionDialogPresenter by lazy { ActionDialogPresenter(this) }
   private val batchDialogPresenter by lazy { BatchDialogPresenter(this) }
   private val qualityOverwriteWarningPresenter by lazy { QualityOverwriteWarningPresenter(this) }
   private val qualityFlowDialogPresenter by lazy { QualityFlowDialogPresenter(this) }
+  // Lot 2 (éclatement) : le rendu des écrans du mode démo est délégué à un présentateur
+  // dédié ; MainActivity ne garde que le câblage (panneaux) via l'interface DemoScreenHost.
+  private val demoScreenPresenter by lazy {
+    DemoScreenPresenter(
+      host = this,
+      demoData = offlineDemoData,
+      finishedManufacturingStatus = finishedManufacturingStatus,
+      qualityInProgressStatus = qualityInProgressStatus,
+      stockLocation = stockLocation
+    )
+  }
+  // Lot 3 (éclatement) : le rendu de l'accueil atelier est délégué à un renderer dédié ;
+  // MainActivity ne garde que la mise en page d'écran (useNativeHomeLayout) et le chargement.
+  private val atelierHomeRenderer by lazy {
+    AtelierHomeRenderer(this, ::dp, ::addText, ::showScannerModePicker)
+  }
+  // Lot 4 (éclatement) : le rendu du sélecteur de mode scan est délégué à un renderer dédié ;
+  // MainActivity garde la commutation de panneaux (câblage) dans showScannerModePicker.
+  private val scannerModePickerRenderer by lazy {
+    ScannerModePickerRenderer(this, ::dp, ::addText, ::showAtelierHomeScreen) { mode ->
+      showScannerScreen(mode)
+    }
+  }
+  // Lot 5a (éclatement) : écrans métier délégués à des renderers via l'interface partagée
+  // NativeUiHost (primitives) ; MainActivity garde les actions de save (réseau + état).
+  private val manufacturingScreenRenderer by lazy {
+    ManufacturingScreenRenderer(
+      host = this,
+      onSaveFinish = ::saveManufacturingFinish,
+      onSaveStock = ::saveManufacturingStock,
+      onSaveBundle = ::saveManufacturingBundle
+    )
+  }
+  private val qualityScreenRenderer by lazy {
+    QualityScreenRenderer(
+      host = this,
+      onRenderFeedback = ::showQualityFeedback,
+      onSaveQuality = ::saveQuality
+    )
+  }
+  private val logisticsActionsRenderer by lazy {
+    LogisticsActionsRenderer(
+      host = this,
+      productBySerial = { batchProducts[it] },
+      clientOptions = { activeClientOptions },
+      buildSystemEditor = ::addSystemFieldEditor,
+      commonCustomValueFor = ::commonCustomValue,
+      onShip = { systemEditors, customEditors, orderNumber, serials, itemEditors, bundleSerials ->
+        shipBatch(
+          systemValuesFromEditors(systemEditors),
+          customValuesFromEditors(customEditors),
+          orderNumber,
+          logisticsItemsFromEditors(serials, customEditors, itemEditors),
+          bundleSerials
+        )
+      },
+      onBackToScanner = { showScannerScreen(ScannerMode.LOGISTICS) }
+    )
+  }
+  private val productEditorRenderer by lazy {
+    ProductEditorRenderer(
+      host = this,
+      categoryIdForName = ::categoryIdForName,
+      productCategoryOptions = ::productCategoryOptions,
+      productFamilyOptions = ::productFamilyOptions,
+      bindProductCategorySpinners = ::bindProductCategorySpinners,
+      onSave = ::saveProductFromEditor,
+      onHistory = ::showHistoryScreen,
+      onQuality = { showQualityScreen(it) }
+    )
+  }
+  private val serialScreensRenderer by lazy {
+    SerialScreensRenderer(
+      host = this,
+      csrfToken = { activeCsrfToken },
+      onGenerate = { prefix, start, quantity -> generateSerials(prefix, "", start, quantity) },
+      onSerialAction = ::postSerialAction,
+      onExportSerials = ::exportSerials,
+      onExportLast = ::exportLastGeneration
+    )
+  }
+  private val screenBuilder by lazy { NativeScreenBuilder(this) { nativeContent } }
+  private val batchAssignmentScreenRenderer by lazy {
+    BatchAssignmentScreenRenderer(
+      host = this,
+      productCategoryOptions = ::productCategoryOptions,
+      productFamilyOptions = ::productFamilyOptions,
+      bindProductCategorySpinners = { familySpinner, productSpinner, families, categories, selectedProduct ->
+        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, selectedProduct)
+      },
+      onSaveAssignments = ::saveBatchAssignments,
+      onBackToScanner = { showScannerScreen() }
+    )
+  }
+  private val displayScreensRenderer by lazy {
+    DisplayScreensRenderer(
+      host = this,
+      onExportSerials = ::exportSerials,
+      onEditProduct = { showDashboardScreen(it) },
+      onHistory = ::showHistoryScreen,
+      onTrashProduct = ::trashProduct,
+      onSaveUser = ::saveUser,
+      onUpdatePassword = ::updatePassword
+    )
+  }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -188,7 +300,6 @@ class MainActivity : AppCompatActivity() {
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
   private var currentNativeScreen: (() -> Unit)? = null
-  private var scannerZoomRatio = 0f
 
   private val fallbackProducts = listOf(
     "Numéro de série non affecté",
@@ -232,13 +343,7 @@ class MainActivity : AppCompatActivity() {
     prefs = getSharedPreferences("apsys_qr_offline", MODE_PRIVATE)
     mobilePreferences = MobilePreferences(prefs)
     offlineScanStore = OfflineScanStore(prefs, gson)
-    scannerZoomRatio = mobilePreferences.scannerZoomRatio()
-    cameraExecutor = Executors.newSingleThreadExecutor()
-    scanner = BarcodeScanning.getClient(
-      BarcodeScannerOptions.Builder()
-        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-        .build()
-    )
+    cameraController = CameraController(this, mobilePreferences)
 
     bindViews()
     setupLists()
@@ -255,10 +360,8 @@ class MainActivity : AppCompatActivity() {
 
   override fun onDestroy() {
     super.onDestroy()
-    cameraProvider?.unbindAll()
-    scanner.close()
+    cameraController.shutdown()
     toneGenerator.release()
-    cameraExecutor.shutdown()
   }
 
   private fun bindViews() {
@@ -463,16 +566,11 @@ class MainActivity : AppCompatActivity() {
       this,
       object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-          val zoomState = camera?.cameraInfo?.zoomState?.value ?: return false
-          val nextZoom = (zoomState.zoomRatio * detector.scaleFactor)
-            .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
-          camera?.cameraControl?.setZoomRatio(nextZoom)
-          scannerZoomRatio = nextZoom
-          return true
+          return cameraController.onScale(detector.scaleFactor)
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
-          mobilePreferences.saveScannerZoomRatio(scannerZoomRatio)
+          cameraController.onScaleEnd()
         }
       }
     )
@@ -587,36 +685,11 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun renderAtelierHome(response: MobileDashboardResponse, demo: Boolean) {
+    // La mise en page d'écran (layout home + purge du contenu) reste ici (câblage) ;
+    // le rendu proprement dit est délégué à AtelierHomeRenderer (comportement identique).
     useNativeHomeLayout()
     nativeContent.removeAllViews()
-
-    addHomeHeader()
-
-    val body = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = resources.displayMetrics.heightPixels - dp(190)
-      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
-      setPadding(dp(12), dp(18), dp(12), dp(116))
-    }
-    nativeContent.addView(
-      body,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    addHomeScanCard(body)
-    addHomeSectionLabel("VUE RAPIDE", body)
-    addHomeStatGrid(
-      body,
-      listOf(
-        HomeStatItem("Non affectés", stat(response.stats, "non_affecte"), R.drawable.atelier_stat_badge_gold, R.drawable.ic_home_box, R.color.apsys_orange),
-        HomeStatItem("En stock", stat(response.stats, "stock"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_layers, R.color.apsys_green),
-        HomeStatItem("Contrôles OK", stat(response.qualityStats, "ok"), R.drawable.atelier_stat_badge_green, R.drawable.ic_home_check, R.color.apsys_green),
-        HomeStatItem("QC à traiter", stat(response.qualityStats, "a_traiter"), R.drawable.atelier_stat_badge_red, R.drawable.ic_home_alert, android.R.color.holo_red_dark)
-      )
-    )
+    atelierHomeRenderer.render(nativeContent, response)
   }
 
   private fun showDemoNativeScreen(title: String, reload: () -> Unit, render: () -> Unit) {
@@ -638,120 +711,115 @@ class MainActivity : AppCompatActivity() {
     return offlineDemoData.dashboardResponse(fallbackProducts, fallbackStatuses, activeClientOptions)
   }
 
-  private fun demoProducts(): List<ProductDto> {
-    return offlineDemoData.products()
-  }
-
   private fun demoProduct(serial: String): ProductDto? {
     return offlineDemoData.product(serial)
   }
 
+  // --- Implémentation de DemoScreenHost : délègue aux primitives UI internes de l'Activity.
+  // Le mode démo (DemoScreenPresenter) ne voit que ce contrat étroit, pas toute l'Activity.
+  override val demoContentRoot: LinearLayout get() = nativeContent
+
+  override fun demoScreen(title: String, reload: () -> Unit, render: () -> Unit) =
+    showDemoNativeScreen(title, reload, render)
+
+  override fun demoSection(title: String, parent: LinearLayout) = addSection(title, parent)
+
+  override fun demoCard(parent: LinearLayout): LinearLayout = addCard(parent)
+
+  override fun demoText(text: String, parent: LinearLayout, textSize: Float, bold: Boolean): TextView =
+    addText(text, parent, textSize, bold)
+
+  override fun demoButton(
+    label: String,
+    parent: LinearLayout,
+    primary: Boolean,
+    onClick: () -> Unit
+  ): MaterialButton = addButton(label, parent, primary, onClick)
+
+  override fun demoInput(label: String, value: String, parent: LinearLayout): EditText =
+    addInput(label, value, parent)
+
+  override fun demoStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
+
+  override fun openAtelierHome() = showAtelierHomeScreen()
+
+  // --- Implémentation de NativeUiHost : délègue aux primitives UI internes de l'Activity.
+  // Les renderers d'écrans métier ne voient que ce contrat étroit, pas toute l'Activity.
+  override val uiContentRoot: LinearLayout get() = nativeContent
+
+  override fun uiDp(value: Int): Int = dp(value)
+
+  override fun uiText(text: String, parent: LinearLayout, textSize: Float, bold: Boolean): TextView =
+    addText(text, parent, textSize, bold)
+
+  override fun uiCard(parent: LinearLayout): LinearLayout = addCard(parent)
+
+  override fun uiButton(
+    label: String,
+    parent: LinearLayout,
+    primary: Boolean,
+    onClick: () -> Unit
+  ): MaterialButton = addButton(label, parent, primary, onClick)
+
+  override fun uiInput(
+    label: String,
+    value: String,
+    parent: LinearLayout,
+    lines: Int,
+    password: Boolean
+  ): EditText = addInput(label, value, parent, lines, password)
+
+  override fun uiSpinner(
+    label: String,
+    values: List<String>,
+    selectedValue: String,
+    parent: LinearLayout
+  ): Spinner = addSpinner(label, values, selectedValue, parent)
+
+  override fun uiSelected(spinner: Spinner): String = selected(spinner)
+
+  override fun uiSetSpinnerItems(spinner: Spinner, values: List<String>) = setSpinnerItems(spinner, values)
+
+  override fun uiSetSpinnerSelection(spinner: Spinner, value: String) = setSpinnerSelection(spinner, value)
+
+  override fun uiCheckBox(label: String, checked: Boolean, parent: LinearLayout): CheckBox =
+    addCheckBox(label, checked, parent)
+
+  override fun uiSection(title: String, parent: LinearLayout) = addSection(title, parent)
+
+  override fun uiStatStrip(items: List<Pair<String, Int>>) = addStatStrip(items)
+
+  override fun uiConfirm(title: String, message: String, onConfirm: () -> Unit) =
+    confirmAction(title, message, onConfirm)
+
+  override fun uiCustomFieldEditor(
+    field: CustomFieldDto,
+    currentValue: String,
+    parent: LinearLayout,
+    labelPrefix: String
+  ): CustomFieldEditor = addCustomFieldEditor(field, currentValue, parent, labelPrefix)
+
+  override fun uiCustomFieldsForItem(
+    commonFields: List<CustomFieldDto>?,
+    specificFields: List<CustomFieldDto>?
+  ): List<CustomFieldDto> = customFieldsForItem(commonFields, specificFields)
+
   private fun openProductsScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoProductsScreen() else showProductsScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showProducts() else showProductsScreen()
   }
 
   private fun openManufacturingScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoManufacturingScreen() else showManufacturingScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showManufacturing() else showManufacturingScreen()
   }
 
   private fun openQualityScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoQualityScreen() else showQualityScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showQuality() else showQualityScreen()
   }
 
   private fun openPlusScreen() {
-    if (BuildConfig.OFFLINE_DEMO) showDemoPlusScreen() else showSerialGenerateScreen()
+    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showPlus() else showSerialGenerateScreen()
   }
 
-  private fun showDemoProductsScreen() {
-    showDemoNativeScreen("Produits", { showDemoProductsScreen() }) {
-      addSection("Liste produits demo")
-      demoProducts().forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 16f, true)
-        addText("${product.produit.orEmpty()} - ${product.statut.orEmpty()}", card, 13f)
-        addText("Emplacement : ${product.emplacement.orEmpty().ifBlank { "non renseigne" }}", card, 12f)
-        addButton("Ouvrir la fiche", card, primary = true) { showDemoProductDetail(product.serial.orEmpty()) }
-      }
-    }
-  }
-
-  private fun showDemoProductDetail(serial: String) {
-    val product = demoProduct(serial) ?: ProductDto(serial = serial, produit = "Produit demo", statut = finishedManufacturingStatus, emplacement = stockLocation)
-    showDemoNativeScreen("Fiche produit", { showDemoProductDetail(serial) }) {
-      val card = addCard()
-      addText(product.serial.orEmpty(), card, 22f, true)
-      addText(product.produit.orEmpty().ifBlank { "Produit non renseigne" }, card, 15f, true)
-      addText("Statut : ${product.statut.orEmpty()} | Emplacement : ${product.emplacement.orEmpty()}", card, 13f)
-      addText("Client : ${product.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
-      addButton("Mouvement de stock", primary = true) { addText("Mouvement simule en ultra debug.", textSize = 14f, bold = true) }
-      addButton("Controle qualite") { showDemoQualityScreen(serial) }
-      addButton("Actions logistique") { showDemoLogisticsScreen(listOf(product.serial.orEmpty())) }
-    }
-  }
-
-  private fun showDemoManufacturingScreen() {
-    showDemoNativeScreen("Fin fabrication", { showDemoManufacturingScreen() }) {
-      addStatStrip(listOf("Fiches a remplir" to 2, "Prets stock" to 2))
-      addSection("Lot atelier demo")
-      listOf("T4-0004821", "T4-0004822").forEach { serial ->
-        val card = addCard()
-        addText(serial, card, 16f, true)
-        addText("Date fabrication : ${MobileDateFormatter.todayForProduct()} | OF : OF-2406", card, 13f)
-        addButton("Mettre en stock", card, primary = true) { addText("$serial passe en stock dans la simulation.", textSize = 14f, bold = true) }
-      }
-    }
-  }
-
-  private fun showDemoQualityScreen(serial: String = "") {
-    showDemoNativeScreen("Controle qualite", { showDemoQualityScreen(serial) }) {
-      val products = if (serial.isBlank()) demoProducts().filter { it.statut == qualityInProgressStatus } else listOfNotNull(demoProduct(serial))
-      if (products.isEmpty()) {
-        addText("Aucun controle qualite demo en attente.", textSize = 15f, bold = true)
-      }
-      products.forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 18f, true)
-        addText("${product.produit.orEmpty()} - etape 2 / 5", card, 13f)
-        addText("Aspect visuel : OK", card, 13f)
-        addText("Intensite LED : 4980", card, 13f)
-        addText("Test tactile : a controler", card, 13f, true)
-        addButton("Valider etape demo", card, primary = true) { addText("Etape QC simulee : serveur non appele.", textSize = 14f, bold = true) }
-      }
-    }
-  }
-
-  private fun showDemoLogisticsScreen(serials: List<String> = listOf("T4-0004821", "T4-0004822")) {
-    showDemoNativeScreen("Logistique", { showDemoLogisticsScreen(serials) }) {
-      val accepted = serials.mapNotNull { demoProduct(it) }.filter { it.statut == finishedManufacturingStatus && it.emplacement == stockLocation }
-      addText("${accepted.size} produit(s) stock acceptes pour expedition.", textSize = 16f, bold = true)
-      accepted.forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 15f, true)
-        addText(product.produit.orEmpty(), card, 13f)
-      }
-      val clientInput = addInput("Client", "Hotel Neptune")
-      val orderInput = addInput("Commande", "CMD-8742")
-      addInput("Bon de livraison", "BL-2026-0627")
-      addInput("Transporteur", "Colissimo")
-      addButton("Creer bundle + expedier", primary = true) {
-        addText("Bundle demo cree pour ${clientInput.text} / ${orderInput.text}. Aucun serveur appele.", textSize = 14f, bold = true)
-      }
-      addButton("Expedier sans bundle") {
-        addText("Expedition demo simulee sans bundle.", textSize = 14f, bold = true)
-      }
-    }
-  }
-
-  private fun showDemoPlusScreen() {
-    showDemoNativeScreen("Plus", { showDemoPlusScreen() }) {
-      addSection("Fonctions conservees")
-      addButton("Generer numeros demo", primary = true) { addText("25 numeros demo generes localement.", textSize = 14f, bold = true) }
-      addButton("Exports demo") { addText("Export demo pret, sans ecriture serveur.", textSize = 14f, bold = true) }
-      addButton("Utilisateurs demo") { addText("operateur / admin / superadmin visibles en simulation.", textSize = 14f, bold = true) }
-      addButton("Mot de passe demo") { addText("Changement de mot de passe non envoye en ultra debug.", textSize = 14f, bold = true) }
-      addButton("Retour accueil") { showAtelierHomeScreen() }
-    }
-  }
   private fun showScannerScreen() {
     showScannerScreen(scannerMode)
   }
@@ -799,8 +867,7 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun stopCamera() {
-    cameraProvider?.unbindAll()
-    camera = null
+    cameraController.stop()
   }
 
   private fun requestCameraIfNeeded() {
@@ -812,43 +879,17 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun startCamera() {
-    val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
-
-    cameraProviderFuture.addListener({
-      val provider = cameraProviderFuture.get()
-      cameraProvider = provider
-      val preview = Preview.Builder()
-        .build()
-        .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-      val analysis = ImageAnalysis.Builder()
-        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-        .build()
-        .also {
-          it.setAnalyzer(cameraExecutor, QrAnalyzer(scanner) { rawValue ->
-            runOnUiThread { handleQr(rawValue) }
-          })
+    cameraController.start(
+      lifecycleOwner = this,
+      previewView = previewView,
+      onRawQr = ::handleQr,
+      onReady = {
+        scanStatus.text = when (scannerMode) {
+          ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
+          ScannerMode.LOGISTICS -> "Scan logistique - vérifie Produit fabriqué + Stock"
         }
-
-      provider.unbindAll()
-      camera = provider.bindToLifecycle(
-        this,
-        CameraSelector.DEFAULT_BACK_CAMERA,
-        preview,
-        analysis
-      )
-      val zoomState = camera?.cameraInfo?.zoomState?.value
-      if (zoomState != null && scannerZoomRatio > 0f) {
-        val restoredZoom = scannerZoomRatio.coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
-        scannerZoomRatio = restoredZoom
-        camera?.cameraControl?.setZoomRatio(restoredZoom)
-      } else {
-        camera?.cameraControl?.setLinearZoom(0.05f)
       }
-      scanStatus.text = when (scannerMode) {
-        ScannerMode.PRODUCTION_BATCH -> "Scanner QR integre - zoom par pincement"
-        ScannerMode.LOGISTICS -> "Scan logistique - vérifie Produit fabriqué + Stock"
-      }
-    }, ContextCompat.getMainExecutor(this))
+    )
   }
 
   private fun handleQr(rawValue: String) {
@@ -985,7 +1026,7 @@ class MainActivity : AppCompatActivity() {
         renderScans()
         scanStatus.text = "${verifiedBatchSerials().size} en stock / ${batchRejectedSerials.size} refuse(s)"
       } else {
-        showDemoLogisticsScreen(verifiedBatchSerials())
+        demoScreenPresenter.showLogistics(verifiedBatchSerials())
       }
       return
     }
@@ -1004,9 +1045,9 @@ class MainActivity : AppCompatActivity() {
       BatchStage.VERIFIED -> {
         batchStage = BatchStage.ASSIGNED
         renderScans()
-        showDemoManufacturingScreen()
+        demoScreenPresenter.showManufacturing()
       }
-      BatchStage.ASSIGNED -> showDemoQualityScreen()
+      BatchStage.ASSIGNED -> demoScreenPresenter.showQuality()
     }
   }
 
@@ -1221,65 +1262,7 @@ class MainActivity : AppCompatActivity() {
     serials: List<String>,
     context: MobileLogisticsContextResponse
   ) {
-    addText("${serials.size} produit(s) en stock selectionne(s).", textSize = 16f, bold = true)
-    val itemCustomEditorsBySerial = mutableMapOf<String, List<CustomFieldEditor>>()
-    serials.forEach { serial ->
-      val product = batchProducts[serial]
-      val card = addCard()
-      addText(serial, card, 15f, true)
-      val productLabel = listOf(product?.productFamily.orEmpty(), product?.produit.orEmpty())
-        .filter { it.isNotBlank() }
-        .joinToString(" / ")
-      addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-      addText("Client : ${product?.client.orEmpty().ifBlank { "non renseigne" }}", card, 13f)
-      addText("Date : ${product?.dateFab.orEmpty()}  |  OF : ${product?.ordreFabrication.orEmpty()}", card, 13f)
-
-      val specificFields = context.specificLogistiqueFieldsBySerial?.get(serial).orEmpty()
-      if (specificFields.isNotEmpty()) {
-        addText("Champs logistique du produit", card, 13f, true)
-      }
-      val values = context.customValues?.get(serial).orEmpty()
-      itemCustomEditorsBySerial[serial] = specificFields.map { field ->
-        addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-      }
-    }
-
-    addSection("Champs logistique du lot")
-    val systemFields = context.logistiqueSystemFields.orEmpty().ifEmpty {
-      listOf(SystemFieldDto("client", "Client", activeClientOptions))
-    }
-    val systemEditors = systemFields.map { field -> addSystemFieldEditor(field, serials, context) }
-    val customEditors = context.logistiqueFields.orEmpty().map { field ->
-      addCustomFieldEditor(field, commonCustomValue(serials, field.id, context), nativeContent, "Lot - ")
-    }
-    val orderNumberInput = addInput("Numero de commande")
-
-    // v2.53.0 : selecteur de bundles expediables — le bon de livraison peut inclure des
-    // produits libres (scannes) ET/OU des bundles entiers.
-    val stockBundles = context.stockBundles.orEmpty()
-    val bundleChecks = if (stockBundles.isNotEmpty()) {
-      addSection("Bundles a expedier (optionnel)")
-      stockBundles.map { bundle ->
-        val label = bundle.serial +
-          (if (bundle.label.isNotBlank()) " — ${bundle.label}" else "") +
-          " (${bundle.count} produit(s))"
-        bundle.serial to addCheckBox(label, false, nativeContent)
-      }
-    } else {
-      emptyList()
-    }
-
-    // v2.53.0 : action unique « bon de livraison » (remplace bundle + expedier).
-    addButton("Creer un bon de livraison", primary = true) {
-      shipBatch(
-        systemValuesFromEditors(systemEditors),
-        customValuesFromEditors(customEditors),
-        orderNumberInput.text?.toString().orEmpty(),
-        logisticsItemsFromEditors(serials, customEditors, itemCustomEditorsBySerial),
-        bundleChecks.filter { it.second.isChecked }.map { it.first }
-      )
-    }
-    addButton("Retour scanner") { showScannerScreen(ScannerMode.LOGISTICS) }
+    logisticsActionsRenderer.render(serials, context)
   }
   private fun addSystemFieldEditor(
     field: SystemFieldDto,
@@ -1687,41 +1670,7 @@ class MainActivity : AppCompatActivity() {
       { it.dashboard("") }
     ) { response ->
       updateCsrf(response.csrfToken)
-      addText("Affecte les numeros non definis avant de lancer le controle qualite.", textSize = 15f, bold = true)
-      val categories = productCategoryOptions(response)
-      val families = productFamilyOptions(response, categories)
-      val familyChoices = listOf("") + families.map { it.name }
-      val editors = linkedMapOf<String, ProductAssignmentEditor>()
-      val lotFamilySpinner = addSpinner("Produit pour tout le lot", familyChoices, "")
-      val lotSpinner = addSpinner("Sous-ensemble pour tout le lot", listOf(""), "")
-      bindProductCategorySpinners(lotFamilySpinner, lotSpinner, families, categories, "")
-      addButton("Appliquer a toute la liste", primary = true) {
-        val lotProduct = selected(lotSpinner)
-        if (lotProduct.isBlank()) {
-          addText("Choisis d'abord un sous-ensemble pour le lot.", textSize = 15f, bold = true)
-          return@addButton
-        }
-        val category = categories.firstOrNull { it.nom == lotProduct }
-        editors.values.forEach { editor ->
-          category?.familyId?.let { familyId ->
-            val familyName = families.firstOrNull { it.id == familyId }?.name.orEmpty()
-            setSpinnerSelection(editor.familySpinner, familyName)
-          }
-          setSpinnerSelection(editor.productSpinner, lotProduct)
-        }
-      }
-      cleanSerials.forEach { serial ->
-        val card = addCard()
-        addText(serial, card, 16f, true)
-        val familySpinner = addSpinner("Produit", familyChoices, "", card)
-        val productSpinner = addSpinner("Sous-ensemble", listOf(""), "", card)
-        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, "")
-        editors[serial] = ProductAssignmentEditor(familySpinner, productSpinner)
-      }
-      addButton("Enregistrer les affectations", primary = true) {
-        saveBatchAssignments(editors, categories)
-      }
-      addButton("Retour scanner") { showScannerScreen() }
+      batchAssignmentScreenRenderer.render(response, cleanSerials)
     }
   }
 
@@ -2085,388 +2034,20 @@ class MainActivity : AppCompatActivity() {
     webPanel.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
     nativeContent.setBackgroundColor(ContextCompat.getColor(this, R.color.apsys_background))
 
-    addScannerModeHeader()
-
-    val body = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = resources.displayMetrics.heightPixels - dp(120)
-      setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_background))
-      setPadding(dp(26), dp(22), dp(26), dp(116))
-    }
-    nativeContent.addView(
-      body,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    addText("Que voulez-vous scanner ?", body, 19f, true).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      setPadding(0, 0, 0, dp(4))
-    }
-    addText(
-      "Choisissez le mode adapté à votre poste. La liste de scan en cours est propre à chaque mode.",
-      body,
-      13f,
-      false
-    ).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      setLineSpacing(0f, 1.18f)
-      setPadding(0, 0, 0, dp(22))
-    }
-
-    addScannerModeCard(
-      parent = body,
-      icon = "▣",
-      eyebrow = "LOT DE FABRICATION",
-      title = "Scan production",
-      description = "Scanner le lot atelier, vérifier les numéros, affecter le type, lancer les contrôles qualité puis la mise en stock.",
-      iconBackground = R.drawable.atelier_mode_icon_production
-    ) {
-      showScannerScreen(ScannerMode.PRODUCTION_BATCH)
-    }
-    addScannerModeCard(
-      parent = body,
-      icon = "■",
-      eyebrow = "STOCK → EXPÉDITION",
-      title = "Scan logistique",
-      description = "Vérifier les produits en stock, préparer l’expédition, créer un bundle et expédier.",
-      iconBackground = R.drawable.atelier_mode_icon_logistics
-    ) {
-      showScannerScreen(ScannerMode.LOGISTICS)
-    }
-
-    if (BuildConfig.OFFLINE_DEMO) {
-      addText(
-        "ⓘ  Mode ultra debug actif : données simulées, sans NAS ni API.",
-        body,
-        12f,
-        false
-      ).apply {
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-        setPadding(dp(4), dp(10), 0, 0)
-      }
-    }
+    scannerModePickerRenderer.render(nativeContent)
   }
-
-  private fun addScannerModeHeader() {
-    val header = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      minimumHeight = dp(120)
-      setBackgroundResource(R.drawable.atelier_home_header_background)
-      setPadding(dp(26), dp(28), dp(26), dp(16))
-    }
-    nativeContent.addView(
-      header,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    header.addView(TextView(this).apply {
-      text = "‹"
-      gravity = Gravity.CENTER
-      textSize = 34f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-      setBackgroundResource(R.drawable.atelier_mode_back_button)
-      setOnClickListener { showAtelierHomeScreen() }
-    }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(14) })
-
-    val titles = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_VERTICAL
-    }
-    header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText("Scanner un QR", titles, 18f, true).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    }
-    addText("CHOISIR LE MODE", titles, 10f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(0, dp(2), 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-    }
-
-    if (BuildConfig.OFFLINE_DEMO) {
-      header.addView(TextView(this).apply {
-        text = "• DÉMO"
-        gravity = Gravity.CENTER
-        textSize = 10f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-        setBackgroundResource(R.drawable.atelier_demo_badge)
-      }, LinearLayout.LayoutParams(dp(58), dp(26)))
-    }
-  }
-
-  private fun addScannerModeCard(
-    parent: LinearLayout,
-    icon: String,
-    eyebrow: String,
-    title: String,
-    description: String,
-    iconBackground: Int,
-    onClick: () -> Unit
-  ) {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(150)
-      setPadding(dp(20), dp(18), dp(18), dp(18))
-      setBackgroundResource(R.drawable.atelier_mode_card_background)
-      setOnClickListener { onClick() }
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { bottomMargin = dp(16) }
-    )
-
-    card.addView(TextView(this).apply {
-      text = icon
-      gravity = Gravity.CENTER
-      textSize = 22f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
-      setBackgroundResource(iconBackground)
-    }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(14) })
-
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText(eyebrow, texts, 10f, true).apply {
-      letterSpacing = 0.16f
-      setPadding(0, 0, 0, dp(2))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_orange))
-    }
-    addText(title, texts, 19f, true).apply {
-      setPadding(0, 0, 0, dp(10))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-    }
-    addText(description, texts, 13f, false).apply {
-      setPadding(0, 0, 0, 0)
-      setLineSpacing(0f, 1.18f)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-    }
-
-    card.addView(TextView(this).apply {
-      text = "›"
-      gravity = Gravity.CENTER
-      textSize = 30f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      alpha = 0.42f
-    }, LinearLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT))
-  }
-  private fun addHomeHeader() {
-    val header = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = dp(198)
-      setBackgroundResource(R.drawable.atelier_home_header_background)
-      setPadding(dp(16), dp(24), dp(16), dp(22))
-    }
-    nativeContent.addView(
-      header,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-
-    val brandRow = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-    }
-    header.addView(brandRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
-
-    brandRow.addView(TextView(this).apply {
-      text = "innled"
-      textSize = 21f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    })
-    brandRow.addView(TextView(this).apply {
-      text = "QR"
-      textSize = 9f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-      setPadding(dp(8), dp(2), 0, 0)
-    })
-    brandRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-    brandRow.addView(TextView(this).apply {
-      text = "◔"
-      gravity = Gravity.CENTER
-      textSize = 19f
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-      setBackgroundResource(R.drawable.atelier_moon_badge)
-    }, LinearLayout.LayoutParams(dp(42), dp(42)))
-
-    addText("FOCUS DU JOUR", header, 11f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(0, dp(14), 0, dp(3))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_gold_light))
-    }
-    addText("Pensez à renseigner les contrôles\nqualité !", header, 21f, true).apply {
-      setLineSpacing(0f, 1.05f)
-      setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.white))
-    }
-  }
-
-  private fun addHomeScanCard(parent: LinearLayout) {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(82)
-      setPadding(dp(18), dp(14), dp(18), dp(14))
-      setBackgroundResource(R.drawable.atelier_home_scan_background)
-      setOnClickListener { showScannerModePicker() }
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply { bottomMargin = dp(20) }
-    )
-
-    card.addView(TextView(this).apply {
-      text = "▣"
-      gravity = Gravity.CENTER
-      textSize = 20f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      setBackgroundResource(R.drawable.atelier_home_icon_badge)
-    }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(16) })
-
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    addText("Scanner un QR", texts, 17f, true).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-    addText("Ouvrir un produit instantanément", texts, 11f, false).apply {
-      setPadding(0, 0, 0, 0)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      alpha = 0.72f
-    }
-  }
-
-  private fun addHomeSectionLabel(title: String, parent: LinearLayout) {
-    addText(title, parent, 11f, true).apply {
-      letterSpacing = 0.18f
-      setPadding(dp(4), 0, 0, dp(8))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-    }
-  }
-
-  private fun addHomeStatGrid(parent: LinearLayout, items: List<HomeStatItem>) {
-    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
-      val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-      parent.addView(
-        row,
-        LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { if (rowIndex > 0) topMargin = dp(12) }
-      )
-      rowItems.forEachIndexed { index, item ->
-        row.addView(
-          homeStatCell(item),
-          LinearLayout.LayoutParams(0, dp(122), 1f).apply {
-            if (index > 0) leftMargin = dp(14)
-          }
-        )
-      }
-    }
-  }
-
-  private fun homeStatCell(item: HomeStatItem): LinearLayout {
-    return LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_VERTICAL
-      setPadding(dp(16), dp(12), dp(14), dp(12))
-      setBackgroundResource(R.drawable.atelier_home_stat_card)
-      addView(ImageView(this@MainActivity).apply {
-        setImageResource(item.iconRes)
-        setColorFilter(ContextCompat.getColor(this@MainActivity, item.iconColorRes))
-        setBackgroundResource(item.badgeBackgroundRes)
-        scaleType = ImageView.ScaleType.CENTER
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-      }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { bottomMargin = dp(8) })
-      addView(TextView(this@MainActivity).apply {
-        text = item.value.toString()
-        textSize = 27f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      })
-      addView(TextView(this@MainActivity).apply {
-        text = item.label
-        textSize = 12f
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-        alpha = 0.78f
-      })
-    }
-  }
-  private fun addCard(parent: LinearLayout = nativeContent): LinearLayout {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(16), dp(14), dp(16), dp(14))
-      setBackgroundResource(R.drawable.atelier_card_background)
-    }
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(4)
-      }
-    )
-    return card
-  }
+  private fun addCard(parent: LinearLayout = nativeContent): LinearLayout =
+    screenBuilder.addCard(parent)
 
   private fun addText(
     text: String,
     parent: LinearLayout = nativeContent,
     textSize: Float = 14f,
     bold: Boolean = false
-  ): TextView {
-    val view = TextView(this).apply {
-      this.text = text
-      this.textSize = textSize
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      if (bold) {
-        setTypeface(typeface, Typeface.BOLD)
-      }
-      setLineSpacing(0f, 1.08f)
-      setPadding(0, dp(3), 0, dp(3))
-    }
-    parent.addView(
-      view,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      )
-    )
-    return view
-  }
+  ): TextView = screenBuilder.addText(text, parent, textSize, bold)
 
-  private fun addSection(title: String, parent: LinearLayout = nativeContent) {
-    addText(title, parent, 21f, true).apply {
-      setPadding(0, dp(20), 0, dp(8))
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-  }
+  private fun addSection(title: String, parent: LinearLayout = nativeContent) =
+    screenBuilder.addSection(title, parent)
 
   private fun addInput(
     label: String,
@@ -2474,241 +2055,30 @@ class MainActivity : AppCompatActivity() {
     parent: LinearLayout = nativeContent,
     lines: Int = 1,
     password: Boolean = false
-  ): EditText {
-    addText(label, parent, 13f, true)
-    val input = EditText(this).apply {
-      setText(value)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      setHintTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      setBackgroundResource(R.drawable.control_background)
-      setPadding(dp(12), 0, dp(12), 0)
-      minHeight = dp(if (lines > 1) 86 else 48)
-      if (password) {
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-      } else {
-        inputType = InputType.TYPE_CLASS_TEXT
-      }
-      if (lines > 1) {
-        minLines = lines
-        gravity = Gravity.TOP or Gravity.START
-        setSingleLine(false)
-      } else {
-        setSingleLine(true)
-      }
-    }
-    parent.addView(
-      input,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(4)
-        bottomMargin = dp(8)
-      }
-    )
-    return input
-  }
+  ): EditText = screenBuilder.addInput(label, value, parent, lines, password)
 
   private fun addSpinner(
     label: String,
     values: List<String>,
     selectedValue: String = "",
     parent: LinearLayout = nativeContent
-  ): Spinner {
-    addText(label, parent, 13f, true)
-    val spinner = Spinner(this).apply {
-      adapter = createSpinnerAdapter(values.ifEmpty { listOf("") })
-      setBackgroundResource(R.drawable.control_background)
-      setPadding(dp(10), 0, dp(10), 0)
-    }
-    val index = values.indexOf(selectedValue)
-    if (index >= 0) {
-      spinner.setSelection(index)
-    }
-    parent.addView(
-      spinner,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        dp(48)
-      ).apply {
-        topMargin = dp(4)
-        bottomMargin = dp(8)
-      }
-    )
-    return spinner
-  }
+  ): Spinner = screenBuilder.addSpinner(label, values, selectedValue, parent)
 
   private fun addCheckBox(
     label: String,
     checked: Boolean = false,
     parent: LinearLayout = nativeContent
-  ): CheckBox {
-    val checkBox = CheckBox(this).apply {
-      text = label
-      isChecked = checked
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_text))
-      buttonTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-      setPadding(0, dp(6), 0, dp(6))
-    }
-    parent.addView(
-      checkBox,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(6)
-        bottomMargin = dp(6)
-      }
-    )
-    return checkBox
-  }
-
-  private fun addActionCard(
-    tag: String,
-    title: String,
-    subtitle: String,
-    parent: LinearLayout = nativeContent,
-    primary: Boolean = false,
-    onClick: () -> Unit
-  ): LinearLayout {
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
-      isClickable = true
-      isFocusable = true
-      minimumHeight = dp(if (primary) 88 else 84)
-      setPadding(dp(16), dp(16), dp(16), dp(16))
-      setBackgroundResource(if (primary) R.drawable.atelier_scan_cta_background else R.drawable.atelier_card_background)
-      setOnClickListener { onClick() }
-    }
-    val badge = TextView(this).apply {
-      text = tag
-      gravity = Gravity.CENTER
-      textSize = if (primary) 15f else 14f
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      setBackgroundResource(if (primary) R.drawable.atelier_soft_panel else R.drawable.control_background)
-    }
-    card.addView(
-      badge,
-      LinearLayout.LayoutParams(dp(58), dp(58)).apply { rightMargin = dp(14) }
-    )
-    val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    addText(title, texts, if (primary) 19f else 18f, true).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-    }
-    addText(subtitle, texts, 14f, false).apply {
-      setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-    }
-    card.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-    parent.addView(
-      card,
-      LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = dp(if (primary) 14 else 10)
-        bottomMargin = dp(4)
-      }
-    )
-    return card
-  }
+  ): CheckBox = screenBuilder.addCheckBox(label, checked, parent)
 
   private fun addButton(
     label: String,
     parent: LinearLayout = nativeContent,
     primary: Boolean = false,
     onClick: () -> Unit
-  ): MaterialButton {
-    val button = MaterialButton(this).apply {
-      text = label
-      isAllCaps = false
-      textSize = 14f
-      letterSpacing = 0f
-      minHeight = dp(52)
-      minimumHeight = dp(52)
-      cornerRadius = dp(7)
-      setPadding(dp(12), dp(7), dp(12), dp(7))
-      maxLines = 2
-      setTextColor(ContextCompat.getColor(this@MainActivity, if (primary) android.R.color.white else R.color.apsys_blue))
-      backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, if (primary) R.color.apsys_blue else android.R.color.white))
-      strokeWidth = if (primary) 0 else dp(1)
-      strokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.apsys_taupe))
-      setOnClickListener { onClick() }
-    }
-    parent.addView(
-      button,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(4)
-      }
-    )
-    return button
-  }
+  ): MaterialButton = screenBuilder.addButton(label, parent, primary, onClick)
 
-  private fun addStatStrip(items: List<Pair<String, Int>>) {
-    val container = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(12), dp(12), dp(12), dp(12))
-      setBackgroundResource(R.drawable.atelier_soft_panel)
-    }
-    nativeContent.addView(
-      container,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT
-      ).apply {
-        topMargin = dp(8)
-        bottomMargin = dp(8)
-      }
-    )
-
-    items.chunked(2).forEachIndexed { rowIndex, rowItems ->
-      val row = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-      }
-      container.addView(
-        row,
-        LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.MATCH_PARENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-          if (rowIndex > 0) topMargin = dp(10)
-        }
-      )
-      rowItems.forEachIndexed { index, item ->
-        row.addView(
-          statCell(item.first, item.second),
-          LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            if (index > 0) leftMargin = dp(10)
-          }
-        )
-      }
-      if (rowItems.size == 1) {
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { leftMargin = dp(10) })
-      }
-    }
-  }
-
-  private fun statCell(label: String, value: Int): LinearLayout {
-    return LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      minimumHeight = dp(82)
-      setPadding(dp(12), dp(10), dp(12), dp(10))
-      setBackgroundResource(R.drawable.atelier_card_background)
-      addView(TextView(this@MainActivity).apply {
-        text = value.toString()
-        textSize = 31f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_blue))
-      })
-      addView(TextView(this@MainActivity).apply {
-        text = label
-        textSize = 14f
-        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.apsys_muted))
-      })
-    }
-  }
+  private fun addStatStrip(items: List<Pair<String, Int>>) =
+    screenBuilder.addStatStrip(items)
 
   private fun confirmAction(title: String, message: String, onConfirm: () -> Unit) {
     actionDialogPresenter.confirm(
@@ -2777,138 +2147,7 @@ class MainActivity : AppCompatActivity() {
     product: ProductDto?,
     fallbackSerial: String
   ) {
-    val isAdmin = response.isAdmin
-    val serialValue = product?.serial ?: fallbackSerial
-    if (fallbackSerial.isNotBlank() && product == null) {
-      addText("Aucun produit actif trouve pour ce numero. Tu peux le creer ci-dessous.", textSize = 13f, bold = true)
-    }
-
-    val serialInput = addInput("Numero de serie", serialValue)
-    val categories = productCategoryOptions(response)
-    val families = productFamilyOptions(response, categories)
-    val familyChoices = listOf("") + families.map { it.name }
-    val productFamilySpinner = addSpinner("Produit", familyChoices, product?.productFamily.orEmpty())
-    val productChoices = listOf("") + categories.map { it.nom } + if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
-    val productSpinner = addSpinner("Sous-ensemble", productChoices, product?.produit.orEmpty())
-    bindProductCategorySpinners(
-      productFamilySpinner,
-      productSpinner,
-      families,
-      categories,
-      product?.produit.orEmpty(),
-      if (isAdmin) listOf("Creer un nouveau sous-ensemble") else emptyList()
-    )
-    // M20 : cascade Reference (Famille -> Sous-ensemble -> Reference). L'operateur choisit
-    // une reference du sous-ensemble scanne ; la designation s'affiche en lecture seule.
-    // L'operateur ne cree jamais de reference. Si le backend ne renvoie pas de references
-    // (ancien serveur), la liste reste vide -> flux 2 niveaux inchange (reference_id null =
-    // le serveur conserve l'ancienne valeur).
-    val referenceTree = response.referenceTree.orEmpty()
-    var referenceOptions: List<MobileReferenceDto> = emptyList()
-    val referenceSpinner = addSpinner("Reference", listOf(""), "")
-    val referenceDesignationText = addText("", textSize = 13f)
-    fun updateReferenceDesignation() {
-      val code = selected(referenceSpinner)
-      referenceDesignationText.text =
-        referenceOptions.firstOrNull { it.code == code }?.designation.orEmpty()
-    }
-    fun refreshReferences(preselectCode: String = "") {
-      val catId = categoryIdForName(categories, selected(productSpinner))
-      referenceOptions = referenceTree[catId?.toString()].orEmpty().filter { it.isActive }
-      setSpinnerItems(referenceSpinner, listOf("") + referenceOptions.map { it.code })
-      if (preselectCode.isNotBlank()) setSpinnerSelection(referenceSpinner, preselectCode)
-      updateReferenceDesignation()
-    }
-    refreshReferences(product?.referenceCode.orEmpty())
-    productSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-        refreshReferences()
-      }
-
-      override fun onNothingSelected(parent: AdapterView<*>?) {
-        refreshReferences()
-      }
-    }
-    referenceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-      override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-        updateReferenceDesignation()
-      }
-
-      override fun onNothingSelected(parent: AdapterView<*>?) {
-        updateReferenceDesignation()
-      }
-    }
-    val newProductInput = if (isAdmin) {
-      addInput("Nouveau sous-ensemble", "")
-    } else {
-      null
-    }
-    val statusSpinner = addSpinner("Statut", response.statuses.orEmpty(), product?.statut.orEmpty())
-    val clientInput = if (isAdmin) addInput("Client", product?.client.orEmpty()) else null
-    val dateFabInput = if (isAdmin) addInput("Date fabrication", product?.dateFab.orEmpty()) else null
-    val ordreFabricationInput = if (isAdmin) addInput("Ordre fabrication", product?.ordreFabrication.orEmpty()) else null
-    val commentInput = addInput("Commentaire", product?.commentaire.orEmpty(), lines = 3)
-    val customEditors = mutableListOf<CustomFieldEditor>()
-    response.customFields.orEmpty().forEach { field ->
-      val fieldId = field.id
-      val currentValue = response.customValues?.get(fieldId.toString()).orEmpty()
-      val label = field.label.orEmpty().ifBlank { "Champ $fieldId" }
-      if (field.fieldType == "select" && !field.options.isNullOrEmpty()) {
-        val options = listOf("") + field.options.orEmpty()
-        customEditors.add(CustomFieldEditor(fieldId, spinner = addSpinner(label, options, currentValue)))
-      } else {
-        customEditors.add(CustomFieldEditor(fieldId, input = addInput(label, currentValue)))
-      }
-    }
-
-    addButton("Enregistrer", primary = true) {
-      val selectedProduct = selected(productSpinner)
-      // M19 : traduction du choix UI vers la valeur API centralisee dans le builder.
-      val apiProduct = ProductAssignmentPayloadBuilder.apiProductValue(selectedProduct)
-      // M20 : reference choisie (null si aucune -> le serveur conserve l'ancienne).
-      val selectedReferenceId =
-        referenceOptions.firstOrNull { it.code == selected(referenceSpinner) }?.id
-      // M20 point c : reference obligatoire quand le sous-ensemble en propose. Garde-fou
-      // UX (retour immediat) ; le serveur reste la source de verite (400/409). Si le
-      // sous-ensemble n'a aucune reference, on laisse passer (le serveur tranchera).
-      if (referenceOptions.isNotEmpty() && selectedReferenceId == null) {
-        addText(
-          "Reference obligatoire : choisis une reference pour ce sous-ensemble.",
-          textSize = 15f,
-          bold = true
-        )
-      } else saveProductFromEditor(
-        serialInput.text?.toString().orEmpty(),
-        apiProduct,
-        newProductInput?.text?.toString().orEmpty(),
-        selected(statusSpinner),
-        clientInput?.text?.toString().orEmpty(),
-        dateFabInput?.text?.toString().orEmpty(),
-        ordreFabricationInput?.text?.toString().orEmpty(),
-        commentInput.text?.toString().orEmpty(),
-        families.firstOrNull { it.name == selected(productFamilySpinner) }?.id,
-        categoryIdForName(categories, selectedProduct),
-        customEditors.associate { editor ->
-          editor.fieldId.toString() to (
-            editor.spinner?.let { selected(it) }
-              ?: editor.input?.text?.toString().orEmpty()
-          )
-        },
-        selectedReferenceId
-      )
-    }
-
-    if (product != null) {
-      addButton("Historique produit") { showHistoryScreen(product.serial.orEmpty()) }
-      addButton("Controle qualite") { showQualityScreen(product.serial.orEmpty()) }
-      val logs = response.productLogs.orEmpty()
-      if (logs.isNotEmpty()) {
-        addSection("Derniers logs")
-        logs.forEach { log ->
-          addText("${log.createdAt.orEmpty()} - ${log.action.orEmpty()} - ${log.username ?: "system"}")
-        }
-      }
-    }
+    productEditorRenderer.render(response, product, fallbackSerial)
   }
 
   private fun saveProductFromEditor(
@@ -2986,111 +2225,7 @@ class MainActivity : AppCompatActivity() {
     batchSerials: List<String>
   ) {
     updateCsrf(response.csrfToken)
-    response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-    response.errors.orEmpty().forEach { addText(it, textSize = 13f, bold = true) }
-
-    val pendingProducts = response.pendingProducts.orEmpty()
-    val readyStockProducts = response.readyStockProducts.orEmpty()
-    addStatStrip(
-      listOf(
-        "Fiches a remplir" to pendingProducts.size,
-        "Prets stock" to readyStockProducts.size
-      )
-    )
-
-    if (pendingProducts.isNotEmpty()) {
-      addSection("Fiches fin fabrication")
-      val batchDateInput = addInput("Date fabrication pour le lot", MobileDateFormatter.todayForProduct())
-      val batchOrderInput = addInput("Ordre fabrication pour le lot")
-      val batchCustomEditors = response.productionFields.orEmpty().map { field ->
-        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
-      }
-      val editors = mutableListOf<ManufacturingFinishEditor>()
-      val defaultChecked = batchSerials.isNotEmpty() || pendingProducts.size == 1
-      pendingProducts.forEach { product ->
-        val card = addCard()
-        val serial = product.serial.orEmpty()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText(serial, card, 15f, true)
-        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
-        val selectedInput = addCheckBox("Selectionner pour validation", defaultChecked, card)
-        val dateInput = addInput("Date fabrication", product.dateFab.orEmpty().ifBlank { MobileDateFormatter.todayForProduct() }, card)
-        val orderInput = addInput("Ordre fabrication", product.ordreFabrication.orEmpty(), card)
-        val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = customFieldsForItem(
-          response.productionFields,
-          response.specificProductionFieldsBySerial?.get(serial)
-        ).map { field ->
-          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-        }
-        editors.add(
-          ManufacturingFinishEditor(
-            serial = serial,
-            selectedInput = selectedInput,
-            dateInput = dateInput,
-            orderInput = orderInput,
-            customEditors = customEditors
-          )
-        )
-      }
-      addButton("Valider les fiches selectionnees", primary = true) {
-        saveManufacturingFinish(editors, batchDateInput, batchOrderInput, batchCustomEditors, batchSerials)
-      }
-    } else {
-      addText("Aucune fiche fin fabrication a remplir.", textSize = 14f, bold = true)
-    }
-
-    if (readyStockProducts.isNotEmpty()) {
-      addSection("Entree en stock")
-      val batchLogistiqueEditors = response.logistiqueFields.orEmpty().map { field ->
-        addCustomFieldEditor(field, "", nativeContent, "Lot - ")
-      }
-      val stockEditors = mutableListOf<ManufacturingStockEditor>()
-      val defaultChecked = batchSerials.isNotEmpty() || readyStockProducts.size == 1
-      readyStockProducts.forEach { product ->
-        val card = addCard()
-        val serial = product.serial.orEmpty()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText(serial, card, 15f, true)
-        addText(productLabel.ifBlank { "Produit non renseigne" }, card, 13f)
-        addText("Date : ${product.dateFab.orEmpty()}  |  OF : ${product.ordreFabrication.orEmpty()}", card, 13f)
-        val selectedInput = addCheckBox("Selectionner pour entree stock", defaultChecked, card)
-        val values = response.customValues?.get(serial).orEmpty()
-        val customEditors = customFieldsForItem(
-          response.logistiqueFields,
-          response.specificLogistiqueFieldsBySerial?.get(serial)
-        ).map { field ->
-          addCustomFieldEditor(field, values[field.id.toString()].orEmpty(), card)
-        }
-        stockEditors.add(
-          ManufacturingStockEditor(
-            serial = serial,
-            selectedInput = selectedInput,
-            customEditors = customEditors
-          )
-        )
-      }
-      addButton("Mettre en stock les selectionnes", primary = true) {
-        saveManufacturingStock(stockEditors, batchLogistiqueEditors, batchSerials)
-      }
-      // v2.53.0 : creer un bundle en fin de fab (regroupe + met en stock, n'expedie pas).
-      val bundleLabelInput = addInput("Libelle du bundle (optionnel)")
-      addButton("Creer un bundle") {
-        saveManufacturingBundle(
-          stockEditors,
-          batchLogistiqueEditors,
-          batchSerials,
-          bundleLabelInput.text?.toString().orEmpty().trim()
-        )
-      }
-    } else {
-      addText("Aucun produit pret a entrer en stock.", textSize = 14f, bold = true)
-    }
+    manufacturingScreenRenderer.render(response, batchSerials)
   }
 
   private fun saveManufacturingBundle(
@@ -3269,31 +2404,7 @@ class MainActivity : AppCompatActivity() {
       { it.products() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      if (response.isAdmin) {
-        addButton("Exporter les actifs XLS") { exportSerials(false, false) }
-        addButton("Exporter les non affectes XLS") { exportSerials(false, true) }
-      }
-      addSection("Liste des produits")
-      response.products.orEmpty().forEach { product ->
-        val card = addCard()
-        addText(product.serial.orEmpty(), card, 15f, true)
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("$productLabel - ${product.statut.orEmpty()}", card)
-        addText("Client: ${product.client.orEmpty()}  |  Date: ${product.dateFab.orEmpty()}  |  OF: ${product.ordreFabrication.orEmpty()}", card, 13f)
-        addText("Derniere modif: ${product.updatedBy.orEmpty()} ${product.updatedAt.orEmpty()}", card, 12f)
-        addButton("Modifier", card, primary = true) { showDashboardScreen(product.serial.orEmpty()) }
-        addButton("Historique", card) { showHistoryScreen(product.serial.orEmpty()) }
-        if (response.isAdmin) {
-          addButton("Mettre en corbeille", card) {
-            confirmAction("Corbeille", "Mettre ${product.serial} dans la corbeille ?") {
-              trashProduct(product.serial.orEmpty())
-            }
-          }
-        }
-      }
+      displayScreensRenderer.renderProducts(response)
     }
   }
 
@@ -3321,24 +2432,7 @@ class MainActivity : AppCompatActivity() {
       { it.productHistory(serial) }
     ) { response ->
       updateCsrf(response.csrfToken)
-        val product = response.product
-      if (product != null) {
-        addSection(product.serial.orEmpty())
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("$productLabel - ${product.statut.orEmpty()}")
-        addText("Cree par: ${product.createdByUsername ?: "system"} le ${product.createdAt.orEmpty()}")
-        addText("Modifie par: ${product.updatedByUsername ?: product.updatedBy ?: "system"} le ${product.updatedAt.orEmpty()}")
-      }
-      addSection("Logs")
-      response.logs.orEmpty().forEach { log ->
-        val card = addCard()
-        addText("${log.createdAt.orEmpty()} - ${log.action.orEmpty()}", card, 14f, true)
-        addText("${log.username ?: "system"} - ${log.role.orEmpty()}", card, 13f)
-        if (!log.ancienneValeur.isNullOrBlank()) addText("Avant: ${log.ancienneValeur}", card, 12f)
-        if (!log.nouvelleValeur.isNullOrBlank()) addText("Apres: ${log.nouvelleValeur}", card, 12f)
-      }
+      displayScreensRenderer.renderHistory(response)
     }
   }
 
@@ -3359,70 +2453,7 @@ class MainActivity : AppCompatActivity() {
       { it.quality(serial, batchQuery) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      showQualityFeedback(feedback ?: response)
-      val editors = mutableListOf<QualityEditor>()
-      val options = qualityOptions(response.qualityLabels)
-      response.products.orEmpty().forEach { product ->
-        val card = addCard()
-        val productLabel = listOf(product.productFamily.orEmpty(), product.produit.orEmpty())
-          .filter { it.isNotBlank() }
-          .joinToString(" / ")
-        addText("${product.serial.orEmpty()} - $productLabel", card, 15f, true)
-        addText("Statut : ${product.statut.orEmpty()}", card, 13f)
-        val quality = response.qualityBySerial?.get(product.serial.orEmpty())
-        val plan = response.qualityPlanBySerial?.get(product.serial.orEmpty())
-        val currentStep = plan?.currentStep ?: quality?.currentStep ?: 1
-        val currentStepName = plan?.currentStepName.orEmpty().ifBlank { "Etape $currentStep" }
-        addText(
-          "$currentStepName - ${(plan?.completedSteps ?: quality?.completedSteps ?: 0)} / ${(plan?.totalSteps ?: quality?.totalSteps ?: 1)} etape(s) validee(s)",
-          card,
-          13f,
-          true
-        )
-        val rules = plan?.currentRules
-          .orEmpty()
-          .ifEmpty {
-            response.qualityRulesByProduct
-              ?.get(product.produit.orEmpty())
-              .orEmpty()
-              .filter { (it.stepOrder ?: 1) == currentStep }
-          }
-          .ifEmpty { defaultQualityRules(product.produit.orEmpty(), currentStep, currentStepName) }
-        val savedByLabel = quality?.checks.orEmpty().associateBy { it.label }
-        val checkEditors = rules.mapIndexed { index, rule ->
-          val label = rule.label.orEmpty().ifBlank { "Controle ${index + 1}" }
-          val displayLabel = if (rule.isBlocking) "$label (bloquant)" else "$label (non bloquant)"
-          val saved = savedByLabel[label]?.value ?: "en_attente"
-          QualityCheckEditor(
-            rule = rule,
-            spinner = addSpinner(displayLabel, options.map { it.second }, qualityLabel(options, saved), card)
-          )
-        }
-        val commentInput = addInput("Commentaire qualite", quality?.commentaire.orEmpty(), card, lines = 2)
-        val moveToStockInput = addCheckBox(
-          "Fiche fin fabrication requise avant stock",
-          checked = false,
-          parent = card
-        )
-        moveToStockInput.isEnabled = false
-        editors.add(
-          QualityEditor(
-            serial = product.serial.orEmpty(),
-            checkEditors = checkEditors,
-            commentInput = commentInput,
-            moveToStockInput = moveToStockInput,
-            options = options,
-            qualityStep = currentStep
-          )
-        )
-      }
-      if (editors.isEmpty()) {
-        addText("Aucun controle qualite en attente.", textSize = 15f, bold = true)
-      } else {
-        addButton("Enregistrer le controle qualite", primary = true) {
-          saveQuality(editors, cleanBatch)
-        }
-      }
+      qualityScreenRenderer.render(response, feedback, cleanBatch)
     }
   }
 
@@ -3448,29 +2479,8 @@ class MainActivity : AppCompatActivity() {
     return if (feedback.isBlank()) base else "$base\n\n$feedback"
   }
 
-  private fun qualityOptions(labels: Map<String, String>?): List<Pair<String, String>> {
-    val source = labels ?: mapOf(
-      "en_attente" to "A controler",
-      "ok" to "Controle OK",
-      "ko" to "Non conforme"
-    )
-    return listOf("en_attente", "ok", "ko").map { value -> value to (source[value] ?: value) }
-  }
-
-  private fun qualityLabel(options: List<Pair<String, String>>, value: String?): String {
-    return options.firstOrNull { it.first == value }?.second ?: options.first().second
-  }
-
   private fun qualityValue(options: List<Pair<String, String>>, label: String): String {
     return options.firstOrNull { it.second == label }?.first ?: options.first().first
-  }
-
-  private fun defaultQualityRules(productName: String, stepOrder: Int = 1, stepName: String = "Etape 1"): List<QualityRuleDto> {
-    return listOf(
-      QualityRuleDto(productName = productName, label = "Controle visuel", stepOrder = stepOrder, stepName = stepName, sortOrder = 1, isDefault = true),
-      QualityRuleDto(productName = productName, label = "Controle fonctionnel", stepOrder = stepOrder, stepName = stepName, sortOrder = 2, isDefault = true),
-      QualityRuleDto(productName = productName, label = "Controle etiquette", stepOrder = stepOrder, stepName = stepName, sortOrder = 3, isDefault = true)
-    )
   }
 
   private fun saveQuality(editors: List<QualityEditor>, batchSerials: List<String> = emptyList()) {
@@ -3659,24 +2669,7 @@ class MainActivity : AppCompatActivity() {
       { it.serialGenerateConfig(prefix, width) }
     ) { response ->
       updateCsrf(response.csrfToken)
-      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
-      val lastSerial = response.nextSerialPreview?.takeIf { it.isNotBlank() } ?: "aucun"
-      addText("Dernier numero genere: $lastSerial", textSize = 15f, bold = true)
-      val prefixInput = addInput("Prefixe")
-      val startInput = addInput("Numero de depart")
-      val quantityInput = addInput("Quantite")
-      addButton("Generer les numeros", primary = true) {
-        generateSerials(
-          prefixInput.text?.toString().orEmpty(),
-          "",
-          startInput.text?.toString().orEmpty(),
-          quantityInput.text?.toString()?.toIntOrNull() ?: 0
-        )
-      }
-      addButton("Exporter les actifs XLS") { exportSerials(false, false) }
-      if (response.lastCount > 0) {
-        addButton("Exporter la derniere generation XLS (${response.lastCount})") { exportLastGeneration() }
-      }
+      serialScreensRenderer.renderGenerate(response)
     }
   }
 
@@ -3718,66 +2711,7 @@ class MainActivity : AppCompatActivity() {
       { it.serialsManage() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      addText("Actifs: ${response.totalActifs}  |  Corbeille: ${response.totalCorbeille}")
-      addButton("Exporter corbeille XLS") { exportSerials(true, false) }
-
-      addSection("Mettre en corbeille")
-      val serialInput = addInput("Numero precis")
-      addButton("Mettre ce numero en corbeille") {
-        confirmAction("Corbeille", "Deplacer ce numero dans la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_serial", serial = serialInput.text?.toString().orEmpty()))
-        }
-      }
-      val prefixInput = addInput("Prefixe")
-      addButton("Mettre un prefixe en corbeille") {
-        confirmAction("Corbeille", "Deplacer tous les produits avec ce prefixe ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_prefixe", deletePrefixe = prefixInput.text?.toString().orEmpty()))
-        }
-      }
-      val categorySpinner = addSpinner("Categorie", response.categories.orEmpty())
-      addButton("Mettre une categorie en corbeille") {
-        confirmAction("Corbeille", "Deplacer cette categorie dans la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "delete_categorie", deleteCategorie = selected(categorySpinner)))
-        }
-      }
-      val rangePrefix = addInput("Prefixe plage")
-      val rangeStart = addInput("Debut plage")
-      val rangeEnd = addInput("Fin plage")
-      addButton("Mettre une plage en corbeille") {
-        confirmAction("Corbeille", "Deplacer cette plage dans la corbeille ?") {
-          postSerialAction(
-            SerialActionRequest(
-              activeCsrfToken,
-              "delete_plage",
-              plagePrefixe = rangePrefix.text?.toString().orEmpty(),
-              plageDebut = rangeStart.text?.toString().orEmpty(),
-              plageFin = rangeEnd.text?.toString().orEmpty()
-            )
-          )
-        }
-      }
-
-      addSection("Corbeille")
-      addButton("Restaurer toute la corbeille", primary = true) {
-        confirmAction("Restaurer", "Restaurer toute la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_all"))
-        }
-      }
-      addButton("Vider definitivement", primary = true) {
-        confirmAction("Suppression definitive", "Supprimer definitivement toute la corbeille ?") {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "empty_trash"))
-        }
-      }
-      response.trashRows.orEmpty().forEach { row ->
-        val card = addCard()
-        addText(row.serial.orEmpty(), card, 15f, true)
-        addText("${row.produit.orEmpty()} - ${row.statut.orEmpty()}", card)
-        addText("Supprime le: ${row.deletedAt.orEmpty()}", card, 12f)
-        addButton("Restaurer", card) {
-          postSerialAction(SerialActionRequest(activeCsrfToken, "restore_serial", serial = row.serial.orEmpty()))
-        }
-      }
+      serialScreensRenderer.renderManage(response)
     }
   }
 
@@ -3805,21 +2739,7 @@ class MainActivity : AppCompatActivity() {
       { it.users() }
     ) { response ->
       updateCsrf(response.csrfToken)
-      response.message?.takeIf { it.isNotBlank() }?.let { addText(it, textSize = 15f, bold = true) }
-      val usernameInput = addInput("Nom utilisateur")
-      val passwordInput = addInput("Mot de passe", password = true)
-      val roleSpinner = addSpinner("Role", listOf("admin", "operateur", "superadmin"), "operateur")
-      addButton("Creer / mettre a jour", primary = true) {
-        saveUser(
-          usernameInput.text?.toString().orEmpty(),
-          passwordInput.text?.toString().orEmpty(),
-          selected(roleSpinner)
-        )
-      }
-      addSection("Utilisateurs")
-      response.users.orEmpty().forEach { user ->
-        addText("${user.username} - ${user.role}")
-      }
+      displayScreensRenderer.renderUsers(response)
     }
   }
 
@@ -3839,16 +2759,7 @@ class MainActivity : AppCompatActivity() {
   private fun showPasswordScreen() {
     showNativeLoading("Mot de passe") { showPasswordScreen() }
     nativeContent.removeAllViews()
-    val currentInput = addInput("Mot de passe actuel", password = true)
-    val newInput = addInput("Nouveau mot de passe", password = true)
-    val confirmInput = addInput("Confirmer le nouveau mot de passe", password = true)
-    addButton("Mettre a jour", primary = true) {
-      updatePassword(
-        currentInput.text?.toString().orEmpty(),
-        newInput.text?.toString().orEmpty(),
-        confirmInput.text?.toString().orEmpty()
-      )
-    }
+    displayScreensRenderer.renderPasswordForm()
   }
 
   private fun updatePassword(current: String, next: String, confirm: String) {
@@ -3947,19 +2858,10 @@ class MainActivity : AppCompatActivity() {
     )
   }
 
-  private fun setSpinnerItems(spinner: Spinner, values: List<String>) {
-    spinner.adapter = createSpinnerAdapter(values)
-  }
+  private fun setSpinnerItems(spinner: Spinner, values: List<String>) =
+    screenBuilder.setSpinnerItems(spinner, values)
 
-  private fun createSpinnerAdapter(values: List<String>): ArrayAdapter<String> {
-    return ArrayAdapter(this, R.layout.spinner_item, values).also {
-      it.setDropDownViewResource(R.layout.spinner_dropdown_item)
-    }
-  }
-
-  private fun selected(spinner: Spinner): String {
-    return spinner.selectedItem?.toString().orEmpty()
-  }
+  private fun selected(spinner: Spinner): String = screenBuilder.selected(spinner)
 
   private fun cleanOptions(values: List<String>?): List<String> {
     return values.orEmpty()
@@ -3972,12 +2874,8 @@ class MainActivity : AppCompatActivity() {
     return categories.firstOrNull { it.nom == productName }?.id?.takeIf { it > 0 }
   }
 
-  private fun setSpinnerSelection(spinner: Spinner, value: String) {
-    val index = (0 until spinner.count).firstOrNull {
-      spinner.getItemAtPosition(it).toString() == value
-    }
-    if (index != null) spinner.setSelection(index)
-  }
+  private fun setSpinnerSelection(spinner: Spinner, value: String) =
+    screenBuilder.setSpinnerSelection(spinner, value)
 
   private fun productCategoryOptions(response: MobileDashboardResponse): List<ProductCategoryDto> {
     val categories = response.productCategories.orEmpty()
