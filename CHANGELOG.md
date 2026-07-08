@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.62.0
+
+**feat(qualite) : règles QC spécifiques à une référence, en plus du sous-ensemble.**
+
+- l'écran **Réglages → Règles QC** propose désormais les **références** comme
+  portée (puces « Références : … » sous le sous-ensemble courant), à côté de
+  « Produit complet » et des sous-ensembles ;
+- une référence démarre **sans contrôle** (pas de contrôles par défaut) : ses
+  règles **s'ajoutent** à celles de son sous-ensemble au moment du contrôle
+  (coexistence, jamais de remplacement) — le moteur de résolution le faisait déjà
+  (v2.31.0/v2.40.0), il ne manquait que l'écran pour créer ces règles ;
+- routes de réglages QC (création/màj/suppression + procédure PDF) valident et
+  conservent la portée référence (`reference_id`) ;
+- aucune migration (colonne `reference_id` déjà présente sur
+  `quality_control_rules`) ;
+- tests : `test_qc_reference_rules_ui.py` (création via l'écran + résolution
+  cumulative sous-ensemble + référence + isolation).
+
 ## 2.61.0
 
 **feat(qualite) : procédure (texte d'aide + PDF) attachée à chaque point de contrôle.**

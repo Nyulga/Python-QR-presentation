@@ -11,6 +11,7 @@
   <input type="hidden" name="product_name" value="{{ target_name }}">
   <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
   <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+  <input type="hidden" name="reference_id" value="{{ qc_target.reference_id or 0 }}">
 
   {% for step in step_groups %}
     <section class="qcx-step">
@@ -142,11 +143,13 @@
     <input type="hidden" name="rule_id" value="{{ rule.id }}">
     <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
     <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+    <input type="hidden" name="reference_id" value="{{ qc_target.reference_id or 0 }}">
   </form>
   <form id="qcpdfdel{{ rule.id }}" method="post" action="/settings/quality-controls/procedure/delete" hidden>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="rule_id" value="{{ rule.id }}">
     <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
     <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+    <input type="hidden" name="reference_id" value="{{ qc_target.reference_id or 0 }}">
   </form>
 {% endfor %}{% endfor %}
