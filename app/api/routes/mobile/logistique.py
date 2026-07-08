@@ -10,7 +10,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.api.routes.helpers import mobile_base_payload, request_data, require_mobile_role
+from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
+from app.api.routes.request_parsing import request_data
 from app.api.routes.mobile.payload_fields import (
     _apply_mobile_logistique_fields,
     _logistique_displayed_custom_fields,

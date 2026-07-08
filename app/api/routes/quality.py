@@ -47,12 +47,12 @@ from app.domain.quality_details import (
     quality_value as _quality_value,
 )
 
-from app.api.routes.helpers import (
-    request_data,
-    require_mobile_role,
-    mobile_base_payload,
+from app.api.routes.mobile_payloads import (
     _selected_category,
+    mobile_base_payload,
+    require_mobile_role,
 )
+from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
 settings = get_settings()

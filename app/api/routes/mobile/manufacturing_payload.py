@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.api.routes.helpers import mobile_base_payload
+from app.api.routes.mobile_payloads import mobile_base_payload
 from app.api.routes.mobile.payload_fields import _specific_fields_by_serial
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,

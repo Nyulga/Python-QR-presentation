@@ -1,10 +1,10 @@
 # STATUS M3 - Decoupage API mobile
-- Mise a jour : 2026-07-08 11:11 +02:00
-- Branche : refactor/api-mobile-split @ 5f99759 + Lot 2 local (poussee : non, push bloque sans autorisation explicite du PO)
+- Mise a jour : 2026-07-08 11:19 +02:00
+- Branche : refactor/api-mobile-split @ 33421d6 + Lot 3 local (poussee : oui apres push du lot, autorisation PO recue)
 - Etat : en cours
-- Lots : L0 commit local d9a968b, push bloque | L1 commit local 5f99759 | L2 termine localement | L3 en attente | L4 en attente
-- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:07 +02:00, inclus dans 42 tests mobiles cibles verts)
-- Tests : pytest tests -q => 364 passed, 24 skipped, 3 warnings en 225.21s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes/mobile OK ; CI : non lancee
+- Lots : L0 commit local d9a968b | L1 commit local 5f99759 | L2 commit local 33421d6 | L3 termine localement | L4 en attente
+- Contrat : 22 tests contrat verts NON MODIFIES : oui (dernier run 2026-07-08 11:15 +02:00, inclus dans 42 tests mobiles cibles verts)
+- Tests : pytest tests -q => 364 passed, 24 skipped, 3 warnings en 227.82s ; ruff baseline 4 OK (4 erreurs historiques docs/build_* uniquement) ; ruff app/api/routes OK ; CI : non lancee
 - Demandes emises / recues : aucune
 - Dependances de merge : aucune identifiee
 - Coordination : M1 lu sur origin/refactor/mobile-mainactivity-split (aucune dependance M3, zone mobile-android) ; refs origin/refactor/web-application-logistique et origin/refactor/repositories-split introuvables apres fetch origin.
@@ -18,15 +18,18 @@
   - Helpers payloads domaine : _logistique_context_payload ; _manufacturing_payload.
 - Decoupage L2 realise :
   - app/api/routes/mobile/__init__.py (26 L) : routeur agrege, ordre conserve, re-export test de _logistique_custom_fields_for_product et _specific_fields_by_serial.
-  - app/api/routes/mobile/dashboard.py (50 L) : dashboard + resolve-token.
-  - app/api/routes/mobile/manufacturing.py (323 L) : GET/save/stock/bundle fabrication.
+  - app/api/routes/mobile/dashboard.py (54 L) : dashboard + resolve-token.
+  - app/api/routes/mobile/manufacturing.py (324 L) : GET/save/stock/bundle fabrication.
   - app/api/routes/mobile/manufacturing_payload.py (93 L) : payload contexte fabrication.
-  - app/api/routes/mobile/logistique.py (207 L) : contexte logistique, ship, bundle/list.
+  - app/api/routes/mobile/logistique.py (208 L) : contexte logistique, ship, bundle/list.
   - app/api/routes/mobile/payload_fields.py (273 L) : serials/items, champs specifiques par serial, champs logistique, application/validation mobile.
   - app/api/routes/mobile.py supprime ; aucun fichier du paquet > 350 L.
   - Comparaison routes ancien/nouveau : identique (9 tuples methode, chemin, nom, ordre).
-- Plan renommage L3 :
-  - app/api/routes/helpers.py sera remplace par des noms explicites : app/api/routes/request_parsing.py pour request_data ; app/api/routes/mobile_payloads.py pour mobile_session_payload, require_mobile_role, mobile_base_payload, mobile_product_payload, _selected_category.
-  - Imports a mettre a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et les modules mobile.
-- Prochaine action : Lot 3, renommer helpers.py en modules explicites et mettre a jour les imports sans changer le contrat.
-- Risques / blocages : contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre a ne pas embarquer ; push distant bloque tant que le PO n'autorise pas explicitement la publication vers origin.
+- Renommage L3 realise :
+  - app/api/routes/helpers.py supprime.
+  - app/api/routes/request_parsing.py (35 L) : request_data, parsing JSON/CSV/form historique.
+  - app/api/routes/mobile_payloads.py (189 L) : mobile_session_payload, require_mobile_role, mobile_base_payload, mobile_product_payload, _selected_category.
+  - Imports mis a jour uniquement dans app/api/routes/__init__.py, auth.py, product.py, quality.py, serial.py, settings.py, users.py et modules app/api/routes/mobile/*.py.
+  - Aucun import stale vers app.api.routes.helpers (rg OK).
+- Prochaine action : Lot 4, ajouter le test de comparaison routes si utile, bump patch, CHANGELOG, PROJECT_MEMORY et compte rendu final.
+- Risques / blocages : contrat mobile fige ; pieges HTTP 200 metier sur bundle/create et ship ; succes partiel batch ; fichiers untracked preexistants hors perimetre a ne pas embarquer.

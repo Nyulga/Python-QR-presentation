@@ -10,7 +10,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.api.routes.helpers import mobile_base_payload, mobile_product_payload, require_mobile_role
+from app.api.routes.mobile_payloads import (
+    mobile_base_payload,
+    mobile_product_payload,
+    require_mobile_role,
+)
 from app.core.auth import require_api_user
 from app.core.database import get_db
 from app.core.security import ApiError

@@ -16,12 +16,12 @@ from app.api.routes import (
     settings,
     users,
 )
-from app.api.routes.helpers import (
+from app.api.routes.mobile_payloads import (
     mobile_base_payload,
     mobile_product_payload,
-    request_data,
     require_mobile_role,
 )
+from app.api.routes.request_parsing import request_data
 
 router = APIRouter(prefix="/api")
 router.include_router(auth.router)
