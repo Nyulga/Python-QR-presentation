@@ -26,6 +26,7 @@ from app.application.catalogue import (
     supprimer_famille,
     supprimer_reference,
 )
+from app.application.settings import enregistrer_specs_plaque_reference
 from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.domain.constants import ADMIN_ROLES
@@ -187,6 +188,27 @@ async def product_reference_archive(request: Request, db: Session = Depends(get_
     label = "réactivée" if is_active else "archivée"
     return _redirect_create_family(
         form, f"Référence {label}." if changed else "Référence introuvable."
+    )
+
+
+@router.post("/products/references/nameplate", name="product_reference_nameplate_save")
+async def product_reference_nameplate_save(request: Request, db: Session = Depends(get_db)):
+    """Enregistre les lignes « Conformité » de plaque signalétique d'une référence (#6)."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+
+    reference_id = filter_int(form.get("reference_id", 0))
+    if not reference_id:
+        return _redirect_create_family(form, "Référence introuvable.")
+    count = enregistrer_specs_plaque_reference(db, form, user, reference_id)
+    return _redirect_create_family(
+        form,
+        f"Plaque signalétique : {count} ligne(s) enregistrée(s)."
+        if count
+        else "Plaque signalétique : aucune ligne (section masquée).",
     )
 
 

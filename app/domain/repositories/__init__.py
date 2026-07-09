@@ -21,6 +21,7 @@ from app.domain.repositories.base import (
 from app.domain.repositories.category import CategoryRepository
 from app.domain.repositories.client import ClientRepository
 from app.domain.repositories.delivery_note import DeliveryNoteRepository
+from app.domain.repositories.nameplate import NameplateRepository
 from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.error_log import ErrorLogRepository
 from app.domain.repositories.layout import (
@@ -68,6 +69,7 @@ __all__ = [
     "ProductRepository",
     "QualityControlRepository",
     "QualityControlRuleRepository",
+    "NameplateRepository",
     "ReferenceRepository",
     "SavRepository",
     "SerialGenerationRepository",

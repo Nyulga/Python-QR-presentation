@@ -66,11 +66,23 @@ def _map_public_product_row(row: Any, serial_fallback: str = "") -> dict[str, An
     values.setdefault("sous_ensemble", str(row.get("sous_ensemble") or ""))
     values.setdefault("date_fab", str(row.get("date_fab") or ""))
     values.setdefault("quality_updated_at", str(row.get("quality_updated_at") or ""))
+    # #6 plaque signalétique : bloc méta (_nameplate) décodé en dict structuré
+    # (identité fabricant + specs de la référence). None si plaque désactivée.
+    nameplate: dict[str, Any] | None = None
+    raw_nameplate = values.get("_nameplate")
+    if raw_nameplate:
+        try:
+            parsed = json.loads(raw_nameplate)
+            if isinstance(parsed, dict):
+                nameplate = parsed
+        except (json.JSONDecodeError, TypeError):
+            nameplate = None
     return {
         "serial": row.get("serial") or serial_fallback,
         "product_family_id": int(row.get("product_family_id") or 0),
         "values": values,
         "payload": visible_payload,
+        "nameplate": nameplate,
         "synced_at": row.get("synced_at"),
     }
 

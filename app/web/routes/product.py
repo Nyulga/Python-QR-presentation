@@ -29,6 +29,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    NameplateRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -456,6 +457,9 @@ async def product_attributes(
     # et les infos PROPRES à cette référence.
     sub_references = rules_ctx["references_by_category"].get(selected_subset_id, [])
     ref_ids = {int(r["id"]) for r in sub_references}
+    # #6 plaque signalétique : specs « Conformité » par référence (éditables dans
+    # la carte Référence, section Personnalisation fiche interne).
+    nameplate_specs_by_reference = NameplateRepository(db).specs_by_reference_ids(list(ref_ids))
     selected_reference_id = filter_int(reference_id)
     if selected_reference_id not in ref_ids:
         active_refs = [r for r in sub_references if r.get("is_active")]
@@ -532,6 +536,7 @@ async def product_attributes(
             "global_attribute_classes": global_fields,
             "specific_attribute_classes": specific_fields,
             "reference_fields_by_id": reference_fields_by_id,
+            "nameplate_specs_by_reference": nameplate_specs_by_reference,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,

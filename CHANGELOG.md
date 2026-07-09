@@ -1,5 +1,97 @@
 # Changelog
 
+## 2.68.0
+
+**feat(fiche publique) : plaque signalétique 100 % personnalisable (gabarit sections/lignes) (#6).**
+
+Plus rien de codé en dur : la plaque publique est un **gabarit global éditable**
+depuis Réglages > Fiche publique.
+- **sections** (titre libre) → **lignes** ; chaque ligne a un type de valeur :
+  **Texte fixe** · **Champ produit** (menu : N° série, Statut, Référence,
+  Désignation, Date fab, Client…) · **Specs de la référence** (déployées depuis la
+  carte Référence) ;
+- ajout/suppression de sections et de lignes **côté client** (aucun rechargement,
+  `nameplate-editor.js`) ; sérialisé en JSON à la soumission ;
+- la synchro miroir **résout le gabarit par produit** (`resolve_sections`) et publie
+  les sections concrètes (méta `_nameplate`) ; le template public boucle dessus ;
+- stockage `app_settings` `nameplate_template`, rétro-compatible (ancien format
+  identité converti à la lecture) ;
+- vérifié end-to-end sur le vrai miroir (text/field/specs résolus par produit).
+
+## 2.67.4
+
+**feat(fiche publique) : bloc « Identité » de la plaque entièrement personnalisable (#6).**
+
+- dans **Réglages > Fiche publique**, la section « Identité » de la plaque n'est
+  plus 4 champs fixes (Fabricant/Adresse/Tél/Contact) mais des **lignes LIBRES**
+  (libellé + valeur) : **ajouter / renommer / supprimer** n'importe quel champ
+  (ex. ajouter SIRET, retirer Téléphone…), même éditeur que les specs ;
+- stockage `app_settings` = `{enabled, made_in_france, fields:[{label,value}]}`
+  (rétro-compatible avec l'ancien format à champs fixes, converti à la lecture) ;
+- synchro miroir + template public rendent désormais `nameplate.fields` (boucle) ;
+- 4 lignes de départ proposées (Fabricant/Adresse/Tél/Contact) si rien d'enregistré.
+
+## 2.67.3
+
+**feat(fiche publique) : refonte du template public + rendu de la plaque CE (#6) — lot 4.**
+
+- **refonte complète de la fiche publique** (vue `mirror_public`) d'après le design
+  Claude Design « Fiche publique » (navy & or) : hero à dégradé + bord crème
+  incurvé, cartes d'infos à pastilles, sections Ressources / SAV / footer ;
+- **plaque signalétique CE** rendue depuis `product.nameplate` : sections
+  **Identité** (fabricant global) · **Identification** (n° série, produit, réf,
+  désignation) · **Conformité** (statut + specs par référence) + bandeau
+  **CE / DEEE / drapeau France** (affiché seulement si la plaque est activée) ;
+- **100 % styles inline + SVG** (respect CSP : `style-src 'unsafe-inline'`,
+  `script-src 'self'`, `font-src 'self'` → police système, pas de webfont) ;
+  responsive via `clamp()` + grilles `auto-fit` (aucune media-query) ;
+- lignes de plaque affichées seulement si valeur présente (dégradation propre).
+
+## 2.67.2
+
+**feat(fiche publique) : plaque signalétique CE (#6) — synchro miroir (lot 3).**
+
+- la synchro miroir publie le **bloc plaque** dans le payload public de chaque
+  produit, comme entrée **méta `_nameplate`** (même mécanisme que `_sav_*`) —
+  **aucune migration miroir** : identité fabricant globale + specs « Conformité »
+  de la référence du produit, uniquement si la plaque est **activée** ;
+- lecture publique : `_map_public_product_row` décode `_nameplate` en dict
+  structuré `nameplate` (exclu de l'affichage des champs) pour le template ;
+- **données publiques par nature** (plaque CE légalement visible) : aucune donnée
+  interne/client exposée ;
+- vérifié bout-en-bout sur le vrai miroir (405 fiches, bloc présent et exclu de
+  l'affichage) + tests unitaires ; 22 tests de synchro non régressés.
+
+## 2.67.0
+
+**feat(fiche publique) : fondation de la plaque signalétique CE (#6) — data layer.**
+
+Première étape de la refonte de la fiche publique + plaque signalétique (design
+Claude Design « Fiche publique », direction navy & or) :
+- modèle + **migration 0014** : table `reference_nameplate_specs` (lignes
+  « Conformité » PAR RÉFÉRENCE : libellé + valeur + ordre) ;
+- `NameplateRepository` : identité fabricant **globale** (app_settings :
+  Fabricant/Adresse/Tél/Contact/Made-in-France/activation) + CRUD des specs par référence.
+
+Étapes suivantes (à venir) : réglages (saisie identité + specs), synchro miroir
+du bloc plaque, refonte du template public.
+
+## 2.67.1
+
+**feat(fiche publique) : plaque signalétique CE (#6) — écrans de réglage (lot 2).**
+
+- **Réglages > Fiche publique** : nouvelle section « Plaque signalétique — identité
+  fabricant » (portée globale) — Fabricant, Adresse, Téléphone, Contact, activation
+  de la plaque, « Conçu & fabriqué en France » ;
+- **Personnalisation fiche interne** (carte Référence) : nouvelle section « Plaque
+  signalétique — Conformité », lignes libellé/valeur **par référence** (ex.
+  Alimentation, Puissance, Classe élec., Indice IP), ajout/retrait **côté client**
+  (aucun rechargement, même principe que l'éditeur de valeurs Réf/Désignation) ;
+  « Enregistrer les specs plaque » remplace toutes les lignes en un POST.
+- Tests dédiés (identité + specs par référence, remplacement total) ; ruff clean ;
+  50 tests de non-régression verts (attributs/réf/réglages).
+
+Étape suivante : synchro miroir du bloc plaque + refonte du template public.
 ## 2.66.1
 
 **refactor(architecture) : zéro transaction en présentation — campagne « vague 3 » (lots 0-6).**

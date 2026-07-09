@@ -114,6 +114,33 @@ class Reference(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class ReferenceNameplateSpec(Base):
+    """Ligne « Conformité » de la plaque signalétique, propre à une référence (#6).
+
+    Plaque signalétique publique : chaque référence porte ses propres lignes
+    (libellé + valeur, ex. « Alimentation » → « 230 V ~ 50 Hz »), éditables et
+    ordonnables. Rendues sur la fiche publique via la base miroir. L'identité
+    fabricant (Fabricant/Adresse/Tél/Contact) est un réglage GLOBAL (app_settings),
+    pas ici ; l'identification (n° série, produit, réf, désignation, statut) vient
+    du produit. Ici = uniquement les specs techniques par modèle.
+    """
+
+    __tablename__ = "reference_nameplate_specs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reference_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("product_references.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    value: Mapped[str | None] = mapped_column(String(255))
+    sort_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 
