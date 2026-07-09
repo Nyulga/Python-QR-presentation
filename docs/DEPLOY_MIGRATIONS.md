@@ -83,7 +83,7 @@ alembic revision --autogenerate -m "description courte"
 |---|---|
 | `python scripts/db_migrate.py current` | Révision actuellement appliquée |
 | `python scripts/db_migrate.py history` | Historique des révisions |
-| `python scripts/db_migrate.py upgrade` | Applique jusqu'à `head` (= ce que fait l'entrypoint) |
+| `python scripts/db_migrate.py upgrade` | Applique jusqu'à `head` (équivalent local du service `migrate`) |
 | `python scripts/db_migrate.py stamp` | Marque `head` sans exécuter (adoption d'une base existante) |
 
 ---
