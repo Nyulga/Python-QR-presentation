@@ -221,6 +221,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                 "client": product.client,
                 "date_fab": product.date_fab,
                 "ordre_fabrication": product.ordre_fabrication,
+                "order_number": product.order_number,
+                "facture": bool(product.facture),
                 "updated_by": updated_by_username or product.updated_by,
                 "updated_at": product.updated_at,
             }
@@ -298,6 +300,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                 "client": product.client,
                 "date_fab": product.date_fab,
                 "ordre_fabrication": product.ordre_fabrication,
+                "order_number": product.order_number,
+                "facture": bool(product.facture),
                 "updated_by": updated_by_username or product.updated_by,
                 "updated_at": product.updated_at,
             }

@@ -13,6 +13,11 @@
 - nouvelle **vue « Facturation »** (menu dédié, admin) : filtre par **n° de
   commande** et par **ordre de fabrication**, case **« tout sélectionner »** +
   bouton **« Marquer facturé »** / « Annuler » (réutilise le pattern fin de fab) ;
+- **fiche produit** (interne + formulaire) : badge « Facturé » dans le bandeau +
+  ligne N° de commande / Facturation ; le n° de série de la vue Facturation mène
+  à la fiche ;
+- **page Produits** : 2 nouvelles **colonnes optionnelles** (masquées par défaut,
+  activables dans le personnalisateur) — **N° de commande** et **Facturé** ;
 - **migration 0013** : ajoute `order_number`, `facture` (DEFAULT 0),
   `date_facturation` sur `Serial_Number` (non bloquant).
 

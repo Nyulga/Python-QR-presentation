@@ -408,6 +408,22 @@ class TableColumnLayoutRepository:
                 "label": texts.get("settings.fields.ordre_fabrication")
                 or product_labels.get("ordre_fabrication", "Ordre de fabrication"),
             },
+            {
+                # #4 facturation : colonnes optionnelles (masquées par défaut,
+                # activables dans le personnalisateur de colonnes).
+                "id": "order_number",
+                "kind": "order_number",
+                "ui_key": "facturation.order_number",
+                "label": texts.get("facturation.order_number") or "N° de commande",
+                "default_visible": False,
+            },
+            {
+                "id": "facture",
+                "kind": "facture",
+                "ui_key": "facturation.invoiced",
+                "label": texts.get("facturation.invoiced") or "Facturé",
+                "default_visible": False,
+            },
         ]
         for field in custom_fields:
             field_id = int(field["id"])
