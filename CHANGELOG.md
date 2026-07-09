@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.65.1
+
+**refactor(architecture) : sentinelles CI « zéro transaction en présentation » (vague 3, lots 0-1).**
+
+- **garde-fou allowlist** (`tests/test_architecture_garde_fous.py`) : compte les
+  `commit()` / `rollback()` sous `app/web/routes` + `app/api/routes` et les
+  compare à une allowlist EXACTE (état de départ : 21 commit / 4 rollback). Toute
+  variation — hausse comme baisse — casse le test et force une mise à jour
+  consciente ; cette liste ne peut que décroître, cible ∅. Verrou de la campagne
+  qui déplacera progressivement chaque transaction dans la couche application ;
+- **anti-shadowing réutilisé** : `tests/test_module_shadowing_guard.py` (livré
+  par la PR #28) reste actif en CI ; couverture vérifiée, non redéveloppé ;
+- **aucun changement fonctionnel** : uniquement des tests + documentation de
+  mission (`docs/ai/missions/MISSION_V3_TRANSACTIONS_APPLICATION.md`,
+  `STATUS_V3.md`). Base : v2.65.0 (`origin/main` @ `61aa9be`).
+
 ## 2.65.0
 
 **feat(qualite) : ajout « en direct » des contrôles / étapes QC (façon Réf/Désignation) + alignement du bloc d'ajout d'étape.**

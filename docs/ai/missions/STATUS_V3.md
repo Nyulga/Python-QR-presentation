@@ -1,0 +1,80 @@
+# STATUS V3 — Zéro transaction en présentation
+
+- Mise à jour : 2026-07-09 (Lot 0/1) | Branche : `refactor/vague3-transactions` @ base `61aa9be` (poussée : oui après Lot 0)
+- État : en cours
+- Préalable §0 (mobile.py supprimé de main) : vérifié le 2026-07-09 : **OUI** (`git cat-file -e origin/main:app/api/routes/mobile.py` échoue → fichier absent)
+- Base réelle : `origin/main` @ `61aa9be` = **v2.65.0** (PR #29 QC-live mergée) — supérieure au `462ee37`/v2.64.2 attendu par la fiche ; base ≥ satisfaite (§8 prévoit que main bouge). PR #29 n'a ajouté AUCUNE transaction en route → baseline inchangée.
+
+## Lots
+
+- **L0** ✅ Cadrage : worktree dédié `D:/missions/v3` créé depuis `origin/main` ; fiche V3 + ce STATUS committés ; baseline tests/ruff établie.
+- **L1** ✅ Sentinelles CI :
+  - `tests/test_architecture_garde_fous.py` (nouveau) : *zéro transaction en présentation* — allowlist exacte fichier → (commit, rollback), ne peut que décroître, cible ∅.
+  - `tests/test_module_shadowing_guard.py` : *anti-shadowing* — DÉJÀ livré par PR #28, vérifié présent + vert. Non redéveloppé.
+- L2 — API produits + utilisateurs : à venir
+- L3 — API mobile (contrat APK figé) : à venir
+- L4 — API numéros de série : à venir
+- L5 — Web quality / settings / admin : à venir
+- L6 — Domaine `product_save.py` + docstrings : à venir
+- L7 — Bilan §21 + PROJECT_MEMORY : à venir
+
+## Compteur allowlist sentinelle
+
+- **Départ (vague 3) : 21 commit / 4 rollback** en routes (`app/web/routes` + `app/api/routes`). Cible : **0 / 0**.
+- Restant à ce jour : 21 commit / 4 rollback (aucun lot de ménage encore appliqué).
+
+Répartition de départ (allowlist figée dans le test) :
+
+| Fichier | commit | rollback |
+|---|---|---|
+| `app/api/routes/product.py` | 4 | 0 |
+| `app/api/routes/serial.py` | 3 | 1 |
+| `app/api/routes/mobile/manufacturing.py` | 3 | 1 |
+| `app/api/routes/users.py` | 2 | 0 |
+| `app/api/routes/quality.py` | 1 | 0 |
+| `app/api/routes/mobile/logistique.py` | 1 | 2 |
+| `app/web/routes/quality.py` | 3 | 0 |
+| `app/web/routes/settings.py` | 2 | 0 |
+| `app/web/routes/admin.py` | 2 | 0 |
+
+Hors routes (Lot 6) : `app/domain/product_save.py` = 1 commit (décision transactionnelle à sortir du domaine).
+
+## Tests / qualité
+
+- pytest : **427 passed** en 9m12s (suite complète testcontainers MariaDB, 2026-07-09) — inclut la sentinelle + l'anti-shadowing.
+- ruff : **0 erreur** (app + tests).
+- Version : bump **2.65.0 → 2.65.1** (pyproject + app/__init__ + CHANGELOG).
+- CI : à observer après push.
+
+## Décisions d'architecture (assumées)
+
+- **Style transactionnel** : les transactions déplacées sont écrites en `commit()`/
+  `rollback()` **brut transplanté verbatim** dans les cas d'usage, PAS via le
+  contextmanager `transaction(db)` que suggère la fiche §3.3. Justification :
+  (1) convention maison écrasante — 20 cas d'usage `app/application/` en raw commit
+  contre 1 seul en `transaction(db)` (SKILL « lire comme le code environnant ») ;
+  (2) **préservation exacte de la sémantique d'erreur** — `transaction(db)`
+  rollback sur toute exception, ce qui changerait le comportement des routes à
+  rollback conditionnel / succès partiel batch / HTTP-200-portant-l'erreur
+  (risque #1 du Lot 3) ; (3) tous les invariants durs de la fiche restent
+  respectés (aucune transaction en présentation, atomicité, docstrings FR).
+  Latitude accordée par la fiche : « Tu es MAÎTRE des choix internes tant que les
+  invariants sont respectés ».
+- **Observation hors périmètre** : `app/api/routes/settings.py` utilise déjà
+  `with transaction(db):` DANS la route (0 `commit()` brut → invisible à la
+  sentinelle). C'est une décision transactionnelle en présentation au sens §10,
+  mais hors table §1 (0 raw commit) et hors zone de ménage explicite → laissé tel
+  quel, signalé au PO.
+
+## Modèle / effort utilisés
+
+- L0+L1 : Opus 4.8 (claude-opus-4-8), effort faible/moyen — conforme fiche §6 (recommandé Sonnet 5 ; Opus 4.8 = choix sûr toute-mission acté §4.1).
+
+## Prochaine action
+
+- Lancer la suite complète (preuve verte L0+L1), pousser, ouvrir la 1re PR (L0+L1). Puis Lot 2.
+
+## Risques / blocages
+
+- Lot 3 (API mobile) : sémantique batch/HTTP-200-erreur/rollback conditionnel à caractériser AVANT déplacement.
+- Suite lente (~8 min) : chaque lot paie ce coût.
