@@ -19,7 +19,7 @@ consultable en lecture par les superadmins sur `/admin/bugs`.
 | `category` | Classement métier | `build_error_record` — `"unknown"` tant que le Lot 3 ne mappe pas les types d'exception |
 | `status` (open/in_progress/resolved/ignored/duplicate) | Statut de résolution, remplace progressivement `resolved` | `build_error_record` à la création (`"open"`) ; `ErrorLogRepository.set_resolved` en résolution/réouverture |
 | `fingerprint`, `occurrence_count`, `first_seen_at`, `last_seen_at` | Regroupement | **Lot 2** : `build_error_record` calcule l'empreinte ; `record_occurrence` incrémente `occurrence_count` + `last_seen_at` |
-| `environment`, `app_version`, `commit_sha`, `route_name`, `query_string_redacted`, `request_body_redacted`, `user_id`, `user_role`, `user_agent`, `referer` | Socle contexte enrichi | Colonnes posées en Lot 1, remplissage réel = **Lot 3** |
+| `environment`, `app_version`, `commit_sha`, `route_name`, `query_string_redacted`, `request_body_redacted`, `user_id`, `user_role`, `user_agent`, `referer` | Contexte enrichi | **Lot 3** : `build_error_record` + handler capturent le contexte (query/body rédigés) ; `user_role`/`username` résolus depuis `user_id` dans `persist_error` |
 | `resolved_by_user_id`, `resolved_by_username`, `resolved_at`, `resolution_comment`, `fixed_in_version`, `linked_github_issue`, `linked_github_pr`, `linked_commit_sha`, `ignored_reason`, `duplicate_of_error_id` | Socle workflow de résolution | `resolved_by_*`/`resolved_at` alimentés dès le Lot 1 (résolution via `/admin/bugs/{id}/resolve`) ; le reste = **Lot 4** |
 
 `resolved` (booléen historique) reste toujours synchronisé avec `status`
@@ -82,6 +82,29 @@ Authorization), cookies, sessions et clés sont remplacés par
 le contexte détaillé restent visibles uniquement aux superadmins
 (`require_web_user(request, db, ("superadmin",))`).
 
+### Contexte enrichi & corps de requête (Lot 3)
+
+À chaque exception, le handler intranet capture un contexte reproductible mais
+**toujours rédigé** : `route_name`, `user_id` (+ `user_role`/`username` résolus
+en base par `persist_error`), `user_agent`, `referer`, `environment`,
+`app_version`, `commit_sha`, plus la **query string** et le **corps** rédigés.
+
+`redact_request_body(request)` applique des garde-fous stricts :
+- **ne lit jamais le flux** — n'utilise que ce que Starlette a déjà mis en cache
+  (`request._form` si l'endpoint a parsé un formulaire, sinon `request._body`) ;
+  sinon renonce (`None`). Cela évite de casser un handler en aval ou de bloquer
+  sur un flux épuisé ;
+- **formulaire** (urlencoded/multipart) → dict rédigé par clés ; les **fichiers
+  uploadés ne sont jamais lus** (`***fichier***`) ;
+- **JSON** → `redact()` récursif ; **texte** → `_redact_str` ; **binaire**
+  (image/audio/video/octet-stream/pdf/zip/gzip) → `***binaire***` ;
+- résultat borné à **8 Ko** (query string : 4 Ko) ; **les cookies ne sont jamais
+  capturés** (aucun en-tête n'est lu par la capture du corps).
+
+Le service public (`app/public_main.py`) reste isolé (F3) : il journalise en
+stdout via `build_error_record` mais **ne persiste pas** et ne capture pas ce
+contexte enrichi.
+
 ## Rétention
 
 Appliquée à chaque persistance d'erreur (`persist_error`), best-effort :
@@ -102,3 +125,4 @@ dépendre du `ON DELETE CASCADE`, désactivé sous SQLite). Rétention des futur
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
 - **Lot 1** (v2.67.0, migration `0014_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
 - **Lot 2** (v2.68.0, migration `0015_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
+- **Lot 3** (v2.69.0, pas de migration) : contexte enrichi (route, user, environnement/version/commit, user-agent, referer) + redaction renforcée de la query string et du corps de requête.

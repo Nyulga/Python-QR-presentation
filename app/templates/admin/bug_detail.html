@@ -49,12 +49,39 @@
         <span>Request ID</span><code>{{ entry.request_id or "—" }}</code>
         <span>Méthode</span><code>{{ entry.method or "—" }}</code>
         <span>Chemin</span><code>{{ entry.path or "—" }}</code>
+        <span>Route</span><code>{{ entry.route_name or "—" }}</code>
         <span>Code HTTP</span><code>{{ entry.status_code }}</code>
         <span>IP client</span><code>{{ entry.client_ip or "—" }}</code>
-        <span>Utilisateur</span><code>{{ entry.username or "—" }}</code>
+        <span>Utilisateur</span><code>{{ entry.username or (entry.user_id and "user_id=" ~ entry.user_id) or "—" }}</code>
+        <span>Rôle</span><code>{{ entry.user_role or "—" }}</code>
+        <span>Environnement</span><code>{{ entry.environment or "—" }}</code>
+        <span>Version</span><code>{{ entry.app_version or "—" }}</code>
+        <span>Commit</span><code>{{ entry.commit_sha or "—" }}</code>
+        <span>User-Agent</span><code style="word-break:break-all">{{ entry.user_agent or "—" }}</code>
+        <span>Referer</span><code style="word-break:break-all">{{ entry.referer or "—" }}</code>
       </div>
     </div>
   </div>
+
+  {# Requête (Lot 3) : query string + corps, déjà rédigés (aucun secret). #}
+  {% if entry.query_string_redacted or entry.request_body_redacted %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Requête</span>
+        <span class="ds-muted-sm">contenu rédigé (secrets masqués)</span>
+      </div>
+      <div class="ds-panel-row">
+        {% if entry.query_string_redacted %}
+          <p class="ds-muted-sm" style="margin:0 0 4px">Query string</p>
+          <pre class="bug-pre">{{ entry.query_string_redacted }}</pre>
+        {% endif %}
+        {% if entry.request_body_redacted %}
+          <p class="ds-muted-sm" style="margin:12px 0 4px">Corps de la requête</p>
+          <pre class="bug-pre">{{ entry.request_body_redacted }}</pre>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
 
   {# Regroupement (Lot 2) : ce bug regroupe toutes les apparitions de même empreinte. #}
   <div class="ds-panel" style="margin-bottom:16px">

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     )
 
     env: str = "development"
+    # SHA du commit deploye (rempli par le CI/CD via APSYS_COMMIT_SHA) : trace
+    # dans le journal des bugs pour relier une erreur a une version precise.
+    commit_sha: str = ""
     app_name: str = "Innled QR Intranet"
     app_base_url: str = "http://127.0.0.1:8000"
     public_base_url: str | None = None

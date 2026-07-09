@@ -17,6 +17,7 @@ tracer des valeurs : desactive par defaut).
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import logging.config
 import re
@@ -269,6 +270,99 @@ def compute_fingerprint(
     return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()
 
 
+# --- Contexte enrichi de la requete (Lot 3), toujours redige --------------------
+_MAX_QUERY = 4096
+_MAX_BODY = 8192
+# Taille maximale de corps brut *traitee* : garde-fou contre les corps
+# pathologiques (plusieurs Mo deja en memoire) — le resultat final est de toute
+# facon borne a 8 Ko apres redaction.
+_MAX_RAW_BODY = 64 * 1024
+
+# Types de contenu jamais decodes en texte (captures comme placeholder). On evite
+# volontairement ``application/json`` et ``application/x-www-form-urlencoded`` :
+# ils sont traites comme du texte / du formulaire.
+_BINARY_CT_RE = re.compile(r"(?i)^(image/|audio/|video/|application/(octet-stream|pdf|zip|gzip))")
+
+
+def _dump_json(obj: Any) -> str:
+    """Serialise en JSON compact et tolerant (jamais d'exception de typage)."""
+
+    try:
+        return json.dumps(obj, ensure_ascii=False, default=str)
+    except Exception:  # pragma: no cover - serialisation defensive
+        return REDACTED
+
+
+def redact_query_string(query: str | None) -> str | None:
+    """Masque les secrets d'une query string (``?token=...``) et borne la taille."""
+
+    if not query:
+        return None
+    return _redact_str(query)[:_MAX_QUERY] or None
+
+
+def _redacted_form_dict(form: Any) -> dict[str, str]:
+    """Rend un formulaire deja parse en dict redige (fichiers -> placeholder).
+
+    ``FormData`` ne contient que des chaines (champs) ou des ``UploadFile``
+    (fichiers) : on ne lit JAMAIS le contenu d'un upload, remplace par un
+    placeholder, et on masque les valeurs de champs sensibles.
+    """
+
+    result: dict[str, str] = {}
+    for key, value in form.multi_items():
+        skey = str(key)
+        if not isinstance(value, str):
+            result[skey] = "***fichier***"  # UploadFile : contenu jamais lu
+        elif _SECRET_KEY_RE.search(skey):
+            result[skey] = REDACTED
+        else:
+            result[skey] = _redact_str(value)
+    return result
+
+
+def redact_request_body(request: Any) -> str | None:
+    """Capture un corps de requete deja redige, borne a 8 Ko. Ne lit JAMAIS le flux.
+
+    N'utilise que ce que Starlette a deja mis en cache (le corps consomme par
+    l'endpoint), pour ne pas casser un handler en aval ni bloquer sur un flux
+    epuise. Renvoie ``None`` si rien n'est disponible en cache.
+
+    - formulaire deja parse (urlencoded/multipart) : dict redige par cles, les
+      fichiers uploades remplaces par ``***fichier***`` (contenu jamais lu) ;
+    - corps brut JSON : ``redact()`` recursif ; sinon texte via ``_redact_str`` ;
+    - contenu binaire : placeholder ``***binaire***``.
+
+    Les cookies ne sont JAMAIS captures (aucun en-tete n'est lu ici).
+    """
+
+    try:
+        form = getattr(request, "_form", None)
+        if form is not None and hasattr(form, "multi_items"):
+            return _dump_json(_redacted_form_dict(form))[:_MAX_BODY] or None
+        raw = getattr(request, "_body", None)
+        if raw:
+            try:
+                content_type = request.headers.get("content-type", "") or ""
+            except Exception:
+                content_type = ""
+            if _BINARY_CT_RE.match(content_type.strip()):
+                return "***binaire***"
+            if isinstance(raw, (bytes, bytearray)):
+                text = bytes(raw[:_MAX_RAW_BODY]).decode("utf-8", "replace")
+            else:
+                text = str(raw)[:_MAX_RAW_BODY]
+            if "json" in content_type.lower():
+                try:
+                    return _dump_json(redact(json.loads(text)))[:_MAX_BODY] or None
+                except Exception:
+                    pass  # JSON invalide/tronque -> repli texte redige
+            return _redact_str(text)[:_MAX_BODY] or None
+    except Exception:  # pragma: no cover - capture best-effort, ne casse jamais
+        return None
+    return None
+
+
 def build_error_record(
     exc: BaseException,
     *,
@@ -280,13 +374,31 @@ def build_error_record(
     client_ip: str | None = None,
     source: str = "intranet",
     route_pattern: str | None = None,
+    route_name: str | None = None,
+    user_id: int | None = None,
+    user_role: str | None = None,
+    user_agent: str | None = None,
+    referer: str | None = None,
+    query_string_redacted: str | None = None,
+    request_body_redacted: str | None = None,
+    environment: str | None = None,
+    app_version: str | None = None,
+    commit_sha: str | None = None,
 ) -> dict[str, Any]:
     """Prepare une entree de bug (deja redactee) prete a etre persistee.
 
     ``route_pattern`` : gabarit de route FastAPI (``/product/{id}``) si connu ;
     prefere a la normalisation heuristique du chemin pour calculer l'empreinte.
+
+    Contexte enrichi (Lot 3) : ``query_string_redacted`` / ``request_body_redacted``
+    doivent deja etre rediges par l'appelant (via ``redact_query_string`` /
+    ``redact_request_body``). ``environment`` / ``app_version`` / ``commit_sha``
+    prennent par defaut les valeurs du deploiement courant. ``user_role`` /
+    ``username`` peuvent etre completes plus tard depuis la base (cf.
+    ``persist_error``) quand seul ``user_id`` est connu a la capture.
     """
 
+    settings = get_settings()
     tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     now = datetime.now(timezone.utc)
     method_short = (method or "")[:10]
@@ -300,6 +412,9 @@ def build_error_record(
         exc_type=exc_type,
         app_frame=_app_frame_signature(exc),
     )
+    env_value = environment if environment is not None else settings.env
+    version_value = app_version if app_version is not None else _app_version()
+    commit_value = commit_sha if commit_sha is not None else settings.commit_sha
     return {
         "request_id": request_id or "-",
         "level": "ERROR",
@@ -323,7 +438,29 @@ def build_error_record(
         "occurrence_count": 1,
         "first_seen_at": now,
         "last_seen_at": now,
+        # Contexte enrichi (Lot 3), deja redige, borne aux tailles de colonnes.
+        "environment": (env_value or "")[:30] or None,
+        "app_version": (version_value or "")[:30] or None,
+        "commit_sha": (commit_value or "")[:64] or None,
+        "route_name": (route_name or "")[:150] or None,
+        "user_id": user_id if isinstance(user_id, int) else None,
+        "user_role": (user_role or "")[:20] or None,
+        "user_agent": (user_agent or "")[:255] or None,
+        "referer": (referer or "")[:255] or None,
+        "query_string_redacted": query_string_redacted,
+        "request_body_redacted": request_body_redacted,
     }
+
+
+def _app_version() -> str:
+    """Version applicative courante (``app/__init__.py``). Import tardif defensif."""
+
+    try:
+        from app import __version__
+
+        return str(__version__)
+    except Exception:  # pragma: no cover - ne doit jamais casser la capture
+        return ""
 
 
 def persist_error(payload: dict[str, Any]) -> None:
@@ -346,6 +483,9 @@ def persist_error(payload: dict[str, Any]) -> None:
         settings = get_settings()
         db = SessionLocal()
         try:
+            # Enrichissement dependant de la BD (Lot 3) : resoudre username/role
+            # depuis user_id via la session neuve (celle de la requete est HS).
+            _resolve_user_context(db, payload)
             repo = ErrorLogRepository(db)
             repo.record_occurrence(payload)
             # Retention : plafond de lignes (historique) + purge par anciennete.
@@ -357,3 +497,27 @@ def persist_error(payload: dict[str, Any]) -> None:
             db.close()
     except Exception:  # pragma: no cover - la persistance est best-effort
         logging.getLogger(__name__).exception("Echec de persistance d'un error_log")
+
+
+def _resolve_user_context(db: Any, payload: dict[str, Any]) -> None:
+    """Complete ``username`` / ``user_role`` du payload depuis ``user_id`` (best-effort).
+
+    A la capture, seul ``user_id`` est connu (la session ne stocke pas le role) :
+    on resout le reste ici, dans la session neuve de ``persist_error``. Ne leve
+    jamais ; laisse les champs vides si l'utilisateur est introuvable.
+    """
+
+    user_id = payload.get("user_id")
+    if not isinstance(user_id, int):
+        return
+    if payload.get("username") and payload.get("user_role"):
+        return
+    try:
+        from app.domain.repositories import UserRepository
+
+        user = UserRepository(db).find_by_id(user_id)
+        if user is not None:
+            payload["username"] = payload.get("username") or (user.username or "")[:150] or None
+            payload["user_role"] = payload.get("user_role") or (user.role or "")[:20] or None
+    except Exception:  # pragma: no cover - enrichissement best-effort
+        pass

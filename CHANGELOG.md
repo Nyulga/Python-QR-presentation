@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.69.0
+
+**feat(bugs) : Lot 3 de la campagne journal de bugs → observabilité — contexte enrichi + redaction renforcée (pas de migration).**
+
+- **contexte capturé à chaque exception** (colonnes déjà posées au Lot 1) : `environment`, `app_version` (depuis `app/__init__.py`), `commit_sha` (via `APSYS_COMMIT_SHA`), `route_name`, `user_id`, `user_agent`, `referer`, `query_string_redacted`, `request_body_redacted` ;
+- **redaction renforcée du corps de requête** (`redact_request_body`) : ne lit **jamais** le flux (seulement ce que Starlette a mis en cache — `_form` / `_body` — pour ne casser aucun handler en aval). Formulaire urlencoded/multipart → dict rédigé par clés, **fichiers uploadés jamais lus** (`***fichier***`) ; JSON → `redact()` récursif ; texte → `_redact_str` ; binaire → `***binaire***`. Résultat borné à **8 Ko** ; query string rédigée bornée à 4 Ko. **Cookies jamais capturés** ;
+- **`user_role` / `username`** résolus en best-effort depuis `user_id` dans la session neuve de `persist_error` (la session de la requête est HS après l'exception ; la session ne stocke que `user_id`) ;
+- **détail du bug** : le panneau « Contexte » affiche route / rôle / environnement / version / commit / user-agent / referer ; nouveau panneau « Requête » (query string + corps, déjà rédigés) ;
+- **tests** : `tests/test_error_log_context.py` — redaction query string + corps (urlencoded, upload, JSON imbriqué, binaire, > 8 Ko tronqué, rien en cache, cookie jamais capturé), enrichissement + valeurs par défaut, résolution `user_id`→`username`/`user_role`, bout-en-bout `persist_error` ;
+- **config** : nouveau réglage `APSYS_COMMIT_SHA` (`commit_sha`, vide par défaut).
+
 ## 2.68.0
 
 **feat(bugs) : Lot 2 de la campagne journal de bugs → observabilité — regroupement par empreinte + occurrences détaillées.**
