@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.69.0
+
+**feat(logistique) : photos d'emballage des bons de livraison — back-end (#9).**
+
+Back-end de la feature #9 (l'app mobile Kotlin = autre session ; contrat dans
+`docs/ai/missions/MISSION_9_PHOTOS_EMBALLAGE_MOBILE.md`).
+- **migration 0015** : table `delivery_note_photos` (contenu image en LONGBLOB,
+  rattaché au bon de livraison, CASCADE) — traçabilité INTERNE, jamais publié ;
+- **API mobile** : `POST /api/mobile/delivery-note/{serial}/photo` (multipart,
+  JPEG/PNG/WEBP/HEIC ≤ 8 Mo, CSRF, rôles SCAN) + `GET …/photos` (liste) ;
+- **web** : service du binaire `GET /logistique/delivery-note/photo/{id}` +
+  galerie / upload multiple / suppression sur la fiche du bon de livraison ;
+- validation (type/taille, max 30/BL), journal d'audit, tests dédiés.
+
 ## 2.68.0
 
 **feat(fiche publique) : plaque signalétique 100 % personnalisable (gabarit sections/lignes) (#6).**

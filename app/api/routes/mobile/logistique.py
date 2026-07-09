@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.application.logistique import (
+    ajouter_photo_bon_livraison,
     appliquer_et_valider_champs_logistique_mobile,
     finaliser_bon_livraison,
     logistique_displayed_custom_fields,
@@ -29,11 +30,12 @@ from app.api.routes.mobile.payload_fields import (
 )
 from app.core.auth import require_api_user
 from app.core.database import get_db
-from app.core.security import csrf_token, verify_api_csrf
+from app.core.security import csrf_token, normalize_serial, verify_api_csrf
 from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import (
     BundleRepository,
     CategoryRepository,
+    DeliveryNoteRepository,
     ProductFieldRepository,
     ProductRepository,
     ReferenceRepository,
@@ -190,4 +192,73 @@ async def mobile_bundle_list(request: Request, db: Session = Depends(get_db)):
             {"serial": b["serial"], "label": b["label"], "count": b["item_count"]}
             for b in bundles
         ]
+    }
+
+
+@router.get("/mobile/delivery-note/{serial}/photos", name="api_mobile_delivery_note_photos")
+async def mobile_delivery_note_photos(serial: str, request: Request, db: Session = Depends(get_db)):
+    """Liste des photos d'emballage d'un bon de livraison (métadonnées, sans binaire).
+
+    Permet à l'app d'afficher combien de photos existent déjà pour ce BL et de
+    construire les URL de vignette (``/logistique/delivery-note/photo/{id}``,
+    servies par l'intranet — accès authentifié)."""
+    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    repo = DeliveryNoteRepository(db)
+    note = repo.find_by_serial(normalize_serial(serial))
+    if note is None:
+        return {"ok": False, "error": "Bon de livraison introuvable.", "photos": []}
+    photos = repo.photos_for_note(int(note["id"]))
+    return {
+        "ok": True,
+        "delivery_note": note["serial"],
+        "count": len(photos),
+        "photos": [
+            {
+                "id": p["id"],
+                "content_type": p["content_type"],
+                "uploaded_by": p["uploaded_by"],
+                "url": f"/logistique/delivery-note/photo/{p['id']}",
+            }
+            for p in photos
+        ],
+    }
+
+
+@router.post("/mobile/delivery-note/{serial}/photo", name="api_mobile_delivery_note_photo_add")
+async def mobile_delivery_note_photo_add(
+    serial: str, request: Request, db: Session = Depends(get_db)
+):
+    """Ajoute UNE photo d'emballage à un bon de livraison (#9).
+
+    Requête **multipart/form-data** : champ fichier ``photo`` (JPEG/PNG/WEBP/HEIC,
+    max 8 Mo) + ``csrf_token``. Auth mobile (rôles SCAN). Le BL est identifié par
+    son numéro (``serial``, ex. BL000123) dans l'URL. Traçabilité INTERNE : la
+    photo n'est jamais publiée sur la base miroir/publique.
+
+    Réponses (HTTP 200) : ``{ok: true, photo_id, count}`` ou ``{ok: false, error}``.
+    """
+    form = await request.form()
+    verify_api_csrf(request, form)
+    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+
+    note = DeliveryNoteRepository(db).find_by_serial(normalize_serial(serial))
+    if note is None:
+        return {"ok": False, "error": "Bon de livraison introuvable."}
+    upload = form.get("photo")
+    if upload is None or not getattr(upload, "filename", ""):
+        return {"ok": False, "error": "Aucune photo fournie (champ « photo »)."}
+    content = await upload.read()
+    ok, message, photo_id = ajouter_photo_bon_livraison(
+        db,
+        user,
+        int(note["id"]),
+        content,
+        getattr(upload, "content_type", "") or "",
+        getattr(upload, "filename", "") or "photo.jpg",
+    )
+    return {
+        "ok": ok,
+        "message": message,
+        "photo_id": photo_id,
+        "count": DeliveryNoteRepository(db).count_photos(int(note["id"])),
     }
