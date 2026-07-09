@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.67.3
+
+**feat(fiche publique) : refonte du template public + rendu de la plaque CE (#6) — lot 4.**
+
+- **refonte complète de la fiche publique** (vue `mirror_public`) d'après le design
+  Claude Design « Fiche publique » (navy & or) : hero à dégradé + bord crème
+  incurvé, cartes d'infos à pastilles, sections Ressources / SAV / footer ;
+- **plaque signalétique CE** rendue depuis `product.nameplate` : sections
+  **Identité** (fabricant global) · **Identification** (n° série, produit, réf,
+  désignation) · **Conformité** (statut + specs par référence) + bandeau
+  **CE / DEEE / drapeau France** (affiché seulement si la plaque est activée) ;
+- **100 % styles inline + SVG** (respect CSP : `style-src 'unsafe-inline'`,
+  `script-src 'self'`, `font-src 'self'` → police système, pas de webfont) ;
+  responsive via `clamp()` + grilles `auto-fit` (aucune media-query) ;
+- lignes de plaque affichées seulement si valeur présente (dégradation propre).
+
 ## 2.67.2
 
 **feat(fiche publique) : plaque signalétique CE (#6) — synchro miroir (lot 3).**
