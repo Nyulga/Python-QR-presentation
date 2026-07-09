@@ -88,9 +88,11 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
                 self.family_target_key(product_family_id),
                 default_if_missing=False,
             )
+        # v2.64.0 : plus de contrôles « par défaut » — un sous-ensemble sans règle
+        # reste vide (= aucun QC requis, le produit passe QC OK).
         subset_rules = self.active_for_target(
             self.subset_target_key(sous_ensemble_id) or product_name,
-            default_if_missing=True,
+            default_if_missing=False,
         )
         # v2.31.0 : contrôles spécifiques à la référence, EN PLUS de ceux du
         # sous-ensemble. Pas de défaut : une référence sans règle propre hérite
@@ -133,7 +135,7 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             )
             if not family_rules and clean_family != clean_product:
                 family_rules = self.active_for_target(clean_family, default_if_missing=False)
-        subset_rules = self.active_for_target(clean_product, default_if_missing=True)
+        subset_rules = self.active_for_target(clean_product, default_if_missing=False)
         return family_rules + subset_rules
 
     def active_by_product_ids(self, products: list[dict[str, Any]]) -> dict[Any, list[dict[str, Any]]]:
@@ -371,7 +373,10 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
         quality: dict[str, Any] | None,
         product_family: str = "",
     ) -> bool:
-        """Retourne True uniquement quand toutes les etapes QC du produit sont terminees et OK."""
+        """Produit prêt pour le stock quand toutes ses étapes QC sont OK.
+
+        v2.64.0 : un produit SANS aucun contrôle QC configuré est considéré prêt
+        (aucun QC requis → il passe « QC OK » directement)."""
 
         clean_product = str(product_name or "").strip()
         if (
@@ -382,7 +387,7 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             return False
         rules = self.active_for_product(clean_product, product_family)
         if not rules:
-            return False
+            return True
         plan = self.quality_plan(rules, quality)
         return bool(plan.get("all_ok"))
 
@@ -402,7 +407,7 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             return False
         rules = self.active_for_product_ids(sous_ensemble_id, product_family_id, clean_product)
         if not rules:
-            return False
+            return True  # aucun QC configuré = QC OK, le produit passe (v2.64.0)
         plan = self.quality_plan(rules, quality)
         return bool(plan.get("all_ok"))
 

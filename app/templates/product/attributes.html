@@ -8,7 +8,7 @@
 
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
-<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.38.0">
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.63.0">
 {%- endblock -%}
 
 {% block content %}
@@ -77,16 +77,25 @@
                   </select>
                   <p class="muted">{{ ui_help("attributes.system_stage_help", "\"Logistique\" affiche ce champ en menu déroulant + saisie libre sur la page Logistique.") }}</p>
 
-                  <label>{{ ui_edit("attributes.quick_choices", "Choix rapides (menu déroulant)") }}</label>
-                  <div class="reference-list compact-list">
-                    {% for option in field.options %}
-                      <div class="reference-row">
-                        <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
-                        <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
-                      </div>
-                    {% endfor %}
-                  </div>
-                  <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
+                  {% if field.key == "client" %}
+                    <label>{{ ui_edit("attributes.client_choices_label", "Choix du client") }}</label>
+                    <p class="muted">{{ ui_help("attributes.client_choices_help", "Les clients proposés dans ce menu déroulant sont gérés dans la Fiche Client (source unique).") }}</p>
+                    <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/settings/clients">
+                      <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">contacts</span>
+                      {{ ui_edit("attributes.open_clients", "Ouvrir la Fiche Client") }}
+                    </a>
+                  {% else %}
+                    <label>{{ ui_edit("attributes.quick_choices", "Choix rapides (menu déroulant)") }}</label>
+                    <div class="reference-list compact-list">
+                      {% for option in field.options %}
+                        <div class="reference-row">
+                          <input name="system_option_{{ field.key }}[]" value="{{ option }}" maxlength="80">
+                          <button class="ds-btn ds-btn-red ds-btn-sm" type="button" data-remove-reference-row>{{ ui_edit("catalog.delete_button", "Supprimer") }}</button>
+                        </div>
+                      {% endfor %}
+                    </div>
+                    <input name="system_new_option_{{ field.key }}" placeholder="{{ ui_text('catalog.add_quick_choice_placeholder', 'Ajouter un choix rapide') }}" maxlength="80">
+                  {% endif %}
                 </div>
               </div>
             {% endfor %}

@@ -7,6 +7,7 @@ de filtre entier (``filter_int``). Extrait de l'ancien ``common.py`` (nom vague,
 
 from __future__ import annotations
 
+from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
 from app.core.templating import route_path
@@ -28,3 +29,13 @@ def filter_int(value: object, default: int = 0) -> int:
         return max(0, int(str(value).strip() or default))
     except (TypeError, ValueError):
         return default
+
+
+def is_live_fragment(request: Request) -> bool:
+    """Vrai si la requête vient du module « sans refresh » (live-forms.js).
+
+    Dans ce cas, une route renvoie le PARTIEL HTML à échanger dans le DOM au lieu
+    d'une redirection. Sans cet en-tête (JS absent), le comportement historique
+    (POST → redirect) est conservé — repli intégral, zéro fonctionnalité perdue.
+    """
+    return request.headers.get("X-Live-Fragment") == "1"

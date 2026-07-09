@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.62.9
+## 2.64.1
 
 **refactor(web) : couche application pour les numéros de série — routes sans transactions (§10, vague 2).**
 
@@ -10,6 +10,46 @@ Suite du pattern `app/application/` (M2), à comportement STRICTEMENT identique 
 - `app/web/routes/serial.py` : plus aucun `db.commit()`/`db.rollback()` brut (la
   génération et le log d'export vivent dans les use-cases ; `serials_action` utilisait
   déjà le context manager `transaction`).
+## 2.64.0
+
+**feat(qualite) : Règles QC harmonisées (design réf/désignation) + sous-ensemble sans QC possible.**
+
+- **refonte visuelle** de l'écran Règles QC alignée sur réf/désignation (classes
+  `isp-`) : blocs d'ajout en cartes inline, contrôles en **cartes** avec
+  « Configurer » dépliable, puces de portée (Produit / sous-ensemble / référence) ;
+- le « Bloquant » devient un **interrupteur** (toggle CSS pur, sans JS) ;
+- **un sous-ensemble peut rester vide** : plus de recréation automatique ni
+  d'injection de contrôles « par défaut » (`default_if_missing=False` partout) ;
+- **aucun contrôle QC = QC OK** : le produit passe l'étape sans blocage (web +
+  mobile) — `product_ready_for_stock*` et `build_plan` traitent l'absence de règle
+  comme conforme ;
+- **fix** : la suppression d'un contrôle passe par un formulaire dédié (`form=`)
+  → plus de « contrôle introuvable » (collision avec les `rule_id[]` du formulaire) ;
+- aucune migration. Tests : `test_quality_plan`, `test_quality_rule_reference_scope`,
+  `test_qc_reference_rules_ui` mis à jour (comportement « sans défaut »).
+
+## 2.63.0
+
+**feat(clients) : « Distributeurs SAV » devient « Fiche Client » — registre unique des clients.**
+
+- la page/nav « Distributeurs SAV » devient **Fiche Client** (`/settings/clients`) ;
+- **modèle unique `Client`** (nom unique, **adresse**, email SAV facultatif,
+  téléphone, site, actif) ; chaque client porte son propre contact SAV. La table
+  de correspondance « client → distributeur » est supprimée — **migration `0012`**
+  (renomme `distributeurs`→`clients`, ajoute `adresse`, email SAV nullable, nom
+  unique, drop `client_distributeurs`) ;
+- le **champ « client »** des fiches produit (logistique web + contexte API
+  mobile) devient un **menu déroulant strict** alimenté par ce registre ;
+- **SAV public** : le bouton route vers l'email de la fiche client correspondante
+  (résolu par nom à la synchro miroir), sans jamais exposer le nom du client ;
+- écran « Fiche Client » en **amélioration progressive « sans refresh »**
+  (nouveau module `live-forms.js` : ajout/édition/suppression sans recharger,
+  repli POST classique sans JS, CSP-safe) ;
+- registre repart de zéro (les anciens noms restent sur les produits mais ne sont
+  dans le menu qu'une fois créés en Fiche Client) ;
+- tests : `test_clients.py`, `test_clients_routes.py` (dont fragment live).
+
+⚠️ Déploiement : appliquer `0012` avant le boot, puis resynchro miroir (SAV).
 
 ## 2.62.8
 
@@ -52,6 +92,7 @@ d'URL/message/redirection/permission) :
 - `app/web/routes/settings.py` ne fait plus que présentation (parsing, lecture des
   fichiers uploadés, validation → redirect, message) : **0 `db.commit()`/`db.rollback()`**
   (17 migrés).
+
 ## Mobile 0.9.63 (vc73)
 
 **feat(mobile) : aide + procédure PDF par contrôle qualité (lecture seule, backend v2.61.0).**
