@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.64.2
+
+**fix(api-mobile) : le menu déroulant « client » atteint enfin l'APK — suppression du module mort `mobile.py` (BLOQUANT prod).**
+
+- Le paquet `app/api/routes/mobile/` (refactor M3) shadowait le module homonyme
+  `app/api/routes/mobile.py` : Python charge toujours le paquet, le module était
+  du code mort jamais importé. La feature v2.63.0 (champ « client » en menu
+  déroulant strict alimenté par la Fiche Client) y avait été codée par erreur →
+  absente de l'API réelle, menu clients vide côté APK.
+- Portage fidèle dans le paquet vivant : `_logistique_system_fields(...,
+  client_names=None)` (`payload_fields.py`, défaut None = comportement inchangé
+  pour les deux appels internes) ; `GET /api/mobile/logistique/context` passe
+  désormais `ClientRepository(db).names()` (`logistique.py`). Le web n'était pas
+  affecté (couche application séparée).
+- Suppression de `app/api/routes/mobile.py` (la suppression prévue par M3,
+  jamais committée) ; les ré-exports du paquet (`_logistique_custom_fields_for_product`,
+  `_specific_fields_by_serial`) et le contrat de routes sont inchangés.
+- Tests : non-régression sur les options du champ « client » du contexte
+  logistique mobile (noms des clients actifs, triés) + garde-fou
+  `test_module_shadowing_guard.py` qui échoue si un module `X.py` coexiste avec
+  un paquet `X/` sous `app/`.
+
 ## 2.64.1
 
 **refactor(web) : couche application pour les numéros de série — routes sans transactions (§10, vague 2).**
