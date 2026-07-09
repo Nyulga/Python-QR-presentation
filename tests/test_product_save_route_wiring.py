@@ -103,11 +103,16 @@ def _fake_service(monkeypatch, module_path: str):
             captured["resolve"] = kwargs
             return kwargs["status_value"]
 
-        def persist(self, command):
-            captured["command"] = command
-            return SimpleNamespace(message="persist-ok")
+    def fake_enregistrer_produit(db, command):
+        # Vague 3 (Lot 6) : la route ne commit plus via ProductSaveService.persist,
+        # elle délègue au cas d'usage enregistrer_produit (qui porte la transaction).
+        # On intercepte donc ICI la commande normalisée par la route — mêmes
+        # assertions qu'avant, seul le point de câblage a changé.
+        captured["command"] = command
+        return SimpleNamespace(message="persist-ok")
 
     monkeypatch.setattr(module, "ProductSaveService", FakeProductSaveService)
+    monkeypatch.setattr(module, "enregistrer_produit", fake_enregistrer_produit)
     return captured
 
 

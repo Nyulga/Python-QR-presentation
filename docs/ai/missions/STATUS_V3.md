@@ -1,7 +1,7 @@
 # STATUS V3 — Zéro transaction en présentation
 
-- Mise à jour : 2026-07-09 (Lot 0/1) | Branche : `refactor/vague3-transactions` @ base `61aa9be` (poussée : oui après Lot 0)
-- État : en cours
+- Mise à jour : 2026-07-09 (finalisation L7) | Branche : `refactor/vague3-transactions` (mergée avec `origin/main` v2.66.0) — version finale **2.66.1**
+- État : **TERMINÉ — en attente de merge PO (PR #30)**. Cible ∅ atteinte ; suite mergée verte.
 - Préalable §0 (mobile.py supprimé de main) : vérifié le 2026-07-09 : **OUI** (`git cat-file -e origin/main:app/api/routes/mobile.py` échoue → fichier absent)
 - Base réelle : `origin/main` @ `61aa9be` = **v2.65.0** (PR #29 QC-live mergée) — supérieure au `462ee37`/v2.64.2 attendu par la fiche ; base ≥ satisfaite (§8 prévoit que main bouge). PR #29 n'a ajouté AUCUNE transaction en route → baseline inchangée.
 
@@ -81,9 +81,9 @@ Hors routes (Lot 6) : `app/domain/product_save.py` = 1 commit (décision transac
 
 ## Prochaine action
 
-- Lancer la suite complète (preuve verte L0+L1), pousser, ouvrir la 1re PR (L0+L1). Puis Lot 2.
+- **Le PO merge PR #30** (https://github.com/Nyulga/Python-QR-Code/pull/30). Puis déploiement standard (aucune migration ajoutée par la vague 3 ; la migration 0013 vient de la facturation v2.66.0 déjà sur main).
 
 ## Risques / blocages
 
-- Lot 3 (API mobile) : sémantique batch/HTTP-200-erreur/rollback conditionnel à caractériser AVANT déplacement.
-- Suite lente (~8 min) : chaque lot paie ce coût.
+- Aucun blocage. Refactor iso-fonctionnel ; contrat APK figé préservé (contrat de routes inchangé, 22 tests mobiles + workflows verts).
+- Point d'attention doc : la méthode `effective_route_contexts()` de la fiche §5 est inutilisable ici (routes fantômes inter-worktrees) — remplacée par le diff des décorateurs `@router` (voir section « Preuve »).
