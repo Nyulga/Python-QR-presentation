@@ -322,6 +322,163 @@ function initInformationsSpecifiques() {
   });
 }
 
+// Éditeur de plan QC — ajout « en direct » d'un contrôle ou d'une étape, côté
+// client (même principe que l'éditeur de valeurs Réf/Désignation) : la ligne
+// apparaît immédiatement, AUCUN rechargement ; c'est « Enregistrer le plan » qui
+// écrit tout en un seul POST (champs nc_*). Repli sans JS : les boutons restent
+// des submit (comportement serveur d'origine, add_ctrl_*/add_step_*). Ne
+// s'exécute que sur l'écran Règles QC (sélecteur [data-qc-plan]).
+function initQcPlanEditor() {
+  var form = document.querySelector("[data-qc-plan]");
+  if (!form) return;
+  var seq = 0;
+
+  function makeNewControl(stepOrder, stepName, ctrlOrder, label, blocking) {
+    seq += 1;
+    var id = "n" + Date.now().toString(36) + seq;
+    var card = document.createElement("div");
+    card.className = "qc-newctrl";
+    function hidden(name, value) {
+      var h = document.createElement("input");
+      h.type = "hidden";
+      h.name = name;
+      h.value = value;
+      card.appendChild(h);
+    }
+    hidden("nc_ids[]", id);
+    hidden("nc_step_order_" + id, String(stepOrder));
+    hidden("nc_step_name_" + id, stepName || "");
+    hidden("nc_order_" + id, String(ctrlOrder || 0));
+
+    var text = document.createElement("input");
+    text.className = "isp-optinput";
+    text.name = "nc_label_" + id;
+    text.value = label || "";
+    text.maxLength = 120;
+    card.appendChild(text);
+
+    var sw = document.createElement("label");
+    sw.className = "qc-switch-wrap";
+    var swSpan = document.createElement("span");
+    swSpan.className = "qc-switch";
+    var cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.name = "nc_blocking_" + id;
+    cb.value = "1";
+    if (blocking) cb.checked = true;
+    var slider = document.createElement("span");
+    slider.className = "qc-slider";
+    swSpan.appendChild(cb);
+    swSpan.appendChild(slider);
+    sw.appendChild(swSpan);
+    sw.appendChild(document.createTextNode(" Bloquant"));
+    card.appendChild(sw);
+
+    var badge = document.createElement("span");
+    badge.className = "isp-badge isp-badge--fab";
+    badge.textContent = "Nouveau";
+    card.appendChild(badge);
+
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "isp-pill-x";
+    del.setAttribute("aria-label", "Retirer");
+    del.textContent = "×";
+    del.addEventListener("click", function () {
+      card.remove();
+    });
+    card.appendChild(del);
+    return card;
+  }
+
+  document.querySelectorAll("[data-qc-add-ctrl]").forEach(function (btn) {
+    btn.addEventListener("click", function (e) {
+      var wrap = btn.closest("[data-qc-addctrl]");
+      if (!wrap) return; // repli : submit natif
+      e.preventDefault();
+      var labelInput = wrap.querySelector("[data-qc-ctrl-label]");
+      var blockingInput = wrap.querySelector("[data-qc-ctrl-blocking]");
+      var label = labelInput ? labelInput.value.trim() : "";
+      if (!label) {
+        if (labelInput) labelInput.focus();
+        return;
+      }
+      var stepOrder = wrap.getAttribute("data-step-order") || "1";
+      var stepName = wrap.getAttribute("data-step-name") || "";
+      var section = btn.closest(".qcx-step");
+      var count = section ? section.querySelectorAll(".qc-ctrl-card, .qc-newctrl").length : 0;
+      var card = makeNewControl(
+        stepOrder, stepName, count + 1, label, blockingInput ? blockingInput.checked : true
+      );
+      var addWrap = btn.closest(".qcx-add");
+      if (addWrap && addWrap.parentNode) addWrap.parentNode.insertBefore(card, addWrap);
+      if (labelInput) {
+        labelInput.value = "";
+        labelInput.focus();
+      }
+      if (blockingInput) blockingInput.checked = true;
+    });
+  });
+
+  document.querySelectorAll("[data-qc-add-step]").forEach(function (btn) {
+    btn.addEventListener("click", function (e) {
+      var wrap = btn.closest("[data-qc-addstep]");
+      if (!wrap) return; // repli : submit natif
+      e.preventDefault();
+      var orderInput = wrap.querySelector("[data-qc-step-order]");
+      var nameInput = wrap.querySelector("[data-qc-step-name]");
+      var labelInput = wrap.querySelector("[data-qc-step-label]");
+      var blockingInput = wrap.querySelector("[data-qc-step-blocking]");
+      var label = labelInput ? labelInput.value.trim() : "";
+      var name = nameInput ? nameInput.value.trim() : "";
+      if (!name) {
+        if (nameInput) nameInput.focus();
+        return;
+      }
+      if (!label) {
+        if (labelInput) labelInput.focus();
+        return;
+      }
+      var order = orderInput ? orderInput.value || "1" : "1";
+
+      var section = document.createElement("section");
+      section.className = "qcx-step qc-newstep";
+      var head = document.createElement("header");
+      head.className = "qcx-step__head";
+      var num = document.createElement("span");
+      num.className = "qcx-step__num";
+      num.textContent = order;
+      var titles = document.createElement("div");
+      titles.className = "qcx-step__titles";
+      var h3 = document.createElement("h3");
+      h3.textContent = name;
+      var p = document.createElement("p");
+      p.textContent = "Ordre d'exécution : " + order + " · nouvelle étape (à enregistrer).";
+      titles.appendChild(h3);
+      titles.appendChild(p);
+      var pill = document.createElement("span");
+      pill.className = "qcx-pill";
+      pill.textContent = "nouveau";
+      head.appendChild(num);
+      head.appendChild(titles);
+      head.appendChild(pill);
+      section.appendChild(head);
+      section.appendChild(
+        makeNewControl(order, name, 1, label, blockingInput ? blockingInput.checked : true)
+      );
+
+      var stepDetails = btn.closest(".qcx-add-step") || wrap;
+      if (stepDetails.parentNode) stepDetails.parentNode.insertBefore(section, stepDetails);
+
+      if (labelInput) labelInput.value = "";
+      if (nameInput) nameInput.value = "";
+      if (orderInput) orderInput.value = String((parseInt(order, 10) || 1) + 1);
+      if (blockingInput) blockingInput.checked = true;
+      if (nameInput) nameInput.focus();
+    });
+  });
+}
+
 function initInnledUiBindings() {
   if (document.documentElement.dataset.innledUiReady === "1") return;
   document.documentElement.dataset.innledUiReady = "1";
@@ -389,6 +546,7 @@ function initInnledUiBindings() {
   }
   initAssignmentLock();
   initInformationsSpecifiques();
+  initQcPlanEditor();
 
   document.querySelectorAll("[data-product-family-filter]").forEach(function (familySelect) {
     familySelect.addEventListener("change", syncProductSubclassFilter);

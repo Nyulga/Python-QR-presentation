@@ -115,6 +115,55 @@ def test_reference_chip_rendered_on_qc_page(client, factory):
     assert "Références" in page.text
 
 
+def test_live_added_controls_persist_on_save(client, factory):
+    """Les contrôles ajoutés « en direct » (champs nc_*) sont créés au save du plan."""
+    from app.domain.models import QualityControlRule
+
+    ids = _seed(factory)
+    _login(client)
+    _, token = _csrf(client, ids)
+
+    resp = client.post(
+        "/settings/quality-controls",
+        data={
+            "csrf_token": token,
+            "product_name": f"subset:{ids['category_id']}",
+            "product_family_id": str(ids["family_id"]),
+            "category_id": str(ids["category_id"]),
+            # Deux contrôles ajoutés côté client (JS) dans une nouvelle étape.
+            "nc_ids[]": ["nA", "nB"],
+            "nc_label_nA": "Controle live A",
+            "nc_step_order_nA": "1",
+            "nc_step_name_nA": "Etape live",
+            "nc_order_nA": "1",
+            "nc_blocking_nA": "1",
+            "nc_label_nB": "Controle live B",
+            "nc_step_order_nB": "1",
+            "nc_step_name_nB": "Etape live",
+            "nc_order_nB": "2",
+            # nc_blocking_nB absent = non bloquant (checkbox décochée non soumise).
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code in (302, 303), resp.text
+
+    db = factory()
+    try:
+        rules = (
+            db.query(QualityControlRule)
+            .filter(QualityControlRule.sous_ensemble_id == ids["category_id"])
+            .all()
+        )
+        labels = {r.label: r for r in rules}
+        assert "Controle live A" in labels
+        assert "Controle live B" in labels
+        assert labels["Controle live A"].is_blocking is True
+        assert labels["Controle live B"].is_blocking is False
+        assert labels["Controle live A"].step_name == "Etape live"
+    finally:
+        db.close()
+
+
 def test_create_reference_rule_then_resolution_is_cumulative(client, factory):
     from app.domain.models import QualityControlRule
     from app.domain.repositories import QualityControlRuleRepository

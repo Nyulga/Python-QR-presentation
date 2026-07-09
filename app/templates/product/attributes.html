@@ -7,8 +7,8 @@
 {% set page_band_family_select = True %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
-<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.63.0">
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.8">
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.65.1">
 {%- endblock -%}
 
 {% block content %}
@@ -29,7 +29,7 @@
       {# Un seul bloc / un seul formulaire (v2.23.1) : champs natifs verrouillés
          + champs perso globaux (testouille, Version…), activables/désactivables.
          L'AJOUT d'un nouveau champ ne se fait QUE par sous-ensemble (BLOC 2). #}
-      <section class="fi-block">
+      <section class="fi-block" data-isp>
         <div class="fi-block__head">
           <span class="fi-block__title">{{ ui_edit("attributes.fields_title", "Informations standard") }}</span>
           <span class="rules-scope-badge">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
@@ -106,6 +106,34 @@
              Pas d'ajout ici : l'ajout d'information se fait par sous-ensemble. #}
           {% set fi_fields = global_attribute_classes %}
           {% include "partials/fi_field_rows.html" %}
+
+          {# Ajouter une information GLOBALE — même brique que par sous-ensemble /
+             référence, mais SANS new_field_category_id : le service crée alors un
+             champ de portée globale (new_field_category_id absent/0 => global). #}
+          <div class="isp-addwrap">
+            <button type="button" class="isp-addtoggle" data-isp-addtoggle>
+              <span class="material-symbols-rounded" aria-hidden="true">add</span>
+              {{ ui_edit('attributes.new_class_global', 'Ajouter une information') }}
+            </button>
+            <div class="isp-add" data-isp-addbody hidden>
+              <input class="isp-add__input" name="new_field_label" placeholder="{{ ui_text('attributes.new_class_placeholder', 'Nom de l information (ex : Traitement de surface)') }}">
+              <span class="isp-add__label">{{ ui_text('attributes.filled_in', 'Remplie en :') }}</span>
+              <div class="isp-seg" data-isp-seg>
+                <button type="button" class="isp-seg__opt is-on" data-isp-seg-val="general">{{ ui_text('attributes.stage_general', 'Fiche générale') }}</button>
+                <button type="button" class="isp-seg__opt" data-isp-seg-val="production">{{ ui_text('attributes.stage_fab', 'Fin de fab') }}</button>
+                <button type="button" class="isp-seg__opt" data-isp-seg-val="logistique">{{ ui_text('attributes.stage_logistique', 'Logistique') }}</button>
+              </div>
+              <input type="hidden" name="new_field_entry_stage" value="general" data-isp-seg-input>
+              <input type="hidden" name="new_field_active" value="1">
+              <input type="hidden" name="new_field_order" value="0">
+              <div class="isp-opts" style="flex-basis:100%">
+                <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
+                <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
+                <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+              </div>
+              <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">{{ ui_edit('attributes.add_class', 'Ajouter') }}</button>
+            </div>
+          </div>
 
           <div class="r-actions">
             <button class="ds-btn ds-btn-gold" type="submit">

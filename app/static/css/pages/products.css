@@ -211,7 +211,10 @@ body:not(.login-page):not(.public-product-page) .traceability-table td {
 
 /* Liste des champs */
 .fi-list { display: flex; flex-direction: column; }
-.fi-row { border: 1px solid var(--border); border-radius: 12px; background: var(--card, #fff); margin-bottom: 8px; }
+/* Cartes de champs (fiche interne) : même voile crème pour les champs natifs
+   (is-locked) ET les champs créés, pour une liste uniforme (avant : les créés
+   étaient blancs, en décalage avec les natives juste au-dessus). */
+.fi-row { border: 1px solid var(--border); border-radius: 12px; background: rgba(7,27,59,.02); margin-bottom: 8px; }
 .fi-row.is-locked { background: rgba(7,27,59,.02); }
 .fi-row.is-off { opacity: .62; }
 .fi-row.is-dragging { opacity: .4; outline: 1px dashed var(--field-border); }
