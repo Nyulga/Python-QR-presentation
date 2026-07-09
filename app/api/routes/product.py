@@ -50,6 +50,7 @@ from app.domain.quality_details import quality_overwrite_reason
 from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
 
 from app.application.product import (
+    enregistrer_produit,
     enregistrer_scans_mobiles,
     importer_produits,
     mettre_produit_corbeille,
@@ -376,7 +377,8 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             value = str(data.get(f"custom_field_{field_id}", "")).strip()
         custom_form_values[field_id] = value
 
-    result = ProductSaveService(db).persist(
+    result = enregistrer_produit(
+        db,
         ProductSaveCommand(
             serial=serial,
             product_name=product_name,
@@ -392,7 +394,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             is_admin=policy.is_admin,
             user=user,
             custom_form_values=custom_form_values,
-        )
+        ),
     )
     return mobile_product_payload(request, user, db, serial, result.message)
 

@@ -7,8 +7,9 @@ Rôle du fichier :
     dans les lots suivants, par la sélection de référence à l'affectation d'un
     numéro de série.
 
-Couche : infrastructure (accès données). Ne décide PAS de la transaction : les
-    routes appellent ``db.commit()`` (règle d'architecture du projet). Le CRUD
+Couche : infrastructure (accès données). Ne décide PAS de la transaction : le
+    ``commit`` est porté par les cas d'usage de la couche application
+    (``app/application/``), jamais par la présentation (SKILL §10/§15). Le CRUD
     utilise du SQL portable (pas d'upsert MySQL), donc testable sur SQLite.
 """
 

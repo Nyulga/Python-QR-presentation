@@ -15,8 +15,8 @@
 - **L3** ✅ API mobile (contrat APK figé) : `mobile/manufacturing.py` (3c/1r→0) + `mobile/logistique.py` (1c/2r→0). Nouveaux cas d'usage `fin_fabrication_mobile.py` (3) + `champs_logistique_mobile.py` (apply+valider) ; réutilisation `finaliser_bon_livraison`. Helpers d'écriture migrés présentation→application ; défs de champs mutualisées avec le web. Diff routes vide (vs origin/main).
 - **L4** ✅ API numéros de série : `api/routes/serial.py` (3c/1r→0). Nouveaux cas d'usage `generer_numeros_serie_mobile` (préfixe obligatoire) + `executer_action_serials_mobile` ; réutilisation `tracer_export_serials`. Diff routes vide.
 - **L5** ✅ Web+API quality / settings / admin : web quality.py (3c→0), **api/routes/quality.py (1c→0, non listé dans un lot §6 mais requis pour ∅)**, settings.py Fiche Client (2c→0), admin.py (2c→0). Nouveaux : paquet `app/application/qualite/` (4 cas d'usage), `settings/clients.py`, `raccourcis.enregistrer_vue_rapide`, `catalogue/selection_categorie.py` (déplacement de `_selected_category` + suppression `category_selection.py`). **Sentinelle allowlist = ∅ (0/0).**
-- L6 — Domaine `product_save.py` + docstrings : à venir
-- L7 — Bilan §21 + PROJECT_MEMORY : à venir
+- **L6** ✅ Domaine propre : `product_save.py` ne commit plus (docstrings à jour) ; nouveau cas d'usage `app/application/product/sauvegarde.py` `enregistrer_produit` (câblé dans product.py + admin.py) ; docstring `reference.py` corrigée. **Vérif exhaustive : tout commit/rollback vit en `app/application/` + 4 fichiers d'infra légitimes (uow, main, logging, public_mirror).**
+- L7 — Bilan §21 + PROJECT_MEMORY + merge origin/main : en cours
 
 ## Compteur allowlist sentinelle
 

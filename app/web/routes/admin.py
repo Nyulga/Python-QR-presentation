@@ -47,7 +47,7 @@ from app.domain.services import ProductCatalogService, RolePolicy
 
 from app.web.routes.access_control import require_web_user
 from app.application.catalogue import _selected_category
-from app.application.product import signaler_article_manquant
+from app.application.product import enregistrer_produit, signaler_article_manquant
 from app.application.raccourcis import enregistrer_vue_rapide
 from app.web.routes.routing import redirect_to
 
@@ -293,7 +293,8 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
         else:
             custom_form_values[field_id] = str(form.get(f"custom_field_{field_id}", "")).strip()
 
-    result = ProductSaveService(db).persist(
+    result = enregistrer_produit(
+        db,
         ProductSaveCommand(
             serial=serial,
             product_name=product_name,
@@ -309,6 +310,6 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             is_admin=policy.is_admin,
             user=user,
             custom_form_values=custom_form_values,
-        )
+        ),
     )
     return redirect_to("/products/create", sn=serial, msg=result.message)

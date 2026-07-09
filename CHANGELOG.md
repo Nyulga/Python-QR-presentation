@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.65.6
+
+**refactor(domaine) : la décision transactionnelle sort de `product_save.py` (vague 3, lot 6).**
+
+- **`app/domain/product_save.py`** : `ProductSaveService.persist` NE fait plus de
+  `commit()` (SKILL §15 — le domaine ne décide pas de la transaction). Le `flush`
+  interne (nécessaire à la logique) reste ; docstrings mises à jour ;
+- **nouveau cas d'usage** `app/application/product/sauvegarde.py` :
+  `enregistrer_produit(db, command)` enveloppe `persist` et porte le `commit`. Les
+  routes `/admin/save` (web) et `/api/mobile/product/save` (mobile) l'appellent à
+  la place du service (imports/appels seulement) ;
+- **docstring corrigée** : `app/domain/repositories/reference.py` affirmait la règle
+  INVERSE (« les routes appellent `db.commit()` ») → corrigée (commit en application) ;
+- **architecture cible ATTEINTE** : tout `commit()`/`rollback()` vit désormais en
+  couche `app/application/`, hors les exceptions d'infrastructure documentées
+  (`core/uow.py` = le pattern ; `main.py` = job de démarrage / synchro miroir ;
+  `core/logging.py` = purge des journaux ; `domain/public_mirror.py` = moteur de
+  synchro miroir).
+
 ## 2.65.5
 
 **refactor(web+api) : transactions quality / settings / admin sorties des routes — CIBLE ∅ ATTEINTE (vague 3, lot 5).**
