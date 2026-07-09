@@ -206,30 +206,42 @@ Internet → box (NAT TCP 443 seul) → DSM Reverse Proxy (HTTPS, certificat)
       `http://localhost:8081`.
 - [ ] `.env.public` : `FORWARDED_ALLOW_IPS=127.0.0.1` (le rate-limit voit la vraie IP
       visiteur via `X-Forwarded-For` posé par le proxy du même hôte — jamais `*`).
-- [ ] **HTTPS intranet (décision PO 2026-07-09 : retenu)** — l'intranet est servi
-      en HTTPS par une seconde règle du reverse proxy DSM, sur un sous-domaine
-      dédié `<host-intranet>` (ex. `intranet.<domaine-public>`) :
-      1. **DNS** : enregistrement `A` de `<host-intranet>` (zone du domaine public)
-         vers l'IP publique de la box — ou, mieux si un DNS local existe (paquet
-         Synology DNS Server, DNS de la box), une entrée locale vers l'IP LAN du
-         NAS (trajet direct, sans repasser par la box).
-      2. **Certificat** : DSM → Sécurité → Certificat → Let's Encrypt pour
-         `<host-intranet>` (même flux que pour le domaine public, renouvellement
-         automatique). Une CA interne/auto-signée est déconseillée : l'APK release
-         ne fait confiance qu'aux CA système (`network_security_config` sans
-         trust-anchors utilisateur).
-      3. **Règle proxy inversé** : source `HTTPS <host-intranet>:443` → destination
-         `http://localhost:8000`, avec **profil de contrôle d'accès DSM limité au
-         LAN** ; `APSYS_ALLOWED_NETWORKS` reste la défense en profondeur applicative.
-      4. **`.env`** : `APSYS_APP_BASE_URL` et `APSYS_PUBLIC_BASE_URL` en
-         `https://<host-intranet>`, `<host-intranet>` ajouté à `APSYS_ALLOWED_HOSTS`,
-         `APSYS_SECURE_COOKIES=true`, `APSYS_ENABLE_HSTS=true`. `APSYS_BIND_HOST`
-         reste `127.0.0.1` : seul le proxy du NAS joint le port 8000.
-      5. **Vérifier depuis le LAN** : `https://<host-intranet>/health` → OK (si le
-         nom résout vers l'IP publique, le NAT loopback de la box doit être actif ;
-         sinon, utiliser l'entrée DNS locale du point 1).
-      6. **Vérifier depuis l'extérieur (4G)** : `https://<host-intranet>` → accès
-         refusé par le profil DSM (jamais l'application).
+- [ ] **HTTPS intranet (décision PO 2026-07-09 : sous-domaine fourni par le NAS,
+      via le DDNS Synology)** — l'intranet est servi en HTTPS par une seconde
+      règle du reverse proxy DSM, sur `intranet.<nom-nas>.synology.me`
+      (= `<host-intranet>` dans la suite du document). Le domaine public (zone
+      Gandi) reste réservé à la fiche publique, rien n'y change.
+      Pourquoi pas un nom 100 % local (`.lan`, `.local`) : aucun certificat
+      public ne peut être émis pour un tel nom, et l'APK release ne fait
+      confiance qu'aux CA système (`network_security_config` sans trust-anchors
+      utilisateur) — une CA interne casserait le mobile.
+      1. **DDNS Synology** : DSM → Panneau de configuration → Accès externe →
+         DDNS → fournisseur `Synology` → enregistrer `<nom-nas>.synology.me`
+         (compte Synology requis, gratuit).
+      2. **Certificat wildcard** : DSM → Sécurité → Certificat → Ajouter →
+         Let's Encrypt, en demandant le **wildcard** `*.<nom-nas>.synology.me`
+         (proposé uniquement pour un DDNS Synology ; c'est lui qui couvre
+         `intranet.<nom-nas>.synology.me` ; renouvellement automatique). Si
+         l'option wildcard n'apparaît pas, mettre DSM à jour.
+      3. **Résolution** : vérifier `nslookup intranet.<nom-nas>.synology.me`
+         → doit répondre l'IP publique de la box. Depuis le LAN, l'accès passe
+         alors par le NAT loopback de la box ; si ce loopback pose problème,
+         installer le paquet **Synology DNS Server** et servir une zone locale
+         `<nom-nas>.synology.me` avec `intranet` → IP LAN du NAS (déclarer alors
+         le NAS comme DNS dans le DHCP de la box, avec un DNS secondaire public).
+      4. **Règle proxy inversé** : source `HTTPS intranet.<nom-nas>.synology.me:443`
+         → destination `http://localhost:8000`, avec **profil de contrôle d'accès
+         DSM limité au LAN** ; `APSYS_ALLOWED_NETWORKS` reste la défense en
+         profondeur applicative.
+      5. **`.env`** : `APSYS_APP_BASE_URL` et `APSYS_PUBLIC_BASE_URL` en
+         `https://intranet.<nom-nas>.synology.me`, ce nom ajouté à
+         `APSYS_ALLOWED_HOSTS`, `APSYS_SECURE_COOKIES=true`,
+         `APSYS_ENABLE_HSTS=true`. `APSYS_BIND_HOST` reste `127.0.0.1` : seul le
+         proxy du NAS joint le port 8000.
+      6. **Vérifier depuis le LAN** : `https://intranet.<nom-nas>.synology.me/health`
+         → OK, cadenas valide (certificat wildcard).
+      7. **Vérifier depuis l'extérieur (4G)** : même URL → accès refusé par le
+         profil DSM (jamais l'application).
 - [ ] Ports 80/443 : gérés par la box + DSM uniquement. Ne **jamais** créer de
       redirection box vers `8000`, `8081`, `3306`, `5000`, `5001`.
 
@@ -393,10 +405,11 @@ Vérifié dans le code à cette date, **aucune correction nécessaire** :
 
 ## 18. Points restant à vérifier manuellement avant ouverture publique
 
-1. - [ ] **HTTPS intranet** (décision PO 2026-07-09 : retenu) : dérouler la
-         procédure du §10 (sous-domaine dédié, certificat Let's Encrypt, règle
-         proxy + profil d'accès LAN, bascule des URL en HTTPS), puis builder
-         l'APK release sur `https://<host-intranet>/`.
+1. - [ ] **HTTPS intranet** (décision PO 2026-07-09 : DDNS Synology) : dérouler
+         la procédure du §10 (DDNS `<nom-nas>.synology.me`, certificat wildcard
+         Let's Encrypt, règle proxy + profil d'accès LAN, bascule des URL en
+         HTTPS), puis builder l'APK release sur
+         `https://intranet.<nom-nas>.synology.me/`.
 2. - [ ] **DNS public** : enregistrement `A` du `<domaine-public>` → IP publique ;
          le domaine réel ne vit que dans les `.env` du NAS (jamais dans le dépôt).
 3. - [ ] **Test d'exposition réel** depuis l'extérieur (§11) après configuration box.
