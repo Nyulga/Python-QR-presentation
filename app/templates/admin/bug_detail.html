@@ -56,6 +56,63 @@
     </div>
   </div>
 
+  {# Regroupement (Lot 2) : ce bug regroupe toutes les apparitions de même empreinte. #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Regroupement</span>
+      {% if (entry.occurrence_count or 1) > 1 %}
+        <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>répété {{ entry.occurrence_count }} fois</span>
+      {% endif %}
+    </div>
+    <div class="ds-panel-row">
+      <div class="bug-ctx-grid">
+        <span>Occurrences (total)</span><code>{{ entry.occurrence_count or 1 }}</code>
+        <span>Première apparition</span><code>{{ entry.first_seen_at | local_datetime if entry.first_seen_at else (entry.created_at | local_datetime) }}</code>
+        <span>Dernière apparition</span><code>{{ entry.last_seen_at | local_datetime if entry.last_seen_at else (entry.created_at | local_datetime) }}</code>
+        <span>Empreinte</span><code style="word-break:break-all">{{ entry.fingerprint or "—" }}</code>
+      </div>
+    </div>
+  </div>
+
+  {# Occurrences détaillées récentes (chaque apparition réelle du bug). #}
+  {% if occurrences %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Occurrences récentes</span>
+        <span class="ds-muted-sm">{{ occurrences_kept }} conservée(s){% if (entry.occurrence_count or 1) > occurrences_kept %} sur {{ entry.occurrence_count }} au total{% endif %}</span>
+      </div>
+      <div class="ds-panel-row">
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Request ID</th>
+                <th>Méthode / Chemin</th>
+                <th>Code</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for occ in occurrences %}
+                <tr>
+                  <td style="font-size:12.5px;white-space:nowrap">{{ occ.created_at | local_datetime }}</td>
+                  <td><code>{{ occ.request_id or "—" }}</code></td>
+                  <td>
+                    {% if occ.method %}<code class="method-tag">{{ occ.method }}</code>{% endif %}
+                    <span class="ds-muted-sm">{{ occ.path or "—" }}</span>
+                  </td>
+                  <td>{{ occ.status_code or "—" }}</td>
+                  <td class="ds-muted-sm">{{ (occ.message or "")[:100] }}{% if (occ.message or "") | length > 100 %}…{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
   {% if entry.resolved and (entry.resolved_by_username or entry.resolved_at) %}
     <div class="ds-panel" style="margin-bottom:16px">
       <div class="ds-panel-head">

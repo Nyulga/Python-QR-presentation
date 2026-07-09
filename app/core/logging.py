@@ -16,6 +16,7 @@ tracer des valeurs : desactive par defaut).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import logging.config
 import re
@@ -184,6 +185,90 @@ def configure_logging() -> None:
         )
 
 
+# --- Regroupement des bugs identiques (empreinte / fingerprint, Lot 2) -------
+# Racine du paquet applicatif et racine du depot, pour reconnaitre les cadres de
+# trace « maison » (par opposition au framework / site-packages) et produire un
+# chemin relatif stable du type ``app/domain/repositories/product.py:214``.
+_APP_ROOT = Path(__file__).resolve().parents[1]  # .../app
+_PROJECT_ROOT = _APP_ROOT.parent  # racine du depot
+
+# Segments de chemin variables a neutraliser dans la normalisation (repli utilise
+# quand le gabarit de route FastAPI n'est pas disponible).
+_NUMERIC_SEG_RE = re.compile(r"^\d+$")
+_HEXISH_SEG_RE = re.compile(r"^[0-9a-fA-F]{12,}$")  # jetons opaques / hash
+_UUID_SEG_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+
+
+def normalize_path(path: str) -> str:
+    """Normalise un chemin en gabarit stable pour le regroupement.
+
+    Remplace les segments variables (identifiants numeriques, UUID, jetons
+    opaques hexadecimaux) par ``{id}`` afin que ``/product/1`` et ``/product/2``
+    produisent la meme empreinte. Repli utilise quand le gabarit de route FastAPI
+    (``/product/{id}``) n'est pas disponible ; sinon on prefere ce gabarit.
+    """
+
+    if not path:
+        return ""
+    out: list[str] = []
+    for seg in path.split("/"):
+        if _UUID_SEG_RE.match(seg) or _NUMERIC_SEG_RE.match(seg) or _HEXISH_SEG_RE.match(seg):
+            out.append("{id}")
+        else:
+            out.append(seg)
+    return "/".join(out)
+
+
+def _app_frame_signature(exc: BaseException) -> str:
+    """Renvoie « fichier_app:ligne » du cadre applicatif le plus profond.
+
+    Parcourt la trace et retient le dernier cadre (le plus proche de l'origine de
+    l'erreur) appartenant au paquet ``app`` : c'est le point le plus significatif
+    pour distinguer deux causes racines sous une meme route (cf. exemple de la
+    spec, ``app/domain/repositories/product.py:214``, qui pointe une frame
+    profonde et non le routeur). Replis : dernier cadre de la trace si aucun
+    cadre applicatif, chaine vide si la trace est absente. Ne leve jamais.
+    """
+
+    try:
+        frames = traceback.extract_tb(exc.__traceback__)
+    except Exception:  # pragma: no cover - extraction defensive
+        return ""
+    if not frames:
+        return ""
+    chosen = None
+    for frame in frames:
+        try:
+            if _APP_ROOT in Path(frame.filename).resolve().parents:
+                chosen = frame
+        except Exception:  # pragma: no cover - chemin non resolvable
+            continue
+    frame = chosen or frames[-1]
+    try:
+        rel = Path(frame.filename).resolve().relative_to(_PROJECT_ROOT).as_posix()
+    except Exception:  # pragma: no cover - hors du depot (framework)
+        rel = Path(frame.filename).name
+    return f"{rel}:{frame.lineno}"
+
+
+def compute_fingerprint(
+    *, source: str, method: str, path_normalized: str, exc_type: str, app_frame: str
+) -> str:
+    """Empreinte SHA-256 (64 hex) regroupant les erreurs identiques.
+
+    Composition (spec §5.2) : ``source|method|path_normalise|exc_type|cadre
+    applicatif``. Deux exceptions du meme type, sur la meme route normalisee et
+    la meme ligne de code produisent la meme empreinte, donc le meme bug groupe.
+    Une modification du code qui deplace la ligne change l'empreinte (nouveau
+    groupe) : comportement voulu (permet de distinguer les regressions).
+    """
+
+    raw = f"{source}|{method}|{path_normalized}|{exc_type}|{app_frame}"
+    return hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()
+
+
 def build_error_record(
     exc: BaseException,
     *,
@@ -194,19 +279,35 @@ def build_error_record(
     username: str | None = None,
     client_ip: str | None = None,
     source: str = "intranet",
+    route_pattern: str | None = None,
 ) -> dict[str, Any]:
-    """Prepare une entree de bug (deja redactee) prete a etre persistee."""
+    """Prepare une entree de bug (deja redactee) prete a etre persistee.
+
+    ``route_pattern`` : gabarit de route FastAPI (``/product/{id}``) si connu ;
+    prefere a la normalisation heuristique du chemin pour calculer l'empreinte.
+    """
 
     tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     now = datetime.now(timezone.utc)
+    method_short = (method or "")[:10]
+    exc_type = type(exc).__name__
+    # Chemin normalise : gabarit de route si dispo, sinon heuristique (repli).
+    path_normalized = (route_pattern or normalize_path(path or ""))[:255]
+    fingerprint = compute_fingerprint(
+        source=source,
+        method=method_short,
+        path_normalized=path_normalized,
+        exc_type=exc_type,
+        app_frame=_app_frame_signature(exc),
+    )
     return {
         "request_id": request_id or "-",
         "level": "ERROR",
         "source": source,
-        "method": (method or "")[:10],
+        "method": method_short,
         "path": (path or "")[:255],
         "status_code": int(status_code or 500),
-        "exc_type": type(exc).__name__[:150],
+        "exc_type": exc_type[:150],
         "message": _redact_str(str(exc))[:1000],
         "traceback": _redact_str(tb)[:20000],
         "username": (username or "")[:150] or None,
@@ -217,6 +318,8 @@ def build_error_record(
         "severity": "error",
         "category": "unknown",
         "status": "open",
+        # Regroupement (Lot 2) : empreinte + horodatage premiere/derniere vue.
+        "fingerprint": fingerprint,
         "occurrence_count": 1,
         "first_seen_at": now,
         "last_seen_at": now,
@@ -224,11 +327,15 @@ def build_error_record(
 
 
 def persist_error(payload: dict[str, Any]) -> None:
-    """Persiste une entree de bug dans ``error_logs`` via une session dediee.
+    """Persiste un bug groupe + son occurrence dans une session dediee.
 
     Best-effort : ne releve jamais (un echec de journalisation ne doit pas
     masquer le bug d'origine ni casser la reponse d'erreur). Une session neuve
     est utilisee car celle de la requete est probablement invalide apres l'erreur.
+
+    Depuis le Lot 2, ``record_occurrence`` regroupe les erreurs identiques par
+    empreinte (1 bug groupe + N occurrences) et applique la retention par
+    anciennete (jours) en plus du plafond par nombre de lignes.
     """
 
     try:
@@ -236,11 +343,15 @@ def persist_error(payload: dict[str, Any]) -> None:
         from app.core.database import SessionLocal
         from app.domain.repositories import ErrorLogRepository
 
+        settings = get_settings()
         db = SessionLocal()
         try:
             repo = ErrorLogRepository(db)
-            repo.record(payload)
-            repo.trim_to(get_settings().log_retention_max_rows)
+            repo.record_occurrence(payload)
+            # Retention : plafond de lignes (historique) + purge par anciennete.
+            repo.trim_to(settings.log_retention_max_rows)
+            repo.trim_groups_older_than_days(settings.error_log_retention_days)
+            repo.trim_occurrences_older_than_days(settings.error_occurrence_retention_days)
             db.commit()
         finally:
             db.close()

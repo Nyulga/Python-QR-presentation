@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     log_request_access: bool = True
     log_sql: bool = False  # echo SQL : tres verbeux et peut tracer des valeurs => opt-in
     log_retention_max_rows: int = 5000
+    # Retention par anciennete du journal des bugs (Lot 2). Les bugs groupes sont
+    # gardes plus longtemps que les occurrences detaillees. 0 = desactive.
+    error_log_retention_days: int = 90
+    error_occurrence_retention_days: int = 30
 
     @field_validator("allowed_hosts", "allowed_networks", "cors_origins", mode="before")
     @classmethod

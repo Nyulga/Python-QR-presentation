@@ -75,6 +75,7 @@
               <th>Méthode / Chemin</th>
               <th>Exception</th>
               <th>Message</th>
+              <th>Occ.</th>
               <th>État</th>
               <th></th>
             </tr>
@@ -107,6 +108,15 @@
                 </td>
                 <td style="font-family:var(--font-mono);font-size:12.5px">{{ entry.exc_type or "—" }}</td>
                 <td class="ds-muted-sm">{{ (entry.message or "")[:120] }}{% if (entry.message or "") | length > 120 %}…{% endif %}</td>
+                <td>
+                  {% if (entry.occurrence_count or 1) > 1 %}
+                    <span class="pg-chip pg-chip-warn" title="Ce bug s'est répété {{ entry.occurrence_count }} fois">
+                      <span class="pg-chip-dot"></span>×{{ entry.occurrence_count }}
+                    </span>
+                  {% else %}
+                    <span class="ds-muted-sm">1</span>
+                  {% endif %}
+                </td>
                 <td>
                   {% if entry.resolved %}
                     <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>

@@ -4,4 +4,4 @@ Application Python (FastAPI) de gestion QR qualite : interface web intranet,
 API mobile, acces MySQL/MariaDB et services metier.
 """
 
-__version__ = "2.67.0"
+__version__ = "2.68.0"

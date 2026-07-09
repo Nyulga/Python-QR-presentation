@@ -18,12 +18,45 @@ consultable en lecture par les superadmins sur `/admin/bugs`.
 | `severity` (info/warning/error/critical) | Gravité | `build_error_record` — `"error"` par défaut pour toute exception non gérée |
 | `category` | Classement métier | `build_error_record` — `"unknown"` tant que le Lot 3 ne mappe pas les types d'exception |
 | `status` (open/in_progress/resolved/ignored/duplicate) | Statut de résolution, remplace progressivement `resolved` | `build_error_record` à la création (`"open"`) ; `ErrorLogRepository.set_resolved` en résolution/réouverture |
-| `fingerprint`, `occurrence_count`, `first_seen_at`, `last_seen_at` | Socle regroupement | Colonnes posées en Lot 1, logique de regroupement réelle = **Lot 2** |
+| `fingerprint`, `occurrence_count`, `first_seen_at`, `last_seen_at` | Regroupement | **Lot 2** : `build_error_record` calcule l'empreinte ; `record_occurrence` incrémente `occurrence_count` + `last_seen_at` |
 | `environment`, `app_version`, `commit_sha`, `route_name`, `query_string_redacted`, `request_body_redacted`, `user_id`, `user_role`, `user_agent`, `referer` | Socle contexte enrichi | Colonnes posées en Lot 1, remplissage réel = **Lot 3** |
 | `resolved_by_user_id`, `resolved_by_username`, `resolved_at`, `resolution_comment`, `fixed_in_version`, `linked_github_issue`, `linked_github_pr`, `linked_commit_sha`, `ignored_reason`, `duplicate_of_error_id` | Socle workflow de résolution | `resolved_by_*`/`resolved_at` alimentés dès le Lot 1 (résolution via `/admin/bugs/{id}/resolve`) ; le reste = **Lot 4** |
 
 `resolved` (booléen historique) reste toujours synchronisé avec `status`
 (`status == "resolved"` ⟺ `resolved is True`) pour ne casser aucun code existant.
+
+## Regroupement des bugs identiques (Lot 2 — table `error_log_occurrences`)
+
+Depuis le Lot 2, `error_logs` porte le **bug groupé** (une ligne par empreinte
+active) et `error_log_occurrences` conserve **chaque apparition réelle**
+(request_id, chemin, message, traceback, contexte… — tout déjà rédigé).
+
+**Empreinte (`fingerprint`)** — `compute_fingerprint()` dans `app/core/logging.py`
+compose `source | méthode | chemin_normalisé | exc_type | cadre_applicatif` puis
+hache en SHA-256 (64 hex). Le *chemin normalisé* préfère le gabarit de route
+FastAPI (`/product/{id}`) ; à défaut `normalize_path()` remplace les segments
+variables (numériques, UUID, jetons hex ≥ 12) par `{id}`. Le *cadre applicatif*
+est la frame de trace la plus profonde appartenant au paquet `app`
+(ex. `app/domain/repositories/product.py:214`) — la plus significative pour
+distinguer deux causes racines sous une même route.
+
+**Flux (`ErrorLogRepository.record_occurrence`)** :
+1. cherche le groupe **actif** (non résolu) de l'empreinte, avec `SELECT … FOR UPDATE`
+   (sérialise les incréments concurrents sur MariaDB/InnoDB ; ignoré sous SQLite) ;
+2. s'il existe → `occurrence_count += 1`, `last_seen_at = maintenant` ;
+   sinon → nouveau bug groupé (donc un bug **résolu qui réapparaît crée un
+   nouveau groupe ouvert** → détection de régression) ;
+3. dans tous les cas, insère une ligne d'occurrence.
+
+`occurrence_count` est un **total cumulé** : après purge des occurrences
+anciennes, il peut dépasser le nombre de lignes conservées dans
+`error_log_occurrences` (`count_occurrences`). Concurrence : en dernier recours
+(course sur la toute première occurrence, sans ligne à verrouiller) on peut
+obtenir 2 groupes plutôt qu'une exception — dégradation acceptée et documentée.
+
+Le détail d'un bug (`/admin/bugs/{id}`) affiche le total, première/dernière
+apparition, l'empreinte et les 20 dernières occurrences ; la liste affiche un
+badge « ×N » quand `occurrence_count > 1`.
 
 ## Compteur "non résolues" (corrigé au Lot 1)
 
@@ -51,12 +84,21 @@ le contexte détaillé restent visibles uniquement aux superadmins
 
 ## Rétention
 
-Rétention actuelle : nombre de lignes maximum (`APSYS_ERROR_LOG_RETENTION_MAX_ROWS`
-via `log_retention_max_rows`, purge par `ErrorLogRepository.trim_to`). Une
-rétention par durée (jours) est prévue au **Lot 2** pour les occurrences
-détaillées, et au **Lot 5** pour les futurs événements sécurité.
+Appliquée à chaque persistance d'erreur (`persist_error`), best-effort :
+
+| Réglage (`APSYS_…`) | Défaut | Effet |
+|---|---|---|
+| `ERROR_LOG_RETENTION_MAX_ROWS` (`log_retention_max_rows`) | 5000 | plafond de bugs groupés (les plus anciens supprimés au-delà) |
+| `ERROR_LOG_RETENTION_DAYS` (`error_log_retention_days`) | 90 | supprime les bugs groupés inactifs (dernière apparition) depuis > N jours ; `0` = désactivé |
+| `ERROR_OCCURRENCE_RETENTION_DAYS` (`error_occurrence_retention_days`) | 30 | supprime les **occurrences détaillées** de > N jours (le bug groupé, lui, survit) ; `0` = désactivé |
+
+Principe : garder les bugs groupés plus longtemps (90 j) que les occurrences
+détaillées (30 j). Supprimer un bug groupé supprime aussi ses occurrences (sans
+dépendre du `ON DELETE CASCADE`, désactivé sous SQLite). Rétention des futurs
+événements sécurité = **Lot 5**.
 
 ## Suivi des lots
 
-Voir le tableau d'avancement dans la fiche mission. Lot 1 livré en v2.67.0
-(migration `0014_error_logs_observability`).
+Voir le tableau d'avancement dans la fiche mission. Lots livrés :
+- **Lot 1** (v2.67.0, migration `0014_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
+- **Lot 2** (v2.68.0, migration `0015_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.

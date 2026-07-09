@@ -209,6 +209,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         user_id = request.session.get("user_id")
     except Exception:
         user_id = None
+    # Gabarit de route FastAPI (``/product/{id}``) si le routage a abouti : sert a
+    # normaliser le chemin pour l'empreinte de regroupement (Lot 2), plus fiable
+    # que l'heuristique sur le chemin brut.
+    route = request.scope.get("route")
+    route_pattern = getattr(route, "path_format", None) or getattr(route, "path", None)
     record = build_error_record(
         exc,
         request_id=request_id,
@@ -218,6 +223,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         username=(f"user_id={user_id}" if user_id else None),
         client_ip=(request.client.host if request.client else None),
         source="intranet",
+        route_pattern=route_pattern,
     )
     logger.error(
         "Exception non geree %s %s -> %s",

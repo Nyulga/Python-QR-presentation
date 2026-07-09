@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.68.0
+
+**feat(bugs) : Lot 2 de la campagne journal de bugs → observabilité — regroupement par empreinte + occurrences détaillées.**
+
+- **migration `0015_error_log_occurrences`** : nouvelle table `error_log_occurrences` (une ligne par apparition réelle, rattachée au bug groupé par FK CASCADE) + index sur `error_logs.fingerprint`. Additive, `error_log_occurrences` ajoutée à `REQUIRED_MAIN_TABLES` (validation de schéma au boot) ;
+- **regroupement par empreinte** : `compute_fingerprint()` = SHA-256 de `source | méthode | chemin_normalisé | exc_type | cadre_applicatif`. Le chemin préfère le gabarit de route FastAPI (`/product/{id}`), sinon `normalize_path()` neutralise les segments variables (numériques, UUID, jetons hex). Le cadre applicatif = frame de trace la plus profonde du paquet `app` ;
+- **`persist_error` refondu** (contrat best-effort inchangé vu de l'extérieur) : `record_occurrence()` cherche le bug groupé **actif** de l'empreinte (`SELECT … FOR UPDATE`, sérialise les incréments concurrents sur MariaDB), incrémente `occurrence_count` + `last_seen_at`, et crée une occurrence — sinon crée un nouveau groupe. Un bug **résolu qui réapparaît crée un nouveau groupe ouvert** (détection de régression) ;
+- **rétention par ancienneté** : `APSYS_ERROR_LOG_RETENTION_DAYS` (90 j, bugs groupés) et `APSYS_ERROR_OCCURRENCE_RETENTION_DAYS` (30 j, occurrences détaillées), appliquées à chaque persistance en plus du plafond de lignes ;
+- **UI** : badge « ×N » (répété N fois) dans la liste ; panneau « Regroupement » (total, première/dernière apparition, empreinte) + « Occurrences récentes » (20 dernières) dans le détail du bug ;
+- **tests** : `tests/test_error_log_grouping.py` — normalisation/empreinte, regroupement, réapparition après résolution, purge/rétention, `persist_error` best-effort + bout-en-bout, et **incréments concurrents sérialisés sur MariaDB** (testcontainers).
+
 ## 2.67.0
 
 **feat(bugs) : Lot 1 de la campagne journal de bugs → observabilité — gravité/catégorie/statut, fix du compteur, workflow de résolution tracé.**

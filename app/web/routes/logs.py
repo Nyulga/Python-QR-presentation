@@ -76,9 +76,13 @@ async def admin_bug_detail(
     if isinstance(user, RedirectResponse):
         return user
 
-    entry = ErrorLogRepository(db).find(error_id)
+    repo = ErrorLogRepository(db)
+    entry = repo.find(error_id)
     if entry is None:
         return redirect_to("/admin/bugs", msg="Entree introuvable.")
+    # Dernieres occurrences detaillees (Lot 2) : chaque apparition reelle du bug.
+    occurrences = repo.list_occurrences(error_id, limit=20)
+    occurrences_kept = repo.count_occurrences(error_id)
     return render(
         request,
         "admin/bug_detail.html",
@@ -87,6 +91,8 @@ async def admin_bug_detail(
             "user": user,
             "role": user.role,
             "entry": entry,
+            "occurrences": occurrences,
+            "occurrences_kept": occurrences_kept,
         },
     )
 
