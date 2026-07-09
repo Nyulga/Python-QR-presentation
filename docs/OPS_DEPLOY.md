@@ -38,6 +38,7 @@ Ces fichiers ne sont **jamais** dans le dépôt git. Les créer une seule fois s
 | `.env.backup` | `.env.backup.example` | `apsys-backup` (compte SELECT-only) |
 | `.env.migrate` | `.env.migrate.example` | `migrate` (compte DDL dédié) |
 | `.env.archive` | `.env.archive.example` | `archive-setup`, `archive-restore` |
+| `.env.public` | `.env.public.production.example` | `apsys-qr-public` (fiche publique, si exposée) |
 
 > **Sécurité LOT 1** : `MYSQL_ROOT_PASSWORD` figure **uniquement** dans `.env.db`.
 > Le service applicatif (`apsys-qr`) ne le voit jamais.
@@ -70,21 +71,29 @@ Points d'attention :
 - `MYSQL_ROOT_PASSWORD` / `APSYS_DB_PASS` : mots de passe forts, différents
 - `APSYS_BACKUP_OFFSITE_PATH` : chemin Hyper Backup ou NFS distant
 
-### 3. Démarrer MariaDB et appliquer les migrations
+### 3. Démarrer MariaDB
 
 ```bash
 docker compose up -d db
-docker compose run --rm migrate upgrade
 ```
 
-### 4. Provisionner les comptes SQL
+### 4. Provisionner les comptes SQL puis migrer
+
+Ordre important : les comptes SQL (dont `apsys_qr_migrator`) doivent exister
+**avant** `migrate upgrade`. Procédure de référence détaillée :
+`docs/PRODUCTION_FRESH_INSTALL.md`.
 
 ```bash
-# Compte de backup SELECT-only (LOT 2)
-docker compose exec db mariadb -u root -p"$MYSQL_ROOT_PASSWORD" \
-  < database/provisioning/01_create_accounts.sql
+# Comptes SQL séparés (app, migrateur, miroir, public, archive, backup) :
+# exécuter une copie REMPLIE (hors dépôt, à supprimer ensuite) du modèle
+# database/provisioning/01_create_accounts.sql.example
+docker compose exec -T db mariadb -u root -p"$MYSQL_ROOT_PASSWORD" \
+  < /volume1/docker/secrets/01_create_accounts.sql
 
-# Compte d'archive (si archive activée)
+# Migrations de la base principale (compte apsys_qr_migrator via .env.migrate)
+docker compose run --rm migrate upgrade
+
+# Archive append-only (compte dédié via .env.archive)
 docker compose run --rm archive-setup
 ```
 
@@ -130,6 +139,9 @@ cd /volume1/docker/apsys-qr
 git pull origin main
 docker compose down
 docker compose up -d --build
+
+# Si la fiche publique est déployée, la reconstruire aussi :
+docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build apsys-qr-public
 
 # Si alembic/versions/ a changé dans le commit :
 docker compose run --rm migrate upgrade
@@ -284,6 +296,7 @@ docker compose run --rm archive-setup
 # Créer/réinitialiser le superadmin
 docker compose run --rm admin-cli --reset-existing
 
-# Synchroniser le miroir manuellement
+# Migrer le SCHÉMA de la base miroir (la synchronisation des DONNÉES se fait
+# dans l'app : Réglages → synchronisation SQL, ou boucle automatique 24 h)
 docker compose run --rm mirror-migrate upgrade
 ```

@@ -1,5 +1,10 @@
 # Architecture publique miroir - FreePro / Gandi / NAS Synology
 
+> Note (cutover jetons opaques) : les exemples d'URL par numero de serie
+> (`/product?sn=...`) ci-dessous sont historiques. L'acces public se fait
+> desormais uniquement par jetons opaques `/p/{token}` et `/b/{token}` ; les
+> liens `?sn=` repondent 410. Les principes d'architecture restent valables.
+
 Objectif : publier une fiche produit consultable depuis un QR code sans exposer
 la base intranet APSYS QR.
 

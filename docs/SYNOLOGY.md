@@ -1,5 +1,14 @@
 ﻿# Deploiement Synology NAS
 
+> **DOCUMENT HISTORIQUE (epoque v1.5.0) — NE PLUS SUIVRE.**
+> Ce guide decrit l'ancien flux : import SQL manuel, tables creees/ajustees
+> automatiquement au demarrage, variables MYSQL_* dans `.env`, mise a jour par
+> archive tar.gz. Tout cela contredit le fonctionnement actuel (migrations
+> Alembic explicites via le service `migrate`, fichiers d'environnement separes
+> par service, deploiement par git). Procedures actuelles :
+> `docs/PROD_CHECKLIST.md`, `docs/PRODUCTION_FRESH_INSTALL.md`,
+> `docs/OPS_DEPLOY.md`. Conserve uniquement comme trace historique.
+
 Guide pour APSYS QR v1.5.0 sur un NAS Synology avec Container Manager.
 
 Adresse intranet utilisee dans les exemples :
