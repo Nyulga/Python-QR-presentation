@@ -10,9 +10,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.routes.mobile import dashboard, logistique, manufacturing
-from app.api.routes.mobile.payload_fields import (
+from app.api.routes.mobile.payload_fields import _specific_fields_by_serial
+from app.application.logistique.champs_logistique_mobile import (
     _logistique_custom_fields_for_product,
-    _specific_fields_by_serial,
 )
 
 router = APIRouter()

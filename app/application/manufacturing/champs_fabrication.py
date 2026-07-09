@@ -21,6 +21,28 @@ def _field_value(form: Any, field: dict[str, Any], base_name: str) -> str:
     return str(form.get(base_name, "")).strip()
 
 
+def custom_values_from_item(item: dict[str, Any], fields: list[dict[str, Any]]) -> dict[int, str]:
+    """Valeurs des champs personnalisés d'un produit envoyées par l'API **mobile**.
+
+    Contrairement à ``custom_values_for_product`` (formulaire web à clés plates), le
+    mobile envoie un objet JSON par produit : ``item["custom_fields"]`` (dict indexé
+    par id de champ) avec repli sur les clés ``custom_field_<id>`` de l'item. Fonction
+    pure (aucune écriture) — extrait de l'ancien helper de présentation
+    ``payload_fields._custom_values_from_item`` pour être utilisable côté cas d'usage.
+    """
+    payload = item.get("custom_fields")
+    values: dict[int, str] = {}
+    for field in fields:
+        field_id = int(field["id"])
+        value = ""
+        if isinstance(payload, dict):
+            value = str(payload.get(str(field_id), payload.get(field_id, ""))).strip()
+        if not value:
+            value = str(item.get(f"custom_field_{field_id}", "")).strip()
+        values[field_id] = value
+    return values
+
+
 def custom_values_for_product(
     form: Any,
     fields: list[dict[str, Any]],
