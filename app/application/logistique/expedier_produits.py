@@ -39,8 +39,8 @@ def expedier_produits(
         db : session SQLAlchemy injectée par la route ; le cas d'usage porte la transaction.
         user : utilisateur authentifié (auteur de l'action, tracé dans le journal).
         serials : numéros de série des produits à expédier.
-        order_number : numéro de commande associé (tracé dans le journal, non persisté
-            sur le produit — comportement historique inchangé).
+        order_number : numéro de commande associé (tracé dans le journal ET recopié
+            sur le produit depuis v2.66.0, pour la facturation par commande — #4).
 
     Retour :
         Nombre de produits réellement expédiés (``ship`` ne compte que les produits actifs).
@@ -49,7 +49,9 @@ def expedier_produits(
     valide aussi les écritures de champs logistique appliquées en amont (même session).
     """
     products = ProductRepository(db)
-    count = products.ship(serials, user)
+    # v2.66.0 (#4) : le n° de commande est désormais recopié sur les produits
+    # expédiés (permet la facturation par commande).
+    count = products.ship(serials, user, order_number=order_number)
     # Journal d'audit de l'expédition : cible « * » car l'action porte sur un lot.
     ProductLogger(db).log(
         user,

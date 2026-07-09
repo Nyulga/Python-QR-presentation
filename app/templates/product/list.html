@@ -230,6 +230,16 @@
                   <td data-label="{{ column.label }}">{{ product.date_fab or "" }}</td>
                 {% elif column.kind == "ordre_fabrication" %}
                   <td data-label="{{ column.label }}">{{ product.ordre_fabrication or "" }}</td>
+                {% elif column.kind == "order_number" %}
+                  <td data-label="{{ column.label }}">{{ product.order_number or "" }}</td>
+                {% elif column.kind == "facture" %}
+                  <td data-label="{{ column.label }}">
+                    {% if product.facture %}
+                      <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e8f6ee;color:#1f8a5b;border:1px solid #bfe6cf">✓ {{ ui_text("facturation.yes", "Facturé") }}</span>
+                    {% else %}
+                      <span class="ds-muted-sm">{{ ui_text("facturation.no", "Non facturé") }}</span>
+                    {% endif %}
+                  </td>
                 {% elif column.kind == "custom" %}
                   <td data-label="{{ column.label }}">{{ custom_values.get(column.field_id, "") }}</td>
                 {% elif column.kind == "updated_by" %}

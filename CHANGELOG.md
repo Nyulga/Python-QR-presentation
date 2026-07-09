@@ -11,6 +11,27 @@
 - **tests** : premiers tests du module (`tests/test_error_log_journal.py`, 19 cas) — droits d'accès (superadmin seul), repository (création, compteurs, filtres, workflow, compatibilité des lignes historiques), caractérisation de la redaction existante ;
 - **doc** : `docs/observabilite/journal_bugs.md` créée, mise à jour à chaque lot.
 
+## 2.66.0
+
+**feat(facturation) : vue Facturation — regroupement par n° de commande / OF + statut « Facturé » en masse (#4).**
+
+- nouveau **statut « Facturé » indépendant** du parcours physique (colonnes produit
+  `facture` + `date_facturation`) : un produit peut être « Expédié » ET « Facturé »,
+  sans que l'un écrase l'autre ;
+- le **n° de commande** (`order_number`) est désormais **recopié sur le produit à
+  l'expédition** (`ProductRepository.ship`, les 2 chemins : expédition simple +
+  bon de livraison) — il n'était jusqu'ici porté que par le bon de livraison ;
+- nouvelle **vue « Facturation »** (menu dédié, admin) : filtre par **n° de
+  commande** et par **ordre de fabrication**, case **« tout sélectionner »** +
+  bouton **« Marquer facturé »** / « Annuler » (réutilise le pattern fin de fab) ;
+- **fiche produit** (interne + formulaire) : badge « Facturé » dans le bandeau +
+  ligne N° de commande / Facturation ; le n° de série de la vue Facturation mène
+  à la fiche ;
+- **page Produits** : 2 nouvelles **colonnes optionnelles** (masquées par défaut,
+  activables dans le personnalisateur) — **N° de commande** et **Facturé** ;
+- **migration 0013** : ajoute `order_number`, `facture` (DEFAULT 0),
+  `date_facturation` sur `Serial_Number` (non bloquant).
+
 ## 2.65.0
 
 **feat(qualite) : ajout « en direct » des contrôles / étapes QC (façon Réf/Désignation) + alignement du bloc d'ajout d'étape.**

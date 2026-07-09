@@ -181,6 +181,18 @@ class Product(Base):
     client: Mapped[str | None] = mapped_column(String(150))
     date_fab: Mapped[str | None] = mapped_column(String(50))
     ordre_fabrication: Mapped[str | None] = mapped_column(String(150))
+    # v2.66.0 (#4 facturation) : numéro de commande recopié sur le produit à
+    # l'expédition (stampé par ``ProductRepository.ship``). Permet de regrouper /
+    # filtrer les produits par commande dans la vue Facturation. NULL tant que le
+    # produit n'a pas été expédié avec un n° de commande.
+    order_number: Mapped[str | None] = mapped_column(String(150))
+    # Statut de facturation INDÉPENDANT du parcours physique (``emplacement``) : un
+    # produit peut être « Expédié » ET « Facturé ». Marqué en masse dans la vue
+    # Facturation ; n'écrase jamais le statut/emplacement.
+    facture: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
+    date_facturation: Mapped[str | None] = mapped_column(String(50))
     commentaire: Mapped[str | None] = mapped_column(Text)
     updated_by: Mapped[str | None] = mapped_column(String(100))
     created_by_user_id: Mapped[int | None] = mapped_column(
