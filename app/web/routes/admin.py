@@ -34,6 +34,7 @@ from app.domain.product_save import (
 from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
+    ErrorLogRepository,
     ProductAlertRepository,
     ProductFieldRepository,
     ProductLogger,
@@ -98,6 +99,21 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
         {"key": "qc_a_traiter", "label": "QC à traiter", "url": "/quality", "count": qstats.get("a_traiter", 0), "icon": "warning", "color": "danger"},
         {"key": "non_conforme", "label": "Qualités non OK", "url": "/quality/failed", "count": stats["non_conforme"], "icon": "cancel", "color": "danger"},
     ]
+    if user.role == "superadmin":
+        # Badge journal des bugs (spec §10.1) : réservé superadmin, comme la page.
+        bug_counters = ErrorLogRepository(db).dashboard_counters()
+        quick_view_all.append({
+            "key": "bugs",
+            "label": (
+                f"Bugs ouverts ({bug_counters['critical']} critique(s))"
+                if bug_counters["critical"]
+                else "Bugs ouverts"
+            ),
+            "url": "/admin/bugs",
+            "count": bug_counters["open"],
+            "icon": "bug_report",
+            "color": "danger" if bug_counters["critical"] else "warn" if bug_counters["open"] else "ok",
+        })
     hidden_qv = UserQuickViewRepository(db).get_hidden(user.id)
     for _item in quick_view_all:
         _item["hidden"] = _item["key"] in hidden_qv

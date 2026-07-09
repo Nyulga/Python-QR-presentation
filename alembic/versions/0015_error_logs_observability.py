@@ -26,8 +26,8 @@ Sauvegarde nécessaire :
 Procédure de retour arrière :
   ``downgrade`` retire les contraintes, index puis colonnes ajoutées.
 
-Revision ID: 0014_error_logs_observability
-Revises: 0013_product_invoicing
+Revision ID: 0015_error_logs_observability
+Revises: 0014_reference_nameplate_specs
 Create Date: 2026-07-09
 """
 
@@ -37,8 +37,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0014_error_logs_observability"
-down_revision: str | None = "0013_product_invoicing"
+revision: str = "0015_error_logs_observability"
+down_revision: str | None = "0014_reference_nameplate_specs"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

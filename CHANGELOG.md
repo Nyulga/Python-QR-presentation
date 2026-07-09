@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.70.0
+
+**feat(bugs) : Lot 4 de la campagne journal de bugs → observabilité — interface admin complète, workflow de résolution, export Markdown, purge sélective (pas de migration).**
+
+- **workflow de résolution complet** : `status` couvre `open → in_progress → resolved / ignored / duplicate` (retour à `open` possible). Nouveaux cas d'usage (`marquer_en_cours`, `ignorer_bug`, `marquer_doublon`, `mettre_a_jour_liens`) + `resoudre_bug` étendu (commentaire + version corrigée). `marquer_doublon` refuse un auto-doublon ou une cible inexistante (`DuplicateTargetError`, sans écriture) ; rouvrir un bug efface son historique ignoré/doublon ;
+- **liens GitHub / version corrigée** (`linked_github_issue/pr/commit_sha`, `fixed_in_version`) éditables indépendamment du statut ;
+- **liste `/admin/bugs`** : compteurs globaux (total / ouverts / critiques / nouveaux 24 h, `ErrorLogRepository.dashboard_counters()`), filtres combinables (source/catégorie/gravité/statut/version/recherche), tri (plus récent / dernière occurrence / nb occurrences) ;
+- **détail du bug** : panneau « Résumé », statut complet (5 valeurs) dans les badges, panneaux « Liens GitHub » et « Actions » (en cours / résoudre avec commentaire / ignorer avec raison / doublon / rouvrir / purger les occurrences) ;
+- **export « rapport développeur »** : `generer_rapport_developpeur()` (fonction pure, spéc §9.3) servi en Markdown brut par `GET /admin/bugs/{id}/report.md` ; bouton « Copier rapport développeur » (`bug-report-copy.js`, copie presse-papiers côté client, aucune écriture serveur) ;
+- **purge sélective** : résolus depuis plus de N jours, tous les ignorés, occurrences d'un bug précis (le groupe est conservé) ;
+- **badge dashboard admin** (superadmin uniquement) : tuile « Bugs ouverts » dans la vue rapide, avec compte des critiques ;
+- **tests** : `tests/test_error_log_workflow.py` (33 cas) — transitions de statut avec auteur/date, filtres combinés, tri, compteurs, export sans secret, purges sélectives, droits sur chaque nouvelle route ;
+- **fix environnement** : `tzdata` ajouté aux dépendances (`zoneinfo` sur Windows n'a pas de base IANA système — corrige l'affichage des dates en local, notamment pour les tests) ;
+- **migrations renumérotées** : la PR #32 (plaque signalétique CE, hors périmètre de cette mission) a mergé sur `main` pendant l'exécution avec sa propre migration `0014_reference_nameplate_specs` — les migrations des Lots 1/2 de cette campagne sont renumérotées `0015_error_logs_observability` et `0016_error_log_occurrences` (seconde collision de la mission, cf. `docs/ai/PROJECT_MEMORY.md`).
+
 ## 2.69.0
 
 **feat(bugs) : Lot 3 de la campagne journal de bugs → observabilité — contexte enrichi + redaction renforcée (pas de migration).**
@@ -15,7 +30,7 @@
 
 **feat(bugs) : Lot 2 de la campagne journal de bugs → observabilité — regroupement par empreinte + occurrences détaillées.**
 
-- **migration `0015_error_log_occurrences`** : nouvelle table `error_log_occurrences` (une ligne par apparition réelle, rattachée au bug groupé par FK CASCADE) + index sur `error_logs.fingerprint`. Additive, `error_log_occurrences` ajoutée à `REQUIRED_MAIN_TABLES` (validation de schéma au boot) ;
+- **migration `0016_error_log_occurrences`** : nouvelle table `error_log_occurrences` (une ligne par apparition réelle, rattachée au bug groupé par FK CASCADE) + index sur `error_logs.fingerprint`. Additive, `error_log_occurrences` ajoutée à `REQUIRED_MAIN_TABLES` (validation de schéma au boot) ;
 - **regroupement par empreinte** : `compute_fingerprint()` = SHA-256 de `source | méthode | chemin_normalisé | exc_type | cadre_applicatif`. Le chemin préfère le gabarit de route FastAPI (`/product/{id}`), sinon `normalize_path()` neutralise les segments variables (numériques, UUID, jetons hex). Le cadre applicatif = frame de trace la plus profonde du paquet `app` ;
 - **`persist_error` refondu** (contrat best-effort inchangé vu de l'extérieur) : `record_occurrence()` cherche le bug groupé **actif** de l'empreinte (`SELECT … FOR UPDATE`, sérialise les incréments concurrents sur MariaDB), incrémente `occurrence_count` + `last_seen_at`, et crée une occurrence — sinon crée un nouveau groupe. Un bug **résolu qui réapparaît crée un nouveau groupe ouvert** (détection de régression) ;
 - **rétention par ancienneté** : `APSYS_ERROR_LOG_RETENTION_DAYS` (90 j, bugs groupés) et `APSYS_ERROR_OCCURRENCE_RETENTION_DAYS` (30 j, occurrences détaillées), appliquées à chaque persistance en plus du plafond de lignes ;
@@ -26,7 +41,7 @@
 
 **feat(bugs) : Lot 1 de la campagne journal de bugs → observabilité — gravité/catégorie/statut, fix du compteur, workflow de résolution tracé.**
 
-- **migration `0014_error_logs_observability`** : étend `error_logs` avec le socle complet de la campagne (§5.1) — `severity`, `category`, `status`, et les colonnes préparant les Lots 2 à 4 (regroupement, contexte enrichi, workflow). Additive uniquement, `resolved` conservé et synchronisé avec `status`. Backfill des lignes historiques (`status` déduit de `resolved`, `first_seen_at`/`last_seen_at` = `created_at`) ;
+- **migration `0015_error_logs_observability`** : étend `error_logs` avec le socle complet de la campagne (§5.1) — `severity`, `category`, `status`, et les colonnes préparant les Lots 2 à 4 (regroupement, contexte enrichi, workflow). Additive uniquement, `resolved` conservé et synchronisé avec `status`. Backfill des lignes historiques (`status` déduit de `resolved`, `first_seen_at`/`last_seen_at` = `created_at`) ;
 - **fix compteur "non résolues"** : `/admin/bugs` affichait un chiffre faux dès la page 2 ou avec un filtre (calcul côté template sur la page affichée). Le compteur est désormais calculé en base sur tout le périmètre filtré (`ErrorLogRepository.count(only_unresolved=True, …)`) ;
 - **classement par défaut** : toute exception non gérée est classée `severity="error"` / `category="unknown"` / `status="open"` (`build_error_record`), affiché en badges sur la liste et le détail ;
 - **workflow de résolution tracé** : résoudre une entrée mémorise qui (`resolved_by_user_id`/`username`) et quand (`resolved_at`) ; rouvrir efface ces informations. Affiché dans le détail du bug ;

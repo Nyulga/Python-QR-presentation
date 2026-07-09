@@ -28,7 +28,7 @@ restent fonctionnels à chaque lot.
 | Templates | `app/templates/admin/bugs.html`, `bug_detail.html` | — |
 | Handlers globaux | `app/main.py` (intranet, persiste) ; `app/public_main.py` (public : **ne persiste PAS** — isolation F3) | |
 | Rétention | `app/core/config.py:115` `log_retention_max_rows=5000` | par nombre de lignes uniquement |
-| Migrations | `alembic/versions/` — dernière `0012_clients_registry.py` | → nouvelles : **0014, 0015, 0016, 0017** |
+| Migrations | `alembic/versions/` — dernière `0012_clients_registry.py` | → nouvelles : **0015, 0016, 0017, 0018** |
 | Tests existants sur ce module | **AUCUN** | à créer dès le lot 1 |
 
 ### Bugs/pièges confirmés (à connaître avant de coder)
@@ -91,12 +91,12 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 > Exécution recommandée : séquentielle L1→L7 sur cette branche unique, revue de gouvernance
 > entre chaque lot.
 
-### Lot 1 — Stabilisation + gravité/catégorie/statut (v2.67.0, migration 0014)
+### Lot 1 — Stabilisation + gravité/catégorie/statut (v2.67.0, migration 0015)
 
 - **Modèle & agent :** Sonnet 5 — effort **élevé**. (Migration fondatrice + compat backfill ;
   périmètre balisé mais tout le reste s'appuie dessus.)
 - **Objectif :** corriger les faiblesses actuelles et poser TOUTES les colonnes cibles.
-- **Migration 0014 (unique extension de `error_logs`, cf. spéc §5.1)** : ajouter en une fois
+- **Migration 0015 (unique extension de `error_logs`, cf. spéc §5.1)** : ajouter en une fois
   `severity, category, status, fingerprint, occurrence_count, first_seen_at, last_seen_at,
   environment, app_version, commit_sha, route_name, query_string_redacted,
   request_body_redacted, user_id, user_role, user_agent, referer, resolved_by_user_id,
@@ -118,12 +118,12 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 - **Acceptation :** validations vertes ; `/admin/bugs` fonctionne ; anciens bugs lisibles ;
   compteur « non résolues » exact sur données paginées.
 
-### Lot 2 — Groupement fingerprint + table d'occurrences (v2.68.0, migration 0015)
+### Lot 2 — Groupement fingerprint + table d'occurrences (v2.68.0, migration 0016)
 
 - **Modèle & agent :** **Opus 4.8 — effort élevé.** (Cœur algorithmique de la mission :
   refonte de `persist_error` sans casser son contrat best-effort, concurrence MariaDB.)
 - **Objectif :** 1 bug groupé + N occurrences, plus jamais 50 lignes identiques.
-- **Migration 0015** : table `error_log_occurrences` (spéc §6 : id, error_log_id FK,
+- **Migration 0016** : table `error_log_occurrences` (spéc §6 : id, error_log_id FK,
   request_id, method, path, status_code, message, traceback, username, user_id, user_role,
   client_ip, user_agent, referer, query_string_redacted, request_body_redacted, created_at).
   Index sur `error_log_id`, `created_at` ; index sur `error_logs.fingerprint`.
@@ -147,7 +147,7 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 ### Lot 3 — Contexte enrichi + redaction renforcée (v2.69.0, pas de migration)
 
 - **Modèle & agent :** **Opus 4.8 — effort élevé.** (Lot sécurité : une erreur ici = secrets
-  en base. Les colonnes existent depuis 0014, on les remplit proprement.)
+  en base. Les colonnes existent depuis 0015, on les remplit proprement.)
 - **Objectif :** chaque bug est reproductible sans exposer de secret.
 - **Code** : enrichir `build_error_record` + le handler intranet : `environment`,
   `app_version` (depuis `app/__init__.py`), `commit_sha` (env/déploiement, vide sinon),
@@ -186,12 +186,12 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
   route, purges sélectives.
 - **Acceptation :** critères spéc §14 lot 4 + §15 (bug critique visible en ≤ 2 clics).
 
-### Lot 5 — Événements sécurité (v2.71.0, migration 0016)
+### Lot 5 — Événements sécurité (v2.71.0, migration 0017)
 
 - **Modèle & agent :** Sonnet 5 — effort **élevé**, **revue de gouvernance renforcée**
   (on instrumente CSRF/rate-limit/contrôle d'accès : additif STRICT, zéro changement de
   comportement de ces chemins).
-- **Migration 0016** : table `security_events` (spéc §8.1) + ajout à `REQUIRED_MAIN_TABLES`.
+- **Migration 0017** : table `security_events` (spéc §8.1) + ajout à `REQUIRED_MAIN_TABLES`.
 - **Code** : `record_security_event(...)` (même contrat best-effort que `persist_error`,
   session dédiée, jamais d'exception) ; appels depuis : refus CSRF (`verify_csrf`),
   rôle insuffisant sur route admin (`require_web_user`), rate-limit login (`LoginRateGuard`
@@ -205,10 +205,10 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
   régression auth) ; droits page ; rétention ; suite login rate-limit toujours verte.
 - **Acceptation :** critère spéc §14 lot 5.
 
-### Lot 6 — Signalement utilisateur (v2.72.0, migration 0017)
+### Lot 6 — Signalement utilisateur (v2.72.0, migration 0018)
 
 - **Modèle & agent :** Sonnet 5 — effort **moyen**.
-- **Migration 0017** : table `user_bug_reports` (quoi faisait / attendu / obtenu, page,
+- **Migration 0018** : table `user_bug_reports` (quoi faisait / attendu / obtenu, page,
   request_id, user, created_at, statut simple, lien optionnel `error_log_id`) +
   `REQUIRED_MAIN_TABLES`.
 - **Code** : bouton « Signaler un bug » dans le chrome interne (utilisateur connecté),
@@ -253,12 +253,12 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 
 | Lot | Contenu | Modèle / effort | Version | Migration | État |
 |---|---|---|---|---|---|
-| 1 | Stabilisation + sévérité/catégorie/statut + tests socle | Sonnet 5 / élevé | v2.67.0 | 0014 | À faire |
-| 2 | Fingerprint + occurrences + rétention jours | **Opus 4.8 / élevé** | v2.68.0 | 0015 | À faire |
+| 1 | Stabilisation + sévérité/catégorie/statut + tests socle | Sonnet 5 / élevé | v2.67.0 | 0015 | À faire |
+| 2 | Fingerprint + occurrences + rétention jours | **Opus 4.8 / élevé** | v2.68.0 | 0016 | À faire |
 | 3 | Contexte enrichi + redaction renforcée | **Opus 4.8 / élevé** | v2.69.0 | — | À faire |
 | 4 | UI admin + workflow + export MD + purge sélective | Sonnet 5 / moyen | v2.70.0 | — | À faire |
-| 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0016 | À faire |
-| 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0017 | À faire |
+| 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0017 | À faire |
+| 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0018 | À faire |
 | 7 | Export JSON + événements système | Sonnet 5 / moyen | v2.73.0 | — | À faire |
 
 **Critères de réussite globaux** : spéc §15 (aucun secret en clair, critique visible ≤ 2 clics,

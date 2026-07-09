@@ -10,7 +10,7 @@ Le journal de bugs capture les exceptions non gérées de l'intranet (jamais du
 service public — isolation stricte, voir plus bas) dans la table `error_logs`,
 consultable en lecture par les superadmins sur `/admin/bugs`.
 
-## Schéma (état après Lot 1 — migration `0014_error_logs_observability`)
+## Schéma (état après Lot 1 — migration `0015_error_logs_observability`)
 
 | Colonne | Rôle | Alimentée par |
 |---|---|---|
@@ -120,9 +120,47 @@ détaillées (30 j). Supprimer un bug groupé supprime aussi ses occurrences (sa
 dépendre du `ON DELETE CASCADE`, désactivé sous SQLite). Rétention des futurs
 événements sécurité = **Lot 5**.
 
+## Workflow de résolution (Lot 4)
+
+`status` couvre désormais tout le cycle de vie : `open` → `in_progress` →
+`resolved` / `ignored` / `duplicate`, avec retour possible à `open` (rouvrir).
+Chaque transition passe par une méthode dédiée du repository
+(`set_resolved`, `mark_in_progress`, `mark_ignored`, `mark_duplicate`) appelée
+depuis un cas d'usage `app/application/journaux/bugs.py` qui porte le commit.
+Rouvrir un bug efface son historique « ignoré »/« doublon » (redevient un bug
+actif ordinaire) ; résoudre peut enregistrer un commentaire et la version
+corrigée ; marquer doublon valide la cible (existe, différente du bug lui-même)
+avant d'écrire (`DuplicateTargetError` sinon, sans transaction consommée).
+`fixed_in_version` et les liens GitHub (`linked_github_issue/pr/commit_sha`)
+sont éditables indépendamment du statut via `update_links`.
+
+### Interface `/admin/bugs`
+
+Compteurs globaux (non filtrés par la liste) : total, ouverts
+(`open`+`in_progress`), critiques (ouverts ET gravité critique), nouveaux
+depuis 24 h (`ErrorLogRepository.dashboard_counters()`). Même méthode utilisée
+pour le badge du dashboard admin (superadmin uniquement, tuile « vue rapide »
+dans `app/web/routes/admin.py`).
+
+Filtres combinables : source, catégorie, gravité, statut, version, recherche
+texte. Tri : plus récent (défaut), dernière occurrence (`last_seen_at`), nombre
+d'occurrences. Purge sélective (spéc §11.3) : résolus depuis plus de N jours,
+tous les ignorés, occurrences d'un bug précis (garde le groupe), ou tout le
+journal (confirmation forte, inchangé).
+
+### Export « rapport développeur »
+
+`generer_rapport_developpeur(entry, occurrences)` (fonction pure, aucune
+écriture) génère un Markdown prêt à partager (assistant IA, ticket) — contenu
+déjà rédigé, jamais de secret. Servi par `GET /admin/bugs/{id}/report.md`
+(texte brut) ; le bouton « Copier rapport développeur » le récupère et le
+copie dans le presse-papiers côté client (`bug-report-copy.js`, aucune
+donnée modifiée côté serveur).
+
 ## Suivi des lots
 
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
-- **Lot 1** (v2.67.0, migration `0014_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
-- **Lot 2** (v2.68.0, migration `0015_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
+- **Lot 1** (v2.67.0, migration `0015_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
+- **Lot 2** (v2.68.0, migration `0016_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
 - **Lot 3** (v2.69.0, pas de migration) : contexte enrichi (route, user, environnement/version/commit, user-agent, referer) + redaction renforcée de la query string et du corps de requête.
+- **Lot 4** (v2.70.0, pas de migration) : interface admin complète (filtres/tri/compteurs), workflow de résolution (en cours/résolu/ignoré/doublon/rouvrir), export Markdown, purge sélective, badge dashboard.

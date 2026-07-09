@@ -18,3 +18,32 @@
 .bug-resolved { opacity:.65; }
 .method-tag { display:inline-block; padding:1px 6px; border-radius:4px; background:rgba(7,27,59,.08); font-size:11.5px; font-family:var(--font-mono); color:var(--ink); margin-right:4px; }
 .code-link { font-family:var(--font-mono); font-size:13px; color:var(--info); font-weight:700; }
+
+/* ── Compteurs KPI (spec §9.1/§10.1) — bandeau au-dessus du panneau ── */
+.bugs-kpi-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.bugs-kpi { flex:1 1 140px; display:flex; flex-direction:column; gap:2px; padding:12px 16px; border-radius:12px; border:1px solid var(--border); background:var(--field-bg); }
+.bugs-kpi-num { font-size:22px; font-weight:800; color:var(--ink); }
+.bugs-kpi-label { font-size:12px; color:var(--text-muted); }
+.bugs-kpi-critical .bugs-kpi-num { color:var(--danger); }
+.bugs-kpi-open .bugs-kpi-num { color:var(--warn); }
+.bugs-kpi-scope { flex-basis:220px; }
+
+/* ── Menu de purge sélective ── */
+.bugs-purge-menu { position:relative; }
+.bugs-purge-menu > summary { list-style:none; cursor:pointer; }
+.bugs-purge-menu > summary::-webkit-details-marker { display:none; }
+.bugs-purge-panel { position:absolute; right:0; top:calc(100% + 6px); z-index:20; display:flex; flex-direction:column; gap:8px; min-width:280px; padding:14px; border:1px solid var(--border); border-radius:10px; background:var(--panel-bg, var(--field-bg)); box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.bugs-purge-row input[type="number"] { font-size:13px; height:32px; padding:0 8px; border:1px solid var(--field-border); border-radius:6px; background:var(--field-bg); color:var(--ink); }
+
+/* ── Détail d'un bug : liens/actions (bug_detail.html) ── */
+.bugs-links-form { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; }
+.bugs-links-form label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--text-muted); font-weight:600; }
+.bugs-links-form input[type="text"] { font-size:13.5px; height:36px; padding:0 10px; border:1px solid var(--field-border); border-radius:8px; background:var(--field-bg); color:var(--ink); min-width:160px; }
+.bugs-actions-grid { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.bugs-action-inline { display:flex; gap:6px; align-items:center; }
+.bugs-action-inline input[type="number"] { font-size:13px; height:36px; width:170px; padding:0 8px; border:1px solid var(--field-border); border-radius:8px; background:var(--field-bg); color:var(--ink); }
+.bugs-actions-split { display:flex; gap:16px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+.bugs-action-block { display:flex; flex-direction:column; gap:6px; flex:1 1 280px; font-size:12.5px; color:var(--text-muted); font-weight:600; }
+.bugs-action-block textarea,
+.bugs-action-block input[type="text"] { font-size:13.5px; font-weight:400; color:var(--ink); padding:8px 10px; border:1px solid var(--field-border); border-radius:8px; background:var(--field-bg); resize:vertical; font-family:inherit; }
+.bugs-action-block button { align-self:flex-start; }

@@ -69,6 +69,23 @@ _OCCURRENCE_FIELDS = (
     "request_body_redacted",
 )
 
+# Valeurs autorisees (spec §5.2, Lot 4 UI) : listes de reference pour les menus
+# de filtre. Le schema n'impose pas de contrainte CHECK (colonnes String libres) ;
+# ces listes sont la reference cote presentation uniquement.
+SEVERITY_CHOICES: tuple[str, ...] = ("info", "warning", "error", "critical")
+CATEGORY_CHOICES: tuple[str, ...] = (
+    "unknown", "auth", "security", "database", "qr", "sav", "mobile", "admin",
+    "product", "quality", "serial", "pdf", "template", "docker", "migration",
+    "mirror", "backup", "api", "frontend",
+)
+STATUS_CHOICES: tuple[str, ...] = ("open", "in_progress", "resolved", "ignored", "duplicate")
+
+_SORT_ORDERS = {
+    "last_seen": lambda: (ErrorLog.last_seen_at.desc(), ErrorLog.id.desc()),
+    "occurrences": lambda: (ErrorLog.occurrence_count.desc(), ErrorLog.id.desc()),
+    "recent": lambda: (ErrorLog.id.desc(),),
+}
+
 
 class ErrorLogRepository:
     """Acces a la table error_logs."""
@@ -188,12 +205,30 @@ class ErrorLogRepository:
             "duplicate_of_error_id": row.duplicate_of_error_id,
         }
 
-    def _filtered(self, only_unresolved: bool, source: str, query: str):
+    def _filtered(
+        self,
+        only_unresolved: bool,
+        source: str,
+        query: str,
+        *,
+        category: str = "",
+        severity: str = "",
+        status: str = "",
+        version: str = "",
+    ):
         stmt = select(ErrorLog)
         if only_unresolved:
             stmt = stmt.where(ErrorLog.resolved.is_(False))
         if source:
             stmt = stmt.where(ErrorLog.source == source)
+        if category:
+            stmt = stmt.where(ErrorLog.category == category)
+        if severity:
+            stmt = stmt.where(ErrorLog.severity == severity)
+        if status:
+            stmt = stmt.where(ErrorLog.status == status)
+        if version:
+            stmt = stmt.where(ErrorLog.app_version == version)
         if query:
             like = f"%{query.strip()[:100]}%"
             stmt = stmt.where(
@@ -214,22 +249,94 @@ class ErrorLogRepository:
         only_unresolved: bool = False,
         source: str = "",
         query: str = "",
+        category: str = "",
+        severity: str = "",
+        status: str = "",
+        version: str = "",
+        sort: str = "recent",
     ) -> list[dict[str, Any]]:
+        order_cols = _SORT_ORDERS.get(sort, _SORT_ORDERS["recent"])()
         stmt = (
-            self._filtered(only_unresolved, source, query)
-            .order_by(ErrorLog.id.desc())
+            self._filtered(
+                only_unresolved, source, query,
+                category=category, severity=severity, status=status, version=version,
+            )
+            .order_by(*order_cols)
             .limit(max(1, min(int(limit or 100), 500)))
             .offset(max(0, int(offset or 0)))
         )
         return [self._to_dict(row) for row in self.db.scalars(stmt).all()]
 
-    def count(self, *, only_unresolved: bool = False, source: str = "", query: str = "") -> int:
-        stmt = self._filtered(only_unresolved, source, query).order_by(None)
+    def count(
+        self,
+        *,
+        only_unresolved: bool = False,
+        source: str = "",
+        query: str = "",
+        category: str = "",
+        severity: str = "",
+        status: str = "",
+        version: str = "",
+    ) -> int:
+        stmt = self._filtered(
+            only_unresolved, source, query,
+            category=category, severity=severity, status=status, version=version,
+        ).order_by(None)
         return int(self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
 
     def find(self, error_id: int) -> dict[str, Any] | None:
         row = self.db.get(ErrorLog, int(error_id))
         return self._to_dict(row) if row else None
+
+    def distinct_versions(self) -> list[str]:
+        """Versions applicatives distinctes presentes dans le journal (filtre)."""
+
+        stmt = (
+            select(ErrorLog.app_version)
+            .where(ErrorLog.app_version.is_not(None))
+            .distinct()
+            .order_by(ErrorLog.app_version.desc())
+            .limit(50)
+        )
+        return [v for v in self.db.scalars(stmt).all() if v]
+
+    def dashboard_counters(self) -> dict[str, int]:
+        """Compteurs globaux (non filtres) : total, ouverts, critiques, nouveaux 24h.
+
+        « Ouverts » = statut non terminal (open/in_progress) — exclut resolved/
+        ignored/duplicate. « Critiques » = ouverts ET gravite critique (un
+        critique deja resolu/ignore ne remonte plus). Sert a la fois au badge du
+        dashboard admin (spec §10.1) et a l'entete de `/admin/bugs`.
+        """
+
+        total = int(self.db.scalar(select(func.count()).select_from(ErrorLog)) or 0)
+        open_count = int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(ErrorLog)
+                .where(ErrorLog.status.in_(("open", "in_progress")))
+            )
+            or 0
+        )
+        critical_count = int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(ErrorLog)
+                .where(
+                    ErrorLog.status.in_(("open", "in_progress")),
+                    ErrorLog.severity == "critical",
+                )
+            )
+            or 0
+        )
+        cutoff = utc_now() - timedelta(hours=24)
+        new_24h = int(
+            self.db.scalar(
+                select(func.count()).select_from(ErrorLog).where(ErrorLog.created_at >= cutoff)
+            )
+            or 0
+        )
+        return {"total": total, "open": open_count, "critical": critical_count, "new_24h": new_24h}
 
     def set_resolved(
         self,
@@ -238,12 +345,17 @@ class ErrorLogRepository:
         *,
         resolved_by_user_id: int | None = None,
         resolved_by_username: str | None = None,
+        resolution_comment: str | None = None,
+        fixed_in_version: str | None = None,
     ) -> int:
         """Marque une entree resolue/rouverte.
 
         Synchronise `resolved` (compatibilite historique) et `status` ("resolved"
-        ou "open"), et memorise qui a resolu + quand. Rouvrir efface l'auteur et
-        la date de resolution (une reouverture n'a pas de "resolveur").
+        ou "open"), et memorise qui a resolu + quand. En resolution, un
+        commentaire et/ou la version corrigee peuvent etre renseignes (Lot 4).
+        Rouvrir efface l'auteur/la date de resolution ET les remanents des
+        autres branches du workflow (ignore/doublon) : un bug rouvert redevient
+        un bug actif ordinaire.
         """
         values: dict[str, Any] = {
             "resolved": resolved,
@@ -252,6 +364,96 @@ class ErrorLogRepository:
             "resolved_by_user_id": resolved_by_user_id if resolved else None,
             "resolved_by_username": resolved_by_username if resolved else None,
         }
+        if resolved:
+            if resolution_comment is not None:
+                values["resolution_comment"] = resolution_comment or None
+            if fixed_in_version is not None:
+                values["fixed_in_version"] = fixed_in_version or None
+        else:
+            values["ignored_reason"] = None
+            values["duplicate_of_error_id"] = None
+        result = self.db.execute(
+            update(ErrorLog).where(ErrorLog.id == int(error_id)).values(**values)
+        )
+        return int(result.rowcount or 0)
+
+    def mark_in_progress(self, error_id: int) -> int:
+        """Marque un bug comme « en cours de traitement » (statut intermediaire)."""
+
+        values = {
+            "status": "in_progress",
+            "resolved": False,
+            "resolved_at": None,
+            "resolved_by_user_id": None,
+            "resolved_by_username": None,
+            "ignored_reason": None,
+            "duplicate_of_error_id": None,
+        }
+        result = self.db.execute(
+            update(ErrorLog).where(ErrorLog.id == int(error_id)).values(**values)
+        )
+        return int(result.rowcount or 0)
+
+    def mark_ignored(self, error_id: int, reason: str | None) -> int:
+        """Marque un bug comme ignore (avec raison) : sort du perimetre « ouverts »."""
+
+        values = {
+            "status": "ignored",
+            "resolved": False,
+            "resolved_at": None,
+            "resolved_by_user_id": None,
+            "resolved_by_username": None,
+            "ignored_reason": (reason or "")[:2000] or None,
+            "duplicate_of_error_id": None,
+        }
+        result = self.db.execute(
+            update(ErrorLog).where(ErrorLog.id == int(error_id)).values(**values)
+        )
+        return int(result.rowcount or 0)
+
+    def mark_duplicate(self, error_id: int, duplicate_of_error_id: int) -> int:
+        """Marque un bug comme doublon d'un autre (rattachement informatif).
+
+        La validation (cible existante, pas d'auto-doublon) est portee par le cas
+        d'usage applicatif (`marquer_doublon`) ; le repository applique tel quel.
+        """
+
+        values = {
+            "status": "duplicate",
+            "resolved": False,
+            "resolved_at": None,
+            "resolved_by_user_id": None,
+            "resolved_by_username": None,
+            "ignored_reason": None,
+            "duplicate_of_error_id": int(duplicate_of_error_id),
+        }
+        result = self.db.execute(
+            update(ErrorLog).where(ErrorLog.id == int(error_id)).values(**values)
+        )
+        return int(result.rowcount or 0)
+
+    def update_links(
+        self,
+        error_id: int,
+        *,
+        fixed_in_version: str | None = None,
+        linked_github_issue: str | None = None,
+        linked_github_pr: str | None = None,
+        linked_commit_sha: str | None = None,
+    ) -> int:
+        """Met a jour les metadonnees de resolution (liens/version), sans toucher au statut."""
+
+        values: dict[str, Any] = {}
+        if fixed_in_version is not None:
+            values["fixed_in_version"] = fixed_in_version or None
+        if linked_github_issue is not None:
+            values["linked_github_issue"] = linked_github_issue or None
+        if linked_github_pr is not None:
+            values["linked_github_pr"] = linked_github_pr or None
+        if linked_commit_sha is not None:
+            values["linked_commit_sha"] = linked_commit_sha or None
+        if not values:
+            return 0
         result = self.db.execute(
             update(ErrorLog).where(ErrorLog.id == int(error_id)).values(**values)
         )
@@ -314,6 +516,31 @@ class ErrorLogRepository:
                 ErrorLogOccurrence.error_log_id == int(error_log_id)
             )
         )
+        return int(result.rowcount or 0)
+
+    # --- purge selective (Lot 4, spec §11.3) ---
+    def purge_resolved_older_than_days(self, days: int) -> int:
+        """Supprime les bugs *resolus* dont la resolution date de plus de ``days`` jours."""
+
+        days = max(0, int(days or 0))
+        if not days:
+            return 0
+        cutoff = utc_now() - timedelta(days=days)
+        doomed_ids = select(ErrorLog.id).where(
+            ErrorLog.status == "resolved", ErrorLog.resolved_at < cutoff
+        )
+        self.db.execute(delete(ErrorLogOccurrence).where(ErrorLogOccurrence.error_log_id.in_(doomed_ids)))
+        result = self.db.execute(
+            delete(ErrorLog).where(ErrorLog.status == "resolved", ErrorLog.resolved_at < cutoff)
+        )
+        return int(result.rowcount or 0)
+
+    def purge_ignored(self) -> int:
+        """Supprime tous les bugs marques ignores (et leurs occurrences)."""
+
+        doomed_ids = select(ErrorLog.id).where(ErrorLog.status == "ignored")
+        self.db.execute(delete(ErrorLogOccurrence).where(ErrorLogOccurrence.error_log_id.in_(doomed_ids)))
+        result = self.db.execute(delete(ErrorLog).where(ErrorLog.status == "ignored"))
         return int(result.rowcount or 0)
 
     # --- purge / retention ---

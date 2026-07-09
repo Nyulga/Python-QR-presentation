@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "2.69.0"
+version = "2.70.0"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,10 @@ dependencies = [
   # étape de déploiement EXPLICITE (service Compose `migrate`) + validation
   # read-only au démarrage de l'app. Requis dans l'image de prod, pas qu'en dev.
   "alembic>=1.13,<2",
+  # zoneinfo (app/core/dates.py, affichage local des dates) s'appuie sur la
+  # base IANA du système ; certains environnements (Windows notamment) n'en
+  # fournissent aucune. tzdata la fournit en pur Python, indépendamment de l'OS.
+  "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
