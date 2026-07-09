@@ -100,12 +100,44 @@ def enregistrer_regles_qc(db: Session, form, user, product_name: str) -> int:  #
         if rules_repo.add_rule(product_name, new_step_label, 1, user, ns_order, ns_name, ns_blocking):
             updated += 1
 
+    # Contrôles / étapes ajoutés « en direct » côté client (JS, même principe que
+    # l'éditeur de valeurs Réf/Désignation) : chaque entrée nc_<uid> devient une
+    # règle. Repli sans JS : ces champs sont absents, add_ctrl_*/add_step_* prennent
+    # le relais ci-dessus. Noms uniques par identifiant client (aucune collision).
+    added_live = 0
+    for raw_uid in form.getlist("nc_ids[]"):
+        uid = str(raw_uid or "").strip()
+        if not uid:
+            continue
+        nc_label = str(form.get(f"nc_label_{uid}", "")).strip()
+        if not nc_label:
+            continue
+        try:
+            nc_step_order = int(str(form.get(f"nc_step_order_{uid}", "1") or "1"))
+        except ValueError:
+            nc_step_order = 1
+        nc_step_name = str(form.get(f"nc_step_name_{uid}", "")).strip()
+        try:
+            nc_order = int(str(form.get(f"nc_order_{uid}", "0") or "0"))
+        except ValueError:
+            nc_order = 0
+        nc_blocking = str(form.get(f"nc_blocking_{uid}", "")).strip() == "1"
+        if rules_repo.add_rule(
+            product_name, nc_label, nc_order, user, nc_step_order, nc_step_name, nc_blocking
+        ):
+            updated += 1
+            added_live += 1
+
     ProductLogger(db).log(
         user,
         "*",
         "quality_rules_updated",
         None,
-        {"product": product_name, "changed": updated, "new_rule": bool(new_step_label)},
+        {
+            "product": product_name,
+            "changed": updated,
+            "new_rule": bool(new_step_label) or added_live > 0,
+        },
     )
     db.commit()
     return updated

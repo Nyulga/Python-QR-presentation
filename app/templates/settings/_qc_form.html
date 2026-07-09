@@ -6,7 +6,7 @@
 {% set rules = rules_by_product.get(target_name, []) %}
 {% set step_groups = step_groups_by_product.get(target_name, []) %}
 {% set next_step = (step_groups|length + 1) if step_groups else 1 %}
-<form method="post" action="/settings/quality-controls">
+<form method="post" action="/settings/quality-controls" data-qc-plan>
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="product_name" value="{{ target_name }}">
   <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
@@ -85,16 +85,17 @@
           <span class="material-symbols-rounded" aria-hidden="true">add</span>
           {{ ui_edit('quality.add_control', 'Ajouter un contrôle') }}
         </summary>
-        <div class="isp-add" style="margin-top:10px">
+        <div class="isp-add" style="margin-top:10px" data-qc-addctrl
+             data-step-order="{{ step.step_order }}" data-step-name="{{ step.step_name }}">
           <input type="hidden" name="add_ctrl_stepname__{{ step.step_order }}" value="{{ step.step_name }}">
           <input type="hidden" name="add_ctrl_order__{{ step.step_order }}" value="{{ step.rules|length + 1 }}">
-          <input class="isp-add__input" name="add_ctrl_label__{{ step.step_order }}" maxlength="120"
+          <input class="isp-add__input" name="add_ctrl_label__{{ step.step_order }}" maxlength="120" data-qc-ctrl-label
                  placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}">
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--isp-muted2,#8a7a52)">
-            <span class="qc-switch"><input type="checkbox" name="add_ctrl_blocking__{{ step.step_order }}" value="1" checked><span class="qc-slider"></span></span>
+            <span class="qc-switch"><input type="checkbox" name="add_ctrl_blocking__{{ step.step_order }}" value="1" checked data-qc-ctrl-blocking><span class="qc-slider"></span></span>
             {{ ui_text('quality.blocking_label', 'Bloquant') }}
           </label>
-          <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">
+          <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" data-qc-add-ctrl>
             <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
             {{ ui_edit('quality.add_control_button', 'Ajouter') }}
           </button>
@@ -109,28 +110,28 @@
       <span class="material-symbols-rounded" aria-hidden="true">add</span>
       {{ ui_edit('quality.add_step', 'Ajouter une étape QC') }}
     </summary>
-    <div class="isp-add" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:10px">
+    <div class="isp-add" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:10px" data-qc-addstep>
       <p class="isp-opt-hint" style="margin:0">{{ ui_help('quality.add_step_help', "Donne un ordre et un nom à l'étape, ajoute son premier contrôle, puis « Ajouter ».") }}</p>
-      <div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:10px">
-        <div>
+      <div class="qc-addgrid">
+        <label class="qc-addcol">
           <span class="isp-add__label">{{ ui_text('quality.col_step_order', 'Ordre ét.') }}</span>
-          <input class="isp-optinput" name="add_step_order" type="number" min="1" max="20" value="{{ next_step }}" style="width:100%">
-        </div>
-        <div>
+          <input class="isp-optinput" name="add_step_order" type="number" min="1" max="20" value="{{ next_step }}" data-qc-step-order>
+        </label>
+        <label class="qc-addcol">
           <span class="isp-add__label">{{ ui_text('quality.col_step_name', 'Nom étape') }}</span>
-          <input class="isp-optinput" name="add_step_name" maxlength="120" placeholder="{{ ui_text('quality.step_name_example', 'Exemple : Test électrique') }}" style="width:100%">
-        </div>
-        <div>
+          <input class="isp-optinput" name="add_step_name" maxlength="120" placeholder="{{ ui_text('quality.step_name_example', 'Exemple : Test électrique') }}" data-qc-step-name>
+        </label>
+        <label class="qc-addcol">
           <span class="isp-add__label">{{ ui_text('quality.first_control', 'Premier contrôle') }}</span>
-          <input class="isp-optinput" name="add_step_label" maxlength="120" placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}" style="width:100%">
-        </div>
+          <input class="isp-optinput" name="add_step_label" maxlength="120" placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}" data-qc-step-label>
+        </label>
       </div>
       <div style="display:flex;align-items:center;gap:14px">
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--isp-muted2,#8a7a52)">
-          <span class="qc-switch"><input type="checkbox" name="add_step_blocking" value="1" checked><span class="qc-slider"></span></span>
+          <span class="qc-switch"><input type="checkbox" name="add_step_blocking" value="1" checked data-qc-step-blocking><span class="qc-slider"></span></span>
           {{ ui_text('quality.blocking_label', 'Bloquant') }}
         </label>
-        <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" style="margin-left:auto">
+        <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" style="margin-left:auto" data-qc-add-step>
           <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
           {{ ui_edit('quality.add_step_button', 'Ajouter l\'étape') }}
         </button>

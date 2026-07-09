@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.65.0
+
+**feat(qualite) : ajout « en direct » des contrôles / étapes QC (façon Réf/Désignation) + alignement du bloc d'ajout d'étape.**
+
+- **ajout côté client sans rechargement** : « Ajouter un contrôle » et « Ajouter
+  une étape QC » insèrent la ligne immédiatement à l'écran (comme l'éditeur de
+  valeurs Réf/Désignation) ; c'est le seul bouton **« Enregistrer le plan »** qui
+  persiste tout en un POST (champs `nc_*`). **Aucun fragment serveur** → plus de
+  superposition « page dans la page » (remplace l'approche live abandonnée) ;
+- **repli sans JS conservé** : les boutons restent des `submit`, le serveur
+  traite `add_ctrl_*` / `add_step_*` comme avant ;
+- **fix alignement** : le bloc « Ajouter une étape QC » (Ordre ét. / Nom étape /
+  Premier contrôle) était décalé car `.isp-optinput` (min-width 150px) débordait
+  la colonne de 90px — grille `qc-addgrid` dédiée qui neutralise ce min-width ;
+- **brique « Ajouter une information » globale** : le bloc « Informations
+  standard — Portée globale » (Personnalisation fiche interne) peut désormais
+  ajouter un champ **global** (même brique visuelle que par sous-ensemble /
+  référence, `new_field_category_id` absent = portée globale, backend inchangé) ;
+- **champs de saisie en fond BLANC** (`--isp-input` #fff + fallback sur la page
+  Règles QC hors `[data-isp]`) : fin du « crème sur crème » peu lisible ;
+  harmonisé QC / standard / sous-ensemble / référence (pied de carte réf gardé crème).
+
 ## 2.64.2
 
 **fix(api-mobile) : le menu déroulant « client » atteint enfin l'APK — suppression du module mort `mobile.py` (BLOQUANT prod).**
@@ -32,6 +54,7 @@ Suite du pattern `app/application/` (M2), à comportement STRICTEMENT identique 
 - `app/web/routes/serial.py` : plus aucun `db.commit()`/`db.rollback()` brut (la
   génération et le log d'export vivent dans les use-cases ; `serials_action` utilisait
   déjà le context manager `transaction`).
+
 ## 2.64.0
 
 **feat(qualite) : Règles QC harmonisées (design réf/désignation) + sous-ensemble sans QC possible.**

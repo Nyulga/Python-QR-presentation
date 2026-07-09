@@ -8,7 +8,9 @@
 [data-isp] {
   --isp-cream: #f1ebde;
   --isp-card: #fff;
-  --isp-input: #faf6ec;
+  /* Champs de saisie en BLANC (avant : crème #faf6ec = « crème sur crème »,
+     peu lisible sur la page). Le pied de carte réf garde son crème (override). */
+  --isp-input: #fff;
   --isp-ghost: #efe7d6;
   --isp-ink: #17233a;
   --isp-muted: #7c7663;
@@ -87,13 +89,34 @@
 .qc-switch input:checked + .qc-slider::before { left: 21px; }
 .qc-switch input:focus-visible + .qc-slider { outline: 2px solid var(--isp-sel, #1267d8); outline-offset: 2px; }
 
-/* Ligne d'ajout d'information (pointillé) */
+/* Cadre d'ajout d'information : fond BLANC (avant : transparent = crème de la
+   page qui transparaissait -> « crème sur crème »). Pointillé conservé. */
 .isp-add {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  border: 1px dashed #c9b98c; border-radius: 14px; padding: 11px 13px;
+  background: #fff; border: 1px dashed #c9b98c; border-radius: 14px; padding: 11px 13px;
 }
-.isp-add__input { flex: 1; min-width: 160px; border: none; background: transparent; font-size: 14px; outline: none; }
+/* Champs de saisie dans le cadre blanc : bord un peu plus marqué pour rester
+   lisibles sur fond blanc (blanc sur blanc sinon). */
+.isp-add__input { flex: 1; min-width: 160px; background: #fff; border: 1px solid #d8ccae; border-radius: 9px; padding: 8px 11px; font-size: 14px; outline: none; }
 .isp-add__label { font-size: 11.5px; font-weight: 700; color: #8a7a52; }
+
+/* Grille d'ajout d'étape QC : 3 colonnes alignées (Ordre ét. / Nom étape /
+   Premier contrôle). Les .isp-optinput portent min-width:150px, qui débordait
+   la colonne « Ordre ét. » (90px) et cassait l'alignement — on le neutralise ici. */
+.qc-addgrid { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+.qc-addcol { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.qc-addcol .isp-add__label { display: block; }
+.qc-addgrid .isp-optinput { min-width: 0; max-width: none; width: 100%; }
+@media (max-width: 680px) { .qc-addgrid { grid-template-columns: 1fr; } }
+
+/* Contrôle / étape ajouté « en direct » (avant enregistrement) — même principe
+   que l'ajout de valeurs Réf/Désignation (côté client, un seul « Enregistrer »). */
+.qc-newctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0;
+  border: 1px dashed var(--isp-fab-tx, #1f8a5b); border-radius: 12px; padding: 8px 12px;
+  background: rgba(31, 138, 91, .06); }
+.qc-newctrl .isp-optinput { flex: 1; min-width: 220px; max-width: none; }
+.qc-newstep { border: 1px dashed var(--isp-fab-tx, #1f8a5b); border-radius: 14px; }
+.qc-switch-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--isp-muted2, #8a7a52); }
 
 /* Sélecteur segmenté « Remplie en » (2 options) */
 .isp-seg { display: inline-flex; background: #f4efe1; border: 1px solid #e6dcc3; border-radius: 9px; padding: 3px; }
@@ -144,7 +167,7 @@
 .isp-pill-x { border: none; background: none; color: #b7ad94; font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }
 .isp-empty { font-size: 13px; font-style: italic; color: #a89d82; }
 
-.isp-refcard__foot { background: var(--isp-input); border-top: 1px solid #efe6d3; padding: 11px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.isp-refcard__foot { background: #faf6ec; border-top: 1px solid #efe6d3; padding: 11px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .isp-refstate { font-size: 13px; font-weight: 700; color: #5b5030; }
 
 /* Sélection de la référence affichée dans l'aperçu (Lot C, v2.38.0). */
@@ -182,7 +205,7 @@
 .isp-opts { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
 .isp-optlist { display: flex; flex-direction: column; gap: 6px; }
 .isp-optrow { display: flex; align-items: center; gap: 8px; }
-.isp-optinput { flex: 1; min-width: 150px; max-width: 340px; background: var(--isp-input); border: 1px solid var(--isp-border); border-radius: 9px; padding: 7px 11px; font-size: 13.5px; outline: none; }
+.isp-optinput { flex: 1; min-width: 150px; max-width: 340px; background: #fff; border: 1px solid #d8ccae; border-radius: 9px; padding: 7px 11px; font-size: 13.5px; outline: none; }
 .isp-optrow .isp-pill-x { font-size: 18px; color: var(--isp-red-tx); }
 .isp-opt-hint { font-size: 12px; color: var(--isp-muted2); margin: 1px 0 0; }
 
