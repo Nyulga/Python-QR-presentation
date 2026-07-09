@@ -17,7 +17,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.domain.constants import DELIVERY_NOTE_SERIAL_PREFIX
-from app.domain.models import DeliveryNote, utc_now
+from app.domain.models import DeliveryNote, DeliveryNotePhoto, utc_now
 
 
 class DeliveryNoteRepository:
@@ -135,6 +135,89 @@ class DeliveryNoteRepository:
             "rows": snapshot["rows"],
             "bundles": snapshot["bundles"],
         }
+
+    # ── Photos d'emballage (#9) — traçabilité interne, contenu en base ──────
+    _ALLOWED_PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
+    MAX_PHOTO_BYTES = 8 * 1024 * 1024  # 8 Mo / photo
+    MAX_PHOTOS_PER_NOTE = 30
+
+    def add_photo(
+        self,
+        delivery_note_id: int,
+        image: bytes,
+        content_type: str,
+        filename: str,
+        user: Any,
+    ) -> tuple[bool, str, int | None]:
+        """Ajoute une photo d'emballage à un bon de livraison. Sans commit.
+
+        Retour : ``(ok, message, photo_id)``. Refuse un type non-image, une photo
+        vide/trop lourde, ou au-delà du quota par bon.
+        """
+        ctype = str(content_type or "").split(";")[0].strip().lower()
+        if ctype not in self._ALLOWED_PHOTO_TYPES:
+            return False, "Format non supporté (JPEG, PNG, WEBP ou HEIC).", None
+        if not image:
+            return False, "Photo vide.", None
+        if len(image) > self.MAX_PHOTO_BYTES:
+            return False, "Photo trop lourde (max 8 Mo).", None
+        if self.count_photos(delivery_note_id) >= self.MAX_PHOTOS_PER_NOTE:
+            return False, f"Maximum {self.MAX_PHOTOS_PER_NOTE} photos par bon de livraison.", None
+        photo = DeliveryNotePhoto(
+            delivery_note_id=delivery_note_id,
+            image=image,
+            content_type=ctype,
+            filename=str(filename or "")[:200] or None,
+            uploaded_by_user_id=getattr(user, "id", None),
+            uploaded_by_username=getattr(user, "username", None),
+        )
+        self.db.add(photo)
+        self.db.flush()
+        return True, "Photo ajoutée.", photo.id
+
+    def count_photos(self, delivery_note_id: int) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(DeliveryNotePhoto)
+                .where(DeliveryNotePhoto.delivery_note_id == delivery_note_id)
+            )
+            or 0
+        )
+
+    def photos_for_note(self, delivery_note_id: int) -> list[dict[str, Any]]:
+        """Métadonnées des photos (SANS le binaire) pour l'affichage/traçabilité."""
+        rows = self.db.scalars(
+            select(DeliveryNotePhoto)
+            .where(DeliveryNotePhoto.delivery_note_id == delivery_note_id)
+            .order_by(DeliveryNotePhoto.id)
+        ).all()
+        return [
+            {
+                "id": p.id,
+                "content_type": p.content_type or "image/jpeg",
+                "filename": p.filename or "",
+                "uploaded_by": p.uploaded_by_username or "",
+                "created_at": p.created_at,
+            }
+            for p in rows
+        ]
+
+    def get_photo(self, photo_id: int) -> tuple[bytes, str] | None:
+        """Contenu binaire + type d'une photo (service du fichier), ou None."""
+        photo = self.db.get(DeliveryNotePhoto, photo_id)
+        if photo is None or not photo.image:
+            return None
+        return bytes(photo.image), (photo.content_type or "image/jpeg")
+
+    def delete_photo(self, photo_id: int) -> bool:
+        """Supprime une photo. Sans commit. Retour : supprimée ?"""
+        photo = self.db.get(DeliveryNotePhoto, photo_id)
+        if photo is None:
+            return False
+        self.db.delete(photo)
+        self.db.flush()
+        return True
 
     def delete(self, serial: str) -> dict[str, Any] | None:
         note = self.db.scalar(

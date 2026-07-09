@@ -19,6 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -621,6 +622,36 @@ class DeliveryNote(Base):
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
     created_by_username: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class DeliveryNotePhoto(Base):
+    """Photo d'emballage d'un bon de livraison (#9).
+
+    Prise à l'expédition (app mobile) pour documenter le colis. Rattachée au bon
+    de livraison (traçabilité INTERNE uniquement — jamais publiée sur le miroir).
+    Le contenu binaire est stocké en base (même choix que le PDF de procédure QC),
+    ce qui évite tout volume disque et fonctionne en conteneur read-only.
+    """
+
+    __tablename__ = "delivery_note_photos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    delivery_note_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("delivery_notes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # LONGBLOB sur MariaDB (LargeBinary seul = BLOB 64 Ko, trop petit pour une photo).
+    image: Mapped[bytes] = mapped_column(
+        LargeBinary().with_variant(mysql.LONGBLOB(), "mysql"), nullable=False
+    )
+    content_type: Mapped[str | None] = mapped_column(String(100))
+    filename: Mapped[str | None] = mapped_column(String(200))
+    uploaded_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    uploaded_by_username: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
     )

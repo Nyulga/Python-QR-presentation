@@ -96,5 +96,47 @@
     </div>
   </div>
 
+  {# ═══ Photos d'emballage (#9) — traçabilité interne ═══ #}
+  <div class="ds-panel" style="margin-top:18px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("delivery_note.photos_title", "Photos d'emballage") }}</span>
+      <span class="ds-badge">{{ photos | length }}</span>
+    </div>
+    <div style="padding:16px 20px">
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_help("delivery_note.photos_help", "Photos du colis prises à l'expédition (app mobile ou ci-dessous). Traçabilité interne — jamais publiées.") }}</p>
+
+      {% if photos %}
+        <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px">
+          {% for photo in photos %}
+            <figure style="margin:0;width:150px">
+              <a href="/logistique/delivery-note/photo/{{ photo.id }}" target="_blank" rel="noopener">
+                <img src="/logistique/delivery-note/photo/{{ photo.id }}" alt="Photo d'emballage {{ photo.id }}" style="width:150px;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block">
+              </a>
+              <figcaption style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;font-size:11px;color:var(--text-muted)">
+                <span>{{ photo.uploaded_by or "—" }}</span>
+                <form method="post" action="/logistique/delivery-note/photo/{{ photo.id }}/delete" data-confirm="{{ ui_text('delivery_note.photo_delete_confirm', 'Supprimer cette photo ?') }}" style="margin:0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="serial" value="{{ note.serial }}">
+                  <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("delivery_note.photo_delete", "Supprimer") }}</button>
+                </form>
+              </figcaption>
+            </figure>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("delivery_note.photos_empty", "Aucune photo pour ce bon de livraison.") }}</p>
+      {% endif %}
+
+      <form method="post" action="/logistique/delivery-note/{{ note.serial }}/photos" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input class="pps-file" type="file" name="photo" accept="image/png,image/jpeg,image/webp,image/heic" multiple>
+        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">add_a_photo</span>
+          {{ ui_edit("delivery_note.photo_add", "Ajouter des photos") }}
+        </button>
+      </form>
+    </div>
+  </div>
+
 </div>
 {% endblock %}

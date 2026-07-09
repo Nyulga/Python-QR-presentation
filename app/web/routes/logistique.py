@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
 from app.application.logistique import (
+    ajouter_photo_bon_livraison,
     appliquer_et_valider_champs_logistique,
     enregistrer_champs_logistique,
     expedier_produits,
@@ -20,6 +21,7 @@ from app.application.logistique import (
     order_number_from_form,
     supprimer_bon_livraison,
     supprimer_bundle,
+    supprimer_photo_bon_livraison,
     tracer_export_etiquette_bundle,
 )
 from app.core.config import get_settings
@@ -360,7 +362,8 @@ async def logistique_delivery_note(
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    note = DeliveryNoteRepository(db).find_by_serial(normalize_serial(serial))
+    repo = DeliveryNoteRepository(db)
+    note = repo.find_by_serial(normalize_serial(serial))
     if note is None:
         return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
     return render(
@@ -373,8 +376,78 @@ async def logistique_delivery_note(
             "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "note": note,
+            # #9 photos d'emballage (traçabilité interne).
+            "photos": repo.photos_for_note(int(note["id"])),
         },
     )
+
+
+@router.get("/logistique/delivery-note/photo/{photo_id}", name="logistique_delivery_note_photo")
+async def logistique_delivery_note_photo(
+    request: Request, photo_id: int, db: Session = Depends(get_db)
+):
+    """Sert le binaire d'une photo d'emballage (interne, authentifié)."""
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    result = DeliveryNoteRepository(db).get_photo(photo_id)
+    if result is None:
+        return Response(status_code=404)
+    image, content_type = result
+    return Response(content=image, media_type=content_type)
+
+
+@router.post("/logistique/delivery-note/{serial}/photos", name="logistique_delivery_note_photo_add")
+async def logistique_delivery_note_photo_add(
+    request: Request, serial: str, db: Session = Depends(get_db)
+):
+    """Ajoute une (ou plusieurs) photo(s) d'emballage à un bon de livraison (web)."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    note = DeliveryNoteRepository(db).find_by_serial(clean)
+    if note is None:
+        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+    uploads = [u for u in form.getlist("photo") if getattr(u, "filename", "")]
+    if not uploads:
+        return redirect_to(f"/logistique/delivery-note/{clean}", msg="Aucune photo fournie.")
+    added, last_message = 0, ""
+    for upload in uploads:
+        content = await upload.read()
+        ok, last_message, _ = ajouter_photo_bon_livraison(
+            db,
+            user,
+            int(note["id"]),
+            content,
+            getattr(upload, "content_type", "") or "",
+            getattr(upload, "filename", "") or "photo.jpg",
+        )
+        if ok:
+            added += 1
+    message = f"{added} photo(s) ajoutée(s)." if added else last_message
+    return redirect_to(f"/logistique/delivery-note/{clean}", msg=message)
+
+
+@router.post(
+    "/logistique/delivery-note/photo/{photo_id}/delete", name="logistique_delivery_note_photo_delete"
+)
+async def logistique_delivery_note_photo_delete(
+    request: Request, photo_id: int, db: Session = Depends(get_db)
+):
+    """Supprime une photo d'emballage (retour vers le bon de livraison)."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    supprimer_photo_bon_livraison(db, user, photo_id)
+    back = normalize_serial(str(form.get("serial", "")))
+    if back:
+        return redirect_to(f"/logistique/delivery-note/{back}", msg="Photo supprimée.")
+    return redirect_to("/logistique/bons-livraison", msg="Photo supprimée.")
 
 
 @router.get("/logistique/delivery-note/{serial}.pdf", name="logistique_delivery_note_pdf")

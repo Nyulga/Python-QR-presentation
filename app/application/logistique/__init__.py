@@ -27,13 +27,19 @@ from app.application.logistique.champs_logistique_mobile import (
     appliquer_et_valider_champs_logistique_mobile,
 )
 from app.application.logistique.expedier_produits import expedier_produits
+from app.application.logistique.photos_bon_livraison import (
+    ajouter_photo_bon_livraison,
+    supprimer_photo_bon_livraison,
+)
 
 __all__ = [
+    "ajouter_photo_bon_livraison",
     "appliquer_et_valider_champs_logistique",
     "appliquer_et_valider_champs_logistique_mobile",
     "enregistrer_champs_logistique",
     "expedier_produits",
     "finaliser_bon_livraison",
+    "supprimer_photo_bon_livraison",
     "logistique_displayed_custom_fields",
     "logistique_system_fields",
     "order_number_from_form",
