@@ -16,7 +16,7 @@
       <p>Exceptions non gérées capturées depuis l'intranet et le miroir public. Les secrets sont rédigés avant persistance.</p>
     </div>
     <div class="ds-ph-actions">
-      <span class="ds-badge">{{ total }} entrée(s){% if entries %} — {{ total - (entries | selectattr('resolved') | list | length) }} non résolue(s){% endif %}</span>
+      <span class="ds-badge">{{ total }} entrée(s) — {{ unresolved_total }} non résolue(s)</span>
       <form method="post" action="/admin/bugs/purge" data-confirm="Supprimer toutes les entrées du journal ? Cette action est irréversible.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
@@ -69,6 +69,8 @@
             <tr>
               <th>#</th>
               <th>Date</th>
+              <th>Gravité</th>
+              <th>Catégorie</th>
               <th>Source</th>
               <th>Méthode / Chemin</th>
               <th>Exception</th>
@@ -82,6 +84,18 @@
               <tr class="{% if entry.resolved %}bug-resolved{% else %}bug-open{% endif %}">
                 <td><a href="/admin/bugs/{{ entry.id }}" class="code-link">#{{ entry.id }}</a></td>
                 <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ entry.created_at | local_datetime }}</td>
+                <td>
+                  {% if entry.severity == "critical" %}
+                    <span class="pg-chip pg-chip-critical"><span class="pg-chip-dot"></span>Critique</span>
+                  {% elif entry.severity == "warning" %}
+                    <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>Avertissement</span>
+                  {% elif entry.severity == "info" %}
+                    <span class="pg-chip pg-chip-blue"><span class="pg-chip-dot"></span>Info</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Erreur</span>
+                  {% endif %}
+                </td>
+                <td><span class="pg-chip pg-chip-gray">{{ entry.category }}</span></td>
                 <td>
                   <span class="pg-chip {% if entry.source == 'public' %}pg-chip-warn{% else %}pg-chip-gray{% endif %}">
                     <span class="pg-chip-dot"></span>{{ entry.source }}

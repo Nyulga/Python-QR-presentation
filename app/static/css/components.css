@@ -644,6 +644,8 @@ body:not(.login-page):not(.public-product-page) input.toggle-input:checked,
 .pg-chip-blue  { color: var(--info);    background: rgba(37,99,235,.1); border: 1px solid rgba(37,99,235,.25); }
 .pg-chip-gray  { color: var(--neutral); background: rgba(91,107,122,.1); border: 1px solid rgba(91,107,122,.25); }
 .pg-chip-red   { color: var(--danger);  background: rgba(220,38,38,.08); border: 1px solid rgba(220,38,38,.28); }
+/* Gravité "critique" (journal des bugs) : plus appuyé que .pg-chip-red pour se distinguer visuellement de "error". */
+.pg-chip-critical { color: #fff; background: var(--danger); border: 1px solid var(--danger); }
 
 @media (max-width: 760px) {
   .pg-toolbar { gap: 8px; }

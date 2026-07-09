@@ -38,6 +38,10 @@ async def admin_bugs(
     unresolved = only_unresolved == "1"
     repo = ErrorLogRepository(db)
     total = repo.count(only_unresolved=unresolved, source=source, query=q)
+    # Compteur "non résolues" calculé en base sur tout le périmètre filtré (pas
+    # seulement la page courante affichée) — l'ancien calcul côté template
+    # (total - résolues de cette page) était faux dès la page 2 ou un filtre.
+    unresolved_total = repo.count(only_unresolved=True, source=source, query=q)
     entries = repo.list_recent(
         limit=_PER_PAGE, offset=offset, only_unresolved=unresolved, source=source, query=q
     )
@@ -52,6 +56,7 @@ async def admin_bugs(
             "message": msg,
             "entries": entries,
             "total": total,
+            "unresolved_total": unresolved_total,
             "page": page,
             "total_pages": total_pages,
             "source_filter": source,
@@ -99,7 +104,13 @@ async def admin_bug_resolve(
         return user
 
     resolved = str(form.get("resolved", "1")) == "1"
-    resoudre_bug(db, error_id, resolved)
+    resoudre_bug(
+        db,
+        error_id,
+        resolved,
+        resolved_by_user_id=user.id,
+        resolved_by_username=user.username,
+    )
     label = "resolue" if resolved else "rouverte"
     return redirect_to("/admin/bugs", msg=f"Entree #{error_id} marquee {label}.")
 

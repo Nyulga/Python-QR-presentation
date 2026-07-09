@@ -22,6 +22,7 @@ import re
 import traceback
 import uuid
 from contextvars import ContextVar
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -197,6 +198,7 @@ def build_error_record(
     """Prepare une entree de bug (deja redactee) prete a etre persistee."""
 
     tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    now = datetime.now(timezone.utc)
     return {
         "request_id": request_id or "-",
         "level": "ERROR",
@@ -209,6 +211,15 @@ def build_error_record(
         "traceback": _redact_str(tb)[:20000],
         "username": (username or "")[:150] or None,
         "client_ip": (client_ip or "")[:64] or None,
+        # Classement par defaut (Lot 1) : une exception non geree est toujours
+        # une "error" de categorie inconnue tant que le Lot 3 ne mappe pas les
+        # types d'exception vers une categorie metier plus precise.
+        "severity": "error",
+        "category": "unknown",
+        "status": "open",
+        "occurrence_count": 1,
+        "first_seen_at": now,
+        "last_seen_at": now,
     }
 
 

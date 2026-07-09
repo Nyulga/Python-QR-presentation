@@ -588,7 +588,15 @@ class DeliveryNote(Base):
 
 
 class ErrorLog(Base):
-    """Journal des bugs applicatifs : exceptions non gerees (intranet + public)."""
+    """Journal des bugs applicatifs : exceptions non gerees (intranet + public).
+
+    Depuis la migration 0013 (campagne observabilite), la table porte aussi le
+    socle des Lots 2-4 : regroupement par empreinte (``fingerprint`` /
+    ``occurrence_count``), contexte enrichi redige (``environment``,
+    ``app_version``, ``user_agent``, etc.) et workflow de resolution
+    (``status`` remplace progressivement ``resolved``, conserve pour
+    compatibilite et garde en phase avec ``status``).
+    """
 
     __tablename__ = "error_logs"
 
@@ -607,4 +615,53 @@ class ErrorLog(Base):
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    # --- Classement (Lot 1) ---
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="error", server_default=text("'error'"), index=True
+    )
+    category: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="unknown", server_default=text("'unknown'"), index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="open", server_default=text("'open'"), index=True
+    )
+
+    # --- Regroupement (socle Lot 2) ---
+    fingerprint: Mapped[str | None] = mapped_column(String(64))
+    occurrence_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    # --- Contexte enrichi (socle Lot 3) ---
+    environment: Mapped[str | None] = mapped_column(String(30))
+    app_version: Mapped[str | None] = mapped_column(String(30))
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    route_name: Mapped[str | None] = mapped_column(String(150))
+    query_string_redacted: Mapped[str | None] = mapped_column(Text)
+    request_body_redacted: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    user_role: Mapped[str | None] = mapped_column(String(20))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    referer: Mapped[str | None] = mapped_column(String(255))
+
+    # --- Workflow de resolution (socle Lot 4) ---
+    resolved_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    resolved_by_username: Mapped[str | None] = mapped_column(String(150))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    resolution_comment: Mapped[str | None] = mapped_column(Text)
+    fixed_in_version: Mapped[str | None] = mapped_column(String(30))
+    linked_github_issue: Mapped[str | None] = mapped_column(String(255))
+    linked_github_pr: Mapped[str | None] = mapped_column(String(255))
+    linked_commit_sha: Mapped[str | None] = mapped_column(String(64))
+    ignored_reason: Mapped[str | None] = mapped_column(Text)
+    duplicate_of_error_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("error_logs.id", ondelete="SET NULL")
     )

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.67.0
+
+**feat(bugs) : Lot 1 de la campagne journal de bugs → observabilité — gravité/catégorie/statut, fix du compteur, workflow de résolution tracé.**
+
+- **migration `0014_error_logs_observability`** : étend `error_logs` avec le socle complet de la campagne (§5.1) — `severity`, `category`, `status`, et les colonnes préparant les Lots 2 à 4 (regroupement, contexte enrichi, workflow). Additive uniquement, `resolved` conservé et synchronisé avec `status`. Backfill des lignes historiques (`status` déduit de `resolved`, `first_seen_at`/`last_seen_at` = `created_at`) ;
+- **fix compteur "non résolues"** : `/admin/bugs` affichait un chiffre faux dès la page 2 ou avec un filtre (calcul côté template sur la page affichée). Le compteur est désormais calculé en base sur tout le périmètre filtré (`ErrorLogRepository.count(only_unresolved=True, …)`) ;
+- **classement par défaut** : toute exception non gérée est classée `severity="error"` / `category="unknown"` / `status="open"` (`build_error_record`), affiché en badges sur la liste et le détail ;
+- **workflow de résolution tracé** : résoudre une entrée mémorise qui (`resolved_by_user_id`/`username`) et quand (`resolved_at`) ; rouvrir efface ces informations. Affiché dans le détail du bug ;
+- **tests** : premiers tests du module (`tests/test_error_log_journal.py`, 19 cas) — droits d'accès (superadmin seul), repository (création, compteurs, filtres, workflow, compatibilité des lignes historiques), caractérisation de la redaction existante ;
+- **doc** : `docs/observabilite/journal_bugs.md` créée, mise à jour à chaque lot.
+
 ## 2.65.0
 
 **feat(qualite) : ajout « en direct » des contrôles / étapes QC (façon Réf/Désignation) + alignement du bloc d'ajout d'étape.**
