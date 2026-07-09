@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,6 +11,7 @@ from starlette.responses import RedirectResponse, Response
 from app.application.settings import (
     definir_procedure_pdf,
     enregistrer_assets_fiche_publique,
+    enregistrer_client,
     enregistrer_identite_plaque,
     enregistrer_message_accueil,
     enregistrer_regles_qc,
@@ -38,7 +38,6 @@ from app.domain.repositories import (
     ClientRepository,
     NameplateRepository,
     ProductFieldRepository,
-    ProductLogger,
     QualityControlRuleRepository,
     ReferenceRepository,
 )
@@ -584,9 +583,8 @@ async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends
 # --------------------------------------------------------------------------
 # Fiche Client (v2.63.0) : registre des clients (nom, adresse, contact SAV).
 # Chaque client porte son email SAV ; le champ « client » des produits pointe ici.
+# La validation + les mutations vivent dans app/application/settings/clients.py.
 # --------------------------------------------------------------------------
-
-_CLIENT_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _clients_context(db: Session, user: Any, message: str = "") -> dict[str, Any]:
@@ -625,37 +623,5 @@ async def settings_clients_save(request: Request, db: Session = Depends(get_db))
     if isinstance(user, RedirectResponse):
         return user
 
-    action = str(form.get("action", "create")).strip()
-    repo = ClientRepository(db)
-
-    if action == "delete":
-        repo.delete(filter_int(form.get("client_id", 0)))
-        ProductLogger(db).log(user, "*", "client_deleted", None, None)
-        db.commit()
-        return _clients_response(request, db, user, "Client supprime.")
-
-    nom = str(form.get("nom", "")).strip()
-    email = str(form.get("email_sav", "")).strip()
-    if not nom:
-        return _clients_response(request, db, user, "Nom du client obligatoire.")
-    # Email SAV facultatif ; s'il est saisi, il doit être valide.
-    if email and not _CLIENT_EMAIL_RE.fullmatch(email):
-        return _clients_response(request, db, user, "Email SAV invalide.")
-    data = {
-        "nom": nom,
-        "adresse": str(form.get("adresse", "")).strip(),
-        "email_sav": email,
-        "telephone": str(form.get("telephone", "")).strip(),
-        "site_url": str(form.get("site_url", "")).strip(),
-        "actif": str(form.get("actif", "")).strip() == "1",
-    }
-    if action == "update":
-        repo.update(filter_int(form.get("client_id", 0)), data)
-        message = "Client mis a jour."
-    else:
-        if repo.create(data) is None:
-            return _clients_response(request, db, user, "Ce client existe déjà.")
-        message = "Client ajoute."
-    ProductLogger(db).log(user, "*", "client_saved", None, {"nom": nom})
-    db.commit()
+    message = enregistrer_client(db, user, form)
     return _clients_response(request, db, user, message)

@@ -61,6 +61,41 @@ du bloc plaque, refonte du template public.
   50 tests de non-régression verts (attributs/réf/réglages).
 
 Étape suivante : synchro miroir du bloc plaque + refonte du template public.
+## 2.66.1
+
+**refactor(architecture) : zéro transaction en présentation — campagne « vague 3 » (lots 0-6).**
+
+Refactor **iso-fonctionnel** : tous les `commit()` / `rollback()` de
+`app/web/routes/` et `app/api/routes/` (21 commit + 4 rollback au départ) sont
+déplacés vers des cas d'usage `app/application/` ; la décision transactionnelle
+sort aussi du domaine (`product_save.py`). Aucun changement de comportement.
+
+- **verrou CI** (`tests/test_architecture_garde_fous.py`) : sentinelle allowlist
+  « zéro transaction en présentation » (allowlist désormais **vide, ∅**) +
+  anti-shadowing (PR #28) ; toute réapparition d'un `commit()`/`rollback()` en
+  route casse la CI ;
+- **API produits / utilisateurs** : `api/routes/product.py`, `users.py` →
+  `app/application/product/` & `utilisateurs/` ;
+- **API mobile fin de fab / logistique** (contrat APK figé) : `mobile/manufacturing.py`,
+  `mobile/logistique.py` → `app/application/manufacturing/fin_fabrication_mobile.py`,
+  `app/application/logistique/champs_logistique_mobile.py` (+ réutilisation de
+  `finaliser_bon_livraison`) ; succès partiels, erreurs HTTP-200 et rollbacks
+  conditionnels reproduits à l'identique ;
+- **API numéros de série** : `api/routes/serial.py` → `app/application/serials/`
+  (génération mobile, administration corbeille, trace d'export) ;
+- **Web+API contrôle qualité / réglages / admin** : `web/routes/quality.py`,
+  `api/routes/quality.py`, `settings.py` (Fiche Client), `admin.py` → nouveaux
+  paquets `app/application/qualite/`, `settings/clients.py`,
+  `raccourcis.enregistrer_vue_rapide` ; `_selected_category` (crée un sous-ensemble
+  → écriture BD) migre en `app/application/catalogue/` ;
+- **domaine propre** : `ProductSaveService.persist` ne commit plus (flush final
+  conservé) ; nouveau cas d'usage `app/application/product/enregistrer_produit`
+  porte le commit ; docstring `repositories/reference.py` corrigée ;
+- **preuves** : contrat de routes inchangé (134 décorateurs `@router` identiques
+  à la base) ; suite complète verte (testcontainers MariaDB) ; ruff 0. Exceptions
+  d'infrastructure documentées et conservées : `core/uow.py` (le pattern),
+  `main.py` (job démarrage/synchro), `core/logging.py` (purge journaux),
+  `domain/public_mirror.py` (moteur de synchro miroir).
 
 ## 2.66.0
 

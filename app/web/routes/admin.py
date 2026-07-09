@@ -18,7 +18,6 @@ from app.core.security import (
 from app.core.templating import render, route_path
 from app.domain.constants import (
     ADMIN_ROLES,
-    MISSING_ARTICLE_CHOICE,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
@@ -47,7 +46,9 @@ from app.domain.repositories import (
 from app.domain.services import ProductCatalogService, RolePolicy
 
 from app.web.routes.access_control import require_web_user
-from app.web.routes.category_selection import _selected_category
+from app.application.catalogue import _selected_category
+from app.application.product import enregistrer_produit, signaler_article_manquant
+from app.application.raccourcis import enregistrer_vue_rapide
 from app.web.routes.routing import redirect_to
 
 router = APIRouter()
@@ -140,11 +141,9 @@ async def admin_quick_view_save(request: Request, db: Session = Depends(get_db))
     user = require_web_user(request, db, SCAN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    # Cases cochées = boutons VISIBLES ; on stocke le complément (les masqués).
-    all_keys = {"non_affecte", "stock", "sav", "corbeille", "qc_ok", "qc_a_traiter", "non_conforme"}
+    # Cases cochées = boutons VISIBLES ; le cas d'usage persiste le complément.
     visible = {str(k) for k in form.getlist("qv_visible")}
-    UserQuickViewRepository(db).save_hidden(user.id, sorted(all_keys - visible))
-    db.commit()
+    enregistrer_vue_rapide(db, user.id, visible)
     return redirect_to("/admin", msg="Vue rapide mise à jour.")
 
 
@@ -166,7 +165,6 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
 
     products = ProductRepository(db)
     categories = CategoryRepository(db)
-    logger = ProductLogger(db)
     serial = normalize_serial(form.get("serial", ""))
     if not serial or not is_valid_serial(serial):
         raise HTTPException(status_code=400, detail="Numero de serie obligatoire.")
@@ -207,20 +205,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             msg="Choisis un sous-ensemble avant d'enregistrer.",
         )
     if is_missing_article_choice(product_name):
-        ProductAlertRepository(db).create_missing_article(
-            serial,
-            user,
-            MISSING_ARTICLE_CHOICE,
-            str(form.get("commentaire", "")).strip(),
-        )
-        logger.log(
-            user,
-            serial,
-            "missing_article_alert",
-            old_snapshot,
-            {"requested": MISSING_ARTICLE_CHOICE},
-        )
-        db.commit()
+        signaler_article_manquant(db, user, serial, str(form.get("commentaire", "")).strip(), old_snapshot)
         return redirect_to(
             "/admin",
             sn=serial,
@@ -308,7 +293,8 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
         else:
             custom_form_values[field_id] = str(form.get(f"custom_field_{field_id}", "")).strip()
 
-    result = ProductSaveService(db).persist(
+    result = enregistrer_produit(
+        db,
         ProductSaveCommand(
             serial=serial,
             product_name=product_name,
@@ -324,6 +310,6 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             is_admin=policy.is_admin,
             user=user,
             custom_form_values=custom_form_values,
-        )
+        ),
     )
     return redirect_to("/products/create", sn=serial, msg=result.message)

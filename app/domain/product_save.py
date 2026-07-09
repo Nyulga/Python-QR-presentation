@@ -11,8 +11,12 @@ elles attrapent ``ProductStockTransitionError`` et la traduisent dans leur
 format (``redirect_to`` ou ``ApiError``).
 
 Phase 2 : le cœur ``upsert_admin`` / ``upsert_operator`` vit maintenant ici avec
-les champs personnalises, les logs, le reset QC et le commit. Ce chemin execute du
-SQL MySQL ``ON DUPLICATE KEY UPDATE`` : il garde donc un filet MariaDB dedie.
+les champs personnalises, les logs et le reset QC. Ce chemin execute du SQL MySQL
+``ON DUPLICATE KEY UPDATE`` : il garde donc un filet MariaDB dedie.
+
+⚠️ Vague 3 (SKILL §15) : ce service NE décide PLUS de la transaction (plus de
+``commit``). La validation appartient au cas d'usage application
+``app.application.product.enregistrer_produit`` qui l'enveloppe.
 """
 
 from __future__ import annotations
@@ -145,8 +149,9 @@ class ProductSaveService:
         """Applique le cœur de sauvegarde produit, identique web et mobile (A09).
 
         Upsert (admin/opérateur) + valeurs de champs personnalisés + journalisation
-        (action, réinitialisation QC si le sous-ensemble change) + commit. Le
-        parsing d'entrée et le formatage de la réponse restent dans les routes.
+        (action, réinitialisation QC si le sous-ensemble change). NE commit PAS : la
+        transaction est portée par le cas d'usage appelant (``enregistrer_produit``).
+        Le parsing d'entrée et le formatage de la réponse restent dans les routes.
 
         ⚠️ L'upsert utilise ``INSERT … ON DUPLICATE KEY UPDATE`` (dialecte MySQL) :
         à valider en intégration MariaDB/testcontainers (pas exécutable sur SQLite).
@@ -215,7 +220,13 @@ class ProductSaveService:
                 )
         if custom_changed:
             logger.log(command.user, command.serial, "custom_fields_updated", custom_old, custom_new)
-        self.db.commit()
+        # Flush final (PAS de commit — SKILL §15/§3.1 : le domaine synchronise ses
+        # écritures mais ne décide pas de la transaction). Rend TOUTES les écritures
+        # (y compris les journaux ci-dessus) visibles dans la session courante avant
+        # que le cas d'usage appelant (``app.application.product.enregistrer_produit``)
+        # ne porte le ``commit``. En production (autoflush actif) c'est un no-op ; il
+        # garantit la cohérence même quand l'autoflush est désactivé.
+        self.db.flush()
 
         return ProductSaveResult(
             action=action,
