@@ -16,8 +16,6 @@ from app.core.dates import format_local_datetime
 from app.core.security import (
     ApiError,
     csrf_token,
-    is_valid_serial_prefix,
-    normalize_serial,
     safe_csv_cell,
     verify_api_csrf,
 )
@@ -30,13 +28,16 @@ from app.domain.models import User
 from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
-    ProductLogger,
     ProductRepository,
     SerialGenerationRepository,
-    product_dict,
 )
-from app.domain.services import build_public_token_url, SerialService
+from app.domain.services import build_public_token_url
 
+from app.application.serials import (
+    executer_action_serials_mobile,
+    generer_numeros_serie_mobile,
+    tracer_export_serials,
+)
 from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
 from app.api.routes.request_parsing import request_data
 
@@ -44,21 +45,6 @@ router = APIRouter()
 settings = get_settings()
 
 DEFAULT_SERIAL_QUANTITY = 189
-
-
-MAX_SERIAL_QUANTITY = 5000
-
-
-def _parse_quantity(raw: object) -> tuple[int, str | None]:
-    try:
-        quantity = int(str(raw or "").strip())
-    except ValueError:
-        return 0, "Quantite invalide. Saisis un nombre entier."
-    if quantity < 1:
-        return quantity, "Quantite invalide. Minimum 1 numero."
-    if quantity > MAX_SERIAL_QUANTITY:
-        return quantity, f"Quantite invalide. Maximum {MAX_SERIAL_QUANTITY} numeros."
-    return quantity, None
 
 
 def _serial_url(serial: str, db: Session) -> str:
@@ -175,14 +161,9 @@ def _serial_generation_xls(db: Session, user: User, generation_id: int) -> dict[
             ]
         )
 
-    ProductLogger(db).log(
-        user,
-        generation.first_serial or f"generation-{generation.id}",
-        "serials_exported",
-        None,
-        {"generation_id": generation.id, "rows": len(generations.items(generation.id))},
-    )
-    db.commit()
+    # Trace d'audit de l'export + transaction déléguées au cas d'usage (le rendu du
+    # fichier XLS reste ici, en présentation).
+    tracer_export_serials(db, user, generation, len(data_rows))
     xls_text = _xls_table(
         ["serial", "qr_url", "generation_id", "generated_at", "generated_by", "prefix"],
         data_rows,
@@ -231,76 +212,24 @@ async def mobile_serials_generate_store(request: Request, db: Session = Depends(
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
 
-    products = ProductRepository(db)
-    quantity, quantity_error = _parse_quantity(data.get("quantite"))
-    prefix = normalize_serial(data.get("prefixe", ""))
-    separator = ""
-    start_raw = normalize_serial(data.get("numero_depart", ""))
-    errors: list[str] = []
-    result: list[dict[str, Any]] = []
-
-    if not prefix:
-        errors.append("Prefixe obligatoire.")
-    elif not is_valid_serial_prefix(prefix):
-        errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
-    if quantity_error:
-        errors.append(quantity_error)
-    try:
-        SerialService.split_start(start_raw)
-    except ValueError:
-        errors.append(
-            "Numero de depart invalide. Il doit se terminer par des chiffres, "
-            "par exemple 00001 ou A00001."
-        )
-
-    generation = None
-    if not errors:
-        serials = SerialService(products).build_range(prefix, separator, start_raw, quantity)
-        existing = products.existing_serials(serials)
-        if existing:
-            errors.append(
-                "Generation annulee : doublon(s) deja presents : "
-                + ", ".join(existing[:10])
-                + ("..." if len(existing) > 10 else "")
-            )
-        else:
-            for serial in serials:
-                products.insert_generated(serial, user)
-                result.append(
-                    {
-                        "serial": serial,
-                        "produit": UNASSIGNED_PRODUCT,
-                        "statut": UNASSIGNED_STATUS,
-                        "url": _serial_url(serial, db),
-                    }
-                )
-            generation = SerialGenerationRepository(db).create(user, prefix, serials)
-            ProductLogger(db).log(
-                user,
-                serials[0],
-                "serials_generated",
-                None,
-                {
-                    "generation_id": generation.id,
-                    "quantity": len(serials),
-                    "prefix": prefix,
-                    "separator": separator,
-                    "first_serial": serials[0],
-                    "last_serial": serials[-1],
-                },
-            )
-
-    if errors:
-        db.rollback()
-    else:
-        db.commit()
-
+    serials, errors, generation_id = generer_numeros_serie_mobile(db, user, data)
+    # Lignes affichées (avec lien QR à jeton opaque) construites en présentation ;
+    # non vides seulement en cas de succès (``serials`` vide si erreurs).
+    result = [
+        {
+            "serial": serial,
+            "produit": UNASSIGNED_PRODUCT,
+            "statut": UNASSIGNED_STATUS,
+            "url": _serial_url(serial, db),
+        }
+        for serial in serials
+    ]
     return {
         "csrf_token": csrf_token(request),
         "message": f"{len(result)} numero(s) genere(s).",
         "errors": errors,
         "result": result,
-        "generation_id": generation.id if generation else None,
+        "generation_id": generation_id,
     }
 
 
@@ -324,80 +253,9 @@ async def mobile_serials_action(request: Request, db: Session = Depends(get_db))
     data = await request_data(request)
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
-    products = ProductRepository(db)
-    logger = ProductLogger(db)
-    action = str(data.get("action", ""))
-    message = "Action inconnue."
-
-    if action == "delete_serial":
-        serial = normalize_serial(data.get("serial", ""))
-        old = products.find_active_by_serial(serial) if serial else None
-        count = products.soft_delete_by_serial(serial, user) if serial else 0
-        if old:
-            logger.log(user, serial, "deleted", product_dict(old), {"source": "mobile_serials"})
-        message = f"{count} produit deplace dans la corbeille."
-
-    elif action == "delete_prefixe":
-        prefix = normalize_serial(data.get("delete_prefixe", ""))
-        if not prefix or not is_valid_serial_prefix(prefix):
-            raise ApiError(400, "Prefixe invalide.")
-        count = products.soft_delete_by_prefix(prefix, user)
-        logger.log(user, prefix, "bulk_deleted", None, {"type": "prefix", "prefix": prefix, "count": count})
-        message = f"{count} produit(s) avec le prefixe {prefix} deplace(s) dans la corbeille."
-
-    elif action == "delete_categorie":
-        category = str(data.get("delete_categorie", "")).strip()
-        count = products.soft_delete_by_category(category, user) if category else 0
-        logger.log(
-            user,
-            category[:100] or "*",
-            "bulk_deleted",
-            None,
-            {"type": "category", "category": category, "count": count},
-        )
-        message = f"{count} produit(s) de la categorie {category} deplace(s) dans la corbeille."
-
-    elif action == "delete_plage":
-        prefix = normalize_serial(data.get("plage_prefixe", ""))
-        start_raw = str(data.get("plage_debut", "")).strip()
-        end_raw = str(data.get("plage_fin", "")).strip()
-        if not prefix or not is_valid_serial_prefix(prefix) or not start_raw.isdigit() or not end_raw.isdigit():
-            raise ApiError(400, "Plage invalide.")
-        start = int(start_raw)
-        end = int(end_raw)
-        if start <= 0 or end < start or (end - start) > 10000:
-            raise ApiError(400, "Plage invalide ou trop grande. Maximum 10 000 numeros par action.")
-        width = max(len(start_raw), len(end_raw))
-        serials = [f"{prefix}{str(number).zfill(width)}" for number in range(start, end + 1)]
-        count = products.soft_delete_by_serials(serials, user)
-        logger.log(
-            user,
-            prefix,
-            "bulk_deleted",
-            None,
-            {"type": "range", "prefix": prefix, "start": start_raw, "end": end_raw, "count": count},
-        )
-        message = f"{count} produit(s) deplace(s) dans la corbeille pour la plage."
-
-    elif action == "restore_serial":
-        serial = normalize_serial(data.get("serial", ""))
-        old = products.find_any_by_serial(serial) if serial else None
-        count = products.restore_serial(serial, user)
-        if old:
-            logger.log(user, serial, "restored", product_dict(old), {"restored": count})
-        message = f"{count} produit restaure."
-
-    elif action == "restore_all":
-        count = products.restore_all(user)
-        logger.log(user, "*", "bulk_restored", None, {"count": count})
-        message = f"{count} produit(s) restaure(s)."
-
-    elif action == "empty_trash":
-        count = products.empty_trash()
-        logger.log(user, "*", "deleted", None, {"permanent": True, "count": count})
-        message = f"{count} produit(s) supprime(s) definitivement."
-
-    db.commit()
+    # Dispatch de l'action + transaction portés par le cas d'usage ; la route
+    # recharge ensuite le contexte « Gérer » et attache le message.
+    message = executer_action_serials_mobile(db, user, data)
     payload = await mobile_serials_manage(request, db=db)
     payload["message"] = message
     payload["csrf_token"] = csrf_token(request)
