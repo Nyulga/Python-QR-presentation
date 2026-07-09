@@ -111,15 +111,33 @@ def test_identity_form_persists(client, factory):
     assert page.status_code == 200
     token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
+    import json
+
+    template = [
+        {
+            "title": "Identité",
+            "rows": [
+                {"label": "Fabricant", "kind": "text", "value": "INNLED"},
+                {"label": "Contact", "kind": "text", "value": "contact@innled.fr"},
+            ],
+        },
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Statut", "kind": "field", "value": "statut"},
+                {"label": "Ignoré", "kind": "field", "value": "champ_inexistant"},
+            ],
+        },
+        {"title": "Conformité", "rows": [{"label": "", "kind": "specs", "value": ""}]},
+    ]
     resp = client.post(
         "/settings/nameplate-identity",
         data={
             "csrf_token": token,
             "nameplate_enabled": "1",
             "nameplate_made_in_france": "1",
-            # Champs d'identité LIBRES (personnalisables) : libellé + valeur parallèles.
-            "nameplate_field_label[]": ["Fabricant", "Contact", ""],
-            "nameplate_field_value[]": ["INNLED", "contact@innled.fr", "ignoré (sans libellé)"],
+            "template_json": json.dumps(template),
         },
         follow_redirects=False,
     )
@@ -129,12 +147,16 @@ def test_identity_form_persists(client, factory):
 
     db = factory()
     try:
-        identity = NameplateRepository(db).identity()
-        assert identity["enabled"] is True
-        assert identity["made_in_france"] is True
-        labels = [f["label"] for f in identity["fields"]]
-        assert labels == ["Fabricant", "Contact"]  # la ligne sans libellé est ignorée
-        assert identity["fields"][0]["value"] == "INNLED"
+        tpl = NameplateRepository(db).template()
+        assert tpl["enabled"] is True
+        assert tpl["made_in_france"] is True
+        titles = [s["title"] for s in tpl["sections"]]
+        assert titles == ["Identité", "Identification", "Conformité"]
+        # Section Identification : le champ produit inconnu est écarté.
+        id_fields = [r["value"] for r in tpl["sections"][1]["rows"]]
+        assert id_fields == ["serial", "statut"]
+        # Section Conformité : la ligne specs est conservée.
+        assert tpl["sections"][2]["rows"][0]["kind"] == "specs"
     finally:
         db.close()
 

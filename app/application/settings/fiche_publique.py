@@ -89,25 +89,30 @@ def enregistrer_identite_plaque(db: Session, form, user) -> None:  # type: ignor
     fiche publique. Les specs « Conformité » (par référence) sont gérées ailleurs
     (``enregistrer_specs_plaque_reference``).
     """
+    import json as _json
+
     repo = NameplateRepository(db)
-    labels = form.getlist("nameplate_field_label[]")
-    field_values = form.getlist("nameplate_field_value[]")
-    fields = [
-        {"label": str(label), "value": str(field_values[i]) if i < len(field_values) else ""}
-        for i, label in enumerate(labels)
-    ]
+    sections: list = []
+    raw = str(form.get("template_json", "") or "").strip()
+    if raw:
+        try:
+            parsed = _json.loads(raw)
+            if isinstance(parsed, list):
+                sections = parsed
+        except (ValueError, TypeError):
+            sections = []
     values = {
         "enabled": str(form.get("nameplate_enabled", "")).strip() == "1",
         "made_in_france": str(form.get("nameplate_made_in_france", "")).strip() == "1",
-        "fields": fields,
+        "sections": sections,
     }
-    repo.set_identity(values, user)
+    repo.set_template(values, user)
     ProductLogger(db).log(
         user,
         "*",
-        "nameplate_identity_updated",
+        "nameplate_template_updated",
         None,
-        {"enabled": values["enabled"], "field_count": len(fields)},
+        {"enabled": values["enabled"], "section_count": len(sections)},
     )
     db.commit()
 

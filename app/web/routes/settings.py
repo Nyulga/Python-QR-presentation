@@ -41,6 +41,7 @@ from app.domain.repositories import (
     QualityControlRuleRepository,
     ReferenceRepository,
 )
+from app.domain.repositories.nameplate import PRODUCT_FIELD_LABELS
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.public_assets import PublicAssetManager
 from app.domain.services import build_public_token_url
@@ -288,7 +289,8 @@ async def settings_public_product_sheet(
             "selected_family": selected_family,
             "public_assets": PublicAssetManager(settings).statuses(selected_family_id),
             "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
-            "nameplate_identity": NameplateRepository(db).identity(),
+            "nameplate_template": NameplateRepository(db).template(),
+            "nameplate_field_options": PRODUCT_FIELD_LABELS,
             "mirror_configured": bool(settings.mirror_database_url),
             "mirror_target": {
                 "host": settings.mirror_db_host,

@@ -506,9 +506,9 @@ class MirrorSyncService:
         # uniquement si la plaque est activée. Données publiques par nature (plaque
         # CE légalement visible) : aucune donnée interne/client exposée ici.
         nameplate_repo = NameplateRepository(self.source_db)
-        nameplate_identity = nameplate_repo.identity()
+        nameplate_template = nameplate_repo.template()
         nameplate_specs_by_ref: dict[int, list[dict[str, Any]]] = {}
-        if nameplate_identity["enabled"]:
+        if nameplate_template["enabled"]:
             ref_ids = [int(r["reference_id"]) for r in rows if r.get("reference_id")]
             nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(list(set(ref_ids)))
         mirror_rows: list[dict[str, Any]] = []
@@ -598,13 +598,27 @@ class MirrorSyncService:
             if client_sav is not None:
                 payload.append({"key": "_sav_email", "label": "", "value": client_sav.email_sav, "source": ""})
                 payload.append({"key": "_sav_title", "label": "", "value": client_sav.nom, "source": ""})
-            # #6 plaque signalétique : bloc méta (identité globale + specs de la
-            # référence du produit), publié seulement si la plaque est activée.
-            if nameplate_identity["enabled"]:
+            # #6 plaque signalétique : gabarit global RÉSOLU pour ce produit
+            # (text / field / specs-par-référence), publié si la plaque est activée.
+            if nameplate_template["enabled"]:
+                product_values = {
+                    "serial": row.get("serial"),
+                    "product_family": row.get("product_family"),
+                    "sous_ensemble": row.get("sous_ensemble"),
+                    "reference_code": row.get("reference_code"),
+                    "reference_designation": row.get("reference_designation"),
+                    "statut": row.get("statut"),
+                    "date_fab": row.get("date_fab"),
+                    "client": row.get("client"),
+                }
+                resolved_sections = NameplateRepository.resolve_sections(
+                    nameplate_template["sections"],
+                    product_values,
+                    nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
+                )
                 nameplate_block = {
-                    "fields": nameplate_identity["fields"],
-                    "made_in_france": nameplate_identity["made_in_france"],
-                    "specs": nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
+                    "sections": resolved_sections,
+                    "made_in_france": nameplate_template["made_in_france"],
                 }
                 payload.append({
                     "key": "_nameplate",

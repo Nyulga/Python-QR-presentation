@@ -1,11 +1,16 @@
 """Repo : plaque signalétique publique (#6).
 
-Deux portées :
-- **Identité fabricant GLOBALE** (Fabricant, Adresse, Téléphone, Contact,
-  « Made in France », activation) → stockée en JSON dans ``app_settings``
-  (clé ``nameplate_identity``). Commune à tous les produits.
-- **Specs « Conformité » PAR RÉFÉRENCE** (libellé + valeur, ordonnées) →
-  table ``reference_nameplate_specs``.
+La plaque est **entièrement personnalisable** depuis l'app (rien codé en dur) :
+
+- **Gabarit GLOBAL** (clé ``app_settings`` ``nameplate_template``) : une liste de
+  **sections** (titre libre) → **lignes**. Chaque ligne a un ``kind`` :
+    - ``text``  : texte fixe (même valeur pour tous les produits) ;
+    - ``field`` : valeur AUTO d'un champ produit (``value`` = clé, ex. ``serial``) ;
+    - ``specs`` : se déploie en autant de lignes que la référence du produit a de
+      **specs** (portée PAR RÉFÉRENCE, table ``reference_nameplate_specs``).
+  + interrupteurs ``enabled`` (afficher la plaque) et ``made_in_france``.
+- **Specs « Conformité » PAR RÉFÉRENCE** (libellé + valeur) → table
+  ``reference_nameplate_specs`` (éditées dans la carte Référence).
 
 La transaction (commit) est portée par la couche application appelante.
 """
@@ -20,23 +25,69 @@ from sqlalchemy.orm import Session
 
 from app.domain.models import AppSetting, ReferenceNameplateSpec
 
-_IDENTITY_KEY = "nameplate_identity"
+_IDENTITY_KEY = "nameplate_identity"  # ancien format (rétro-compat lecture)
+_TEMPLATE_KEY = "nameplate_template"
+
+# Champs produit sélectionnables pour une ligne ``field`` (clé → libellé par défaut).
+# Ordre = ordre du menu déroulant côté réglages.
+PRODUCT_FIELD_LABELS: dict[str, str] = {
+    "serial": "N° de série",
+    "product_family": "Produit",
+    "sous_ensemble": "Sous-ensemble",
+    "reference_code": "Référence",
+    "reference_designation": "Désignation",
+    "statut": "Statut",
+    "date_fab": "Date de fabrication",
+    "client": "Client",
+}
+_ROW_KINDS = ("text", "field", "specs")
+
+
+def _default_template() -> list[dict[str, Any]]:
+    """Gabarit de départ (modifiable ensuite entièrement) reproduisant le design."""
+    return [
+        {
+            "title": "Identité",
+            "rows": [
+                {"label": "Fabricant", "kind": "text", "value": ""},
+                {"label": "Adresse", "kind": "text", "value": ""},
+                {"label": "Téléphone", "kind": "text", "value": ""},
+                {"label": "Contact", "kind": "text", "value": ""},
+            ],
+        },
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Produit", "kind": "field", "value": "sous_ensemble"},
+                {"label": "Référence", "kind": "field", "value": "reference_code"},
+                {"label": "Désignation", "kind": "field", "value": "reference_designation"},
+            ],
+        },
+        {
+            "title": "Conformité",
+            "rows": [
+                {"label": "Statut", "kind": "field", "value": "statut"},
+                {"label": "", "kind": "specs", "value": ""},
+            ],
+        },
+    ]
 
 
 class NameplateRepository:
-    """Accès aux données de la plaque signalétique (identité globale + specs réf)."""
+    """Accès aux données de la plaque signalétique (gabarit global + specs réf)."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    # ── Identité fabricant (globale, app_settings) ──────────────────────────
-    # Bloc « Identité » de la plaque = liste de champs LIBRES (libellé + valeur),
-    # entièrement personnalisables (ajout / renommage / suppression) depuis
-    # Réglages > Fiche publique. + interrupteurs `enabled` (afficher la plaque)
-    # et `made_in_france` (bandeau « Conçu & fabriqué en France »).
-    def identity(self) -> dict[str, Any]:
-        """Identité fabricant globale : ``{enabled, made_in_france, fields:[{label,value}]}``."""
-        row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _IDENTITY_KEY))
+    # ── Gabarit global de la plaque (app_settings) ──────────────────────────
+    def template(self) -> dict[str, Any]:
+        """Gabarit global : ``{enabled, made_in_france, sections:[{title, rows:[...]}]}``.
+
+        Rétro-compatible : si aucun gabarit mais un ancien ``nameplate_identity``
+        (format à ``fields``) existe, on le convertit ; sinon gabarit par défaut.
+        """
+        row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _TEMPLATE_KEY))
         data: dict[str, Any] = {}
         if row and row.setting_value:
             try:
@@ -45,55 +96,124 @@ class NameplateRepository:
                     data = loaded
             except (ValueError, TypeError):
                 data = {}
-        fields: list[dict[str, str]] = []
-        raw_fields = data.get("fields")
-        if isinstance(raw_fields, list):
-            for item in raw_fields:
-                if isinstance(item, dict) and str(item.get("label") or "").strip():
-                    fields.append(
-                        {"label": str(item["label"]).strip(), "value": str(item.get("value") or "")}
-                    )
-        elif not raw_fields:
-            # Rétro-compat : ancien format à champs fixes → converti en lignes libres.
-            for label, key in (
-                ("Fabricant", "manufacturer"),
-                ("Adresse", "address"),
-                ("Téléphone", "phone"),
-                ("Contact", "contact"),
-            ):
-                value = str(data.get(key) or "").strip()
-                if value:
-                    fields.append({"label": label, "value": value})
-        return {
-            "enabled": bool(data.get("enabled", False)),
-            "made_in_france": bool(data.get("made_in_france", True)),
-            "fields": fields,
-        }
+        sections = self._clean_sections(data.get("sections")) if data else []
+        enabled = bool(data.get("enabled", False))
+        made_in_france = bool(data.get("made_in_france", True))
+        if not data:
+            # Pas de gabarit : tenter la conversion de l'ancien format identité.
+            legacy = self.db.scalar(
+                select(AppSetting).where(AppSetting.setting_key == _IDENTITY_KEY)
+            )
+            if legacy and legacy.setting_value:
+                try:
+                    old = json.loads(legacy.setting_value)
+                except (ValueError, TypeError):
+                    old = {}
+                if isinstance(old, dict):
+                    enabled = bool(old.get("enabled", False))
+                    made_in_france = bool(old.get("made_in_france", True))
+                    sections = self._legacy_to_sections(old)
+            if not sections:
+                sections = _default_template()
+        return {"enabled": enabled, "made_in_france": made_in_france, "sections": sections}
 
-    def set_identity(self, values: dict[str, Any], user: Any) -> None:
-        """Enregistre l'identité fabricant globale (sans commit).
+    @staticmethod
+    def _legacy_to_sections(old: dict[str, Any]) -> list[dict[str, Any]]:
+        """Convertit l'ancien format identité (fields) → sections du gabarit."""
+        id_rows: list[dict[str, str]] = []
+        for item in old.get("fields") or []:
+            if isinstance(item, dict) and str(item.get("label") or "").strip():
+                id_rows.append(
+                    {"label": str(item["label"]).strip(), "kind": "text", "value": str(item.get("value") or "")}
+                )
+        sections = _default_template()
+        if id_rows:
+            sections[0]["rows"] = id_rows  # remplace la section Identité
+        return sections
 
-        ``values`` : ``{enabled, made_in_france, fields:[{label,value}]}``. Les
-        lignes sans libellé sont ignorées.
-        """
-        clean_fields: list[dict[str, str]] = []
-        for item in values.get("fields") or []:
-            label = str(item.get("label") or "").strip()[:80]
-            if not label:
+    @classmethod
+    def _clean_sections(cls, raw_sections: Any) -> list[dict[str, Any]]:
+        """Normalise/valide les sections reçues (titres + lignes typées)."""
+        out: list[dict[str, Any]] = []
+        if not isinstance(raw_sections, list):
+            return out
+        for sec in raw_sections:
+            if not isinstance(sec, dict):
                 continue
-            clean_fields.append({"label": label, "value": str(item.get("value") or "").strip()[:255]})
+            title = str(sec.get("title") or "").strip()[:80]
+            rows: list[dict[str, str]] = []
+            for r in sec.get("rows") or []:
+                if not isinstance(r, dict):
+                    continue
+                kind = str(r.get("kind") or "text").strip()
+                if kind not in _ROW_KINDS:
+                    kind = "text"
+                value = str(r.get("value") or "").strip()
+                label = str(r.get("label") or "").strip()[:80]
+                if kind == "field" and value not in PRODUCT_FIELD_LABELS:
+                    continue  # champ produit inconnu → ligne ignorée
+                if kind == "text" and not label:
+                    continue  # ligne texte sans libellé → ignorée
+                rows.append({"label": label, "kind": kind, "value": value[:255]})
+            # Une section vide (ni titre ni ligne) est ignorée.
+            if title or rows:
+                out.append({"title": title, "rows": rows})
+        return out
+
+    def set_template(self, values: dict[str, Any], user: Any) -> None:
+        """Enregistre le gabarit global (sans commit)."""
         payload = {
             "enabled": bool(values.get("enabled")),
             "made_in_france": bool(values.get("made_in_france")),
-            "fields": clean_fields,
+            "sections": self._clean_sections(values.get("sections")),
         }
-        row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _IDENTITY_KEY))
+        row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _TEMPLATE_KEY))
         if row is None:
-            row = AppSetting(setting_key=_IDENTITY_KEY)
+            row = AppSetting(setting_key=_TEMPLATE_KEY)
             self.db.add(row)
         row.setting_value = json.dumps(payload, ensure_ascii=False)
         row.updated_by_user_id = getattr(user, "id", None)
         row.updated_by_username = getattr(user, "username", None)
+
+    @staticmethod
+    def resolve_sections(
+        sections: list[dict[str, Any]],
+        product_values: dict[str, Any],
+        reference_specs: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Résout le gabarit pour UN produit → sections de ``{label, value}`` concrètes.
+
+        - ``text``  : valeur telle quelle ;
+        - ``field`` : valeur du champ produit (``product_values[value]``) ;
+        - ``specs`` : déployé en une ligne par spec de la référence.
+        Les lignes à valeur vide sont conservées (le template décide de l'affichage) ;
+        les sections sans aucune ligne résolue sont retirées.
+        """
+        resolved: list[dict[str, Any]] = []
+        for sec in sections:
+            rows_out: list[dict[str, str]] = []
+            for r in sec.get("rows") or []:
+                kind = r.get("kind")
+                if kind == "specs":
+                    for spec in reference_specs:
+                        if str(spec.get("label") or "").strip():
+                            rows_out.append(
+                                {"label": str(spec["label"]), "value": str(spec.get("value") or "")}
+                            )
+                elif kind == "field":
+                    key = str(r.get("value") or "")
+                    label = str(r.get("label") or "").strip() or PRODUCT_FIELD_LABELS.get(key, key)
+                    val = product_values.get(key)
+                    val = "" if val is None else str(val)
+                    if val.strip():
+                        rows_out.append({"label": label, "value": val})
+                else:  # text
+                    label = str(r.get("label") or "").strip()
+                    if label:
+                        rows_out.append({"label": label, "value": str(r.get("value") or "")})
+            if rows_out:
+                resolved.append({"title": str(sec.get("title") or ""), "rows": rows_out})
+        return resolved
 
     # ── Specs Conformité par référence (table dédiée) ───────────────────────
     def specs_for_reference(self, reference_id: int | None) -> list[dict[str, Any]]:

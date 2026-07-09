@@ -73,8 +73,8 @@
 
         <div style="padding:40px 56px 52px;background:#fbf8f1;display:grid;gap:30px;">
 
-          {# ═══ PLAQUE SIGNALÉTIQUE (#6) ═══ #}
-          {% if nameplate %}
+          {# ═══ PLAQUE SIGNALÉTIQUE (#6) — gabarit 100% personnalisable ═══ #}
+          {% if nameplate and nameplate.sections %}
             <div style="border:1px solid rgba(7,27,59,.14);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 14px 34px rgba(3,19,38,.07);">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 24px;background:#06182f;color:#fff;">
                 <span style="font-weight:800;font-size:16px;letter-spacing:.08em;text-transform:uppercase;">Plaque signalétique</span>
@@ -82,44 +82,17 @@
               </div>
               <div style="height:3px;background:linear-gradient(90deg,#e9cd85,#cca249);"></div>
               <div style="padding:24px 28px 8px;display:grid;gap:20px;">
-
-                {# — Identité (champs libres personnalisables) — #}
-                {% if nameplate.fields %}
+                {% for section in nameplate.sections %}
+                  {% if not loop.first %}<div style="height:1px;background:rgba(7,27,59,.1);"></div>{% endif %}
                   <div>
-                    <div style="font-weight:800;font-size:12px;letter-spacing:.16em;color:#caa24f;text-transform:uppercase;margin-bottom:12px;">Identité</div>
+                    {% if section.title %}<div style="font-weight:800;font-size:12px;letter-spacing:.16em;color:#caa24f;text-transform:uppercase;margin-bottom:12px;">{{ section.title }}</div>{% endif %}
                     <div style="display:grid;gap:9px;">
-                      {% for fld in nameplate.fields %}
-                        {% if fld.label %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">{{ fld.label }}</span><strong style="color:#0b1628;text-align:right;font-weight:600;">{{ fld.value or "—" }}</strong></div>{% endif %}
+                      {% for row in section.rows %}
+                        <div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">{{ row.label }}</span><strong style="color:#0b1628;text-align:right;font-weight:600;">{{ row.value or "—" }}</strong></div>
                       {% endfor %}
                     </div>
                   </div>
-                  <div style="height:1px;background:rgba(7,27,59,.1);"></div>
-                {% endif %}
-
-                {# — Identification — #}
-                <div>
-                  <div style="font-weight:800;font-size:12px;letter-spacing:.16em;color:#caa24f;text-transform:uppercase;margin-bottom:12px;">Identification</div>
-                  <div style="display:grid;gap:9px;">
-                    <div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">N° série</span><strong style="color:#0b1628;text-align:right;font-family:ui-monospace,Menlo,monospace;">{{ public_serial }}</strong></div>
-                    <div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">Produit</span><strong style="color:#0b1628;text-align:right;">{{ public_subset }}</strong></div>
-                    {% if ref_code %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">Référence</span><strong style="color:#0b1628;text-align:right;font-family:ui-monospace,Menlo,monospace;">{{ ref_code }}</strong></div>{% endif %}
-                    {% if ref_desig %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">Désignation</span><strong style="color:#0b1628;text-align:right;font-weight:600;">{{ ref_desig }}</strong></div>{% endif %}
-                  </div>
-                </div>
-
-                {# — Conformité (Statut + specs par référence) — #}
-                {% if values.get("statut") or nameplate.specs %}
-                  <div style="height:1px;background:rgba(7,27,59,.1);"></div>
-                  <div>
-                    <div style="font-weight:800;font-size:12px;letter-spacing:.16em;color:#caa24f;text-transform:uppercase;margin-bottom:12px;">Conformité</div>
-                    <div style="display:grid;gap:9px;">
-                      {% if values.get("statut") %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">Statut</span><strong style="color:#1f7a4d;text-align:right;">● {{ values.get("statut") }}</strong></div>{% endif %}
-                      {% for spec in nameplate.specs %}
-                        {% if spec.label %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">{{ spec.label }}</span><strong style="color:#0b1628;text-align:right;font-family:ui-monospace,Menlo,monospace;">{{ spec.value or "—" }}</strong></div>{% endif %}
-                      {% endfor %}
-                    </div>
-                  </div>
-                {% endif %}
+                {% endfor %}
               </div>
 
               {# — Bandeau France / CE / WEEE — #}

@@ -14,14 +14,16 @@ from app.domain.public_mirror import _map_public_product_row
 
 def test_nameplate_meta_decoded_and_excluded_from_visible_payload():
     block = {
-        "fields": [
-            {"label": "Fabricant", "value": "INNLED"},
-            {"label": "Contact", "value": "contact@innled.fr"},
-        ],
         "made_in_france": True,
-        "specs": [
-            {"label": "Alimentation", "value": "230 V ~ 50 Hz"},
-            {"label": "Puissance", "value": "240 W"},
+        "sections": [
+            {"title": "Identité", "rows": [{"label": "Fabricant", "value": "INNLED"}]},
+            {
+                "title": "Conformité",
+                "rows": [
+                    {"label": "Alimentation", "value": "230 V ~ 50 Hz"},
+                    {"label": "Puissance", "value": "240 W"},
+                ],
+            },
         ],
     }
     payload = [
@@ -37,11 +39,48 @@ def test_nameplate_meta_decoded_and_excluded_from_visible_payload():
     # Décodée en dict structuré.
     np = mapped["nameplate"]
     assert np is not None
-    assert [f["label"] for f in np["fields"]] == ["Fabricant", "Contact"]
-    assert np["fields"][0]["value"] == "INNLED"
     assert np["made_in_france"] is True
-    assert [s["label"] for s in np["specs"]] == ["Alimentation", "Puissance"]
-    assert np["specs"][0]["value"] == "230 V ~ 50 Hz"
+    assert [s["title"] for s in np["sections"]] == ["Identité", "Conformité"]
+    assert np["sections"][0]["rows"][0]["value"] == "INNLED"
+    assert [r["label"] for r in np["sections"][1]["rows"]] == ["Alimentation", "Puissance"]
+
+
+def test_resolve_sections_text_field_specs():
+    """Le résolveur transforme un gabarit (text/field/specs) en lignes concrètes."""
+    from app.domain.repositories import NameplateRepository
+
+    sections = [
+        {"title": "Identité", "rows": [{"label": "Fabricant", "kind": "text", "value": "INNLED"}]},
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Client", "kind": "field", "value": "client"},  # vide → retiré
+            ],
+        },
+        {"title": "Conformité", "rows": [{"label": "", "kind": "specs", "value": ""}]},
+    ]
+    product_values = {"serial": "AA0057", "client": ""}
+    reference_specs = [{"label": "Alimentation", "value": "230 V"}]
+
+    resolved = NameplateRepository.resolve_sections(sections, product_values, reference_specs)
+
+    assert [s["title"] for s in resolved] == ["Identité", "Identification", "Conformité"]
+    # text : valeur telle quelle.
+    assert resolved[0]["rows"][0] == {"label": "Fabricant", "value": "INNLED"}
+    # field : serial rempli, client vide → seule la ligne serial reste.
+    assert resolved[1]["rows"] == [{"label": "N° série", "value": "AA0057"}]
+    # specs : déployé depuis la référence.
+    assert resolved[2]["rows"] == [{"label": "Alimentation", "value": "230 V"}]
+
+
+def test_resolve_sections_drops_empty_section():
+    """Une section dont aucune ligne ne se résout est retirée."""
+    from app.domain.repositories import NameplateRepository
+
+    sections = [{"title": "Vide", "rows": [{"label": "Client", "kind": "field", "value": "client"}]}]
+    resolved = NameplateRepository.resolve_sections(sections, {"client": ""}, [])
+    assert resolved == []
 
 
 def test_nameplate_absent_when_no_meta():

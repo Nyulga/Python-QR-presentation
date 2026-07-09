@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.68.0
+
+**feat(fiche publique) : plaque signalétique 100 % personnalisable (gabarit sections/lignes) (#6).**
+
+Plus rien de codé en dur : la plaque publique est un **gabarit global éditable**
+depuis Réglages > Fiche publique.
+- **sections** (titre libre) → **lignes** ; chaque ligne a un type de valeur :
+  **Texte fixe** · **Champ produit** (menu : N° série, Statut, Référence,
+  Désignation, Date fab, Client…) · **Specs de la référence** (déployées depuis la
+  carte Référence) ;
+- ajout/suppression de sections et de lignes **côté client** (aucun rechargement,
+  `nameplate-editor.js`) ; sérialisé en JSON à la soumission ;
+- la synchro miroir **résout le gabarit par produit** (`resolve_sections`) et publie
+  les sections concrètes (méta `_nameplate`) ; le template public boucle dessus ;
+- stockage `app_settings` `nameplate_template`, rétro-compatible (ancien format
+  identité converti à la lecture) ;
+- vérifié end-to-end sur le vrai miroir (text/field/specs résolus par produit).
+
 ## 2.67.4
 
 **feat(fiche publique) : bloc « Identité » de la plaque entièrement personnalisable (#6).**
