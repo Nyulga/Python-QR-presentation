@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
-from app.domain.repositories import AppSettingRepository, ClientRepository
+from app.domain.repositories import AppSettingRepository, ClientRepository, NameplateRepository
 from app.domain.services import build_public_token_url
 
 
@@ -472,6 +472,7 @@ class MirrorSyncService:
               p.serial,
               p.public_token,
               p.product_family_id,
+              p.reference_id,
               f.name AS product_family,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
               r.code AS reference_code,
@@ -500,6 +501,16 @@ class MirrorSyncService:
         # produit pour router le bouton SAV public sans jamais exposer le client.
         client_repo = ClientRepository(self.source_db)
         sav_index = client_repo.sav_index()
+        # #6 plaque signalétique : identité fabricant GLOBALE + specs « Conformité »
+        # PAR RÉFÉRENCE, chargées une fois. Publiées comme donnée méta (_nameplate)
+        # uniquement si la plaque est activée. Données publiques par nature (plaque
+        # CE légalement visible) : aucune donnée interne/client exposée ici.
+        nameplate_repo = NameplateRepository(self.source_db)
+        nameplate_identity = nameplate_repo.identity()
+        nameplate_specs_by_ref: dict[int, list[dict[str, Any]]] = {}
+        if nameplate_identity["enabled"]:
+            ref_ids = [int(r["reference_id"]) for r in rows if r.get("reference_id")]
+            nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(list(set(ref_ids)))
         mirror_rows: list[dict[str, Any]] = []
         for row in rows:
             quality_progress = ""
@@ -587,6 +598,23 @@ class MirrorSyncService:
             if client_sav is not None:
                 payload.append({"key": "_sav_email", "label": "", "value": client_sav.email_sav, "source": ""})
                 payload.append({"key": "_sav_title", "label": "", "value": client_sav.nom, "source": ""})
+            # #6 plaque signalétique : bloc méta (identité globale + specs de la
+            # référence du produit), publié seulement si la plaque est activée.
+            if nameplate_identity["enabled"]:
+                nameplate_block = {
+                    "manufacturer": nameplate_identity["manufacturer"],
+                    "address": nameplate_identity["address"],
+                    "phone": nameplate_identity["phone"],
+                    "contact": nameplate_identity["contact"],
+                    "made_in_france": nameplate_identity["made_in_france"],
+                    "specs": nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
+                }
+                payload.append({
+                    "key": "_nameplate",
+                    "label": "",
+                    "value": json.dumps(nameplate_block, ensure_ascii=False),
+                    "source": "",
+                })
             clean_row["custom_values_json"] = json.dumps(custom_payload, ensure_ascii=False)
             clean_row["payload_json"] = json.dumps(payload, ensure_ascii=False)
             clean_row["visible_fields_json"] = visible_fields_json

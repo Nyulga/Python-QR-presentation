@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.67.2
+
+**feat(fiche publique) : plaque signalétique CE (#6) — synchro miroir (lot 3).**
+
+- la synchro miroir publie le **bloc plaque** dans le payload public de chaque
+  produit, comme entrée **méta `_nameplate`** (même mécanisme que `_sav_*`) —
+  **aucune migration miroir** : identité fabricant globale + specs « Conformité »
+  de la référence du produit, uniquement si la plaque est **activée** ;
+- lecture publique : `_map_public_product_row` décode `_nameplate` en dict
+  structuré `nameplate` (exclu de l'affichage des champs) pour le template ;
+- **données publiques par nature** (plaque CE légalement visible) : aucune donnée
+  interne/client exposée ;
+- vérifié bout-en-bout sur le vrai miroir (405 fiches, bloc présent et exclu de
+  l'affichage) + tests unitaires ; 22 tests de synchro non régressés.
+
 ## 2.67.0
 
 **feat(fiche publique) : fondation de la plaque signalétique CE (#6) — data layer.**
