@@ -17,6 +17,7 @@
     <h1 class="pf-band-title">
       {{ _sn }}
       {% if product and product.statut %}<span class="pf-band-badge">{{ product.statut | upper }}</span>{% endif %}
+      {% if product and product.get('facture') %}<span class="pf-band-badge" style="background:#e8f6ee;color:#1f8a5b;border:1px solid #bfe6cf">✓ {{ ui_text('facturation.yes', 'Facturé') | upper }}</span>{% endif %}
       {% if quality_control and quality_control.resultat == quality_ok %}<span class="pf-band-qc">● {{ ui_text('quality.conforme', 'Conforme') }}</span>{% endif %}
     </h1>
     {% if product and (product.product_family or product.produit) %}
@@ -309,6 +310,13 @@
               <label>{{ ui_edit("catalog.statut_label", "Statut") }}</label>
               <input class="readonly-field" value="{{ (product.statut if product and product.statut else '') or 'Non affecté' }}" readonly>
               <p class="ds-field-help">{{ ui_help("catalog.statut_help", "Étape automatique : Non affecté → Contrôle qualité en cours → Fiche de fin de fab → Produit fabriqué (puis Expédié à la livraison).") }}</p>
+            </div>
+
+            {# Statut de facturation (lecture seule) — géré dans la vue Facturation. #}
+            <div class="ds-field">
+              <label>{{ ui_edit("facturation.invoiced", "Facturation") }}</label>
+              <input class="readonly-field" value="{% if product and product.get('facture') %}{{ ui_text('facturation.yes', 'Facturé') }}{% if product.get('date_facturation') %} · {{ product.get('date_facturation') }}{% endif %}{% else %}{{ ui_text('facturation.no', 'Non facturé') }}{% endif %}" readonly>
+              <p class="ds-field-help">{{ ui_help("facturation.field_help", "Statut indépendant du parcours physique. Se règle en masse dans la vue Facturation (par n° de commande / ordre de fabrication).") }}</p>
             </div>
 
             {% for field in system_attribute_fields %}

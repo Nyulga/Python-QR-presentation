@@ -221,6 +221,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                 "client": product.client,
                 "date_fab": product.date_fab,
                 "ordre_fabrication": product.ordre_fabrication,
+                "order_number": product.order_number,
+                "facture": bool(product.facture),
                 "updated_by": updated_by_username or product.updated_by,
                 "updated_at": product.updated_at,
             }
@@ -298,6 +300,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                 "client": product.client,
                 "date_fab": product.date_fab,
                 "ordre_fabrication": product.ordre_fabrication,
+                "order_number": product.order_number,
+                "facture": bool(product.facture),
                 "updated_by": updated_by_username or product.updated_by,
                 "updated_at": product.updated_at,
             }
@@ -375,6 +379,83 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
             payload["produit"] = category_name or row.produit
             by_serial[row.serial] = payload
         return [by_serial[serial] for serial in serials if serial in by_serial]
+
+    def list_for_invoicing(
+        self,
+        order_number: str | None = None,
+        ordre_fabrication: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Liste des produits pour la vue Facturation (#4).
+
+        - filtre ``order_number`` (n° de commande) : produits de cette commande ;
+        - filtre ``ordre_fabrication`` (OF) : TOUS les produits de cet OF (expédiés
+          ou non) ;
+        - sans filtre : produits « facturables » = ceux qui portent un n° de
+          commande (stampé à l'expédition), pour éviter une liste géante/vide.
+        Colonnes enrichies (famille / sous-ensemble / référence) pour l'affichage.
+        """
+        stmt = (
+            select(
+                Product,
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                Reference.code.label("reference_code"),
+                Reference.designation.label("reference_designation"),
+            )
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .outerjoin(Reference, Product.reference_id == Reference.id)
+            .where(Product.deleted_at.is_(None))
+        )
+        clean_order = str(order_number or "").strip()
+        clean_of = str(ordre_fabrication or "").strip()
+        if clean_order:
+            stmt = stmt.where(Product.order_number == clean_order)
+        if clean_of:
+            stmt = stmt.where(Product.ordre_fabrication == clean_of)
+        if not clean_order and not clean_of:
+            stmt = stmt.where(Product.order_number.is_not(None), Product.order_number != "")
+        stmt = stmt.order_by(
+            Product.order_number, Product.ordre_fabrication, Product.serial
+        )
+        rows = self.db.execute(stmt).all()
+        out: list[dict[str, Any]] = []
+        for product, category_name, family_name, reference_code, reference_designation in rows:
+            payload = product_dict(product) or {}
+            payload["product_family"] = family_name or ""
+            payload["produit"] = category_name or product.produit
+            payload["reference_code"] = reference_code or ""
+            payload["reference_designation"] = reference_designation or ""
+            out.append(payload)
+        return out
+
+    def invoicing_filter_values(self) -> dict[str, list[str]]:
+        """Valeurs distinctes pour les filtres de la vue Facturation : numéros de
+        commande et ordres de fabrication présents sur des produits actifs."""
+        orders = self.db.scalars(
+            select(Product.order_number)
+            .where(
+                Product.deleted_at.is_(None),
+                Product.order_number.is_not(None),
+                Product.order_number != "",
+            )
+            .distinct()
+            .order_by(Product.order_number)
+        ).all()
+        ofs = self.db.scalars(
+            select(Product.ordre_fabrication)
+            .where(
+                Product.deleted_at.is_(None),
+                Product.ordre_fabrication.is_not(None),
+                Product.ordre_fabrication != "",
+            )
+            .distinct()
+            .order_by(Product.ordre_fabrication)
+        ).all()
+        return {
+            "order_numbers": [str(o) for o in orders if o],
+            "ordres_fabrication": [str(o) for o in ofs if o],
+        }
 
     def trash_list(self, limit: int = 200) -> list[dict[str, Any]]:
         rows = self.db.scalars(

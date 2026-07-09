@@ -55,6 +55,9 @@ class FakeProduct:
         self.client = None
         self.date_fab = None
         self.ordre_fabrication = None
+        self.order_number = None
+        self.facture = False
+        self.date_facturation = None
         self.commentaire = None
         self.updated_by = None
         self.created_by_user_id = None

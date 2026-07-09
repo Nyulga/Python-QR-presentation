@@ -1,124 +1,61 @@
 # Changelog
 
-## 2.65.6
+## 2.66.1
 
-**refactor(domaine) : la décision transactionnelle sort de `product_save.py` (vague 3, lot 6).**
+**refactor(architecture) : zéro transaction en présentation — campagne « vague 3 » (lots 0-6).**
 
-- **`app/domain/product_save.py`** : `ProductSaveService.persist` NE fait plus de
-  `commit()` (SKILL §15 — le domaine ne décide pas de la transaction). Le `flush`
-  interne (nécessaire à la logique) reste ; docstrings mises à jour ;
-- **nouveau cas d'usage** `app/application/product/sauvegarde.py` :
-  `enregistrer_produit(db, command)` enveloppe `persist` et porte le `commit`. Les
-  routes `/admin/save` (web) et `/api/mobile/product/save` (mobile) l'appellent à
-  la place du service (imports/appels seulement) ;
-- **docstring corrigée** : `app/domain/repositories/reference.py` affirmait la règle
-  INVERSE (« les routes appellent `db.commit()` ») → corrigée (commit en application) ;
-- **architecture cible ATTEINTE** : tout `commit()`/`rollback()` vit désormais en
-  couche `app/application/`, hors les exceptions d'infrastructure documentées
-  (`core/uow.py` = le pattern ; `main.py` = job de démarrage / synchro miroir ;
-  `core/logging.py` = purge des journaux ; `domain/public_mirror.py` = moteur de
-  synchro miroir).
+Refactor **iso-fonctionnel** : tous les `commit()` / `rollback()` de
+`app/web/routes/` et `app/api/routes/` (21 commit + 4 rollback au départ) sont
+déplacés vers des cas d'usage `app/application/` ; la décision transactionnelle
+sort aussi du domaine (`product_save.py`). Aucun changement de comportement.
 
-## 2.65.5
+- **verrou CI** (`tests/test_architecture_garde_fous.py`) : sentinelle allowlist
+  « zéro transaction en présentation » (allowlist désormais **vide, ∅**) +
+  anti-shadowing (PR #28) ; toute réapparition d'un `commit()`/`rollback()` en
+  route casse la CI ;
+- **API produits / utilisateurs** : `api/routes/product.py`, `users.py` →
+  `app/application/product/` & `utilisateurs/` ;
+- **API mobile fin de fab / logistique** (contrat APK figé) : `mobile/manufacturing.py`,
+  `mobile/logistique.py` → `app/application/manufacturing/fin_fabrication_mobile.py`,
+  `app/application/logistique/champs_logistique_mobile.py` (+ réutilisation de
+  `finaliser_bon_livraison`) ; succès partiels, erreurs HTTP-200 et rollbacks
+  conditionnels reproduits à l'identique ;
+- **API numéros de série** : `api/routes/serial.py` → `app/application/serials/`
+  (génération mobile, administration corbeille, trace d'export) ;
+- **Web+API contrôle qualité / réglages / admin** : `web/routes/quality.py`,
+  `api/routes/quality.py`, `settings.py` (Fiche Client), `admin.py` → nouveaux
+  paquets `app/application/qualite/`, `settings/clients.py`,
+  `raccourcis.enregistrer_vue_rapide` ; `_selected_category` (crée un sous-ensemble
+  → écriture BD) migre en `app/application/catalogue/` ;
+- **domaine propre** : `ProductSaveService.persist` ne commit plus (flush final
+  conservé) ; nouveau cas d'usage `app/application/product/enregistrer_produit`
+  porte le commit ; docstring `repositories/reference.py` corrigée ;
+- **preuves** : contrat de routes inchangé (134 décorateurs `@router` identiques
+  à la base) ; suite complète verte (testcontainers MariaDB) ; ruff 0. Exceptions
+  d'infrastructure documentées et conservées : `core/uow.py` (le pattern),
+  `main.py` (job démarrage/synchro), `core/logging.py` (purge journaux),
+  `domain/public_mirror.py` (moteur de synchro miroir).
 
-**refactor(web+api) : transactions quality / settings / admin sorties des routes — CIBLE ∅ ATTEINTE (vague 3, lot 5).**
+## 2.66.0
 
-Dernier lot de ménage : plus AUCUN `commit()`/`rollback()` en couche présentation.
+**feat(facturation) : vue Facturation — regroupement par n° de commande / OF + statut « Facturé » en masse (#4).**
 
-- **`app/web/routes/quality.py`** (3 `commit()` → 0) : enregistrement des contrôles
-  QC et suppression d'historique (tout / sélection) → cas d'usage
-  `app/application/qualite/` (`enregistrer_controles_qualite`,
-  `supprimer_tout_historique_qualite`, `supprimer_historique_qualite_serials`) ;
-- **`app/api/routes/quality.py`** (1 `commit()` → 0) : `/mobile/quality/save` →
-  `enregistrer_controles_qualite_mobile` (variante items JSON + traçage réécriture) ;
-- **`app/web/routes/settings.py`** (2 `commit()` → 0) : registre Fiche Client →
-  `enregistrer_client` (`app/application/settings/clients.py`) ;
-- **`app/web/routes/admin.py`** (2 `commit()` → 0) : Vue rapide → `enregistrer_vue_rapide`
-  (`app/application/raccourcis/`) ; branche « article manquant » de `admin_save` →
-  réutilise `signaler_article_manquant` (Lot 2) ;
-- **consolidation** : `_selected_category` (qui crée un sous-ensemble à la volée →
-  écriture BD) migre de `app/web/routes/category_selection.py` (supprimé) vers
-  `app/application/catalogue/` ;
-- **iso-fonctionnel** : 134 décorateurs de routes identiques à la base (paths, noms,
-  méthodes inchangés). Sentinelle : **0 commit / 0 rollback** en présentation (∅).
-
-## 2.65.4
-
-**refactor(api mobile) : transactions numéros de série sorties des routes (vague 3, lot 4).**
-
-- **`app/api/routes/serial.py`** (3 `commit()` + 1 `rollback()` → 0) :
-  - `POST /mobile/serials/generate` délègue à un nouveau cas d'usage
-    `generer_numeros_serie_mobile` (`app/application/serials/generation.py`) —
-    variante mobile : **préfixe obligatoire**, numéro de départ toujours validé
-    (pas d'auto-calcul, contrat APK) ;
-  - `POST /mobile/serials/action` délègue à `executer_action_serials_mobile`
-    (`app/application/serials/administration.py`, nouveau) qui porte le dispatch
-    corbeille/restauration + transaction ;
-  - l'export d'une génération (`/mobile/serials/export-last`) réutilise
-    `tracer_export_serials` pour sa trace d'audit ;
-- **iso-fonctionnel** : contrat de routes identique à `origin/main` (150 routes,
-  diff vide), mêmes messages/erreurs/journaux. Sentinelle : 11 → **8 commit /
-  0 rollback** restants (plus aucun `rollback()` en présentation).
-
-## 2.65.3
-
-**refactor(api mobile) : transactions fin de fab + logistique sorties des routes (vague 3, lot 3).**
-
-Contrat APK figé — comportement strictement identique (mêmes payloads, mêmes
-messages, succès partiels, erreurs HTTP-200, rollback conditionnels).
-
-- **`app/api/routes/mobile/manufacturing.py`** (3 `commit()` + 1 `rollback()` → 0) :
-  `/mobile/manufacturing/save`, `/stock`, `/bundle` délèguent à de nouveaux cas
-  d'usage `app/application/manufacturing/fin_fabrication_mobile.py` (validation
-  fiches, entrée en stock, bundle). Le flux mobile (items JSON, succès partiel,
-  instantané PDF limité aux champs production) est transplanté à l'identique ;
-- **`app/api/routes/mobile/logistique.py`** (1 `commit()` + 2 `rollback()` → 0) :
-  `/mobile/ship` réutilise `finaliser_bon_livraison` (queue commune au web :
-  expédition + bon + journal + commit/rollback) et un nouveau cas d'usage
-  `appliquer_et_valider_champs_logistique_mobile` (application des champs + flush +
-  rollback si champ obligatoire manquant). La route ne garde que le parsing et
-  l'instantané du bon (comme le canal web) ;
-- **consolidation** : les définitions de champs logistique (système/personnalisés)
-  et la détection des manquants sont mutualisées avec le canal web
-  (`app/application/logistique/champs_logistique`) ; les helpers d'écriture migrent
-  de `payload_fields.py` (présentation) vers l'application ;
-- **iso-fonctionnel** : contrat de routes identique à `origin/main` (150 routes,
-  diff vide). Sentinelle : 15 → **11 commit / 1 rollback** restants.
-
-## 2.65.2
-
-**refactor(api) : transactions produits + utilisateurs sorties des routes (vague 3, lot 2).**
-
-- **`app/api/routes/product.py`** (4 `commit()` → 0) : `/api/mobile/scan/save`,
-  `/api/mobile/csv/import`, la branche « article manquant » de
-  `/api/mobile/product/save` et `/api/mobile/product/trash` délèguent désormais
-  leur transaction à des cas d'usage `app/application/product/` ;
-- **`app/api/routes/users.py`** (2 `commit()` → 0) : `/api/mobile/users/save` et
-  `/api/mobile/password` câblés sur les cas d'usage existants
-  `enregistrer_utilisateur` / `changer_mot_de_passe` (`app/application/utilisateurs/`) ;
-- **cas d'usage** : `produits.py` gagne `enregistrer_scans_mobiles` (lot de scans)
-  et `signaler_article_manquant` (alerte + journal) ; `mettre_produit_corbeille`
-  reçoit un paramètre `source` (défaut inchangé) pour conserver l'origine
-  « mobile_products » du journal d'audit ;
-- **iso-fonctionnel** : contrat de routes identique (diff avant/après vide),
-  sémantique d'erreur et journaux préservés. Sentinelle : 21 → **15 commit /
-  4 rollback** restants.
-
-## 2.65.1
-
-**refactor(architecture) : sentinelles CI « zéro transaction en présentation » (vague 3, lots 0-1).**
-
-- **garde-fou allowlist** (`tests/test_architecture_garde_fous.py`) : compte les
-  `commit()` / `rollback()` sous `app/web/routes` + `app/api/routes` et les
-  compare à une allowlist EXACTE (état de départ : 21 commit / 4 rollback). Toute
-  variation — hausse comme baisse — casse le test et force une mise à jour
-  consciente ; cette liste ne peut que décroître, cible ∅. Verrou de la campagne
-  qui déplacera progressivement chaque transaction dans la couche application ;
-- **anti-shadowing réutilisé** : `tests/test_module_shadowing_guard.py` (livré
-  par la PR #28) reste actif en CI ; couverture vérifiée, non redéveloppé ;
-- **aucun changement fonctionnel** : uniquement des tests + documentation de
-  mission (`docs/ai/missions/MISSION_V3_TRANSACTIONS_APPLICATION.md`,
-  `STATUS_V3.md`). Base : v2.65.0 (`origin/main` @ `61aa9be`).
+- nouveau **statut « Facturé » indépendant** du parcours physique (colonnes produit
+  `facture` + `date_facturation`) : un produit peut être « Expédié » ET « Facturé »,
+  sans que l'un écrase l'autre ;
+- le **n° de commande** (`order_number`) est désormais **recopié sur le produit à
+  l'expédition** (`ProductRepository.ship`, les 2 chemins : expédition simple +
+  bon de livraison) — il n'était jusqu'ici porté que par le bon de livraison ;
+- nouvelle **vue « Facturation »** (menu dédié, admin) : filtre par **n° de
+  commande** et par **ordre de fabrication**, case **« tout sélectionner »** +
+  bouton **« Marquer facturé »** / « Annuler » (réutilise le pattern fin de fab) ;
+- **fiche produit** (interne + formulaire) : badge « Facturé » dans le bandeau +
+  ligne N° de commande / Facturation ; le n° de série de la vue Facturation mène
+  à la fiche ;
+- **page Produits** : 2 nouvelles **colonnes optionnelles** (masquées par défaut,
+  activables dans le personnalisateur) — **N° de commande** et **Facturé** ;
+- **migration 0013** : ajoute `order_number`, `facture` (DEFAULT 0),
+  `date_facturation` sur `Serial_Number` (non bloquant).
 
 ## 2.65.0
 
