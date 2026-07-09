@@ -10,7 +10,7 @@ Le journal de bugs capture les exceptions non gérées de l'intranet (jamais du
 service public — isolation stricte, voir plus bas) dans la table `error_logs`,
 consultable en lecture par les superadmins sur `/admin/bugs`.
 
-## Schéma (état après Lot 1 — migration `0015_error_logs_observability`)
+## Schéma (état après Lot 1 — migration `0016_error_logs_observability`)
 
 | Colonne | Rôle | Alimentée par |
 |---|---|---|
@@ -160,7 +160,7 @@ donnée modifiée côté serveur).
 ## Suivi des lots
 
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
-- **Lot 1** (v2.67.0, migration `0015_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
-- **Lot 2** (v2.68.0, migration `0016_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
+- **Lot 1** (v2.67.0, migration `0016_error_logs_observability`) : gravité/catégorie/statut, fix compteur, workflow de résolution tracé.
+- **Lot 2** (v2.68.0, migration `0017_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
 - **Lot 3** (v2.69.0, pas de migration) : contexte enrichi (route, user, environnement/version/commit, user-agent, referer) + redaction renforcée de la query string et du corps de requête.
 - **Lot 4** (v2.70.0, pas de migration) : interface admin complète (filtres/tri/compteurs), workflow de résolution (en cours/résolu/ignoré/doublon/rouvrir), export Markdown, purge sélective, badge dashboard.

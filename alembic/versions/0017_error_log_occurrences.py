@@ -27,8 +27,8 @@ Sauvegarde nécessaire :
 Procédure de retour arrière :
   ``downgrade`` supprime l'index d'empreinte puis la table d'occurrences.
 
-Revision ID: 0016_error_log_occurrences
-Revises: 0015_error_logs_observability
+Revision ID: 0017_error_log_occurrences
+Revises: 0016_error_logs_observability
 Create Date: 2026-07-09
 """
 
@@ -38,8 +38,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0016_error_log_occurrences"
-down_revision: str | None = "0015_error_logs_observability"
+revision: str = "0017_error_log_occurrences"
+down_revision: str | None = "0016_error_logs_observability"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
