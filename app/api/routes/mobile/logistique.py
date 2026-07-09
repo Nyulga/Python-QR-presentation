@@ -30,6 +30,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
+    ClientRepository,
     DeliveryNoteRepository,
     ProductFieldRepository,
     ProductLogger,
@@ -56,7 +57,9 @@ def _logistique_context_payload(
             # Bundles expédiables (v2.53.0) : sélecteur du bon de livraison mobile.
             "stock_bundles": BundleRepository(db).stock_bundles(),
             "logistique_fields": _logistique_displayed_custom_fields(db),
-            "logistique_system_fields": _logistique_system_fields(AppSettingRepository(db)),
+            "logistique_system_fields": _logistique_system_fields(
+                AppSettingRepository(db), ClientRepository(db).names()
+            ),
             # LOT champs spécifiques par lot : expose aussi les spécifiques d'étape
             # logistique pour que l'APK les affiche (le save les enregistre déjà).
             "specific_logistique_fields_by_serial": _specific_fields_by_serial(
