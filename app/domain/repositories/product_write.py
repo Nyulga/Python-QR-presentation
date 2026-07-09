@@ -90,13 +90,44 @@ class ProductWriteMixin:
         )
         return int(result.rowcount or 0)
 
-    def ship(self, serials: list[str], user: User) -> int:
+    def ship(self, serials: list[str], user: User, order_number: str | None = None) -> int:
         """Expedie des produits : statut ``Expédié`` ET emplacement ``Client``.
 
         Avant v2.23.x l'expedition ne touchait que l'emplacement (``Expedie``) ;
         le statut reste desormais coherent avec l'etape logistique. Applique a la
         liste de numeros de serie actifs en une seule mise a jour.
+
+        v2.66.0 (#4 facturation) : si ``order_number`` est fourni, il est recopie
+        sur les produits expedies (``Product.order_number``) pour permettre le
+        regroupement / la facturation par commande. Absent/vide => inchange
+        (comportement historique).
         """
+        clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
+        if not clean:
+            return 0
+        values: dict = {
+            "statut": SHIPPED_STATUS,
+            "emplacement": SHIPPED_LOCATION,
+            "updated_by": user.username,
+            "updated_by_user_id": user.id,
+            "updated_at": func.now(),
+        }
+        clean_order = str(order_number or "").strip()
+        if clean_order:
+            values["order_number"] = clean_order[:150]
+        result = self.db.execute(
+            update(Product)
+            .where(Product.serial.in_(clean), Product.deleted_at.is_(None))
+            .values(**values)
+        )
+        return int(result.rowcount or 0)
+
+    def set_invoiced(
+        self, serials: list[str], user: User, invoiced: bool, invoice_date: str | None = None
+    ) -> int:
+        """Marque (ou démarque) des produits comme « Facturé » — statut INDÉPENDANT
+        de l'emplacement (#4). ``invoice_date`` : date de facturation (rempli si
+        ``invoiced`` True, effacé sinon). Retour : nombre de produits mis à jour."""
         clean = [str(s or "").strip() for s in serials if str(s or "").strip()]
         if not clean:
             return 0
@@ -104,8 +135,8 @@ class ProductWriteMixin:
             update(Product)
             .where(Product.serial.in_(clean), Product.deleted_at.is_(None))
             .values(
-                statut=SHIPPED_STATUS,
-                emplacement=SHIPPED_LOCATION,
+                facture=bool(invoiced),
+                date_facturation=(str(invoice_date or "").strip() or None) if invoiced else None,
                 updated_by=user.username,
                 updated_by_user_id=user.id,
                 updated_at=func.now(),

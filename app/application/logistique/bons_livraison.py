@@ -50,7 +50,8 @@ def finaliser_bon_livraison(
     ``commit`` en cas de succès, ``rollback`` si le bon n'est pas créé.
     """
     products = ProductRepository(db)
-    count = products.ship(all_serials, user)
+    # v2.66.0 (#4) : recopie du n° de commande sur les produits expédiés.
+    count = products.ship(all_serials, user, order_number=order_number)
     note = DeliveryNoteRepository(db).create_from_entries(
         fields=[{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in note_fields],
         entries=entries,
