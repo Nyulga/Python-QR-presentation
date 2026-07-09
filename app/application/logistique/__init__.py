@@ -1,8 +1,9 @@
-"""Cas d'usage de la LOGISTIQUE web (expédition, bons de livraison, bundles stock).
+"""Cas d'usage de la LOGISTIQUE (expédition, bons de livraison, bundles stock).
 
 Chaque module de ce paquet porte un cas d'usage logistique et **sa transaction**.
-Les routes ``app/web/routes/logistique.py`` s'y ramènent alors à de la présentation
-pure (parsing du formulaire, CSRF, permissions, appel du cas d'usage, redirection).
+Les routes ``app/web/routes/logistique.py`` (web) et ``app/api/routes/mobile/
+logistique.py`` (mobile) s'y ramènent alors à de la présentation pure (parsing,
+CSRF, permissions, appel du cas d'usage, réponse).
 
 Couche architecturale : application.
 """
@@ -22,10 +23,14 @@ from app.application.logistique.champs_logistique import (
     logistique_system_fields,
     order_number_from_form,
 )
+from app.application.logistique.champs_logistique_mobile import (
+    appliquer_et_valider_champs_logistique_mobile,
+)
 from app.application.logistique.expedier_produits import expedier_produits
 
 __all__ = [
     "appliquer_et_valider_champs_logistique",
+    "appliquer_et_valider_champs_logistique_mobile",
     "enregistrer_champs_logistique",
     "expedier_produits",
     "finaliser_bon_livraison",

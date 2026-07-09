@@ -12,7 +12,7 @@
   - `tests/test_architecture_garde_fous.py` (nouveau) : *zéro transaction en présentation* — allowlist exacte fichier → (commit, rollback), ne peut que décroître, cible ∅.
   - `tests/test_module_shadowing_guard.py` : *anti-shadowing* — DÉJÀ livré par PR #28, vérifié présent + vert. Non redéveloppé.
 - **L2** ✅ API produits + utilisateurs : `api/routes/product.py` (4→0) + `api/routes/users.py` (2→0). Nouveaux cas d'usage `enregistrer_scans_mobiles`, `signaler_article_manquant` ; réutilisation `importer_produits`, `mettre_produit_corbeille` (+ param `source`), `enregistrer_utilisateur`, `changer_mot_de_passe`. Diff routes vide.
-- L3 — API mobile (contrat APK figé) : à venir
+- **L3** ✅ API mobile (contrat APK figé) : `mobile/manufacturing.py` (3c/1r→0) + `mobile/logistique.py` (1c/2r→0). Nouveaux cas d'usage `fin_fabrication_mobile.py` (3) + `champs_logistique_mobile.py` (apply+valider) ; réutilisation `finaliser_bon_livraison`. Helpers d'écriture migrés présentation→application ; défs de champs mutualisées avec le web. Diff routes vide (vs origin/main).
 - L4 — API numéros de série : à venir
 - L5 — Web quality / settings / admin : à venir
 - L6 — Domaine `product_save.py` + docstrings : à venir
@@ -21,7 +21,7 @@
 ## Compteur allowlist sentinelle
 
 - **Départ (vague 3) : 21 commit / 4 rollback** en routes (`app/web/routes` + `app/api/routes`). Cible : **0 / 0**.
-- **Restant après Lot 2 : 15 commit / 4 rollback** (product.py -4, users.py -2).
+- **Restant après Lot 3 : 11 commit / 1 rollback** (L2 product/users -6c ; L3 mobile manufacturing/logistique -4c/-3r).
 
 Répartition de départ (allowlist figée dans le test) :
 
@@ -41,7 +41,7 @@ Hors routes (Lot 6) : `app/domain/product_save.py` = 1 commit (décision transac
 
 ## Tests / qualité
 
-- pytest : **427 passed** en 9m12s (suite complète testcontainers MariaDB, 2026-07-09) — inclut la sentinelle + l'anti-shadowing.
+- pytest : L0-L2 → **427 passed** ; L3 → **404 passed / 0 failed / 23 skipped** (les 23 skips = timeout de démarrage du conteneur testcontainers MariaDB sous forte charge Docker, `conftest_mariadb.py:50` ; PAS lié au code — `test_mobile_quality_save_mariadb` repassé **2 passed** en isolation). SQLite/TestClient : 100 % verts.
 - ruff : **0 erreur** (app + tests).
 - Version : bump **2.65.0 → 2.65.1** (pyproject + app/__init__ + CHANGELOG).
 - CI : à observer après push.

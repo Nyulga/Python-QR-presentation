@@ -42,11 +42,11 @@ _ROLLBACK_RE = re.compile(r"\.rollback\s*\(")
 # Cette liste ne peut que décroître ; cible finale = {} (∅).
 # Départ : 21 commit / 4 rollback. Historique de décroissance :
 #   - Lot 2 : product.py (4→0) + users.py (2→0) retirés → 15 commit / 4 rollback.
+#   - Lot 3 : mobile/manufacturing.py (3c/1r) + mobile/logistique.py (1c/2r) retirés
+#             → 11 commit / 1 rollback.
 ALLOWLIST: dict[str, tuple[int, int]] = {
     "app/api/routes/serial.py": (3, 1),
-    "app/api/routes/mobile/manufacturing.py": (3, 1),
     "app/api/routes/quality.py": (1, 0),
-    "app/api/routes/mobile/logistique.py": (1, 2),
     "app/web/routes/quality.py": (3, 0),
     "app/web/routes/settings.py": (2, 0),
     "app/web/routes/admin.py": (2, 0),

@@ -1,6 +1,9 @@
 """Endpoints mobiles de contexte logistique, expedition et bundles stock.
 
-Couche presentation de l'API mobile. Preserve le piege contractuel volontaire :
+Couche presentation de l'API mobile. L'application des champs logistique, leur
+validation et l'expedition (transaction) vivent dans ``app/application/logistique/``
+(SKILL §10/§15) ; la route se limite au parsing, a la construction de l'instantane
+du bon de livraison et a la reponse. Preserve le piege contractuel volontaire :
 les erreurs metier de ``/mobile/ship`` restent des reponses HTTP 200 avec
 ``status=error``.
 """
@@ -10,13 +13,15 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.application.logistique import (
+    appliquer_et_valider_champs_logistique_mobile,
+    finaliser_bon_livraison,
+    logistique_displayed_custom_fields,
+    logistique_system_fields,
+)
 from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
 from app.api.routes.request_parsing import request_data
 from app.api.routes.mobile.payload_fields import (
-    _apply_mobile_logistique_fields,
-    _logistique_displayed_custom_fields,
-    _logistique_system_fields,
-    _missing_all_logistique_fields,
     _mobile_logistique_error,
     _mobile_serials,
     _order_number_from_data,
@@ -27,13 +32,9 @@ from app.core.database import get_db
 from app.core.security import csrf_token, verify_api_csrf
 from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import (
-    AppSettingRepository,
     BundleRepository,
     CategoryRepository,
-    ClientRepository,
-    DeliveryNoteRepository,
     ProductFieldRepository,
-    ProductLogger,
     ProductRepository,
     ReferenceRepository,
 )
@@ -56,10 +57,10 @@ def _logistique_context_payload(
             "products": rows,
             # Bundles expédiables (v2.53.0) : sélecteur du bon de livraison mobile.
             "stock_bundles": BundleRepository(db).stock_bundles(),
-            "logistique_fields": _logistique_displayed_custom_fields(db),
-            "logistique_system_fields": _logistique_system_fields(
-                AppSettingRepository(db), ClientRepository(db).names()
-            ),
+            # Définitions de champs mutualisées avec le canal web (mêmes clés/libellés,
+            # menu « client » alimenté par le registre Fiche Client).
+            "logistique_fields": logistique_displayed_custom_fields(db),
+            "logistique_system_fields": logistique_system_fields(db),
             # LOT champs spécifiques par lot : expose aussi les spécifiques d'étape
             # logistique pour que l'APK les affiche (le save les enregistre déjà).
             "specific_logistique_fields_by_serial": _specific_fields_by_serial(
@@ -112,24 +113,22 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     if not order_number:
         return _mobile_logistique_error(request, "Numero de commande obligatoire.")
 
-    _apply_mobile_logistique_fields(data, all_serials, db, products, user)
-    db.flush()
-    missing = _missing_all_logistique_fields(db, all_serials, products)
-    if missing:
-        db.rollback()
-        labels = sorted({label for values in missing.values() for label in values})
+    # Application + validation des champs logistique (transaction gérée par le cas
+    # d'usage : rollback si un champ obligatoire manque).
+    validation = appliquer_et_valider_champs_logistique_mobile(db, data, user, all_serials)
+    if not validation.ok:
         return _mobile_logistique_error(
             request,
             (
                 "Tous les champs logistique sont obligatoires avant d'expedier. "
-                f"Champ(s) manquant(s) : {', '.join(labels[:6])} "
-                f"pour {', '.join(list(missing.keys())[:10])}."
+                f"Champ(s) manquant(s) : {', '.join(validation.missing_labels[:6])} "
+                f"pour {', '.join(validation.missing_serials[:10])}."
             ),
         )
 
     # Instantané des lignes AVANT expédition (réf + désignation + bundle d'origine).
     field_repo = ProductFieldRepository(db)
-    note_fields = _logistique_displayed_custom_fields(db)
+    note_fields = logistique_displayed_custom_fields(db)
     field_ids = [int(f["id"]) for f in note_fields]
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(all_serials)}
     ref_map = ReferenceRepository(db).codes_by_ids(
@@ -154,8 +153,6 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
             }
         )
 
-    count = products.ship(all_serials, user)
-
     shipped_bundles = [b for b in selected_bundles if b in set(serial_bundle.values())]
     bundle_counts: dict[str, int] = {}
     for bundle_serial in serial_bundle.values():
@@ -166,33 +163,18 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
         for b in shipped_bundles
     ]
 
-    note = DeliveryNoteRepository(db).create_from_entries(
-        fields=[{"id": int(f["id"]), "label": str(f.get("label") or "")} for f in note_fields],
-        entries=entries,
-        bundles=bundles_meta,
-        user=user,
-        order_number=order_number,
+    # Expédition + création du bon + journal + commit (rollback si le bon échoue),
+    # cas d'usage partagé avec le canal web.
+    result = finaliser_bon_livraison(
+        db, user, all_serials, order_number, note_fields, entries, bundles_meta, shipped_bundles
     )
-    if note is None:
-        db.rollback()
+    if result is None:
         return _mobile_logistique_error(request, "Aucun produit expedie : bon de livraison non cree.")
-    ProductLogger(db).log(
-        user,
-        note.serial,
-        "delivery_note_created",
-        None,
-        {
-            "products": all_serials,
-            "count": count,
-            "bundles": shipped_bundles,
-            "order_number": order_number,
-        },
-    )
-    db.commit()
+    note_serial, count = result
     return {
         "status": "ok",
         "shipped": count,
-        "delivery_note_serial": note.serial,
+        "delivery_note_serial": note_serial,
         "bundles": shipped_bundles,
         "order_number": order_number,
         "csrf_token": csrf_token(request),

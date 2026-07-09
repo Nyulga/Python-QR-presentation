@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.65.3
+
+**refactor(api mobile) : transactions fin de fab + logistique sorties des routes (vague 3, lot 3).**
+
+Contrat APK figé — comportement strictement identique (mêmes payloads, mêmes
+messages, succès partiels, erreurs HTTP-200, rollback conditionnels).
+
+- **`app/api/routes/mobile/manufacturing.py`** (3 `commit()` + 1 `rollback()` → 0) :
+  `/mobile/manufacturing/save`, `/stock`, `/bundle` délèguent à de nouveaux cas
+  d'usage `app/application/manufacturing/fin_fabrication_mobile.py` (validation
+  fiches, entrée en stock, bundle). Le flux mobile (items JSON, succès partiel,
+  instantané PDF limité aux champs production) est transplanté à l'identique ;
+- **`app/api/routes/mobile/logistique.py`** (1 `commit()` + 2 `rollback()` → 0) :
+  `/mobile/ship` réutilise `finaliser_bon_livraison` (queue commune au web :
+  expédition + bon + journal + commit/rollback) et un nouveau cas d'usage
+  `appliquer_et_valider_champs_logistique_mobile` (application des champs + flush +
+  rollback si champ obligatoire manquant). La route ne garde que le parsing et
+  l'instantané du bon (comme le canal web) ;
+- **consolidation** : les définitions de champs logistique (système/personnalisés)
+  et la détection des manquants sont mutualisées avec le canal web
+  (`app/application/logistique/champs_logistique`) ; les helpers d'écriture migrent
+  de `payload_fields.py` (présentation) vers l'application ;
+- **iso-fonctionnel** : contrat de routes identique à `origin/main` (150 routes,
+  diff vide). Sentinelle : 15 → **11 commit / 1 rollback** restants.
+
 ## 2.65.2
 
 **refactor(api) : transactions produits + utilisateurs sorties des routes (vague 3, lot 2).**
