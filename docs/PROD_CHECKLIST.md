@@ -48,8 +48,9 @@ Documents détaillés associés (cette checklist les orchestre, elle ne les remp
 - [ ] Accès admin au routeur/box (Freebox Pro ou équivalent) pour la redirection de
       ports : **TCP 443 uniquement** (et 80 temporairement si émission de certificat
       HTTP-01) vers l'IP LAN du NAS.
-- [ ] Décision prise sur l'accès intranet en HTTPS (cf. §9 — requis en production :
-      la validation de configuration refuse une URL de base intranet en HTTP).
+- [ ] Accès intranet en HTTPS : **décision PO 2026-07-09 = retenu** (de toute façon
+      requis : le validateur de configuration refuse une URL de base intranet en
+      HTTP). Mise en œuvre : §10.
 
 ## 2. Préparer les fichiers `.env` (6 fichiers, jamais versionnés)
 
@@ -205,14 +206,42 @@ Internet → box (NAT TCP 443 seul) → DSM Reverse Proxy (HTTPS, certificat)
       `http://localhost:8081`.
 - [ ] `.env.public` : `FORWARDED_ALLOW_IPS=127.0.0.1` (le rate-limit voit la vraie IP
       visiteur via `X-Forwarded-For` posé par le proxy du même hôte — jamais `*`).
-- [ ] **Règle intranet (HTTPS interne)** : seconde règle proxy inversé
-      `HTTPS <host-intranet>:443` → `http://localhost:8000`, **avec profil de contrôle
-      d'accès DSM limité au LAN**. `APSYS_ALLOWED_NETWORKS` reste la défense en
-      profondeur applicative. Le nom `<host-intranet>` ne doit résoudre qu'en interne
-      (DNS local / pas d'enregistrement public vers l'IP LAN sans décision explicite).
-      Alternative sans proxy : `APSYS_BIND_HOST=<IP-LAN-NAS>` (accès LAN direct en
-      HTTP) — mais la production exige HTTPS (validateur bloquant + APK release qui
-      interdit le HTTP clair) : à trancher avant l'ouverture (cf. §17).
+- [ ] **HTTPS intranet (décision PO 2026-07-09 : sous-domaine fourni par le NAS,
+      via le DDNS Synology)** — l'intranet est servi en HTTPS par une seconde
+      règle du reverse proxy DSM, sur `intranet.<nom-nas>.synology.me`
+      (= `<host-intranet>` dans la suite du document). Le domaine public (zone
+      Gandi) reste réservé à la fiche publique, rien n'y change.
+      Pourquoi pas un nom 100 % local (`.lan`, `.local`) : aucun certificat
+      public ne peut être émis pour un tel nom, et l'APK release ne fait
+      confiance qu'aux CA système (`network_security_config` sans trust-anchors
+      utilisateur) — une CA interne casserait le mobile.
+      1. **DDNS Synology** : DSM → Panneau de configuration → Accès externe →
+         DDNS → fournisseur `Synology` → enregistrer `<nom-nas>.synology.me`
+         (compte Synology requis, gratuit).
+      2. **Certificat wildcard** : DSM → Sécurité → Certificat → Ajouter →
+         Let's Encrypt, en demandant le **wildcard** `*.<nom-nas>.synology.me`
+         (proposé uniquement pour un DDNS Synology ; c'est lui qui couvre
+         `intranet.<nom-nas>.synology.me` ; renouvellement automatique). Si
+         l'option wildcard n'apparaît pas, mettre DSM à jour.
+      3. **Résolution** : vérifier `nslookup intranet.<nom-nas>.synology.me`
+         → doit répondre l'IP publique de la box. Depuis le LAN, l'accès passe
+         alors par le NAT loopback de la box ; si ce loopback pose problème,
+         installer le paquet **Synology DNS Server** et servir une zone locale
+         `<nom-nas>.synology.me` avec `intranet` → IP LAN du NAS (déclarer alors
+         le NAS comme DNS dans le DHCP de la box, avec un DNS secondaire public).
+      4. **Règle proxy inversé** : source `HTTPS intranet.<nom-nas>.synology.me:443`
+         → destination `http://localhost:8000`, avec **profil de contrôle d'accès
+         DSM limité au LAN** ; `APSYS_ALLOWED_NETWORKS` reste la défense en
+         profondeur applicative.
+      5. **`.env`** : `APSYS_APP_BASE_URL` et `APSYS_PUBLIC_BASE_URL` en
+         `https://intranet.<nom-nas>.synology.me`, ce nom ajouté à
+         `APSYS_ALLOWED_HOSTS`, `APSYS_SECURE_COOKIES=true`,
+         `APSYS_ENABLE_HSTS=true`. `APSYS_BIND_HOST` reste `127.0.0.1` : seul le
+         proxy du NAS joint le port 8000.
+      6. **Vérifier depuis le LAN** : `https://intranet.<nom-nas>.synology.me/health`
+         → OK, cadenas valide (certificat wildcard).
+      7. **Vérifier depuis l'extérieur (4G)** : même URL → accès refusé par le
+         profil DSM (jamais l'application).
 - [ ] Ports 80/443 : gérés par la box + DSM uniquement. Ne **jamais** créer de
       redirection box vers `8000`, `8081`, `3306`, `5000`, `5001`.
 
@@ -235,6 +264,9 @@ Depuis l'**extérieur** du LAN (smartphone en 4G/5G, pas en Wi-Fi) :
 - [ ] Sur le NAS : `docker compose ps` → colonnes ports = `127.0.0.1:8000->8000` et
       `127.0.0.1:8081->8081` (ou IP LAN choisie), `db` **sans** port publié.
 
+> Décision PO (2026-07-09) : **pas de réimpression des anciennes étiquettes `?sn=`**
+> — leur réponse 410 est le comportement attendu et assumé.
+
 ## 12. Application mobile Android
 
 - [ ] Build release avec l'URL HTTPS de l'intranet (le release **interdit le HTTP
@@ -244,6 +276,10 @@ Depuis l'**extérieur** du LAN (smartphone en 4G/5G, pas en Wi-Fi) :
 .\gradlew.bat assembleRelease -PAPSYS_RELEASE_API_BASE_URL=https://<host-intranet>/
 ```
 
+- [ ] En HTTPS, l'exception cleartext de
+      `mobile-android/app/src/intranetRelease/res/xml/network_security_config.xml`
+      (prévue pour un accès HTTP par IP LAN) devient inutile : laisser le
+      placeholder tel quel, ne jamais y versionner d'adresse réelle.
 - [ ] Installer sur un appareil réel connecté au **Wi-Fi du LAN**.
 - [ ] Connexion utilisateur OK ; scan d'un QR produit (resolve-token) OK.
 - [ ] Ne versionner ni keystore, ni mots de passe de signature, ni `local.properties`.
@@ -369,28 +405,27 @@ Vérifié dans le code à cette date, **aucune correction nécessaire** :
 
 ## 18. Points restant à vérifier manuellement avant ouverture publique
 
-1. - [ ] **HTTPS intranet** : choisir et mettre en œuvre l'option (sous-domaine dédié
-         avec certificat, ou CA interne importée sur les postes/mobiles). Conditionne
-         le build APK release et le validateur de config.
+1. - [ ] **HTTPS intranet** (décision PO 2026-07-09 : DDNS Synology) : dérouler
+         la procédure du §10 (DDNS `<nom-nas>.synology.me`, certificat wildcard
+         Let's Encrypt, règle proxy + profil d'accès LAN, bascule des URL en
+         HTTPS), puis builder l'APK release sur
+         `https://intranet.<nom-nas>.synology.me/`.
 2. - [ ] **DNS public** : enregistrement `A` du `<domaine-public>` → IP publique ;
          le domaine réel ne vit que dans les `.env` du NAS (jamais dans le dépôt).
-3. - [ ] **Réimpression des étiquettes QR** : les anciennes étiquettes encodant
-         `?sn=` reçoivent 410 — réimprimer pour tout produit dont le QR doit rester
-         scannable par un client.
-4. - [ ] **Test d'exposition réel** depuis l'extérieur (§11) après configuration box.
-5. - [ ] **Recette APK terrain** sur appareil réel (statut actuel :
+3. - [ ] **Test d'exposition réel** depuis l'extérieur (§11) après configuration box.
+4. - [ ] **Recette APK terrain** sur appareil réel (statut actuel :
          `docs/ai/DECISION_GO_NOGO_APK.md` = NO-GO tant que la recette terrain
          n'est pas déroulée).
-6. - [ ] **Copie hors-hôte réelle** des sauvegardes (Hyper Backup ou partage distant)
+5. - [ ] **Copie hors-hôte réelle** des sauvegardes (Hyper Backup ou partage distant)
          + un test de restauration complet (§15) documenté.
-7. - [ ] **Durcissement DSM** : 2FA admin, pare-feu DSM limité au LAN pour 5000/5001,
+6. - [ ] **Durcissement DSM** : 2FA admin, pare-feu DSM limité au LAN pour 5000/5001,
          compte `admin` par défaut désactivé, mises à jour DSM.
-8. - [ ] **Rotation des secrets** si des `.env` de test ont circulé (banc local,
+7. - [ ] **Rotation des secrets** si des `.env` de test ont circulé (banc local,
          démos) — aucun secret de test ne doit être réutilisé en production.
-9. - [ ] **Finalisation historique git** : le force-push du nettoyage d'historique
+8. - [ ] **Finalisation historique git** : le force-push du nettoyage d'historique
          (IP NAS) reste à faire par le PO (`docs/scrub-ip-nas/`).
-10. - [ ] **Décision PO** : reset du versioning à `1.0.0` (Python + mobile) au
-          moment du lancement.
+9. - [ ] **Décision PO** : reset du versioning à `1.0.0` (Python + mobile) au
+         moment du lancement.
 
 ---
 
