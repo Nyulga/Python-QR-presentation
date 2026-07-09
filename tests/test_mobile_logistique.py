@@ -137,6 +137,36 @@ def test_mobile_logistique_context_exposes_displayed_fields(mobile_client, sqlit
     assert payload["products"][0]["serial"] == "GLA-CTX-001"
 
 
+def test_mobile_logistique_context_client_options_from_registry(mobile_client, sqlite_session_factory):
+    """Le menu déroulant « client » du contexte mobile vient de la Fiche Client.
+
+    Non-régression v2.64.2 : la feature v2.63.0 avait été codée dans le module
+    mort ``mobile.py`` (shadowé par le paquet homonyme) → l'APK recevait un
+    menu clients vide. Les options doivent être les noms des clients ACTIFS du
+    registre (table ``clients``, migration 0012), triés par nom.
+    """
+    from app.domain.models import Client
+
+    _login(mobile_client, sqlite_session_factory)
+    _seed_stock_product(sqlite_session_factory, serial="GLA-CLI-001")
+
+    db = sqlite_session_factory()
+    try:
+        db.add(Client(nom="Client Beta", actif=True))
+        db.add(Client(nom="Client Alpha", actif=True))
+        db.add(Client(nom="Client Inactif", actif=False))
+        db.commit()
+    finally:
+        db.close()
+
+    response = mobile_client.get("/api/mobile/logistique/context", params={"sns": "GLA-CLI-001"})
+
+    assert response.status_code == 200
+    fields = response.json()["logistique_system_fields"]
+    client_field = next(field for field in fields if field["key"] == "client")
+    assert client_field["options"] == ["Client Alpha", "Client Beta"]
+
+
 def test_mobile_ship_applies_submitted_system_client(mobile_client, sqlite_session_factory):
     csrf = _login(mobile_client, sqlite_session_factory)
     _seed_stock_product(sqlite_session_factory, serial="GLA-SHIP-001", client="")
