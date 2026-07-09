@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "facturation.title" %}
+{% set page_band_title_default = "Facturation" %}
+{% set page_band_subtitle_key = "facturation.band_help" %}
+{% set page_band_subtitle_default = "Regrouper par commande / ordre de fab. et marquer facturé." %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/quality.css?v=2.0.1">
+{% endblock %}
+
+{% block content %}
+<div class="pg">
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("facturation.subtitle", "Le n° de commande est saisi en Logistique (à l'expédition) puis recopié sur les produits. Filtre par commande ou par ordre de fabrication, sélectionne, puis « Marquer facturé ». Le statut « Facturé » n'écrase pas le statut d'expédition.") }}</p>
+    </div>
+  </div>
+
+  {# ── Filtres (GET) : n° de commande + ordre de fabrication ── #}
+  <form method="get" action="/facturation" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:10px 0 16px">
+    <label style="display:flex;flex-direction:column;gap:5px">
+      <span class="ds-muted-sm">{{ ui_edit("facturation.order_number", "N° de commande") }}</span>
+      <select name="order_number">
+        <option value="">{{ ui_text("facturation.all_orders", "Toutes les commandes") }}</option>
+        {% for o in filters.order_numbers %}
+          <option value="{{ o }}" {% if o == sel_order_number %}selected{% endif %}>{{ o }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label style="display:flex;flex-direction:column;gap:5px">
+      <span class="ds-muted-sm">{{ ui_edit("settings.fields.ordre_fabrication", "Ordre de fabrication") }}</span>
+      <select name="ordre_fabrication">
+        <option value="">{{ ui_text("facturation.all_of", "Tous les OF") }}</option>
+        {% for o in filters.ordres_fabrication %}
+          <option value="{{ o }}" {% if o == sel_ordre_fabrication %}selected{% endif %}>{{ o }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">
+      <span class="material-symbols-rounded" aria-hidden="true">filter_list</span>
+      {{ ui_edit("facturation.filter", "Filtrer") }}
+    </button>
+    {% if sel_order_number or sel_ordre_fabrication %}
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/facturation">{{ ui_edit("facturation.reset", "Réinitialiser") }}</a>
+    {% endif %}
+  </form>
+
+  <p class="ds-muted-sm" style="margin:0 0 10px">
+    {{ count_total }} {{ ui_text("facturation.count_products", "produit(s)") }}
+    · {{ count_invoiced }} {{ ui_text("facturation.count_invoiced", "facturé(s)") }}
+  </p>
+
+  {% if products %}
+    <form method="post" action="/facturation/mark">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="order_number" value="{{ sel_order_number }}">
+      <input type="hidden" name="ordre_fabrication" value="{{ sel_ordre_fabrication }}">
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit" name="facture" value="1">
+          <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
+          {{ ui_edit("facturation.mark", "Marquer facturé") }}
+        </button>
+        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="facture" value="0"
+                data-confirm="{{ ui_text('facturation.unmark_confirm', 'Annuler la facturation des produits sélectionnés ?') }}">
+          {{ ui_edit("facturation.unmark", "Annuler la facturation") }}
+        </button>
+      </div>
+
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th><input type="checkbox" data-mfg-all aria-label="{{ ui_text('logistique.select_all', 'Tout sélectionner') }}"></th>
+              <th>{{ ui_edit("quality.serial", "Numéro") }}</th>
+              <th>{{ ui_edit("facturation.order_number", "N° commande") }}</th>
+              <th>{{ ui_edit("settings.fields.ordre_fabrication", "Ordre fab.") }}</th>
+              <th>{{ ui_edit("products.family_filter", "Produit") }}</th>
+              <th>{{ ui_edit("catalog.reference", "Référence") }}</th>
+              <th>{{ ui_edit("quality.location", "Statut / emplacement") }}</th>
+              <th>{{ ui_edit("facturation.invoiced", "Facturé") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in products %}
+              <tr>
+                <td>
+                  <label class="pg-check-row">
+                    <input type="checkbox" name="serial[]" value="{{ p.serial }}">
+                    <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
+                  </label>
+                </td>
+                <td><a class="pg-serial-link" href="{{ path('/products/create', sn=p.serial) }}">{{ p.serial }}</a></td>
+                <td>{{ p.order_number or "" }}</td>
+                <td>{{ p.ordre_fabrication or "" }}</td>
+                <td>{{ p.produit }}{% if p.product_family %} <span class="ds-muted-sm">· {{ p.product_family }}</span>{% endif %}</td>
+                <td>{{ p.reference_code or "" }}{% if p.reference_designation %} — {{ p.reference_designation }}{% endif %}</td>
+                <td>{{ p.statut or "" }}{% if p.emplacement %} <span class="ds-muted-sm">· {{ p.emplacement }}</span>{% endif %}</td>
+                <td>
+                  {% if p.facture %}
+                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e8f6ee;color:#1f8a5b;border:1px solid #bfe6cf">
+                      <span class="material-symbols-rounded" style="font-size:15px" aria-hidden="true">check_circle</span>
+                      {{ ui_text("facturation.yes", "Facturé") }}{% if p.date_facturation %} · {{ p.date_facturation }}{% endif %}
+                    </span>
+                  {% else %}
+                    <span class="ds-muted-sm">{{ ui_text("facturation.no", "Non facturé") }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+  {% else %}
+    <div class="ds-alert ds-alert-warn">
+      <span class="material-symbols-rounded" aria-hidden="true">info</span>
+      <span>{{ ui_edit("facturation.empty", "Aucun produit. Les produits apparaissent ici une fois expédiés avec un n° de commande (Logistique), ou en filtrant par un ordre de fabrication.") }}</span>
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{# Réutilise la case « tout sélectionner » de la fin de fab (serial[] + data-mfg-all). #}
+<script src="/static/js/manufacturing-finish.js?v=2.55.0"></script>
+{% endblock %}

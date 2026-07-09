@@ -178,6 +178,20 @@
               <div class="pf-row"><span>{{ ui_edit("catalog.reference_designation", "Désignation") }}</span><strong>{{ product.reference_designation or "—" }}</strong></div>
               <div class="pf-row"><span>{{ ui_edit("products.date_fab", "Date fabrication") }}</span><strong>{{ product.date_fab or "—" }}</strong></div>
               <div class="pf-row"><span>{{ ui_edit("products.ordre_fab", "Ordre de fabrication") }}</span><strong>{{ product.ordre_fabrication or "—" }}</strong></div>
+              <div class="pf-row"><span>{{ ui_edit("facturation.order_number", "N° de commande") }}</span><strong>{{ product.order_number or "—" }}</strong></div>
+              <div class="pf-row">
+                <span>{{ ui_edit("facturation.invoiced", "Facturation") }}</span>
+                <strong>
+                  {% if product.facture %}
+                    <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e8f6ee;color:#1f8a5b;border:1px solid #bfe6cf">
+                      <span class="material-symbols-rounded" style="font-size:15px" aria-hidden="true">check_circle</span>
+                      {{ ui_text("facturation.yes", "Facturé") }}{% if product.date_facturation %} · {{ product.date_facturation }}{% endif %}
+                    </span>
+                  {% else %}
+                    {{ ui_text("facturation.no", "Non facturé") }}
+                  {% endif %}
+                </strong>
+              </div>
               {% for field in fiche_fields %}
                 <div class="pf-row"><span>{{ field.label }}</span><strong>{{ field_values.get(field.id) or "—" }}</strong></div>
               {% endfor %}

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.66.0
+
+**feat(facturation) : vue Facturation — regroupement par n° de commande / OF + statut « Facturé » en masse (#4).**
+
+- nouveau **statut « Facturé » indépendant** du parcours physique (colonnes produit
+  `facture` + `date_facturation`) : un produit peut être « Expédié » ET « Facturé »,
+  sans que l'un écrase l'autre ;
+- le **n° de commande** (`order_number`) est désormais **recopié sur le produit à
+  l'expédition** (`ProductRepository.ship`, les 2 chemins : expédition simple +
+  bon de livraison) — il n'était jusqu'ici porté que par le bon de livraison ;
+- nouvelle **vue « Facturation »** (menu dédié, admin) : filtre par **n° de
+  commande** et par **ordre de fabrication**, case **« tout sélectionner »** +
+  bouton **« Marquer facturé »** / « Annuler » (réutilise le pattern fin de fab) ;
+- **migration 0013** : ajoute `order_number`, `facture` (DEFAULT 0),
+  `date_facturation` sur `Serial_Number` (non bloquant).
+
 ## 2.65.0
 
 **feat(qualite) : ajout « en direct » des contrôles / étapes QC (façon Réf/Désignation) + alignement du bloc d'ajout d'étape.**
