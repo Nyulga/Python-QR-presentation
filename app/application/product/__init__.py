@@ -9,9 +9,11 @@ Couche architecturale : application.
 """
 
 from app.application.product.produits import (
+    enregistrer_scans_mobiles,
     importer_produits,
     mettre_produit_corbeille,
     resoudre_alerte_produit,
+    signaler_article_manquant,
 )
 from app.application.product.tableau import (
     enregistrer_colonnes_produits,
@@ -20,8 +22,10 @@ from app.application.product.tableau import (
 
 __all__ = [
     "enregistrer_colonnes_produits",
+    "enregistrer_scans_mobiles",
     "importer_produits",
     "mettre_produit_corbeille",
     "reinitialiser_colonnes_produits",
     "resoudre_alerte_produit",
+    "signaler_article_manquant",
 ]

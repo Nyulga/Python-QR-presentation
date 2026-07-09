@@ -15,7 +15,6 @@ from app.core.security import (
     rotate_session,
     validate_password_strength,
     verify_api_csrf,
-    verify_password,
 )
 from app.domain.constants import (
     SCAN_ROLES,
@@ -25,6 +24,7 @@ from app.domain.repositories import (
     UserRepository,
 )
 
+from app.application.utilisateurs import changer_mot_de_passe, enregistrer_utilisateur
 from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
 from app.api.routes.request_parsing import request_data
 
@@ -53,8 +53,7 @@ async def mobile_users_save(request: Request, db: Session = Depends(get_db)):
         if strength_errors:
             detail = "Mot de passe trop faible : " + ", ".join(strength_errors)
         raise ApiError(400, detail)
-    UserRepository(db).upsert(username, password, role)
-    db.commit()
+    enregistrer_utilisateur(db, username, password, role)
     payload = await mobile_users(request, db=db)
     payload["message"] = "Utilisateur cree / mis a jour."
     payload["csrf_token"] = csrf_token(request)
@@ -76,10 +75,11 @@ async def mobile_password_update(request: Request, db: Session = Depends(get_db)
     strength_errors = validate_password_strength(new_password)
     if strength_errors:
         raise ApiError(400, "Mot de passe trop faible : " + ", ".join(strength_errors))
-    stored = UserRepository(db).find_by_username(user.username)
-    if not stored or not verify_password(current_password, stored.password_hash):
+    # Vérification de l'ancien mot de passe + mise à jour + transaction portées par
+    # le cas d'usage (retourne None si l'actuel est incorrect). La rotation de
+    # session (cookie) reste en présentation.
+    session_version = changer_mot_de_passe(db, user, current_password, new_password)
+    if session_version is None:
         raise ApiError(400, "Mot de passe actuel incorrect.")
-    session_version = UserRepository(db).update_password(user.id, new_password)
-    db.commit()
     rotate_session(request, user.id, session_version)
     return {"csrf_token": csrf_token(request), "message": "Mot de passe mis a jour."}

@@ -11,7 +11,7 @@
 - **L1** ✅ Sentinelles CI :
   - `tests/test_architecture_garde_fous.py` (nouveau) : *zéro transaction en présentation* — allowlist exacte fichier → (commit, rollback), ne peut que décroître, cible ∅.
   - `tests/test_module_shadowing_guard.py` : *anti-shadowing* — DÉJÀ livré par PR #28, vérifié présent + vert. Non redéveloppé.
-- L2 — API produits + utilisateurs : à venir
+- **L2** ✅ API produits + utilisateurs : `api/routes/product.py` (4→0) + `api/routes/users.py` (2→0). Nouveaux cas d'usage `enregistrer_scans_mobiles`, `signaler_article_manquant` ; réutilisation `importer_produits`, `mettre_produit_corbeille` (+ param `source`), `enregistrer_utilisateur`, `changer_mot_de_passe`. Diff routes vide.
 - L3 — API mobile (contrat APK figé) : à venir
 - L4 — API numéros de série : à venir
 - L5 — Web quality / settings / admin : à venir
@@ -21,7 +21,7 @@
 ## Compteur allowlist sentinelle
 
 - **Départ (vague 3) : 21 commit / 4 rollback** en routes (`app/web/routes` + `app/api/routes`). Cible : **0 / 0**.
-- Restant à ce jour : 21 commit / 4 rollback (aucun lot de ménage encore appliqué).
+- **Restant après Lot 2 : 15 commit / 4 rollback** (product.py -4, users.py -2).
 
 Répartition de départ (allowlist figée dans le test) :
 

@@ -21,7 +21,6 @@ from app.domain.constants import (
     ADMIN_ROLES,
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
-    MISSING_ARTICLE_CHOICE,
     NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_RESULT_LABELS,
@@ -50,6 +49,12 @@ from app.domain.repositories import (
 from app.domain.quality_details import quality_overwrite_reason
 from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
 
+from app.application.product import (
+    enregistrer_scans_mobiles,
+    importer_produits,
+    mettre_produit_corbeille,
+    signaler_article_manquant,
+)
 from app.api.routes.mobile_payloads import (
     _selected_category,
     mobile_base_payload,
@@ -200,21 +205,7 @@ async def mobile_scan_save(request: Request, db: Session = Depends(get_db)):
         ProductLogger(db),
         ProductAlertRepository(db),
     )
-    results = []
-    saved = 0
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        result = service.save_scan_item(
-            item,
-            user,
-            "created",
-            "assigned",
-        )
-        results.append(result)
-        if result.get("status") == "saved":
-            saved += 1
-    db.commit()
+    saved, results = enregistrer_scans_mobiles(db, service, items, user)
     return {"saved": saved, "results": results, "csrf_token": csrf_token(request)}
 
 
@@ -237,13 +228,7 @@ async def mobile_csv_import(request: Request, db: Session = Depends(get_db)):
     if not items:
         raise ApiError(400, "Aucune ligne CSV exploitable.")
 
-    summary = service.import_items(
-        items,
-        user,
-        "created",
-        "assigned",
-    )
-    db.commit()
+    summary = importer_produits(db, service, items, user)
     summary["csrf_token"] = csrf_token(request)
     return summary
 
@@ -256,7 +241,6 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
 
     products = ProductRepository(db)
     categories = CategoryRepository(db)
-    logger = ProductLogger(db)
     serial = normalize_serial(data.get("serial", ""))
     if not serial or not is_valid_serial(serial):
         raise ApiError(400, "Numero de serie obligatoire.")
@@ -294,20 +278,13 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     if not product_name:
         raise ApiError(400, "Sous-ensemble obligatoire.")
     if is_missing_article_choice(product_name):
-        ProductAlertRepository(db).create_missing_article(
-            serial,
+        signaler_article_manquant(
+            db,
             user,
-            MISSING_ARTICLE_CHOICE,
+            serial,
             str(data.get("commentaire") or "").strip(),
-        )
-        logger.log(
-            user,
-            serial,
-            "missing_article_alert",
             old_snapshot,
-            {"requested": MISSING_ARTICLE_CHOICE},
         )
-        db.commit()
         return mobile_product_payload(
             request,
             user,
@@ -435,16 +412,12 @@ async def mobile_product_trash(request: Request, db: Session = Depends(get_db)):
     verify_api_csrf(request, data)
     user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
     products = ProductRepository(db)
-    logger = ProductLogger(db)
     serial = normalize_serial(data.get("serial", ""))
     if not serial:
         raise ApiError(400, "Numero de serie manquant.")
-    old = products.find_active_by_serial(serial)
-    old_snapshot = product_dict(old) if old else None
-    count = products.soft_delete_by_serial(serial, user)
-    if old:
-        logger.log(user, serial, "deleted", old_snapshot, {"source": "mobile_products"})
-    db.commit()
+    # Corbeille + journal d'audit portés par le cas d'usage (transaction incluse) ;
+    # ``source`` conserve l'origine « mobile_products » du journal historique.
+    count, _existed = mettre_produit_corbeille(db, user, serial, source="mobile_products")
     payload = mobile_base_payload(request, user, CategoryRepository(db))
     payload.update(
         {

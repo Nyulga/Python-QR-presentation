@@ -37,14 +37,14 @@ ROUTE_DIRS = (APP_DIR / "web" / "routes", APP_DIR / "api" / "routes")
 _COMMIT_RE = re.compile(r"\.commit\s*\(")
 _ROLLBACK_RE = re.compile(r"\.rollback\s*\(")
 
-# ALLOWLIST de DÉPART de la vague 3 (base origin/main @ 61aa9be, v2.65.0).
+# ALLOWLIST de la vague 3 (base origin/main @ 61aa9be, v2.65.0).
 # Chemins relatifs à la racine du dépôt, en POSIX. Valeurs = (commit, rollback).
 # Cette liste ne peut que décroître ; cible finale = {} (∅).
+# Départ : 21 commit / 4 rollback. Historique de décroissance :
+#   - Lot 2 : product.py (4→0) + users.py (2→0) retirés → 15 commit / 4 rollback.
 ALLOWLIST: dict[str, tuple[int, int]] = {
-    "app/api/routes/product.py": (4, 0),
     "app/api/routes/serial.py": (3, 1),
     "app/api/routes/mobile/manufacturing.py": (3, 1),
-    "app/api/routes/users.py": (2, 0),
     "app/api/routes/quality.py": (1, 0),
     "app/api/routes/mobile/logistique.py": (1, 2),
     "app/web/routes/quality.py": (3, 0),

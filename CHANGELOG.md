@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.65.2
+
+**refactor(api) : transactions produits + utilisateurs sorties des routes (vague 3, lot 2).**
+
+- **`app/api/routes/product.py`** (4 `commit()` → 0) : `/api/mobile/scan/save`,
+  `/api/mobile/csv/import`, la branche « article manquant » de
+  `/api/mobile/product/save` et `/api/mobile/product/trash` délèguent désormais
+  leur transaction à des cas d'usage `app/application/product/` ;
+- **`app/api/routes/users.py`** (2 `commit()` → 0) : `/api/mobile/users/save` et
+  `/api/mobile/password` câblés sur les cas d'usage existants
+  `enregistrer_utilisateur` / `changer_mot_de_passe` (`app/application/utilisateurs/`) ;
+- **cas d'usage** : `produits.py` gagne `enregistrer_scans_mobiles` (lot de scans)
+  et `signaler_article_manquant` (alerte + journal) ; `mettre_produit_corbeille`
+  reçoit un paramètre `source` (défaut inchangé) pour conserver l'origine
+  « mobile_products » du journal d'audit ;
+- **iso-fonctionnel** : contrat de routes identique (diff avant/après vide),
+  sémantique d'erreur et journaux préservés. Sentinelle : 21 → **15 commit /
+  4 rollback** restants.
+
 ## 2.65.1
 
 **refactor(architecture) : sentinelles CI « zéro transaction en présentation » (vague 3, lots 0-1).**
