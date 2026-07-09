@@ -98,7 +98,7 @@
                     <span class="sr-only">{{ ui_edit("logistique.select", "Sélection") }}</span>
                   </label>
                 </td>
-                <td><a class="pg-serial-link" href="{{ path('/products/create', sn=p.serial) }}">{{ p.serial }}</a></td>
+                <td><a class="pg-serial-link" href="{{ path('/product', sn=p.serial) }}">{{ p.serial }}</a></td>
                 <td>{{ p.order_number or "" }}</td>
                 <td>{{ p.ordre_fabrication or "" }}</td>
                 <td>{{ p.produit }}{% if p.product_family %} <span class="ds-muted-sm">· {{ p.product_family }}</span>{% endif %}</td>
