@@ -30,8 +30,12 @@ class NameplateRepository:
         self.db = db
 
     # ── Identité fabricant (globale, app_settings) ──────────────────────────
+    # Bloc « Identité » de la plaque = liste de champs LIBRES (libellé + valeur),
+    # entièrement personnalisables (ajout / renommage / suppression) depuis
+    # Réglages > Fiche publique. + interrupteurs `enabled` (afficher la plaque)
+    # et `made_in_france` (bandeau « Conçu & fabriqué en France »).
     def identity(self) -> dict[str, Any]:
-        """Identité fabricant globale (valeurs par défaut vides / plaque désactivée)."""
+        """Identité fabricant globale : ``{enabled, made_in_france, fields:[{label,value}]}``."""
         row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _IDENTITY_KEY))
         data: dict[str, Any] = {}
         if row and row.setting_value:
@@ -41,24 +45,47 @@ class NameplateRepository:
                     data = loaded
             except (ValueError, TypeError):
                 data = {}
+        fields: list[dict[str, str]] = []
+        raw_fields = data.get("fields")
+        if isinstance(raw_fields, list):
+            for item in raw_fields:
+                if isinstance(item, dict) and str(item.get("label") or "").strip():
+                    fields.append(
+                        {"label": str(item["label"]).strip(), "value": str(item.get("value") or "")}
+                    )
+        elif not raw_fields:
+            # Rétro-compat : ancien format à champs fixes → converti en lignes libres.
+            for label, key in (
+                ("Fabricant", "manufacturer"),
+                ("Adresse", "address"),
+                ("Téléphone", "phone"),
+                ("Contact", "contact"),
+            ):
+                value = str(data.get(key) or "").strip()
+                if value:
+                    fields.append({"label": label, "value": value})
         return {
             "enabled": bool(data.get("enabled", False)),
-            "manufacturer": str(data.get("manufacturer", "")),
-            "address": str(data.get("address", "")),
-            "phone": str(data.get("phone", "")),
-            "contact": str(data.get("contact", "")),
             "made_in_france": bool(data.get("made_in_france", True)),
+            "fields": fields,
         }
 
     def set_identity(self, values: dict[str, Any], user: Any) -> None:
-        """Enregistre l'identité fabricant globale (sans commit)."""
+        """Enregistre l'identité fabricant globale (sans commit).
+
+        ``values`` : ``{enabled, made_in_france, fields:[{label,value}]}``. Les
+        lignes sans libellé sont ignorées.
+        """
+        clean_fields: list[dict[str, str]] = []
+        for item in values.get("fields") or []:
+            label = str(item.get("label") or "").strip()[:80]
+            if not label:
+                continue
+            clean_fields.append({"label": label, "value": str(item.get("value") or "").strip()[:255]})
         payload = {
             "enabled": bool(values.get("enabled")),
-            "manufacturer": str(values.get("manufacturer") or "").strip()[:120],
-            "address": str(values.get("address") or "").strip()[:255],
-            "phone": str(values.get("phone") or "").strip()[:60],
-            "contact": str(values.get("contact") or "").strip()[:190],
             "made_in_france": bool(values.get("made_in_france")),
+            "fields": clean_fields,
         }
         row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _IDENTITY_KEY))
         if row is None:

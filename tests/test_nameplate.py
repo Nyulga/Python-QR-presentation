@@ -116,11 +116,10 @@ def test_identity_form_persists(client, factory):
         data={
             "csrf_token": token,
             "nameplate_enabled": "1",
-            "nameplate_manufacturer": "INNLED",
-            "nameplate_address": "360, Av. des Compagnons, 34170 Castelnau-le-Lez, France",
-            "nameplate_phone": "+33 9 500 508 78",
-            "nameplate_contact": "contact@innled.fr",
             "nameplate_made_in_france": "1",
+            # Champs d'identité LIBRES (personnalisables) : libellé + valeur parallèles.
+            "nameplate_field_label[]": ["Fabricant", "Contact", ""],
+            "nameplate_field_value[]": ["INNLED", "contact@innled.fr", "ignoré (sans libellé)"],
         },
         follow_redirects=False,
     )
@@ -132,9 +131,10 @@ def test_identity_form_persists(client, factory):
     try:
         identity = NameplateRepository(db).identity()
         assert identity["enabled"] is True
-        assert identity["manufacturer"] == "INNLED"
-        assert identity["contact"] == "contact@innled.fr"
         assert identity["made_in_france"] is True
+        labels = [f["label"] for f in identity["fields"]]
+        assert labels == ["Fabricant", "Contact"]  # la ligne sans libellé est ignorée
+        assert identity["fields"][0]["value"] == "INNLED"
     finally:
         db.close()
 

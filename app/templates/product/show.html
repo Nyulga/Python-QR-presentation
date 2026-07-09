@@ -83,18 +83,13 @@
               <div style="height:3px;background:linear-gradient(90deg,#e9cd85,#cca249);"></div>
               <div style="padding:24px 28px 8px;display:grid;gap:20px;">
 
-                {# — Identité — #}
-                {% set _idrows = [] %}
-                {% if nameplate.manufacturer %}{% set _idrows = _idrows + [("Fabricant", nameplate.manufacturer, false)] %}{% endif %}
-                {% if nameplate.address %}{% set _idrows = _idrows + [("Adresse", nameplate.address, false)] %}{% endif %}
-                {% if nameplate.phone %}{% set _idrows = _idrows + [("Téléphone", nameplate.phone, true)] %}{% endif %}
-                {% if nameplate.contact %}{% set _idrows = _idrows + [("Contact", nameplate.contact, false)] %}{% endif %}
-                {% if _idrows %}
+                {# — Identité (champs libres personnalisables) — #}
+                {% if nameplate.fields %}
                   <div>
                     <div style="font-weight:800;font-size:12px;letter-spacing:.16em;color:#caa24f;text-transform:uppercase;margin-bottom:12px;">Identité</div>
                     <div style="display:grid;gap:9px;">
-                      {% for label, value, mono in _idrows %}
-                        <div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">{{ label }}</span><strong style="color:#0b1628;text-align:right;{% if mono %}font-family:ui-monospace,Menlo,monospace;{% else %}font-weight:600;{% endif %}">{{ value }}</strong></div>
+                      {% for fld in nameplate.fields %}
+                        {% if fld.label %}<div style="display:flex;justify-content:space-between;gap:16px;font-size:15.5px;"><span style="color:#5b6b7a;">{{ fld.label }}</span><strong style="color:#0b1628;text-align:right;font-weight:600;">{{ fld.value or "—" }}</strong></div>{% endif %}
                       {% endfor %}
                     </div>
                   </div>

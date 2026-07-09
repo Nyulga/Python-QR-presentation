@@ -9,6 +9,8 @@
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.2">
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{# Éditeur de lignes de la plaque (classes isp-optrow/optinput/pill-x). #}
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.65.1">
 {%- endblock -%}
 
 {% block content %}
@@ -50,7 +52,19 @@
     </div>
     <p class="pps-card__hint">{{ ui_help("nameplate.identity_help", "Identité commune à toutes les fiches publiques (#6). Les spécifications techniques (Conformité) se règlent par référence, dans Personnalisation fiche interne.") }}</p>
 
-    <form method="post" action="/settings/nameplate-identity">
+    {# Bloc « Identité » = lignes LIBRES (ajout / renommage / suppression). Si aucune
+       ligne enregistrée, on propose 4 lignes de départ (Fabricant/Adresse/Tél/Contact). #}
+    {%- set _default_identity = [
+      {"label": "Fabricant", "value": ""},
+      {"label": "Adresse", "value": ""},
+      {"label": "Téléphone", "value": ""},
+      {"label": "Contact", "value": ""}
+    ] -%}
+    {%- set _identity_fields = nameplate_identity.fields if nameplate_identity.fields else _default_identity -%}
+
+    <form method="post" action="/settings/nameplate-identity" data-nameplate-form
+          data-label-name="nameplate_field_label[]" data-value-name="nameplate_field_value[]"
+          data-label-ph="Libellé (ex : Fabricant)" data-value-ph="Valeur (ex : INNLED)">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="product_family_id" value="{{ selected_family_id }}">
 
@@ -59,24 +73,24 @@
         <span>{{ ui_edit("nameplate.enabled_label", "Afficher la plaque signalétique sur la fiche publique") }}</span>
       </label>
 
-      <div class="pps-mpane__fields">
-        <label class="pps-flabel">{{ ui_edit("nameplate.manufacturer", "Fabricant") }}</label>
-        <input class="pps-in" name="nameplate_manufacturer" value="{{ nameplate_identity.manufacturer }}" maxlength="120" placeholder="INNLED">
-
-        <label class="pps-flabel">{{ ui_edit("nameplate.address", "Adresse") }}</label>
-        <input class="pps-in" name="nameplate_address" value="{{ nameplate_identity.address }}" maxlength="255" placeholder="360, Av. des Compagnons, 34170 Castelnau-le-Lez, France">
-
-        <label class="pps-flabel">{{ ui_edit("nameplate.phone", "Téléphone") }}</label>
-        <input class="pps-in" name="nameplate_phone" value="{{ nameplate_identity.phone }}" maxlength="60" placeholder="+33 9 500 508 78">
-
-        <label class="pps-flabel">{{ ui_edit("nameplate.contact", "Contact") }}</label>
-        <input class="pps-in" name="nameplate_contact" value="{{ nameplate_identity.contact }}" maxlength="190" placeholder="contact@innled.fr">
-
-        <label class="pps-check" style="margin-top:6px">
-          <input type="checkbox" name="nameplate_made_in_france" value="1" {% if nameplate_identity.made_in_france %}checked{% endif %}>
-          <span>{{ ui_edit("nameplate.made_in_france", "Afficher « Conçu & fabriqué en France »") }}</span>
-        </label>
+      <div class="isp-optlist" data-nameplate-rows>
+        {% for fld in _identity_fields %}
+          <div class="isp-optrow" data-nameplate-row>
+            <input class="isp-optinput" name="nameplate_field_label[]" value="{{ fld.label }}" maxlength="80" placeholder="{{ ui_text('nameplate.identity_label_ph', 'Libellé (ex : Fabricant)') }}" style="max-width:200px">
+            <input class="isp-optinput" name="nameplate_field_value[]" value="{{ fld.value }}" maxlength="255" placeholder="{{ ui_text('nameplate.identity_value_ph', 'Valeur (ex : INNLED)') }}">
+            <button type="button" class="isp-pill-x" data-nameplate-remove aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}">×</button>
+          </div>
+        {% endfor %}
       </div>
+      <div class="isp-optadd">
+        <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-nameplate-add>+ {{ ui_text("nameplate.add_identity_field", "champ d'identité") }}</button>
+      </div>
+      <p class="isp-opt-hint">{{ ui_help("nameplate.identity_rows_hint", "Ajoute, renomme ou supprime librement les champs de la section « Identité » de la plaque (ex : Fabricant, Adresse, Téléphone, Contact, SIRET…). Aucune ligne = section Identité masquée.") }}</p>
+
+      <label class="pps-check" style="margin-top:12px">
+        <input type="checkbox" name="nameplate_made_in_france" value="1" {% if nameplate_identity.made_in_france %}checked{% endif %}>
+        <span>{{ ui_edit("nameplate.made_in_france", "Afficher « Conçu & fabriqué en France »") }}</span>
+      </label>
 
       <div class="pps-actions">
         <button class="ds-btn ds-btn-gold" type="submit">

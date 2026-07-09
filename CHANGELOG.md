@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.67.4
+
+**feat(fiche publique) : bloc « Identité » de la plaque entièrement personnalisable (#6).**
+
+- dans **Réglages > Fiche publique**, la section « Identité » de la plaque n'est
+  plus 4 champs fixes (Fabricant/Adresse/Tél/Contact) mais des **lignes LIBRES**
+  (libellé + valeur) : **ajouter / renommer / supprimer** n'importe quel champ
+  (ex. ajouter SIRET, retirer Téléphone…), même éditeur que les specs ;
+- stockage `app_settings` = `{enabled, made_in_france, fields:[{label,value}]}`
+  (rétro-compatible avec l'ancien format à champs fixes, converti à la lecture) ;
+- synchro miroir + template public rendent désormais `nameplate.fields` (boucle) ;
+- 4 lignes de départ proposées (Fabricant/Adresse/Tél/Contact) si rien d'enregistré.
+
 ## 2.67.3
 
 **feat(fiche publique) : refonte du template public + rendu de la plaque CE (#6) — lot 4.**

@@ -329,20 +329,26 @@ function initInformationsSpecifiques() {
       const form = btn.closest("[data-nameplate-form]");
       const list = form ? form.querySelector("[data-nameplate-rows]") : null;
       if (!list) return;
+      // Noms de champs + placeholders configurables par le formulaire (réutilisé
+      // pour l'identité globale ET les specs par référence).
+      const labelName = form.getAttribute("data-label-name") || "spec_label[]";
+      const valueName = form.getAttribute("data-value-name") || "spec_value[]";
+      const labelPh = form.getAttribute("data-label-ph") || "Libellé (ex : Alimentation)";
+      const valuePh = form.getAttribute("data-value-ph") || "Valeur (ex : 230 V ~ 50 Hz)";
       const row = document.createElement("div");
       row.className = "isp-optrow";
       row.setAttribute("data-nameplate-row", "");
       const label = document.createElement("input");
       label.className = "isp-optinput";
-      label.name = "spec_label[]";
+      label.name = labelName;
       label.maxLength = 80;
-      label.placeholder = "Libellé (ex : Alimentation)";
+      label.placeholder = labelPh;
       label.style.maxWidth = "180px";
       const value = document.createElement("input");
       value.className = "isp-optinput";
-      value.name = "spec_value[]";
+      value.name = valueName;
       value.maxLength = 255;
-      value.placeholder = "Valeur (ex : 230 V ~ 50 Hz)";
+      value.placeholder = valuePh;
       const del = document.createElement("button");
       del.type = "button";
       del.className = "isp-pill-x";

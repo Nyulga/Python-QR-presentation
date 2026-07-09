@@ -14,10 +14,10 @@ from app.domain.public_mirror import _map_public_product_row
 
 def test_nameplate_meta_decoded_and_excluded_from_visible_payload():
     block = {
-        "manufacturer": "INNLED",
-        "address": "360, Av. des Compagnons, 34170 Castelnau-le-Lez, France",
-        "phone": "+33 9 500 508 78",
-        "contact": "contact@innled.fr",
+        "fields": [
+            {"label": "Fabricant", "value": "INNLED"},
+            {"label": "Contact", "value": "contact@innled.fr"},
+        ],
         "made_in_france": True,
         "specs": [
             {"label": "Alimentation", "value": "230 V ~ 50 Hz"},
@@ -37,7 +37,8 @@ def test_nameplate_meta_decoded_and_excluded_from_visible_payload():
     # Décodée en dict structuré.
     np = mapped["nameplate"]
     assert np is not None
-    assert np["manufacturer"] == "INNLED"
+    assert [f["label"] for f in np["fields"]] == ["Fabricant", "Contact"]
+    assert np["fields"][0]["value"] == "INNLED"
     assert np["made_in_france"] is True
     assert [s["label"] for s in np["specs"]] == ["Alimentation", "Puissance"]
     assert np["specs"][0]["value"] == "230 V ~ 50 Hz"

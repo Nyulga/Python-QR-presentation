@@ -602,10 +602,7 @@ class MirrorSyncService:
             # référence du produit), publié seulement si la plaque est activée.
             if nameplate_identity["enabled"]:
                 nameplate_block = {
-                    "manufacturer": nameplate_identity["manufacturer"],
-                    "address": nameplate_identity["address"],
-                    "phone": nameplate_identity["phone"],
-                    "contact": nameplate_identity["contact"],
+                    "fields": nameplate_identity["fields"],
                     "made_in_france": nameplate_identity["made_in_france"],
                     "specs": nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
                 }

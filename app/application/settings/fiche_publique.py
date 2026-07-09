@@ -90,16 +90,25 @@ def enregistrer_identite_plaque(db: Session, form, user) -> None:  # type: ignor
     (``enregistrer_specs_plaque_reference``).
     """
     repo = NameplateRepository(db)
+    labels = form.getlist("nameplate_field_label[]")
+    field_values = form.getlist("nameplate_field_value[]")
+    fields = [
+        {"label": str(label), "value": str(field_values[i]) if i < len(field_values) else ""}
+        for i, label in enumerate(labels)
+    ]
     values = {
         "enabled": str(form.get("nameplate_enabled", "")).strip() == "1",
-        "manufacturer": form.get("nameplate_manufacturer", ""),
-        "address": form.get("nameplate_address", ""),
-        "phone": form.get("nameplate_phone", ""),
-        "contact": form.get("nameplate_contact", ""),
         "made_in_france": str(form.get("nameplate_made_in_france", "")).strip() == "1",
+        "fields": fields,
     }
     repo.set_identity(values, user)
-    ProductLogger(db).log(user, "*", "nameplate_identity_updated", None, values)
+    ProductLogger(db).log(
+        user,
+        "*",
+        "nameplate_identity_updated",
+        None,
+        {"enabled": values["enabled"], "field_count": len(fields)},
+    )
     db.commit()
 
 
