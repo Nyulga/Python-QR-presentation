@@ -1,9 +1,7 @@
-"""Routes réglages Distributeurs SAV (v2.60.0) : CRUD + correspondance.
+"""Routes « Fiche Client » (v2.63.0) : CRUD + pattern « sans refresh ».
 
-Vérifie le rendu du template et le câblage des formulaires (création
-distributeur, correspondance client → distributeur, suppression).
-
-TestClient SANS lifespan (override SQLite), comme test_delivery_notes.
+Vérifie le rendu, la création/suppression, le refus de doublon, et le mode
+fragment (en-tête X-Live-Fragment → partiel ; sinon redirection).
 """
 
 from __future__ import annotations
@@ -59,7 +57,7 @@ def client(factory):
         main.app.dependency_overrides.pop(get_db, None)
 
 
-def _seed_admin(factory, username="dist_admin", password="Sup3r-Secret-Pwd!"):
+def _seed_admin(factory, username="cli_admin", password="Sup3r-Secret-Pwd!"):
     from app.core.security import hash_password
     from app.domain.models import User
 
@@ -73,94 +71,71 @@ def _seed_admin(factory, username="dist_admin", password="Sup3r-Secret-Pwd!"):
 
 
 def _login(client, username, password):
-    response = client.post("/api/mobile/login", json={"username": username, "password": password})
-    assert response.status_code == 200, response.text
+    r = client.post("/api/mobile/login", json={"username": username, "password": password})
+    assert r.status_code == 200, r.text
 
 
 def _csrf(client):
-    page = client.get("/settings/distributeurs")
+    page = client.get("/settings/clients")
     assert page.status_code == 200, page.text
     return page, re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
 
-def test_page_renders_empty(client, factory):
+def test_page_renders_with_address_column(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
     page, _ = _csrf(client)
-    assert "Distributeurs" in page.text
-    assert "Correspondance" in page.text
+    assert "Fiche Client" in page.text or "Clients" in page.text
+    assert "Adresse" in page.text
 
 
-def test_create_distributeur_then_map_client(client, factory):
+def test_create_client_then_appears(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
-
     _, token = _csrf(client)
+
     resp = client.post(
-        "/settings/distributeurs",
-        data={
-            "csrf_token": token,
-            "action": "create",
-            "nom": "TopBox",
-            "email_sav": "sav@topbox.example",
-            "actif": "1",
-        },
+        "/settings/clients",
+        data={"csrf_token": token, "action": "create", "nom": "ACME", "adresse": "1 rue X", "email_sav": "sav@acme.example", "actif": "1"},
         follow_redirects=False,
     )
     assert resp.status_code in (302, 303), resp.text
 
-    page = client.get("/settings/distributeurs")
-    assert "TopBox" in page.text
-    assert "sav@topbox.example" in page.text
-
-    from app.domain.models import Distributeur
-
-    db = factory()
-    try:
-        dist = db.query(Distributeur).filter(Distributeur.nom == "TopBox").one()
-        dist_id = dist.id
-    finally:
-        db.close()
-
-    _, token = _csrf(client)
-    resp = client.post(
-        "/settings/distributeurs/mapping",
-        data={
-            "csrf_token": token,
-            "action": "set",
-            "client": "  ACME  Corp ",
-            "distributeur_id": str(dist_id),
-        },
-        follow_redirects=False,
-    )
-    assert resp.status_code in (302, 303), resp.text
-
-    from app.domain.repositories import DistributeurRepository
-
-    db = factory()
-    try:
-        resolved = DistributeurRepository(db).resolve_for_client("acme corp")
-        assert resolved is not None
-        assert resolved.email_sav == "sav@topbox.example"
-    finally:
-        db.close()
+    page = client.get("/settings/clients")
+    assert "ACME" in page.text
+    assert "1 rue X" in page.text
 
 
-def test_invalid_email_is_rejected(client, factory):
+def test_duplicate_name_rejected(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
-
     _, token = _csrf(client)
-    client.post(
-        "/settings/distributeurs",
-        data={"csrf_token": token, "action": "create", "nom": "Bad", "email_sav": "pas-un-email"},
-        follow_redirects=False,
-    )
+    client.post("/settings/clients", data={"csrf_token": token, "action": "create", "nom": "ACME", "actif": "1"}, follow_redirects=False)
+    _, token = _csrf(client)
+    client.post("/settings/clients", data={"csrf_token": token, "action": "create", "nom": "acme", "actif": "1"}, follow_redirects=False)
 
-    from app.domain.models import Distributeur
+    from app.domain.models import Client
 
     db = factory()
     try:
-        assert db.query(Distributeur).count() == 0
+        assert db.query(Client).count() == 1
     finally:
         db.close()
+
+
+def test_live_fragment_returns_partial(client, factory):
+    username, password = _seed_admin(factory)
+    _login(client, username, password)
+    _, token = _csrf(client)
+
+    live = client.post(
+        "/settings/clients",
+        data={"csrf_token": token, "action": "create", "nom": "ACME", "email_sav": "sav@acme.example", "actif": "1"},
+        headers={"X-Live-Fragment": "1"},
+        follow_redirects=False,
+    )
+    assert live.status_code == 200, live.text
+    assert "ACME" in live.text
+    assert "<!doctype" not in live.text.lower()
+    assert "<html" not in live.text.lower()
+    assert 'name="csrf_token"' in live.text

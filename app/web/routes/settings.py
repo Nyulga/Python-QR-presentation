@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,16 +10,13 @@ from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
 from app.application.settings import (
-    definir_correspondance_distributeur,
     definir_procedure_pdf,
     enregistrer_assets_fiche_publique,
-    enregistrer_distributeur,
     enregistrer_message_accueil,
     enregistrer_regles_qc,
     enregistrer_sync_miroir,
     enregistrer_textes_interface,
     enregistrer_url_publique,
-    garantir_regles_qc_par_defaut,
     supprimer_procedure_pdf,
     supprimer_regle_qc,
 )
@@ -36,8 +34,9 @@ from app.domain.constants import (
 from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
-    DistributeurRepository,
+    ClientRepository,
     ProductFieldRepository,
+    ProductLogger,
     QualityControlRuleRepository,
     ReferenceRepository,
 )
@@ -47,7 +46,7 @@ from app.domain.services import build_public_token_url
 
 from app.web.routes.access_control import require_web_user
 from app.web.routes.public_sheet_preview import _public_sheet_preview_rows
-from app.web.routes.routing import filter_int, redirect_to
+from app.web.routes.routing import filter_int, is_live_fragment, redirect_to
 from app.web.routes.rules_context import resolve_rules_family_context
 
 router = APIRouter()
@@ -369,7 +368,8 @@ async def settings_quality_controls(
     # Filtrer sur la famille sélectionnée + ses sous-ensembles + références.
     quality_targets = [t for t in all_quality_targets if t["product_family_id"] == fid]
     rules_repo = QualityControlRuleRepository(db)
-    garantir_regles_qc_par_defaut(db, product_categories, user)
+    # v2.64.0 : plus de recréation automatique des contrôles par défaut — un
+    # sous-ensemble peut rester VIDE (= aucun QC requis, le produit passe QC OK).
     configured = rules_repo.all_configured_grouped()
 
     def _target_rules(target: dict[str, Any]) -> list[dict[str, Any]]:
@@ -377,10 +377,9 @@ async def settings_quality_controls(
             return configured.get(target["target_name"], [])
         # Une référence démarre VIDE (pas de contrôles par défaut) : ses règles
         # s'ajoutent à celles du sous-ensemble au moment du contrôle.
-        return rules_repo.active_for_target(
-            target["target_name"],
-            default_if_missing=(target["scope"] != "reference"),
-        )
+        # v2.64.0 : aucun contrôle « par défaut » injecté — un sous-ensemble (comme
+        # une référence) sans règle reste VIDE (= aucun QC requis, le produit passe).
+        return rules_repo.active_for_target(target["target_name"], default_if_missing=False)
 
     rules_by_target = {target["target_name"]: _target_rules(target) for target in quality_targets}
     step_groups_by_target = {
@@ -565,56 +564,80 @@ async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends
 
 
 # --------------------------------------------------------------------------
-# Distributeurs SAV (v2.60.0) : référentiel + correspondance client → distributeur
+# Fiche Client (v2.63.0) : registre des clients (nom, adresse, contact SAV).
+# Chaque client porte son email SAV ; le champ « client » des produits pointe ici.
 # --------------------------------------------------------------------------
 
+_CLIENT_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-@router.get("/settings/distributeurs", name="settings_distributeurs")
-async def settings_distributeurs(request: Request, msg: str = "", db: Session = Depends(get_db)):
+
+def _clients_context(db: Session, user: Any, message: str = "") -> dict[str, Any]:
+    clients = ClientRepository(db).all()
+    return {
+        "title": "Fiche Client",
+        "user": user,
+        "role": user.role,
+        "message": message,
+        "clients": clients,
+    }
+
+
+def _clients_response(request: Request, db: Session, user: Any, message: str):
+    """Fragment « sans refresh » si demandé (live-forms.js), sinon redirection."""
+    if is_live_fragment(request):
+        return render(
+            request, "settings/_clients_body.html", _clients_context(db, user, message)
+        )
+    return redirect_to("/settings/clients", msg=message)
+
+
+@router.get("/settings/clients", name="settings_clients")
+async def settings_clients(request: Request, msg: str = "", db: Session = Depends(get_db)):
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
-    repo = DistributeurRepository(db)
-    distributeurs = repo.all()
-    by_id = {d.id: d for d in distributeurs}
-    mappings = [
-        {"client": m.client, "distributeur": by_id.get(m.distributeur_id)}
-        for m in repo.mappings()
-    ]
-    return render(
-        request,
-        "settings/distributeurs.html",
-        {
-            "title": "Distributeurs SAV",
-            "user": user,
-            "role": user.role,
-            "message": msg,
-            "distributeurs": distributeurs,
-            "active_distributeurs": [d for d in distributeurs if d.actif],
-            "mappings": mappings,
-        },
-    )
+    return render(request, "settings/clients.html", _clients_context(db, user, msg))
 
 
-@router.post("/settings/distributeurs", name="settings_distributeurs_save")
-async def settings_distributeurs_save(request: Request, db: Session = Depends(get_db)):
+@router.post("/settings/clients", name="settings_clients_save")
+async def settings_clients_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, ADMIN_ROLES)
     if isinstance(user, RedirectResponse):
         return user
 
-    message = enregistrer_distributeur(db, form, user)
-    return redirect_to("/settings/distributeurs", msg=message)
+    action = str(form.get("action", "create")).strip()
+    repo = ClientRepository(db)
 
+    if action == "delete":
+        repo.delete(filter_int(form.get("client_id", 0)))
+        ProductLogger(db).log(user, "*", "client_deleted", None, None)
+        db.commit()
+        return _clients_response(request, db, user, "Client supprime.")
 
-@router.post("/settings/distributeurs/mapping", name="settings_distributeurs_mapping")
-async def settings_distributeurs_mapping(request: Request, db: Session = Depends(get_db)):
-    form = await request.form()
-    verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
-    if isinstance(user, RedirectResponse):
-        return user
-
-    message = definir_correspondance_distributeur(db, form, user)
-    return redirect_to("/settings/distributeurs", msg=message)
+    nom = str(form.get("nom", "")).strip()
+    email = str(form.get("email_sav", "")).strip()
+    if not nom:
+        return _clients_response(request, db, user, "Nom du client obligatoire.")
+    # Email SAV facultatif ; s'il est saisi, il doit être valide.
+    if email and not _CLIENT_EMAIL_RE.fullmatch(email):
+        return _clients_response(request, db, user, "Email SAV invalide.")
+    data = {
+        "nom": nom,
+        "adresse": str(form.get("adresse", "")).strip(),
+        "email_sav": email,
+        "telephone": str(form.get("telephone", "")).strip(),
+        "site_url": str(form.get("site_url", "")).strip(),
+        "actif": str(form.get("actif", "")).strip() == "1",
+    }
+    if action == "update":
+        repo.update(filter_int(form.get("client_id", 0)), data)
+        message = "Client mis a jour."
+    else:
+        if repo.create(data) is None:
+            return _clients_response(request, db, user, "Ce client existe déjà.")
+        message = "Client ajoute."
+    ProductLogger(db).log(user, "*", "client_saved", None, {"nom": nom})
+    db.commit()
+    return _clients_response(request, db, user, message)

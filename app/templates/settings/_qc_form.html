@@ -24,105 +24,116 @@
         <span class="qcx-pill">{{ step.rules|length }} {{ ui_text('quality.controls_count_label', 'contrôle(s)') }}</span>
       </header>
 
-      <div class="qcx-grid qcx-grid--head">
-        <span>{{ ui_text('quality.col_step_order', 'Ordre ét.') }}</span>
-        <span>{{ ui_text('quality.col_step_name', 'Nom étape') }}</span>
-        <span>{{ ui_text('quality.col_control', 'Contrôle') }}</span>
-        <span>{{ ui_text('quality.col_control_order', 'Ordre ctrl') }}</span>
-        <span>{{ ui_text('quality.col_blocking', 'Bloquant') }}</span>
-        <span>{{ ui_text('quality.col_action', 'Action') }}</span>
-      </div>
-
+      {# Contrôles de l'étape — cartes harmonisées (isp-field + « Configurer »
+         en <details> natif, aucune dépendance JS). Champs inchangés. #}
       {% for rule in step.rules %}
-        <div class="qcx-grid qcx-row">
-          <input type="hidden" name="rule_id[]" value="{{ rule.id }}">
-          <input class="qcx-in qcx-in--sm" name="rule_step_order_{{ rule.id }}" type="number" min="1" max="20" value="{{ rule.step_order or step.step_order }}" title="{{ ui_text('quality.rule_step_order_title', 'Ordre de l étape') }}">
-          <input class="qcx-in" name="rule_step_name_{{ rule.id }}" value="{{ rule.step_name or step.step_name }}" maxlength="120" placeholder="{{ ui_text('quality.step_name_placeholder', 'Nom étape') }}">
-          <input class="qcx-in" name="rule_label_{{ rule.id }}" value="{{ rule.label }}" maxlength="120" placeholder="{{ ui_text('quality.control_name_placeholder', 'Nom du contrôle') }}">
-          <input class="qcx-in qcx-in--sm" name="rule_order_{{ rule.id }}" type="number" min="0" value="{{ rule.sort_order }}" title="{{ ui_text('quality.rule_order_title', 'Ordre du contrôle dans l étape') }}">
-          <label class="qcx-check">
-            <input type="checkbox" name="rule_blocking_{{ rule.id }}" value="1" {% if rule.is_blocking %}checked{% endif %}>
-            <span>{{ ui_text('quality.blocking_yes', 'Oui') }}</span>
-          </label>
-          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit"
-                  formaction="/settings/quality-controls/delete" name="rule_id" value="{{ rule.id }}"
-                  data-confirm="{{ ui_text('quality.delete_control_confirm', 'Supprimer ce contrôle QC ?') }}">{{ ui_text('quality.delete_control', 'Suppr.') }}</button>
-        </div>
+        <details class="qc-ctrl-card" style="border:1px solid var(--isp-border,#e6dcc3);border-radius:12px;margin:8px 0;padding:4px 12px">
+          <summary class="isp-field" style="list-style:none;cursor:pointer;border:none;padding:8px 2px">
+            <div class="isp-field__main">
+              <div class="isp-field__name">{{ rule.label }}</div>
+              <div class="isp-field__meta">{{ ui_text('quality.tap_to_configure', 'Configurer ce contrôle') }}</div>
+            </div>
+            {% if rule.help_text %}<span class="material-symbols-rounded" style="font-size:18px;color:var(--isp-muted2,#8a7a52)" title="{{ rule.help_text }}" aria-hidden="true">info</span>{% endif %}
+            {% if rule.has_procedure_pdf %}<span class="material-symbols-rounded" style="font-size:18px;color:var(--isp-fab-tx,#1f8a5b)" aria-hidden="true">picture_as_pdf</span>{% endif %}
+            <span class="isp-badge {% if rule.is_blocking %}isp-badge--fab{% else %}isp-badge--logi{% endif %}">
+              {% if rule.is_blocking %}{{ ui_text('quality.blocking_yes_badge', 'Bloquant') }}{% else %}{{ ui_text('quality.non_blocking_badge', 'Non bloquant') }}{% endif %}
+            </span>
+          </summary>
 
-        {# Procédure du point de contrôle : texte d'aide (info-bulle) + PDF. Le
-           champ d'aide est enregistré avec « Enregistrer le plan » ; le PDF est
-           géré par des formulaires dédiés (attribut form=) pour éviter les forms
-           imbriqués. #}
-        <div class="qcx-proc" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:2px 4px 12px">
-          <input class="qcx-in" style="flex:1;min-width:240px" name="rule_help_{{ rule.id }}"
-                 value="{{ rule.help_text }}" maxlength="1000"
-                 placeholder="{{ ui_text('quality.help_placeholder', 'Aide affichée à l’opérateur (info-bulle, facultatif)') }}">
-          {% if rule.has_procedure_pdf %}
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/quality-controls/{{ rule.id }}/procedure.pdf" target="_blank" rel="noopener">
-              <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">picture_as_pdf</span>
-              {{ ui_text('quality.view_procedure', 'Voir le PDF') }}
-            </a>
-            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" form="qcpdfdel{{ rule.id }}">
-              {{ ui_text('quality.remove_procedure', 'Retirer le PDF') }}
-            </button>
-          {% else %}
-            <input type="file" name="procedure_pdf" accept="application/pdf" form="qcpdfup{{ rule.id }}">
-            <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit" form="qcpdfup{{ rule.id }}">
-              <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">upload_file</span>
-              {{ ui_text('quality.add_procedure', 'Ajouter un PDF') }}
-            </button>
-          {% endif %}
-        </div>
+          <div class="isp-field__edit" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 2px 8px">
+            <input type="hidden" name="rule_id[]" value="{{ rule.id }}">
+            <input class="isp-optinput" name="rule_label_{{ rule.id }}" value="{{ rule.label }}" maxlength="120" placeholder="{{ ui_text('quality.control_name_placeholder', 'Nom du contrôle') }}" style="flex:1;min-width:220px">
+            <span class="isp-add__label" style="text-transform:none">{{ ui_text('quality.col_step_order', 'Ordre ét.') }}</span>
+            <input class="isp-optinput" name="rule_step_order_{{ rule.id }}" type="number" min="1" max="20" value="{{ rule.step_order or step.step_order }}" style="width:70px">
+            <input class="isp-optinput" name="rule_step_name_{{ rule.id }}" value="{{ rule.step_name or step.step_name }}" maxlength="120" placeholder="{{ ui_text('quality.step_name_placeholder', 'Nom étape') }}" style="flex:1;min-width:150px">
+            <span class="isp-add__label" style="text-transform:none">{{ ui_text('quality.col_control_order', 'Ordre ctrl') }}</span>
+            <input class="isp-optinput" name="rule_order_{{ rule.id }}" type="number" min="0" value="{{ rule.sort_order }}" style="width:70px">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--isp-muted2,#8a7a52)">
+              <span class="qc-switch"><input type="checkbox" name="rule_blocking_{{ rule.id }}" value="1" {% if rule.is_blocking %}checked{% endif %}><span class="qc-slider"></span></span>
+              {{ ui_text('quality.blocking_label', 'Bloquant') }}
+            </label>
+
+            {# Procédure : texte d'aide (info-bulle) + PDF (formulaires dédiés via form=). #}
+            <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+              <input class="isp-optinput" name="rule_help_{{ rule.id }}" value="{{ rule.help_text }}" maxlength="1000"
+                     placeholder="{{ ui_text('quality.help_placeholder', 'Aide affichée à l’opérateur (info-bulle, facultatif)') }}" style="flex:1;min-width:240px">
+              {% if rule.has_procedure_pdf %}
+                <a class="isp-btn isp-btn--ghost isp-btn--sm" href="/quality-controls/{{ rule.id }}/procedure.pdf" target="_blank" rel="noopener"><span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">picture_as_pdf</span> {{ ui_text('quality.view_procedure', 'Voir le PDF') }}</a>
+                <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" form="qcpdfdel{{ rule.id }}">{{ ui_text('quality.remove_procedure', 'Retirer le PDF') }}</button>
+              {% else %}
+                <input type="file" name="procedure_pdf" accept="application/pdf" form="qcpdfup{{ rule.id }}">
+                <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" form="qcpdfup{{ rule.id }}"><span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">upload_file</span> {{ ui_text('quality.add_procedure', 'Ajouter un PDF') }}</button>
+              {% endif %}
+            </div>
+
+            <div style="flex-basis:100%;display:flex;justify-content:flex-end">
+              {# Suppression via un formulaire dédié (form=) : rule_id isolé, jamais
+                 en collision avec les rule_id[] du formulaire principal. #}
+              <button class="isp-btn isp-btn--sm" type="submit" form="qcdel{{ rule.id }}"
+                      data-confirm="{{ ui_text('quality.delete_control_confirm', 'Supprimer ce contrôle QC ?') }}"
+                      style="border:1px solid var(--isp-red-bd,#e6b7b7);background:var(--isp-red-bg,#fbeaea);color:var(--isp-red-tx,#a33)">
+                {{ ui_text('quality.delete_control', 'Supprimer') }}
+              </button>
+            </div>
+          </div>
+        </details>
       {% endfor %}
 
-      {# Ajouter un contrôle dans CETTE étape (champs uniques par ordre d'étape) #}
-      <details class="qcx-add">
-        <summary class="qcx-add__btn">
+      {# Ajouter un contrôle dans CETTE étape — carte inline harmonisée (isp-). #}
+      <details class="qcx-add isp-addwrap">
+        <summary class="isp-addtoggle" style="list-style:none">
           <span class="material-symbols-rounded" aria-hidden="true">add</span>
           {{ ui_edit('quality.add_control', 'Ajouter un contrôle') }}
         </summary>
-        <div class="qcx-add__body">
+        <div class="isp-add" style="margin-top:10px">
           <input type="hidden" name="add_ctrl_stepname__{{ step.step_order }}" value="{{ step.step_name }}">
           <input type="hidden" name="add_ctrl_order__{{ step.step_order }}" value="{{ step.rules|length + 1 }}">
-          <input class="qcx-in" name="add_ctrl_label__{{ step.step_order }}" maxlength="120"
+          <input class="isp-add__input" name="add_ctrl_label__{{ step.step_order }}" maxlength="120"
                  placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}">
-          <label class="qcx-check">
-            <input type="checkbox" name="add_ctrl_blocking__{{ step.step_order }}" value="1" checked>
-            <span>{{ ui_text('quality.blocking_label', 'Bloquant') }}</span>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--isp-muted2,#8a7a52)">
+            <span class="qc-switch"><input type="checkbox" name="add_ctrl_blocking__{{ step.step_order }}" value="1" checked><span class="qc-slider"></span></span>
+            {{ ui_text('quality.blocking_label', 'Bloquant') }}
           </label>
-          <span class="qcx-add__hint">{{ ui_help('quality.add_control_hint', 'Renseigne le nom du contrôle puis « Enregistrer le plan ».') }}</span>
+          <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">
+            <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
+            {{ ui_edit('quality.add_control_button', 'Ajouter') }}
+          </button>
         </div>
       </details>
     </section>
   {% endfor %}
 
-  {# Ajouter une nouvelle étape QC (avec son premier contrôle) #}
-  <details class="qcx-add-step">
-    <summary class="qcx-add-step__btn">
+  {# Ajouter une nouvelle étape QC (avec son premier contrôle) — carte inline (isp-). #}
+  <details class="qcx-add-step isp-addwrap">
+    <summary class="isp-addtoggle" style="list-style:none">
       <span class="material-symbols-rounded" aria-hidden="true">add</span>
       {{ ui_edit('quality.add_step', 'Ajouter une étape QC') }}
     </summary>
-    <div class="qcx-add-step__body">
-      <p class="qcx-add__hint">{{ ui_help('quality.add_step_help', "Donne un ordre et un nom à l'étape, ajoute son premier contrôle, puis « Enregistrer le plan ».") }}</p>
-      <div class="qcx-add-step__grid">
+    <div class="isp-add" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:10px">
+      <p class="isp-opt-hint" style="margin:0">{{ ui_help('quality.add_step_help', "Donne un ordre et un nom à l'étape, ajoute son premier contrôle, puis « Ajouter ».") }}</p>
+      <div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:10px">
         <div>
-          <label>{{ ui_text('quality.col_step_order', 'Ordre ét.') }}</label>
-          <input class="qcx-in" name="add_step_order" type="number" min="1" max="20" value="{{ next_step }}">
-        </div>
-        <div>
-          <label>{{ ui_text('quality.col_step_name', 'Nom étape') }}</label>
-          <input class="qcx-in" name="add_step_name" maxlength="120" placeholder="{{ ui_text('quality.step_name_example', 'Exemple : Test électrique') }}">
+          <span class="isp-add__label">{{ ui_text('quality.col_step_order', 'Ordre ét.') }}</span>
+          <input class="isp-optinput" name="add_step_order" type="number" min="1" max="20" value="{{ next_step }}" style="width:100%">
         </div>
         <div>
-          <label>{{ ui_text('quality.first_control', 'Premier contrôle') }}</label>
-          <input class="qcx-in" name="add_step_label" maxlength="120" placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}">
+          <span class="isp-add__label">{{ ui_text('quality.col_step_name', 'Nom étape') }}</span>
+          <input class="isp-optinput" name="add_step_name" maxlength="120" placeholder="{{ ui_text('quality.step_name_example', 'Exemple : Test électrique') }}" style="width:100%">
         </div>
-        <div class="qcx-add-step__chk">
-          <label class="qcx-check">
-            <input type="checkbox" name="add_step_blocking" value="1" checked>
-            <span>{{ ui_text('quality.blocking_label', 'Bloquant') }}</span>
-          </label>
+        <div>
+          <span class="isp-add__label">{{ ui_text('quality.first_control', 'Premier contrôle') }}</span>
+          <input class="isp-optinput" name="add_step_label" maxlength="120" placeholder="{{ ui_text('quality.control_name_example', 'Exemple : Contrôle diffuseur') }}" style="width:100%">
         </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--isp-muted2,#8a7a52)">
+          <span class="qc-switch"><input type="checkbox" name="add_step_blocking" value="1" checked><span class="qc-slider"></span></span>
+          {{ ui_text('quality.blocking_label', 'Bloquant') }}
+        </label>
+        <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit" style="margin-left:auto">
+          <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">add</span>
+          {{ ui_edit('quality.add_step_button', 'Ajouter l\'étape') }}
+        </button>
       </div>
     </div>
   </details>
@@ -146,6 +157,13 @@
     <input type="hidden" name="reference_id" value="{{ qc_target.reference_id or 0 }}">
   </form>
   <form id="qcpdfdel{{ rule.id }}" method="post" action="/settings/quality-controls/procedure/delete" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+    <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">
+    <input type="hidden" name="category_id" value="{{ qc_target.sous_ensemble_id or 0 }}">
+    <input type="hidden" name="reference_id" value="{{ qc_target.reference_id or 0 }}">
+  </form>
+  <form id="qcdel{{ rule.id }}" method="post" action="/settings/quality-controls/delete" hidden>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="rule_id" value="{{ rule.id }}">
     <input type="hidden" name="product_family_id" value="{{ rules_selected_family_id }}">

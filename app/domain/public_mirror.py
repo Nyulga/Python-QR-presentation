@@ -305,12 +305,12 @@ def _sav_mailto_url(base_url: str, row: dict[str, Any], product: dict[str, Any] 
 _SAV_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
-def _distributeur_sav_base(product: dict[str, Any] | None) -> tuple[str, str]:
-    """(base mailto, titre) du distributeur du produit, sinon ('', '').
+def _client_sav_base(product: dict[str, Any] | None) -> tuple[str, str]:
+    """(base mailto, titre) du contact SAV du client, sinon ('', '').
 
     Lu depuis les entrées « méta » du payload (``_sav_email`` / ``_sav_title``),
-    posées à la synchro d'après la correspondance client → distributeur. Le nom
-    du client n'est jamais exposé, seul l'email de destination l'est.
+    posées à la synchro d'après la fiche client. Le nom du client n'est jamais
+    exposé publiquement, seul l'email de destination l'est.
     """
     values = dict((product or {}).get("values") or {})
     email = str(values.get("_sav_email") or "").strip()
@@ -331,7 +331,7 @@ def read_public_assets(
     family_id = max(0, int(product_family_id or 0))
     # Distributeur SAV du client (v2.60.0) : surcharge la destination du bouton
     # SAV, ou le synthétise si la famille n'a pas d'asset SAV configuré.
-    distributeur_base, distributeur_title = _distributeur_sav_base(product)
+    client_base, client_title = _client_sav_base(product)
     try:
         with engine.connect() as connection:
             try:
@@ -391,13 +391,13 @@ def read_public_assets(
             else external_url
         )
         if key == "sav_contact":
-            base = distributeur_base or external_url
+            base = client_base or external_url
             public_url = _sav_mailto_url(base, dict(row), product)
             if not public_url:
                 continue
         asset_title = row.get("title") or allowed[key]["default_title"]
-        if key == "sav_contact" and distributeur_base and distributeur_title:
-            asset_title = distributeur_title
+        if key == "sav_contact" and client_base and client_title:
+            asset_title = client_title
         assets[key] = {
             "product_family_id": int(row.get("product_family_id") or 0),
             "asset_key": key,
@@ -414,20 +414,20 @@ def read_public_assets(
         }
     # Aucun bouton SAV configuré pour la famille mais le produit a un distributeur :
     # on synthétise le bouton (mailto pré-rempli) vers ce distributeur.
-    if "sav_contact" not in assets and distributeur_base:
-        synth_url = _sav_mailto_url(distributeur_base, {}, product)
+    if "sav_contact" not in assets and client_base:
+        synth_url = _sav_mailto_url(client_base, {}, product)
         if synth_url:
             cfg = allowed["sav_contact"]
             assets["sav_contact"] = {
                 "product_family_id": family_id,
                 "asset_key": "sav_contact",
                 "kind": cfg["kind"],
-                "title": distributeur_title or cfg["default_title"],
+                "title": client_title or cfg["default_title"],
                 "filename": "",
                 "content_type": "",
                 "has_file": False,
                 "url": synth_url,
-                "external_url": distributeur_base,
+                "external_url": client_base,
                 "mail_subject_template": "",
                 "mail_body_header_template": "",
                 "updated_at": None,

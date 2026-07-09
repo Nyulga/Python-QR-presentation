@@ -120,6 +120,22 @@ def test_create_reference_rule_then_resolution_is_cumulative(client, factory):
     from app.domain.repositories import QualityControlRuleRepository
 
     ids = _seed(factory)
+    # Règle de sous-ensemble EXPLICITE (les contrôles par défaut ne sont plus
+    # injectés — v2.64.0) : on teste le cumul sous-ensemble + référence.
+    db0 = factory()
+    try:
+        from app.domain.models import QualityControlRule, User
+
+        uid = db0.query(User).first().id
+        db0.add(QualityControlRule(
+            product_name=ids["category_nom"], product_family_id=ids["family_id"],
+            sous_ensemble_id=ids["category_id"], label="Controle sous-ensemble",
+            step_order=1, step_name="Etape 1", is_blocking=True, sort_order=1,
+            is_active=True, created_by_user_id=uid,
+        ))
+        db0.commit()
+    finally:
+        db0.close()
     _login(client)
     _, token = _csrf(client, ids)
 
@@ -151,8 +167,8 @@ def test_create_reference_rule_then_resolution_is_cumulative(client, factory):
         assert rule.label == "Controle specifique reference"
         assert rule.sous_ensemble_id == ids["category_id"]
 
-        # Résolution pour un produit portant cette référence : cumule sous-ensemble
-        # (contrôles par défaut) + le contrôle propre à la référence.
+        # Résolution pour un produit portant cette référence : cumule la règle de
+        # sous-ensemble + le contrôle propre à la référence.
         repo = QualityControlRuleRepository(db)
         rules = repo.active_for_product_ids(
             ids["category_id"], ids["family_id"], ids["category_nom"],
@@ -160,12 +176,14 @@ def test_create_reference_rule_then_resolution_is_cumulative(client, factory):
         )
         labels = [r["label"] for r in rules]
         assert "Controle specifique reference" in labels  # règle de référence
-        assert any(lbl in labels for lbl in ("Controle visuel", "Controle etiquette"))  # sous-ensemble
+        assert "Controle sous-ensemble" in labels  # règle de sous-ensemble (cumul)
 
-        # Sans la référence, le contrôle spécifique n'apparaît pas (isolation).
-        rules_no_ref = repo.active_for_product_ids(
-            ids["category_id"], ids["family_id"], ids["category_nom"]
-        )
-        assert "Controle specifique reference" not in [r["label"] for r in rules_no_ref]
+        # Sans la référence : sous-ensemble présent, contrôle réf. isolé (absent).
+        labels_no_ref = [
+            r["label"]
+            for r in repo.active_for_product_ids(ids["category_id"], ids["family_id"], ids["category_nom"])
+        ]
+        assert "Controle sous-ensemble" in labels_no_ref
+        assert "Controle specifique reference" not in labels_no_ref
     finally:
         db.close()
