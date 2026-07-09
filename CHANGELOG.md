@@ -14,6 +14,23 @@ Claude Design « Fiche publique », direction navy & or) :
 Étapes suivantes (à venir) : réglages (saisie identité + specs), synchro miroir
 du bloc plaque, refonte du template public.
 
+## 2.67.1
+
+**feat(fiche publique) : plaque signalétique CE (#6) — écrans de réglage (lot 2).**
+
+- **Réglages > Fiche publique** : nouvelle section « Plaque signalétique — identité
+  fabricant » (portée globale) — Fabricant, Adresse, Téléphone, Contact, activation
+  de la plaque, « Conçu & fabriqué en France » ;
+- **Personnalisation fiche interne** (carte Référence) : nouvelle section « Plaque
+  signalétique — Conformité », lignes libellé/valeur **par référence** (ex.
+  Alimentation, Puissance, Classe élec., Indice IP), ajout/retrait **côté client**
+  (aucun rechargement, même principe que l'éditeur de valeurs Réf/Désignation) ;
+  « Enregistrer les specs plaque » remplace toutes les lignes en un POST.
+- Tests dédiés (identité + specs par référence, remplacement total) ; ruff clean ;
+  50 tests de non-régression verts (attributs/réf/réglages).
+
+Étape suivante : synchro miroir du bloc plaque + refonte du template public.
+
 ## 2.66.0
 
 **feat(facturation) : vue Facturation — regroupement par n° de commande / OF + statut « Facturé » en masse (#4).**

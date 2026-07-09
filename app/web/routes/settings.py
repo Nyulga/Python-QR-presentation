@@ -12,6 +12,7 @@ from starlette.responses import RedirectResponse, Response
 from app.application.settings import (
     definir_procedure_pdf,
     enregistrer_assets_fiche_publique,
+    enregistrer_identite_plaque,
     enregistrer_message_accueil,
     enregistrer_regles_qc,
     enregistrer_sync_miroir,
@@ -35,6 +36,7 @@ from app.domain.repositories import (
     AppSettingRepository,
     CategoryRepository,
     ClientRepository,
+    NameplateRepository,
     ProductFieldRepository,
     ProductLogger,
     QualityControlRuleRepository,
@@ -287,6 +289,7 @@ async def settings_public_product_sheet(
             "selected_family": selected_family,
             "public_assets": PublicAssetManager(settings).statuses(selected_family_id),
             "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
+            "nameplate_identity": NameplateRepository(db).identity(),
             "mirror_configured": bool(settings.mirror_database_url),
             "mirror_target": {
                 "host": settings.mirror_db_host,
@@ -312,6 +315,21 @@ async def settings_public_base_url_save(request: Request, db: Session = Depends(
     if fid:
         base_url_rp["product_family_id"] = fid
     return redirect_to("/settings/public-product-sheet", **base_url_rp)
+
+
+@router.post("/settings/nameplate-identity", name="settings_nameplate_identity_save")
+async def settings_nameplate_identity_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    enregistrer_identite_plaque(db, form, user)
+    fid = filter_int(form.get("product_family_id", 0))
+    rp: dict = {"msg": "Identité fabricant (plaque signalétique) mise à jour."}
+    if fid:
+        rp["product_family_id"] = fid
+    return redirect_to("/settings/public-product-sheet", **rp)
 
 
 @router.post("/settings/public-product-sheet", name="settings_public_product_sheet_save")

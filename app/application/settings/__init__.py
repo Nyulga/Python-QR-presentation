@@ -10,6 +10,8 @@ Couche architecturale : application.
 
 from app.application.settings.fiche_publique import (
     enregistrer_assets_fiche_publique,
+    enregistrer_identite_plaque,
+    enregistrer_specs_plaque_reference,
     enregistrer_sync_miroir,
     enregistrer_url_publique,
 )
@@ -28,8 +30,10 @@ from app.application.settings.regles_qc import (
 __all__ = [
     "definir_procedure_pdf",
     "enregistrer_assets_fiche_publique",
+    "enregistrer_identite_plaque",
     "enregistrer_message_accueil",
     "enregistrer_regles_qc",
+    "enregistrer_specs_plaque_reference",
     "enregistrer_sync_miroir",
     "enregistrer_textes_interface",
     "enregistrer_url_publique",

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.public_assets import PublicAssetManager
-from app.domain.repositories import AppSettingRepository, ProductLogger
+from app.domain.repositories import AppSettingRepository, NameplateRepository, ProductLogger
 
 
 def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-untyped-def]
@@ -79,6 +79,50 @@ def enregistrer_url_publique(db: Session, form, user) -> None:  # type: ignore[n
     settings_repo.set_public_base_url(value, user)
     ProductLogger(db).log(user, "*", "public_base_url_updated", None, {"value": value})
     db.commit()
+
+
+def enregistrer_identite_plaque(db: Session, form, user) -> None:  # type: ignore[no-untyped-def]
+    """Enregistre l'identité fabricant GLOBALE de la plaque signalétique (#6), puis commit.
+
+    Portée globale (une seule identité pour toute l'application) : Fabricant,
+    Adresse, Téléphone, Contact, Made-in-France, activation de la plaque sur la
+    fiche publique. Les specs « Conformité » (par référence) sont gérées ailleurs
+    (``enregistrer_specs_plaque_reference``).
+    """
+    repo = NameplateRepository(db)
+    values = {
+        "enabled": str(form.get("nameplate_enabled", "")).strip() == "1",
+        "manufacturer": form.get("nameplate_manufacturer", ""),
+        "address": form.get("nameplate_address", ""),
+        "phone": form.get("nameplate_phone", ""),
+        "contact": form.get("nameplate_contact", ""),
+        "made_in_france": str(form.get("nameplate_made_in_france", "")).strip() == "1",
+    }
+    repo.set_identity(values, user)
+    ProductLogger(db).log(user, "*", "nameplate_identity_updated", None, values)
+    db.commit()
+
+
+def enregistrer_specs_plaque_reference(db: Session, form, user, reference_id: int) -> int:
+    """Remplace les lignes « Conformité » de plaque signalétique d'une référence (#6).
+
+    ``form`` porte des listes parallèles ``spec_label[]`` / ``spec_value[]`` (une
+    entrée par ligne, dans l'ordre d'affichage voulu). Les lignes sans libellé
+    sont ignorées. Retour : nombre de lignes conservées. Commit en fin de cas d'usage.
+    """
+    labels = form.getlist("spec_label[]")
+    values = form.getlist("spec_value[]")
+    rows = [
+        {"label": str(label), "value": str(values[i]) if i < len(values) else ""}
+        for i, label in enumerate(labels)
+    ]
+    repo = NameplateRepository(db)
+    kept = repo.replace_specs(reference_id, rows)
+    ProductLogger(db).log(
+        user, "*", "nameplate_specs_updated", None, {"reference_id": reference_id, "count": kept}
+    )
+    db.commit()
+    return kept
 
 
 def enregistrer_assets_fiche_publique(

@@ -320,6 +320,48 @@ function initInformationsSpecifiques() {
       }
     });
   });
+
+  // Plaque signalétique (#6) — lignes « Conformité » par référence : ajout/retrait
+  // côté client (aucun rechargement), même principe que l'éditeur de valeurs
+  // Réf/Désignation ; c'est « Enregistrer les specs plaque » qui écrit tout en un POST.
+  document.querySelectorAll("[data-nameplate-add]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const form = btn.closest("[data-nameplate-form]");
+      const list = form ? form.querySelector("[data-nameplate-rows]") : null;
+      if (!list) return;
+      const row = document.createElement("div");
+      row.className = "isp-optrow";
+      row.setAttribute("data-nameplate-row", "");
+      const label = document.createElement("input");
+      label.className = "isp-optinput";
+      label.name = "spec_label[]";
+      label.maxLength = 80;
+      label.placeholder = "Libellé (ex : Alimentation)";
+      label.style.maxWidth = "180px";
+      const value = document.createElement("input");
+      value.className = "isp-optinput";
+      value.name = "spec_value[]";
+      value.maxLength = 255;
+      value.placeholder = "Valeur (ex : 230 V ~ 50 Hz)";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "isp-pill-x";
+      del.setAttribute("data-nameplate-remove", "");
+      del.setAttribute("aria-label", "Supprimer");
+      del.textContent = "×";
+      row.appendChild(label);
+      row.appendChild(value);
+      row.appendChild(del);
+      list.appendChild(row);
+      label.focus();
+    });
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target && e.target.matches && e.target.matches("[data-nameplate-remove]")) {
+      const row = e.target.closest("[data-nameplate-row]");
+      if (row) row.remove();
+    }
+  });
 }
 
 // Éditeur de plan QC — ajout « en direct » d'un contrôle ou d'une étape, côté

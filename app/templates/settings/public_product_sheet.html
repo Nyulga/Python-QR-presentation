@@ -42,6 +42,51 @@
     </section>
   {% endif %}
 
+  {# ════════════ Plaque signalétique — identité fabricant (Portée globale) ════════════ #}
+  <section class="pps-card">
+    <div class="pps-card__head">
+      <span class="pps-card__title">{{ ui_edit("nameplate.identity_title", "Plaque signalétique — identité fabricant") }}</span>
+      <span class="rules-scope-badge pps-badge-right">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
+    </div>
+    <p class="pps-card__hint">{{ ui_help("nameplate.identity_help", "Identité commune à toutes les fiches publiques (#6). Les spécifications techniques (Conformité) se règlent par référence, dans Personnalisation fiche interne.") }}</p>
+
+    <form method="post" action="/settings/nameplate-identity">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="product_family_id" value="{{ selected_family_id }}">
+
+      <label class="pps-check" style="margin-bottom:14px">
+        <input type="checkbox" name="nameplate_enabled" value="1" {% if nameplate_identity.enabled %}checked{% endif %}>
+        <span>{{ ui_edit("nameplate.enabled_label", "Afficher la plaque signalétique sur la fiche publique") }}</span>
+      </label>
+
+      <div class="pps-mpane__fields">
+        <label class="pps-flabel">{{ ui_edit("nameplate.manufacturer", "Fabricant") }}</label>
+        <input class="pps-in" name="nameplate_manufacturer" value="{{ nameplate_identity.manufacturer }}" maxlength="120" placeholder="INNLED">
+
+        <label class="pps-flabel">{{ ui_edit("nameplate.address", "Adresse") }}</label>
+        <input class="pps-in" name="nameplate_address" value="{{ nameplate_identity.address }}" maxlength="255" placeholder="360, Av. des Compagnons, 34170 Castelnau-le-Lez, France">
+
+        <label class="pps-flabel">{{ ui_edit("nameplate.phone", "Téléphone") }}</label>
+        <input class="pps-in" name="nameplate_phone" value="{{ nameplate_identity.phone }}" maxlength="60" placeholder="+33 9 500 508 78">
+
+        <label class="pps-flabel">{{ ui_edit("nameplate.contact", "Contact") }}</label>
+        <input class="pps-in" name="nameplate_contact" value="{{ nameplate_identity.contact }}" maxlength="190" placeholder="contact@innled.fr">
+
+        <label class="pps-check" style="margin-top:6px">
+          <input type="checkbox" name="nameplate_made_in_france" value="1" {% if nameplate_identity.made_in_france %}checked{% endif %}>
+          <span>{{ ui_edit("nameplate.made_in_france", "Afficher « Conçu & fabriqué en France »") }}</span>
+        </label>
+      </div>
+
+      <div class="pps-actions">
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("nameplate.save_identity", "Enregistrer l'identité") }}
+        </button>
+      </div>
+    </form>
+  </section>
+
   {% if not rules_families %}
     <div class="ds-alert ds-alert-error">
       <span class="material-symbols-rounded" aria-hidden="true">error</span>
