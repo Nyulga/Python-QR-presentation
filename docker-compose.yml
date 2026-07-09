@@ -18,10 +18,12 @@ services:
     volumes:
       - db-data:/var/lib/mysql
       # Schéma NON initialisé par un .sql ici : Alembic est la source unique du
-      # schéma. L'entrypoint de l'app applique `alembic upgrade head` au démarrage
-      # (création des tables + seed). L'ancien mount initdb (schema_mysql_v32.sql)
-      # a été retiré pour supprimer une source concurrente (cause des doublons
-      # mojibake de seed observés).
+      # schéma. Les migrations sont EXPLICITES (`docker compose run --rm migrate
+      # upgrade`, service `migrate` ci-dessous) ; l'application ne migre JAMAIS au
+      # démarrage — elle valide le schéma en lecture seule et refuse de démarrer
+      # s'il est en retard. L'ancien mount initdb (schema_mysql_v32.sql, archivé
+      # dans docs/archive/sql-legacy/) a été retiré pour supprimer une source
+      # concurrente (cause des doublons mojibake de seed observés).
     healthcheck:
       test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u\"$${MYSQL_USER}\" --password=\"$${MYSQL_PASSWORD}\" --silent"]
       interval: 10s

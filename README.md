@@ -7,28 +7,46 @@ utilisateurs, le changement de mot de passe et le formulaire SAV public.
 La partie web "scan en serie" a ete retiree. Le scan QR simple de recherche et
 les endpoints mobiles de scan restent disponibles.
 
+Mise en production : suivre `docs/PROD_CHECKLIST.md` (checklist complete —
+intranet LAN, fiche publique HTTPS, migrations, sauvegardes, tests terrain).
+
 ## Configuration
 
-Copier l'exemple d'environnement :
+L'environnement est decoupe en plusieurs fichiers, un par service Docker
+(moindre privilege) :
+
+- `.env.example` -> `.env` : application intranet ;
+- `.env.db.example` -> `.env.db` : bootstrap MariaDB (seul a voir le mot de passe root) ;
+- `.env.backup.example` -> `.env.backup` : service de sauvegarde quotidienne ;
+- `.env.migrate.example`, `.env.archive.example`, `.env.public.example` : selon besoin.
+
+Pour la production, partir de `.env.production.example` et
+`.env.public.production.example`, puis suivre `docs/PROD_CHECKLIST.md`.
 
 ```powershell
 Copy-Item .env.example .env
+Copy-Item .env.db.example .env.db
+Copy-Item .env.backup.example .env.backup
 ```
 
-Variables a verifier :
+Variables a verifier dans `.env` :
 
 ```env
 APSYS_SECRET_KEY=...
 APSYS_DB_USER=apsys_qr
 APSYS_DB_PASS=...
-MYSQL_PASSWORD=...
-MYSQL_ROOT_PASSWORD=...
 APSYS_ALLOWED_HOSTS=192.168.X.X,Nas-Apsys2,nas-apsys2,localhost,127.0.0.1
 APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24,172.16.0.0/12,10.0.0.0/8
 APSYS_SECURE_COOKIES=false
 APSYS_ENABLE_HSTS=false
 APSYS_ENV=production
 APSYS_PUBLIC_BASE_URL=http://192.168.X.X:8000
+```
+
+Verifier une configuration de production avant tout demarrage :
+
+```powershell
+python scripts/validate_production_config.py
 ```
 
 Pour generer une cle secrete forte :
@@ -67,34 +85,41 @@ APSYS_PUBLIC_QR_ENABLED=true
 APSYS_PUBLIC_SAV_ENABLED=true
 ```
 
-## Base de donnees
+## Base de donnees (Alembic, procedure unique)
 
-Pour une base vide, importer :
+Le schema est cree et mis a jour EXCLUSIVEMENT par Alembic, via un service de
+migration explicite. L'application ne migre jamais au demarrage : elle valide
+le schema en lecture seule et refuse de demarrer s'il est en retard.
 
-```text
-database/schema_mysql_v32.sql
+Base neuve ou base existante, la procedure est la meme :
+
+```bash
+docker compose run --rm migrate upgrade              # applique jusqu'a head
+docker compose run --rm migrate validate-schema      # verification lecture seule
+docker compose run --rm migrate seed-reference-data  # donnees de reference (idempotent)
 ```
 
-Pour une base existante, executer apres sauvegarde :
+En local sans Docker : `python scripts/db_migrate.py upgrade`. La base miroir
+publique a son propre historique Alembic : `python scripts/mirror_migrate.py
+upgrade`. Details et cas particuliers : `docs/DEPLOY_MIGRATIONS.md`.
 
-```text
-database/upgrade_security_traceability_serials.sql
-```
-
-Cette migration ajoute notamment :
-
-- `users.session_version`
-- `Serial_Number.created_by_user_id`, `updated_by_user_id`
-- `logs_produits.product_id`, `ip_address`, `user_agent`
-- le default SQL `logs_produits.created_at NOT NULL DEFAULT CURRENT_TIMESTAMP`
-- `serial_generations` et `serial_generation_items`
+Les anciens scripts SQL manuels (`schema_mysql_v32.sql`, `upgrade_*.sql`) sont
+archives dans `docs/archive/sql-legacy/` a titre historique et ne doivent
+JAMAIS etre rejoues sur une base geree par Alembic.
 
 ## Premier administrateur
 
-Le schema SQL ne cree plus de compte admin connu. Creer le premier superadmin :
+Aucun compte admin n'est cree par defaut. Creer le premier superadmin, en
+local :
 
 ```powershell
 python scripts/create_admin.py --username admin
+```
+
+ou via le service Docker dedie :
+
+```bash
+docker compose run --rm admin-cli --username admin
 ```
 
 Le script demande le mot de passe sans l'afficher, exige une confirmation et
@@ -137,10 +162,15 @@ docker compose up --build
 L'image n'embarque pas `.env` et lance l'application avec un utilisateur non
 root.
 
-Verifier ensuite l'etat minimal :
+Le port intranet 8000 est publie sur `127.0.0.1` par defaut (variable
+`APSYS_BIND_HOST`) : pour un acces direct depuis le LAN, mettre
+`APSYS_BIND_HOST=<IP-LAN-du-NAS>` dans `.env`. Ne JAMAIS exposer ce port a
+Internet.
+
+Verifier ensuite l'etat minimal depuis l'hote :
 
 ```text
-http://192.168.X.X:8000/health
+http://127.0.0.1:8000/health
 ```
 
 ## Android
