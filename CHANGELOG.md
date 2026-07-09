@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.65.4
+
+**refactor(api mobile) : transactions numéros de série sorties des routes (vague 3, lot 4).**
+
+- **`app/api/routes/serial.py`** (3 `commit()` + 1 `rollback()` → 0) :
+  - `POST /mobile/serials/generate` délègue à un nouveau cas d'usage
+    `generer_numeros_serie_mobile` (`app/application/serials/generation.py`) —
+    variante mobile : **préfixe obligatoire**, numéro de départ toujours validé
+    (pas d'auto-calcul, contrat APK) ;
+  - `POST /mobile/serials/action` délègue à `executer_action_serials_mobile`
+    (`app/application/serials/administration.py`, nouveau) qui porte le dispatch
+    corbeille/restauration + transaction ;
+  - l'export d'une génération (`/mobile/serials/export-last`) réutilise
+    `tracer_export_serials` pour sa trace d'audit ;
+- **iso-fonctionnel** : contrat de routes identique à `origin/main` (150 routes,
+  diff vide), mêmes messages/erreurs/journaux. Sentinelle : 11 → **8 commit /
+  0 rollback** restants (plus aucun `rollback()` en présentation).
+
 ## 2.65.3
 
 **refactor(api mobile) : transactions fin de fab + logistique sorties des routes (vague 3, lot 3).**

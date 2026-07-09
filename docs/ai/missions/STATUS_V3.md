@@ -13,7 +13,7 @@
   - `tests/test_module_shadowing_guard.py` : *anti-shadowing* — DÉJÀ livré par PR #28, vérifié présent + vert. Non redéveloppé.
 - **L2** ✅ API produits + utilisateurs : `api/routes/product.py` (4→0) + `api/routes/users.py` (2→0). Nouveaux cas d'usage `enregistrer_scans_mobiles`, `signaler_article_manquant` ; réutilisation `importer_produits`, `mettre_produit_corbeille` (+ param `source`), `enregistrer_utilisateur`, `changer_mot_de_passe`. Diff routes vide.
 - **L3** ✅ API mobile (contrat APK figé) : `mobile/manufacturing.py` (3c/1r→0) + `mobile/logistique.py` (1c/2r→0). Nouveaux cas d'usage `fin_fabrication_mobile.py` (3) + `champs_logistique_mobile.py` (apply+valider) ; réutilisation `finaliser_bon_livraison`. Helpers d'écriture migrés présentation→application ; défs de champs mutualisées avec le web. Diff routes vide (vs origin/main).
-- L4 — API numéros de série : à venir
+- **L4** ✅ API numéros de série : `api/routes/serial.py` (3c/1r→0). Nouveaux cas d'usage `generer_numeros_serie_mobile` (préfixe obligatoire) + `executer_action_serials_mobile` ; réutilisation `tracer_export_serials`. Diff routes vide.
 - L5 — Web quality / settings / admin : à venir
 - L6 — Domaine `product_save.py` + docstrings : à venir
 - L7 — Bilan §21 + PROJECT_MEMORY : à venir
@@ -21,7 +21,7 @@
 ## Compteur allowlist sentinelle
 
 - **Départ (vague 3) : 21 commit / 4 rollback** en routes (`app/web/routes` + `app/api/routes`). Cible : **0 / 0**.
-- **Restant après Lot 3 : 11 commit / 1 rollback** (L2 product/users -6c ; L3 mobile manufacturing/logistique -4c/-3r).
+- **Restant après Lot 4 : 8 commit / 0 rollback** (L2 -6c ; L3 -4c/-3r ; L4 serial -3c/-1r). Plus aucun `rollback()` en présentation.
 
 Répartition de départ (allowlist figée dans le test) :
 
@@ -41,7 +41,7 @@ Hors routes (Lot 6) : `app/domain/product_save.py` = 1 commit (décision transac
 
 ## Tests / qualité
 
-- pytest : L0-L2 → **427 passed** ; L3 → **404 passed / 0 failed / 23 skipped** (les 23 skips = timeout de démarrage du conteneur testcontainers MariaDB sous forte charge Docker, `conftest_mariadb.py:50` ; PAS lié au code — `test_mobile_quality_save_mariadb` repassé **2 passed** en isolation). SQLite/TestClient : 100 % verts.
+- pytest : L0-L2 → **427 passed** ; L3 → 404 passed / 0 failed / 23 skipped (skips = timeout conteneur MariaDB sous charge, hors code ; MariaDB isolé revert 2 passed) ; L4 → **426 passed / 0 failed / 1 skipped**. SQLite/TestClient : 100 % verts.
 - ruff : **0 erreur** (app + tests).
 - Version : bump **2.65.0 → 2.65.1** (pyproject + app/__init__ + CHANGELOG).
 - CI : à observer après push.

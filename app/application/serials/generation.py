@@ -112,3 +112,75 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
         return [], errors, None
     db.commit()
     return generated, errors, generation.id if generation else None
+
+
+def generer_numeros_serie_mobile(db: Session, user, data) -> tuple[list[str], list[str], int | None]:  # type: ignore[no-untyped-def]
+    """Génère une plage de numéros de série pour l'API **mobile**, puis commit/rollback.
+
+    Contrairement au canal web (``generer_numeros_serie``), le mobile impose un
+    **préfixe obligatoire** et **n'auto-calcule pas** le numéro de départ (toujours
+    validé). Comportement transplanté à l'identique depuis la route
+    ``POST /api/mobile/serials/generate`` (contrat APK).
+
+    Retour : ``(serials, errors, generation_id)`` — ``serials`` non vide seulement
+    en cas de succès (la route en construit les lignes affichées avec l'URL QR).
+    Effets de bord : produits générés, génération, journal ; commit si succès,
+    rollback sinon.
+    """
+    products = ProductRepository(db)
+    quantity, quantity_error = _parse_quantity(data.get("quantite"))
+    prefix = normalize_serial(data.get("prefixe", ""))
+    separator = ""
+    start_raw = normalize_serial(data.get("numero_depart", ""))
+    errors: list[str] = []
+
+    if not prefix:
+        errors.append("Prefixe obligatoire.")
+    elif not is_valid_serial_prefix(prefix):
+        errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
+    if quantity_error:
+        errors.append(quantity_error)
+    try:
+        SerialService.split_start(start_raw)
+    except ValueError:
+        errors.append(
+            "Numero de depart invalide. Il doit se terminer par des chiffres, "
+            "par exemple 00001 ou A00001."
+        )
+
+    generation = None
+    generated: list[str] = []
+    if not errors:
+        serials = SerialService(products).build_range(prefix, separator, start_raw, quantity)
+        existing = products.existing_serials(serials)
+        if existing:
+            errors.append(
+                "Generation annulee : doublon(s) deja presents : "
+                + ", ".join(existing[:10])
+                + ("..." if len(existing) > 10 else "")
+            )
+        else:
+            for serial in serials:
+                products.insert_generated(serial, user)
+            generated = serials
+            generation = SerialGenerationRepository(db).create(user, prefix, serials)
+            ProductLogger(db).log(
+                user,
+                serials[0],
+                "serials_generated",
+                None,
+                {
+                    "generation_id": generation.id,
+                    "quantity": len(serials),
+                    "prefix": prefix,
+                    "separator": separator,
+                    "first_serial": serials[0],
+                    "last_serial": serials[-1],
+                },
+            )
+
+    if errors:
+        db.rollback()
+        return [], errors, None
+    db.commit()
+    return generated, errors, generation.id if generation else None
