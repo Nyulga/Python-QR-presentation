@@ -9,6 +9,8 @@
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.2">
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{# Éditeur de lignes de la plaque (classes isp-optrow/optinput/pill-x). #}
+<link rel="stylesheet" href="/static/css/pages/informations-specifiques.css?v=2.65.1">
 {%- endblock -%}
 
 {% block content %}
@@ -41,6 +43,87 @@
       </p>
     </section>
   {% endif %}
+
+  {# ════════════ Plaque signalétique — identité fabricant (Portée globale) ════════════ #}
+  <section class="pps-card">
+    <div class="pps-card__head">
+      <span class="pps-card__title">{{ ui_edit("nameplate.template_title", "Plaque signalétique — gabarit") }}</span>
+      <span class="rules-scope-badge pps-badge-right">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
+    </div>
+    <p class="pps-card__hint">{{ ui_help("nameplate.template_help", "Gabarit commun à toutes les fiches publiques (#6), entièrement personnalisable. Les valeurs « Specs de la référence » se saisissent par référence (Personnalisation fiche interne).") }}</p>
+
+    {# Éditeur de gabarit : sections + lignes. Chaque ligne = libellé + type de
+       valeur (Texte fixe / Champ produit / Specs de la référence). Ajout/retrait
+       client-side (nameplate-editor.js) ; sérialisé en JSON à la soumission. #}
+    {%- macro np_row(row) -%}
+      {%- set kind = row.kind or "text" -%}
+      <div class="isp-optrow" data-np-row style="flex-wrap:wrap">
+        <input class="isp-optinput" data-np-row-label value="{{ row.label }}" maxlength="80" placeholder="{{ ui_text('nameplate.row_label_ph', 'Libellé (ex : Fabricant)') }}" style="max-width:180px">
+        <select class="isp-optinput" data-np-row-kind style="max-width:150px;flex:none">
+          <option value="text" {% if kind == 'text' %}selected{% endif %}>{{ ui_text('nameplate.kind_text', 'Texte fixe') }}</option>
+          <option value="field" {% if kind == 'field' %}selected{% endif %}>{{ ui_text('nameplate.kind_field', 'Champ produit') }}</option>
+          <option value="specs" {% if kind == 'specs' %}selected{% endif %}>{{ ui_text('nameplate.kind_specs', 'Specs de la référence') }}</option>
+        </select>
+        <input class="isp-optinput" data-np-row-text value="{% if kind == 'text' %}{{ row.value }}{% endif %}" maxlength="255" placeholder="{{ ui_text('nameplate.row_value_ph', 'Valeur (ex : INNLED)') }}"{% if kind != 'text' %} hidden{% endif %}>
+        <select class="isp-optinput" data-np-row-field style="max-width:180px;flex:none"{% if kind != 'field' %} hidden{% endif %}>
+          {% for key, label in nameplate_field_options.items() %}
+            <option value="{{ key }}" {% if kind == 'field' and row.value == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="isp-opt-hint" data-np-row-specshint{% if kind != 'specs' %} hidden{% endif %} style="flex:1;min-width:160px;margin:0">{{ ui_text('nameplate.specs_note', 'Valeurs saisies par référence (carte Référence).') }}</span>
+        <button type="button" class="isp-pill-x" data-np-row-remove aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}">×</button>
+      </div>
+    {%- endmacro -%}
+    {%- macro np_section(section) -%}
+      <div class="isp-refcard" data-np-section style="padding:14px 16px;margin-bottom:14px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <input class="isp-optinput" data-np-section-title value="{{ section.title }}" maxlength="80" placeholder="{{ ui_text('nameplate.section_title_ph', 'Titre de la section (ex : Identité)') }}" style="font-weight:700;flex:1">
+          <button type="button" class="isp-btn isp-btn--sm" data-np-section-remove style="border:1px solid var(--isp-red-bd,#e6b7b7);background:var(--isp-red-bg,#fbeaea);color:var(--isp-red-tx,#a33)">{{ ui_text('nameplate.remove_section', 'Retirer la section') }}</button>
+        </div>
+        <div class="isp-optlist" data-np-rows>
+          {% for row in section.rows %}{{ np_row(row) }}{% endfor %}
+        </div>
+        <div class="isp-optadd" style="margin-top:8px">
+          <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-np-row-add>+ {{ ui_text('nameplate.add_row', 'ligne') }}</button>
+        </div>
+      </div>
+    {%- endmacro -%}
+
+    <form method="post" action="/settings/nameplate-identity" data-np-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="product_family_id" value="{{ selected_family_id }}">
+      <input type="hidden" name="template_json" data-np-json value="">
+
+      <label class="pps-check" style="margin-bottom:14px">
+        <input type="checkbox" name="nameplate_enabled" value="1" {% if nameplate_template.enabled %}checked{% endif %}>
+        <span>{{ ui_edit("nameplate.enabled_label", "Afficher la plaque signalétique sur la fiche publique") }}</span>
+      </label>
+
+      <div data-np-sections>
+        {% for section in nameplate_template.sections %}{{ np_section(section) }}{% endfor %}
+      </div>
+      <div class="isp-optadd" style="margin:4px 0 12px">
+        <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-np-section-add>+ {{ ui_text('nameplate.add_section', 'section') }}</button>
+      </div>
+      <p class="isp-opt-hint">{{ ui_help("nameplate.template_hint", "Construis librement la plaque : ajoute des sections et des lignes. Chaque ligne = un libellé + une valeur « Texte fixe », « Champ produit » (n° série, statut…) ou « Specs de la référence ». Rien n'est figé.") }}</p>
+
+      <label class="pps-check" style="margin-top:6px">
+        <input type="checkbox" name="nameplate_made_in_france" value="1" {% if nameplate_template.made_in_france %}checked{% endif %}>
+        <span>{{ ui_edit("nameplate.made_in_france", "Afficher « Conçu & fabriqué en France »") }}</span>
+      </label>
+
+      <div class="pps-actions">
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("nameplate.save_template", "Enregistrer la plaque") }}
+        </button>
+      </div>
+
+      {# Fragments clonés par le JS pour « + section » / « + ligne ». #}
+      <template data-np-section-template>{{ np_section({"title": "", "rows": []}) }}</template>
+      <template data-np-row-template>{{ np_row({"label": "", "kind": "text", "value": ""}) }}</template>
+    </form>
+  </section>
 
   {% if not rules_families %}
     <div class="ds-alert ds-alert-error">
@@ -188,4 +271,8 @@
   {% endif %}
 
 </div>{# /ref-body #}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/nameplate-editor.js?v=2.68.0"></script>
 {% endblock %}
