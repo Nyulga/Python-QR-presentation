@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     # gardes plus longtemps que les occurrences detaillees. 0 = desactive.
     error_log_retention_days: int = 90
     error_occurrence_retention_days: int = 30
+    # Retention des evenements de securite (Lot 5) : conserves plus longtemps
+    # que les bugs (audit) puisqu'ils tracent des tentatives potentiellement
+    # malveillantes plutot que des defauts applicatifs.
+    security_event_retention_days: int = 180
 
     @field_validator("allowed_hosts", "allowed_networks", "cors_origins", mode="before")
     @classmethod

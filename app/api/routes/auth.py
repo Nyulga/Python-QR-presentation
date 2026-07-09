@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import require_api_user
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.logging import record_security_event
 from app.core.login_rate_guard import LoginRateGuard
 from app.core.security import (
     ApiError,
@@ -43,6 +44,9 @@ async def mobile_login(request: Request, db: Session = Depends(get_db)):
 
     client_ip = request.client.host if request.client else "unknown"
     if not _login_guard.allow(client_ip, username):
+        record_security_event(
+            "login_rate_limited", request=request, message=f"Rate-limit connexion API pour '{username}'."
+        )
         raise ApiError(429, "Trop de tentatives. Reessaie dans quelques minutes.")
 
     user = UserRepository(db).find_by_username(username)

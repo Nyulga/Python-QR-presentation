@@ -499,6 +499,79 @@ def persist_error(payload: dict[str, Any]) -> None:
         logging.getLogger(__name__).exception("Echec de persistance d'un error_log")
 
 
+def record_security_event(
+    event_type: str,
+    *,
+    request: Any = None,
+    severity: str = "warning",
+    message: str | None = None,
+    metadata: dict[str, Any] | None = None,
+    username: str | None = None,
+    user_id: int | None = None,
+    source: str = "intranet",
+) -> None:
+    """Enregistre un evenement de securite (Lot 5), best-effort.
+
+    Meme contrat que ``persist_error`` : session dediee, ne leve JAMAIS —
+    un echec de journalisation ne doit jamais bloquer ni retarder le refus de
+    securite lui-meme (CSRF/role/rate-limit/reseau restent inchanges). Toute
+    donnee libre (``message``, ``metadata``) passe par la redaction centralisee.
+
+    A appeler uniquement depuis l'intranet : le service public (F3) ne
+    persiste jamais dans la base principale. ``request`` est optionnel (permet
+    d'appeler la fonction hors contexte HTTP, ex. tests) ; si fourni, methode/
+    chemin/IP/user-agent/utilisateur de session sont extraits automatiquement.
+    """
+
+    try:
+        method = path = client_ip = user_agent = None
+        if request is not None:
+            method = (getattr(request, "method", "") or "")[:10]
+            url = getattr(request, "url", None)
+            path = str(getattr(url, "path", "") or "")[:255]
+            client = getattr(request, "client", None)
+            client_ip = getattr(client, "host", None) if client else None
+            headers = getattr(request, "headers", None)
+            user_agent = headers.get("user-agent") if headers is not None else None
+            if user_id is None:
+                try:
+                    sess_uid = request.session.get("user_id")
+                    user_id = sess_uid if isinstance(sess_uid, int) else None
+                except Exception:
+                    user_id = None
+        metadata_redacted = _dump_json(redact(metadata))[:2000] if metadata else None
+
+        # Imports tardifs pour eviter toute dependance circulaire au chargement.
+        from app.core.database import SessionLocal
+        from app.domain.repositories import SecurityEventRepository
+
+        settings = get_settings()
+        payload: dict[str, Any] = {
+            "event_type": (event_type or "")[:50],
+            "severity": severity,
+            "source": source,
+            "method": method,
+            "path": path,
+            "username": (username or "")[:150] or None,
+            "user_id": user_id,
+            "client_ip": (client_ip or "")[:64] or None,
+            "user_agent": (user_agent or "")[:255] or None,
+            "message": _redact_str(message or "")[:1000] or None,
+            "metadata_json_redacted": metadata_redacted,
+        }
+        db = SessionLocal()
+        try:
+            _resolve_user_context(db, payload)  # complete username depuis user_id si absent
+            repo = SecurityEventRepository(db)
+            repo.record(payload)
+            repo.trim_older_than_days(settings.security_event_retention_days)
+            db.commit()
+        finally:
+            db.close()
+    except Exception:  # pragma: no cover - la persistance est best-effort
+        logging.getLogger(__name__).exception("Echec de persistance d'un security_event")
+
+
 def _resolve_user_context(db: Any, payload: dict[str, Any]) -> None:
     """Complete ``username`` / ``user_role`` du payload depuis ``user_id`` (best-effort).
 

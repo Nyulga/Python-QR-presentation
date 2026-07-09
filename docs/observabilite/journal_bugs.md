@@ -157,6 +157,33 @@ déjà rédigé, jamais de secret. Servi par `GET /admin/bugs/{id}/report.md`
 copie dans le presse-papiers côté client (`bug-report-copy.js`, aucune
 donnée modifiée côté serveur).
 
+## Événements de sécurité (Lot 5 — table `security_events`)
+
+Distincte de `error_logs` : trace les tentatives *refusées* (pas des bugs) —
+CSRF invalide, rôle insuffisant, rate-limit login/SAV, réseau non autorisé.
+Alimentée par `record_security_event()` (`app/core/logging.py`), même contrat
+best-effort que `persist_error` (session dédiée, ne lève jamais).
+
+**Points instrumentés** (additif strict, comportement des chemins inchangé —
+confirmé par la suite de tests existante) :
+- `verify_csrf` / `verify_api_csrf` (`app/core/security.py`) → `csrf_invalid` ;
+- `require_web_user` / `require_api_user` → `access_denied_role` (rôle
+  insuffisant uniquement ; la simple redirection anonyme n'est **pas**
+  journalisée — trop fréquente pour rester un signal utile) ;
+- `login()` web + `mobile_login()` API → `login_rate_limited` ;
+- `sav_submit()` (`app/web/routes/sav.py`, intranet uniquement) →
+  `sav_rate_limited`, `sav_abuse_honeypot`, `sav_public_disabled` ;
+- `PrivateNetworkMiddleware` (`app/core/middleware.py`, intranet uniquement,
+  jamais monté côté public) → `private_network_denied`.
+
+**Non instrumenté (dette assumée)** : « hôte non autorisé » aurait nécessité de
+wrapper `TrustedHostMiddleware` (tiers, Starlette) — risque jugé disproportionné
+pour un chemin de sécurité, reporté.
+
+Page `/admin/security-events` (superadmin uniquement) : filtres type/gravité/
+statut, détail rédigé, marquer traité/rouvrir, purge totale. Rétention
+`APSYS_SECURITY_EVENT_RETENTION_DAYS` (180 j par défaut).
+
 ## Suivi des lots
 
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
@@ -164,3 +191,4 @@ Voir le tableau d'avancement dans la fiche mission. Lots livrés :
 - **Lot 2** (v2.68.0, migration `0017_error_log_occurrences`) : regroupement par empreinte + table d'occurrences + rétention par ancienneté.
 - **Lot 3** (v2.69.0, pas de migration) : contexte enrichi (route, user, environnement/version/commit, user-agent, referer) + redaction renforcée de la query string et du corps de requête.
 - **Lot 4** (v2.70.0, pas de migration) : interface admin complète (filtres/tri/compteurs), workflow de résolution (en cours/résolu/ignoré/doublon/rouvrir), export Markdown, purge sélective, badge dashboard.
+- **Lot 5** (v2.71.0, migration `0018_security_events`) : événements de sécurité distincts des bugs, page `/admin/security-events`, instrumentation additive de 5 points de contrôle.

@@ -9,6 +9,7 @@ from starlette.responses import RedirectResponse
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.logging import record_security_event
 from app.core.login_rate_guard import LoginRateGuard
 from app.core.security import (
     rotate_session,
@@ -52,6 +53,9 @@ async def login(request: Request, db: Session = Depends(get_db)):
 
     client_ip = request.client.host if request.client else "unknown"
     if not _login_guard.allow(client_ip, username):
+        record_security_event(
+            "login_rate_limited", request=request, message=f"Rate-limit connexion pour '{username}'."
+        )
         request.session["login_error"] = "Trop de tentatives. Reessaie dans quelques minutes."
         return RedirectResponse(failure_redirect, status_code=303)
 

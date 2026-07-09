@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.71.0
+
+**feat(bugs) : Lot 5 de la campagne journal de bugs → observabilité — événements de sécurité (migration 0018).**
+
+- **migration `0018_security_events`** : nouvelle table `security_events`, distincte des bugs applicatifs (event_type, severity, source, method, path, username, user_id, client_ip, user_agent, message, metadata_json_redacted, resolved, created_at). Ajoutée à `REQUIRED_MAIN_TABLES` (24 tables) ;
+- **`record_security_event()`** (`app/core/logging.py`) : même contrat best-effort que `persist_error` — session dédiée, ne lève jamais, message/métadonnées passés par la redaction centralisée ;
+- **instrumentation additive stricte** (aucun changement de comportement des chemins concernés, confirmé par la suite existante) : CSRF invalide (`verify_csrf`/`verify_api_csrf`), rôle insuffisant sur route protégée web/API (`require_web_user`/`require_api_user`), rate-limit login web/API, rate-limit + honeypot + désactivation SAV public (intranet uniquement, isolation F3 préservée), IP hors réseau autorisé (`PrivateNetworkMiddleware`) ;
+- **page `/admin/security-events`** (superadmin uniquement) : filtres type/gravité/statut, détail rédigé, marquer traité/rouvrir, purge totale — cas d'usage dédiés (`app/application/journaux/security_events.py`, zéro commit en présentation) ;
+- **rétention** : `APSYS_SECURITY_EVENT_RETENTION_DAYS` (180 j par défaut) ;
+- **tests** : `tests/test_security_events.py` (19 cas) — chaque type d'événement enregistré, redaction message/métadonnées, non-régression explicite (CSRF/rôle/rate-limit/réseau continuent de refuser à l'identique, y compris si la persistance de l'événement échoue), droits d'accès. Non-régression confirmée sur les suites existantes `test_login_ratelimit.py`/`test_login_rate_guard.py`/`test_security_permissions.py`/`test_security.py` (48 passed) ;
+- **portée assumée** : l'accès anonyme simplement redirigé (page protégée sans rôle requis particulier) et le « hôte non autorisé » (middleware Starlette `TrustedHostMiddleware` tiers, non wrappé pour éviter tout risque de régression sur un chemin de sécurité) ne sont pas instrumentés — dette documentée.
+
 ## 2.70.0
 
 **feat(bugs) : Lot 4 de la campagne journal de bugs → observabilité — interface admin complète, workflow de résolution, export Markdown, purge sélective (pas de migration).**

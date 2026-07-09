@@ -186,24 +186,38 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
   route, purges sélectives.
 - **Acceptation :** critères spéc §14 lot 4 + §15 (bug critique visible en ≤ 2 clics).
 
-### Lot 5 — Événements sécurité (v2.71.0, migration 0018)
+### Lot 5 — Événements sécurité (v2.71.0, migration 0018) — ✅ LIVRÉ 2026-07-09
 
 - **Modèle & agent :** Sonnet 5 — effort **élevé**, **revue de gouvernance renforcée**
   (on instrumente CSRF/rate-limit/contrôle d'accès : additif STRICT, zéro changement de
   comportement de ces chemins).
-- **Migration 0018** : table `security_events` (spéc §8.1) + ajout à `REQUIRED_MAIN_TABLES`.
+- **Migration 0018** : table `security_events` (spéc §8.1) + ajout à `REQUIRED_MAIN_TABLES`
+  (24 tables). Livrée telle quelle.
 - **Code** : `record_security_event(...)` (même contrat best-effort que `persist_error`,
-  session dédiée, jamais d'exception) ; appels depuis : refus CSRF (`verify_csrf`),
-  rôle insuffisant sur route admin (`require_web_user`), rate-limit login (`LoginRateGuard`
-  — attention à la fixture `_fresh_login_guard` des tests), rate-limit SAV public **côté
-  intranet uniquement** (respect F3 : si le point d'accroche est dans le conteneur public,
-  on n'écrit PAS en base — log fichier seulement, documenter), host non autorisé, accès
-  public désactivé. Rétention `APSYS_SECURITY_EVENT_RETENTION_DAYS=180`.
-- **Page `/admin/security-events`** : superadmin uniquement, filtres type/gravité/date,
-  détail rédigé.
-- **Tests** : chaque type d'événement enregistré ; le refus CSRF continue de refuser (non-
-  régression auth) ; droits page ; rétention ; suite login rate-limit toujours verte.
-- **Acceptation :** critère spéc §14 lot 5.
+  session dédiée, jamais d'exception) ; appels depuis : refus CSRF (`verify_csrf`/
+  `verify_api_csrf`), rôle insuffisant sur route web/API (`require_web_user`/
+  `require_api_user` — pas la simple redirection anonyme, trop fréquente pour rester un
+  signal utile), rate-limit login web/API (`LoginRateGuard`), rate-limit + honeypot +
+  SAV désactivé **côté intranet uniquement** (`app/web/routes/sav.py`, isolation F3
+  vérifiée — le service public n'importe jamais `verify_csrf`/`core.auth`), IP hors
+  réseau autorisé (`PrivateNetworkMiddleware`, jamais monté côté public). Rétention
+  `APSYS_SECURITY_EVENT_RETENTION_DAYS=180`.
+- **Non instrumenté (dette assumée)** : « hôte non autorisé » — `TrustedHostMiddleware`
+  est un middleware Starlette tiers ; le wrapper aurait ajouté un risque de régression
+  jugé disproportionné pour un chemin de sécurité. Documenté dans le CHANGELOG.
+- **Architecture** : les écritures (`resolve`/`purge`) passent par
+  `app/application/journaux/security_events.py` (nouveaux cas d'usage) — **zéro commit
+  en présentation**, conforme au garde-fou `test_architecture_garde_fous.py` (vérifié vert).
+- **Page `/admin/security-events`** : superadmin uniquement, filtres type/gravité/statut,
+  détail rédigé, marquer traité/rouvrir, purge totale.
+- **Tests** : `tests/test_security_events.py` (19 cas) — chaque type d'événement
+  enregistré ; redaction message/métadonnées ; non-régression explicite (CSRF/rôle/
+  rate-limit/réseau continuent de refuser à l'identique, **y compris si la persistance
+  de l'événement échoue** — testé en cassant `SessionLocal`) ; droits page ; rétention.
+  Suites existantes revérifiées vertes : `test_login_ratelimit.py`, `test_login_rate_guard.py`,
+  `test_security_permissions.py`, `test_security.py` (48 passed), `test_architecture_garde_fous.py`.
+- **Acceptation :** critère spéc §14 lot 5 — atteint (à l'exception de « hôte non autorisé »,
+  documenté ci-dessus).
 
 ### Lot 6 — Signalement utilisateur (v2.72.0, migration 0019)
 
@@ -253,11 +267,11 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 
 | Lot | Contenu | Modèle / effort | Version | Migration | État |
 |---|---|---|---|---|---|
-| 1 | Stabilisation + sévérité/catégorie/statut + tests socle | Sonnet 5 / élevé | v2.67.0 | 0016 | À faire |
-| 2 | Fingerprint + occurrences + rétention jours | **Opus 4.8 / élevé** | v2.68.0 | 0017 | À faire |
-| 3 | Contexte enrichi + redaction renforcée | **Opus 4.8 / élevé** | v2.69.0 | — | À faire |
-| 4 | UI admin + workflow + export MD + purge sélective | Sonnet 5 / moyen | v2.70.0 | — | À faire |
-| 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0018 | À faire |
+| 1 | Stabilisation + sévérité/catégorie/statut + tests socle | Sonnet 5 / élevé | v2.67.0 | 0016 | ✅ Livré |
+| 2 | Fingerprint + occurrences + rétention jours | **Opus 4.8 / élevé** | v2.68.0 | 0017 | ✅ Livré |
+| 3 | Contexte enrichi + redaction renforcée | **Opus 4.8 / élevé** | v2.69.0 | — | ✅ Livré |
+| 4 | UI admin + workflow + export MD + purge sélective | Sonnet 5 / moyen | v2.70.0 | — | ✅ Livré |
+| 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0018 | ✅ Livré |
 | 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0019 | À faire |
 | 7 | Export JSON + événements système | Sonnet 5 / moyen | v2.73.0 | — | À faire |
 

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
 from app.core.auth import current_user
+from app.core.logging import record_security_event
 from app.core.security import safe_redirect_target
 from app.domain.models import User
 from app.web.routes.routing import redirect_to
@@ -24,11 +25,22 @@ def require_web_user(
 
     Retourne l'utilisateur, une redirection vers l'accueil si non connecté, ou
     lève ``HTTPException`` 403 si le rôle n'est pas autorisé.
+
+    Le refus de rôle est journalisé comme événement de sécurité (Lot 5) — pas
+    la simple redirection anonyme, trop fréquente (session expirée, favori)
+    pour rester un signal utile.
     """
     user = current_user(request, db)
     if not user:
         return redirect_to("/")
     if roles and user.role not in roles:
+        record_security_event(
+            "access_denied_role",
+            request=request,
+            username=user.username,
+            user_id=user.id,
+            message=f"Role '{user.role}' insuffisant pour cette route (attendu: {', '.join(roles)}).",
+        )
         raise HTTPException(status_code=403, detail="Acces refuse.")
     return user
 

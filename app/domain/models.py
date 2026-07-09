@@ -792,3 +792,41 @@ class ErrorLogOccurrence(Base):
         server_default=text("CURRENT_TIMESTAMP"),
         index=True,
     )
+
+
+class SecurityEvent(Base):
+    """Evenement de securite (Lot 5) : tentative refusee, distincte des bugs applicatifs.
+
+    Ne melange pas les vraies exceptions (``ErrorLog``) avec les tentatives
+    suspectes ou refusees (CSRF invalide, role insuffisant, rate-limit,
+    reseau non autorise...). Alimentee en best-effort par
+    ``app.core.logging.record_security_event`` depuis l'intranet uniquement
+    (le service public n'ecrit jamais dans la base principale, F3).
+    """
+
+    __tablename__ = "security_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="warning", server_default=text("'warning'"), index=True
+    )
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="intranet")
+    method: Mapped[str | None] = mapped_column(String(10))
+    path: Mapped[str | None] = mapped_column(String(255))
+    username: Mapped[str | None] = mapped_column(String(150))
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    client_ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    message: Mapped[str | None] = mapped_column(Text)
+    metadata_json_redacted: Mapped[str | None] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"),
+        index=True,
+    )

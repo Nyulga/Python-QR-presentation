@@ -192,6 +192,13 @@
                   <span class="nav-badge-count" aria-label="{{ bug_unresolved_count }} bug(s) non resolu(s)">{{ bug_unresolved_count }}</span>
                 {% endif %}
               </a>
+
+              <a href="/admin/security-events" class="nav-item {% if request.url.path.startswith('/admin/security-events') %}active{% endif %}">
+                <span class="nav-icon nav-icon-bugs" aria-hidden="true">
+                  <span class="material-symbols-rounded">shield</span>
+                </span>
+                <span>{{ ui_edit("nav.security_events", "Événements sécurité") }}</span>
+              </a>
             {% endif %}
 
             {# Lien « Mes raccourcis » retiré : module supprimé (remplacé par la Vue rapide du tableau de bord). #}

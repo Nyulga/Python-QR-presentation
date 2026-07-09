@@ -20,6 +20,7 @@ from app.web.routes import (
     quality,
     referentiel,
     sav,
+    security_events,
     serial,
     settings,
     users,
@@ -42,5 +43,6 @@ router.include_router(serial.router)
 router.include_router(users.router)
 router.include_router(sav.router)
 router.include_router(logs.router)
+router.include_router(security_events.router)
 
 __all__ = ["router", "redirect_to", "require_web_user"]

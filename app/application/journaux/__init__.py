@@ -17,6 +17,10 @@ from app.application.journaux.bugs import (
     purger_resolus_anciens,
     resoudre_bug,
 )
+from app.application.journaux.security_events import (
+    purger_evenements_securite,
+    resoudre_evenement_securite,
+)
 
 __all__ = [
     "DuplicateTargetError",
@@ -26,8 +30,10 @@ __all__ = [
     "marquer_en_cours",
     "mettre_a_jour_liens",
     "purger_bugs",
+    "purger_evenements_securite",
     "purger_ignores",
     "purger_occurrences",
     "purger_resolus_anciens",
     "resoudre_bug",
+    "resoudre_evenement_securite",
 ]
