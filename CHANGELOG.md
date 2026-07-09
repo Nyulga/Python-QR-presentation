@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.67.0
+
+**feat(fiche publique) : fondation de la plaque signalétique CE (#6) — data layer.**
+
+Première étape de la refonte de la fiche publique + plaque signalétique (design
+Claude Design « Fiche publique », direction navy & or) :
+- modèle + **migration 0014** : table `reference_nameplate_specs` (lignes
+  « Conformité » PAR RÉFÉRENCE : libellé + valeur + ordre) ;
+- `NameplateRepository` : identité fabricant **globale** (app_settings :
+  Fabricant/Adresse/Tél/Contact/Made-in-France/activation) + CRUD des specs par référence.
+
+Étapes suivantes (à venir) : réglages (saisie identité + specs), synchro miroir
+du bloc plaque, refonte du template public.
+
 ## 2.66.0
 
 **feat(facturation) : vue Facturation — regroupement par n° de commande / OF + statut « Facturé » en masse (#4).**
