@@ -45,12 +45,10 @@ _ROLLBACK_RE = re.compile(r"\.rollback\s*\(")
 #   - Lot 3 : mobile/manufacturing.py (3c/1r) + mobile/logistique.py (1c/2r) retirés
 #             → 11 commit / 1 rollback.
 #   - Lot 4 : api/routes/serial.py (3c/1r) retiré → 8 commit / 0 rollback.
-ALLOWLIST: dict[str, tuple[int, int]] = {
-    "app/api/routes/quality.py": (1, 0),
-    "app/web/routes/quality.py": (3, 0),
-    "app/web/routes/settings.py": (2, 0),
-    "app/web/routes/admin.py": (2, 0),
-}
+#   - Lot 5 : api/routes/quality.py (1c) + web quality.py (3c) + settings.py (2c)
+#             + admin.py (2c) retirés → 0 commit / 0 rollback. CIBLE ∅ ATTEINTE.
+# Toute réapparition d'un commit()/rollback() en présentation fait échouer ce test.
+ALLOWLIST: dict[str, tuple[int, int]] = {}
 
 
 def _scan_transactions() -> dict[str, tuple[int, int]]:

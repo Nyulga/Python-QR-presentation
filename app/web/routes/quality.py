@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
@@ -18,67 +17,32 @@ from app.core.security import (
 from app.core.templating import render
 from app.domain.constants import (
     ADMIN_ROLES,
-    FINISHED_MANUFACTURING_STATUS,
-    MANUFACTURING_SHEET_STATUS,
-    MISSING_ARTICLE_CHOICE,
-    NON_CONFORMING_STATUS,
-    QUALITY_IN_PROGRESS_STATUS,
-    QUALITY_KO,
     QUALITY_OK,
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
     SCAN_ROLES,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
-    is_missing_article_choice,
 )
 from app.domain.repositories import (
     CategoryRepository,
-    ProductAlertRepository,
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
     ReferenceRepository,
-    product_dict,
 )
-from app.domain.quality_details import (
-    legacy_quality_columns as _legacy_quality_columns,
-    quality_value as _quality_value,
+from app.application.qualite import (
+    enregistrer_controles_qualite,
+    supprimer_historique_qualite_serials,
+    supprimer_tout_historique_qualite,
 )
-
 from app.application.reference_labels import attach_reference_labels
 from app.web.routes.access_control import require_web_user
-from app.web.routes.category_selection import _selected_category
 from app.web.routes.routing import filter_int, redirect_to
 
 router = APIRouter()
 settings = get_settings()
-
-def _quality_details_from_form(
-    form: Any,
-    serial: str,
-    rules: list[dict[str, Any]],
-    step_order: int,
-) -> list[dict[str, Any]]:
-    details: list[dict[str, Any]] = []
-    for index, rule in enumerate(rules):
-        rule_key = str(rule.get("id") or f"default_{index}")
-        value = _quality_value(form.get(f"quality_check_{serial}_{rule_key}", ""))
-        details.append(
-            {
-                "rule_id": str(rule.get("id") or ""),
-                "label": str(rule.get("label") or ""),
-                "step_order": QualityControlRuleRepository._step_order(rule.get("step_order") or step_order),
-                "step_name": QualityControlRuleRepository._step_name(
-                    rule.get("step_name"),
-                    QualityControlRuleRepository._step_order(rule.get("step_order") or step_order),
-                ),
-                "is_blocking": bool(rule.get("is_blocking", True)),
-                "value": value,
-            }
-        )
-    return details
 
 
 QUALITY_PER_PAGE = 50
@@ -314,168 +278,17 @@ async def quality_save(request: Request, db: Session = Depends(get_db)):
     if isinstance(user, RedirectResponse):
         return user
 
-    serials = [normalize_serial(value) for value in form.getlist("serial[]")]
-    commentaires = list(form.getlist("commentaire_qualite[]"))
-    product_names = list(form.getlist("produit[]"))
-    product_news = list(form.getlist("produit_new[]"))
-    quality_steps = list(form.getlist("quality_step[]"))
-    products = ProductRepository(db)
-    categories_repo = CategoryRepository(db)
-    quality_controls = QualityControlRepository(db)
-    quality_rules = QualityControlRuleRepository(db)
-    logger = ProductLogger(db)
-    saved = 0
-    alerted = 0
-    errors: list[str] = []
-    attention_serials: list[str] = []
-
-    for index, serial in enumerate(serials):
-        if not serial:
-            continue
-        product = products.find_active_by_serial(serial)
-        if not product:
-            errors.append(f"{serial} : produit actif introuvable.")
-            attention_serials.append(serial)
-            continue
-        product_select = str(product_names[index] if index < len(product_names) else "").strip()
-        product_new = str(product_news[index] if index < len(product_news) else "").strip()
-        product_name, product_category_id = _selected_category(
-            categories_repo,
-            product_select,
-            product_new if user.role in ADMIN_ROLES else "",
-        )
-        if is_missing_article_choice(product_name):
-            ProductAlertRepository(db).create_missing_article(
-                serial,
-                user,
-                MISSING_ARTICLE_CHOICE,
-                commentaires[index] if index < len(commentaires) else "",
-            )
-            logger.log(
-                user,
-                serial,
-                "missing_article_alert",
-                product_dict(product),
-                {"requested": MISSING_ARTICLE_CHOICE},
-            )
-            alerted += 1
-            continue
-        if product_name and product_name != UNASSIGNED_PRODUCT and product_name != product.produit:
-            old_product_snapshot = product_dict(product)
-            assignment_action = "assigned" if product.produit == UNASSIGNED_PRODUCT else "updated"
-            products.assign_category(serial, product_name, user, product_category_id)
-            quality_controls.reset_for_serial(serial, user)
-            db.flush()
-            db.expire_all()
-            logger.log(
-                user,
-                serial,
-                assignment_action,
-                old_product_snapshot,
-                products.find_active_by_serial(serial),
-            )
-            product = products.find_active_by_serial(serial)
-        if not product or product.produit == UNASSIGNED_PRODUCT:
-            errors.append(f"{serial} : choisis le sous-ensemble avant d'enregistrer le controle.")
-            attention_serials.append(serial)
-            continue
-
-        old = quality_controls.find_by_serial(serial)
-        rules = quality_rules.active_for_product_ids(
-            product.sous_ensemble_id,
-            product.product_family_id,
-            product.produit,
-        )
-        old_plan = QualityControlRuleRepository.quality_plan(rules, old)
-        try:
-            step_order = int(str(quality_steps[index] if index < len(quality_steps) else old_plan["current_step"]))
-        except ValueError:
-            step_order = int(old_plan["current_step"] or 1)
-        current_rules = [
-            rule
-            for rule in rules
-            if QualityControlRuleRepository._step_order(rule.get("step_order")) == step_order
-        ]
-        details = _quality_details_from_form(form, serial, current_rules, step_order)
-        merged_details = QualityControlRuleRepository.merge_step_details(
-            old.get("checks") if old else [],
-            details,
-            step_order,
-        )
-        next_plan = QualityControlRuleRepository.quality_plan(
-            rules,
-            {"checks": merged_details},
-        )
-        resultat = QualityControlRuleRepository.result_from_plan(next_plan)
-        controle_visuel, controle_fonctionnel, controle_etiquette = _legacy_quality_columns(merged_details)
-        quality_controls.upsert(
-            {
-                "serial": serial,
-                "resultat": resultat,
-                "controle_visuel": controle_visuel,
-                "controle_fonctionnel": controle_fonctionnel,
-                "controle_etiquette": controle_etiquette,
-                "checks": merged_details,
-                "current_step": next_plan["current_step"] or 1,
-                "total_steps": next_plan["total_steps"],
-                "completed_steps": next_plan["completed_steps"],
-                "commentaire": commentaires[index] if index < len(commentaires) else "",
-                "updated_by": user.username,
-            }
-        )
-        db.flush()
-        new = quality_controls.find_by_serial(serial)
-        logger.log(user, serial, "controle_qualite", old, new)
-        saved += 1
-        if resultat == QUALITY_KO:
-            old_product_snapshot = product_dict(products.find_active_by_serial(serial))
-            products.update_status(serial, NON_CONFORMING_STATUS, user)
-            db.flush()
-            logger.log(
-                user,
-                serial,
-                "status_changed",
-                old_product_snapshot,
-                products.find_active_by_serial(serial),
-            )
-            attention_serials.append(serial)
-        elif resultat == QUALITY_OK:
-            old_product_snapshot = product_dict(products.find_active_by_serial(serial))
-            current_product = products.find_active_by_serial(serial)
-            current_status = current_product.statut if current_product else ""
-            if current_status not in {FINISHED_MANUFACTURING_STATUS, MANUFACTURING_SHEET_STATUS}:
-                products.update_status(serial, MANUFACTURING_SHEET_STATUS, user)
-                db.flush()
-                logger.log(
-                    user,
-                    serial,
-                    "status_changed",
-                    old_product_snapshot,
-                    products.find_active_by_serial(serial),
-                )
-        elif resultat != QUALITY_OK:
-            old_product_snapshot = product_dict(products.find_active_by_serial(serial))
-            next_step = next_plan.get("current_step") or 1
-            products.update_status(serial, f"{QUALITY_IN_PROGRESS_STATUS} etape {next_step}", user)
-            db.flush()
-            logger.log(
-                user,
-                serial,
-                "status_changed",
-                old_product_snapshot,
-                products.find_active_by_serial(serial),
-            )
-            attention_serials.append(serial)
-
-    db.commit()
-    request.session["quality_pending_serials"] = attention_serials
-    alert_suffix = f" {alerted} alerte(s) sous-ensemble a creer envoyee(s)." if alerted else ""
+    result = enregistrer_controles_qualite(db, user, form)
+    request.session["quality_pending_serials"] = result.attention_serials
+    alert_suffix = (
+        f" {result.alerted} alerte(s) sous-ensemble a creer envoyee(s)." if result.alerted else ""
+    )
     request.session["quality_message"] = (
-        f"{saved} controle(s) qualite enregistre(s). "
+        f"{result.saved} controle(s) qualite enregistre(s). "
         "Les produits OK passent en fiche fin fabrication avant stock."
         f"{alert_suffix}"
     )
-    request.session["quality_errors"] = errors
+    request.session["quality_errors"] = result.errors
     return redirect_to("/quality")
 
 
@@ -487,29 +300,9 @@ async def quality_history_delete(request: Request, db: Session = Depends(get_db)
     if isinstance(user, RedirectResponse):
         return user
 
-    products = ProductRepository(db)
-    quality_controls = QualityControlRepository(db)
-    logger = ProductLogger(db)
     delete_all = str(form.get("delete_all", "")).strip() == "1"
     if delete_all:
-        reset_status = products.reset_all_quality_statuses(user)
-        deleted_controls = quality_controls.delete_all_history()
-        deleted_logs = logger.delete_all_quality_logs()
-        logger.log(
-            user,
-            "*",
-            "quality_history_deleted_all",
-            {
-                "scope": "all_products",
-                "deleted_quality_controls": deleted_controls,
-                "deleted_quality_logs": deleted_logs,
-            },
-            {
-                "status_reset_to": QUALITY_IN_PROGRESS_STATUS,
-                "reset_status_count": reset_status,
-            },
-        )
-        db.commit()
+        deleted_controls, deleted_logs, reset_status = supprimer_tout_historique_qualite(db, user)
         request.session["quality_pending_serials"] = []
         request.session["quality_message"] = (
             "Historique QC supprime pour tous les produits : "
@@ -528,32 +321,7 @@ async def quality_history_delete(request: Request, db: Session = Depends(get_db)
         request.session["quality_message"] = message
         return redirect_to("/quality")
 
-    old_quality = quality_controls.find_by_serials(serials)
-    deleted_controls = quality_controls.delete_history(serials)
-    deleted_logs = logger.delete_quality_logs(serials)
-    reset_status = 0
-
-    for serial in serials:
-        product = products.find_active_by_serial(serial)
-        old_product_snapshot = product_dict(product) if product else None
-        if product and product.produit != UNASSIGNED_PRODUCT and not is_missing_article_choice(product.produit):
-            reset_status += products.update_status(serial, QUALITY_IN_PROGRESS_STATUS, user)
-            db.flush()
-        logger.log(
-            user,
-            serial,
-            "quality_history_deleted",
-            {
-                "quality_control": old_quality.get(serial),
-                "deleted_quality_logs": deleted_logs,
-                "product": old_product_snapshot,
-            },
-            {
-                "status_reset_to": QUALITY_IN_PROGRESS_STATUS if product else None,
-            },
-        )
-
-    db.commit()
+    deleted_controls, deleted_logs, reset_status = supprimer_historique_qualite_serials(db, user, serials)
     message = (
         f"Historique QC supprime pour {len(serials)} produit(s) : "
         f"{deleted_controls} fiche(s) QC, {deleted_logs} log(s) QC, {reset_status} statut(s) remis en fin de fabrication."

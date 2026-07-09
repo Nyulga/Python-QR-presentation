@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.65.5
+
+**refactor(web+api) : transactions quality / settings / admin sorties des routes — CIBLE ∅ ATTEINTE (vague 3, lot 5).**
+
+Dernier lot de ménage : plus AUCUN `commit()`/`rollback()` en couche présentation.
+
+- **`app/web/routes/quality.py`** (3 `commit()` → 0) : enregistrement des contrôles
+  QC et suppression d'historique (tout / sélection) → cas d'usage
+  `app/application/qualite/` (`enregistrer_controles_qualite`,
+  `supprimer_tout_historique_qualite`, `supprimer_historique_qualite_serials`) ;
+- **`app/api/routes/quality.py`** (1 `commit()` → 0) : `/mobile/quality/save` →
+  `enregistrer_controles_qualite_mobile` (variante items JSON + traçage réécriture) ;
+- **`app/web/routes/settings.py`** (2 `commit()` → 0) : registre Fiche Client →
+  `enregistrer_client` (`app/application/settings/clients.py`) ;
+- **`app/web/routes/admin.py`** (2 `commit()` → 0) : Vue rapide → `enregistrer_vue_rapide`
+  (`app/application/raccourcis/`) ; branche « article manquant » de `admin_save` →
+  réutilise `signaler_article_manquant` (Lot 2) ;
+- **consolidation** : `_selected_category` (qui crée un sous-ensemble à la volée →
+  écriture BD) migre de `app/web/routes/category_selection.py` (supprimé) vers
+  `app/application/catalogue/` ;
+- **iso-fonctionnel** : 134 décorateurs de routes identiques à la base (paths, noms,
+  méthodes inchangés). Sentinelle : **0 commit / 0 rollback** en présentation (∅).
+
 ## 2.65.4
 
 **refactor(api mobile) : transactions numéros de série sorties des routes (vague 3, lot 4).**

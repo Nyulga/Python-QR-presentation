@@ -24,8 +24,10 @@ from app.application.catalogue.references import (
     enregistrer_references,
     supprimer_reference,
 )
+from app.application.catalogue.selection_categorie import _selected_category
 
 __all__ = [
+    "_selected_category",
     "archiver_reference",
     "enregistrer_attributs_systeme",
     "enregistrer_categories",

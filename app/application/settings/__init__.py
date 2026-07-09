@@ -8,6 +8,7 @@ réutilise le pattern ``app/application/`` posé par la mission M2.
 Couche architecturale : application.
 """
 
+from app.application.settings.clients import enregistrer_client
 from app.application.settings.fiche_publique import (
     enregistrer_assets_fiche_publique,
     enregistrer_sync_miroir,
@@ -28,6 +29,7 @@ from app.application.settings.regles_qc import (
 __all__ = [
     "definir_procedure_pdf",
     "enregistrer_assets_fiche_publique",
+    "enregistrer_client",
     "enregistrer_message_accueil",
     "enregistrer_regles_qc",
     "enregistrer_sync_miroir",

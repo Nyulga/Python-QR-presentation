@@ -1,8 +1,11 @@
 """Résolution du sous-ensemble (catégorie) sélectionné dans un formulaire.
 
-Couche : présentation. Traduit la valeur brute d'un select « sous-ensemble » (id
-existant, création d'un nouvel article, ou libellé) en (libellé, id). Extrait de
-l'ancien ``common.py`` (nom vague, §14).
+Couche : application. Module métier : catalogue.
+Traduit la valeur brute d'un select « sous-ensemble » (id existant, création d'un
+nouvel article, ou libellé) en ``(libellé, id)``. Peut CRÉER un sous-ensemble à la
+volée (« Creer un nouvel article ») — d'où sa place en couche application et non en
+présentation. La transaction reste portée par le cas d'usage appelant (aucun commit
+ici). Extrait de l'ancien ``app/web/routes/category_selection.py``.
 """
 
 from __future__ import annotations
@@ -17,7 +20,12 @@ def _selected_category(
     new_value: str = "",
     family_id: int | None = None,
 ) -> tuple[str, int | None]:
-    """Retourne le libelle affiche et l'id du sous-ensemble selectionne."""
+    """Retourne le libelle affiche et l'id du sous-ensemble selectionne.
+
+    Effet de bord possible : création d'un sous-ensemble (``categories_repo.add``)
+    quand l'utilisateur choisit « Creer un nouvel article » avec un libellé — sans
+    commit (porté par l'appelant).
+    """
 
     clean_value = str(raw_value or "").strip()
     clean_new = str(new_value or "").strip()
