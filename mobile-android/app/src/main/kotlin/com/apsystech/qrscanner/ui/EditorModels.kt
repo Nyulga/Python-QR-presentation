@@ -35,8 +35,8 @@ data class QualityCheckEditor(
 )
 
 data class ProductAssignmentEditor(
-  val familySpinner: Spinner,
-  val productSpinner: Spinner
+  val productSpinner: Spinner,
+  val referenceSelector: ReferenceSelector
 )
 
 data class ManufacturingFinishEditor(

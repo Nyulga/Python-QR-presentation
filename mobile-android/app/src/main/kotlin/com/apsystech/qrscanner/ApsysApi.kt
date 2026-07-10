@@ -237,6 +237,8 @@ data class SaveScanItem(
   val serial: String,
   val produit: String,
   @SerializedName("sous_ensemble_id") val sousEnsembleId: Int? = null,
+  // Alignement : référence choisie à l'affectation (null = le serveur conserve l'ancienne).
+  @SerializedName("reference_id") val referenceId: Int? = null,
   val statut: String,
   val client: String = "",
   @SerializedName("date_fab") val dateFab: String = "",

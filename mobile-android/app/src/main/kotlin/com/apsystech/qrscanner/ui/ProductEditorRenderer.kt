@@ -4,7 +4,6 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.Spinner
 import com.apsystech.qrscanner.MobileDashboardResponse
-import com.apsystech.qrscanner.MobileReferenceDto
 import com.apsystech.qrscanner.ProductCategoryDto
 import com.apsystech.qrscanner.ProductDto
 import com.apsystech.qrscanner.ProductFamilyDto
@@ -16,10 +15,10 @@ import com.apsystech.qrscanner.product.ProductAssignmentPayloadBuilder
  * puis les actions (enregistrer, historique, contrôle qualité, derniers logs).
  *
  * Rôle : sortir de `MainActivity` le rendu de l'unique écran vraiment interactif, à
- * comportement strictement identique. C'est l'extraction la plus sensible : la cascade
- * Référence (garde-fou « référence obligatoire », point c M20) repose sur des closures
- * locales (`refreshReferences`/`updateReferenceDesignation`) et un `var referenceOptions`
- * capturé par les listeners ET le bouton Enregistrer — tout ce bloc reste local à [render].
+ * comportement strictement identique. La cascade Référence (garde-fou « référence
+ * obligatoire », point c M20) est déléguée à [ReferenceSelector], composant partagé (DRY)
+ * avec l'écran d'affectation de lot ; l'éditeur ne garde que le câblage du listener de
+ * sous-ensemble et la lecture de la référence choisie au moment d'enregistrer.
  * Couche : présentation (front mobile).
  *
  * Dépendances : [host] (primitives UI + spinner), et des callbacks vers l'`Activity` pour les
@@ -88,39 +87,22 @@ class ProductEditorRenderer(
         // L'operateur ne cree jamais de reference. Si le backend ne renvoie pas de references
         // (ancien serveur), la liste reste vide -> flux 2 niveaux inchange (reference_id null =
         // le serveur conserve l'ancienne valeur).
-        val referenceTree = response.referenceTree.orEmpty()
-        var referenceOptions: List<MobileReferenceDto> = emptyList()
-        val referenceSpinner = host.uiSpinner("Reference", listOf(""), "", root)
-        val referenceDesignationText = host.uiText("", root, 13f, false)
-        fun updateReferenceDesignation() {
-            val code = host.uiSelected(referenceSpinner)
-            referenceDesignationText.text =
-                referenceOptions.firstOrNull { it.code == code }?.designation.orEmpty()
-        }
-        fun refreshReferences(preselectCode: String = "") {
-            val catId = categoryIdForName(categories, host.uiSelected(productSpinner))
-            referenceOptions = referenceTree[catId?.toString()].orEmpty().filter { it.isActive }
-            host.uiSetSpinnerItems(referenceSpinner, listOf("") + referenceOptions.map { it.code })
-            if (preselectCode.isNotBlank()) host.uiSetSpinnerSelection(referenceSpinner, preselectCode)
-            updateReferenceDesignation()
-        }
-        refreshReferences(product?.referenceCode.orEmpty())
+        // Cascade Reference factorisée dans ReferenceSelector (partagée DRY avec l'écran
+        // d'affectation de lot). L'appelant garde la maîtrise du listener de sous-ensemble.
+        val referenceSelector = ReferenceSelector(
+            host,
+            root,
+            response.referenceTree.orEmpty(),
+            categories,
+        ) { host.uiSelected(productSpinner) }
+        referenceSelector.refresh(product?.referenceCode.orEmpty())
         productSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                refreshReferences()
+                referenceSelector.refresh()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {
-                refreshReferences()
-            }
-        }
-        referenceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateReferenceDesignation()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {
-                updateReferenceDesignation()
+                referenceSelector.refresh()
             }
         }
         val newProductInput = if (isAdmin) {
@@ -151,12 +133,11 @@ class ProductEditorRenderer(
             // M19 : traduction du choix UI vers la valeur API centralisee dans le builder.
             val apiProduct = ProductAssignmentPayloadBuilder.apiProductValue(selectedProduct)
             // M20 : reference choisie (null si aucune -> le serveur conserve l'ancienne).
-            val selectedReferenceId =
-                referenceOptions.firstOrNull { it.code == host.uiSelected(referenceSpinner) }?.id
+            val selectedReferenceId = referenceSelector.selectedReferenceId()
             // M20 point c : reference obligatoire quand le sous-ensemble en propose. Garde-fou
             // UX (retour immediat) ; le serveur reste la source de verite (400/409). Si le
             // sous-ensemble n'a aucune reference, on laisse passer (le serveur tranchera).
-            if (referenceOptions.isNotEmpty() && selectedReferenceId == null) {
+            if (referenceSelector.hasOptions() && selectedReferenceId == null) {
                 host.uiText(
                     "Reference obligatoire : choisis une reference pour ce sous-ensemble.",
                     root,

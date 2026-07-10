@@ -272,10 +272,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     BatchAssignmentScreenRenderer(
       host = this,
       productCategoryOptions = ::productCategoryOptions,
-      productFamilyOptions = ::productFamilyOptions,
-      bindProductCategorySpinners = { familySpinner, productSpinner, families, categories, selectedProduct ->
-        bindProductCategorySpinners(familySpinner, productSpinner, families, categories, selectedProduct)
-      },
       onSaveAssignments = ::saveBatchAssignments,
       onBackToScanner = { showScannerScreen() }
     )
@@ -1733,12 +1729,14 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       return
     }
 
-    val items = editors.map { (serial, spinner) ->
-      val product = selected(spinner.productSpinner).trim()
+    val items = editors.map { (serial, editor) ->
+      val product = selected(editor.productSpinner).trim()
       SaveScanItem(
         serial = serial,
         produit = product,
         sousEnsembleId = categoryIdForName(categories, product),
+        // Alignement : la référence choisie part avec l'affectation (débloque le QC par réf).
+        referenceId = editor.referenceSelector.selectedReferenceId(),
         statut = qualityInProgressStatus,
         dateFab = MobileDateFormatter.todayForProduct()
       )

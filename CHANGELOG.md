@@ -1,5 +1,25 @@
 # Changelog
 
+## Mobile 1.1.0 (vc101)
+
+**feat(mobile) : affectation par référence dans le flux de lot + alignement web (Lot 1).**
+
+Aligne l'affectation de lot (avant QC) sur la logique web :
+- on **affecte par sous-ensemble** ; la **famille produit est dérivée** du sous-ensemble
+  (affichée en lecture seule, plus saisie manuellement) ;
+- une fois le sous-ensemble choisi, l'opérateur choisit une **référence** parmi celles du
+  sous-ensemble (**code + désignation**), alimentée par le `reference_tree` du serveur ;
+- la **référence est obligatoire** dès que le sous-ensemble en propose (garde-fou identique
+  à l'éditeur produit) ;
+- `SaveScanItem` transmet désormais `reference_id` → le produit affecté porte sa référence,
+  ce qui **débloque la résolution des règles QC propres à la référence** (déjà prête côté
+  serveur, `active_by_product_ids`).
+- **SOLID/DRY** : cascade « sous-ensemble → références » factorisée dans un composant
+  réutilisable `ReferenceSelector`, partagé par l'éditeur produit et l'écran de lot.
+
+⚠️ Nécessite le complément back-end : `save_scan_item` doit lire/persister `reference_id`
+par item (cf. `docs/ai/DEMANDE_INTEGRATION_ALIGNEMENT_save_scan_item.md`).
+
 ## 1.0.0 — Mise en production initiale
 
 **Release de lancement.** Reset du versionnage à `1.0.0` (Python **et** application mobile, `versionName = 1.0.0`, `versionCode = 100`) à l'occasion de la première mise en production contrôlée sur le NAS. Le contenu fonctionnel est celui accumulé jusqu'à la 2.73.1 (les 9 features du référentiel, journal de bugs/observabilité, photos d'emballage mobile) plus les correctifs de recette prod.
