@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "security_events.title" %}
+{% set page_band_title_default = "Événements de sécurité" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.2">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>Tentatives refusées (CSRF invalide, rôle insuffisant, rate-limit, réseau non autorisé…) — distinctes des bugs applicatifs. Contenu rédigé avant persistance.</p>
+    </div>
+    <div class="ds-ph-actions">
+      <span class="ds-badge">{{ total }} entrée(s)</span>
+      <form method="post" action="/admin/security-events/purge" data-confirm="Supprimer tous les événements de sécurité ? Cette action est irréversible.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">delete_sweep</span>
+          Tout supprimer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-panel">
+
+    {# ── Barre de filtres ── #}
+    <form class="bugs-filter-bar" method="get" action="/admin/security-events">
+      <select name="event_type">
+        <option value="" {% if not event_type_filter %}selected{% endif %}>Tous types</option>
+        {% for t in event_type_choices %}
+          <option value="{{ t }}" {% if event_type_filter == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+      <select name="severity">
+        <option value="" {% if not severity_filter %}selected{% endif %}>Toutes gravités</option>
+        {% for s in severity_choices %}
+          <option value="{{ s }}" {% if severity_filter == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+      <label class="check-row">
+        <input type="checkbox" name="only_unresolved" value="1" {% if only_unresolved %}checked{% endif %}>
+        Non traités seulement
+      </label>
+      <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        Filtrer
+      </button>
+      {% if event_type_filter or severity_filter or only_unresolved %}
+        <a href="/admin/security-events" class="ds-btn ds-btn-ghost ds-btn-sm">Réinitialiser</a>
+      {% endif %}
+    </form>
+
+    {% if not entries %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        Aucun événement{% if event_type_filter or severity_filter or only_unresolved %} pour ces filtres{% endif %}.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Gravité</th>
+              <th>Méthode / Chemin</th>
+              <th>IP client</th>
+              <th>Utilisateur</th>
+              <th>Message</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td><a href="/admin/security-events/{{ entry.id }}" class="code-link">#{{ entry.id }}</a></td>
+                <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ entry.created_at | local_datetime }}</td>
+                <td><span class="pg-chip pg-chip-gray">{{ entry.event_type }}</span></td>
+                <td>
+                  {% if entry.severity == "critical" %}
+                    <span class="pg-chip pg-chip-critical"><span class="pg-chip-dot"></span>Critique</span>
+                  {% elif entry.severity == "error" %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Erreur</span>
+                  {% elif entry.severity == "info" %}
+                    <span class="pg-chip pg-chip-blue"><span class="pg-chip-dot"></span>Info</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>Avertissement</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if entry.method %}<code class="method-tag">{{ entry.method }}</code>{% endif %}
+                  <span class="ds-muted-sm">{{ entry.path or "—" }}</span>
+                </td>
+                <td class="ds-muted-sm">{{ entry.client_ip or "—" }}</td>
+                <td class="ds-muted-sm">{{ entry.username or (entry.user_id and "user_id=" ~ entry.user_id) or "—" }}</td>
+                <td class="ds-muted-sm">{{ (entry.message or "")[:100] }}{% if (entry.message or "") | length > 100 %}…{% endif %}</td>
+                <td>
+                  {% if entry.resolved %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Traité</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Ouvert</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/security-events/{{ entry.id }}">Détail</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_pages > 1 %}
+        {% set pager_params = {"event_type": event_type_filter, "severity": severity_filter, "only_unresolved": ('1' if only_unresolved else '')} %}
+        <nav class="pg-pager" aria-label="Pagination evenements securite">
+          {% if page > 1 %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/security-events', page=page-1, **pager_params) }}">Précédent</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Précédent</span>
+          {% endif %}
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+          {% if page < total_pages %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/admin/security-events', page=page+1, **pager_params) }}">Suivant</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Suivant</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

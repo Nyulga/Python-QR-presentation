@@ -658,7 +658,15 @@ class DeliveryNotePhoto(Base):
 
 
 class ErrorLog(Base):
-    """Journal des bugs applicatifs : exceptions non gerees (intranet + public)."""
+    """Journal des bugs applicatifs : exceptions non gerees (intranet + public).
+
+    Depuis la migration 0013 (campagne observabilite), la table porte aussi le
+    socle des Lots 2-4 : regroupement par empreinte (``fingerprint`` /
+    ``occurrence_count``), contexte enrichi redige (``environment``,
+    ``app_version``, ``user_agent``, etc.) et workflow de resolution
+    (``status`` remplace progressivement ``resolved``, conserve pour
+    compatibilite et garde en phase avec ``status``).
+    """
 
     __tablename__ = "error_logs"
 
@@ -677,4 +685,187 @@ class ErrorLog(Base):
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    # --- Classement (Lot 1) ---
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="error", server_default=text("'error'"), index=True
+    )
+    category: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="unknown", server_default=text("'unknown'"), index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="open", server_default=text("'open'"), index=True
+    )
+
+    # --- Regroupement (Lot 2) ---
+    # ``fingerprint`` indexe : recherche du groupe actif d'une empreinte a chaque
+    # exception (chemin chaud du handler). ``occurrence_count`` est le total
+    # cumule d'apparitions (peut depasser le nombre de lignes conservees dans
+    # ``error_log_occurrences`` apres purge des occurrences anciennes).
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
+    occurrence_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    # --- Contexte enrichi (socle Lot 3) ---
+    environment: Mapped[str | None] = mapped_column(String(30))
+    app_version: Mapped[str | None] = mapped_column(String(30))
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    route_name: Mapped[str | None] = mapped_column(String(150))
+    query_string_redacted: Mapped[str | None] = mapped_column(Text)
+    request_body_redacted: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    user_role: Mapped[str | None] = mapped_column(String(20))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    referer: Mapped[str | None] = mapped_column(String(255))
+
+    # --- Workflow de resolution (socle Lot 4) ---
+    resolved_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    resolved_by_username: Mapped[str | None] = mapped_column(String(150))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    resolution_comment: Mapped[str | None] = mapped_column(Text)
+    fixed_in_version: Mapped[str | None] = mapped_column(String(30))
+    linked_github_issue: Mapped[str | None] = mapped_column(String(255))
+    linked_github_pr: Mapped[str | None] = mapped_column(String(255))
+    linked_commit_sha: Mapped[str | None] = mapped_column(String(64))
+    ignored_reason: Mapped[str | None] = mapped_column(Text)
+    duplicate_of_error_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("error_logs.id", ondelete="SET NULL")
+    )
+
+
+class ErrorLogOccurrence(Base):
+    """Occurrence individuelle d'un bug groupe (table ``error_log_occurrences``).
+
+    Depuis le Lot 2 de la campagne observabilite, ``error_logs`` porte le bug
+    *groupe* (une ligne par empreinte active) et cette table conserve **chaque
+    apparition reelle** rattachee a son groupe. Cela evite de noyer l'interface
+    sous des lignes identiques tout en gardant l'historique detaille (premiere
+    et derniere apparition consultables, contexte propre a chaque occurrence).
+
+    Retention : les occurrences detaillees sont purgees plus vite que les bugs
+    groupes (cf. ``APSYS_ERROR_OCCURRENCE_RETENTION_DAYS``), donc
+    ``ErrorLog.occurrence_count`` (total cumule) peut etre superieur au nombre
+    de lignes restantes ici.
+
+    Toutes les valeurs textuelles sont deja redactees a l'ecriture (cf.
+    ``app/core/logging.py``) : cette table ne doit jamais contenir de secret.
+    """
+
+    __tablename__ = "error_log_occurrences"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # Rattachement au bug groupe. CASCADE : supprimer un groupe supprime ses
+    # occurrences (l'inverse n'est pas vrai : la purge des occurrences laisse le
+    # groupe). Indexe pour lister rapidement les occurrences d'un bug.
+    error_log_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("error_logs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    request_id: Mapped[str | None] = mapped_column(String(20))
+    method: Mapped[str | None] = mapped_column(String(10))
+    path: Mapped[str | None] = mapped_column(String(255))
+    status_code: Mapped[int | None] = mapped_column(Integer)
+    message: Mapped[str | None] = mapped_column(Text)
+    traceback: Mapped[str | None] = mapped_column(Text)
+    username: Mapped[str | None] = mapped_column(String(150))
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    user_role: Mapped[str | None] = mapped_column(String(20))
+    client_ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    referer: Mapped[str | None] = mapped_column(String(255))
+    query_string_redacted: Mapped[str | None] = mapped_column(Text)
+    request_body_redacted: Mapped[str | None] = mapped_column(Text)
+    # Indexe pour la purge par anciennete (retention des occurrences).
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"),
+        index=True,
+    )
+
+
+class SecurityEvent(Base):
+    """Evenement de securite (Lot 5) : tentative refusee, distincte des bugs applicatifs.
+
+    Ne melange pas les vraies exceptions (``ErrorLog``) avec les tentatives
+    suspectes ou refusees (CSRF invalide, role insuffisant, rate-limit,
+    reseau non autorise...). Alimentee en best-effort par
+    ``app.core.logging.record_security_event`` depuis l'intranet uniquement
+    (le service public n'ecrit jamais dans la base principale, F3).
+    """
+
+    __tablename__ = "security_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    severity: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="warning", server_default=text("'warning'"), index=True
+    )
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="intranet")
+    method: Mapped[str | None] = mapped_column(String(10))
+    path: Mapped[str | None] = mapped_column(String(255))
+    username: Mapped[str | None] = mapped_column(String(150))
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    client_ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    message: Mapped[str | None] = mapped_column(Text)
+    metadata_json_redacted: Mapped[str | None] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"),
+        index=True,
+    )
+
+
+class UserBugReport(Base):
+    """Signalement libre d'un utilisateur connecté (Lot 6).
+
+    Permet à n'importe quel utilisateur connecté (pas seulement superadmin) de
+    remonter un problème non technique, sans passer par un message oral
+    approximatif : ce qu'il faisait, attendait, a obtenu, la page concernée et
+    le ``request_id`` courant (relie le signalement à une trace serveur).
+    Champs libres déjà rédigés avant écriture (un utilisateur peut coller un
+    mot de passe par erreur). Statut volontairement simple (2 valeurs) : ce
+    n'est pas le workflow riche des bugs applicatifs.
+    """
+
+    __tablename__ = "user_bug_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    username: Mapped[str | None] = mapped_column(String(150))
+    page: Mapped[str | None] = mapped_column(String(255))
+    request_id: Mapped[str | None] = mapped_column(String(20))
+    what_was_doing: Mapped[str | None] = mapped_column(Text)
+    what_was_expected: Mapped[str | None] = mapped_column(Text)
+    what_was_obtained: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="open", server_default=text("'open'"), index=True
+    )
+    linked_error_log_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("error_logs.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"),
+        index=True,
     )

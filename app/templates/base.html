@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/static/css/app.css?v=2.1.5">
   <link rel="stylesheet" href="/static/css/legacy/compatibility.css?v=2.0.1">
   <link rel="stylesheet" href="/static/css/shell.css?v=2.22.1">
-  <link rel="stylesheet" href="/static/css/components.css?v=2.22.0">
+  <link rel="stylesheet" href="/static/css/components.css?v=2.22.1">
   <link rel="stylesheet" href="/static/css/responsive.css?v=2.0.1">
   <link rel="stylesheet" href="/static/css/mobile-nav.css?v=2.0.1">
   {% block head %}{% endblock %}
@@ -192,9 +192,30 @@
                   <span class="nav-badge-count" aria-label="{{ bug_unresolved_count }} bug(s) non resolu(s)">{{ bug_unresolved_count }}</span>
                 {% endif %}
               </a>
+
+              <a href="/admin/security-events" class="nav-item {% if request.url.path.startswith('/admin/security-events') %}active{% endif %}">
+                <span class="nav-icon nav-icon-bugs" aria-hidden="true">
+                  <span class="material-symbols-rounded">shield</span>
+                </span>
+                <span>{{ ui_edit("nav.security_events", "Événements sécurité") }}</span>
+              </a>
+
+              <a href="/admin/user-bug-reports" class="nav-item {% if request.url.path.startswith('/admin/user-bug-reports') %}active{% endif %}">
+                <span class="nav-icon nav-icon-bugs" aria-hidden="true">
+                  <span class="material-symbols-rounded">forum</span>
+                </span>
+                <span>{{ ui_edit("nav.user_bug_reports", "Signalements utilisateurs") }}</span>
+              </a>
             {% endif %}
 
             {# Lien « Mes raccourcis » retiré : module supprimé (remplacé par la Vue rapide du tableau de bord). #}
+            <a href="/report-bug?page={{ request.url.path | urlencode }}" class="nav-item {% if request.url.path == '/report-bug' %}active{% endif %}">
+              <span class="nav-icon nav-icon-bugs" aria-hidden="true">
+                <span class="material-symbols-rounded">flag</span>
+              </span>
+              <span>{{ ui_edit("nav.report_bug", "Signaler un bug") }}</span>
+            </a>
+
             <a href="/password" class="nav-item {% if request.url.path == '/password' %}active{% endif %}">
               <span class="nav-icon nav-icon-password" aria-hidden="true">
                 <span class="material-symbols-rounded">lock</span>

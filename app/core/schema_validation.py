@@ -28,7 +28,7 @@ from alembic.script import ScriptDirectory
 _PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 _ALEMBIC_INI = _PROJECT_ROOT / "alembic.ini"
 
-# Tables que le schéma principal DOIT contenir (22 tables ORM).
+# Tables que le schéma principal DOIT contenir (25 tables ORM).
 REQUIRED_MAIN_TABLES: frozenset[str] = frozenset(
     {
         "users",
@@ -53,6 +53,9 @@ REQUIRED_MAIN_TABLES: frozenset[str] = frozenset(
         "delivery_notes",
         "clients",
         "error_logs",
+        "error_log_occurrences",
+        "security_events",
+        "user_bug_reports",
     }
 )
 # Tables retirées (CMS) : leur présence signale une base non migrée.

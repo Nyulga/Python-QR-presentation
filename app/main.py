@@ -29,6 +29,9 @@ from app.core.logging import (
     get_request_id,
     new_request_id,
     persist_error,
+    record_system_event,
+    redact_query_string,
+    redact_request_body,
 )
 from app.core.middleware import PrivateNetworkMiddleware, SecurityHeadersMiddleware
 from app.core.security import ApiError
@@ -62,6 +65,12 @@ async def lifespan(app: FastAPI):
             validate_main_schema()
         except SchemaValidationError as exc:
             logger.error("Demarrage refuse : %s", exc)
+            # Evenement systeme (Lot 7) best-effort : si `error_logs` existe deja
+            # (cas frequent, ex. revision en retard) l'incident reste visible dans
+            # le journal des bugs ; si la table manque encore, l'ecriture echoue
+            # silencieusement (contrat best-effort) sans jamais empecher le refus
+            # de demarrage ci-dessous.
+            record_system_event("migration", f"Validation du schema en echec : {exc}")
             raise
     else:
         logger.info(
@@ -209,15 +218,30 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         user_id = request.session.get("user_id")
     except Exception:
         user_id = None
+    # Gabarit de route FastAPI (``/product/{id}``) si le routage a abouti : sert a
+    # normaliser le chemin pour l'empreinte de regroupement (Lot 2), plus fiable
+    # que l'heuristique sur le chemin brut. ``route.name`` = nom de la route.
+    route = request.scope.get("route")
+    route_pattern = getattr(route, "path_format", None) or getattr(route, "path", None)
+    route_name = getattr(route, "name", None)
+    # Contexte enrichi (Lot 3), toujours redige. Le corps/query sont rediges par
+    # les helpers dedies (ne lisent que ce que Starlette a deja mis en cache) ;
+    # les cookies ne sont jamais captures.
     record = build_error_record(
         exc,
         request_id=request_id,
         method=request.method,
         path=request.url.path,
         status_code=500,
-        username=(f"user_id={user_id}" if user_id else None),
         client_ip=(request.client.host if request.client else None),
         source="intranet",
+        route_pattern=route_pattern,
+        route_name=route_name,
+        user_id=user_id if isinstance(user_id, int) else None,
+        user_agent=request.headers.get("user-agent"),
+        referer=request.headers.get("referer"),
+        query_string_redacted=redact_query_string(request.url.query),
+        request_body_redacted=redact_request_body(request),
     )
     logger.error(
         "Exception non geree %s %s -> %s",

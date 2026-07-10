@@ -17,6 +17,90 @@ Partie Kotlin de la feature #9 (le back-end est livré en 2.69.0 ; contrat dans
   côté intranet. Aucun changement des contrats QC/expédition existants ;
 - filet de tests JVM pur (`PackagingPhotoScalingTest`).
 
+## 2.73.0
+
+**feat(bugs) : Lot 7 (dernier lot) de la campagne journal de bugs → observabilité — événements système, export JSON, liens GitHub (pas de migration).**
+
+- **`record_system_event(category, message, *, severity="error", metadata=None)`** (`app/core/logging.py`) : journalise un incident technique de fond (pas d'exception HTTP, pas de requête) dans la **même table** `error_logs`, via le même pipeline groupé que `persist_error` (empreinte basée sur `category` seule : les tentatives successives du même incident se regroupent en un seul bug, compteur d'occurrences) ; même contrat best-effort (session dédiée, ne lève jamais) ;
+- **catégories `archive`/`system`** ajoutées à `CATEGORY_CHOICES` (`mirror`/`backup`/`migration` déjà présentes depuis le Lot 1) ;
+- **instrumentation additive** : échec réel de synchronisation miroir (`MirrorSyncService.run`, catégorie `mirror`, uniquement sur `SQLAlchemyError` — pas sur un simple défaut de configuration) ; validation de schéma en échec au démarrage (`app/main.py` lifespan, catégorie `migration`, tentative best-effort avant le refus de démarrage inchangé) ;
+- **backup non instrumenté (dette assumée)** : le service `apsys-backup` est un conteneur bash/MariaDB séparé, sans accès applicatif Python — aucun hook in-process disponible sans élargir la surface de risque ;
+- **export JSON développeur** : `generer_export_json(entry, occurrences)` (fonction pure, même esprit que le rapport Markdown du Lot 4) servi par `GET /admin/bugs/{id}/report.json`, bouton « Export JSON » ;
+- **liens GitHub finalisés** : `linked_github_issue`/`linked_github_pr` affichés en lecture seule (lien cliquable si URL complète) au-dessus du formulaire d'édition ; le bouton « créer une issue » (nécessiterait un token API GitHub) reste hors périmètre, comme prévu dès la spéc initiale ;
+- **tests** : `tests/test_system_events.py` (12 cas) — regroupement par catégorie, contrat best-effort, échec de synchronisation miroir simulé ⇒ événement visible (et un simple défaut de configuration ⇒ aucun bruit), export JSON sans secret, droits d'accès sur la nouvelle route.
+
+## 2.72.0
+
+**feat(bugs) : Lot 6 de la campagne journal de bugs → observabilité — signalements utilisateurs (migration 0019).**
+
+- **migration `0019_user_bug_reports`** : nouvelle table `user_bug_reports` (user_id, username, page, request_id, what_was_doing/expected/obtained, status, linked_error_log_id), ajoutée à `REQUIRED_MAIN_TABLES` (25 tables) ;
+- **bouton « Signaler un bug »** dans le chrome interne, ouvert à **tout utilisateur connecté** (pas seulement superadmin) : formulaire simple (`/report-bug`) capturant automatiquement la page courante et le `request_id` en cours ;
+- **texte libre rédigé avant écriture** (`app/application/journaux/user_bug_reports.py::signaler_bug`) via la redaction centralisée — un utilisateur peut coller un mot de passe par erreur ;
+- **page `/admin/user-bug-reports`** (superadmin uniquement) : filtre par statut, détail, marquer traité/rouvrir, **liaison manuelle vers une entrée `error_logs`** (validée : refuse une cible inexistante sans écriture, `LinkedBugNotFoundError`), purge totale ;
+- **`request_id` exposé aux templates** (`current_request_id` dans `app/core/templating.py::render()`) pour préremplir le formulaire ;
+- écritures via `app/application/journaux/user_bug_reports.py` (zéro commit en présentation, garde-fou vague3 vérifié vert) ;
+- **tests** : `tests/test_user_bug_reports.py` (18 cas) — création, redaction, liaison (cible valide/invalide/déliaison), statut, purge, droits (tout rôle connecté peut signaler ; consultation superadmin seule).
+
+## 2.71.0
+
+**feat(bugs) : Lot 5 de la campagne journal de bugs → observabilité — événements de sécurité (migration 0018).**
+
+- **migration `0018_security_events`** : nouvelle table `security_events`, distincte des bugs applicatifs (event_type, severity, source, method, path, username, user_id, client_ip, user_agent, message, metadata_json_redacted, resolved, created_at). Ajoutée à `REQUIRED_MAIN_TABLES` (24 tables) ;
+- **`record_security_event()`** (`app/core/logging.py`) : même contrat best-effort que `persist_error` — session dédiée, ne lève jamais, message/métadonnées passés par la redaction centralisée ;
+- **instrumentation additive stricte** (aucun changement de comportement des chemins concernés, confirmé par la suite existante) : CSRF invalide (`verify_csrf`/`verify_api_csrf`), rôle insuffisant sur route protégée web/API (`require_web_user`/`require_api_user`), rate-limit login web/API, rate-limit + honeypot + désactivation SAV public (intranet uniquement, isolation F3 préservée), IP hors réseau autorisé (`PrivateNetworkMiddleware`) ;
+- **page `/admin/security-events`** (superadmin uniquement) : filtres type/gravité/statut, détail rédigé, marquer traité/rouvrir, purge totale — cas d'usage dédiés (`app/application/journaux/security_events.py`, zéro commit en présentation) ;
+- **rétention** : `APSYS_SECURITY_EVENT_RETENTION_DAYS` (180 j par défaut) ;
+- **tests** : `tests/test_security_events.py` (19 cas) — chaque type d'événement enregistré, redaction message/métadonnées, non-régression explicite (CSRF/rôle/rate-limit/réseau continuent de refuser à l'identique, y compris si la persistance de l'événement échoue), droits d'accès. Non-régression confirmée sur les suites existantes `test_login_ratelimit.py`/`test_login_rate_guard.py`/`test_security_permissions.py`/`test_security.py` (48 passed) ;
+- **portée assumée** : l'accès anonyme simplement redirigé (page protégée sans rôle requis particulier) et le « hôte non autorisé » (middleware Starlette `TrustedHostMiddleware` tiers, non wrappé pour éviter tout risque de régression sur un chemin de sécurité) ne sont pas instrumentés — dette documentée.
+
+## 2.70.0
+
+**feat(bugs) : Lot 4 de la campagne journal de bugs → observabilité — interface admin complète, workflow de résolution, export Markdown, purge sélective (pas de migration).**
+
+- **workflow de résolution complet** : `status` couvre `open → in_progress → resolved / ignored / duplicate` (retour à `open` possible). Nouveaux cas d'usage (`marquer_en_cours`, `ignorer_bug`, `marquer_doublon`, `mettre_a_jour_liens`) + `resoudre_bug` étendu (commentaire + version corrigée). `marquer_doublon` refuse un auto-doublon ou une cible inexistante (`DuplicateTargetError`, sans écriture) ; rouvrir un bug efface son historique ignoré/doublon ;
+- **liens GitHub / version corrigée** (`linked_github_issue/pr/commit_sha`, `fixed_in_version`) éditables indépendamment du statut ;
+- **liste `/admin/bugs`** : compteurs globaux (total / ouverts / critiques / nouveaux 24 h, `ErrorLogRepository.dashboard_counters()`), filtres combinables (source/catégorie/gravité/statut/version/recherche), tri (plus récent / dernière occurrence / nb occurrences) ;
+- **détail du bug** : panneau « Résumé », statut complet (5 valeurs) dans les badges, panneaux « Liens GitHub » et « Actions » (en cours / résoudre avec commentaire / ignorer avec raison / doublon / rouvrir / purger les occurrences) ;
+- **export « rapport développeur »** : `generer_rapport_developpeur()` (fonction pure, spéc §9.3) servi en Markdown brut par `GET /admin/bugs/{id}/report.md` ; bouton « Copier rapport développeur » (`bug-report-copy.js`, copie presse-papiers côté client, aucune écriture serveur) ;
+- **purge sélective** : résolus depuis plus de N jours, tous les ignorés, occurrences d'un bug précis (le groupe est conservé) ;
+- **badge dashboard admin** (superadmin uniquement) : tuile « Bugs ouverts » dans la vue rapide, avec compte des critiques ;
+- **tests** : `tests/test_error_log_workflow.py` (33 cas) — transitions de statut avec auteur/date, filtres combinés, tri, compteurs, export sans secret, purges sélectives, droits sur chaque nouvelle route ;
+- **fix environnement** : `tzdata` ajouté aux dépendances (`zoneinfo` sur Windows n'a pas de base IANA système — corrige l'affichage des dates en local, notamment pour les tests) ;
+- **migrations renumérotées** : la PR #32 (plaque signalétique CE, hors périmètre de cette mission) a mergé sur `main` pendant l'exécution avec sa propre migration `0014_reference_nameplate_specs` — les migrations des Lots 1/2 de cette campagne sont renumérotées `0016_error_logs_observability` et `0017_error_log_occurrences` (seconde collision de la mission, cf. `docs/ai/PROJECT_MEMORY.md`).
+
+## 2.69.0
+
+**feat(bugs) : Lot 3 de la campagne journal de bugs → observabilité — contexte enrichi + redaction renforcée (pas de migration).**
+
+- **contexte capturé à chaque exception** (colonnes déjà posées au Lot 1) : `environment`, `app_version` (depuis `app/__init__.py`), `commit_sha` (via `APSYS_COMMIT_SHA`), `route_name`, `user_id`, `user_agent`, `referer`, `query_string_redacted`, `request_body_redacted` ;
+- **redaction renforcée du corps de requête** (`redact_request_body`) : ne lit **jamais** le flux (seulement ce que Starlette a mis en cache — `_form` / `_body` — pour ne casser aucun handler en aval). Formulaire urlencoded/multipart → dict rédigé par clés, **fichiers uploadés jamais lus** (`***fichier***`) ; JSON → `redact()` récursif ; texte → `_redact_str` ; binaire → `***binaire***`. Résultat borné à **8 Ko** ; query string rédigée bornée à 4 Ko. **Cookies jamais capturés** ;
+- **`user_role` / `username`** résolus en best-effort depuis `user_id` dans la session neuve de `persist_error` (la session de la requête est HS après l'exception ; la session ne stocke que `user_id`) ;
+- **détail du bug** : le panneau « Contexte » affiche route / rôle / environnement / version / commit / user-agent / referer ; nouveau panneau « Requête » (query string + corps, déjà rédigés) ;
+- **tests** : `tests/test_error_log_context.py` — redaction query string + corps (urlencoded, upload, JSON imbriqué, binaire, > 8 Ko tronqué, rien en cache, cookie jamais capturé), enrichissement + valeurs par défaut, résolution `user_id`→`username`/`user_role`, bout-en-bout `persist_error` ;
+- **config** : nouveau réglage `APSYS_COMMIT_SHA` (`commit_sha`, vide par défaut).
+
+## 2.68.0
+
+**feat(bugs) : Lot 2 de la campagne journal de bugs → observabilité — regroupement par empreinte + occurrences détaillées.**
+
+- **migration `0017_error_log_occurrences`** : nouvelle table `error_log_occurrences` (une ligne par apparition réelle, rattachée au bug groupé par FK CASCADE) + index sur `error_logs.fingerprint`. Additive, `error_log_occurrences` ajoutée à `REQUIRED_MAIN_TABLES` (validation de schéma au boot) ;
+- **regroupement par empreinte** : `compute_fingerprint()` = SHA-256 de `source | méthode | chemin_normalisé | exc_type | cadre_applicatif`. Le chemin préfère le gabarit de route FastAPI (`/product/{id}`), sinon `normalize_path()` neutralise les segments variables (numériques, UUID, jetons hex). Le cadre applicatif = frame de trace la plus profonde du paquet `app` ;
+- **`persist_error` refondu** (contrat best-effort inchangé vu de l'extérieur) : `record_occurrence()` cherche le bug groupé **actif** de l'empreinte (`SELECT … FOR UPDATE`, sérialise les incréments concurrents sur MariaDB), incrémente `occurrence_count` + `last_seen_at`, et crée une occurrence — sinon crée un nouveau groupe. Un bug **résolu qui réapparaît crée un nouveau groupe ouvert** (détection de régression) ;
+- **rétention par ancienneté** : `APSYS_ERROR_LOG_RETENTION_DAYS` (90 j, bugs groupés) et `APSYS_ERROR_OCCURRENCE_RETENTION_DAYS` (30 j, occurrences détaillées), appliquées à chaque persistance en plus du plafond de lignes ;
+- **UI** : badge « ×N » (répété N fois) dans la liste ; panneau « Regroupement » (total, première/dernière apparition, empreinte) + « Occurrences récentes » (20 dernières) dans le détail du bug ;
+- **tests** : `tests/test_error_log_grouping.py` — normalisation/empreinte, regroupement, réapparition après résolution, purge/rétention, `persist_error` best-effort + bout-en-bout, et **incréments concurrents sérialisés sur MariaDB** (testcontainers).
+
+## 2.67.0
+
+**feat(bugs) : Lot 1 de la campagne journal de bugs → observabilité — gravité/catégorie/statut, fix du compteur, workflow de résolution tracé.**
+
+- **migration `0016_error_logs_observability`** : étend `error_logs` avec le socle complet de la campagne (§5.1) — `severity`, `category`, `status`, et les colonnes préparant les Lots 2 à 4 (regroupement, contexte enrichi, workflow). Additive uniquement, `resolved` conservé et synchronisé avec `status`. Backfill des lignes historiques (`status` déduit de `resolved`, `first_seen_at`/`last_seen_at` = `created_at`) ;
+- **fix compteur "non résolues"** : `/admin/bugs` affichait un chiffre faux dès la page 2 ou avec un filtre (calcul côté template sur la page affichée). Le compteur est désormais calculé en base sur tout le périmètre filtré (`ErrorLogRepository.count(only_unresolved=True, …)`) ;
+- **classement par défaut** : toute exception non gérée est classée `severity="error"` / `category="unknown"` / `status="open"` (`build_error_record`), affiché en badges sur la liste et le détail ;
+- **workflow de résolution tracé** : résoudre une entrée mémorise qui (`resolved_by_user_id`/`username`) et quand (`resolved_at`) ; rouvrir efface ces informations. Affiché dans le détail du bug ;
+- **tests** : premiers tests du module (`tests/test_error_log_journal.py`, 19 cas) — droits d'accès (superadmin seul), repository (création, compteurs, filtres, workflow, compatibilité des lignes historiques), caractérisation de la redaction existante ;
+- **doc** : `docs/observabilite/journal_bugs.md` créée, mise à jour à chaque lot.
+
 ## 2.69.0
 
 **feat(logistique) : photos d'emballage des bons de livraison — back-end (#9).**
@@ -123,6 +207,7 @@ du bloc plaque, refonte du template public.
   50 tests de non-régression verts (attributs/réf/réglages).
 
 Étape suivante : synchro miroir du bloc plaque + refonte du template public.
+
 ## 2.66.1
 
 **refactor(architecture) : zéro transaction en présentation — campagne « vague 3 » (lots 0-6).**

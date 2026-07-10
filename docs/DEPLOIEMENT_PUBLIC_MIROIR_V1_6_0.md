@@ -1,5 +1,13 @@
 # Deploiement public miroir v1.6.0
 
+> **DOCUMENT HISTORIQUE (v1.6.0).** L'architecture decrite (reverse proxy HTTPS
+> -> `apsys-qr-public:8081` -> base miroir en lecture seule) reste valable, mais :
+> les URL publiques par numero de serie (`/product?sn=...`) sont fermees depuis
+> le cutover jetons opaques (reponse **410**) — l'acces public passe par
+> `/p/{token}` et `/b/{token}` ; et les GRANT par table sont remplaces par le
+> modele complet `database/provisioning/01_create_accounts.sql.example`.
+> Procedure actuelle : `docs/PROD_CHECKLIST.md`.
+
 Objectif : exposer uniquement les fiches QR publiques, sans exposer l'intranet.
 
 ## Architecture

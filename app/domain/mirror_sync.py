@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.logging import record_system_event
 from app.core.security import normalize_serial
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository, ClientRepository, NameplateRepository
@@ -258,6 +259,13 @@ class MirrorSyncService:
                     counts["mirror_public_product_sheets"] = self._sync_public_product_sheets(target)
                     counts["mirror_public_bundles"] = self._sync_public_bundles(target)
         except SQLAlchemyError as exc:
+            # Evenement systeme (Lot 7) : echec technique reel (pas un simple defaut
+            # de configuration, deja gere plus haut) -> visible dans le journal des bugs.
+            record_system_event(
+                "mirror",
+                f"Synchronisation miroir en echec : {exc.__class__.__name__}",
+                metadata={"datasets": selected, "counts": counts},
+            )
             return {
                 "status": "error",
                 "message": f"Synchronisation impossible: {exc.__class__.__name__}",

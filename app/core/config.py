@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     )
 
     env: str = "development"
+    # SHA du commit deploye (rempli par le CI/CD via APSYS_COMMIT_SHA) : trace
+    # dans le journal des bugs pour relier une erreur a une version precise.
+    commit_sha: str = ""
     app_name: str = "Innled QR Intranet"
     app_base_url: str = "http://127.0.0.1:8000"
     public_base_url: str | None = None
@@ -113,6 +116,14 @@ class Settings(BaseSettings):
     log_request_access: bool = True
     log_sql: bool = False  # echo SQL : tres verbeux et peut tracer des valeurs => opt-in
     log_retention_max_rows: int = 5000
+    # Retention par anciennete du journal des bugs (Lot 2). Les bugs groupes sont
+    # gardes plus longtemps que les occurrences detaillees. 0 = desactive.
+    error_log_retention_days: int = 90
+    error_occurrence_retention_days: int = 30
+    # Retention des evenements de securite (Lot 5) : conserves plus longtemps
+    # que les bugs (audit) puisqu'ils tracent des tentatives potentiellement
+    # malveillantes plutot que des defauts applicatifs.
+    security_event_retention_days: int = 180
 
     @field_validator("allowed_hosts", "allowed_networks", "cors_origins", mode="before")
     @classmethod

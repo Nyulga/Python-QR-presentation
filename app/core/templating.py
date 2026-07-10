@@ -10,6 +10,7 @@ from starlette.requests import Request
 
 from app import __version__
 from app.core.dates import format_local_datetime
+from app.core.logging import get_request_id
 from app.core.security import csrf_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
@@ -180,6 +181,9 @@ def render(request: Request, template_name: str, context: dict | None = None):
         "ui_hidden_texts": _load_hidden_ui_texts(),
         "app_version": __version__,
         "sync_status_label": _load_sync_status_label(),
+        # Lot 6 (signalement utilisateur) : request_id courant capturable dans le
+        # formulaire "Signaler un bug", pour relier un signalement a une trace serveur.
+        "current_request_id": get_request_id(),
     }
     if context:
         base_context.update(context)
