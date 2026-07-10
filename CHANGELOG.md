@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.73.0
+
+**feat(bugs) : Lot 7 (dernier lot) de la campagne journal de bugs → observabilité — événements système, export JSON, liens GitHub (pas de migration).**
+
+- **`record_system_event(category, message, *, severity="error", metadata=None)`** (`app/core/logging.py`) : journalise un incident technique de fond (pas d'exception HTTP, pas de requête) dans la **même table** `error_logs`, via le même pipeline groupé que `persist_error` (empreinte basée sur `category` seule : les tentatives successives du même incident se regroupent en un seul bug, compteur d'occurrences) ; même contrat best-effort (session dédiée, ne lève jamais) ;
+- **catégories `archive`/`system`** ajoutées à `CATEGORY_CHOICES` (`mirror`/`backup`/`migration` déjà présentes depuis le Lot 1) ;
+- **instrumentation additive** : échec réel de synchronisation miroir (`MirrorSyncService.run`, catégorie `mirror`, uniquement sur `SQLAlchemyError` — pas sur un simple défaut de configuration) ; validation de schéma en échec au démarrage (`app/main.py` lifespan, catégorie `migration`, tentative best-effort avant le refus de démarrage inchangé) ;
+- **backup non instrumenté (dette assumée)** : le service `apsys-backup` est un conteneur bash/MariaDB séparé, sans accès applicatif Python — aucun hook in-process disponible sans élargir la surface de risque ;
+- **export JSON développeur** : `generer_export_json(entry, occurrences)` (fonction pure, même esprit que le rapport Markdown du Lot 4) servi par `GET /admin/bugs/{id}/report.json`, bouton « Export JSON » ;
+- **liens GitHub finalisés** : `linked_github_issue`/`linked_github_pr` affichés en lecture seule (lien cliquable si URL complète) au-dessus du formulaire d'édition ; le bouton « créer une issue » (nécessiterait un token API GitHub) reste hors périmètre, comme prévu dès la spéc initiale ;
+- **tests** : `tests/test_system_events.py` (12 cas) — regroupement par catégorie, contrat best-effort, échec de synchronisation miroir simulé ⇒ événement visible (et un simple défaut de configuration ⇒ aucun bruit), export JSON sans secret, droits d'accès sur la nouvelle route.
+
 ## 2.72.0
 
 **feat(bugs) : Lot 6 de la campagne journal de bugs → observabilité — signalements utilisateurs (migration 0019).**

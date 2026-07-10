@@ -76,7 +76,7 @@ SEVERITY_CHOICES: tuple[str, ...] = ("info", "warning", "error", "critical")
 CATEGORY_CHOICES: tuple[str, ...] = (
     "unknown", "auth", "security", "database", "qr", "sav", "mobile", "admin",
     "product", "quality", "serial", "pdf", "template", "docker", "migration",
-    "mirror", "backup", "api", "frontend",
+    "mirror", "backup", "api", "frontend", "archive", "system",
 )
 STATUS_CHOICES: tuple[str, ...] = ("open", "in_progress", "resolved", "ignored", "duplicate")
 

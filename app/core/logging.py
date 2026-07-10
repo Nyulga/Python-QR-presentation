@@ -572,6 +572,90 @@ def record_security_event(
         logging.getLogger(__name__).exception("Echec de persistance d'un security_event")
 
 
+def record_system_event(
+    category: str,
+    message: str,
+    *,
+    severity: str = "error",
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Enregistre un evenement systeme (Lot 7), best-effort, meme pipeline groupe.
+
+    A la difference de ``persist_error`` (une exception non geree HTTP), un
+    evenement systeme n'a ni requete ni traceback : il vient d'une tache de fond
+    (synchronisation miroir, backup, validation de schema...). Il est ecrit dans
+    la MEME table ``error_logs`` via ``record_occurrence`` (regroupement par
+    empreinte), pour qu'un incident recurrent (ex. miroir en echec chaque nuit)
+    apparaisse comme un seul bug groupe avec un compteur d'occurrences, au lieu
+    de spammer une ligne par tentative.
+
+    ``category`` doit venir de ``CATEGORY_CHOICES`` (mirror/backup/migration/
+    archive/system). L'empreinte se base sur ``category`` seule (pas de message,
+    volontairement variable d'une occurrence a l'autre) pour que les tentatives
+    successives du meme incident se regroupent. Ne leve JAMAIS : un echec de
+    journalisation ne doit jamais faire echouer la tache de fond appelante.
+    """
+
+    try:
+        from app.core.database import SessionLocal
+        from app.domain.repositories import ErrorLogRepository
+
+        settings = get_settings()
+        message_redacted = _redact_str(message or "")[:1000]
+        metadata_redacted = _dump_json(redact(metadata))[:2000] if metadata else None
+        path_normalized = f"/system/{category}"[:255]
+        fingerprint = compute_fingerprint(
+            source="system",
+            method="SYS",
+            path_normalized=path_normalized,
+            exc_type=category,
+            app_frame=category,
+        )
+        now = datetime.now(timezone.utc)
+        payload: dict[str, Any] = {
+            "request_id": get_request_id(),
+            "level": (severity or "error").upper(),
+            "source": "system",
+            "method": "SYS",
+            "path": path_normalized,
+            "status_code": 0,
+            "exc_type": category[:150],
+            "message": message_redacted,
+            "traceback": metadata_redacted,
+            "username": None,
+            "client_ip": None,
+            "severity": severity,
+            "category": category,
+            "status": "open",
+            "fingerprint": fingerprint,
+            "occurrence_count": 1,
+            "first_seen_at": now,
+            "last_seen_at": now,
+            "environment": (settings.env or "")[:30] or None,
+            "app_version": _app_version()[:30] or None,
+            "commit_sha": (settings.commit_sha or "")[:64] or None,
+            "route_name": None,
+            "user_id": None,
+            "user_role": None,
+            "user_agent": None,
+            "referer": None,
+            "query_string_redacted": None,
+            "request_body_redacted": metadata_redacted,
+        }
+        db = SessionLocal()
+        try:
+            repo = ErrorLogRepository(db)
+            repo.record_occurrence(payload)
+            repo.trim_to(settings.log_retention_max_rows)
+            repo.trim_groups_older_than_days(settings.error_log_retention_days)
+            repo.trim_occurrences_older_than_days(settings.error_occurrence_retention_days)
+            db.commit()
+        finally:
+            db.close()
+    except Exception:  # pragma: no cover - la persistance est best-effort
+        logging.getLogger(__name__).exception("Echec de persistance d'un evenement systeme")
+
+
 def _resolve_user_context(db: Any, payload: dict[str, Any]) -> None:
     """Complete ``username`` / ``user_role`` du payload depuis ``user_id`` (best-effort).
 

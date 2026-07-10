@@ -241,16 +241,39 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
   jamais de 500 sur une cible manquante), statut, purge, consultation superadmin seule.
 - **Acceptation :** critère spéc §14 lot 6 — atteint.
 
-### Lot 7 — Export développeur + événements système (v2.73.0, pas de migration)
+### Lot 7 — Export développeur + événements système (v2.73.0, pas de migration) — ✅ LIVRÉ 2026-07-10
 
 - **Modèle & agent :** Sonnet 5 — effort **moyen**.
-- **Code** : export JSON rédigé d'un bug (+ occurrences) ; `record_system_event(...)`
-  (catégories mirror/backup/migration/archive/system, écrit dans `error_logs` via le
-  pipeline groupé) branché sur : échec sync miroir, échec backup, validation schéma échouée ;
-  liens GitHub finalisés (le bouton « créer issue » reste HORS périmètre — dette documentée).
-- **Tests** : export JSON sans secret, `record_system_event` groupe correctement, échec
-  sync miroir simulé ⇒ événement visible.
-- **Acceptation :** critère spéc §14 lot 7 (rapport donnable à Claude/Codex sans secret).
+- **Code** : `generer_export_json(entry, occurrences)` (fonction pure, `app/application/journaux/bugs.py`)
+  servi par `GET /admin/bugs/{id}/report.json` (bouton « Export JSON ») ; `record_system_event(category,
+  message, *, severity="error", metadata=None)` (`app/core/logging.py`) — même contrat best-effort que
+  `persist_error`/`record_security_event`, écrit dans **`error_logs`** via le **même pipeline groupé**
+  (`ErrorLogRepository.record_occurrence`, empreinte basée sur `category` seule pour regrouper les
+  tentatives successives du même incident). Catégories `archive`/`system` ajoutées à
+  `CATEGORY_CHOICES` (`mirror`/`backup`/`migration` déjà présentes depuis le Lot 1).
+- **Points instrumentés** : échec réel de synchronisation miroir (`MirrorSyncService.run`,
+  `app/domain/mirror_sync.py`, catégorie `mirror`, uniquement sur `SQLAlchemyError` — **pas** sur un
+  simple défaut de configuration, déjà signalé à l'UI sans être un incident) ; validation de schéma
+  en échec au démarrage (`app/main.py` lifespan, catégorie `migration` — tentative best-effort AVANT
+  le `raise`/refus de démarrage, inchangé ; si `error_logs` n'existe pas encore l'écriture échoue
+  silencieusement, contrat best-effort).
+- **Backup NON instrumenté (dette assumée, documentée)** : `apsys-backup` (`docker-compose.yml`) est
+  un conteneur bash/MariaDB séparé (`mariadb-dump`/`gzip`/copie offsite), sans accès réseau à
+  l'application Python et sans privilège pour écrire dans `error_logs` — aucun hook in-process
+  possible sans élargir la surface de risque (ex. donner un accès applicatif à ce conteneur).
+  Catégorie `backup` conservée dans `CATEGORY_CHOICES` pour un usage manuel/futur.
+- **Liens GitHub finalisés** : `linked_github_issue`/`linked_github_pr` (Lot 4) affichés en lecture
+  seule au-dessus du formulaire d'édition, rendus en lien cliquable si la valeur est une URL complète
+  (`http…`) ; le bouton « créer une issue » (nécessiterait un token API GitHub) reste explicitement
+  HORS périmètre, comme prévu dès la spéc initiale.
+- **Tests** : `tests/test_system_events.py` (12 cas) — regroupement par catégorie (3 appels même
+  catégorie ⇒ 1 groupe/3 occurrences), catégories distinctes ⇒ groupes distincts, message rédigé,
+  contrat best-effort (`SessionLocal` cassé ⇒ ne lève jamais), échec sync miroir simulé (`_target_engine`
+  monkeypatché) ⇒ événement visible catégorie `mirror`, config miroir absente ⇒ **aucun** événement
+  (pas un incident), export JSON (champs attendus, sans secret, occurrences vides par défaut), droits
+  d'accès sur `/admin/bugs/{id}/report.json` (anonyme redirigé, superadmin 200).
+- **Acceptation :** critère spéc §14 lot 7 (rapport donnable à Claude/Codex sans secret) — atteint.
+  **Dernier lot de la mission — 7/7 lots livrés.**
 
 ### Hors périmètre (dette explicite, ne pas implémenter)
 
@@ -281,7 +304,9 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 | 4 | UI admin + workflow + export MD + purge sélective | Sonnet 5 / moyen | v2.70.0 | — | ✅ Livré |
 | 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0018 | ✅ Livré |
 | 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0019 | ✅ Livré |
-| 7 | Export JSON + événements système | Sonnet 5 / moyen | v2.73.0 | — | À faire |
+| 7 | Export JSON + événements système | Sonnet 5 / moyen | v2.73.0 | — | ✅ Livré |
+
+**Mission complète : 7/7 lots livrés (2026-07-10).**
 
 **Critères de réussite globaux** : spéc §15 (aucun secret en clair, critique visible ≤ 2 clics,
 regroupement, occurrences consultables, workflow complet, version corrigée renseignable,

@@ -29,6 +29,7 @@ from app.core.logging import (
     get_request_id,
     new_request_id,
     persist_error,
+    record_system_event,
     redact_query_string,
     redact_request_body,
 )
@@ -64,6 +65,12 @@ async def lifespan(app: FastAPI):
             validate_main_schema()
         except SchemaValidationError as exc:
             logger.error("Demarrage refuse : %s", exc)
+            # Evenement systeme (Lot 7) best-effort : si `error_logs` existe deja
+            # (cas frequent, ex. revision en retard) l'incident reste visible dans
+            # le journal des bugs ; si la table manque encore, l'ecriture echoue
+            # silencieusement (contrat best-effort) sans jamais empecher le refus
+            # de demarrage ci-dessous.
+            record_system_event("migration", f"Validation du schema en echec : {exc}")
             raise
     else:
         logger.info(

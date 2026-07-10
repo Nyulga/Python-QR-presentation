@@ -129,6 +129,10 @@ def _fmt_dt(value: Any) -> str:
     return value.strftime("%Y-%m-%d %H:%M UTC")
 
 
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if isinstance(value, datetime) else None
+
+
 def generer_rapport_developpeur(
     entry: dict[str, Any], occurrences: list[dict[str, Any]] | None = None
 ) -> str:
@@ -175,3 +179,55 @@ def generer_rapport_developpeur(
         f"- Corps de requête : {entry.get('request_body_redacted') or '—'}",
     ]
     return "\n".join(lines)
+
+
+def generer_export_json(
+    entry: dict[str, Any], occurrences: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Export JSON d'un bug (+ occurrences), spec §14 lot 7.
+
+    Fonction pure (aucune écriture, aucun commit) : mêmes données déjà rédigées
+    que ``generer_rapport_developpeur``, en structure exploitable par un outil
+    (assistant IA, ticket) sans exposer de secret — la rédaction a déjà eu lieu
+    à la capture (``build_error_record`` / ``record_system_event``), ce format
+    ne fait que sérialiser tel quel.
+    """
+    occurrences = occurrences or []
+    return {
+        "id": entry.get("id"),
+        "exc_type": entry.get("exc_type"),
+        "severity": entry.get("severity"),
+        "category": entry.get("category"),
+        "status": entry.get("status"),
+        "source": entry.get("source"),
+        "method": entry.get("method"),
+        "path": entry.get("path"),
+        "status_code": entry.get("status_code"),
+        "occurrence_count": entry.get("occurrence_count") or 1,
+        "first_seen_at": _iso(entry.get("first_seen_at") or entry.get("created_at")),
+        "last_seen_at": _iso(entry.get("last_seen_at") or entry.get("created_at")),
+        "app_version": entry.get("app_version"),
+        "environment": entry.get("environment"),
+        "commit_sha": entry.get("commit_sha"),
+        "route_name": entry.get("route_name"),
+        "fingerprint": entry.get("fingerprint"),
+        "message": entry.get("message"),
+        "traceback": entry.get("traceback"),
+        "query_string_redacted": entry.get("query_string_redacted"),
+        "request_body_redacted": entry.get("request_body_redacted"),
+        "fixed_in_version": entry.get("fixed_in_version"),
+        "linked_github_issue": entry.get("linked_github_issue"),
+        "linked_github_pr": entry.get("linked_github_pr"),
+        "linked_commit_sha": entry.get("linked_commit_sha"),
+        "occurrences": [
+            {
+                "created_at": _iso(occ.get("created_at")),
+                "request_id": occ.get("request_id"),
+                "method": occ.get("method"),
+                "path": occ.get("path"),
+                "status_code": occ.get("status_code"),
+                "message": occ.get("message"),
+            }
+            for occ in occurrences
+        ],
+    }

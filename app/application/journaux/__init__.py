@@ -6,6 +6,7 @@ ne fait que présentation. Vague 2 (hors campagne).
 
 from app.application.journaux.bugs import (
     DuplicateTargetError,
+    generer_export_json,
     generer_rapport_developpeur,
     ignorer_bug,
     marquer_doublon,
@@ -32,6 +33,7 @@ from app.application.journaux.user_bug_reports import (
 __all__ = [
     "DuplicateTargetError",
     "LinkedBugNotFoundError",
+    "generer_export_json",
     "generer_rapport_developpeur",
     "ignorer_bug",
     "lier_signalement",

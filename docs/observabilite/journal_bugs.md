@@ -199,6 +199,61 @@ filtre par statut (`open`/`reviewed`), liaison manuelle vers une entrée
 écriture, `LinkedBugNotFoundError`), purge totale. Écritures via
 `app/application/journaux/user_bug_reports.py` (zéro commit en présentation).
 
+## Événements système (Lot 7 — réutilise `error_logs`, pas de nouvelle table)
+
+`record_system_event(category, message, *, severity="error", metadata=None)`
+(`app/core/logging.py`) journalise un **incident technique de fond** (pas une
+exception HTTP, pas de requête) dans la **même table** `error_logs`, via le
+même pipeline groupé que `persist_error` (`ErrorLogRepository.record_occurrence`) :
+un incident qui se répète (ex. échec de synchronisation miroir chaque nuit) reste
+**un seul bug groupé** avec un compteur d'occurrences, au lieu de spammer une
+ligne par tentative. L'empreinte se base sur `category` seule (pas le message,
+volontairement variable d'une tentative à l'autre) : `source="system"`,
+`method="SYS"`, `path="/system/{category}"`. Même contrat best-effort que
+`persist_error`/`record_security_event` : session dédiée, ne lève jamais.
+
+`category` ∈ `CATEGORY_CHOICES` (ajout Lot 7 : `archive`, `system`, en plus de
+`mirror`/`backup`/`migration` déjà présents depuis le Lot 1).
+
+**Points instrumentés** :
+- **échec de synchronisation miroir** (`MirrorSyncService.run`,
+  `app/domain/mirror_sync.py`) → catégorie `mirror`, uniquement sur l'échec
+  technique réel (`SQLAlchemyError`) — **pas** sur un simple défaut de
+  configuration (base miroir non configurée/jeu de données invalide, déjà
+  signalé par le message retourné à l'UI, pas un incident) ;
+- **validation de schéma en échec au démarrage** (`app/main.py`, lifespan) →
+  catégorie `migration`. Cas particulier : l'appli refuse de démarrer juste
+  après (`raise` inchangé) ; l'écriture est tentée avant, best-effort — si
+  `error_logs` existe déjà (cas fréquent : révision en retard plutôt que table
+  manquante), l'incident reste visible ; sinon l'échec d'écriture est avalé
+  silencieusement sans jamais empêcher le refus de démarrage.
+
+**Non instrumenté (dette assumée)** : échec de **backup**. Le service
+`apsys-backup` (`docker-compose.yml`) est un conteneur bash/MariaDB séparé
+(`mariadb-dump` + `gzip` + copie offsite), sans accès réseau à l'application
+Python et sans compte privilégié pour écrire dans `error_logs` — aucun hook
+in-process possible sans donner à ce conteneur un accès applicatif
+(surface de risque jugée disproportionnée pour ce lot). La catégorie `backup`
+reste dans `CATEGORY_CHOICES` (déjà présente depuis le Lot 1) pour un usage
+manuel/futur si un hook externe est un jour ajouté.
+
+### Export JSON développeur
+
+`generer_export_json(entry, occurrences)` (fonction pure, même esprit que
+`generer_rapport_developpeur`) sérialise un bug + ses 20 dernières occurrences
+en JSON — contenu déjà rédigé à la capture, aucun secret. Servi par
+`GET /admin/bugs/{id}/report.json` (superadmin uniquement), bouton
+« Export JSON » à côté de « Copier rapport développeur ».
+
+### Liens GitHub — finalisation
+
+`linked_github_issue`/`linked_github_pr` (Lot 4) sont maintenant affichés en
+lecture seule au-dessus du formulaire d'édition : rendus en lien cliquable
+quand la valeur est une URL complète (`http…`), sinon affichés tels quels
+(raccourci `#123`, pas d'URL de dépôt configurée pour le reconstruire). Le
+bouton « créer une issue GitHub » (nécessiterait un token API GitHub) reste
+explicitement **hors périmètre** — dette documentée dès la spéc initiale.
+
 ## Suivi des lots
 
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
@@ -208,3 +263,4 @@ Voir le tableau d'avancement dans la fiche mission. Lots livrés :
 - **Lot 4** (v2.70.0, pas de migration) : interface admin complète (filtres/tri/compteurs), workflow de résolution (en cours/résolu/ignoré/doublon/rouvrir), export Markdown, purge sélective, badge dashboard.
 - **Lot 5** (v2.71.0, migration `0018_security_events`) : événements de sécurité distincts des bugs, page `/admin/security-events`, instrumentation additive de 5 points de contrôle.
 - **Lot 6** (v2.72.0, migration `0019_user_bug_reports`) : bouton « Signaler un bug » ouvert à tout utilisateur connecté, page `/admin/user-bug-reports` (superadmin), liaison manuelle vers un bug applicatif.
+- **Lot 7** (v2.73.0, pas de migration) : événements système (`record_system_event`, réutilise `error_logs`) branchés sur l'échec de synchronisation miroir et la validation de schéma en échec ; export JSON développeur ; liens GitHub affichés en lecture seule. Backup = dette documentée (conteneur externe sans hook in-process). **Dernier lot de la mission.**

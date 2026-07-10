@@ -60,6 +60,10 @@
         <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
         Copier rapport développeur
       </button>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/bugs/{{ entry.id }}/report.json" target="_blank" rel="noopener">
+        <span class="material-symbols-rounded" aria-hidden="true">download</span>
+        Export JSON
+      </a>
     </div>
     <div class="ds-panel-row">
       <div class="bug-ctx-grid">
@@ -236,6 +240,16 @@
       <span class="ds-panel-head-title">Liens GitHub / version corrigée</span>
     </div>
     <div class="ds-panel-row">
+      {% if entry.linked_github_issue or entry.linked_github_pr or entry.linked_commit_sha %}
+        <div class="bug-ctx-grid" style="margin-bottom:12px">
+          <span>Issue</span>
+          <code>{% if entry.linked_github_issue and entry.linked_github_issue.startswith('http') %}<a class="code-link" href="{{ entry.linked_github_issue }}" target="_blank" rel="noopener">{{ entry.linked_github_issue }}</a>{% else %}{{ entry.linked_github_issue or "—" }}{% endif %}</code>
+          <span>Pull Request</span>
+          <code>{% if entry.linked_github_pr and entry.linked_github_pr.startswith('http') %}<a class="code-link" href="{{ entry.linked_github_pr }}" target="_blank" rel="noopener">{{ entry.linked_github_pr }}</a>{% else %}{{ entry.linked_github_pr or "—" }}{% endif %}</code>
+          <span>Commit</span>
+          <code>{{ entry.linked_commit_sha or "—" }}</code>
+        </div>
+      {% endif %}
       <form method="post" action="/admin/bugs/{{ entry.id }}/links" class="bugs-links-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label>Version corrigée

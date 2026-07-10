@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
-from starlette.responses import PlainTextResponse, RedirectResponse
+from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.core.templating import render
 from app.application.journaux import (
     DuplicateTargetError,
+    generer_export_json,
     generer_rapport_developpeur,
     ignorer_bug,
     marquer_doublon,
@@ -150,6 +151,26 @@ async def admin_bug_report(
     occurrences = repo.list_occurrences(error_id, limit=1)
     report = generer_rapport_developpeur(entry, occurrences)
     return PlainTextResponse(report, media_type="text/markdown; charset=utf-8")
+
+
+@router.get("/admin/bugs/{error_id}/report.json", name="admin_bug_report_json")
+async def admin_bug_report_json(
+    request: Request,
+    error_id: int,
+    db: Session = Depends(get_db),
+):
+    """Export JSON « développeur » d'un bug (spec §14 lot 7), déjà rédigé."""
+
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+
+    repo = ErrorLogRepository(db)
+    entry = repo.find(error_id)
+    if entry is None:
+        return redirect_to("/admin/bugs", msg="Entree introuvable.")
+    occurrences = repo.list_occurrences(error_id, limit=20)
+    return JSONResponse(generer_export_json(entry, occurrences))
 
 
 @router.post("/admin/bugs/{error_id}/resolve", name="admin_bug_resolve")
