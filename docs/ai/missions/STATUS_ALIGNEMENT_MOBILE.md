@@ -1,8 +1,18 @@
 # STATUS — Alignement app mobile ↔ app Python
 
 > Suivi de la mission [MISSION_ALIGNEMENT_MOBILE_PYTHON.md](MISSION_ALIGNEMENT_MOBILE_PYTHON.md).
-> **Lot 0 (audit) : TERMINÉ le 2026-07-10** (Opus 4.8 / high). Analyse read-only sur
-> `origin/main` (mobile == release 1.0.0). Aucune modification de code dans ce lot.
+> Branche `feat/alignement-mobile-python`.
+
+## Avancement des lots
+
+| Lot | État | Version | Détail |
+|---|---|---|---|
+| **0 — Audit** | ✅ Terminé | — | Matrice ci-dessous. Conclusion clé : QC-par-réf déjà prêt serveur. |
+| **1 — Référence en lot (+ demande back)** | ✅ Codé, **build vert** | 1.1.0 / vc101 | `ReferenceSelector` (DRY), cascade sous-ens.→réf, famille dérivée, garde-fou réf obligatoire, `SaveScanItem.reference_id`. Demande d'intégration back émise. Commit `dfba9ab`. |
+| **2 — QC aligné** | ✅ Codé, build à confirmer | 1.1.1 / vc102 | Retrait des contrôles QC « par défaut » fabriqués côté client (alignement v2.64.0) → plus d'« étapes qui n'existent pas ». Info-bulles + PDF déjà présents (vérifiés). QC-par-réf débloqué par Lot 1. |
+| **4-bis — Code mort** | ✅ Codé, build à confirmer | 1.1.1 / vc102 | Suppression `createBundle` + DTOs bundle create. |
+| **3 — Photos logistique** | ⏳ Vérif | — | #9 présent dans le build ; complément « accès photos fiche BL existante » à trancher. |
+| **4 — Sweep restant** | ⏳ À faire | — | Neutraliser `fallbackProducts/Statuses` ; décider `/mobile/csv/import` ; parité champs/libellés. |
 
 ---
 

@@ -111,9 +111,6 @@ interface ApsysApi {
   @POST("api/mobile/password")
   suspend fun updatePassword(@Body request: PasswordUpdateRequest): Response<ResponseBody>
 
-  @POST("api/mobile/bundle/create")
-  suspend fun createBundle(@Body request: BundleCreateRequest): Response<ResponseBody>
-
   @POST("api/mobile/ship")
   suspend fun shipProducts(@Body request: ShipRequest): Response<ResponseBody>
 
@@ -285,15 +282,6 @@ data class ProductTrashRequest(
   val serial: String
 )
 
-data class BundleCreateRequest(
-  @SerializedName("csrf_token") val csrfToken: String,
-  val serials: List<String>,
-  @SerializedName("order_number") val orderNumber: String = "",
-  @SerializedName("system_fields") val systemFields: Map<String, String> = emptyMap(),
-  @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap(),
-  val items: List<MobileLogisticsItem> = emptyList()
-)
-
 data class ShipRequest(
   @SerializedName("csrf_token") val csrfToken: String,
   val serials: List<String> = emptyList(),
@@ -308,16 +296,6 @@ data class ShipRequest(
 data class MobileLogisticsItem(
   val serial: String,
   @SerializedName("custom_fields") val customFields: Map<String, String> = emptyMap()
-)
-
-data class BundleCreateResponse(
-  val status: String = "",
-  val serial: String = "",
-  val count: Int = 0,
-  val shipped: Int = 0,
-  @SerializedName("public_url") val publicUrl: String = "",
-  val message: String? = null,
-  @SerializedName("csrf_token") val csrfToken: String? = null
 )
 
 data class ShipResponse(

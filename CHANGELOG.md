@@ -1,5 +1,19 @@
 # Changelog
 
+## Mobile 1.1.1 (vc102)
+
+**fix(mobile) : QC — plus d'étapes « par défaut » inventées + nettoyage (Lots 2 & 4-bis).**
+
+- **QC aligné sur le serveur (v2.64.0)** : le mobile **ne fabrique plus** de contrôles
+  « par défaut » (`Controle visuel/fonctionnel/etiquette`) quand aucune règle n'est
+  configurée. Un sous-ensemble / une référence **sans règle** = **aucun contrôle requis**
+  (le serveur fait passer le produit QC OK) ; l'écran l'indique (« validation directe »)
+  au lieu de présenter des étapes qui n'existent pas côté serveur. Les info-bulles
+  (`help_text`) et le PDF de procédure restent affichés quand le serveur les fournit.
+- **Nettoyage code mort** : suppression de `createBundle` + `BundleCreateRequest` /
+  `BundleCreateResponse` (méthode d'API jamais appelée depuis la v2.53.0, sans route
+  serveur correspondante).
+
 ## Mobile 1.1.0 (vc101)
 
 **feat(mobile) : affectation par référence dans le flux de lot + alignement web (Lot 1).**

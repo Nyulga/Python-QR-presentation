@@ -1,7 +1,6 @@
 package com.apsystech.qrscanner.ui
 
 import com.apsystech.qrscanner.MobileQualityResponse
-import com.apsystech.qrscanner.QualityRuleDto
 
 /**
  * Construit l'écran de contrôle qualité : par produit, l'étape courante, les contrôles
@@ -19,9 +18,9 @@ import com.apsystech.qrscanner.QualityRuleDto
  * - [onOpenProcedure] : ouverture de la procédure PDF d'un contrôle (réseau + viewer), reste
  *   dans l'`Activity` — l'APK est en lecture seule sur la procédure (backend v2.61.0).
  *
- * Les helpers purs `qualityOptions` / `qualityLabel` / `defaultQualityRules` sont ici car ils
- * ne servaient qu'au rendu. `qualityValue` (inverse de `qualityLabel`) reste dans l'`Activity`
- * (utilisé à la sauvegarde). Effets de bord : uniquement l'ajout de vues.
+ * Les helpers purs `qualityOptions` / `qualityLabel` sont ici car ils ne servaient qu'au
+ * rendu. `qualityValue` (inverse de `qualityLabel`) reste dans l'`Activity` (utilisé à la
+ * sauvegarde). Effets de bord : uniquement l'ajout de vues.
  */
 class QualityScreenRenderer(
     private val host: NativeUiHost,
@@ -65,7 +64,13 @@ class QualityScreenRenderer(
                         .orEmpty()
                         .filter { (it.stepOrder ?: 1) == currentStep }
                 }
-                .ifEmpty { defaultQualityRules(product.produit.orEmpty(), currentStep, currentStepName) }
+            // Alignement serveur (v2.64.0) : on ne fabrique PLUS de contrôles « par défaut »
+            // côté client. Un sous-ensemble / une référence sans règle configurée = aucun
+            // contrôle requis (le serveur fait passer le produit QC OK) ; on l'indique plutôt
+            // que d'inventer des étapes qui n'existent pas côté serveur.
+            if (rules.isEmpty()) {
+                host.uiText("Aucun controle configure pour ce produit : validation directe.", card, 13f, false)
+            }
             val savedByLabel = quality?.checks.orEmpty().associateBy { it.label }
             val checkEditors = rules.mapIndexed { index, rule ->
                 val label = rule.label.orEmpty().ifBlank { "Controle ${index + 1}" }
@@ -118,14 +123,5 @@ class QualityScreenRenderer(
     /** Libellé affiché pour une valeur d'état (repli sur la 1re option). */
     private fun qualityLabel(options: List<Pair<String, String>>, value: String?): String {
         return options.firstOrNull { it.first == value }?.second ?: options.first().second
-    }
-
-    /** Règles QC par défaut (visuel/fonctionnel/étiquette) quand aucune n'est configurée. */
-    private fun defaultQualityRules(productName: String, stepOrder: Int, stepName: String): List<QualityRuleDto> {
-        return listOf(
-            QualityRuleDto(productName = productName, label = "Controle visuel", stepOrder = stepOrder, stepName = stepName, sortOrder = 1, isDefault = true),
-            QualityRuleDto(productName = productName, label = "Controle fonctionnel", stepOrder = stepOrder, stepName = stepName, sortOrder = 2, isDefault = true),
-            QualityRuleDto(productName = productName, label = "Controle etiquette", stepOrder = stepOrder, stepName = stepName, sortOrder = 3, isDefault = true),
-        )
     }
 }
