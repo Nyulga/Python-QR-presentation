@@ -355,6 +355,41 @@ async def logistique_delivery_notes(
     )
 
 
+@router.get("/logistique/delivery-note/{serial}.pdf", name="logistique_delivery_note_pdf")
+async def logistique_delivery_note_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
+    """Régénère le PDF d'un bon de livraison à partir de son instantané figé.
+
+    ⚠️ Déclarée AVANT la route de détail ``{serial}`` : sinon cette dernière
+    capture « BL000001.pdf » (extension comprise, ``{serial}`` matche tout sauf
+    « / ») et le téléchargement PDF répond « Bon de livraison introuvable »
+    (recette prod BUG-8). Starlette matche les routes dans l'ordre de déclaration.
+    """
+    user = require_web_user(request, db, SCAN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    clean = normalize_serial(serial)
+    note = DeliveryNoteRepository(db).find_by_serial(clean)
+    if note is None:
+        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+    created_at = note.get("created_at")
+    generated_at = created_at.strftime("%d/%m/%Y %H:%M") if hasattr(created_at, "strftime") else ""
+    pdf_bytes = delivery_note_pdf(
+        note["rows"],
+        fields=note["fields"],
+        note_serial=note["serial"],
+        order_number=note.get("order_number") or "",
+        bundle_serials=[b["serial"] for b in note.get("bundles", [])],
+        generated_by=note.get("created_by") or "",
+        generated_at=generated_at,
+    )
+    filename = f"bon-livraison-{note['serial']}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
 @router.get("/logistique/delivery-note/{serial}", name="logistique_delivery_note")
 async def logistique_delivery_note(
     request: Request, serial: str, msg: str = "", db: Session = Depends(get_db)
@@ -448,35 +483,6 @@ async def logistique_delivery_note_photo_delete(
     if back:
         return redirect_to(f"/logistique/delivery-note/{back}", msg="Photo supprimée.")
     return redirect_to("/logistique/bons-livraison", msg="Photo supprimée.")
-
-
-@router.get("/logistique/delivery-note/{serial}.pdf", name="logistique_delivery_note_pdf")
-async def logistique_delivery_note_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
-    """Régénère le PDF d'un bon de livraison à partir de son instantané figé."""
-    user = require_web_user(request, db, SCAN_ROLES)
-    if isinstance(user, RedirectResponse):
-        return user
-    clean = normalize_serial(serial)
-    note = DeliveryNoteRepository(db).find_by_serial(clean)
-    if note is None:
-        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
-    created_at = note.get("created_at")
-    generated_at = created_at.strftime("%d/%m/%Y %H:%M") if hasattr(created_at, "strftime") else ""
-    pdf_bytes = delivery_note_pdf(
-        note["rows"],
-        fields=note["fields"],
-        note_serial=note["serial"],
-        order_number=note.get("order_number") or "",
-        bundle_serials=[b["serial"] for b in note.get("bundles", [])],
-        generated_by=note.get("created_by") or "",
-        generated_at=generated_at,
-    )
-    filename = f"bon-livraison-{note['serial']}.pdf"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
-    )
 
 
 @router.post("/logistique/delivery-note/{serial}/delete", name="logistique_delivery_note_delete")

@@ -40,6 +40,47 @@
 {# ── Corps ── #}
 <div class="dash-body">
 
+  {# ── Recherche produit (remontée au-dessus de la vue rapide) ── #}
+  <div class="dash-search-panel">
+    <div class="dash-search-title">{{ ui_edit("dashboard.search_title", "Recherche produit") }}</div>
+    <form method="get" action="/admin">
+      <div class="dash-search-row">
+        <input name="sn" placeholder="{{ ui_text('dashboard.search_placeholder', 'Exemple : AA0057') }}"
+               value="{{ serial_recherche }}" aria-label="{{ ui_text('dashboard.search_serial', 'Numéro de série') }}">
+        <button class="dash-search-btn" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">search</span>
+          {{ ui_edit("dashboard.search_button", "Rechercher") }}
+        </button>
+      </div>
+    </form>
+
+    {% if serial_recherche %}
+      <div class="dash-search-result">
+        {% if product %}
+          <h3>{{ product.serial }}</h3>
+          <p><strong>{{ ui_edit("dashboard.product_label", "Sous-ensemble") }} :</strong> {{ product.produit }}</p>
+          <p><strong>{{ ui_edit("dashboard.status_label", "Statut") }} :</strong> {{ product.statut }}</p>
+          <p>{{ ui_edit("dashboard.last_update", "Dernière modification") }} : {{ product.updated_by_username or product.updated_by or "system" }} — {{ product.updated_at | local_datetime }}</p>
+          <div class="dash-search-actions">
+            <a class="ds-btn ds-btn-red ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("nav.quality", "Contrôle qualité") }}</a>
+            <a class="ds-btn ds-btn-green ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">
+              {% if is_admin %}{{ ui_edit("dashboard.modify_article", "Modifier fiche") }}{% else %}{{ ui_edit("dashboard.fill_sheet", "Renseigner fiche") }}{% endif %}
+            </a>
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a>
+          </div>
+        {% else %}
+          <div class="dash-alert-warn">
+            <span class="material-symbols-rounded" aria-hidden="true">info</span>
+            {{ ui_edit("dashboard.no_active_product", "Aucun produit actif trouvé pour ce numéro.") }}
+          </div>
+          {% if is_admin %}
+            <a class="ds-btn ds-btn-green ds-btn-sm dash-search-create" href="{{ path('/products/create', sn=serial_recherche) }}">{{ ui_edit("dashboard.create_assign", "Créer / affecter ce numéro") }}</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
   {# ── Vue rapide — personnalisable par utilisateur (v2.29.0) ──
      Chaque bouton peut être masqué via « Personnaliser » (mémorisé par compte).
      Toggle via <details> natif : pas de JS (CSP stricte script-src 'self'). #}
@@ -140,47 +181,6 @@
     </div>
 
   </div>{# /dash-grid #}
-
-  {# ── Recherche produit ── #}
-  <div class="dash-search-panel">
-    <div class="dash-search-title">{{ ui_edit("dashboard.search_title", "Recherche produit") }}</div>
-    <form method="get" action="/admin">
-      <div class="dash-search-row">
-        <input name="sn" placeholder="{{ ui_text('dashboard.search_placeholder', 'Exemple : AA0057') }}"
-               value="{{ serial_recherche }}" aria-label="{{ ui_edit('dashboard.search_serial', 'Numéro de série') }}">
-        <button class="dash-search-btn" type="submit">
-          <span class="material-symbols-rounded" aria-hidden="true">search</span>
-          {{ ui_edit("dashboard.search_button", "Rechercher") }}
-        </button>
-      </div>
-    </form>
-
-    {% if serial_recherche %}
-      <div class="dash-search-result">
-        {% if product %}
-          <h3>{{ product.serial }}</h3>
-          <p><strong>{{ ui_edit("dashboard.product_label", "Sous-ensemble") }} :</strong> {{ product.produit }}</p>
-          <p><strong>{{ ui_edit("dashboard.status_label", "Statut") }} :</strong> {{ product.statut }}</p>
-          <p>{{ ui_edit("dashboard.last_update", "Dernière modification") }} : {{ product.updated_by_username or product.updated_by or "system" }} — {{ product.updated_at | local_datetime }}</p>
-          <div class="dash-search-actions">
-            <a class="ds-btn ds-btn-red ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("nav.quality", "Contrôle qualité") }}</a>
-            <a class="ds-btn ds-btn-green ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">
-              {% if is_admin %}{{ ui_edit("dashboard.modify_article", "Modifier fiche") }}{% else %}{{ ui_edit("dashboard.fill_sheet", "Renseigner fiche") }}{% endif %}
-            </a>
-            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a>
-          </div>
-        {% else %}
-          <div class="dash-alert-warn">
-            <span class="material-symbols-rounded" aria-hidden="true">info</span>
-            {{ ui_edit("dashboard.no_active_product", "Aucun produit actif trouvé pour ce numéro.") }}
-          </div>
-          {% if is_admin %}
-            <a class="ds-btn ds-btn-green ds-btn-sm dash-search-create" href="{{ path('/products/create', sn=serial_recherche) }}">{{ ui_edit("dashboard.create_assign", "Créer / affecter ce numéro") }}</a>
-          {% endif %}
-        {% endif %}
-      </div>
-    {% endif %}
-  </div>
 
   {# ── Sous-ensembles à créer (admin) ── #}
   {% if is_admin and product_alerts %}

@@ -449,7 +449,11 @@ class QualityControlRule(Base):
     # assets publics). ``procedure_pdf_filename`` sert d'indicateur « a un PDF »
     # sans charger le BLOB.
     help_text: Mapped[str | None] = mapped_column(Text)
-    procedure_pdf: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # LONGBLOB sur MariaDB (LargeBinary seul = BLOB 64 Ko, trop petit pour un vrai
+    # PDF de procédure → erreur 1406 « Data too long » à l'upload, cf. recette prod).
+    procedure_pdf: Mapped[bytes | None] = mapped_column(
+        LargeBinary().with_variant(mysql.LONGBLOB(), "mysql")
+    )
     procedure_pdf_filename: Mapped[str | None] = mapped_column(String(200))
     procedure_pdf_content_type: Mapped[str | None] = mapped_column(String(100))
     created_by_user_id: Mapped[int | None] = mapped_column(

@@ -111,13 +111,32 @@
           </thead>
           <tbody>
             {% for log in logs %}
+              {% set changes = readable_log_changes(log.ancienne_valeur, log.nouvelle_valeur) %}
               <tr>
                 <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ log.created_at | local_datetime }}</td>
                 <td style="font-size:13px">{{ log.action }}</td>
                 <td style="font-size:13px">{{ log.username or "system" }}</td>
                 <td style="font-size:12.5px;color:var(--text-muted)">{{ log.role or "" }}</td>
-                <td><pre class="log-value">{{ log.ancienne_valeur or "" }}</pre></td>
-                <td><pre class="log-value">{{ log.nouvelle_valeur or "" }}</pre></td>
+                {# BUG-6 : diff lisible (champs modifiés + libellés) au lieu du JSON brut ;
+                   repli sur le brut si la valeur n'est pas un instantané exploitable. #}
+                <td>
+                  {% if changes is none %}
+                    <pre class="log-value">{{ log.ancienne_valeur or "" }}</pre>
+                  {% elif changes %}
+                    <ul style="margin:0;padding-left:0;list-style:none;font-size:12.5px">
+                      {% for c in changes %}<li><strong style="color:var(--text-muted)">{{ c.label }}</strong> : {{ c.before }}</li>{% endfor %}
+                    </ul>
+                  {% else %}<span style="color:var(--text-muted)">—</span>{% endif %}
+                </td>
+                <td>
+                  {% if changes is none %}
+                    <pre class="log-value">{{ log.nouvelle_valeur or "" }}</pre>
+                  {% elif changes %}
+                    <ul style="margin:0;padding-left:0;list-style:none;font-size:12.5px">
+                      {% for c in changes %}<li><strong style="color:var(--text-muted)">{{ c.label }}</strong> : {{ c.after }}</li>{% endfor %}
+                    </ul>
+                  {% else %}<span style="color:var(--text-muted)">—</span>{% endif %}
+                </td>
               </tr>
             {% endfor %}
           </tbody>

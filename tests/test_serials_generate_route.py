@@ -136,3 +136,30 @@ def test_generate_without_prefix_continues_sequence(client, factory):
     )
 
     assert _serials(factory) == ["0000001", "0000002", "0000003", "0000004"]
+
+
+def test_large_generation_keeps_session_cookie_small(client, factory):
+    """BUG-1 (recette prod) : un gros lot ne doit PAS gonfler le cookie de session
+    (sinon le reverse proxy renvoie une page d'erreur). Les résultats sont
+    reconstruits depuis la base à l'affichage, pas stockés en session."""
+    username, password = _seed_admin(factory)
+    _login(client, username, password)
+
+    _, token = _csrf(client)
+    response = client.post(
+        "/serials/generate",
+        data={"csrf_token": token, "prefixe": "", "numero_depart": "", "quantite": "50"},
+        follow_redirects=False,
+    )
+    assert response.status_code in (302, 303), response.text
+
+    # Le Set-Cookie de session reste petit (l'ancienne version y stockait les 50
+    # lignes de résultat avec leurs URLs → plusieurs Ko).
+    set_cookie = response.headers.get("set-cookie", "")
+    assert len(set_cookie) < 2000, f"cookie de session trop gros ({len(set_cookie)} o)"
+
+    # La page de résultat affiche bien les 50 numéros (reconstruits depuis la base).
+    page = client.get("/serials/generate")
+    assert page.status_code == 200
+    assert "0000001" in page.text
+    assert "0000050" in page.text

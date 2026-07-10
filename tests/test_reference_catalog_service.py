@@ -126,6 +126,51 @@ def test_save_attribute_classes_creates_reference_scoped_field(catalog_env):
     assert "Fréquence HF" not in without_ref
 
 
+def test_new_field_options_accepts_plus_valeur_list_and_comma_fallback(catalog_env):
+    """BUG-3 (recette prod) : l'éditeur « + valeur » soumet ``new_field_options[]``
+    (valeurs individuelles) ; l'ancienne saisie « séparées par des virgules »
+    (``new_field_options``) reste acceptée. Les deux créent un menu multi-valeurs."""
+    from app.domain.repositories import ProductFieldRepository
+
+    db, service, refs, user, cat = catalog_env
+
+    # Forme « + valeur » : valeurs individuelles (new_field_options[]).
+    service.save_attribute_classes(
+        FakeForm(
+            {
+                "new_field_label": "Couleur",
+                "new_field_category_id": str(cat.id),
+                "new_field_entry_stage": "production",
+                "new_field_active": "1",
+                "new_field_order": "0",
+            },
+            {"new_field_options[]": ["Rouge", "Bleu", "Vert"]},
+        ),
+        user,
+    )
+    db.flush()
+
+    # Rétro-compatibilité : ancienne saisie « virgules » (new_field_options).
+    service.save_attribute_classes(
+        FakeForm(
+            {
+                "new_field_label": "Finition",
+                "new_field_category_id": str(cat.id),
+                "new_field_entry_stage": "production",
+                "new_field_active": "1",
+                "new_field_order": "0",
+                "new_field_options": "Mat, Brillant",
+            }
+        ),
+        user,
+    )
+    db.flush()
+
+    fields = {f["label"]: f for f in ProductFieldRepository(db).active_specific_fields(cat.id)}
+    assert fields["Couleur"]["options"] == ["Rouge", "Bleu", "Vert"]
+    assert fields["Finition"]["options"] == ["Mat", "Brillant"]
+
+
 def test_archive_then_delete_reference_via_service(catalog_env):
     db, service, refs, user, cat = catalog_env
     ref = refs.add(cat.id, "TPN52", "d")

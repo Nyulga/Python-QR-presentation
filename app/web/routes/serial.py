@@ -75,6 +75,29 @@ def _serial_url(serial: str, db: Session) -> str:
     )
 
 
+def _generation_result_rows(db: Session, generation_id: object) -> list[dict[str, Any]]:
+    """Reconstruit les lignes de résultat d'une génération depuis la base.
+
+    BUG-1 (recette prod) : la liste des résultats n'est plus stockée dans le cookie
+    de session (un gros lot dépassait le tampon d'en-têtes du reverse proxy → page
+    d'erreur). On ne mémorise que l'id de génération ; l'affichage relit les numéros
+    ici. Numéros fraîchement générés → non affectés.
+    """
+    try:
+        gen_id = int(generation_id)
+    except (TypeError, ValueError):
+        return []
+    return [
+        {
+            "serial": item.serial,
+            "produit": UNASSIGNED_PRODUCT,
+            "statut": UNASSIGNED_STATUS,
+            "url": _serial_url(item.serial, db),
+        }
+        for item in SerialGenerationRepository(db).items(gen_id)
+    ]
+
+
 @router.get("/serials/generate", name="serials_generate")
 async def serials_generate(
     request: Request,
@@ -107,7 +130,9 @@ async def serials_generate(
             "last_serial_preview": last_generation.last_serial if last_generation else "",
             "message": request.session.pop("generate_message", ""),
             "errors": request.session.pop("generate_errors", []),
-            "result": request.session.pop("generate_result", []),
+            "result": _generation_result_rows(
+                db, request.session.pop("generate_result_gen_id", None)
+            ),
             "default_quantity": "",
             "quantity_placeholder": DEFAULT_SERIAL_QUANTITY,
             "last_generation": last_generation,
@@ -128,20 +153,15 @@ async def serials_generate_store(request: Request, db: Session = Depends(get_db)
 
     # Génération + insertion + journal + commit/rollback : couche application.
     serials, errors, generation_id = generer_numeros_serie(db, user, form)
-    result = [
-        {
-            "serial": serial,
-            "produit": UNASSIGNED_PRODUCT,
-            "statut": UNASSIGNED_STATUS,
-            "url": _serial_url(serial, db),
-        }
-        for serial in serials
-    ]
     if generation_id:
         request.session["last_generation_id"] = generation_id
-    request.session["generate_message"] = f"{len(result)} numero(s) genere(s)."
+        # BUG-1 (recette prod) : on ne stocke QUE l'id de génération dans le cookie
+        # de session — la liste complète (avec URLs) faisait exploser la taille du
+        # cookie sur un gros lot → le reverse proxy renvoyait une page d'erreur. La
+        # vue GET reconstruit les résultats depuis la base (``_generation_result_rows``).
+        request.session["generate_result_gen_id"] = generation_id
+    request.session["generate_message"] = f"{len(serials)} numero(s) genere(s)."
     request.session["generate_errors"] = errors
-    request.session["generate_result"] = result
     return redirect_to("/serials/generate")
 
 

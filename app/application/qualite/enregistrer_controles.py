@@ -1,13 +1,15 @@
 """Cas d'usage : enregistrement d'un lot de contrôles qualité (fin de fab web).
 
 Couche : application. Module métier : contrôle qualité.
-Porte la transaction de l'action « Enregistrer les contrôles » : pour chaque
-produit sélectionné, (ré)affecte éventuellement le sous-ensemble, calcule le plan
-QC de l'étape courante, enregistre le contrôle, met à jour le statut produit
-(OK → fiche de fin de fab ; KO → non conforme ; étape suivante sinon) et
-journalise — le tout dans une transaction unique (succès partiel : les produits en
-erreur sont ignorés avec un message). Extrait de la route ``POST /quality/save``
-(SKILL §10/§15).
+Porte la transaction de l'action « Enregistrer les contrôles ». L'écran QC
+enregistre UNIQUEMENT les contrôles : l'affectation du sous-ensemble se fait à
+l'affectation/scan, jamais ici (le save ne réaffecte plus, ne réinitialise plus
+le contrôle par effet de bord). Pour chaque produit renseigné : résout le plan QC
+(règles sous-ensemble + famille + RÉFÉRENCE), enregistre le contrôle, met à jour
+le statut produit (OK → fiche de fin de fab ; KO → non conforme ; étape suivante
+sinon) et journalise — le tout dans une transaction unique (succès partiel : les
+produits en erreur sont ignorés avec un message ; les lignes laissées « à
+contrôler » sont ignorées). Extrait de la route ``POST /quality/save`` (SKILL §10/§15).
 
 Comme les autres cas d'usage web, reçoit le ``form`` soumis (mapping lecture seule) :
 compromis pragmatique assumé pour ne pas pré-extraire les dizaines de clés
@@ -25,25 +27,19 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.application.catalogue import _selected_category
 from app.core.security import normalize_serial
 from app.domain.constants import (
-    ADMIN_ROLES,
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
-    MISSING_ARTICLE_CHOICE,
     NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_KO,
     QUALITY_OK,
     UNASSIGNED_PRODUCT,
-    is_missing_article_choice,
 )
 from app.domain.models import User
 from app.domain.quality_details import legacy_quality_columns, quality_value
 from app.domain.repositories import (
-    CategoryRepository,
-    ProductAlertRepository,
     ProductLogger,
     ProductRepository,
     QualityControlRepository,
@@ -103,11 +99,8 @@ def enregistrer_controles_qualite(db: Session, user: User, form) -> ResultatCont
     """
     serials = [normalize_serial(value) for value in form.getlist("serial[]")]
     commentaires = list(form.getlist("commentaire_qualite[]"))
-    product_names = list(form.getlist("produit[]"))
-    product_news = list(form.getlist("produit_new[]"))
     quality_steps = list(form.getlist("quality_step[]"))
     products = ProductRepository(db)
-    categories_repo = CategoryRepository(db)
     quality_controls = QualityControlRepository(db)
     quality_rules = QualityControlRuleRepository(db)
     logger = ProductLogger(db)
@@ -121,54 +114,27 @@ def enregistrer_controles_qualite(db: Session, user: User, form) -> ResultatCont
             result.errors.append(f"{serial} : produit actif introuvable.")
             result.attention_serials.append(serial)
             continue
-        product_select = str(product_names[index] if index < len(product_names) else "").strip()
-        product_new = str(product_news[index] if index < len(product_news) else "").strip()
-        product_name, product_category_id = _selected_category(
-            categories_repo,
-            product_select,
-            product_new if user.role in ADMIN_ROLES else "",
-        )
-        if is_missing_article_choice(product_name):
-            ProductAlertRepository(db).create_missing_article(
-                serial,
-                user,
-                MISSING_ARTICLE_CHOICE,
-                commentaires[index] if index < len(commentaires) else "",
-            )
-            logger.log(
-                user,
-                serial,
-                "missing_article_alert",
-                product_dict(product),
-                {"requested": MISSING_ARTICLE_CHOICE},
-            )
-            result.alerted += 1
-            continue
-        if product_name and product_name != UNASSIGNED_PRODUCT and product_name != product.produit:
-            old_product_snapshot = product_dict(product)
-            assignment_action = "assigned" if product.produit == UNASSIGNED_PRODUCT else "updated"
-            products.assign_category(serial, product_name, user, product_category_id)
-            quality_controls.reset_for_serial(serial, user)
-            db.flush()
-            db.expire_all()
-            logger.log(
-                user,
-                serial,
-                assignment_action,
-                old_product_snapshot,
-                products.find_active_by_serial(serial),
-            )
-            product = products.find_active_by_serial(serial)
-        if not product or product.produit == UNASSIGNED_PRODUCT:
-            result.errors.append(f"{serial} : choisis le sous-ensemble avant d'enregistrer le controle.")
+        # Écran QC = enregistrer les contrôles UNIQUEMENT (recette prod 2026-07).
+        # L'affectation du sous-ensemble se fait à l'affectation/scan (fiche produit),
+        # jamais ici : le save ne réaffecte plus et ne réinitialise plus le contrôle
+        # par effet de bord (l'ancienne réaffectation `reset_for_serial` pouvait
+        # effacer un contrôle en cas de simple renommage de sous-ensemble). Un produit
+        # non affecté doit d'abord être affecté ailleurs.
+        if product.produit == UNASSIGNED_PRODUCT:
+            result.errors.append(f"{serial} : affecte le sous-ensemble avant d'enregistrer le controle.")
             result.attention_serials.append(serial)
             continue
 
+        commentaire = str(commentaires[index] if index < len(commentaires) else "").strip()
         old = quality_controls.find_by_serial(serial)
+        # RÉFÉRENCE incluse : sinon les règles scopées référence sont ignorées au save
+        # (alors que l'affichage les résout) → « aucun contrôle = OK » et un « Non
+        # conforme » bloquant passerait quand même (recette prod BUG-7).
         rules = quality_rules.active_for_product_ids(
             product.sous_ensemble_id,
             product.product_family_id,
             product.produit,
+            reference_id=product.reference_id,
         )
         old_plan = QualityControlRuleRepository.quality_plan(rules, old)
         try:
@@ -181,6 +147,13 @@ def enregistrer_controles_qualite(db: Session, user: User, form) -> ResultatCont
             if QualityControlRuleRepository._step_order(rule.get("step_order")) == step_order
         ]
         details = _quality_details_from_form(form, serial, current_rules, step_order)
+        # Ligne laissée entièrement sur « à contrôler » (aucune valeur OK/KO saisie) et
+        # sans commentaire : on l'ignore — aucune écriture, aucun changement de statut
+        # (recette prod BUG-5 : un lot affiché ne doit pas « traiter » les non-remplis).
+        if not commentaire and not any(
+            detail.get("value") in (QUALITY_OK, QUALITY_KO) for detail in details
+        ):
+            continue
         merged_details = QualityControlRuleRepository.merge_step_details(
             old.get("checks") if old else [],
             details,
@@ -203,7 +176,7 @@ def enregistrer_controles_qualite(db: Session, user: User, form) -> ResultatCont
                 "current_step": next_plan["current_step"] or 1,
                 "total_steps": next_plan["total_steps"],
                 "completed_steps": next_plan["completed_steps"],
-                "commentaire": commentaires[index] if index < len(commentaires) else "",
+                "commentaire": commentaire,
                 "updated_by": user.username,
             }
         )
