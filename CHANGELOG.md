@@ -1,5 +1,22 @@
 # Changelog
 
+## Mobile 0.9.64 (vc74)
+
+**feat(mobile) : photos d'emballage à l'expédition — capture + upload (#9).**
+
+Partie Kotlin de la feature #9 (le back-end est livré en 2.69.0 ; contrat dans
+`docs/ai/missions/MISSION_9_PHOTOS_EMBALLAGE_MOBILE.md`).
+- après la création d'un **bon de livraison** (`/api/mobile/ship`), l'app propose
+  un écran **« Photos d'emballage »** : **Appareil photo** (capture) ou **Galerie**
+  (sélection multiple via le sélecteur système, sans permission de stockage) ;
+- chaque photo est **redimensionnée sur l'appareil** (≤ 1600 px, JPEG qualité 80,
+  `PackagingPhotoScaling`/`PackagingPhotoResizer`) puis envoyée en **multipart** à
+  `POST /api/mobile/delivery-note/{serial}/photo` ; le **compteur** renvoyé par le
+  serveur s'affiche, les refus (`ok:false`) sont montrés à l'opérateur ;
+- **lecture seule** côté mobile : la consultation/suppression des photos se fait
+  côté intranet. Aucun changement des contrats QC/expédition existants ;
+- filet de tests JVM pur (`PackagingPhotoScalingTest`).
+
 ## 2.73.0
 
 **feat(bugs) : Lot 7 (dernier lot) de la campagne journal de bugs → observabilité — événements système, export JSON, liens GitHub (pas de migration).**

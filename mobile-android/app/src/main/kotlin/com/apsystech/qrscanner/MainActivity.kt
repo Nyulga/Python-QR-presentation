@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Bundle
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -22,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.view.PreviewView
@@ -67,6 +69,7 @@ import com.apsystech.qrscanner.ui.ManufacturingScreenRenderer
 import com.apsystech.qrscanner.ui.ManufacturingStockEditor
 import com.apsystech.qrscanner.ui.NativeScreenBuilder
 import com.apsystech.qrscanner.ui.NativeUiHost
+import com.apsystech.qrscanner.ui.PackagingPhotosRenderer
 import com.apsystech.qrscanner.ui.ProductAssignmentEditor
 import com.apsystech.qrscanner.ui.ProductEditorRenderer
 import com.apsystech.qrscanner.ui.QualityOverwriteWarning
@@ -87,6 +90,9 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import java.io.File
@@ -285,6 +291,7 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       onUpdatePassword = ::updatePassword
     )
   }
+  private val packagingPhotosRenderer by lazy { PackagingPhotosRenderer(this) }
   private var currentIndex = -1
   private var activeSiteUrl = ""
   private var activeCsrfToken = ""
@@ -301,6 +308,14 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
   private var batchStage = BatchStage.SCANNING
   private var scannerMode = ScannerMode.PRODUCTION_BATCH
   private var currentNativeScreen: (() -> Unit)? = null
+
+  // Mission #9 : état de l'écran « Photos d'emballage » (BL en cours, compteur, statut, upload).
+  private var packagingDeliveryNote: String? = null
+  private var packagingFinishMessage: String = ""
+  private var packagingPhotoCount = 0
+  private var packagingStatus: String? = null
+  private var packagingBusy = false
+  private var pendingCameraPhotoUri: Uri? = null
 
   private val fallbackProducts = listOf(
     "Numéro de série non affecté",
@@ -328,6 +343,28 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       startCamera()
     } else {
       scanStatus.text = "Permission camera refusee"
+    }
+  }
+
+  // Mission #9 : capture appareil photo. Le fichier de sortie (partagé via FileProvider) est
+  // préparé avant le lancement ; au retour, on lit son URI pour redimensionner puis uploader.
+  private val takePackagingPhotoLauncher = registerForActivityResult(
+    ActivityResultContracts.TakePicture()
+  ) { success ->
+    val uri = pendingCameraPhotoUri
+    pendingCameraPhotoUri = null
+    if (success && uri != null) {
+      uploadPackagingPhotos(listOf(uri))
+    }
+  }
+
+  // Mission #9 : sélection multiple depuis la galerie (photo picker système, sans permission
+  // de stockage). Les URI reçues sont redimensionnées puis uploadées en série.
+  private val pickPackagingPhotosLauncher = registerForActivityResult(
+    ActivityResultContracts.PickMultipleVisualMedia()
+  ) { uris ->
+    if (uris.isNotEmpty()) {
+      uploadPackagingPhotos(uris)
     }
   }
 
@@ -1399,8 +1436,16 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
           updateCsrf(response.csrfToken)
           renderScans()
           if (response.status == "ok") {
-            val bl = response.deliveryNoteSerial?.takeIf { it.isNotBlank() }?.let { "Bon de livraison $it — " }.orEmpty()
-            finishBatchLot("$bl${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}.")
+            val blSerial = response.deliveryNoteSerial?.takeIf { it.isNotBlank() }
+            val bl = blSerial?.let { "Bon de livraison $it — " }.orEmpty()
+            val message = "$bl${response.shipped} produit(s) expedie(s) pour la commande ${payload.orderNumber}."
+            // Mission #9 : proposer les photos d'emballage tant qu'un BL a été créé ;
+            // sinon (cas limite), on termine le lot comme avant.
+            if (blSerial != null) {
+              showPackagingPhotosScreen(blSerial, message)
+            } else {
+              finishBatchLot(message)
+            }
           } else {
             showLogisticsMessage(response.message ?: "Expedition impossible")
           }
@@ -2660,6 +2705,156 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
       message = message,
       onQuit = { showMenuScreen() }
     )
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mission #9 : photos d'emballage attachées au bon de livraison (traçabilité interne).
+  // ---------------------------------------------------------------------------
+
+  /** Ouvre l'écran « Photos d'emballage » pour le BL [deliveryNote] créé à l'expédition. */
+  private fun showPackagingPhotosScreen(deliveryNote: String, finishMessage: String) {
+    packagingDeliveryNote = deliveryNote
+    packagingFinishMessage = finishMessage
+    packagingPhotoCount = 0
+    packagingStatus = null
+    packagingBusy = false
+    pendingCameraPhotoUri = null
+    renderPackagingPhotosScreen()
+    refreshPackagingPhotoCount()
+  }
+
+  private fun renderPackagingPhotosScreen() {
+    val deliveryNote = packagingDeliveryNote ?: return
+    nativeContent.removeAllViews()
+    packagingPhotosRenderer.render(
+      deliveryNote = deliveryNote,
+      count = packagingPhotoCount,
+      status = packagingStatus,
+      busy = packagingBusy,
+      onTakePhoto = ::capturePackagingPhoto,
+      onPickFromGallery = ::pickPackagingPhotos,
+      onDone = { finishPackagingPhotos() }
+    )
+  }
+
+  /** « Terminer » : clôt le lot comme le ferait l'expédition classique. */
+  private fun finishPackagingPhotos() {
+    val message = packagingFinishMessage
+    packagingDeliveryNote = null
+    pendingCameraPhotoUri = null
+    finishBatchLot(message)
+  }
+
+  /** Prépare un fichier de sortie (partagé via FileProvider) puis lance l'appareil photo. */
+  private fun capturePackagingPhoto() {
+    if (packagingDeliveryNote == null) return
+    val dir = File(getExternalFilesDir("packaging") ?: filesDir, "capture").apply { mkdirs() }
+    val file = File(dir, "packaging_${System.currentTimeMillis()}.jpg")
+    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+    pendingCameraPhotoUri = uri
+    try {
+      takePackagingPhotoLauncher.launch(uri)
+    } catch (error: android.content.ActivityNotFoundException) {
+      pendingCameraPhotoUri = null
+      packagingStatus = "Aucune application appareil photo disponible."
+      renderPackagingPhotosScreen()
+    }
+  }
+
+  /** Ouvre le sélecteur système de photos (galerie, multi-sélection, sans permission). */
+  private fun pickPackagingPhotos() {
+    if (packagingDeliveryNote == null) return
+    pickPackagingPhotosLauncher.launch(
+      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+    )
+  }
+
+  /** Redimensionne puis envoie chaque photo au BL, en série ; met à jour compteur + statut. */
+  private fun uploadPackagingPhotos(uris: List<Uri>) {
+    val deliveryNote = packagingDeliveryNote ?: return
+    packagingBusy = true
+    packagingStatus = null
+    renderPackagingPhotosScreen()
+    lifecycleScope.launch {
+      var lastError: String? = null
+      var added = 0
+      for (uri in uris) {
+        val outcome = runCatching {
+          withContext(Dispatchers.IO) {
+            readJson(
+              api().uploadDeliveryNotePhoto(
+                deliveryNote,
+                buildPackagingPhotoPart(uri),
+                activeCsrfToken.toRequestBody("text/plain".toMediaTypeOrNull())
+              ),
+              DeliveryNotePhotoUploadResponse::class.java
+            )
+          }
+        }
+        outcome
+          .onSuccess { response ->
+            if (response.ok) {
+              added += 1
+              packagingPhotoCount = response.count
+            } else {
+              lastError = response.error ?: response.message ?: "Photo refusee"
+            }
+          }
+          .onFailure { lastError = it.localizedMessage ?: "Upload impossible" }
+      }
+      packagingBusy = false
+      packagingStatus = when {
+        lastError != null && added > 0 -> "$added photo(s) ajoutee(s). Dernier refus : $lastError"
+        lastError != null -> lastError
+        added > 0 -> "$added photo(s) ajoutee(s)."
+        else -> null
+      }
+      renderPackagingPhotosScreen()
+    }
+  }
+
+  /** Construit la part multipart : version JPEG réduite si possible, sinon octets d'origine. */
+  private fun buildPackagingPhotoPart(uri: Uri): MultipartBody.Part {
+    val stamp = System.currentTimeMillis()
+    val resized = PackagingPhotoResizer.resizeToJpeg(contentResolver, uri)
+    if (resized != null) {
+      val body = resized.toRequestBody("image/jpeg".toMediaTypeOrNull())
+      return MultipartBody.Part.createFormData("photo", "packaging_$stamp.jpg", body)
+    }
+    // Repli : image non décodable (format exotique) → on relaie les octets d'origine tels quels,
+    // le serveur reste juge du format/taille.
+    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+      ?: throw IllegalStateException("Photo illisible")
+    val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+    val extension = when (mime) {
+      "image/png" -> "png"
+      "image/webp" -> "webp"
+      "image/heic", "image/heif" -> "heic"
+      else -> "jpg"
+    }
+    val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
+    return MultipartBody.Part.createFormData("photo", "packaging_$stamp.$extension", body)
+  }
+
+  /** Rafraîchit le compteur de photos depuis le serveur (au cas où le BL en aurait déjà). */
+  private fun refreshPackagingPhotoCount() {
+    val deliveryNote = packagingDeliveryNote ?: return
+    lifecycleScope.launch {
+      val result = runCatching {
+        withContext(Dispatchers.IO) {
+          readJson(
+            api().listDeliveryNotePhotos(deliveryNote),
+            DeliveryNotePhotosResponse::class.java
+          )
+        }
+      }
+      result.onSuccess { response ->
+        if (response.ok && packagingDeliveryNote == deliveryNote) {
+          packagingPhotoCount = response.count
+          renderPackagingPhotosScreen()
+        }
+      }
+    }
   }
 
   private fun showSerialGenerateScreen(prefix: String = "", width: Int = 7) {
