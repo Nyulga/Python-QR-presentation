@@ -128,10 +128,14 @@
               <input type="hidden" name="new_field_order" value="0">
               <div class="isp-opts" style="flex-basis:100%">
                 <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
-                <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
-                <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+                <div class="isp-optlist"></div>
+                <div class="isp-optadd">
+                  <input class="isp-optinput" name="new_field_options" data-isp-optbase="new_field_options" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter une valeur, ex : V4') }}" maxlength="80">
+                  <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-isp-optadd>+ {{ ui_text('attributes.add_value', 'valeur') }}</button>
+                </div>
+                <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre. Ajoutez-en autant que nécessaire.') }}</p>
               </div>
-              <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">{{ ui_edit('attributes.add_class', 'Ajouter') }}</button>
+              <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit"><span class="material-symbols-rounded" aria-hidden="true">save</span> {{ ui_edit('attributes.create_class', "Créer l'information") }}</button>
             </div>
           </div>
 
@@ -226,10 +230,14 @@
                   <input type="hidden" name="new_field_order" value="0">
                   <div class="isp-opts" style="flex-basis:100%">
                     <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
-                    <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
-                    <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+                    <div class="isp-optlist"></div>
+                    <div class="isp-optadd">
+                      <input class="isp-optinput" name="new_field_options" data-isp-optbase="new_field_options" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter une valeur, ex : V4') }}" maxlength="80">
+                      <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-isp-optadd>+ {{ ui_text('attributes.add_value', 'valeur') }}</button>
+                    </div>
+                    <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre. Ajoutez-en autant que nécessaire.') }}</p>
                   </div>
-                  <button class="isp-btn isp-btn--ghost isp-btn--sm" type="submit">{{ ui_edit('attributes.add_class', 'Ajouter') }}</button>
+                  <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit"><span class="material-symbols-rounded" aria-hidden="true">save</span> {{ ui_edit('attributes.create_class', "Créer l'information") }}</button>
                 </div>
               </div>
 
@@ -362,10 +370,14 @@
                         <input type="hidden" name="new_field_order" value="0">
                         <div class="isp-opts" style="flex-basis:100%">
                           <span class="isp-add__label">{{ ui_text('attributes.dropdown_values', 'Choix du menu déroulant :') }}</span>
-                          <input class="isp-optinput" name="new_field_options" placeholder="{{ ui_text('attributes.elements_inline_ph', 'Valeurs séparées par des virgules (ex : Rouge, Bleu, Vert)') }}">
-                          <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre.') }}</p>
+                          <div class="isp-optlist"></div>
+                          <div class="isp-optadd">
+                            <input class="isp-optinput" name="new_field_options" data-isp-optbase="new_field_options" placeholder="{{ ui_text('attributes.add_element_placeholder', 'Ajouter une valeur, ex : V4') }}" maxlength="80">
+                            <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-isp-optadd>+ {{ ui_text('attributes.add_value', 'valeur') }}</button>
+                          </div>
+                          <p class="isp-opt-hint">{{ ui_help('attributes.free_text_hint', 'Aucune valeur = champ de saisie libre. Ajoutez-en autant que nécessaire.') }}</p>
                         </div>
-                        <button class="isp-btn isp-btn--dashed isp-btn--sm" type="submit">+ {{ ui_text("attributes.add_information", "information") }}</button>
+                        <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit"><span class="material-symbols-rounded" aria-hidden="true">save</span> {{ ui_edit('attributes.create_class', "Créer l'information") }}</button>
                       </div>
                     </div>
                   </form>

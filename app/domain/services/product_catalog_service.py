@@ -213,7 +213,14 @@ class ProductCatalogService:
         changed = self.fields.update_fields(updates)
         new_label = str(form.get("new_field_label", "")).strip()
         if new_label:
-            new_options = str(form.get("new_field_options", "")).strip()
+            # BUG-3 (recette prod) : l'éditeur « + valeur » soumet des valeurs
+            # individuelles (``new_field_options[]``). On accepte AUSSI l'ancienne
+            # saisie « séparées par des virgules » (``new_field_options``) pour la
+            # rétro-compatibilité. ``_clean_options`` découpe ensuite sur , ; et
+            # retours ligne, et dédoublonne.
+            option_parts = [str(value) for value in form.getlist("new_field_options[]")]
+            option_parts.append(str(form.get("new_field_options", "")))
+            new_options = "\n".join(part for part in option_parts if part.strip())
             # Portée (v2.17.0) : new_field_category_id présent => champ spécifique à
             # ce sous-ensemble ; absent/0 => global. Même logique d'étape dans les
             # deux cas (general / production / logistique).
