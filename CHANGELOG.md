@@ -1,5 +1,39 @@
 # Changelog
 
+## Mobile 1.1.1 (vc102)
+
+**fix(mobile) : QC — plus d'étapes « par défaut » inventées + nettoyage (Lots 2 & 4-bis).**
+
+- **QC aligné sur le serveur (v2.64.0)** : le mobile **ne fabrique plus** de contrôles
+  « par défaut » (`Controle visuel/fonctionnel/etiquette`) quand aucune règle n'est
+  configurée. Un sous-ensemble / une référence **sans règle** = **aucun contrôle requis**
+  (le serveur fait passer le produit QC OK) ; l'écran l'indique (« validation directe »)
+  au lieu de présenter des étapes qui n'existent pas côté serveur. Les info-bulles
+  (`help_text`) et le PDF de procédure restent affichés quand le serveur les fournit.
+- **Nettoyage code mort** : suppression de `createBundle` + `BundleCreateRequest` /
+  `BundleCreateResponse` (méthode d'API jamais appelée depuis la v2.53.0, sans route
+  serveur correspondante).
+
+## Mobile 1.1.0 (vc101)
+
+**feat(mobile) : affectation par référence dans le flux de lot + alignement web (Lot 1).**
+
+Aligne l'affectation de lot (avant QC) sur la logique web :
+- on **affecte par sous-ensemble** ; la **famille produit est dérivée** du sous-ensemble
+  (affichée en lecture seule, plus saisie manuellement) ;
+- une fois le sous-ensemble choisi, l'opérateur choisit une **référence** parmi celles du
+  sous-ensemble (**code + désignation**), alimentée par le `reference_tree` du serveur ;
+- la **référence est obligatoire** dès que le sous-ensemble en propose (garde-fou identique
+  à l'éditeur produit) ;
+- `SaveScanItem` transmet désormais `reference_id` → le produit affecté porte sa référence,
+  ce qui **débloque la résolution des règles QC propres à la référence** (déjà prête côté
+  serveur, `active_by_product_ids`).
+- **SOLID/DRY** : cascade « sous-ensemble → références » factorisée dans un composant
+  réutilisable `ReferenceSelector`, partagé par l'éditeur produit et l'écran de lot.
+
+⚠️ Nécessite le complément back-end : `save_scan_item` doit lire/persister `reference_id`
+par item (cf. `docs/ai/DEMANDE_INTEGRATION_ALIGNEMENT_save_scan_item.md`).
+
 ## 1.0.1
 
 **fix(mobile↔back) : `save_scan_item` persiste `reference_id` (alignement mobile).**
