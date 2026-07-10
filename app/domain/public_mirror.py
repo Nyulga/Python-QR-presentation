@@ -239,34 +239,6 @@ def read_public_bundle_by_token(public_token: str) -> dict[str, Any] | None:
     return _map_public_bundle_row(row)
 
 
-def read_public_bundle(serial: str) -> dict[str, Any] | None:
-    """Retourne le bundle public miroir par numéro (interne/tests) ou None.
-
-    Le chemin PUBLIC officiel passe désormais par ``read_public_bundle_by_token``.
-    """
-    engine = mirror_public_engine()
-    if not serial or engine is None:
-        return None
-    try:
-        with engine.connect() as connection:
-            row = connection.execute(
-                text(
-                    """
-                    SELECT serial, label, payload_json, synced_at
-                    FROM mirror_public_bundles
-                    WHERE serial = :serial
-                    LIMIT 1
-                    """
-                ),
-                {"serial": serial},
-            ).mappings().first()
-    except SQLAlchemyError:
-        return None
-    if row is None:
-        return None
-    return _map_public_bundle_row(row, serial)
-
-
 def _render_public_template(template: str, values: dict[str, str]) -> str:
     clean_template = str(template or "")
     try:

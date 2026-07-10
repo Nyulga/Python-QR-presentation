@@ -36,27 +36,6 @@ from app.web.routes.routing import redirect_to
 router = APIRouter()
 
 
-def resolve_shortcut_urls(
-    request: Request, items: list[dict[str, object]]
-) -> list[dict[str, object]]:
-    """Ajoute à chaque raccourci son chemin interne (``url``) résolu par nom de route.
-
-    Utilise ``request.url_path_for`` (API Starlette) plutôt qu'une URL en dur :
-    aucune URL libre n'apparaît jamais. Si un nom de route du registre n'existe
-    pas (route renommée/supprimée), le raccourci est silencieusement écarté —
-    filet de sécurité contre un lien mort sur le tableau de bord.
-    """
-
-    resolved: list[dict[str, object]] = []
-    for item in items:
-        try:
-            url = request.url_path_for(str(item["route_name"]))
-        except Exception:
-            continue
-        resolved.append({**item, "url": str(url)})
-    return resolved
-
-
 @router.get("/raccourcis", name="shortcuts_manage")
 async def shortcuts_manage(request: Request, msg: str = "", db: Session = Depends(get_db)):
     """Page de personnalisation : raccourcis actuels + raccourcis ajoutables."""

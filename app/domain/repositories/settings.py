@@ -63,9 +63,6 @@ class AppSettingRepository(
     def qr_url_template(self) -> str:
         return self.DEFAULT_QR_URL_TEMPLATE
 
-    def set_qr_url_template(self, template: str, user: User) -> None:
-        return None
-
     def public_base_url(self, env_fallback: str = "") -> str:
         """URL publique des fiches/QR : override saisi en base si present, sinon .env."""
         stored = str(self.get(self.PUBLIC_BASE_URL, "") or "").strip().rstrip("/")

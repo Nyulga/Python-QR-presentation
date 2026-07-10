@@ -842,10 +842,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
     if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showProducts() else showProductsScreen()
   }
 
-  private fun openManufacturingScreen() {
-    if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showManufacturing() else showManufacturingScreen()
-  }
-
   private fun openQualityScreen() {
     if (BuildConfig.OFFLINE_DEMO) demoScreenPresenter.showQuality() else showQualityScreen()
   }
@@ -1082,58 +1078,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
         demoScreenPresenter.showManufacturing()
       }
       BatchStage.ASSIGNED -> demoScreenPresenter.showQuality()
-    }
-  }
-
-  private fun handleScanWorkflow(serial: String) {
-    scanStatus.text = "Analyse du numero : $serial"
-    lifecycleScope.launch {
-      val result = runCatching {
-        withContext(Dispatchers.IO) {
-          readJson(api().checkScan(serial), ScanCheckResponse::class.java)
-        }
-      }
-      result
-        .onSuccess { response ->
-          // M20 : suffixe reference (code + designation) affiche sur le scan quand le
-          // produit en a une. Vide si non affecte ou backend sans References.
-          val refInfo = response.referenceCode
-            ?.takeIf { it.isNotBlank() }
-            ?.let { code ->
-              val desig = response.referenceDesignation?.takeIf { it.isNotBlank() }
-              if (desig != null) " — Ref. $code : $desig" else " — Ref. $code"
-            }
-            .orEmpty()
-          when {
-            response.needsProductType || response.status == "unassigned" -> {
-              addOfflineScan(serial)
-              scanStatus.text = "Numero non affecte : choisis le Produit et le sous-ensemble puis applique a la liste."
-            }
-            response.nonConforming || response.nextAction == "non_conforming" -> {
-              scanStatus.text = "$serial est non conforme.$refInfo Consulte la fiche pour le detail."
-              showDashboardScreen(serial)
-            }
-            response.needsManufacturingSheet || response.nextAction == "manufacturing_sheet" -> {
-              scanStatus.text = "$serial : fiche fin de fabrication a remplir avant stock.$refInfo"
-              showManufacturingScreen(listOf(serial))
-            }
-            response.readyForStock || response.nextAction == "move_to_stock" -> {
-              confirmMoveToStock(response.product)
-            }
-            response.needsQualityControl || response.nextAction == "quality_control" -> {
-              qualityOverwriteWarningPresenter.confirmIfNeeded(
-                warnings = qualityOverwriteWarnings(listOf(serial to response)),
-                onConfirm = { showQualityScreen(serial) }
-              )
-            }
-            else -> {
-              showDashboardScreen(serial)
-            }
-          }
-        }
-        .onFailure {
-          scanStatus.text = it.localizedMessage ?: "Analyse impossible"
-        }
     }
   }
 
@@ -1475,43 +1419,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
         null
       }
     }
-  }
-
-  private suspend fun saveLogisticsClientIfNeeded(
-    serials: List<String>,
-    client: String,
-    startCsrf: String
-  ): String {
-    val cleanClient = client.trim()
-    if (cleanClient.isBlank()) {
-      return startCsrf
-    }
-    var csrf = startCsrf
-    serials.forEach { serial ->
-      val product = batchProducts[serial] ?: return@forEach
-      val response = readJson(
-        api().saveProduct(
-          SaveProductRequest(
-            csrfToken = csrf,
-            serial = serial,
-            produit = product.produit.orEmpty(),
-            produitSelect = product.produit.orEmpty(),
-            sousEnsembleId = product.sousEnsembleId,
-            productFamilyId = product.productFamilyId,
-            statut = product.statut.orEmpty(),
-            emplacement = product.emplacement.orEmpty(),
-            client = cleanClient,
-            dateFab = product.dateFab.orEmpty(),
-            ordreFabrication = product.ordreFabrication.orEmpty(),
-            commentaire = product.commentaire.orEmpty()
-          )
-        ),
-        MobileDashboardResponse::class.java
-      )
-      csrf = response.csrfToken ?: csrf
-      response.product?.let { updated -> batchProducts[serial] = updated }
-    }
-    return csrf
   }
 
   private fun showLogisticsMessage(message: String) {
@@ -1929,67 +1836,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
         }
         .onFailure { error ->
           loginStatus.text = error.localizedMessage ?: "Connexion impossible"
-        }
-    }
-  }
-
-  private fun exportScansToSite() {
-    if (scans.isEmpty()) {
-      scanStatus.text = "Aucun scan a exporter"
-      return
-    }
-    if (activeSiteUrl.isBlank() || activeUsername.isBlank() || activePassword.isBlank()) {
-      showLoginScreen("Reconnecte-toi pour exporter")
-      return
-    }
-
-    exportSiteButton.isEnabled = false
-    scanStatus.text = "Envoi de la liste au site..."
-
-    lifecycleScope.launch {
-      val result = runCatching {
-        withContext(Dispatchers.IO) {
-          ApiClient.clearCookies()
-          val api = ApiClient.create(activeSiteUrl)
-          val session = parseJson(
-            readSiteResponse(api.login(LoginRequest(activeUsername, activePassword))),
-            SessionResponse::class.java
-          )
-          activeCsrfToken = session.csrfToken
-          activeClientOptions = cleanOptions(session.systemFieldOptions?.get("client"))
-          parseJson(
-            readSiteResponse(
-              api.saveScan(
-                SaveScanRequest(
-                  csrfToken = session.csrfToken,
-                  items = scans.map {
-                    SaveScanItem(
-                      serial = it.serial,
-                      produit = it.produit,
-                      statut = it.statut,
-                      client = it.client,
-                      dateFab = it.dateFab,
-                      commentaire = it.commentaire
-                    )
-                  }
-                )
-              )
-            ),
-            SaveScanResponse::class.java
-          )
-        }
-      }
-
-      exportSiteButton.isEnabled = scans.isNotEmpty()
-      result
-        .onSuccess { response ->
-          activeCsrfToken = response.csrfToken ?: activeCsrfToken
-          val alerted = response.results.count { it.status == "alerted" }
-          val refused = response.results.count { it.status != "saved" && it.status != "alerted" }
-          scanStatus.text = "Site : ${response.saved} enregistres, $alerted alertes, $refused refuses"
-        }
-        .onFailure { error ->
-          scanStatus.text = error.localizedMessage ?: "Envoi site impossible"
         }
     }
   }
@@ -2633,20 +2479,6 @@ class MainActivity : AppCompatActivity(), DemoScreenHost, NativeUiHost {
         )
       }
     }
-  }
-
-  private fun showBatchLocationDialog(serials: List<String>) {
-    val statuses = activeStatuses.ifEmpty { fallbackStatuses }.filter { it.isNotBlank() }
-    if (statuses.isEmpty()) {
-      finishBatchLot("Controle OK. Aucun statut disponible.")
-      return
-    }
-    batchDialogPresenter.showLocationChoice(
-      statuses = statuses,
-      defaultStatus = finishedManufacturingStatus,
-      onQuit = { showMenuScreen() },
-      onValidate = { status -> assignBatchStatus(serials, status) }
-    )
   }
 
   private fun assignBatchStatus(serials: List<String>, status: String) {
