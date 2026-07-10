@@ -184,6 +184,21 @@ Page `/admin/security-events` (superadmin uniquement) : filtres type/gravité/
 statut, détail rédigé, marquer traité/rouvrir, purge totale. Rétention
 `APSYS_SECURITY_EVENT_RETENTION_DAYS` (180 j par défaut).
 
+## Signalements utilisateurs (Lot 6 — table `user_bug_reports`)
+
+Permet à **n'importe quel utilisateur connecté** (pas seulement superadmin) de
+remonter un problème non technique sans message oral approximatif : ce qu'il
+faisait / attendait / a obtenu, la page concernée, le `request_id` courant
+(exposé aux templates via `current_request_id`, `app/core/templating.py::render()`).
+
+Formulaire `GET/POST /report-bug` (`app/web/routes/user_bug_reports.py`) —
+texte libre rédigé avant écriture (`signaler_bug()`, réutilise `redact()`).
+Consultation/gestion sur `/admin/user-bug-reports` (superadmin uniquement) :
+filtre par statut (`open`/`reviewed`), liaison manuelle vers une entrée
+`error_logs` (`lier_signalement()` refuse une cible inexistante avant toute
+écriture, `LinkedBugNotFoundError`), purge totale. Écritures via
+`app/application/journaux/user_bug_reports.py` (zéro commit en présentation).
+
 ## Suivi des lots
 
 Voir le tableau d'avancement dans la fiche mission. Lots livrés :
@@ -192,3 +207,4 @@ Voir le tableau d'avancement dans la fiche mission. Lots livrés :
 - **Lot 3** (v2.69.0, pas de migration) : contexte enrichi (route, user, environnement/version/commit, user-agent, referer) + redaction renforcée de la query string et du corps de requête.
 - **Lot 4** (v2.70.0, pas de migration) : interface admin complète (filtres/tri/compteurs), workflow de résolution (en cours/résolu/ignoré/doublon/rouvrir), export Markdown, purge sélective, badge dashboard.
 - **Lot 5** (v2.71.0, migration `0018_security_events`) : événements de sécurité distincts des bugs, page `/admin/security-events`, instrumentation additive de 5 points de contrôle.
+- **Lot 6** (v2.72.0, migration `0019_user_bug_reports`) : bouton « Signaler un bug » ouvert à tout utilisateur connecté, page `/admin/user-bug-reports` (superadmin), liaison manuelle vers un bug applicatif.

@@ -25,6 +25,7 @@ from app.domain.repositories.nameplate import NameplateRepository
 from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.error_log import ErrorLogRepository
 from app.domain.repositories.security_event import SecurityEventRepository
+from app.domain.repositories.user_bug_report import UserBugReportRepository
 from app.domain.repositories.layout import (
     PageModuleLayoutRepository,
     TableColumnLayoutRepository,
@@ -76,6 +77,7 @@ __all__ = [
     "SecurityEventRepository",
     "SerialGenerationRepository",
     "TableColumnLayoutRepository",
+    "UserBugReportRepository",
     "UserQuickViewRepository",
     "UserRepository",
     "UserShortcutRepository",

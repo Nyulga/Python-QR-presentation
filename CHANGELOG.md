@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.72.0
+
+**feat(bugs) : Lot 6 de la campagne journal de bugs → observabilité — signalements utilisateurs (migration 0019).**
+
+- **migration `0019_user_bug_reports`** : nouvelle table `user_bug_reports` (user_id, username, page, request_id, what_was_doing/expected/obtained, status, linked_error_log_id), ajoutée à `REQUIRED_MAIN_TABLES` (25 tables) ;
+- **bouton « Signaler un bug »** dans le chrome interne, ouvert à **tout utilisateur connecté** (pas seulement superadmin) : formulaire simple (`/report-bug`) capturant automatiquement la page courante et le `request_id` en cours ;
+- **texte libre rédigé avant écriture** (`app/application/journaux/user_bug_reports.py::signaler_bug`) via la redaction centralisée — un utilisateur peut coller un mot de passe par erreur ;
+- **page `/admin/user-bug-reports`** (superadmin uniquement) : filtre par statut, détail, marquer traité/rouvrir, **liaison manuelle vers une entrée `error_logs`** (validée : refuse une cible inexistante sans écriture, `LinkedBugNotFoundError`), purge totale ;
+- **`request_id` exposé aux templates** (`current_request_id` dans `app/core/templating.py::render()`) pour préremplir le formulaire ;
+- écritures via `app/application/journaux/user_bug_reports.py` (zéro commit en présentation, garde-fou vague3 vérifié vert) ;
+- **tests** : `tests/test_user_bug_reports.py` (18 cas) — création, redaction, liaison (cible valide/invalide/déliaison), statut, purge, droits (tout rôle connecté peut signaler ; consultation superadmin seule).
+
 ## 2.71.0
 
 **feat(bugs) : Lot 5 de la campagne journal de bugs → observabilité — événements de sécurité (migration 0018).**

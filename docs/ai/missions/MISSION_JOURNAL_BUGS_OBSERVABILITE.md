@@ -219,19 +219,27 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 - **Acceptation :** critère spéc §14 lot 5 — atteint (à l'exception de « hôte non autorisé »,
   documenté ci-dessus).
 
-### Lot 6 — Signalement utilisateur (v2.72.0, migration 0019)
+### Lot 6 — Signalement utilisateur (v2.72.0, migration 0019) — ✅ LIVRÉ 2026-07-09
 
 - **Modèle & agent :** Sonnet 5 — effort **moyen**.
 - **Migration 0019** : table `user_bug_reports` (quoi faisait / attendu / obtenu, page,
   request_id, user, created_at, statut simple, lien optionnel `error_log_id`) +
-  `REQUIRED_MAIN_TABLES`.
-- **Code** : bouton « Signaler un bug » dans le chrome interne (utilisateur connecté),
-  formulaire simple (capture page courante + request_id), page superadmin de consultation,
-  liaison manuelle vers une entrée `error_logs`. Champs libres rédigés par précaution
-  (un utilisateur peut coller un mot de passe).
-- **Tests** : création signalement (droits : tout utilisateur connecté), consultation
-  superadmin seulement, redaction du texte libre, liaison à un bug.
-- **Acceptation :** critère spéc §14 lot 6.
+  `REQUIRED_MAIN_TABLES` (25 tables). Livrée telle quelle.
+- **Code** : bouton « Signaler un bug » dans le chrome interne (`app/templates/base.html`),
+  ouvert à **tout utilisateur connecté** (`require_web_user(request, db)` sans restriction
+  de rôle) ; formulaire `GET/POST /report-bug` capturant automatiquement la page courante
+  (`request.url.path`) et le `request_id` (nouveau `current_request_id` exposé par
+  `app/core/templating.py::render()`) ; page superadmin de consultation
+  `/admin/user-bug-reports` (filtre statut, détail, liaison manuelle vers `error_logs`
+  avec validation de la cible — `LinkedBugNotFoundError` si inexistante, purge totale).
+  Champs libres rédigés par la redaction centralisée avant écriture
+  (`app/application/journaux/user_bug_reports.py::signaler_bug`).
+- **Architecture** : écritures via `app/application/journaux/user_bug_reports.py`
+  (nouveaux cas d'usage) — zéro commit en présentation, garde-fou vague3 vérifié vert.
+- **Tests** : `tests/test_user_bug_reports.py` (18 cas) — création (droits : les 3 rôles
+  peuvent signaler), redaction du texte libre, liaison (cible valide/invalide/déliaison,
+  jamais de 500 sur une cible manquante), statut, purge, consultation superadmin seule.
+- **Acceptation :** critère spéc §14 lot 6 — atteint.
 
 ### Lot 7 — Export développeur + événements système (v2.73.0, pas de migration)
 
@@ -272,7 +280,7 @@ Contrôle manuel si Docker dispo : `docker compose up --build`, `/health`, `/adm
 | 3 | Contexte enrichi + redaction renforcée | **Opus 4.8 / élevé** | v2.69.0 | — | ✅ Livré |
 | 4 | UI admin + workflow + export MD + purge sélective | Sonnet 5 / moyen | v2.70.0 | — | ✅ Livré |
 | 5 | `security_events` + page admin | Sonnet 5 / élevé (revue ++) | v2.71.0 | 0018 | ✅ Livré |
-| 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0019 | À faire |
+| 6 | Signalements utilisateurs | Sonnet 5 / moyen | v2.72.0 | 0019 | ✅ Livré |
 | 7 | Export JSON + événements système | Sonnet 5 / moyen | v2.73.0 | — | À faire |
 
 **Critères de réussite globaux** : spéc §15 (aucun secret en clair, critique visible ≤ 2 clics,

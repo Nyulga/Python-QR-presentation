@@ -830,3 +830,42 @@ class SecurityEvent(Base):
         server_default=text("CURRENT_TIMESTAMP"),
         index=True,
     )
+
+
+class UserBugReport(Base):
+    """Signalement libre d'un utilisateur connecté (Lot 6).
+
+    Permet à n'importe quel utilisateur connecté (pas seulement superadmin) de
+    remonter un problème non technique, sans passer par un message oral
+    approximatif : ce qu'il faisait, attendait, a obtenu, la page concernée et
+    le ``request_id`` courant (relie le signalement à une trace serveur).
+    Champs libres déjà rédigés avant écriture (un utilisateur peut coller un
+    mot de passe par erreur). Statut volontairement simple (2 valeurs) : ce
+    n'est pas le workflow riche des bugs applicatifs.
+    """
+
+    __tablename__ = "user_bug_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    username: Mapped[str | None] = mapped_column(String(150))
+    page: Mapped[str | None] = mapped_column(String(255))
+    request_id: Mapped[str | None] = mapped_column(String(20))
+    what_was_doing: Mapped[str | None] = mapped_column(Text)
+    what_was_expected: Mapped[str | None] = mapped_column(Text)
+    what_was_obtained: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="open", server_default=text("'open'"), index=True
+    )
+    linked_error_log_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("error_logs.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=utc_now,
+        server_default=text("CURRENT_TIMESTAMP"),
+        index=True,
+    )

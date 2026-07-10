@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "report_bug.title" %}
+{% set page_band_title_default = "Signaler un bug" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/report_bug.css?v=1.0.0">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>Un problème non technique à remonter ? Décrivez ce qui s'est passé — pas besoin d'être précis techniquement, un superadmin consultera votre signalement.</p>
+    </div>
+  </div>
+
+  <div class="ds-panel">
+    <div class="ds-panel-row">
+      <form method="post" action="/report-bug" class="report-bug-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="return_page" value="{{ return_page }}">
+
+        <label>Que faisiez-vous ?
+          <textarea name="what_was_doing" rows="3" maxlength="2000" required placeholder="Ex. je voulais enregistrer la fiche du produit ABC123…"></textarea>
+        </label>
+        <label>Qu'attendiez-vous ?
+          <textarea name="what_was_expected" rows="2" maxlength="2000" placeholder="Ex. que la fiche s'enregistre et revienne à la liste."></textarea>
+        </label>
+        <label>Qu'avez-vous obtenu ?
+          <textarea name="what_was_obtained" rows="2" maxlength="2000" placeholder="Ex. un message d'erreur / la page est restée bloquée…"></textarea>
+        </label>
+
+        <p class="ds-muted-sm">
+          Page concernée : <code>{{ return_page }}</code>
+          {% if current_request_id and current_request_id != "-" %}
+            — Référence technique : <code>{{ current_request_id }}</code>
+          {% endif %}
+        </p>
+
+        <div style="display:flex;gap:10px">
+          <button class="ds-btn ds-btn-blue" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">send</span>
+            Envoyer le signalement
+          </button>
+          <a class="ds-btn ds-btn-ghost" href="{{ return_page }}">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
