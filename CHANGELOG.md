@@ -34,6 +34,12 @@ Aligne l'affectation de lot (avant QC) sur la logique web :
 ⚠️ Nécessite le complément back-end : `save_scan_item` doit lire/persister `reference_id`
 par item (cf. `docs/ai/DEMANDE_INTEGRATION_ALIGNEMENT_save_scan_item.md`).
 
+## 1.0.1
+
+**fix(mobile↔back) : `save_scan_item` persiste `reference_id` (alignement mobile).**
+
+Demande d'intégration back-end de la branche mobile `feat/alignement-mobile-python` (v1.1.0) : l'affectation de lot mobile (`POST /api/mobile/scan/save`) envoie désormais un `reference_id` par article, mais `ProductImportService.save_scan_item` l'**ignorait** au save → le produit restait sans référence → le contrôle qualité ne pouvait pas résoudre les **règles propres à la référence**. La clé `reference_id` est ajoutée aux deux dicts d'upsert (admin **et** opérateur) ; `_assignment_values` fait déjà le parsing/validation. **Rétrocompatible** (client sans `reference_id` → `None`, comportement inchangé), **aucune migration** (`Serial_Number.reference_id` existe déjà). C'est le complément back-end de la correction QC-par-référence (barrière QC, 2.73.1) : le save de lot **écrit** la référence, le save QC la **lit**. Test `test_save_scan_item_persists_reference_id_and_qc_rules_resolve` (MariaDB) : produit persisté avec `reference_id` → règle scopée référence résolue de bout en bout.
+
 ## 1.0.0 — Mise en production initiale
 
 **Release de lancement.** Reset du versionnage à `1.0.0` (Python **et** application mobile, `versionName = 1.0.0`, `versionCode = 100`) à l'occasion de la première mise en production contrôlée sur le NAS. Le contenu fonctionnel est celui accumulé jusqu'à la 2.73.1 (les 9 features du référentiel, journal de bugs/observabilité, photos d'emballage mobile) plus les correctifs de recette prod.
