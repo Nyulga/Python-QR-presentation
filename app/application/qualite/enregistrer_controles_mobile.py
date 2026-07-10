@@ -178,10 +178,14 @@ def enregistrer_controles_qualite_mobile(
             result.attention_serials.append(serial)
             continue
 
+        # RÉFÉRENCE incluse (recette prod BUG-7) : sans elle, les règles scopées
+        # référence sont ignorées au save → « aucun contrôle = OK » et un « Non
+        # conforme » bloquant passerait quand même. Parité avec l'affichage/le web.
         rules = quality_rules.active_for_product_ids(
             product.sous_ensemble_id,
             product.product_family_id,
             product.produit,
+            reference_id=product.reference_id,
         )
         old = quality_controls.find_by_serial(serial)
         # v2.30.0 : réécriture d'un contrôle déjà validé → on ne bloque pas mais on

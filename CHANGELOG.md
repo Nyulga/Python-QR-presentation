@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.69.1
+
+**fix(qualite) : correctifs remontés en recette de mise en production (NAS).**
+
+- **[BLOQUANT] Barrière qualité contournée pour les règles par référence** : l'enregistrement d'un contrôle qualité (web ET mobile) résolvait les règles QC **sans la référence** (`active_for_product_ids` sans `reference_id`) alors que l'affichage la passe. Résultat : les règles scopées référence étaient ignorées au save → « aucun contrôle configuré = OK » → un produit **non contrôlé**, voire un **« Non conforme » bloquant**, passait « conforme » et filait en fiche de fin de fabrication. Corrigé côté web (`enregistrer_controles.py`) et mobile (`enregistrer_controles_mobile.py`) + garde : une ligne laissée entièrement « à contrôler » n'est plus traitée.
+- **Assainissement de l'écran Contrôle qualité** : le save n'affecte/réinitialise **plus** le sous-ensemble par effet de bord (l'affectation se fait à l'affectation/scan). Suppression de l'ancienne ré-affectation `assign_category`+`reset_for_serial` qui pouvait effacer un contrôle (ex. simple renommage de sous-ensemble). Libellé du bouton corrigé (`quality.save` : « Enregistrer les controles »).
+- **[BLOQUANT feature] PDF de procédure QC > 64 Ko** : la colonne `quality_control_rules.procedure_pdf` était un `BLOB` (64 Ko) → tout PDF réel échouait à l'upload (`1406 Data too long`). Passée en `LONGBLOB` (migration `0016_qc_procedure_pdf_longblob`), comme les photos d'emballage.
+- **Génération de N° de série (gros lot) → page d'erreur du reverse proxy** : la liste complète des résultats était stockée dans le cookie de session signé ; au-delà de ~10 numéros, le cookie dépassait le tampon d'en-têtes de nginx (DSM). On ne mémorise plus que l'id de génération ; la liste est reconstruite depuis la base à l'affichage.
+- **Tests** : `test_qc_save_reference_bug.py` (règle bloquante par référence : Non conforme => KO, non contrôlé => jamais OK ; MariaDB), `test_qc_procedure_pdf_longblob.py` (PDF > 64 Ko ; MariaDB), `test_large_generation_keeps_session_cookie_small` (cookie borné + résultats reconstruits).
+
 ## 2.69.0
 
 **feat(logistique) : photos d'emballage des bons de livraison — back-end (#9).**

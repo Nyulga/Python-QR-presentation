@@ -409,7 +409,7 @@ UI_TEXT_GROUPS = [
         ("quality.created_at", "Date saisie"),
         ("quality.updated_at", "Derniere modification"),
         ("quality.history", "Historique"),
-        ("quality.save", "Enregistrer sous-ensemble et controle"),
+        ("quality.save", "Enregistrer les controles"),
         ("quality.open_manufacturing_finish", "Fin fabrication"),
         ("quality.move_to_stock", "Fiche fin fabrication requise avant stock"),
         ("quality.yes_if_ok", "Oui si OK"),
