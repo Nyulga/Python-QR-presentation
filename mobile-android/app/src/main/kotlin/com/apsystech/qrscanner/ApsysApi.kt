@@ -114,9 +114,6 @@ interface ApsysApi {
   @POST("api/mobile/ship")
   suspend fun shipProducts(@Body request: ShipRequest): Response<ResponseBody>
 
-  @GET("api/mobile/bundle/list")
-  suspend fun listBundles(): Response<ResponseBody>
-
   // Mission #9 : photos d'emballage attachees a un bon de livraison (tracabilite INTERNE).
   // Upload multipart d'une photo (JPEG/PNG/WEBP/HEIC, <= 8 Mo) sur le BL {serial}.
   @Multipart
@@ -155,10 +152,6 @@ data class SessionResponse(
 data class UserDto(
   val username: String,
   val role: String
-)
-
-data class LogoutResponse(
-  @SerializedName("logged_out") val loggedOut: Boolean = false
 )
 
 data class ApiErrorResponse(

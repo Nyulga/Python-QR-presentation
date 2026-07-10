@@ -57,16 +57,6 @@ class ProductFieldRepository(AbstractProductFieldRepository):
             ProductCustomField.reference_id == clean_ref,
         )
 
-    def all_fields(self) -> list[dict[str, Any]]:
-        rows = self.db.scalars(
-            select(ProductCustomField).order_by(
-                ProductCustomField.sort_order.asc(),
-                ProductCustomField.label.asc(),
-                ProductCustomField.id.asc(),
-            )
-        ).all()
-        return [self._field_dict(row) for row in rows]
-
     def active_fields(
         self,
         entry_stage: str | None = None,
@@ -438,18 +428,6 @@ class ProductFieldRepository(AbstractProductFieldRepository):
     @staticmethod
     def _dump_options(options: list[str]) -> str:
         return json.dumps(options, ensure_ascii=False)
-
-    def _options_for_field(self, field: ProductCustomField) -> list[str]:
-        raw_options = field.field_options or ""
-        if not raw_options:
-            return []
-        try:
-            parsed = json.loads(raw_options)
-        except json.JSONDecodeError:
-            return self._clean_options(raw_options)
-        if not isinstance(parsed, list):
-            return []
-        return self._clean_options("\n".join(str(item) for item in parsed))
 
     @staticmethod
     def _field_dict(field: ProductCustomField) -> dict[str, Any]:

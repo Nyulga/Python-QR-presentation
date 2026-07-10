@@ -112,13 +112,6 @@ class ProductFieldConfigMixin:
             clean[key] = value if value in self.SYSTEM_FIELD_STAGES else default
         self.set(self.PRODUCT_SYSTEM_FIELD_STAGES, json.dumps(clean, ensure_ascii=False), user)
 
-    def set_product_field_labels(self, labels: dict[str, str], user: User) -> None:
-        clean: dict[str, str] = {}
-        for key, default in self.DEFAULT_PRODUCT_FIELD_LABELS.items():
-            value = str(labels.get(key, "")).strip()
-            clean[key] = (value or default)[: self.MAX_LABEL_LENGTH]
-        self.set(self.PRODUCT_FIELD_LABELS, json.dumps(clean, ensure_ascii=False), user)
-
     def _clean_option_values(self, raw_values: Any) -> list[str]:
         if isinstance(raw_values, str):
             chunks = re.split(r"[\n,;]+", raw_values)

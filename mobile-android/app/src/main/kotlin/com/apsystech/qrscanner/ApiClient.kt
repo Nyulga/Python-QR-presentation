@@ -12,8 +12,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.CookieManager
 import java.net.CookiePolicy
-import java.net.HttpCookie
-import java.net.URI
 import java.util.concurrent.TimeUnit
 
 /**
@@ -59,10 +57,6 @@ object ApiClient {
 
   fun clearCookies() {
     cookieManager.cookieStore.removeAll()
-  }
-
-  fun cookiesFor(baseUrl: String): List<HttpCookie> {
-    return cookieManager.cookieStore.get(URI(normalizeBaseUrl(baseUrl)))
   }
 
   fun normalizeBaseUrl(rawUrl: String): String {

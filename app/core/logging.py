@@ -42,10 +42,6 @@ def new_request_id() -> str:
     return rid
 
 
-def set_request_id(rid: str) -> None:
-    _request_id.set(rid or "-")
-
-
 def get_request_id() -> str:
     return _request_id.get()
 
