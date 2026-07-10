@@ -163,6 +163,11 @@ class ProductImportService:
                     "produit": product_name,
                     "sous_ensemble_id": resolved_category_id,
                     "product_family_id": resolved_family_id,
+                    # Alignement mobile (v1.1.0) : persiste la référence choisie à
+                    # l'affectation de lot → le QC peut résoudre les règles propres à
+                    # la référence. Rétrocompatible (client sans reference_id → None,
+                    # comportement inchangé ; parsing/validation dans _assignment_values).
+                    "reference_id": item.get("reference_id"),
                     "statut": status,
                     "client": str(item.get("client", "")).strip(),
                     "date_fab": str(item.get("date_fab", "")).strip(),
@@ -179,6 +184,7 @@ class ProductImportService:
                     "produit": product_name,
                     "sous_ensemble_id": resolved_category_id,
                     "product_family_id": resolved_family_id,
+                    "reference_id": item.get("reference_id"),  # alignement mobile (v1.1.0), cf. dict admin
                     "statut": status,
                     "date_fab": str(item.get("date_fab", "")).strip(),
                     "ordre_fabrication": str(item.get("ordre_fabrication", "")).strip(),
