@@ -22,8 +22,8 @@ Sauvegarde nécessaire :
 Procédure de retour arrière :
   ``downgrade`` repasse en BLOB (peut tronquer un PDF > 64 Ko déjà stocké).
 
-Revision ID: 0016_qc_procedure_pdf_longblob
-Revises: 0015_delivery_note_photos
+Revision ID: 0020_qc_procedure_pdf_longblob
+Revises: 0019_user_bug_reports
 Create Date: 2026-07-10
 """
 
@@ -34,8 +34,8 @@ from sqlalchemy.dialects import mysql
 
 from alembic import op
 
-revision: str = "0016_qc_procedure_pdf_longblob"
-down_revision: str | None = "0015_delivery_note_photos"
+revision: str = "0020_qc_procedure_pdf_longblob"
+down_revision: str | None = "0019_user_bug_reports"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

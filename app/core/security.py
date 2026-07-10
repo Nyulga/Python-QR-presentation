@@ -13,6 +13,8 @@ from passlib.context import CryptContext
 from starlette.datastructures import FormData
 from starlette.requests import Request
 
+from app.core.logging import record_security_event
+
 SERIAL_PREFIX_RE = re.compile(r"^[A-Z0-9_-]+$")
 SERIAL_RE = re.compile(r"^[A-Z0-9][A-Z0-9 _/\-]{0,99}$")
 CSV_DANGEROUS_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
@@ -127,8 +129,10 @@ def verify_csrf(request: Request, form: FormData | dict[str, Any]) -> None:
     expected = request.session.get("csrf_token", "")
     provided = str(form.get("csrf_token", ""))
     if not isinstance(expected, str) or not expected or not provided:
+        record_security_event("csrf_invalid", request=request, message="Formulaire ou session sans jeton CSRF.")
         raise ApiError(419, "Session expiree ou formulaire invalide.")
     if not secrets.compare_digest(expected, provided):
+        record_security_event("csrf_invalid", request=request, message="Jeton CSRF ne correspond pas a la session.")
         raise ApiError(419, "Session expiree ou formulaire invalide.")
 
 
@@ -142,8 +146,10 @@ def verify_api_csrf(request: Request, data: dict[str, Any]) -> None:
     expected = request.session.get("csrf_token", "")
     provided = csrf_from_json_or_header(request, data)
     if not isinstance(expected, str) or not expected or not provided:
+        record_security_event("csrf_invalid", request=request, message="Requete API ou session sans jeton CSRF.")
         raise ApiError(419, "Session expiree ou jeton invalide.")
     if not secrets.compare_digest(expected, provided):
+        record_security_event("csrf_invalid", request=request, message="Jeton CSRF API ne correspond pas a la session.")
         raise ApiError(419, "Session expiree ou jeton invalide.")
 
 

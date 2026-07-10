@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import current_user
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
+from app.core.logging import record_security_event
 from app.core.rate_limit import RateLimiter
 from app.core.uow import transaction
 from app.core.security import (
@@ -57,6 +58,7 @@ async def sav_submit(
     settings: Settings = Depends(get_settings),
 ):
     if _public_feature_requires_login(settings.public_sav_enabled, settings.require_authentication) and not current_user(request, db):
+        record_security_event("sav_public_disabled", request=request, message="Soumission SAV refusee (surface publique desactivee).")
         raise HTTPException(status_code=401, detail="Connexion requise.")
 
     form = await request.form()
@@ -73,10 +75,12 @@ async def sav_submit(
     if honeypot:
         with transaction(db):
             logger.log(None, serial or "*", "sav_abuse", None, {"reason": "honeypot"}, ip_address=client_ip)
+        record_security_event("sav_abuse_honeypot", request=request, message="Honeypot SAV rempli.")
         raise HTTPException(status_code=400, detail="Demande refusee.")
     if not sav_limiter.allow(f"sav:{client_ip}"):
         with transaction(db):
             logger.log(None, serial or "*", "sav_abuse", None, {"reason": "rate_limit"}, ip_address=client_ip)
+        record_security_event("sav_rate_limited", request=request, message="Rate-limit demandes SAV.")
         raise HTTPException(status_code=429, detail="Trop de demandes SAV. Reessaie plus tard.")
     if not serial or not is_valid_serial(serial) or not name or not email or not problem:
         raise HTTPException(status_code=400, detail="Demande SAV incomplete.")

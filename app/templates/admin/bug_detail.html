@@ -1,7 +1,7 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.2">
 {%- endblock -%}
 
 {% block content %}
@@ -17,15 +17,64 @@
       </p>
     </div>
     <div class="ds-ph-actions">
-      {% if entry.resolved %}
-        <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>
+      {% if entry.severity == "critical" %}
+        <span class="pg-chip pg-chip-critical"><span class="pg-chip-dot"></span>Critique</span>
+      {% elif entry.severity == "warning" %}
+        <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>Avertissement</span>
+      {% elif entry.severity == "info" %}
+        <span class="pg-chip pg-chip-blue"><span class="pg-chip-dot"></span>Info</span>
       {% else %}
-        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Non résolue</span>
+        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Erreur</span>
+      {% endif %}
+      <span class="pg-chip pg-chip-gray">{{ entry.category }}</span>
+      {% if entry.status == "resolved" %}
+        <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Résolue</span>
+      {% elif entry.status == "in_progress" %}
+        <span class="pg-chip pg-chip-blue"><span class="pg-chip-dot"></span>En cours</span>
+      {% elif entry.status == "ignored" %}
+        <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>Ignorée</span>
+      {% elif entry.status == "duplicate" %}
+        <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>Doublon</span>
+      {% else %}
+        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Ouverte</span>
       {% endif %}
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/bugs">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
         Retour journal
       </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {# Résumé — vue d'ensemble en un coup d'œil (bug critique visible en 2 clics). #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Résumé</span>
+      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="button" data-copy-report-url="/admin/bugs/{{ entry.id }}/report.md">
+        <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
+        Copier rapport développeur
+      </button>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/bugs/{{ entry.id }}/report.json" target="_blank" rel="noopener">
+        <span class="material-symbols-rounded" aria-hidden="true">download</span>
+        Export JSON
+      </a>
+    </div>
+    <div class="ds-panel-row">
+      <div class="bug-ctx-grid">
+        <span>Occurrences</span><code>{{ entry.occurrence_count or 1 }}</code>
+        <span>Version</span><code>{{ entry.app_version or "—" }}</code>
+        <span>Environnement</span><code>{{ entry.environment or "—" }}</code>
+      </div>
+      {% if entry.message %}
+        <p class="ds-muted-sm" style="margin:10px 0 4px">Message</p>
+        <p style="margin:0;font-size:13.5px;word-break:break-word">{{ (entry.message or "")[:200] }}{% if (entry.message or "") | length > 200 %}…{% endif %}</p>
+      {% endif %}
     </div>
   </div>
 
@@ -39,12 +88,129 @@
         <span>Request ID</span><code>{{ entry.request_id or "—" }}</code>
         <span>Méthode</span><code>{{ entry.method or "—" }}</code>
         <span>Chemin</span><code>{{ entry.path or "—" }}</code>
+        <span>Route</span><code>{{ entry.route_name or "—" }}</code>
         <span>Code HTTP</span><code>{{ entry.status_code }}</code>
         <span>IP client</span><code>{{ entry.client_ip or "—" }}</code>
-        <span>Utilisateur</span><code>{{ entry.username or "—" }}</code>
+        <span>Utilisateur</span><code>{{ entry.username or (entry.user_id and "user_id=" ~ entry.user_id) or "—" }}</code>
+        <span>Rôle</span><code>{{ entry.user_role or "—" }}</code>
+        <span>Commit</span><code>{{ entry.commit_sha or "—" }}</code>
+        <span>User-Agent</span><code style="word-break:break-all">{{ entry.user_agent or "—" }}</code>
+        <span>Referer</span><code style="word-break:break-all">{{ entry.referer or "—" }}</code>
       </div>
     </div>
   </div>
+
+  {# Requête (Lot 3) : query string + corps, déjà rédigés (aucun secret). #}
+  {% if entry.query_string_redacted or entry.request_body_redacted %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Requête</span>
+        <span class="ds-muted-sm">contenu rédigé (secrets masqués)</span>
+      </div>
+      <div class="ds-panel-row">
+        {% if entry.query_string_redacted %}
+          <p class="ds-muted-sm" style="margin:0 0 4px">Query string</p>
+          <pre class="bug-pre">{{ entry.query_string_redacted }}</pre>
+        {% endif %}
+        {% if entry.request_body_redacted %}
+          <p class="ds-muted-sm" style="margin:12px 0 4px">Corps de la requête</p>
+          <pre class="bug-pre">{{ entry.request_body_redacted }}</pre>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {# Regroupement (Lot 2) : ce bug regroupe toutes les apparitions de même empreinte. #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Regroupement</span>
+      {% if (entry.occurrence_count or 1) > 1 %}
+        <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>répété {{ entry.occurrence_count }} fois</span>
+      {% endif %}
+    </div>
+    <div class="ds-panel-row">
+      <div class="bug-ctx-grid">
+        <span>Occurrences (total)</span><code>{{ entry.occurrence_count or 1 }}</code>
+        <span>Première apparition</span><code>{{ entry.first_seen_at | local_datetime if entry.first_seen_at else (entry.created_at | local_datetime) }}</code>
+        <span>Dernière apparition</span><code>{{ entry.last_seen_at | local_datetime if entry.last_seen_at else (entry.created_at | local_datetime) }}</code>
+        <span>Empreinte</span><code style="word-break:break-all">{{ entry.fingerprint or "—" }}</code>
+      </div>
+    </div>
+  </div>
+
+  {# Occurrences détaillées récentes (chaque apparition réelle du bug). #}
+  {% if occurrences %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Occurrences récentes</span>
+        <span class="ds-muted-sm">{{ occurrences_kept }} conservée(s){% if (entry.occurrence_count or 1) > occurrences_kept %} sur {{ entry.occurrence_count }} au total{% endif %}</span>
+      </div>
+      <div class="ds-panel-row">
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Request ID</th>
+                <th>Méthode / Chemin</th>
+                <th>Code</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for occ in occurrences %}
+                <tr>
+                  <td style="font-size:12.5px;white-space:nowrap">{{ occ.created_at | local_datetime }}</td>
+                  <td><code>{{ occ.request_id or "—" }}</code></td>
+                  <td>
+                    {% if occ.method %}<code class="method-tag">{{ occ.method }}</code>{% endif %}
+                    <span class="ds-muted-sm">{{ occ.path or "—" }}</span>
+                  </td>
+                  <td>{{ occ.status_code or "—" }}</td>
+                  <td class="ds-muted-sm">{{ (occ.message or "")[:100] }}{% if (occ.message or "") | length > 100 %}…{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {# Résolution (info) — visible tant qu'un historique existe, même après réouverture. #}
+  {% if entry.resolved_by_username or entry.resolved_at or entry.resolution_comment or entry.fixed_in_version %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Résolution</span>
+      </div>
+      <div class="ds-panel-row">
+        <div class="bug-ctx-grid">
+          <span>Résolu par</span><code>{{ entry.resolved_by_username or "—" }}</code>
+          <span>Résolu le</span><code>{{ entry.resolved_at | local_datetime if entry.resolved_at else "—" }}</code>
+          <span>Version corrigée</span><code>{{ entry.fixed_in_version or "—" }}</code>
+        </div>
+        {% if entry.resolution_comment %}
+          <p class="ds-muted-sm" style="margin:10px 0 4px">Commentaire</p>
+          <pre class="bug-pre">{{ entry.resolution_comment }}</pre>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if entry.status == "ignored" and entry.ignored_reason %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head"><span class="ds-panel-head-title">Raison de l'ignorance</span></div>
+      <div class="ds-panel-row"><pre class="bug-pre">{{ entry.ignored_reason }}</pre></div>
+    </div>
+  {% endif %}
+
+  {% if entry.status == "duplicate" and entry.duplicate_of_error_id %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-row">
+        Doublon de <a class="code-link" href="/admin/bugs/{{ entry.duplicate_of_error_id }}">#{{ entry.duplicate_of_error_id }}</a>
+      </div>
+    </div>
+  {% endif %}
 
   {% if entry.message %}
     <div class="ds-panel" style="margin-bottom:16px">
@@ -68,23 +234,103 @@
     </div>
   {% endif %}
 
-  <div class="ds-panel">
+  {# Liens GitHub / version corrigée — éditable indépendamment du statut. #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Liens GitHub / version corrigée</span>
+    </div>
     <div class="ds-panel-row">
-      <form method="post" action="/admin/bugs/{{ entry.id }}/resolve">
+      {% if entry.linked_github_issue or entry.linked_github_pr or entry.linked_commit_sha %}
+        <div class="bug-ctx-grid" style="margin-bottom:12px">
+          <span>Issue</span>
+          <code>{% if entry.linked_github_issue and entry.linked_github_issue.startswith('http') %}<a class="code-link" href="{{ entry.linked_github_issue }}" target="_blank" rel="noopener">{{ entry.linked_github_issue }}</a>{% else %}{{ entry.linked_github_issue or "—" }}{% endif %}</code>
+          <span>Pull Request</span>
+          <code>{% if entry.linked_github_pr and entry.linked_github_pr.startswith('http') %}<a class="code-link" href="{{ entry.linked_github_pr }}" target="_blank" rel="noopener">{{ entry.linked_github_pr }}</a>{% else %}{{ entry.linked_github_pr or "—" }}{% endif %}</code>
+          <span>Commit</span>
+          <code>{{ entry.linked_commit_sha or "—" }}</code>
+        </div>
+      {% endif %}
+      <form method="post" action="/admin/bugs/{{ entry.id }}/links" class="bugs-links-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {% if entry.resolved %}
-          <input type="hidden" name="resolved" value="0">
-          <button class="ds-btn ds-btn-ghost" type="submit">Rouvrir cette entrée</button>
-        {% else %}
-          <input type="hidden" name="resolved" value="1">
-          <button class="ds-btn ds-btn-green" type="submit">
-            <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
-            Marquer comme résolue
-          </button>
-        {% endif %}
+        <label>Version corrigée
+          <input type="text" name="fixed_in_version" value="{{ entry.fixed_in_version or '' }}" maxlength="30" placeholder="ex. v2.70.0">
+        </label>
+        <label>Issue GitHub
+          <input type="text" name="linked_github_issue" value="{{ entry.linked_github_issue or '' }}" maxlength="255" placeholder="#123 ou URL">
+        </label>
+        <label>Pull Request
+          <input type="text" name="linked_github_pr" value="{{ entry.linked_github_pr or '' }}" maxlength="255" placeholder="#124 ou URL">
+        </label>
+        <label>Commit
+          <input type="text" name="linked_commit_sha" value="{{ entry.linked_commit_sha or '' }}" maxlength="64" placeholder="sha">
+        </label>
+        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Enregistrer les liens</button>
       </form>
     </div>
   </div>
 
+  {# Actions du workflow. #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Actions</span>
+    </div>
+    <div class="ds-panel-row bugs-actions-grid">
+      {% if entry.status != "open" %}
+        <form method="post" action="/admin/bugs/{{ entry.id }}/resolve">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="resolved" value="0">
+          <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Rouvrir</button>
+        </form>
+      {% endif %}
+      {% if entry.status != "in_progress" %}
+        <form method="post" action="/admin/bugs/{{ entry.id }}/in-progress">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Marquer en cours</button>
+        </form>
+      {% endif %}
+      {% if entry.status != "duplicate" %}
+        <form method="post" action="/admin/bugs/{{ entry.id }}/duplicate" class="bugs-action-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="number" name="duplicate_of_error_id" placeholder="ID du bug original" min="1" required>
+          <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Marquer doublon</button>
+        </form>
+      {% endif %}
+      <form method="post" action="/admin/bugs/{{ entry.id }}/purge-occurrences" data-confirm="Supprimer toutes les occurrences détaillées de ce bug (le bug groupé est conservé) ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Purger les occurrences</button>
+      </form>
+    </div>
+
+    <div class="bugs-actions-split">
+      {% if entry.status != "ignored" %}
+        <form method="post" action="/admin/bugs/{{ entry.id }}/ignore" class="bugs-action-block">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Ignorer ce bug — raison</label>
+          <textarea name="ignored_reason" rows="2" maxlength="2000" placeholder="Pourquoi ce bug est-il ignoré ?"></textarea>
+          <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Ignorer</button>
+        </form>
+      {% endif %}
+
+      {% if entry.status != "resolved" %}
+        <form method="post" action="/admin/bugs/{{ entry.id }}/resolve" class="bugs-action-block">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="resolved" value="1">
+          <label>Marquer résolu — commentaire (optionnel)</label>
+          <textarea name="resolution_comment" rows="2" maxlength="2000" placeholder="Comment ce bug a-t-il été corrigé ?"></textarea>
+          <label>Version corrigée (optionnel)</label>
+          <input type="text" name="fixed_in_version" maxlength="30" placeholder="ex. v2.70.0">
+          <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+            Marquer résolu
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/bug-report-copy.js?v=1.0.0"></script>
 {% endblock %}

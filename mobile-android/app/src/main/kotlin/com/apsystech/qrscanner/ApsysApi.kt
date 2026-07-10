@@ -1,11 +1,15 @@
 package com.apsystech.qrscanner
 
 import com.google.gson.annotations.SerializedName
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
@@ -115,6 +119,20 @@ interface ApsysApi {
 
   @GET("api/mobile/bundle/list")
   suspend fun listBundles(): Response<ResponseBody>
+
+  // Mission #9 : photos d'emballage attachees a un bon de livraison (tracabilite INTERNE).
+  // Upload multipart d'une photo (JPEG/PNG/WEBP/HEIC, <= 8 Mo) sur le BL {serial}.
+  @Multipart
+  @POST("api/mobile/delivery-note/{serial}/photo")
+  suspend fun uploadDeliveryNotePhoto(
+    @Path("serial") serial: String,
+    @Part photo: MultipartBody.Part,
+    @Part("csrf_token") csrfToken: RequestBody
+  ): Response<ResponseBody>
+
+  // Liste des photos deja attachees au BL (pour afficher le compteur / les vignettes).
+  @GET("api/mobile/delivery-note/{serial}/photos")
+  suspend fun listDeliveryNotePhotos(@Path("serial") serial: String): Response<ResponseBody>
 
 }
 
@@ -309,6 +327,32 @@ data class ShipResponse(
   @SerializedName("delivery_note_serial") val deliveryNoteSerial: String? = null,
   val bundles: List<String>? = null,
   @SerializedName("csrf_token") val csrfToken: String? = null
+)
+
+// Mission #9 : reponse a l'upload d'une photo d'emballage.
+// ok:false + error quand la photo est refusee (format, taille, quota, BL inconnu).
+data class DeliveryNotePhotoUploadResponse(
+  val ok: Boolean = false,
+  val message: String? = null,
+  val error: String? = null,
+  @SerializedName("photo_id") val photoId: Int? = null,
+  val count: Int = 0
+)
+
+// Mission #9 : liste des photos d'un bon de livraison.
+data class DeliveryNotePhotosResponse(
+  val ok: Boolean = false,
+  @SerializedName("delivery_note") val deliveryNote: String? = null,
+  val count: Int = 0,
+  val photos: List<DeliveryNotePhotoDto> = emptyList()
+)
+
+data class DeliveryNotePhotoDto(
+  val id: Int = 0,
+  @SerializedName("content_type") val contentType: String? = null,
+  @SerializedName("uploaded_by") val uploadedBy: String? = null,
+  // Chemin du binaire cote intranet (acces authentifie), utile pour une vignette.
+  val url: String? = null
 )
 
 data class ManufacturingSaveRequest(

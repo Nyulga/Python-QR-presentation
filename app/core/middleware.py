@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 
 from app.core.config import Settings
+from app.core.logging import record_security_event
 
 
 class PrivateNetworkMiddleware(BaseHTTPMiddleware):
@@ -36,6 +37,11 @@ class PrivateNetworkMiddleware(BaseHTTPMiddleware):
         try:
             client_ip = ip_address(client_host)
         except ValueError:
+            record_security_event(
+                "private_network_denied",
+                request=request,
+                message=f"Adresse IP client illisible : '{client_host}'.",
+            )
             return PlainTextResponse(
                 "Client non autorise: adresse IP illisible. "
                 "Verifie la configuration du reverse proxy ou de Container Manager.",
@@ -43,6 +49,11 @@ class PrivateNetworkMiddleware(BaseHTTPMiddleware):
             )
 
         if not any(client_ip in network for network in self.networks):
+            record_security_event(
+                "private_network_denied",
+                request=request,
+                message=f"IP hors reseau autorise : {client_ip}.",
+            )
             return PlainTextResponse(
                 "Acces reserve a l'intranet. "
                 f"IP vue par l'application: {client_ip}. "
