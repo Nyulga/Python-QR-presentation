@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0
+
+**feat(portal) : socle base de données du portail client (Lot 1 mission « espace client »).**
+
+- Nouvelle chaîne de migrations **`alembic/portal/`** (3e historique Alembic, indépendant
+  du principal et du miroir) : révision `0001_portal_initial_schema` créant les 5 tables
+  de la base DÉDIÉE `apsys_qr_portal` — `portal_organizations`, `portal_accounts`,
+  `portal_sessions` (hash de token uniquement), `portal_asset_access` (droits explicites,
+  refus par défaut), `portal_audit_logs` (sans FK, append-only). Aucun impact sur la base
+  principale ni le miroir ; downgrade documenté (DROP, sauvegarde préalable obligatoire).
+- Runner d'exploitation **`scripts/portal_migrate.py`** (current/history/upgrade/stamp/
+  validate-schema — socle `_alembic_runner` réutilisé) + service Compose **`portal-migrate`**
+  (profil tools, compte DDL dédié `apsys_portal_migrator` injecté via `.env.portal-migrate`).
+- Configuration **`APSYS_PORTAL_DB_*`** + `Settings.portal_database_url` : variables
+  absentes = portail désactivé (même convention que le miroir). Moteurs dédiés dans
+  `app/domain/portal_db.py` (`portal_engine` applicatif, `build_portal_engine` scripts).
+- **Validation read-only au boot public étendue** (`validate_portal_schema`) : si la base
+  portail est configurée, l'app publique refuse de démarrer tant qu'elle n'est pas migrée
+  à head (règle F6). Portail non configuré : démarrage strictement inchangé.
+- **Provisioning moindre privilège** (`01_create_accounts.sql.example` §7 +
+  `SQL_PRIVILEGES_MODEL.md`) : `apsys_portal_public` (droits par table : audit en INSERT
+  pur, droits d'accès en lecture seule), `apsys_portal_admin` (DML intranet, aucun DDL),
+  `apsys_portal_migrator` (DDL portail seul) ; compte backup étendu en lecture seule.
+- Tests `tests/test_portal_migrations.py` : cycle réel refus → upgrade → validation →
+  downgrade sur MariaDB (testcontainers, auto-skip sans Docker) + garde-fous sans Docker
+  (head lisible, tables requises couvertes par le DDL, URL portail encodée).
+- Aucune route portail dans ce lot : les routes `/client/*` arrivent aux Lots 3-4.
+
 ## Mobile 1.1.1 (vc102)
 
 **fix(mobile) : QC — plus d'étapes « par défaut » inventées + nettoyage (Lots 2 & 4-bis).**

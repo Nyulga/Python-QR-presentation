@@ -2,7 +2,9 @@
 
 Cette app est prevue pour etre exposee via HTTPS/reverse proxy. Elle ne charge
 pas les routes intranet, ne se connecte pas a la base principale et lit
-uniquement la table publique de la base miroir.
+uniquement la table publique de la base miroir. Le portail client (mission
+« espace client ») s'appuie en plus sur la base portail dediee apsys_qr_portal
+(APSYS_PORTAL_DB_*) — jamais sur la base principale.
 """
 
 from __future__ import annotations
@@ -29,9 +31,14 @@ from app.core.logging import (
 )
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter
-from app.core.schema_validation import SchemaValidationError, validate_mirror_schema
+from app.core.schema_validation import (
+    SchemaValidationError,
+    validate_mirror_schema,
+    validate_portal_schema,
+)
 from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
+from app.domain.portal_db import portal_engine
 from app.domain.public_mirror import (
     mirror_public_engine,
     read_public_asset_content,
@@ -54,8 +61,9 @@ product_limiter = RateLimiter(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """F6 — refuse de demarrer si le schema MIROIR n'est pas pret (revision a head,
-    tables miroir presentes). Validation en LECTURE SEULE sur la base miroir ; ne
-    touche JAMAIS la base principale (le service public n'y a aucun acces)."""
+    tables miroir presentes). Meme regle pour la base PORTAIL client si elle est
+    configuree (portail desactive sinon). Validation en LECTURE SEULE ; ne touche
+    JAMAIS la base principale (le service public n'y a aucun acces)."""
 
     if settings.is_production:
         engine = mirror_public_engine()
@@ -67,6 +75,17 @@ async def lifespan(app: FastAPI):
         except SchemaValidationError as exc:
             logger.error("Demarrage refuse : %s", exc)
             raise
+        # Portail client (Lot 1) : si la base portail est configuree, elle doit
+        # etre migree a head AVANT le demarrage (regle F6 etendue). Portail NON
+        # configure (APSYS_PORTAL_DB_* absents) = fonctionnalite desactivee,
+        # demarrage normal sans validation.
+        portal = portal_engine()
+        if portal is not None:
+            try:
+                validate_portal_schema(portal)
+            except SchemaValidationError as exc:
+                logger.error("Demarrage refuse : %s", exc)
+                raise
     else:
         logger.info(
             "Validation du schema miroir au demarrage ignoree (env=%s, hors production).",

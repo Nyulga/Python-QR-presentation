@@ -1,0 +1,33 @@
+Migrations Alembic de la BASE PORTAIL client (mission « espace client »).
+
+Environnement SEPARE de l'intranet (../README) et du miroir (../mirror/README) :
+la base portail apsys_qr_portal (get_settings().portal_database_url) heberge
+exclusivement les donnees d'authentification et de droits du portail client.
+Historique et revisions ne sont JAMAIS melanges avec une autre base.
+
+Revisions
+- "0001_portal_initial_schema" : cree les 5 tables du portail —
+  portal_organizations, portal_accounts, portal_sessions, portal_asset_access,
+  portal_audit_logs. Voir docs/ai/missions/MISSION_ESPACE_CLIENT_PORTAIL.md.
+
+Principes
+- Les tables portail n'ont pas de modele ORM partage : schema gere en SQL
+  explicite dans les revisions (target_metadata = None, pas d'autogenerate).
+- Jamais lance par app.main / app.public_main : etape de deploiement explicite
+  via scripts/portal_migrate.py (service Compose `portal-migrate`, compte SQL
+  DDL dedie apsys_portal_migrator via .env.portal-migrate).
+- L'application publique VALIDE ce schema en lecture seule au demarrage
+  (app/core/schema_validation.py::validate_portal_schema) et refuse de demarrer
+  si la base portail est configuree mais pas a head. Portail non configure
+  (APSYS_PORTAL_DB_* absents) = fonctionnalite desactivee, demarrage normal.
+- Downgrade de 0001 = DROP des 5 tables (arbitrage A11 de la fiche mission) :
+  sauvegarde prealable OBLIGATOIRE avant toute manoeuvre.
+
+Commandes
+- Base portail vierge / appliquer :
+      python scripts/portal_migrate.py upgrade
+- Etat / historique :
+      python scripts/portal_migrate.py current
+      python scripts/portal_migrate.py history
+- Verification lecture seule :
+      python scripts/portal_migrate.py validate-schema

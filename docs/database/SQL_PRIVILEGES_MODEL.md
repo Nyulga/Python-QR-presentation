@@ -13,7 +13,10 @@ explicitement (service `migrate` / `mirror-migrate`).
 | `apsys_qr_mirror_writer` | Synchro intranet → miroir + service `mirror-migrate` | miroir | DDL + DML sur la base miroir uniquement |
 | `apsys_qr_public_reader` | Application publique (`apsys-qr-public`) | miroir | `SELECT` uniquement |
 | `apsys_qr_archive_admin` | Services `archive-setup` / `archive-restore` | principale + archive + restore | `SELECT, TRIGGER` sur `apsys_qr` ; `SELECT, INSERT, CREATE, ALTER, INDEX` sur `apsys_qr_archive` ; droits de restauration sur `apsys_qr_restored` |
-| `apsys_qr_backup` | Service `apsys-backup` (dump SQL quotidien) | principale + archive + miroir | `SELECT` sur les trois bases — **aucun DDL, aucune écriture** |
+| `apsys_qr_backup` | Service `apsys-backup` (dump SQL quotidien) | principale + archive + miroir + portail | `SELECT` sur les quatre bases — **aucun DDL, aucune écriture** |
+| `apsys_portal_public` | Application publique (`apsys-qr-public`) — portail client | portail | Moindre privilège **par table** : `SELECT` organisations/comptes/droits ; `SELECT, UPDATE` comptes ; `SELECT, INSERT, UPDATE, DELETE` sessions ; `INSERT` seul sur l'audit — **aucun DDL, aucun accès principale/miroir** |
+| `apsys_portal_admin` | Intranet (`apsys-qr`) — section « Accès clients » (superadmin) | portail | `SELECT, INSERT, UPDATE, DELETE` sur la base portail — **aucun DDL** |
+| `apsys_portal_migrator` | Service `portal-migrate` | portail | DDL complet + DML sur la base portail uniquement (identifiants via `.env.portal-migrate`) |
 
 > L'**archive append-only** (`apsys_qr_archive`) est le backup total de la
 > principale. Le compte applicatif n'y a **aucun droit** : seuls les triggers
@@ -37,6 +40,12 @@ explicitement (service `migrate` / `mirror-migrate`).
    applicatif avant de poser les seuls droits DML — sinon `apsys_qr_app` aurait
    du DDL, contournant le moindre privilège (cf. `01_create_accounts.sql.example`,
    étape 1).
+6. **Portail client** (base `apsys_qr_portal`, mission « espace client ») :
+   aucun compte portail n'a de droit sur la base principale ni le miroir, et
+   réciproquement. Le compte public portail ne peut PAS créer de compte client
+   ni toucher aux droits d'accès (`portal_asset_access` en lecture seule) : ces
+   écritures passent exclusivement par l'intranet (`apsys_portal_admin`).
+   L'audit portail est append-only côté public (`INSERT` sans `SELECT`).
 
 ## Provisionnement
 

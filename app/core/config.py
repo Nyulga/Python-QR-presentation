@@ -61,6 +61,21 @@ class Settings(BaseSettings):
     mirror_public_base_url: str = ""
     # A24 : intervalle de la synchronisation miroir automatique (heures). Défaut 24h.
     mirror_sync_interval_hours: float = 24.0
+    # ------------------------------------------------------------------
+    # Portail client (mission « espace client ») : base MariaDB DÉDIÉE
+    # apsys_qr_portal (comptes, sessions, droits d'accès, audit portail),
+    # séparée de la base principale ET du miroir. Convention identique au
+    # miroir : variables absentes = portail DÉSACTIVÉ (aucune route /client
+    # active, démarrage normal). Le compte SQL diffère par conteneur :
+    # apsys_portal_public (app publique, moindre privilège),
+    # apsys_portal_admin (intranet), apsys_portal_migrator (service
+    # portal-migrate seul). Cf. docs/database/SQL_PRIVILEGES_MODEL.md.
+    # ------------------------------------------------------------------
+    portal_db_host: str = ""
+    portal_db_port: int = 3306
+    portal_db_name: str = ""
+    portal_db_user: str = ""
+    portal_db_pass: str = ""
 
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(
@@ -148,6 +163,19 @@ class Settings(BaseSettings):
         return (
             f"mysql+pymysql://{user}:{password}@{self.mirror_db_host}:"
             f"{self.mirror_db_port}/{database}?charset=utf8mb4"
+        )
+
+    @property
+    def portal_database_url(self) -> str:
+        """URL SQLAlchemy de la base portail client ; vide = portail désactivé."""
+        if not (self.portal_db_host and self.portal_db_name and self.portal_db_user):
+            return ""
+        user = quote_plus(self.portal_db_user)
+        password = quote_plus(self.portal_db_pass)
+        database = quote_plus(self.portal_db_name)
+        return (
+            f"mysql+pymysql://{user}:{password}@{self.portal_db_host}:"
+            f"{self.portal_db_port}/{database}?charset=utf8mb4"
         )
 
     @property
