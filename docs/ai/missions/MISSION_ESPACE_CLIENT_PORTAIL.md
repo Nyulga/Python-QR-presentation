@@ -77,7 +77,7 @@ un accès à la base principale.
 |-----|---------|---------------|------|
 | 0 | Cadrage : worktree, branche, fiche mission, lecture patterns | Fable 5 / moyen | ✅ livré |
 | 1 | `feat(portal)`: chaîne `alembic/portal/` + `scripts/portal_migrate.py` + config `APSYS_PORTAL_DB_*` + validation schéma au boot public + provisioning SQL + service compose `portal-migrate` + tests | Fable 5 / élevé | ⏳ en cours |
-| 2 | `feat(portal)`: domaine + ports + repositories + services (SRP spec §14) | Fable 5 / élevé | à faire |
+| 2 | `feat(portal)`: domaine + ports + repositories + services (SRP spec §14) | Fable 5 / élevé | ✅ livré (v1.2.0) |
 | 3 | `feat(portal)`: auth + sessions + CSRF + rate limits + routes/pages login/logout/password | Fable 5 / élevé | à faire |
 | 4 | `feat(portal)`: recherche + fiche `/client/assets/{id}` + home publique (retrait champ anonyme) | Fable 5 / élevé | à faire |
 | 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen possible | à faire |

@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.2.0
+
+**feat(portal) : domaine, ports, repositories et services du portail client (Lot 2).**
+
+- **Domaine pur `app/domain/portal/`** (stdlib uniquement, garde-fou CI) : entités gelées
+  (`PortalOrganization`/`PortalAccount` — statut d'entreprise dénormalisé —/`PortalSession`/
+  `PortalAssetAccess`/`PortalAuditEvent` + résultats typés), règles pures (normalisation
+  d'identifiant, token de session + hash SHA-256, empreintes HMAC poivrées ip/user-agent,
+  masquage de série pour l'audit, mot de passe temporaire conforme politique), erreurs
+  métier, et les **5 ports** de la spec §14 (ISP, une interface par agrégat).
+- **Repositories SQL** `app/domain/repositories/portal_*.py` (moteur portail dédié, SQL
+  explicite 100 % statique — bandit B608 néant) : une transaction par écriture ; les flux
+  critiques tiennent en UN UPDATE (`set_password` bumpe `session_version` atomiquement =
+  invalidation globale des sessions, spec §10.2) ; réactivation d'un droit révoqué en
+  conservant son `portal_asset_id` historique.
+- **Services applicatifs `app/application/portal/`** (SRP spec §14, DIP : ports uniquement) :
+  `PortalAuthenticationService` (réponse générique unique, hash TOUJOURS vérifié même compte
+  inconnu — anti-énumération temporelle A21, verrouillage 5 échecs/15 min, changement de mot
+  de passe), `PortalSessionService` (absolu 8 h, inactivité 30 min glissante, rotation,
+  révocation, purge), `PortalAssetAccessService` (refus par défaut, isolation stricte
+  inter-entreprises, attribution avec unicité globale d'un actif — A8), 
+  `PortalAccountAdministrationService` (entreprises/comptes/temporaires affichés une fois),
+  `PortalAuditService` (best-effort : une panne d'audit ne bloque jamais le flux).
+- **Tests (+62)** : 20 règles pures, 4 garde-fous d'architecture (domaine sans framework,
+  cas d'usage sans HTTP/ORM/repositories, sens unique des dépendances), 29 tests de services
+  sur doubles mémoire (générique login, verrouillage, sessions glissantes/absolues/version,
+  isolation assets, admin), 9 intégrations MariaDB réelle (testcontainers, conteneur partagé).
+- Aucune route HTTP dans ce lot : le câblage `/client/*` arrive aux Lots 3-4.
+
 ## 1.1.0
 
 **feat(portal) : socle base de données du portail client (Lot 1 mission « espace client »).**
