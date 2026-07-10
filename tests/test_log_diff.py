@@ -43,6 +43,36 @@ def test_empty_values_are_comparable_not_none():
     assert readable_log_changes("", "") == []
 
 
+def test_qc_control_log_shows_only_readable_result():
+    """Le log ``controle_qualite`` n'affiche que « Résultat contrôle » en clair —
+    les champs techniques (checks, controle_*, completed_steps…) sont masqués."""
+    before = json.dumps(
+        {
+            "serial": "0000020",
+            "checks": [],
+            "completed_steps": 0,
+            "controle_visuel": "en_attente",
+            "controle_fonctionnel": "en_attente",
+            "controle_etiquette": "en_attente",
+            "resultat": "en_attente",
+        }
+    )
+    after = json.dumps(
+        {
+            "serial": "0000020",
+            "checks": [{"rule_id": "1", "label": "éclat de peinture", "value": "ok"}],
+            "completed_steps": 1,
+            "controle_visuel": "ok",
+            "controle_fonctionnel": "ok",
+            "controle_etiquette": "ok",
+            "resultat": "ok",
+        }
+    )
+    assert readable_log_changes(before, after) == [
+        {"label": "Résultat contrôle", "before": "en attente", "after": "conforme"}
+    ]
+
+
 def test_assignment_multiple_fields_ordered():
     before = json.dumps({"produit": "Numéro de série non affecté", "statut": "Non affecte", "reference_id": None})
     after = json.dumps({"produit": "Tête T4", "statut": "Contrôle qualité en cours", "reference_id": 1})

@@ -23,6 +23,15 @@ _HIDDEN_FIELDS = frozenset(
         "created_by_user_id",
         "updated_by_user_id",
         "updated_by",
+        # Contrôle qualité : détails techniques bruts (illisibles pour l'opérateur).
+        # On ne garde que « Résultat contrôle » (``resultat``, ci-dessous).
+        "checks",
+        "controle_visuel",
+        "controle_fonctionnel",
+        "controle_etiquette",
+        "completed_steps",
+        "total_steps",
+        "current_step",
     }
 )
 
@@ -30,6 +39,7 @@ _HIDDEN_FIELDS = frozenset(
 _FIELD_LABELS: dict[str, str] = {
     "serial": "N° de série",
     "statut": "Statut",
+    "resultat": "Résultat contrôle",
     "produit": "Sous-ensemble",
     "reference_id": "Référence",
     "emplacement": "Emplacement",
@@ -58,6 +68,13 @@ def _parse(value: Any) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+# Valeurs codées → libellés lisibles, par champ.
+_VALUE_LABELS: dict[str, dict[str, str]] = {
+    "resultat": {"en_attente": "en attente", "ok": "conforme", "ko": "non conforme"},
+    "facture": {"1": "oui", "0": "non", "True": "oui", "False": "non"},
+}
+
+
 def _fmt(value: Any) -> str:
     """Rend une valeur lisible (vide → « — », booléens en français)."""
     if value is None or value == "":
@@ -67,6 +84,18 @@ def _fmt(value: Any) -> str:
     if value is False:
         return "non"
     return str(value)
+
+
+def _fmt_value(key: str, value: Any) -> str:
+    """Comme ``_fmt`` mais applique un libellé de valeur codée si le champ en a un."""
+    mapping = _VALUE_LABELS.get(key)
+    if mapping is not None:
+        candidate = mapping.get(value)
+        if candidate is None and value is not None:
+            candidate = mapping.get(str(value))
+        if candidate is not None:
+            return candidate
+    return _fmt(value)
 
 
 def readable_log_changes(before: Any, after: Any) -> list[dict[str, str]] | None:
@@ -92,11 +121,15 @@ def readable_log_changes(before: Any, after: Any) -> list[dict[str, str]] | None
         if key in _HIDDEN_FIELDS:
             continue
         if (key in old or key in new) and old.get(key) != new.get(key):
-            changes.append({"label": label, "before": _fmt(old.get(key)), "after": _fmt(new.get(key))})
+            changes.append(
+                {"label": label, "before": _fmt_value(key, old.get(key)), "after": _fmt_value(key, new.get(key))}
+            )
     # 2) autres champs modifiés (hors techniques), best-effort.
     for key in sorted(set(old) | set(new)):
         if key in seen or key in _HIDDEN_FIELDS:
             continue
         if old.get(key) != new.get(key):
-            changes.append({"label": key, "before": _fmt(old.get(key)), "after": _fmt(new.get(key))})
+            changes.append(
+                {"label": key, "before": _fmt_value(key, old.get(key)), "after": _fmt_value(key, new.get(key))}
+            )
     return changes
