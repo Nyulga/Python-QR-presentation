@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 — Mise en production initiale
+
+**Release de lancement.** Reset du versionnage à `1.0.0` (Python **et** application mobile, `versionName = 1.0.0`, `versionCode = 100`) à l'occasion de la première mise en production contrôlée sur le NAS. Le contenu fonctionnel est celui accumulé jusqu'à la 2.73.1 (les 9 features du référentiel, journal de bugs/observabilité, photos d'emballage mobile) plus les correctifs de recette prod.
+
+- **Traçabilité — lisibilité du log de contrôle qualité (suite recette prod BUG-6)** : la ligne `controle_qualite` de l'historique ne montrait encore que des champs techniques bruts (`checks`, `controle_visuel/fonctionnel/etiquette`, `completed_steps`…). Ils sont désormais masqués ; seul **« Résultat contrôle »** s'affiche, en clair (`en attente` / `conforme` / `non conforme`).
+- L'historique complet des versions `2.x` est conservé ci-dessous à titre de référence.
+
 ## 2.73.1
 
 **fix(qualite) : correctifs remontés en recette de mise en production (NAS).**
