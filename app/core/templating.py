@@ -12,6 +12,7 @@ from app import __version__
 from app.core.dates import format_local_datetime
 from app.core.logging import get_request_id
 from app.core.security import csrf_token
+from app.domain.log_diff import readable_log_changes
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[1] / "templates"
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
@@ -76,6 +77,7 @@ def ui_help(context, key: str, default: str = "") -> Markup:  # type: ignore[no-
 
 templates.env.globals["ui_edit"] = ui_edit
 templates.env.globals["ui_help"] = ui_help
+templates.env.globals["readable_log_changes"] = readable_log_changes
 
 
 def route_path(path: str, **params: object) -> str:

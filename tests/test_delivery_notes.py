@@ -374,3 +374,42 @@ def test_delivery_note_ships_products_and_bundles(client, factory):
         assert note["bundles"][0]["count"] == 2
     finally:
         db.close()
+
+
+def test_delivery_note_pdf_download_is_reachable(client, factory):
+    """BUG-8 (recette prod) : GET /logistique/delivery-note/{serial}.pdf ne doit PAS
+    être masqué par la route de détail {serial} (qui capturait « BL000001.pdf »
+    extension comprise → find_by_serial('BL000001.PDF') → « introuvable »). Le
+    téléchargement doit renvoyer un vrai PDF."""
+    from app.domain.repositories import DeliveryNoteRepository
+
+    username, password = _seed_user(factory)
+    user = _user(factory)
+    db = factory()
+    try:
+        note = DeliveryNoteRepository(db).create_from_entries(
+            fields=[{"id": 1, "label": "Transporteur"}],
+            entries=[
+                {
+                    "serial": "SN0001",
+                    "product_family": "T4",
+                    "sous_ensemble": "Tete",
+                    "reference_code": "TP",
+                    "reference_designation": "LED",
+                    "bundle_serial": "",
+                    "values": {"1": "DHL"},
+                }
+            ],
+            user=user,
+            order_number="CMD-1",
+        )
+        db.commit()
+        serial = note.serial  # BL000001
+    finally:
+        db.close()
+
+    _login(client, username, password)
+    resp = client.get(f"/logistique/delivery-note/{serial}.pdf", follow_redirects=False)
+    assert resp.status_code == 200, f"{resp.status_code} {resp.headers.get('location', '')}"
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.content[:5] == b"%PDF-"
