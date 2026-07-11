@@ -29,9 +29,28 @@
         {% if password_changed %}
           <p class="alert success public-search-feedback">Votre mot de passe a bien &eacute;t&eacute; modifi&eacute;.</p>
         {% endif %}
+        {% if search_message %}
+          {# Message UNIQUE (spec §9.4) : inexistant / non autorisé / refus de débit. #}
+          <p class="alert error public-search-feedback">{{ search_message }}</p>
+        {% endif %}
 
+        {# Recherche EXACTE (spec §9.4) : POST + CSRF lié à la session, puis
+           redirection vers l'identifiant opaque — jamais la série en URL. #}
+        <form class="public-search-form" method="post" action="/client/search" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_form_token }}">
+          <label for="portal-serial">Rechercher un produit ou un bundle</label>
+          <input
+            id="portal-serial"
+            name="serial"
+            maxlength="100"
+            placeholder="Num&eacute;ro de s&eacute;rie exact"
+            autofocus
+            required
+          >
+          <button class="btn public-search-button" type="submit">Rechercher</button>
+        </form>
         <p class="muted public-search-help">
-          La recherche d'un produit ou d'un bundle par num&eacute;ro de s&eacute;rie appara&icirc;tra ici.
+          Recherche exacte, limit&eacute;e aux produits et bundles rattach&eacute;s &agrave; votre entreprise.
         </p>
 
         <div class="public-search-form portal-account-actions">

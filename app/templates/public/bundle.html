@@ -62,8 +62,12 @@
                         {% set field_key = field.get("key", "") %}
                         {% set value = item.get(field_key, "") %}
                         <td>
-                          {% if field_key == "product_serial" %}
+                          {# portal_view (espace client) : jamais de lien /product?sn=
+                             — la série ne doit pas finir dans une URL (spec §8). #}
+                          {% if field_key == "product_serial" and not portal_view %}
                             <a class="serial-link" href="{{ path('/product', sn=value) }}">{{ value }}</a>
+                          {% elif field_key == "product_serial" %}
+                            <strong>{{ value }}</strong>
                           {% else %}
                             {{ value or "-" }}
                           {% endif %}

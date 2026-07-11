@@ -239,6 +239,38 @@ def read_public_bundle_by_token(public_token: str) -> dict[str, Any] | None:
     return _map_public_bundle_row(row)
 
 
+def read_public_bundle(serial: str) -> dict[str, Any] | None:
+    """Retourne le bundle public miroir par numéro (portail client) ou None.
+
+    RESTAURÉE au Lot 4 du portail client : supprimée comme « code mort » par la
+    PR #40 (plus d'appelant depuis le cutover QR), elle redevient le lecteur de
+    la fiche bundle du portail (`/client/assets/{portal_asset_id}`) — la
+    résolution se fait par série INTERNE après contrôle d'accès, jamais exposée
+    en URL. Le chemin QR public officiel reste ``read_public_bundle_by_token``.
+    """
+    engine = mirror_public_engine()
+    if not serial or engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT serial, label, payload_json, synced_at
+                    FROM mirror_public_bundles
+                    WHERE serial = :serial
+                    LIMIT 1
+                    """
+                ),
+                {"serial": serial},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    return _map_public_bundle_row(row, serial)
+
+
 def _render_public_template(template: str, values: dict[str, str]) -> str:
     clean_template = str(template or "")
     try:

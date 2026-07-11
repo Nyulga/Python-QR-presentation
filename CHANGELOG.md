@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.4.0
+
+**feat(portal) : recherche manuelle par série autorisée + fiche portail (Lot 4).**
+
+- **`POST /client/search`** (session + CSRF lié à la session) : recherche EXACTE normalisée,
+  pattern POST/Redirect/GET — succès → `303 /client/assets/{portal_asset_id}` (identifiant
+  OPAQUE, la série n'apparaît JAMAIS dans une URL) ; **tout le reste passe par UN SEUL
+  chemin générique** `303 /client?result=notfound` + « Produit introuvable ou non
+  accessible. » : série inexistante, révoquée, appartenant à une autre entreprise, refus de
+  débit (20/session + 40/IP sur 10 min, AVANT tout accès base) et même droit valide dont la
+  fiche miroir n'est pas synchronisée — indistinguables.
+- **`GET /client/assets/{portal_asset_id}`** : REVÉRIFIE le droit à chaque affichage
+  (compte + entreprise + actif) puis rend la fiche depuis les lecteurs MIROIR — mêmes
+  données que la fiche QR publique (spec §9.5). **Sanitisation A9** (`portal_web/fiche.py`) :
+  `public_token`/`qr_url` expurgés du contexte (top niveau, values, payload, items du
+  bundle, colonnes) AVANT tout rendu — prouvé par des fiches de test piégées.
+- **Fiche bundle portail** : gabarit public réutilisé avec `portal_view=True` — les liens
+  membres `/product?sn=` (morts en 410 depuis le cutover, et interdits en URL portail) sont
+  rendus en texte. (Au passage : ces liens restent AFFICHÉS côté fiche QR publique où ils
+  tombent en 410 — bug préexistant hors périmètre, signalé au PO.)
+- **`read_public_bundle` RESTAURÉE** dans `app/domain/public_mirror.py` (supprimée comme
+  code mort par la PR #40 — elle redevient le lecteur de la fiche bundle portail).
+- **Home publique (spec §9.1)** : champ de recherche anonyme SUPPRIMÉ (il pointait sur
+  `/lookup`, fermé en 410) ; bouton « Accéder à l'espace client » + texte d'orientation.
+  Les résolutions par série restent fermées (410) — non-régression testée.
+- **Home portail** : formulaire de recherche (spec §9.4) + message générique.
+- **Tests (+17)** `tests/test_portal_web_search.py` : isolation inter-entreprises au niveau
+  HTTP, uniformité des refus (recherche ET accès direct), aucune fuite de token (fiches
+  piégées), rate limit indistinguable, PRG sans série en URL, cutover intact, sanitisation.
+
 ## 1.3.0
 
 **feat(portal) : authentification et sessions client sécurisées — routes `/client/*` (Lot 3).**

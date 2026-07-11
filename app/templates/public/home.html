@@ -14,29 +14,21 @@
         </div>
         <p class="product-kicker">INNLED QR</p>
         <h1>Consultation QR</h1>
-        <p class="product-hero-subtitle">Saisissez un numero de serie produit ou bundle pour ouvrir la fiche publique.</p>
+        <p class="product-hero-subtitle">Scannez le QR code pr&eacute;sent sur votre mat&eacute;riel pour ouvrir sa fiche publique.</p>
       </header>
 
+      {# Spec portail §9.1 : le champ de recherche anonyme par numéro de série
+         est SUPPRIMÉ (il pointait sur /lookup, fermé en 410 depuis le cutover
+         anti-énumération). La recherche manuelle vit dans l'espace client. #}
       <div class="product-sheet-body">
-        <form class="public-search-form" method="get" action="/lookup" autocomplete="off">
-          <label for="public-serial-input">Numero de serie</label>
-          <input
-            id="public-serial-input"
-            name="sn"
-            value="{{ serial }}"
-            placeholder="Exemple : AA0057 ou BDL000002"
-            maxlength="100"
-            autofocus
-            required
-          >
-          <button class="btn public-search-button" type="submit">Rechercher la fiche</button>
-        </form>
+        <div class="public-search-form">
+          <a class="btn public-search-button" href="/client/login">Acc&eacute;der &agrave; l'espace client</a>
+        </div>
 
-        {% if not_found %}
-          <p class="alert error public-search-feedback">Aucune fiche trouvee pour &laquo;&nbsp;{{ serial }}&nbsp;&raquo;.</p>
-        {% endif %}
-
-        <p class="muted public-search-help">La fiche publique lit uniquement la base miroir. Un produit ou bundle recent peut apparaitre apres la prochaine synchronisation autorisee.</p>
+        <p class="muted public-search-help">
+          Vous connaissez votre num&eacute;ro de s&eacute;rie mais votre QR code est indisponible&nbsp;?
+          Connectez-vous &agrave; votre espace client.
+        </p>
       </div>
     </article>
   </section>

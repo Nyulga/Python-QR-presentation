@@ -52,9 +52,14 @@ def make_web_env(
     login_ip_attempts: int = 5,
     login_user_attempts: int = 5,
     password_attempts: int = 5,
+    search_session_attempts: int = 20,
+    search_ip_attempts: int = 40,
     inactivity_seconds: int = 1800,
     absolute_seconds: int = 28800,
     force_change: bool = False,
+    read_product=None,
+    read_bundle=None,
+    read_assets=None,
 ):
     """Environnement portail en mémoire : 1 entreprise, 2 comptes, limiteurs neufs."""
     clock = MutableClock(datetime(2026, 7, 11, 9, 0, 0))
@@ -105,8 +110,13 @@ def make_web_env(
         login_ip_limiter=RateLimiter(login_ip_attempts, 900),
         login_user_limiter=RateLimiter(login_user_attempts, 900),
         password_limiter=RateLimiter(password_attempts, 3600),
-        search_session_limiter=RateLimiter(20, 600),
-        search_ip_limiter=RateLimiter(40, 600),
+        search_session_limiter=RateLimiter(search_session_attempts, 600),
+        search_ip_limiter=RateLimiter(search_ip_attempts, 600),
+        # Lecteurs miroir factices : aucune fiche par défaut (les tests du Lot 4
+        # injectent les leurs) — le miroir réel n'est jamais touché ici.
+        read_product=read_product or (lambda serial: None),
+        read_bundle=read_bundle or (lambda serial: None),
+        read_assets=read_assets or (lambda family_id, product=None: {}),
     )
     return SimpleNamespace(
         clock=clock,

@@ -15,7 +15,9 @@ NEUFS en injectant leur propre ``PortalWebServices`` via
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.engine import Engine
 
@@ -27,6 +29,11 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimiter
 from app.domain.portal.ports import PortalOrganizationRepositoryPort
 from app.domain.portal_db import portal_engine
+from app.domain.public_mirror import (
+    read_public_assets,
+    read_public_bundle,
+    read_public_product,
+)
 from app.domain.repositories.portal_accounts import SqlPortalAccountRepository
 from app.domain.repositories.portal_asset_access import SqlPortalAssetAccessRepository
 from app.domain.repositories.portal_audit import SqlPortalAuditRepository
@@ -48,6 +55,13 @@ class PortalWebServices:
     password_limiter: RateLimiter
     search_session_limiter: RateLimiter
     search_ip_limiter: RateLimiter
+    # Lecteurs de fiches MIROIR (Lot 4) : la fiche portail réutilise les données
+    # de la fiche QR publique. Injectables (tests / évolutions) ; par défaut,
+    # les lecteurs réels de app/domain/public_mirror.py. La résolution se fait
+    # par série INTERNE, après contrôle d'accès — jamais depuis une URL.
+    read_product: Callable[[str], dict[str, Any] | None] = read_public_product
+    read_bundle: Callable[[str], dict[str, Any] | None] = read_public_bundle
+    read_assets: Callable[..., dict[str, Any]] = read_public_assets
 
 
 def build_portal_web_services(engine: Engine, settings: Settings) -> PortalWebServices:

@@ -32,8 +32,13 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_request_id
 from app.core.templating import route_path, templates
 from app.domain.portal.entities import PasswordChangeOutcome, SessionContext
-from app.domain.portal.rules import normalize_username
+from app.domain.portal.rules import ASSET_TYPE_BUNDLE, normalize_username
 from app.portal_web.composition import PortalWebServices, get_portal_web_services
+from app.portal_web.fiche import (
+    bundle_assets_by_family,
+    sanitize_public_bundle,
+    sanitize_public_product,
+)
 from app.portal_web.http import (
     clear_session_cookie,
     client_fingerprints,
@@ -52,10 +57,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(include_in_schema=False)
 
-# Messages UNIQUES côté client (anti-énumération, spec §9.2/§11).
+# Messages UNIQUES côté client (anti-énumération, spec §9.2/§9.4/§11).
 GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect."
+GENERIC_NOT_FOUND_MESSAGE = "Produit introuvable ou non accessible."
 RATE_LIMIT_MESSAGE = "Trop de tentatives. Réessayez dans quelques minutes."
 CSRF_ERROR_MESSAGE = "Le formulaire a expiré. Merci de réessayer."
+# UN SEUL chemin générique pour « inexistant / révoqué / autre entreprise /
+# refus de débit / miroir non synchronisé » : redirection home + message.
+GENERIC_NOT_FOUND_REDIRECT = "/client?result=notfound"
 
 
 def _unavailable() -> PlainTextResponse:
@@ -244,9 +253,143 @@ async def portal_home(request: Request) -> Response:
             settings.secret_key, read_session_token(request, settings)
         ),
         password_changed=request.query_params.get("changed") == "1",
+        search_message=(
+            GENERIC_NOT_FOUND_MESSAGE
+            if request.query_params.get("result") == "notfound"
+            else None
+        ),
     )
     return templates.TemplateResponse(
         name="portal/home.html", request=request, context=context
+    )
+
+
+# ---------------------------------------------------------------------------
+# Recherche par numéro de série + fiche (Lot 4)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/client/search")
+async def portal_search_submit(
+    request: Request,
+    serial: str = Form(""),
+    csrf_token: str = Form(""),
+) -> Response:
+    """Recherche EXACTE d'une série (POST/Redirect/GET — spec §8/§9.4).
+
+    Succès → redirection vers l'identifiant OPAQUE ``/client/assets/{id}`` (la
+    série n'apparaît JAMAIS dans une URL). Tout le reste (inexistant, révoqué,
+    autre entreprise, refus de débit) → MÊME redirection générique.
+    """
+
+    services = get_portal_web_services()
+    if services is None:
+        return _unavailable()
+    settings = get_settings()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    # Limiteurs AVANT tout accès base (spec §11 : 20/session + 40/IP sur 10 min).
+    # Réponse = MÊME générique que « introuvable » : un refus de débit ne doit
+    # pas être distinguable d'une absence de droit (anti-énumération).
+    session_allowed = services.search_session_limiter.allow(
+        context_session.session.token_hash
+    )
+    ip_allowed = services.search_ip_limiter.allow(client_ip(request))
+    if not (session_allowed and ip_allowed):
+        logger.info(
+            "Recherche portail rate-limitée (compte id=%s).", context_session.account.id
+        )
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    token = read_session_token(request, settings)
+    if not session_csrf_ok(settings.secret_key, token, csrf_token):
+        return PlainTextResponse("Requête invalide.", status_code=403)
+
+    ip_hash, user_agent_hash = client_fingerprints(request, settings)
+    access = services.assets.resolve_serial(
+        context_session.account.organization_id,
+        serial,
+        account_id=context_session.account.id,
+        ip_hash=ip_hash,
+        user_agent_hash=user_agent_hash,
+        request_id=get_request_id(),
+    )
+    if access is None:
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+    return RedirectResponse(
+        f"/client/assets/{access.portal_asset_id}", status_code=303
+    )
+
+
+@router.get("/client/assets/{portal_asset_id}")
+async def portal_asset_view(request: Request, portal_asset_id: str) -> Response:
+    """Fiche d'un asset autorisé — REVÉRIFIE le droit à chaque affichage (spec §8).
+
+    Le droit doit exister, être actif et appartenir à l'entreprise du compte ;
+    sinon (y compris identifiant opaque d'une autre entreprise) : redirection
+    générique, indistinguable d'une recherche infructueuse. La fiche est rendue
+    depuis les lecteurs MIROIR (mêmes données que la fiche QR publique),
+    expurgée des clés sensibles (A9) AVANT tout rendu.
+    """
+
+    services = get_portal_web_services()
+    if services is None:
+        return _unavailable()
+    settings = get_settings()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    ip_hash, user_agent_hash = client_fingerprints(request, settings)
+    access = services.assets.authorize_view(
+        context_session.account.organization_id,
+        portal_asset_id,
+        account_id=context_session.account.id,
+        ip_hash=ip_hash,
+        user_agent_hash=user_agent_hash,
+        request_id=get_request_id(),
+    )
+    if access is None:
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    if access.asset_type == ASSET_TYPE_BUNDLE:
+        fiche = services.read_bundle(access.normalized_serial)
+        if fiche is None:  # droit posé mais miroir pas encore synchronisé
+            return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+        bundle = sanitize_public_bundle(fiche)
+        context = _base_context(request, f"Espace client - Bundle {bundle['serial']}")
+        context.update(
+            serial=str(bundle.get("serial") or ""),
+            bundle=bundle,
+            assets_by_family=bundle_assets_by_family(services.read_assets, bundle),
+            portal_view=True,  # coupe les liens /product?sn= du gabarit partagé
+        )
+        return templates.TemplateResponse(
+            name="public/bundle.html", request=request, context=context
+        )
+
+    fiche = services.read_product(access.normalized_serial)
+    if fiche is None:
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+    product = sanitize_public_product(fiche)
+    context = _base_context(request, "Espace client - Fiche produit")
+    context.update(
+        serial=str(product.get("serial") or ""),
+        product=product,
+        public_assets=services.read_assets(
+            int(product.get("product_family_id") or 0), product
+        ),
+        mirror_public=True,  # même vue publique que la fiche QR (spec §9.5)
+        portal_view=True,
+    )
+    return templates.TemplateResponse(
+        name="product/show.html", request=request, context=context
     )
 
 
