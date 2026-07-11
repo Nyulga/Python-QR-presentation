@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "portal_admin.index_title" %}
+{% set page_band_title_default = "Accès clients" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.3">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>Entreprises clientes autorisées à rechercher leurs produits et bundles sur l'espace client public. Un compte client n'accède qu'aux matériels explicitement attribués à son entreprise.</p>
+    </div>
+    <div class="ds-ph-actions">
+      <span class="ds-badge">{{ organizations | length }} entreprise(s)</span>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {% if not portal_configured %}
+    <div class="ds-alert ds-alert-error">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>Base portail non configurée (variables APSYS_PORTAL_DB_*). L'espace client est désactivé.</span>
+    </div>
+  {% else %}
+
+    <div class="ds-panel">
+      <h2 class="pf-card__title">Nouvelle entreprise cliente</h2>
+      <form method="post" action="/admin/portal/organizations" class="ds-inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="display_name" placeholder="Nom de l'entreprise" maxlength="150" required>
+        <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">add</span>
+          Créer
+        </button>
+      </form>
+    </div>
+
+    <div class="ds-panel">
+      {% if not organizations %}
+        <div class="pg-alert-ok">
+          <span class="material-symbols-rounded" aria-hidden="true">info</span>
+          Aucune entreprise cliente pour le moment.
+        </div>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Entreprise</th>
+                <th>Statut</th>
+                <th>Comptes</th>
+                <th>Accès actifs</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in organizations %}
+                <tr>
+                  <td><a href="/admin/portal/organizations/{{ row.organization.id }}" class="code-link">{{ row.organization.display_name }}</a></td>
+                  <td>
+                    {% if row.organization.status == "active" %}
+                      <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Active</span>
+                    {% else %}
+                      <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Désactivée</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ row.account_count }}</td>
+                  <td>{{ row.active_asset_count }}</td>
+                  <td style="display:flex;gap:8px;justify-content:flex-end">
+                    <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/admin/portal/organizations/{{ row.organization.id }}">Gérer</a>
+                    <form method="post" action="/admin/portal/organizations/{{ row.organization.id }}/status" data-confirm="{% if row.organization.status == 'active' %}Désactiver{% else %}Réactiver{% endif %} « {{ row.organization.display_name }} » ?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="active" value="{% if row.organization.status == 'active' %}0{% else %}1{% endif %}">
+                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+                        {% if row.organization.status == "active" %}Désactiver{% else %}Réactiver{% endif %}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+  {% endif %}
+
+</div>
+{% endblock %}

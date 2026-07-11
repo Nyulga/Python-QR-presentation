@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "portal_admin.detail_title" %}
+{% set page_band_title_default = "Accès clients" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/admin.css?v=2.0.3">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <a class="pf-back" href="/admin/portal">‹ Accès clients</a>
+      <p>{{ organization.display_name }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      {% if organization.status == "active" %}
+        <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Active</span>
+      {% else %}
+        <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Désactivée</span>
+      {% endif %}
+      <form method="post" action="/admin/portal/organizations/{{ organization.id }}/status" data-confirm="{% if organization.status == 'active' %}Désactiver{% else %}Réactiver{% endif %} cette entreprise ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="active" value="{% if organization.status == 'active' %}0{% else %}1{% endif %}">
+        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+          {% if organization.status == "active" %}Désactiver l'entreprise{% else %}Réactiver l'entreprise{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {% if temp_password %}
+    {# Affichage UNIQUE (spec §10.1/§13) : la page ne réaffichera plus jamais cette valeur. #}
+    <div class="ds-alert ds-alert-error" style="border-color:#caa24f;background:#fbf3df">
+      <span class="material-symbols-rounded" aria-hidden="true">key</span>
+      <span>
+        Mot de passe temporaire pour <strong>{{ temp_password.username }}</strong> :
+        <code style="font-size:16px;font-weight:800;user-select:all">{{ temp_password.password }}</code>
+        — communique-le au client puis actualise cette page : il ne sera plus jamais affiché.
+      </span>
+    </div>
+  {% endif %}
+
+  {# ═══ Comptes ═══ #}
+  <div class="ds-panel">
+    <h2 class="pf-card__title">Comptes</h2>
+
+    <form method="post" action="/admin/portal/organizations/{{ organization.id }}/accounts" class="ds-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="text" name="username" placeholder="Identifiant (ex. usap)" maxlength="100" required>
+      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">person_add</span>
+        Créer un compte
+      </button>
+    </form>
+
+    {% if not accounts %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">info</span>
+        Aucun compte pour cette entreprise.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>Identifiant</th>
+              <th>Statut</th>
+              <th>1re connexion</th>
+              <th>Dernière connexion</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for account in accounts %}
+              <tr>
+                <td>{{ account.username_normalized }}</td>
+                <td>
+                  {% if account.status == "active" %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Actif</span>
+                  {% elif account.status == "locked" %}
+                    <span class="pg-chip pg-chip-warn"><span class="pg-chip-dot"></span>Verrouillé</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Désactivé</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if account.force_password_change %}
+                    <span class="ds-muted-sm">Mot de passe temporaire non remplacé</span>
+                  {% else %}
+                    <span class="ds-muted-sm">—</span>
+                  {% endif %}
+                </td>
+                <td class="ds-muted-sm">{% if account.last_login_at %}{{ account.last_login_at | local_datetime }}{% else %}Jamais{% endif %}</td>
+                <td style="display:flex;gap:8px;justify-content:flex-end">
+                  <form method="post" action="/admin/portal/accounts/{{ account.id }}/reset-password" data-confirm="Générer un nouveau mot de passe temporaire pour {{ account.username_normalized }} ? Toutes ses sessions seront fermées.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="organization_id" value="{{ organization.id }}">
+                    <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Réinitialiser</button>
+                  </form>
+                  <form method="post" action="/admin/portal/accounts/{{ account.id }}/status" data-confirm="{% if account.status == 'active' %}Désactiver{% else %}Réactiver{% endif %} {{ account.username_normalized }} ?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="organization_id" value="{{ organization.id }}">
+                    <input type="hidden" name="active" value="{% if account.status == 'active' %}0{% else %}1{% endif %}">
+                    <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+                      {% if account.status == "active" %}Désactiver{% else %}Réactiver{% endif %}
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  {# ═══ Produits et bundles attribués ═══ #}
+  <div class="ds-panel">
+    <h2 class="pf-card__title">Produits et bundles attribués</h2>
+
+    <form method="post" action="/admin/portal/organizations/{{ organization.id }}/assets" class="ds-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <select name="asset_type">
+        {% for asset_type in asset_types %}
+          <option value="{{ asset_type }}">{% if asset_type == "product" %}Produit{% else %}Bundle{% endif %}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="serial" placeholder="Numéro de série exact" maxlength="100" required>
+      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">add_link</span>
+        Attribuer
+      </button>
+    </form>
+
+    {% if not assets %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">info</span>
+        Aucun produit ni bundle attribué.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Numéro de série</th>
+              <th>Statut</th>
+              <th>Attribué le</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for access in assets %}
+              <tr>
+                <td>{% if access.asset_type == "product" %}Produit{% else %}Bundle{% endif %}</td>
+                <td><code>{{ access.normalized_serial }}</code></td>
+                <td>
+                  {% if access.is_active %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Actif</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>Révoqué</span>
+                  {% endif %}
+                </td>
+                <td class="ds-muted-sm">{% if access.granted_at %}{{ access.granted_at | local_datetime }}{% else %}—{% endif %}</td>
+                <td>
+                  {% if access.is_active %}
+                    <form method="post" action="/admin/portal/assets/{{ access.id }}/revoke" data-confirm="Révoquer l'accès à « {{ access.normalized_serial }} » ? Le client ne pourra plus la consulter.">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="organization_id" value="{{ organization.id }}">
+                      <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">Révoquer</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  {# ═══ Journal portail (connexions, recherches) ═══ #}
+  <div class="ds-panel">
+    <h2 class="pf-card__title">Journal portail</h2>
+    {% if not audit_entries %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">info</span>
+        Aucune activité enregistrée.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Événement</th>
+              <th>Résultat</th>
+              <th>Compte</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in audit_entries %}
+              <tr>
+                <td class="ds-muted-sm" style="white-space:nowrap">{{ entry.created_at | local_datetime }}</td>
+                <td><span class="pg-chip pg-chip-gray">{{ entry.event_type }}</span></td>
+                <td>
+                  {% if entry.outcome == "success" %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>OK</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>Refusé</span>
+                  {% endif %}
+                </td>
+                <td class="ds-muted-sm">{{ entry.account_id or "—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

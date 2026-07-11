@@ -44,7 +44,7 @@ un accès à la base principale.
 | A1 | Cookie `__Host-` | Le préfixe `__Host-` exige `Secure` TOUJOURS (spec navigateurs) → nom `__Host-apsys-portal` **en production uniquement** ; hors production (Docker local HTTP) nom `apsys-portal` sans préfixe. Piloté par `settings.is_production`. |
 | A2 | Grants SQL fins | Pas de GRANT par colonne (fragile) : `UPDATE` table entière sur `portal_accounts` pour le compte public (sans INSERT/DELETE), garde applicative pour ne modifier que les colonnes prévues. |
 | A3 | Bundle attribué | La fiche bundle portail liste ses produits membres (comme la fiche QR publique) : assumé, l'admin attribue de façon cohérente. |
-| A4 | Logs admin internes | Les événements `portal_account_created`, `portal_asset_granted`… côté INTRANET passent par le journal interne existant (`record_security_event` / logs base principale). Zéro migration sur la chaîne principale. Les événements côté portail (connexions, recherches) vont dans `portal_audit_logs` (base portail). |
+| A4 | Logs admin internes | ~~`record_security_event`~~ **RÉVISÉ au Lot 5** : cette table trace des tentatives *refusées* (CSRF/rôle/rate-limit), sémantique différente d'un CRUD légitime. Adopté le pattern déjà utilisé par `users.py` (`password_reset`, `user_deleted`) : `_logger.warning("portal_xxx actor=... cible=...")` dans `app/web/routes/portal_admin.py`, un log structuré par action (spec §13 : 6 noms d'événements). `portal_audit_logs` (base portail) reste la source structurée, déjà alimentée automatiquement par les services du Lot 2 (aucun ajout nécessaire). Zéro migration sur la chaîne principale. |
 | A5 | Chaîne de migrations | 3e environnement Alembic **`alembic/portal/`** (chaîne indépendante, `0001_portal_initial_schema`), clone du pattern miroir (`alembic/mirror/` + `scripts/mirror_migrate.py` + `_alembic_runner.py`). Aucune collision avec la numérotation principale (0016-0019 pris). |
 | A6 | Comptes SQL | Noms de la spec : `apsys_portal_public` (app publique), `apsys_portal_admin` (intranet), + `apsys_portal_migrator` (DDL, service `portal-migrate` uniquement). Backup : `apsys_qr_backup` reçoit SELECT sur `apsys_qr_portal.*`. |
 | A7 | Variables d'env | `APSYS_PORTAL_DB_HOST/PORT/NAME/USER/PASS` — mêmes noms partout, compte différent par conteneur (`.env` intranet = admin, `.env.public` = public, `.env.portal-migrate` = migrator), exactement comme `APSYS_DB_*` app vs migrate aujourd'hui. Portail « activé » ⇔ variables présentes (même convention que le miroir). |
@@ -80,7 +80,7 @@ un accès à la base principale.
 | 2 | `feat(portal)`: domaine + ports + repositories + services (SRP spec §14) | Fable 5 / élevé | ✅ livré (v1.2.0) |
 | 3 | `feat(portal)`: auth + sessions + CSRF + rate limits + routes/pages login/logout/password | Fable 5 / élevé | ✅ livré (v1.3.0) |
 | 4 | `feat(portal)`: recherche + fiche `/client/assets/{id}` + home publique (retrait champ anonyme) | Fable 5 / élevé | ✅ livré (v1.4.0) |
-| 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen possible | à faire |
+| 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen | ✅ livré (v1.5.0) |
 | 6 | `test(portal)` + `docs(portal)` + CI + stack Docker Desktop de recette | Sonnet 5 / moyen possible | à faire |
 
 Versioning : Lot 1 = **1.1.0** (origin/main était à 1.0.1), puis bump minor/patch par lot selon la

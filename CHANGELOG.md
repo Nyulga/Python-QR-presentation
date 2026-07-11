@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.5.0
+
+**feat(portal) : administration intranet « Accès clients » (Lot 5, superadmin).**
+
+- **Nouvelle section intranet `/admin/portal`** (`app/web/routes/portal_admin.py`, superadmin
+  seul, lien sidebar ADMINISTRATION) : liste des entreprises portail + création ; fiche
+  entreprise (comptes, produits/bundles attribués, journal portail) avec activation/
+  désactivation en cascade. Composition inline (repos/services du Lot 2 reconstruits par
+  requête sur `portal_engine()` — connexion PORTAIL dédiée, jamais la base principale).
+- **Comptes** : création (mot de passe temporaire **généré**, jamais typé par l'admin —
+  spec §10.1), réinitialisation, activation/désactivation. Le temporaire est **affiché une
+  seule fois** via `request.session` (jamais dans l'URL/les logs) — lu puis effacé au premier
+  rendu de la page suivante.
+- **Attribution (spec §7, arbitrage A10)** : la série saisie est vérifiée dans la base
+  **PRINCIPALE** (`ProductRepository`/`BundleRepository`) AVANT toute écriture dans la base
+  portail ; refus explicite si absente. Unicité globale d'un actif (A8) : refus si déjà
+  attribué activement à une AUTRE entreprise, message clair. Révocation idempotente (2e
+  révocation → message propre, jamais d'erreur serveur).
+- **Journal interne (arbitrage A4, révisé pendant l'implémentation)** : `record_security_event`
+  écarté (réservé aux tentatives *refusées*, sémantique différente d'un CRUD légitime) au
+  profit du pattern déjà utilisé par `users.py` — `_logger.warning("portal_xxx actor=...
+  cible=...")`, un log par action (spec §13, 6 événements nommés). `portal_audit_logs`
+  (base portail) reste la source structurée, déjà alimentée automatiquement par les services
+  du Lot 2 — visible sur la fiche entreprise.
+- 2 gabarits `admin/portal_index.html` / `admin/portal_organization_detail.html` (styles
+  `ds-*`/`pg-*` existants réutilisés ; ajout `.ds-inline-form`, `admin.css` → v2.0.3).
+- **Tests (+18)** `tests/test_portal_admin.py` : droits (anonyme/opérateur/superadmin), CRUD
+  organisations/comptes, affichage unique du temporaire (vérifié sur 2 GET successifs),
+  invalidation de session au reset (vérifiée en base portail : `session_version` bumpée),
+  attribution succès/échec (série absente, déjà prise ailleurs), révocation idempotente,
+  état neutre si portail non configuré. Base principale SQLite, base portail MariaDB réelle
+  (testcontainers) — même conteneur que les Lots 1/2.
+
 ## 1.4.0
 
 **feat(portal) : recherche manuelle par série autorisée + fiche portail (Lot 4).**
