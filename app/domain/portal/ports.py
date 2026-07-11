@@ -3,7 +3,9 @@
 Couche : domaine pur. Les cas d'usage (``app/application/portal/``) dépendent
 EXCLUSIVEMENT de ces ``Protocol`` — jamais de SQLAlchemy, de FastAPI ni d'une
 implémentation concrète. Les implémentations SQL vivent dans
-``app/domain/repositories/portal_*.py`` (moteur base portail dédiée).
+``app/domain/portal_repositories/portal_*.py`` (moteur base portail dédiée,
+paquet délibérément séparé de ``app/domain/repositories/`` — cf. son propre
+docstring — pour ne jamais coupler l'application publique à la base principale).
 
 Interfaces volontairement SÉPARÉES (ISP) : pas de « repository universel ».
 

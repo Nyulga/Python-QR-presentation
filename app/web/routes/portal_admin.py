@@ -3,8 +3,11 @@
 Couche : présentation (intranet, superadmin uniquement). Traduit HTTP vers les
 cas d'usage `app/application/portal/` (déjà écrits au Lot 2 : chaque action y
 journalise elle-même dans `portal_audit_logs`) et vers les repositories
-`app/domain/repositories/portal_*.py`, connectés à la base PORTAIL dédiée via
-`portal_engine()` — jamais la base principale.
+`app/domain/portal_repositories/portal_*.py`, connectés à la base PORTAIL
+dédiée via `portal_engine()` — jamais la base principale. Ce paquet est
+délibérément SÉPARÉ de `app/domain/repositories/` (garde-fou Lot 6, cf. son
+propre docstring) : importer un repository portail ne doit jamais entraîner
+l'exécution de l'agrégateur `app/domain/repositories/__init__.py`.
 
 Composition volontairement inline (repos/services reconstruits par requête,
 connexions déjà mises en pool par `portal_engine()`) : ce module est le seul
@@ -51,11 +54,11 @@ from app.domain.portal.errors import (
 from app.domain.portal.rules import ASSET_TYPE_PRODUCT, ASSET_TYPES
 from app.domain.portal_db import portal_engine
 from app.domain.repositories.bundle import BundleRepository
-from app.domain.repositories.portal_accounts import SqlPortalAccountRepository
-from app.domain.repositories.portal_asset_access import SqlPortalAssetAccessRepository
-from app.domain.repositories.portal_audit import SqlPortalAuditRepository
-from app.domain.repositories.portal_organizations import SqlPortalOrganizationRepository
-from app.domain.repositories.portal_sessions import SqlPortalSessionRepository
+from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepository
+from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
+from app.domain.portal_repositories.portal_audit import SqlPortalAuditRepository
+from app.domain.portal_repositories.portal_organizations import SqlPortalOrganizationRepository
+from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 from app.domain.repositories.product import ProductRepository
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to

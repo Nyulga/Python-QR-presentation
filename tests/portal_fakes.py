@@ -4,7 +4,7 @@ Pas un fichier de tests (pas de ``test_*``) : fournit les fakes aux tests de
 services (``test_portal_services``) et aux tests HTTP (``test_portal_web_*``).
 
 Règle d'or : chaque fake reflète EXACTEMENT la sémantique du repository SQL
-correspondant (``app/domain/repositories/portal_*.py``) — notamment
+correspondant (``app/domain/portal_repositories/portal_*.py``) — notamment
 ``set_password`` qui incrémente ``session_version`` (invalidation globale des
 sessions) et la dénormalisation du statut d'entreprise dans les lectures de
 comptes. Les tests d'intégration MariaDB (``test_portal_repositories``)

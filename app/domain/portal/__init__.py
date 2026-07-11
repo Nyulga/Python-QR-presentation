@@ -10,7 +10,7 @@ Contenu :
 - ``rules``     : règles pures (normalisation, tokens, empreintes, constantes) ;
 - ``errors``    : exceptions métier du portail ;
 - ``ports``     : contrats des repositories (Protocol) — implémentés dans
-  ``app/domain/repositories/portal_*.py``, consommés par
+  ``app/domain/portal_repositories/portal_*.py``, consommés par
   ``app/application/portal/``.
 
 Référence : docs/ai/missions/MISSION_ESPACE_CLIENT_PORTAIL.md.

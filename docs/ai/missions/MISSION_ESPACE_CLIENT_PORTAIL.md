@@ -1,6 +1,8 @@
 # MISSION — Espace client sécurisé sur l'application publique (portail client)
 
-> **Statut** : EN COURS — Lot 0 (cadrage) livré, Lot 1 en préparation.
+> **Statut** : ✅ TERMINÉE — 6/6 lots livrés (v1.6.0). Reste au PO : revue de la branche
+> `feature/client-portal-access`, merge dans `main`, déploiement production
+> (procédure : `docs/database/PORTAL_CLIENT_OPERATIONS.md`).
 > **Branche** : `feature/client-portal-access` (worktree `D:/feat-client-portal`, base `origin/main` @ `f9a0bce`, v1.0.1).
 > **Spec d'origine** : dictée par le PO le 2026-07-10 (conversation « Mission — Création d'un espace
 > client sécurisé sur l'application publique APSYS QR »). Ce fichier est la version OPÉRATIONNELLE :
@@ -81,10 +83,25 @@ un accès à la base principale.
 | 3 | `feat(portal)`: auth + sessions + CSRF + rate limits + routes/pages login/logout/password | Fable 5 / élevé | ✅ livré (v1.3.0) |
 | 4 | `feat(portal)`: recherche + fiche `/client/assets/{id}` + home publique (retrait champ anonyme) | Fable 5 / élevé | ✅ livré (v1.4.0) |
 | 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen | ✅ livré (v1.5.0) |
-| 6 | `test(portal)` + `docs(portal)` + CI + stack Docker Desktop de recette | Sonnet 5 / moyen possible | à faire |
+| 6 | `test(portal)` + `docs(portal)` + CI + stack Docker Desktop de recette | Sonnet 5 / moyen | ✅ livré (v1.6.0) |
 
 Versioning : Lot 1 = **1.1.0** (origin/main était à 1.0.1), puis bump minor/patch par lot selon la
 règle du projet (pyproject + `app/__init__.py` + CHANGELOG).
+
+## 6bis. Correction Lot 6 — isolation des repositories portail
+
+Les 5 repositories SQL portail (Lot 2) ont été **déplacés** de
+`app/domain/repositories/portal_*.py` vers **`app/domain/portal_repositories/portal_*.py`**
+(paquet neuf, sans agrégateur). Raison : `app/domain/repositories/__init__.py`
+ré-exporte TOUS les repositories de la base PRINCIPALE ; Python exécute ce
+fichier dès qu'UN SEUL sous-module est importé, même par un chemin complet
+ciblé. `app/portal_web/composition.py` (app publique) important les repos
+portail par ce chemin recouplait donc **structurellement** l'app publique à la
+base principale par effet de bord — détecté par `tests/test_portal_isolation.py`
+(nouveau garde-fou Lot 6, absent des Lots 2-5). Aucune connexion réelle n'était
+ouverte (SQLAlchemy est paresseux), mais la mission interdit explicitement ce
+couplage (critère #5). Tous les imports (`portal_admin.py`, `composition.py`,
+`test_portal_repositories.py`) mis à jour ; suite complète revalidée verte.
 
 ## 6. Patterns du dépôt à cloner (références exactes)
 
@@ -113,13 +130,24 @@ règle du projet (pyproject + `app/__init__.py` + CHANGELOG).
   (testcontainers).
 - Mettre à jour `docs/ai/PROJECT_MEMORY.md` à la fin de chaque lot.
 
-## 8. Critères d'acceptation (verbatim spec PO, à cocher en fin de mission)
+## 8. Critères d'acceptation (verbatim spec PO) — ✅ TOUS VÉRIFIÉS (Lot 6, recette Docker réelle + suite automatisée)
 
-1. QR tokens opaques fonctionnent toujours ; 2. recherche anonyme par série impossible ;
-3. client connecté ne voit que SES produits/bundles ; 4. jamais de fuite d'existence inter-clients ;
-5. app publique sans accès base principale ; 6. comptes clients ≠ comptes internes ;
-7. Argon2id ; 8. sessions serveur rotatives/révocables/expirables ; 9. CSRF partout ;
-10. anti-bruteforce login + recherche ; 11. aucune donnée interne/financière exposée ;
-12. droits explicites et révocables ; 13. actions admin auditées ; 14. migrations explicites et
-réversibles ; 15. tests sécurité/métier/architecture verts ; 16. design cohérent avec l'existant ;
-17. zéro régression intranet/APK/QR/bundles/miroir.
+1. ✅ QR tokens opaques fonctionnent toujours — `/p/{token}` testé en conditions réelles (curl, 200, anonyme).
+2. ✅ Recherche anonyme par série impossible — `/lookup` et `/?sn=` toujours 410 (réel + automatisé).
+3. ✅ Client connecté ne voit que SES produits/bundles — testé HTTP (services fakes) et Docker réel (isolation par entreprise).
+4. ✅ Jamais de fuite d'existence inter-clients — chemin générique unique (recherche/fiche/rate-limit), vérifié par égalité de corps de réponse.
+5. ✅ App publique sans accès base principale — `tests/test_portal_isolation.py` (garde-fou statique, corrige un couplage réel détecté au Lot 6).
+6. ✅ Comptes clients ≠ comptes internes — base `apsys_qr_portal` dédiée, aucune table partagée.
+7. ✅ Argon2id — primitives `app/core/security.py` réutilisées telles quelles.
+8. ✅ Sessions serveur rotatives/révocables/expirables — testées (unitaire + HTTP + Docker réel), branche production (`__Host-`/`Secure`) couverte au Lot 6 (angle mort comblé).
+9. ✅ CSRF partout — double-soumission (connexion) + jeton lié à la session (reste), testé non transférable entre comptes.
+10. ✅ Anti-bruteforce login + recherche — limiteurs mémoire séparés, testés (y compris rate-limit indistinguable d'un refus générique).
+11. ✅ Aucune donnée interne/financière exposée — sanitisation A9 testée par fiches piégées ET vérifiée en HTML réel (aucun `token` hors CSS/CSRF légitimes).
+12. ✅ Droits explicites et révocables — `portal_asset_access`, refus par défaut, révocation idempotente testée.
+13. ✅ Actions admin auditées — `portal_audit_logs` (structuré) + `_logger.warning` (journal interne) ; vérifié en conditions réelles (8 événements réels dans le journal après une session complète).
+14. ✅ Migrations explicites et réversibles — chaîne `alembic/portal/` appliquée réellement via Docker ; `downgrade` documenté (DROP, sauvegarde préalable) dans `PORTAL_CLIENT_OPERATIONS.md`.
+15. ✅ Tests sécurité/métier/architecture verts — suite complète pytest (720+ passed, 0 failed).
+16. ✅ Design cohérent avec l'existant — gabarits `public.css`/`ds-*`/`pg-*` réutilisés, aucune nouvelle feuille de style hors 6 lignes ajoutées à `admin.css`.
+17. ✅ Zéro régression intranet/APK/QR/bundles/miroir — suite complète verte + QR/cutover revérifiés en Docker réel ; APK hors périmètre (aucun fichier mobile touché par cette mission).
+
+**Mission « espace client » TERMINÉE — 6/6 lots livrés (`570898a` → v1.6.0).**

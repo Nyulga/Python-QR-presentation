@@ -6,12 +6,18 @@ Vérifications STATIQUES (lecture des sources, aucun import exécuté) :
 - les CAS D'USAGE (``app/application/portal``) n'importent aucun framework
   HTTP/ORM, n'utilisent ni ``Request``/``Response`` ni ``SessionLocal`` ni
   ``request.session``, et ne dépendent QUE des ports (jamais des
-  implémentations ``app/domain/repositories/portal_*``) — DIP spec §14 ;
+  implémentations ``app/domain/portal_repositories/portal_*``) — DIP spec §14 ;
 - les REPOSITORIES portail n'importent pas la couche application (sens unique
   des dépendances).
 
 Frontière contrôlée = imports DIRECTS des fichiers du module (les primitives
 partagées ``app/core/security`` restent permises à la couche application).
+
+Note Lot 6 : les repositories portail vivent dans ``app/domain/portal_repositories/``
+(PAS ``app/domain/repositories/``, qui agrège tous les repositories de la base
+PRINCIPALE dans son ``__init__.py`` — importer un sous-module par ce paquet
+exécute l'agrégateur en entier, ce qui aurait recouplé l'application publique à
+la base principale par effet de bord ; cf. ``tests/test_portal_isolation.py``).
 """
 
 from __future__ import annotations
@@ -22,7 +28,7 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 PORTAL_DOMAIN_DIR = APP_DIR / "domain" / "portal"
 PORTAL_APPLICATION_DIR = APP_DIR / "application" / "portal"
-PORTAL_REPOSITORY_FILES = sorted((APP_DIR / "domain" / "repositories").glob("portal_*.py"))
+PORTAL_REPOSITORY_FILES = sorted((APP_DIR / "domain" / "portal_repositories").glob("portal_*.py"))
 
 # Frameworks interdits en imports directs (HTTP, ORM, clients réseau).
 _FORBIDDEN_FRAMEWORK_IMPORT = re.compile(
@@ -73,17 +79,18 @@ def test_portal_use_cases_sans_http_ni_orm():
 def test_portal_use_cases_dependent_des_ports_pas_des_repositories():
     """DIP : la couche application ne référence jamais une implémentation SQL."""
     for name, source in _sources(sorted(PORTAL_APPLICATION_DIR.glob("*.py"))).items():
-        assert "app.domain.repositories" not in source, (
-            f"app/application/portal/{name} importe une implémentation "
-            "app/domain/repositories/* : passer par les ports "
-            "(app/domain/portal/ports.py) et injecter à la composition (Lot 3/5)."
-        )
+        for forbidden in ("app.domain.repositories", "app.domain.portal_repositories"):
+            assert forbidden not in source, (
+                f"app/application/portal/{name} importe une implémentation "
+                f"{forbidden}/* : passer par les ports "
+                "(app/domain/portal/ports.py) et injecter à la composition (Lot 3/5)."
+            )
 
 
 def test_portal_repositories_n_importent_pas_l_application():
     """Sens unique des dépendances : infrastructure → domaine, jamais → application."""
     for name, source in _sources(PORTAL_REPOSITORY_FILES).items():
         assert "app.application" not in source, (
-            f"app/domain/repositories/{name} importe la couche application : "
+            f"app/domain/portal_repositories/{name} importe la couche application : "
             "inversion interdite (l'infrastructure ne connaît que le domaine)."
         )

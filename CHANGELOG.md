@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.6.0
+
+**test(portal) + docs(portal) : garde-fous complémentaires, exploitation, rollback, recette Docker (Lot 6, DERNIER LOT).**
+
+- **Isolation structurelle corrigée** : les 5 repositories SQL portail (Lot 2) déplacés de
+  `app/domain/repositories/portal_*.py` vers **`app/domain/portal_repositories/portal_*.py`**
+  (paquet neuf, sans agrégateur). `app/domain/repositories/__init__.py` ré-exporte TOUS les
+  repositories de la base principale ; Python l'exécute dès qu'un seul sous-module est importé,
+  même par chemin complet ciblé — l'app publique important les repos portail par l'ancien
+  chemin la recouplait donc **structurellement** à la base principale (aucune connexion réelle
+  ouverte, SQLAlchemy est paresseux, mais violation du critère d'isolation #5). Détecté par le
+  nouveau garde-fou `tests/test_portal_isolation.py`.
+- **`tests/test_portal_isolation.py`** (nouveau) : l'app publique et `app/portal_web/*`
+  n'importent jamais (même transitivement, scan AST niveau MODULE — pas les imports différés
+  internes aux fonctions, pattern F3 déjà établi dans ce dépôt) `app.core.database` ni
+  `app.web.routes` ; aucun SQL brut dans les routes (publiques et admin) ; smoke test consolidé
+  garantissant qu'aucune route protégée `/client*` n'oublie sa garde de session.
+- **`tests/test_portal_http_helpers.py`** (nouveau) : comble un angle mort réel — AUCUN test des
+  Lots 3-5 n'exerçait `settings.is_production=True` ; la branche `__Host-`/`Secure=True` des
+  cookies portail (arbitrage A1) n'avait jamais été testée. 15 tests purs (aucun serveur).
+- **Documentation d'exploitation** : nouveau `docs/database/PORTAL_CLIENT_OPERATIONS.md`
+  (architecture, procédure de déploiement, scénario de validation terrain complet, sécurité,
+  **rollback** — dont désactivation réversible sans perte de données via `APSYS_PORTAL_DB_*`
+  vidé, sans passer par une migration `downgrade`). `docs/PROD_CHECKLIST.md` étendu (§7bis,
+  7e fichier `.env.portal-migrate`, point de vérification terrain avant ouverture).
+- **CI** : aucun changement nécessaire — `pytest -q` auto-découvre les nouveaux fichiers de
+  tests, `ruff check app scripts tests` et `bandit -r app` couvrent déjà tous les nouveaux
+  chemins par leur portée large existante.
+- **Recette Docker Desktop réelle** (mission complète, `docker compose -p feat-portal`,
+  ports/noms distincts de toute stack déjà active) : 3 chaînes de migration appliquées sur
+  MariaDB neuve, comptes SQL provisionnés, superadmin créé, intranet + public démarrés sains.
+  **Parcours bout-en-bout vérifié en conditions réelles** (pas seulement via TestClient) :
+  création entreprise/compte/attribution (mot de passe temporaire affiché UNE fois, vérifié
+  disparu au rechargement suivant) → connexion client → changement de mot de passe forcé →
+  recherche → fiche rendue **sans aucune fuite de token** (vérifié précisément, pas par
+  approximation) → refus générique sur série inexistante → URL jamais porteuse de la série →
+  en-têtes `no-store`/`noindex` confirmés (curl) → QR `/p/{token}` toujours fonctionnel en
+  anonyme → `/lookup` et `/?sn=` toujours 410 → aucune route `/client` dans `/openapi.json` →
+  journal portail intranet reflète fidèlement les 8 événements réels de la session. Stack
+  entièrement démontée après vérification (conteneurs, réseau, volumes, images).
+- **Signalement en cours de recette** : le seed de données de référence
+  (`migrate seed-reference-data`) crée des sous-ensembles mais aucune **référence produit**
+  (table `product_references`, 3e niveau du catalogue) — la création de produit par
+  l'interface standard `/products/create` est donc bloquée sur une base neuve tant qu'aucune
+  référence n'existe. Contourné pour la recette (insertion SQL directe du produit de test) ;
+  hors périmètre de cette mission (fonctionnalité de catalogue pré-existante), signalé au PO.
+
 ## 1.5.0
 
 **feat(portal) : administration intranet « Accès clients » (Lot 5, superadmin).**

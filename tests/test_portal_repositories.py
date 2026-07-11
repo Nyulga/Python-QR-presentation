@@ -85,11 +85,11 @@ def portal_engine():
 @pytest.fixture
 def repos(portal_engine):
     """Repositories neufs sur tables VIDES (purge en ordre inverse des FK)."""
-    from app.domain.repositories.portal_accounts import SqlPortalAccountRepository
-    from app.domain.repositories.portal_asset_access import SqlPortalAssetAccessRepository
-    from app.domain.repositories.portal_audit import SqlPortalAuditRepository
-    from app.domain.repositories.portal_organizations import SqlPortalOrganizationRepository
-    from app.domain.repositories.portal_sessions import SqlPortalSessionRepository
+    from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepository
+    from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
+    from app.domain.portal_repositories.portal_audit import SqlPortalAuditRepository
+    from app.domain.portal_repositories.portal_organizations import SqlPortalOrganizationRepository
+    from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 
     with portal_engine.begin() as conn:
         for table in (
