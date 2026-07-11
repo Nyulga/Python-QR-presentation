@@ -61,7 +61,7 @@ from app.domain.portal_repositories.portal_organizations import SqlPortalOrganiz
 from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 from app.domain.repositories.product import ProductRepository
 from app.web.routes.access_control import require_web_user
-from app.web.routes.routing import redirect_to
+from app.web.routes.routing import filter_int, redirect_to
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -97,14 +97,36 @@ def _guard(request: Request, db: Session):
     return require_web_user(request, db, ("superadmin",))
 
 
-def _pop_temp_password(request: Request) -> dict | None:
-    """Lit puis SUPPRIME le mot de passe temporaire flashé (affichage UNIQUE)."""
+def _stash_temp_password(request: Request, account_id: int, *, username: str, password: str) -> None:
+    """Range le mot de passe temporaire, keyé par compte (affichage UNIQUE).
 
-    return request.session.pop(_TEMP_PASSWORD_SESSION_KEY, None)
+    Correctif Lot 6 : une clé de session UNIQUE (au lieu d'un dict par
+    ``account_id``) faisait qu'une 2e action admin (créer/réinitialiser un
+    AUTRE compte) avant le rendu de la 1re écrasait silencieusement son mot de
+    passe temporaire — perdu, jamais affiché, compte orphelin. Le keyage par
+    compte permet à plusieurs actions quasi simultanées (deux onglets) de
+    coexister sans se marcher dessus ; chaque page ne pop QUE l'entrée du
+    compte qu'elle affiche réellement.
+    """
+
+    pending = dict(request.session.get(_TEMP_PASSWORD_SESSION_KEY) or {})
+    pending[str(account_id)] = {"username": username, "password": password}
+    request.session[_TEMP_PASSWORD_SESSION_KEY] = pending
 
 
-def _stash_temp_password(request: Request, *, username: str, password: str) -> None:
-    request.session[_TEMP_PASSWORD_SESSION_KEY] = {"username": username, "password": password}
+def _pop_temp_password_for(request: Request, account_ids: list[int]) -> dict | None:
+    """Lit puis SUPPRIME le mot de passe temporaire d'UN des comptes affichés
+    sur la page courante (le premier trouvé) — laisse les autres entrées
+    intactes pour une page/onglet différent."""
+
+    pending = dict(request.session.get(_TEMP_PASSWORD_SESSION_KEY) or {})
+    for account_id in account_ids:
+        key = str(account_id)
+        if key in pending:
+            entry = pending.pop(key)
+            request.session[_TEMP_PASSWORD_SESSION_KEY] = pending
+            return entry
+    return None
 
 
 def _resolve_asset_reference(db: Session, asset_type: str, normalized_serial: str) -> str | None:
@@ -236,6 +258,7 @@ async def admin_portal_organization_detail(
     if organization is None:
         return redirect_to("/admin/portal", msg="Entreprise introuvable.")
 
+    accounts = services["accounts"].list_for_organization(organization_id)
     return render(
         request,
         "admin/portal_organization_detail.html",
@@ -245,7 +268,7 @@ async def admin_portal_organization_detail(
             "role": user.role,
             "message": msg,
             "organization": organization,
-            "accounts": services["accounts"].list_for_organization(organization_id),
+            "accounts": accounts,
             "assets": services["asset_access"].list_for_organization(
                 organization_id, active_only=False
             ),
@@ -253,8 +276,10 @@ async def admin_portal_organization_detail(
                 organization_id=organization_id, account_id=None, limit=50
             ),
             "asset_types": ASSET_TYPES,
-            # Affichage UNIQUE (spec §10.1/§13) : lu puis effacé de la session.
-            "temp_password": _pop_temp_password(request),
+            # Affichage UNIQUE (spec §10.1/§13) : lu puis effacé de la session,
+            # UNIQUEMENT pour un compte de CETTE page (correctif Lot 6 — keyage
+            # par compte, cf. _stash_temp_password).
+            "temp_password": _pop_temp_password_for(request, [a.id for a in accounts]),
         },
     )
 
@@ -296,7 +321,7 @@ async def admin_portal_account_create(
         user.username, account.username_normalized, account.id, organization_id,
     )
     _stash_temp_password(
-        request, username=account.username_normalized, password=temporary_password
+        request, account.id, username=account.username_normalized, password=temporary_password
     )
     return redirect_to(f"/admin/portal/organizations/{organization_id}")
 
@@ -317,7 +342,7 @@ async def admin_portal_account_reset_password(
     if services is None:
         return redirect_to("/admin/portal", msg="Base portail non configurée.")
 
-    organization_id = int(str(form.get("organization_id", "0")) or 0)
+    organization_id = filter_int(form.get("organization_id"))
     try:
         account, temporary_password = services["admin"].reset_password(
             account_id, acting_user_id=user.id
@@ -329,7 +354,7 @@ async def admin_portal_account_reset_password(
         user.username, account.username_normalized, account.id,
     )
     _stash_temp_password(
-        request, username=account.username_normalized, password=temporary_password
+        request, account.id, username=account.username_normalized, password=temporary_password
     )
     return redirect_to(f"/admin/portal/organizations/{organization_id or account.organization_id}")
 
@@ -347,7 +372,7 @@ async def admin_portal_account_status(
     if services is None:
         return redirect_to("/admin/portal", msg="Base portail non configurée.")
 
-    organization_id = int(str(form.get("organization_id", "0")) or 0)
+    organization_id = filter_int(form.get("organization_id"))
     active = str(form.get("active", "")) == "1"
     try:
         services["admin"].set_account_status(account_id, active=active, acting_user_id=user.id)
@@ -427,7 +452,7 @@ async def admin_portal_asset_revoke(request: Request, access_id: int, db: Sessio
     if services is None:
         return redirect_to("/admin/portal", msg="Base portail non configurée.")
 
-    organization_id = int(str(form.get("organization_id", "0")) or 0)
+    organization_id = filter_int(form.get("organization_id"))
     detail_url = f"/admin/portal/organizations/{organization_id}"
     try:
         services["assets"].revoke(access_id, organization_id=organization_id, acting_user_id=user.id)

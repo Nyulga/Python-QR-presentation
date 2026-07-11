@@ -134,3 +134,19 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
 | Attribution refusée « Produit introuvable » alors que le produit existe | Numéro de série mal normalisé (espaces, casse) ou produit soft-supprimé (`deleted_at` non nul) | Vérifier le numéro exact dans l'intranet (fiche produit) ; un produit dans la corbeille n'est pas attribuable |
 | Client bloqué après plusieurs échecs de connexion | Verrouillage anti-bruteforce (5 échecs / 15 min, en mémoire) | Attendre l'expiration du verrou, ou superadmin → réinitialiser le mot de passe (lève aussi le verrou) |
 | Recherche client toujours « introuvable » après une attribution fraîche | Cache navigateur/proxy improbable (en-têtes `no-store` déjà posés) ; plus probable : série mal saisie à l'attribution, ou fiche miroir pas encore synchronisée pour un produit tout juste créé | Vérifier la synchro miroir (Réglages intranet → « Synchroniser maintenant ») puis retester |
+
+## 7. Dette opérationnelle connue
+
+- **Purge des sessions expirées non planifiée** : `PortalSessionService.purge_expired()`
+  (`SqlPortalSessionRepository.delete_expired`, compte `apsys_portal_public` déjà habilité au
+  `DELETE` nécessaire) existe mais n'est appelée par AUCUNE route, script ou tâche planifiée —
+  la table `portal_sessions` grandit sans purge automatique (les lignes expirées/révoquées
+  restent, simplement ignorées à la validation, jamais supprimées). Impact : croissance de
+  table non bornée sur le long terme, PAS de fuite de sécurité (une session expirée/révoquée
+  est déjà refusée à chaque validation, purgée ou non). Contournement en attendant un
+  déclencheur automatique (à planifier si le volume devient significatif) : invocation
+  manuelle ponctuelle via `docker compose exec apsys-qr-public python -c "from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository; from app.domain.portal_db import portal_engine; from datetime import datetime, UTC; SqlPortalSessionRepository(portal_engine()).delete_expired(now=datetime.now(UTC).replace(tzinfo=None))"`.
+  Détecté lors de la revue multi-agents du Lot 6 ; assumé comme dette documentée plutôt que de
+  construire une nouvelle tâche planifiée hors périmètre de cette mission (cf. précédent
+  « backup non instrumenté » de la mission journal-bugs — même logique de dette assumée et
+  documentée pour une contrainte structurelle similaire).

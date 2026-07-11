@@ -39,6 +39,7 @@ from app.core.schema_validation import (
 from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
 from app.domain.portal_db import portal_engine
+from app.portal_web.composition import get_portal_web_services
 from app.domain.public_mirror import (
     mirror_public_engine,
     read_public_asset_content,
@@ -213,6 +214,13 @@ def _home_context(request: Request, serial: str = "") -> dict:
         "role": "",
         "serial": serial,
         "not_found": False,
+        # Correctif Lot 6 : sans cela, le CTA « Accéder à l'espace client »
+        # restait affiché même APSYS_PORTAL_DB_* absent, menant à un 404 brut
+        # sur /client/login (portail désactivé = état supporté, cf.
+        # docs/database/PORTAL_CLIENT_OPERATIONS.md). Utilise la MÊME source
+        # de vérité que les routes /client* elles-mêmes (get_portal_web_services,
+        # injectable pour les tests) plutôt que portal_engine() directement.
+        "portal_configured": get_portal_web_services() is not None,
     }
 
 

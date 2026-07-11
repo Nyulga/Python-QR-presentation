@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.6.1
+
+**fix(portal) : durcissement post-revue multi-agents (10 angles) — 8 correctifs, mission « espace client » déjà terminée.**
+
+Revue de code complète de toute la branche `feature/client-portal-access` (diff vs
+`origin/main`, 76 fichiers) menée à la demande du PO après la livraison du Lot 6, via
+10 agents « chercheurs » indépendants (5 angles correction + 3 angles nettoyage + altitude
++ conventions) puis vérification. Un 9e signalement (sémantique `rowcount` MySQL sur une
+mise à jour de statut) a été **infirmé empiriquement** (conteneur MariaDB jetable,
+`CLIENT_FOUND_ROWS` actif par défaut côté pymysql/SQLAlchemy) et clos sans changement de code.
+
+- **[Sécurité, critique] TOCTOU sur l'unicité globale d'une attribution** (`PortalAssetAccessService.grant`) :
+  le contrôle d'unicité et l'écriture avaient lieu dans deux transactions séparées, sans
+  verrou — deux attributions concurrentes du même numéro de série à deux entreprises
+  différentes pouvaient toutes deux réussir (violation directe du critère d'acceptation #4).
+  Fix : `grant()` déplacé dans le repository, verrou `SELECT ... FOR UPDATE` sur les lignes du
+  numéro de série avant décision, une seule transaction. Prouvé par un test de concurrence
+  RÉEL (8 threads, `threading.Barrier`, MariaDB réel) : exactement 1 gagnant, 7 conflits,
+  0 exception inattendue (`test_grant_concurrence_reelle_un_seul_gagnant`).
+- **[Sécurité] `revoke()` ne vérifiait pas l'appartenance à l'organisation** : le paramètre
+  `organization_id` ne servait qu'à l'audit, pas au contrôle d'accès — une requête avec le
+  mauvais `organization_id` révoquait quand même le droit réel. Fix : `organization_id`
+  obligatoire, clause `WHERE ... AND organization_id = :org` dans l'`UPDATE`.
+- **[Robustesse] Race condition sur l'unicité d'identifiant de compte** (`create_account`) :
+  vérification puis insertion en deux étapes sans capture de la contrainte `UNIQUE` — une
+  création concurrente du même identifiant remontait une `IntegrityError` SQLAlchemy brute
+  (500) au lieu du message métier attendu. Fix : capture `IntegrityError` →
+  `UsernameAlreadyExistsError`.
+- **[Robustesse] `ValueError` non catché sur `organization_id`** (`portal_admin.py`, 3 routes) :
+  parsing `int(str(...))` maison au lieu du helper `filter_int()` déjà utilisé ailleurs dans
+  le dépôt — une valeur non numérique provoquait une 500 au lieu d'un fallback propre.
+- **[UX/Sécurité] Collision de mot de passe temporaire entre deux actions admin concurrentes** :
+  stocké sous une clé de session FIXE — créer un compte puis en réinitialiser un autre avant
+  de recharger la page écrasait silencieusement le premier mot de passe temporaire, jamais
+  affiché. Fix : dict en session keyé par `account_id`, chaque mot de passe survit
+  indépendamment jusqu'à son propre affichage.
+- **[UX] CTA « Accéder à l'espace client » menant à un 404 brut** quand le portail n'est pas
+  configuré (état explicitement supporté, ex. déploiement sans `APSYS_PORTAL_DB_*`). Fix :
+  `portal_configured` dans le contexte de `home.html`, bouton masqué si absent.
+- **[UX] Lien de pied de page fiche produit portail pointait vers `/`** (accueil publique
+  anonyme) au lieu de `/client` en contexte `portal_view=True` — incohérence avec le même
+  correctif déjà appliqué à `bundle.html`.
+- **[UX] Intitulé de colonne trompeur** dans l'admin portail (« 1re connexion », qui n'existe
+  pas dans le modèle) — affichait en réalité le statut du mot de passe temporaire. Renommé
+  « Mot de passe ».
+
+Tests : `tests/test_portal_repositories.py` (+2, dont le test de concurrence réel),
+`tests/test_portal_admin.py` (+2 régression), fakes (`tests/portal_fakes.py`) alignés sur les
+nouvelles signatures. **Suite complète : 741 passed, 0 failed** (19 min 29). `ruff check`,
+`compileall`, `bandit -r app -ll` propres. Aucune migration nécessaire.
+
 ## 1.6.0
 
 **test(portal) + docs(portal) : garde-fous complémentaires, exploitation, rollback, recette Docker (Lot 6, DERNIER LOT).**

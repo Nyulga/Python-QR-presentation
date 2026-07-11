@@ -19,7 +19,7 @@ from datetime import datetime
 
 from app.core.security import normalize_serial
 from app.domain.portal.entities import PortalAssetAccess
-from app.domain.portal.errors import AccessNotFoundError, AssetAlreadyGrantedError
+from app.domain.portal.errors import AccessNotFoundError
 from app.domain.portal.ports import PortalAssetAccessRepositoryPort
 from app.domain.portal.rules import (
     ASSET_TYPES,
@@ -140,26 +140,23 @@ class PortalAssetAccessService:
     ) -> PortalAssetAccess:
         """Attribue un asset à une entreprise (intranet superadmin, Lot 5).
 
-        Unicité GLOBALE d'un actif (arbitrage A8) : si une AUTRE entreprise
-        détient un droit actif sur cette série, lève ``AssetAlreadyGrantedError``
-        (message interne, jamais exposé au portail). Ré-attribution à la même
-        entreprise : idempotente (renvoie le droit actif existant, ou réactive
-        la ligne révoquée en conservant son ``portal_asset_id``).
+        Unicité GLOBALE d'un actif (arbitrage A8) : le repository vérifie et
+        écrit de façon ATOMIQUE (verrou, même transaction — correctif Lot 6 :
+        un contrôle préalable ici, séparé de l'écriture, laissait une fenêtre
+        de concurrence entre deux attributions quasi simultanées). Si une
+        AUTRE entreprise détient un droit actif sur cette série, le repository
+        lève ``AssetAlreadyGrantedError`` (message interne, jamais exposé au
+        portail). Ré-attribution à la même entreprise : idempotente (renvoie
+        le droit actif existant, ou réactive la ligne révoquée en conservant
+        son ``portal_asset_id``) — auditée dans tous les cas, y compris le
+        court-circuit idempotent (une reconfirmation explicite reste une
+        action d'administration à tracer).
         """
         if asset_type not in ASSET_TYPES:
             raise ValueError(f"Type d'asset inconnu : {asset_type!r}")
         serial = self._normalize(raw_serial)
         if not serial:
             raise ValueError("Numéro de série vide.")
-
-        current = self._access.find_any_active_by_serial(asset_type, serial)
-        if current is not None and current.organization_id != organization_id:
-            raise AssetAlreadyGrantedError(
-                f"Série {serial} déjà attribuée activement à l'entreprise "
-                f"id={current.organization_id}."
-            )
-        if current is not None:
-            return current  # déjà attribué à CETTE entreprise : idempotent
 
         row = self._access.grant(
             organization_id=organization_id,
@@ -185,17 +182,22 @@ class PortalAssetAccessService:
     def revoke(
         self,
         access_id: int,
+        organization_id: int,
         *,
-        organization_id: int | None = None,
         acting_user_id: int | None = None,
         request_id: str | None = None,
     ) -> None:
         """Révoque un droit (immédiatement inaccessible côté portail).
 
-        Lève ``AccessNotFoundError`` si le droit est inconnu OU déjà inactif —
-        l'UI intranet affiche alors un message propre au lieu d'un succès menteur.
+        ``organization_id`` est OBLIGATOIRE et vérifié par le repository lui-
+        même (WHERE, pas seulement journalisé — correctif Lot 6 : l'ancienne
+        version révoquait ``access_id`` sans confirmer qu'il appartenait bien
+        à cette organisation, ce paramètre ne servant qu'à l'audit).
+        Lève ``AccessNotFoundError`` si le droit est inconnu, déjà inactif, OU
+        appartient à une AUTRE organisation — l'UI intranet affiche alors un
+        message propre au lieu d'un succès menteur.
         """
-        if not self._access.revoke(access_id, at=self._clock()):
+        if not self._access.revoke(access_id, organization_id=organization_id, at=self._clock()):
             raise AccessNotFoundError(f"Droit d'accès introuvable ou déjà révoqué : {access_id}")
         self._audit.record(
             EVENT_ASSET_REVOKED,

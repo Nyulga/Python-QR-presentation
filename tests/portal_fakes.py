@@ -13,6 +13,8 @@ prouvent ces sémantiques côté SQL ; les fakes les imitent.
 
 from __future__ import annotations
 
+from app.domain.portal.errors import AssetAlreadyGrantedError, UsernameAlreadyExistsError
+
 from datetime import datetime, timedelta
 
 from app.domain.portal.entities import (
@@ -111,6 +113,11 @@ class FakeAccountRepository:
         )
 
     def create(self, *, organization_id, username_normalized, password_hash, force_password_change):
+        # Miroir de la contrainte UNIQUE réelle (filet ultime, cf. correctif
+        # Lot 6) : une création concurrente du même identifiant doit lever la
+        # même erreur ici que côté SQL, pas silencieusement écraser la ligne.
+        if any(r["username_normalized"] == username_normalized for r in self.rows.values()):
+            raise UsernameAlreadyExistsError(f"Identifiant déjà utilisé : {username_normalized}")
         self._seq += 1
         row = {
             "id": self._seq,
@@ -274,12 +281,34 @@ class FakeAssetAccessRepository:
 
     def grant(self, *, organization_id, asset_type, normalized_serial, portal_asset_id,
               source_asset_reference, granted_at):
+        # Miroir du verrou FOR UPDATE réel (correctif Lot 6) : un droit ACTIF
+        # détenu par une AUTRE organisation sur cette clé bloque l'écriture —
+        # même sans concurrence réelle possible dans un fake synchrone, cela
+        # garantit que les tests de services exercent la MÊME règle qu'en SQL.
+        conflict = next(
+            (
+                r
+                for r in self.rows.values()
+                if r["asset_type"] == asset_type
+                and r["normalized_serial"] == normalized_serial
+                and r["is_active"]
+                and r["organization_id"] != organization_id
+            ),
+            None,
+        )
+        if conflict is not None:
+            raise AssetAlreadyGrantedError(
+                f"Série {normalized_serial} déjà attribuée activement à "
+                f"l'entreprise id={conflict['organization_id']}."
+            )
         for row in self.rows.values():
             if (
                 row["organization_id"] == organization_id
                 and row["asset_type"] == asset_type
                 and row["normalized_serial"] == normalized_serial
             ):
+                if row["is_active"]:
+                    return self._entity(row)  # idempotent : aucune écriture
                 # Réactivation : le portal_asset_id HISTORIQUE est conservé.
                 row.update(
                     is_active=True,
@@ -304,9 +333,9 @@ class FakeAssetAccessRepository:
         self.rows[self._seq] = row
         return self._entity(row)
 
-    def revoke(self, access_id, *, at):
+    def revoke(self, access_id, *, organization_id, at):
         row = self.rows.get(access_id)
-        if row is None or not row["is_active"]:
+        if row is None or not row["is_active"] or row["organization_id"] != organization_id:
             return False
         row["is_active"] = False
         row["revoked_at"] = at

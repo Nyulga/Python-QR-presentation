@@ -84,6 +84,7 @@ un accès à la base principale.
 | 4 | `feat(portal)`: recherche + fiche `/client/assets/{id}` + home publique (retrait champ anonyme) | Fable 5 / élevé | ✅ livré (v1.4.0) |
 | 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen | ✅ livré (v1.5.0) |
 | 6 | `test(portal)` + `docs(portal)` + CI + stack Docker Desktop de recette | Sonnet 5 / moyen | ✅ livré (v1.6.0) |
+| — | `fix(portal)`: durcissement post-revue multi-agents (10 angles), 8 correctifs — cf. §6ter | Fable 5 / élevé | ✅ livré (v1.6.1) |
 
 Versioning : Lot 1 = **1.1.0** (origin/main était à 1.0.1), puis bump minor/patch par lot selon la
 règle du projet (pyproject + `app/__init__.py` + CHANGELOG).
@@ -102,6 +103,31 @@ base principale par effet de bord — détecté par `tests/test_portal_isolation
 ouverte (SQLAlchemy est paresseux), mais la mission interdit explicitement ce
 couplage (critère #5). Tous les imports (`portal_admin.py`, `composition.py`,
 `test_portal_repositories.py`) mis à jour ; suite complète revalidée verte.
+
+## 6ter. Durcissement post-mission — revue multi-agents (v1.6.1)
+
+À la demande du PO après la clôture du Lot 6 (« fait tout ce que tu peux »), revue de code
+complète de toute la branche (diff vs `origin/main`, 76 fichiers, 9026 insertions) via 10 agents
+« chercheurs » indépendants (5 angles correction, 3 angles nettoyage, 1 altitude, 1 conventions
+CLAUDE.md), puis vérification de chaque signalement par lecture directe du code et, pour les 2
+plus critiques/disputés, par test empirique réel plutôt que par simple relecture :
+
+- Le plus sévère (TOCTOU sur `grant()`, unicité globale d'une attribution — violation potentielle
+  du critère #4) a convergé indépendamment sur jusqu'à 5 des 10 agents. Confirmé et corrigé par
+  verrouillage `SELECT ... FOR UPDATE` en une seule transaction, PROUVÉ par un test de concurrence
+  réel (8 threads contre MariaDB réel via testcontainers, `threading.Barrier`) : exactement
+  1 gagnant, 7 conflits, 0 exception inattendue.
+- Un signalement concurrent (sémantique `rowcount` MySQL sur `set_status()`) contredisait
+  directement un autre agent. Tranché par script empirique dédié (conteneur MariaDB jetable,
+  `UPDATE` vers une valeur déjà identique) : `rowcount=1` (pymysql/SQLAlchemy activent
+  `CLIENT_FOUND_ROWS` par défaut) → **infirmé, clos sans changement de code**.
+- 7 autres correctifs (TOCTOU compte-jumeau : cf. CHANGELOG.md 1.6.1 pour le détail complet des
+  8 correctifs et leur justification).
+
+Résultat : **8/9 signalements confirmés et corrigés, 1 infirmé empiriquement.** Suite complète
+revalidée : **741 passed, 0 failed** (19 min 29). `ruff`, `compileall`, `bandit -ll` propres.
+Détail des 9 investigations : `docs/ai/PROJECT_MEMORY.md` (entrée du 2026-07-11, durcissement
+post-revue) et `CHANGELOG.md` 1.6.1. Aucune migration nécessaire.
 
 ## 6. Patterns du dépôt à cloner (références exactes)
 
@@ -146,8 +172,10 @@ couplage (critère #5). Tous les imports (`portal_admin.py`, `composition.py`,
 12. ✅ Droits explicites et révocables — `portal_asset_access`, refus par défaut, révocation idempotente testée.
 13. ✅ Actions admin auditées — `portal_audit_logs` (structuré) + `_logger.warning` (journal interne) ; vérifié en conditions réelles (8 événements réels dans le journal après une session complète).
 14. ✅ Migrations explicites et réversibles — chaîne `alembic/portal/` appliquée réellement via Docker ; `downgrade` documenté (DROP, sauvegarde préalable) dans `PORTAL_CLIENT_OPERATIONS.md`.
-15. ✅ Tests sécurité/métier/architecture verts — suite complète pytest (720+ passed, 0 failed).
+15. ✅ Tests sécurité/métier/architecture verts — suite complète pytest (741 passed, 0 failed, après durcissement v1.6.1 — cf. §6ter).
 16. ✅ Design cohérent avec l'existant — gabarits `public.css`/`ds-*`/`pg-*` réutilisés, aucune nouvelle feuille de style hors 6 lignes ajoutées à `admin.css`.
 17. ✅ Zéro régression intranet/APK/QR/bundles/miroir — suite complète verte + QR/cutover revérifiés en Docker réel ; APK hors périmètre (aucun fichier mobile touché par cette mission).
 
-**Mission « espace client » TERMINÉE — 6/6 lots livrés (`570898a` → v1.6.0).**
+**Mission « espace client » TERMINÉE — 6/6 lots livrés + durcissement post-revue
+(`570898a` → v1.6.1). Reste pour le PO : revue de branche, merge dans `main` (conflit
+version/CHANGELOG à prévoir, origin/main a bougé — PR #40 v1.0.2), déploiement production.**

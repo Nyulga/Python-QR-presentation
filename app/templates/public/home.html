@@ -19,16 +19,21 @@
 
       {# Spec portail §9.1 : le champ de recherche anonyme par numéro de série
          est SUPPRIMÉ (il pointait sur /lookup, fermé en 410 depuis le cutover
-         anti-énumération). La recherche manuelle vit dans l'espace client. #}
+         anti-énumération). La recherche manuelle vit dans l'espace client.
+         Correctif Lot 6 : le CTA n'est affiché QUE si le portail est
+         configuré (portal_configured) — sinon il menait à un 404 brut sur
+         /client/login, le portail étant un état désactivable par design. #}
       <div class="product-sheet-body">
-        <div class="public-search-form">
-          <a class="btn public-search-button" href="/client/login">Acc&eacute;der &agrave; l'espace client</a>
-        </div>
+        {% if portal_configured %}
+          <div class="public-search-form">
+            <a class="btn public-search-button" href="/client/login">Acc&eacute;der &agrave; l'espace client</a>
+          </div>
 
-        <p class="muted public-search-help">
-          Vous connaissez votre num&eacute;ro de s&eacute;rie mais votre QR code est indisponible&nbsp;?
-          Connectez-vous &agrave; votre espace client.
-        </p>
+          <p class="muted public-search-help">
+            Vous connaissez votre num&eacute;ro de s&eacute;rie mais votre QR code est indisponible&nbsp;?
+            Connectez-vous &agrave; votre espace client.
+          </p>
+        {% endif %}
       </div>
     </article>
   </section>

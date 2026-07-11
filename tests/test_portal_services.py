@@ -430,7 +430,7 @@ def test_resolve_serial_inexistante_ou_revoquee_meme_reponse():
     org_a, _, access_a, _ = seed_two_orgs_with_assets(env)
 
     assert env.assets.resolve_serial(org_a.id, "INCONNUE-1") is None
-    env.assets.revoke(access_a.id)
+    env.assets.revoke(access_a.id, organization_id=org_a.id)
     assert env.assets.resolve_serial(org_a.id, "MUZA-000189") is None
     assert env.assets.resolve_serial(org_a.id, "") is None
 
@@ -497,7 +497,7 @@ def test_revoke_inconnu_ou_deja_revoque_leve():
     with pytest.raises(AccessNotFoundError):
         env.assets.revoke(access_a.id, organization_id=org_a.id)
     with pytest.raises(AccessNotFoundError):
-        env.assets.revoke(9999)
+        env.assets.revoke(9999, organization_id=org_a.id)
 
 
 # ---------------------------------------------------------------------------

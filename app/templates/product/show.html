@@ -165,8 +165,11 @@
           {% endif %}
 
           {# ═══ FOOTER ═══ #}
+          {# portal_view (espace client, Lot 6) : reste dans /client au lieu de
+             renvoyer vers l'accueil publique anonyme (qui n'a plus de recherche
+             depuis le Lot 4) — même correctif que public/bundle.html. #}
           <footer style="margin-top:4px;padding-top:24px;border-top:1px solid rgba(7,27,59,0.12);color:#536276;font-size:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <a href="/" style="color:#536276;text-decoration:none;font-weight:600;">← Rechercher un autre produit</a>
+            <a href="{{ '/client' if portal_view else '/' }}" style="color:#536276;text-decoration:none;font-weight:600;">← Rechercher un autre produit</a>
             {% if product.synced_at %}<span>Dernière synchronisation : {{ product.synced_at | local_datetime }}</span>{% endif %}
           </footer>
         </div>

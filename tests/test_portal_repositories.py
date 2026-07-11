@@ -19,10 +19,10 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine, make_url, text
-from sqlalchemy.exc import IntegrityError
 
 from app.core.config import get_settings
 from app.domain.portal.entities import PortalAuditEvent
+from app.domain.portal.errors import AssetAlreadyGrantedError, UsernameAlreadyExistsError
 
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
@@ -155,9 +155,12 @@ def test_accounts_creation_et_statut_entreprise_joint(repos):
 
 
 def test_accounts_username_unique_en_base(repos):
+    """Correctif Lot 6 : la contrainte UNIQUE est traduite en erreur DOMAINE,
+    pas laissée fuiter en IntegrityError SQLAlchemy brute (filet ultime contre
+    une création concurrente du même identifiant, cf. administration.py)."""
     organization = _org(repos)
     _account(repos, organization.id)
-    with pytest.raises(IntegrityError):
+    with pytest.raises(UsernameAlreadyExistsError):
         _account(repos, organization.id)  # même username_normalized
 
 
@@ -286,9 +289,14 @@ def test_asset_access_attribution_recherche_revocation_reactivation(repos):
     assert repos.access.find_any_active_by_serial("bundle", "MUZA-000189") is None
     assert repos.access.get_by_portal_asset_id(granted.portal_asset_id).id == granted.id
 
+    # Révocation : refusée si organization_id ne correspond pas au vrai
+    # propriétaire (correctif Lot 6 — l'ancien code ne vérifiait pas ce point).
+    assert repos.access.revoke(granted.id, organization_id=org_b.id, at=NOW) is False
+    assert repos.access.find_active_for_org_by_serial(org_a.id, "MUZA-000189") is not None
+
     # Révocation : inaccessible en recherche, mais la ligne reste lisible par id.
-    assert repos.access.revoke(granted.id, at=NOW) is True
-    assert repos.access.revoke(granted.id, at=NOW) is False  # déjà inactive
+    assert repos.access.revoke(granted.id, organization_id=org_a.id, at=NOW) is True
+    assert repos.access.revoke(granted.id, organization_id=org_a.id, at=NOW) is False  # déjà inactive
     assert repos.access.find_active_for_org_by_serial(org_a.id, "MUZA-000189") is None
     dormant = repos.access.get_by_portal_asset_id(granted.portal_asset_id)
     assert dormant is not None and dormant.is_active is False
@@ -354,3 +362,112 @@ def test_audit_roundtrip_filtres_et_metadata(repos):
     assert '"serial_masked":"MU***89"' in account_only[0]["metadata_json"]
 
     assert len(repos.audit.list_recent(organization_id=None, account_id=None, limit=1)) == 1
+
+
+# ---------------------------------------------------------------------------
+# Correctif Lot 6 : unicité globale atomique d'un actif (arbitrage A8)
+# ---------------------------------------------------------------------------
+
+
+def test_grant_refuse_si_deja_actif_chez_une_autre_organisation(repos):
+    """Preuve LOGIQUE (séquentielle) que le repository refuse le conflit —
+    complétée par le test de concurrence réelle ci-dessous."""
+    org_a = _org(repos)
+    org_b = _org(repos, name="AUTRE", key="55555555-5555-4555-8555-555555555555")
+    repos.access.grant(
+        organization_id=org_a.id,
+        asset_type="product",
+        normalized_serial="MUZA-CONFLIT",
+        portal_asset_id="66666666-6666-4666-8666-666666666666",
+        source_asset_reference=None,
+        granted_at=NOW,
+    )
+    with pytest.raises(AssetAlreadyGrantedError):
+        repos.access.grant(
+            organization_id=org_b.id,
+            asset_type="product",
+            normalized_serial="MUZA-CONFLIT",
+            portal_asset_id="77777777-7777-4777-8777-777777777777",
+            source_asset_reference=None,
+            granted_at=NOW,
+        )
+    # Aucune ligne parasite créée côté org_b : le conflit lève AVANT d'écrire.
+    assert repos.access.find_active_for_org_by_serial(org_b.id, "MUZA-CONFLIT") is None
+
+
+def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
+    """Preuve par threads RÉELS contre MariaDB (même recette que
+    test_error_log_grouping.py) : N organisations tentent d'attribuer la MÊME
+    série au même instant — le verrou FOR UPDATE du repository doit garantir
+    qu'une SEULE gagne, jamais plusieurs actives simultanément (spec §4.3,
+    critère d'acceptation #4 : jamais de fuite d'existence inter-clients).
+    Sans le correctif Lot 6, cette assertion échouait aléatoirement (les deux
+    lectures pré-verrou passaient avant l'une ou l'autre écriture).
+    """
+    import threading
+
+    from app.domain.portal_repositories.portal_asset_access import (
+        SqlPortalAssetAccessRepository,
+    )
+    from app.domain.portal_repositories.portal_organizations import (
+        SqlPortalOrganizationRepository,
+    )
+
+    orgs_repo = SqlPortalOrganizationRepository(portal_engine)
+    n_threads = 8
+    organizations = [
+        orgs_repo.create(
+            public_key=f"888888{i:02d}-8888-4888-8888-888888888888",
+            display_name=f"Concurrent-{i}",
+            created_by_user_id=None,
+        )
+        for i in range(n_threads)
+    ]
+
+    barrier = threading.Barrier(n_threads)
+    successes: list[int] = []
+    conflicts: list[int] = []
+    unexpected: list[BaseException] = []
+    lock = threading.Lock()
+
+    def worker(organization_id: int) -> None:
+        try:
+            barrier.wait()
+            repo = SqlPortalAssetAccessRepository(portal_engine)
+            try:
+                repo.grant(
+                    organization_id=organization_id,
+                    asset_type="product",
+                    normalized_serial="MUZA-COURSE",
+                    portal_asset_id=f"99999999-9999-4999-8999-99999999{organization_id:04d}",
+                    source_asset_reference=None,
+                    granted_at=NOW,
+                )
+                with lock:
+                    successes.append(organization_id)
+            except AssetAlreadyGrantedError:
+                with lock:
+                    conflicts.append(organization_id)
+        except BaseException as exc:  # noqa: BLE001 - remonté pour l'assertion
+            with lock:
+                unexpected.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(org.id,)) for org in organizations]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not unexpected, f"Exceptions inattendues : {unexpected}"
+    assert len(successes) == 1, f"Un SEUL gagnant attendu, obtenu : {successes}"
+    assert len(conflicts) == n_threads - 1
+
+    # État final en base : une seule organisation active sur cette série.
+    with portal_engine.connect() as conn:
+        active_orgs = conn.execute(
+            text(
+                "SELECT organization_id FROM portal_asset_access "
+                "WHERE normalized_serial = 'MUZA-COURSE' AND is_active = 1"
+            )
+        ).scalars().all()
+    assert list(active_orgs) == successes

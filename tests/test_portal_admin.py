@@ -588,3 +588,71 @@ def test_page_liste_gere_portail_non_configure(admin_client, monkeypatch):
     finally:
         get_settings.cache_clear()
         portal_engine.cache_clear()
+
+
+def test_organization_id_non_numerique_ne_provoque_pas_de_500(admin_client):
+    """Correctif Lot 6 : un organization_id non numérique/absent dans un
+    formulaire (favori corrompu, bidouille) était parsé via int() brut —
+    ValueError non catché → 500. Doit désormais échouer proprement."""
+    client, _factory = _as_superadmin(admin_client)
+    org_id = _setup_org(client)
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    client.post(
+        f"/admin/portal/organizations/{org_id}/accounts",
+        data={"username": "usap", "csrf_token": csrf},
+    )
+    detail = client.get(f"/admin/portal/organizations/{org_id}")
+    account_id_match = re.search(r"/admin/portal/accounts/(\d+)/status", detail.text)
+    assert account_id_match
+    account_id = account_id_match.group(1)
+    csrf = _extract_csrf(detail.text)
+
+    resp = client.post(
+        f"/admin/portal/accounts/{account_id}/status",
+        data={"organization_id": "n-importe-quoi", "active": "0", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303  # jamais 500
+
+    resp2 = client.post(
+        f"/admin/portal/accounts/{account_id}/status",
+        data={"active": "1", "csrf_token": csrf},  # organization_id absent du tout
+        follow_redirects=False,
+    )
+    assert resp2.status_code == 303
+
+
+def test_deux_creations_sans_recharger_aucun_mot_de_passe_perdu(admin_client):
+    """Correctif Lot 6 : deux actions (deux comptes créés) avant le premier
+    rechargement de la page ne doivent PAS s'écraser — chaque mot de passe
+    temporaire doit finir par être affiché, aucun perdu silencieusement."""
+    client, _factory = _as_superadmin(admin_client)
+    org_id = _setup_org(client)
+
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    client.post(
+        f"/admin/portal/organizations/{org_id}/accounts",
+        data={"username": "premier", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    # 2e création AVANT tout rechargement de la page (simule deux onglets) :
+    # avec l'ancien bug (clé de session unique), ceci écrasait silencieusement
+    # le mot de passe de "premier", jamais affiché.
+    client.post(
+        f"/admin/portal/organizations/{org_id}/accounts",
+        data={"username": "second", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+
+    first_view = client.get(f"/admin/portal/organizations/{org_id}").text
+    second_view = client.get(f"/admin/portal/organizations/{org_id}").text
+    third_view = client.get(f"/admin/portal/organizations/{org_id}").text
+
+    # Les DEUX pages affichent bien la bannière (aucun des deux mots de passe
+    # perdu), et ce sont deux affichages DISTINCTS (pas le même deux fois).
+    assert "Mot de passe temporaire pour" in first_view
+    assert "Mot de passe temporaire pour" in second_view
+    assert first_view != second_view
+    shown = first_view + "\n" + second_view
+    assert "premier" in shown and "second" in shown
+    assert "Mot de passe temporaire pour" not in third_view  # les deux consommés

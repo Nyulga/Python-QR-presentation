@@ -69,7 +69,12 @@ class PortalAccountRepositoryPort(Protocol):
         username_normalized: str,
         password_hash: str,
         force_password_change: bool,
-    ) -> PortalAccount: ...
+    ) -> PortalAccount:
+        """Lève ``app.domain.portal.errors.UsernameAlreadyExistsError`` si
+        l'identifiant existe déjà — y compris pour une création concurrente
+        qui passerait la vérification préalable de l'appelant (contrainte
+        UNIQUE de la base comme filet ultime, traduite par l'implémentation)."""
+        ...
 
     def record_login_failure(
         self, account_id: int, *, lock_until: datetime | None
@@ -166,12 +171,24 @@ class PortalAssetAccessRepositoryPort(Protocol):
 
         En cas de réactivation, le ``portal_asset_id`` HISTORIQUE est conservé
         (identifiant stable) ; celui passé en paramètre n'est utilisé qu'à la
-        création.
+        création. Idempotent si un droit ACTIF existe déjà pour CETTE
+        organisation (aucune écriture, la ligne existante est retournée telle
+        quelle).
+
+        L'implémentation DOIT vérifier l'unicité globale (arbitrage A8 : une
+        seule organisation active à la fois sur un même ``(asset_type,
+        normalized_serial)``) de façon ATOMIQUE avec l'écriture (même
+        transaction, verrou) — pas par un appel séparé de l'appelant, qui
+        laisserait une fenêtre de concurrence. Lève
+        ``app.domain.portal.errors.AssetAlreadyGrantedError`` si une AUTRE
+        organisation détient déjà un droit actif sur cette clé.
         """
         ...
 
-    def revoke(self, access_id: int, *, at: datetime) -> bool:
-        """Désactive le droit ; False si inconnu ou déjà inactif."""
+    def revoke(self, access_id: int, *, organization_id: int, at: datetime) -> bool:
+        """Désactive le droit ; False si inconnu, déjà inactif, OU appartenant
+        à une AUTRE organisation que ``organization_id`` (l'appartenance doit
+        être vérifiée par l'implémentation, pas seulement par l'appelant)."""
         ...
 
     def list_for_organization(

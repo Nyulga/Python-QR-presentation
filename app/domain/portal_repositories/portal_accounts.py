@@ -13,6 +13,14 @@ Décisions clés :
 - côté public, le compte SQL ``apsys_portal_public`` n'a que SELECT/UPDATE sur
   cette table (pas d'INSERT/DELETE) : ``create`` n'est atteignable que depuis
   l'intranet (``apsys_portal_admin``).
+
+Correctif Lot 6 (revue post-mission) : ``create()`` capture désormais la
+violation de la contrainte UNIQUE (``uq_portal_accounts_username``) et la
+traduit en ``UsernameAlreadyExistsError`` — la vérification préalable côté
+service (``get_by_username``) laisse une fenêtre de concurrence (deux
+créations quasi simultanées du même identifiant) où seule la contrainte SQL
+tranche réellement ; sans cette capture, la seconde création levait une
+``IntegrityError`` SQLAlchemy brute jusqu'à la route (500 générique).
 """
 
 from __future__ import annotations
@@ -22,8 +30,10 @@ from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from app.domain.portal.entities import PortalAccount
+from app.domain.portal.errors import UsernameAlreadyExistsError
 
 _SELECT = """
     SELECT a.id, a.organization_id, a.username_normalized, a.password_hash,
@@ -88,29 +98,38 @@ class SqlPortalAccountRepository:
 
         L'unicité de ``username_normalized`` est garantie par la contrainte
         UNIQUE de la base ; l'appelant (administration) vérifie AVANT pour un
-        message métier propre — la contrainte reste le filet ultime.
+        message métier propre en chemin normal, mais c'est la contrainte SQL
+        qui tranche réellement en cas de course (deux créations quasi
+        simultanées du même identifiant) — traduite ici en
+        ``UsernameAlreadyExistsError`` plutôt que de laisser fuiter
+        l'``IntegrityError`` SQLAlchemy brute jusqu'à la route.
         """
-        with self._engine.begin() as conn:
-            result = conn.execute(
-                text(
-                    """
-                    INSERT INTO portal_accounts
-                      (organization_id, username_normalized, password_hash,
-                       force_password_change)
-                    VALUES (:org, :u, :h, :force)
-                    """
-                ),
-                {
-                    "org": organization_id,
-                    "u": username_normalized,
-                    "h": password_hash,
-                    "force": force_password_change,
-                },
-            )
-            new_id = int(result.lastrowid)
-            row = conn.execute(
-                text(_SELECT + " WHERE a.id = :id"), {"id": new_id}
-            ).mappings().first()
+        try:
+            with self._engine.begin() as conn:
+                result = conn.execute(
+                    text(
+                        """
+                        INSERT INTO portal_accounts
+                          (organization_id, username_normalized, password_hash,
+                           force_password_change)
+                        VALUES (:org, :u, :h, :force)
+                        """
+                    ),
+                    {
+                        "org": organization_id,
+                        "u": username_normalized,
+                        "h": password_hash,
+                        "force": force_password_change,
+                    },
+                )
+                new_id = int(result.lastrowid)
+                row = conn.execute(
+                    text(_SELECT + " WHERE a.id = :id"), {"id": new_id}
+                ).mappings().first()
+        except IntegrityError as exc:
+            raise UsernameAlreadyExistsError(
+                f"Identifiant déjà utilisé : {username_normalized}"
+            ) from exc
         assert row is not None
         return _map(row)
 

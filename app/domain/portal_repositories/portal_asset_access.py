@@ -10,6 +10,17 @@ appartient au service ``PortalAssetAccessService``, pas au SQL.
 Côté public, le compte SQL ``apsys_portal_public`` n'a que SELECT sur cette
 table : ``grant``/``revoke`` ne sont atteignables que depuis l'intranet
 (``apsys_portal_admin``, Lot 5).
+
+Correctif Lot 6 (revue post-mission, confirmé indépendamment par 5 angles de
+revue) : ``grant()`` verrouille désormais la clé ``(asset_type,
+normalized_serial)`` (``SELECT ... FOR UPDATE``, tous organismes confondus)
+et vérifie l'unicité globale (arbitrage A8) DANS la même transaction que
+l'écriture — l'ancienne version faisait le contrôle (service) et l'écriture
+(repository) dans deux transactions séparées, ouvrant une fenêtre de
+concurrence où deux organisations pouvaient obtenir un accès actif simultané
+au même produit. ``revoke()`` exige désormais ``organization_id`` et filtre
+dessus : l'ancienne version révoquait n'importe quel ``access_id`` sans
+vérifier son organisation réelle (le paramètre ne servait qu'à l'audit).
 """
 
 from __future__ import annotations
@@ -21,6 +32,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.domain.portal.entities import PortalAssetAccess
+from app.domain.portal.errors import AssetAlreadyGrantedError
 
 _SELECT = """
     SELECT id, portal_asset_id, organization_id, asset_type,
@@ -115,24 +127,48 @@ class SqlPortalAssetAccessRepository:
     ) -> PortalAssetAccess:
         """Attribue l'asset — ou RÉACTIVE la ligne révoquée de la même entreprise.
 
-        La contrainte UNIQUE (org, type, série) impose une ligne unique par
-        triplet : si elle existe (révoquée), on la réactive en CONSERVANT son
-        ``portal_asset_id`` historique (identifiant stable, arbitrage A8) ;
-        sinon on insère. Le contrôle « pas d'autre entreprise active » est fait
-        AVANT par le service (``find_any_active_by_serial``).
+        ATOMIQUE (correctif Lot 6) : verrouille TOUTES les lignes de la clé
+        ``(asset_type, normalized_serial)`` — tous organismes confondus — via
+        ``SELECT ... FOR UPDATE`` avant toute décision, ce qui sérialise deux
+        attributions concurrentes de la même série. Si une AUTRE organisation
+        détient un droit ACTIF sur cette clé, lève ``AssetAlreadyGrantedError``
+        SANS écrire. Si CETTE organisation détient déjà un droit actif,
+        renvoie la ligne existante SANS écrire (idempotent, ``granted_at``
+        inchangé). Sinon : réactive la ligne révoquée de cette organisation
+        (``portal_asset_id`` historique CONSERVÉ, arbitrage A8) ou insère.
         """
         with self._engine.begin() as conn:
-            existing = conn.execute(
+            locked = conn.execute(
                 text(
                     _SELECT
                     + """
-                    WHERE organization_id = :org
-                      AND asset_type = :type
-                      AND normalized_serial = :serial
+                    WHERE asset_type = :type AND normalized_serial = :serial
+                    FOR UPDATE
                     """
                 ),
-                {"org": organization_id, "type": asset_type, "serial": normalized_serial},
-            ).mappings().first()
+                {"type": asset_type, "serial": normalized_serial},
+            ).mappings().all()
+
+            conflict = next(
+                (
+                    r
+                    for r in locked
+                    if r["is_active"] and r["organization_id"] != organization_id
+                ),
+                None,
+            )
+            if conflict is not None:
+                raise AssetAlreadyGrantedError(
+                    f"Série {normalized_serial} déjà attribuée activement à "
+                    f"l'entreprise id={conflict['organization_id']}."
+                )
+
+            existing = next(
+                (r for r in locked if r["organization_id"] == organization_id), None
+            )
+            if existing is not None and existing["is_active"]:
+                return _map(existing)  # idempotent : déjà actif, aucune écriture
+
             if existing is not None:
                 conn.execute(
                     text(
@@ -172,18 +208,23 @@ class SqlPortalAssetAccessRepository:
         assert row is not None
         return _map(row)
 
-    def revoke(self, access_id: int, *, at: datetime) -> bool:
-        """Révoque le droit (immédiatement inaccessible). False si déjà inactif."""
+    def revoke(self, access_id: int, *, organization_id: int, at: datetime) -> bool:
+        """Révoque le droit (immédiatement inaccessible).
+
+        False si inconnu, déjà inactif, OU appartenant à une AUTRE
+        organisation que ``organization_id`` (vérifié dans le WHERE, pas
+        seulement par l'appelant — correctif Lot 6).
+        """
         with self._engine.begin() as conn:
             result = conn.execute(
                 text(
                     """
                     UPDATE portal_asset_access
                     SET is_active = 0, revoked_at = :at
-                    WHERE id = :id AND is_active = 1
+                    WHERE id = :id AND is_active = 1 AND organization_id = :org
                     """
                 ),
-                {"at": at, "id": access_id},
+                {"at": at, "id": access_id, "org": organization_id},
             )
         return bool(result.rowcount)
 
