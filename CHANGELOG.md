@@ -57,6 +57,45 @@
   (head lisible, tables requises couvertes par le DDL, URL portail encodée).
 - Aucune route portail dans ce lot : les routes `/client/*` arrivent aux Lots 3-4.
 
+## 1.0.2
+
+**chore(code mort) : retrait de fonctions/méthodes jamais appelées (Python).**
+
+Nettoyage de code mort *isolé* (aucun appelant, aucun test associé), détecté via
+`vulture` + vérification croisée sur tout le dépôt (app + templates Jinja + tests).
+Aucun import devenu orphelin (ruff vert), suite de tests verte.
+
+- `app/core/logging.py` : `set_request_id` ;
+- `app/domain/public_mirror.py` : `read_public_bundle` (le chemin public officiel
+  passe par `read_public_bundle_by_token`) ;
+- `app/domain/repositories/app_setting_product_fields.py` : `set_product_field_labels` ;
+- `app/domain/repositories/category.py` : `family_name_for_category`,
+  `family_name_for_category_id` ;
+- `app/domain/repositories/product_field.py` : `all_fields`, `_options_for_field` ;
+- `app/domain/repositories/quality_rules.py` : `active_by_products`,
+  `product_ready_for_stock` (la variante par identifiants `_ids` reste utilisée) ;
+- `app/domain/repositories/settings.py` : `set_qr_url_template` (no-op) ;
+- `app/domain/repositories/shortcuts.py` : `get_visible` ;
+- `app/web/routes/shortcuts.py` : `resolve_shortcut_urls`.
+
+> Non inclus (décision produit) : la cascade de libellés **par rôle / par
+> utilisateur** (`app_setting_ui_text` + module `app/domain/ui_texts.py` +
+> `tests/test_ui_texts.py`) et la catégorie *test-only* (`grid_issues`,
+> `data_issues`, `resolve_for_client`, `specs_for_reference`, `by_code`) —
+> fonctionnalités dormantes *testées*, conservées comme le socle intégrations.
+
+## Mobile 1.1.2 (vc103)
+
+**chore(code mort) : retrait de code mort (mobile).**
+
+- `ApsysApi` : endpoint Retrofit `listBundles` (le mobile ne liste plus les bundles)
+  et DTO `LogoutResponse` (jamais désérialisé) — `createBundle` et ses DTO avaient
+  déjà été retirés en 1.1.1 ;
+- `ApiClient` : helper `cookiesFor` (jamais appelé) + imports `HttpCookie` / `URI` ;
+- `MainActivity` : fonctions privées orphelines `openManufacturingScreen`,
+  `handleScanWorkflow`, `saveLogisticsClientIfNeeded`, `exportScansToSite`,
+  `showBatchLocationDialog` (~160 lignes, reliquats de refactos).
+
 ## Mobile 1.1.1 (vc102)
 
 **fix(mobile) : QC — plus d'étapes « par défaut » inventées + nettoyage (Lots 2 & 4-bis).**

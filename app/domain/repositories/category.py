@@ -191,28 +191,6 @@ class CategoryRepository(AbstractCategoryRepository):
     ) -> dict[str, Any] | None:
         return self.category_by_id(category_id) or self.category_by_name(category_name)
 
-    def family_name_for_category(self, category_name: str) -> str:
-        clean_name = str(category_name or "").strip()
-        if not clean_name:
-            return ""
-        for row in self.all_rows():
-            if row["nom"] == clean_name:
-                return str(row.get("family_name") or "")
-        return str(
-            self.db.scalar(
-                select(ProductFamily.name)
-                .select_from(Category)
-                .join(ProductFamily, Category.family_id == ProductFamily.id)
-                .where(Category.nom == clean_name)
-                .limit(1)
-            )
-            or ""
-        )
-
-    def family_name_for_category_id(self, category_id: int | None) -> str:
-        row = self.category_by_id(category_id)
-        return str(row.get("family_name") or "") if row else ""
-
     def unassigned_category_id(self) -> int | None:
         row = self.category_by_name(UNASSIGNED_PRODUCT)
         return int(row["id"]) if row else None

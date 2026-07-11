@@ -68,11 +68,6 @@ class UserShortcutRepository:
             raw = registry.default_shortcuts(role)
         return registry.resolve_preferences(raw, role)
 
-    def get_visible(self, user_id: int, role: str) -> list[dict[str, Any]]:
-        """Raccourcis visibles uniquement, pour la barre du tableau de bord."""
-
-        return registry.visible_only(self.get_preferences(user_id, role))
-
     def save(
         self, user_id: int, role: str, raw_preference: Any
     ) -> tuple[list[dict[str, Any]], list[str]]:

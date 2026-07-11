@@ -160,20 +160,6 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             rules_by_product[product_name] = rules
         return rules_by_product
 
-    def active_by_products(
-        self,
-        product_names: list[str],
-        family_names_by_product: dict[str, str] | None = None,
-    ) -> dict[str, list[dict[str, Any]]]:
-        clean_names = sorted({str(name or "").strip() for name in product_names if str(name or "").strip()})
-        if not clean_names:
-            return {}
-        family_map = family_names_by_product or {}
-        return {
-            name: self.active_for_product(name, family_map.get(name, ""))
-            for name in clean_names
-        }
-
     def all_configured_grouped(self) -> dict[str, list[dict[str, Any]]]:
         rows = self.db.scalars(
             select(QualityControlRule).order_by(
@@ -366,30 +352,6 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
     @classmethod
     def result_from_plan(cls, plan: dict[str, Any]) -> str:
         return _qp.result_from_plan(plan)
-
-    def product_ready_for_stock(
-        self,
-        product_name: str,
-        quality: dict[str, Any] | None,
-        product_family: str = "",
-    ) -> bool:
-        """Produit prêt pour le stock quand toutes ses étapes QC sont OK.
-
-        v2.64.0 : un produit SANS aucun contrôle QC configuré est considéré prêt
-        (aucun QC requis → il passe « QC OK » directement)."""
-
-        clean_product = str(product_name or "").strip()
-        if (
-            not clean_product
-            or clean_product == UNASSIGNED_PRODUCT
-            or is_missing_article_choice(clean_product)
-        ):
-            return False
-        rules = self.active_for_product(clean_product, product_family)
-        if not rules:
-            return True
-        plan = self.quality_plan(rules, quality)
-        return bool(plan.get("all_ok"))
 
     def product_ready_for_stock_ids(
         self,
