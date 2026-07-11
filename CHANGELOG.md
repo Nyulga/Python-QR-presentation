@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.0
+
+**feat(portal) : authentification et sessions client sécurisées — routes `/client/*` (Lot 3).**
+
+- **Nouveau paquet présentation `app/portal_web/`** (app publique uniquement) : `routes.py`
+  (GET/POST `/client/login`, POST `/client/logout`, GET `/client`, GET/POST
+  `/client/password` — toutes hors OpenAPI), `http.py` (cookies, CSRF, empreintes),
+  `composition.py` (racine de composition DIP : repositories SQL → services ; portail
+  désactivé = 404 uniforme sur tout `/client*`).
+- **Sessions serveur** : cookie `__Host-apsys-portal` en production / `apsys-portal` hors
+  production (arbitrage A1 — le préfixe impose Secure), HttpOnly, SameSite=Lax, Path=/,
+  Max-Age = borne absolue 8 h ; inactivité 30 min glissante ; **rotation à la connexion et
+  après changement de mot de passe** ; l'ancienne session meurt par bump atomique de
+  `session_version`.
+- **CSRF double niveau** (spec §10.3) : double-soumission (cookie anonyme apparié au champ
+  caché) pour la connexion ; **jeton HMAC dérivé de la session** (lié, non transférable
+  entre comptes, rien à stocker) pour déconnexion/mot de passe (et recherche au Lot 4).
+- **Anti-abus AVANT tout accès base** (spec §11) : limiteurs mémoire séparés — 5/IP/15 min
+  et 5/identifiant/15 min à la connexion, 5/session/heure au changement de mot de passe ;
+  refus rate-limit JAMAIS écrits en base (pas d'amplification) ; réglages `APSYS_PORTAL_*`
+  (défauts = spec).
+- **Anti-énumération** : message de connexion UNIQUE, corps de réponse STRICTEMENT identique
+  compte inconnu / mauvais mot de passe (testé par égalité de corps).
+- **Parcours première connexion** : `force_password_change` redirige tout `/client*` vers le
+  changement de mot de passe (politique 12+/4 classes, confirmation, refus du mot de passe
+  identique) puis rouvre une session neuve.
+- **En-têtes `Cache-Control: no-store` / `Pragma: no-cache` / `X-Robots-Tag: noindex,
+  nofollow`** posés par middleware sur TOUTES les réponses `/client*` (redirections
+  comprises).
+- 3 gabarits `templates/portal/` (connexion, espace, mot de passe) dans le style de la
+  fiche publique ; la recherche par série arrive au Lot 4.
+- **Tests (+23)** `tests/test_portal_web_auth.py` (TestClient bout-en-bout sur services
+  en mémoire — fakes partagés extraits dans `tests/portal_fakes.py`) ; QR publics revérifiés
+  (cutover /p /b /lookup intact).
+
 ## 1.2.0
 
 **feat(portal) : domaine, ports, repositories et services du portail client (Lot 2).**

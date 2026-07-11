@@ -76,6 +76,24 @@ class Settings(BaseSettings):
     portal_db_name: str = ""
     portal_db_user: str = ""
     portal_db_pass: str = ""
+    # Réglages HTTP du portail client (spec §10.2/§11). Défauts = valeurs de la
+    # spec ; surchargables par env pour la recette. Limiteurs EN MÉMOIRE :
+    # valides uniquement en mono-worker (déploiement public actuel) — ne pas
+    # augmenter les workers sans backend partagé (Redis).
+    portal_login_ip_attempts: int = 5
+    portal_login_ip_window_seconds: int = 15 * 60
+    portal_login_user_attempts: int = 5
+    portal_login_user_window_seconds: int = 15 * 60
+    # Verrouillage temporaire du COMPTE (posé en base après échecs répétés).
+    portal_lockout_seconds: int = 15 * 60
+    portal_password_change_attempts: int = 5
+    portal_password_change_window_seconds: int = 60 * 60
+    portal_search_session_attempts: int = 20
+    portal_search_session_window_seconds: int = 10 * 60
+    portal_search_ip_attempts: int = 40
+    portal_search_ip_window_seconds: int = 10 * 60
+    portal_session_inactivity_seconds: int = 30 * 60
+    portal_session_absolute_seconds: int = 8 * 60 * 60
 
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(

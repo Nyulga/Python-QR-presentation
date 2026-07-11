@@ -47,6 +47,7 @@ from app.domain.public_mirror import (
     read_public_product_by_token,
 )
 from app.domain.services.public_token import is_valid_public_token
+from app.portal_web.routes import router as portal_router
 
 settings = get_settings()
 APP_DIR = Path(__file__).resolve().parent
@@ -108,6 +109,10 @@ if settings.allowed_hosts:
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+# Portail client (mission « espace client ») : routes /client/* — hors schéma
+# OpenAPI, actives uniquement si APSYS_PORTAL_DB_* est configuré (404 sinon).
+app.include_router(portal_router)
+
 
 @app.middleware("http")
 async def request_context_middleware(request: Request, call_next):
@@ -116,6 +121,23 @@ async def request_context_middleware(request: Request, call_next):
     request_id = new_request_id()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.middleware("http")
+async def portal_cache_headers_middleware(request: Request, call_next):
+    """Spec §11 : aucune page /client* mise en cache ni indexée (proxy compris).
+
+    Posé en middleware (et non route par route) pour couvrir AUSSI les
+    redirections et les erreurs — aucune réponse du portail n'y échappe.
+    """
+
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/client" or path.startswith("/client/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
 

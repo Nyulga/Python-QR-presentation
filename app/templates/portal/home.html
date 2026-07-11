@@ -1,0 +1,48 @@
+{# =========================================================================
+   Portail client — TABLEAU DE BORD (/client), session obligatoire.
+   Contexte : account_username, organization_name, csrf_form_token (jeton lié
+   à la session — logout et, au Lot 4, recherche), password_changed (retour
+   de /client/password?changed=1).
+   Lot 3 : actions de compte uniquement. La recherche par numéro de série
+   (spec §9.4) remplace le contenu principal au Lot 4.
+   ========================================================================= #}
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">ESPACE CLIENT</p>
+        <h1>{{ organization_name or "Espace client" }}</h1>
+        <p class="product-hero-subtitle">Connect&eacute; en tant que <strong>{{ account_username }}</strong></p>
+      </header>
+
+      <div class="product-sheet-body">
+        {% if password_changed %}
+          <p class="alert success public-search-feedback">Votre mot de passe a bien &eacute;t&eacute; modifi&eacute;.</p>
+        {% endif %}
+
+        <p class="muted public-search-help">
+          La recherche d'un produit ou d'un bundle par num&eacute;ro de s&eacute;rie appara&icirc;tra ici.
+        </p>
+
+        <div class="public-search-form portal-account-actions">
+          <a class="btn public-search-button" href="/client/password">Changer le mot de passe</a>
+          <form method="post" action="/client/logout">
+            <input type="hidden" name="csrf_token" value="{{ csrf_form_token }}">
+            <button class="btn" type="submit">Se d&eacute;connecter</button>
+          </form>
+        </div>
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

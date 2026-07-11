@@ -49,7 +49,7 @@ un accès à la base principale.
 | A6 | Comptes SQL | Noms de la spec : `apsys_portal_public` (app publique), `apsys_portal_admin` (intranet), + `apsys_portal_migrator` (DDL, service `portal-migrate` uniquement). Backup : `apsys_qr_backup` reçoit SELECT sur `apsys_qr_portal.*`. |
 | A7 | Variables d'env | `APSYS_PORTAL_DB_HOST/PORT/NAME/USER/PASS` — mêmes noms partout, compte différent par conteneur (`.env` intranet = admin, `.env.public` = public, `.env.portal-migrate` = migrator), exactement comme `APSYS_DB_*` app vs migrate aujourd'hui. Portail « activé » ⇔ variables présentes (même convention que le miroir). |
 | A8 | Unicité d'attribution | En base : `UNIQUE (organization_id, asset_type, normalized_serial)`. L'unicité GLOBALE d'un asset actif (1 seule entreprise à la fois) est garantie par le cas d'usage d'attribution (permet l'historique revoked A → granted B). |
-| A9 | Fiche portail | Rendue depuis les lecteurs miroir internes existants `read_public_product(serial)` / `read_public_bundle(serial)` (`app/domain/public_mirror.py`) ; le `public_token` et le `qr_url` sont retirés du contexte avant rendu (jamais affichés au portail). |
+| A9 | Fiche portail | Rendue depuis les lecteurs miroir internes existants `read_public_product(serial)` / `read_public_bundle(serial)` (`app/domain/public_mirror.py`) ; le `public_token` et le `qr_url` sont retirés du contexte avant rendu (jamais affichés au portail). ⚠️ **PR #40 (code mort, mergée pendant la mission) a SUPPRIMÉ `read_public_bundle`** — à RESTAURER au Lot 4 (`read_public_product` a survécu). |
 | A10 | Attribution admin | Par saisie du n° de série exact, existence vérifiée côté intranet (base principale) avant écriture du droit en base portail. |
 | A11 | Rollback migration portail | `downgrade()` de `0001_portal_initial_schema` = DROP des 5 tables (base d'auth recréable par l'admin). Sauvegarde préalable exigée par la checklist de déploiement. |
 | A12 | Identifiants clients | `username_normalized` = lowercase + trim, unique globalement (pas par entreprise). |
@@ -78,7 +78,7 @@ un accès à la base principale.
 | 0 | Cadrage : worktree, branche, fiche mission, lecture patterns | Fable 5 / moyen | ✅ livré |
 | 1 | `feat(portal)`: chaîne `alembic/portal/` + `scripts/portal_migrate.py` + config `APSYS_PORTAL_DB_*` + validation schéma au boot public + provisioning SQL + service compose `portal-migrate` + tests | Fable 5 / élevé | ⏳ en cours |
 | 2 | `feat(portal)`: domaine + ports + repositories + services (SRP spec §14) | Fable 5 / élevé | ✅ livré (v1.2.0) |
-| 3 | `feat(portal)`: auth + sessions + CSRF + rate limits + routes/pages login/logout/password | Fable 5 / élevé | à faire |
+| 3 | `feat(portal)`: auth + sessions + CSRF + rate limits + routes/pages login/logout/password | Fable 5 / élevé | ✅ livré (v1.3.0) |
 | 4 | `feat(portal)`: recherche + fiche `/client/assets/{id}` + home publique (retrait champ anonyme) | Fable 5 / élevé | à faire |
 | 5 | `feat(portal)`: admin intranet « Accès clients » (superadmin) | Sonnet 5 / moyen possible | à faire |
 | 6 | `test(portal)` + `docs(portal)` + CI + stack Docker Desktop de recette | Sonnet 5 / moyen possible | à faire |
