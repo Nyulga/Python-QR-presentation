@@ -63,9 +63,11 @@
                         {% set value = item.get(field_key, "") %}
                         <td>
                           {# portal_view (espace client) : jamais de lien /product?sn=
-                             — la série ne doit pas finir dans une URL (spec §8). #}
-                          {% if field_key == "product_serial" and not portal_view %}
-                            <a class="serial-link" href="{{ path('/product', sn=value) }}">{{ value }}</a>
+                             — la série ne doit pas finir dans une URL (spec §8). LOT 4 :
+                             hors portail, la série route vers /p/{public_token} du membre
+                             quand ce jeton est disponible (sinon repli texte, cf. ci-dessous). #}
+                          {% if field_key == "product_serial" and not portal_view and item.public_token %}
+                            <a class="serial-link" href="/p/{{ item.public_token }}">{{ value }}</a>
                           {% elif field_key == "product_serial" %}
                             <strong>{{ value }}</strong>
                           {% else %}
