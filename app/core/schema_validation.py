@@ -11,8 +11,10 @@ ajoutées (pas de numéro de révision figé dans le code).
 
 Utilisé :
 - au démarrage de l'app (``app.main`` lifespan) → ``validate_main_schema()`` ;
-- par la commande d'exploitation ``db_migrate.py validate-schema`` /
-  ``mirror_migrate.py validate-schema``.
+- au démarrage de l'app publique (``app.public_main``) → ``validate_mirror_schema()``
+  et, si le portail client est configuré, ``validate_portal_schema()`` ;
+- par les commandes d'exploitation ``db_migrate.py`` / ``mirror_migrate.py`` /
+  ``portal_migrate.py`` (action ``validate-schema``).
 """
 
 from __future__ import annotations
@@ -70,6 +72,18 @@ REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
     }
 )
 
+# Tables que le schéma PORTAIL client DOIT contenir (base apsys_qr_portal,
+# chaîne alembic/portal — mission « espace client »).
+REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
+    {
+        "portal_organizations",
+        "portal_accounts",
+        "portal_sessions",
+        "portal_asset_access",
+        "portal_audit_logs",
+    }
+)
+
 
 class SchemaValidationError(RuntimeError):
     """Le schéma de la base ne correspond pas à l'état attendu (read-only)."""
@@ -120,7 +134,8 @@ def _validate(
     if current is None:
         raise SchemaValidationError(
             f"[{label}] Base non migrée : table 'alembic_version' absente. "
-            f"Lancer la migration explicite (service 'migrate'/'mirror-migrate') avant l'application."
+            f"Lancer la migration explicite (service 'migrate'/'mirror-migrate'/"
+            f"'portal-migrate') avant l'application."
         )
     if head is not None and current != head:
         raise SchemaValidationError(
@@ -184,4 +199,27 @@ def validate_mirror_schema(bind: Engine | Connection) -> None:
             label="miroir",
             script_dir=_PROJECT_ROOT / "alembic" / "mirror",
             required=REQUIRED_MIRROR_TABLES,
+        )
+
+
+def validate_portal_schema(bind: Engine | Connection) -> None:
+    """Vérifie le schéma de la base PORTAIL client. Lève ``SchemaValidationError`` sinon.
+
+    À n'appeler que si la base portail est configurée (``portal_database_url``) :
+    portail non configuré = fonctionnalité désactivée, pas une erreur.
+    """
+    if isinstance(bind, Engine):
+        with bind.connect() as connection:
+            _validate(
+                connection,
+                label="portail",
+                script_dir=_PROJECT_ROOT / "alembic" / "portal",
+                required=REQUIRED_PORTAL_TABLES,
+            )
+    else:
+        _validate(
+            bind,
+            label="portail",
+            script_dir=_PROJECT_ROOT / "alembic" / "portal",
+            required=REQUIRED_PORTAL_TABLES,
         )

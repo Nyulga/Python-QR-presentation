@@ -53,4 +53,40 @@ GRANT SELECT ON apsys_qr.*         TO 'apsys_qr_backup'@'%';
 GRANT SELECT ON apsys_qr_archive.* TO 'apsys_qr_backup'@'%';
 GRANT SELECT ON apsys_qr_mirror.*  TO 'apsys_qr_backup'@'%';
 
+-- 7) Portail client (mission « espace client ») : base DÉDIÉE apsys_qr_portal
+--    (comptes, sessions, droits d'accès, audit portail). Séparée de la base
+--    principale ET du miroir : aucun compte portail n'a le moindre droit sur
+--    apsys_qr, et aucun compte historique ne reçoit de droit sur le portail
+--    (hors backup, lecture seule). Cf. docs/database/SQL_PRIVILEGES_MODEL.md.
+CREATE DATABASE IF NOT EXISTS apsys_qr_portal CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- 7a) Migrations portail : DDL + DML sur la base portail SEULE (service
+--     `portal-migrate`, identifiants via .env.portal-migrate uniquement).
+CREATE USER IF NOT EXISTS 'apsys_portal_migrator'@'%' IDENTIFIED BY '<mdp-portal-migrator>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON apsys_qr_portal.* TO 'apsys_portal_migrator'@'%';
+
+-- 7b) Application publique : moindre privilège STRICT par table.
+--     Lecture des organisations/comptes/droits (authentification + contrôle
+--     d'accès) ; écriture limitée aux sessions (création/rotation/révocation +
+--     purge des expirées, d'où le DELETE), aux compteurs/verrouillage/hash du
+--     compte connecté (UPDATE sans INSERT ni DELETE — arbitrage A2 : garde
+--     applicative sur les colonnes) et au journal d'audit (INSERT pur,
+--     append-only : jamais de relecture ni de réécriture côté public).
+--     La lecture du miroir passe par le compte apsys_qr_public_reader existant.
+CREATE USER IF NOT EXISTS 'apsys_portal_public'@'%' IDENTIFIED BY '<mdp-portal-public>';
+GRANT SELECT ON apsys_qr_portal.portal_organizations TO 'apsys_portal_public'@'%';
+GRANT SELECT, UPDATE ON apsys_qr_portal.portal_accounts TO 'apsys_portal_public'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_portal.portal_sessions TO 'apsys_portal_public'@'%';
+GRANT SELECT ON apsys_qr_portal.portal_asset_access TO 'apsys_portal_public'@'%';
+GRANT INSERT ON apsys_qr_portal.portal_audit_logs TO 'apsys_portal_public'@'%';
+
+-- 7c) Intranet (administration des accès clients, superadmin) : DML complet sur
+--     la base portail, AUCUN DDL. Jamais utilisé par l'application publique.
+CREATE USER IF NOT EXISTS 'apsys_portal_admin'@'%' IDENTIFIED BY '<mdp-portal-admin>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_portal.* TO 'apsys_portal_admin'@'%';
+
+-- 7d) Sauvegarde : étendre le compte backup à la base portail (lecture seule).
+GRANT SELECT ON apsys_qr_portal.* TO 'apsys_qr_backup'@'%';
+
 FLUSH PRIVILEGES;

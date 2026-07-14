@@ -28,6 +28,11 @@ def _prod_settings(**overrides):
         db_user="apsys_qr_app",
         public_qr_enabled=False,
         public_sav_enabled=False,
+        # Portail client (mission « espace client ») : absent par défaut =
+        # fonctionnalité désactivée, aucune garde déclenchée.
+        portal_database_url="",
+        portal_db_user="",
+        portal_db_pass="",
     )
     base.update(overrides)
     return SimpleNamespace(**base)
@@ -95,6 +100,41 @@ def test_public_surface_without_mirror_is_warning():
     errors, warnings = check(_prod_settings(public_qr_enabled=True, mirror_database_url=""))
     assert errors == []
     assert any("miroir" in w.lower() for w in warnings)
+
+
+def test_portal_sharing_main_account_is_error():
+    errors, _ = check(
+        _prod_settings(
+            portal_database_url="mysql+pymysql://apsys_qr_app:p@h/portal",
+            portal_db_user="apsys_qr_app",
+            db_user="apsys_qr_app",
+        )
+    )
+    assert any("portail" in e.lower() and "principale" in e.lower() for e in errors)
+
+
+def test_portal_sharing_mirror_account_is_error():
+    errors, _ = check(
+        _prod_settings(
+            mirror_database_url="mysql+pymysql://apsys_qr_mirror:p@h/m",
+            mirror_db_user="apsys_qr_mirror",
+            portal_database_url="mysql+pymysql://apsys_qr_mirror:p@h/portal",
+            portal_db_user="apsys_qr_mirror",
+        )
+    )
+    assert any("portail" in e.lower() and "miroir" in e.lower() for e in errors)
+
+
+def test_portal_example_password_is_warning():
+    errors, warnings = check(
+        _prod_settings(
+            portal_database_url="mysql+pymysql://apsys_portal_public:p@h/portal",
+            portal_db_user="apsys_portal_public",
+            portal_db_pass="change-me-portal-public-password",
+        )
+    )
+    assert errors == []
+    assert any("PORTAL_DB_PASS" in w for w in warnings)
 
 
 def test_non_production_relaxes_https_and_cookies():

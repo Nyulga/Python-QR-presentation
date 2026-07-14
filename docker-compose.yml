@@ -157,6 +157,38 @@ services:
       - ALL
 
   # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base PORTAIL client (historique Alembic
+  # séparé : alembic/portal — mission « espace client »). Mêmes règles : profile
+  # tools, pas de port, pas de restart. Compte DDL dédié `apsys_portal_migrator`
+  # injecté via `.env.portal-migrate` (surcharge APSYS_PORTAL_DB_*), comme
+  # `.env.migrate` pour la base principale : les comptes applicatifs du portail
+  # n'ont AUCUN droit DDL. N'accède jamais à la base principale ni au miroir.
+  #   docker compose run --rm portal-migrate current
+  #   docker compose run --rm portal-migrate upgrade
+  # ---------------------------------------------------------------------------
+  portal-migrate:
+    build: .
+    profiles: ["tools"]
+    # `.env.portal-migrate` est lu APRÈS `.env` et surcharge APSYS_PORTAL_DB_*
+    # par le compte migrateur (DDL) pour ce seul service.
+    env_file:
+      - .env
+      - .env.portal-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/portal_migrate.py"]
+    command: ["current"]
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # ---------------------------------------------------------------------------
   # Provisionnement de la base d'ARCHIVE append-only (backup total de la
   # principale). Compte privilégié (≠ compte applicatif) : chaque écriture sur
   # la principale est recopiée par trigger dans `apsys_qr_archive`, inaccessible

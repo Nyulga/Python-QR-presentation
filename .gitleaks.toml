@@ -1,0 +1,15 @@
+[extend]
+# Conserve toutes les règles par défaut de gitleaks (voir
+# https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml) —
+# ce fichier ne fait qu'AJOUTER une allowlist ciblée, il ne remplace rien.
+useDefault = true
+
+[allowlist]
+description = "Faux secrets de test (fixtures pytest statiques, jamais des identifiants reels)"
+regexes = [
+  # tests/test_portal_http_helpers.py : pepper HMAC de test pour
+  # session_csrf_token(secret, session_token) — valeur fixe non sensible,
+  # jamais utilisee en production. Detectee par la regle generic-api-key
+  # a cause du nom de variable "secret" (commit b6fb766, Lot 6 portail).
+  '''pepper-secret-0123456789''',
+]

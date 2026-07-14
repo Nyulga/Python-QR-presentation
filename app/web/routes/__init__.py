@@ -16,6 +16,7 @@ from app.web.routes import (
     logistique,
     logs,
     manufacturing,
+    portal_admin,
     product,
     quality,
     referentiel,
@@ -46,5 +47,6 @@ router.include_router(sav.router)
 router.include_router(logs.router)
 router.include_router(security_events.router)
 router.include_router(user_bug_reports.router)
+router.include_router(portal_admin.router)
 
 __all__ = ["router", "redirect_to", "require_web_user"]

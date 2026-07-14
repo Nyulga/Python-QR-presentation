@@ -1,5 +1,258 @@
 # Changelog
 
+## 1.6.1
+
+**fix(portal) : durcissement post-revue multi-agents (10 angles) — 8 correctifs, mission « espace client » déjà terminée.**
+
+Revue de code complète de toute la branche `feature/client-portal-access` (diff vs
+`origin/main`, 76 fichiers) menée à la demande du PO après la livraison du Lot 6, via
+10 agents « chercheurs » indépendants (5 angles correction + 3 angles nettoyage + altitude
++ conventions) puis vérification. Un 9e signalement (sémantique `rowcount` MySQL sur une
+mise à jour de statut) a été **infirmé empiriquement** (conteneur MariaDB jetable,
+`CLIENT_FOUND_ROWS` actif par défaut côté pymysql/SQLAlchemy) et clos sans changement de code.
+
+- **[Sécurité, critique] TOCTOU sur l'unicité globale d'une attribution** (`PortalAssetAccessService.grant`) :
+  le contrôle d'unicité et l'écriture avaient lieu dans deux transactions séparées, sans
+  verrou — deux attributions concurrentes du même numéro de série à deux entreprises
+  différentes pouvaient toutes deux réussir (violation directe du critère d'acceptation #4).
+  Fix : `grant()` déplacé dans le repository, verrou `SELECT ... FOR UPDATE` sur les lignes du
+  numéro de série avant décision, une seule transaction. Prouvé par un test de concurrence
+  RÉEL (8 threads, `threading.Barrier`, MariaDB réel) : exactement 1 gagnant, 7 conflits,
+  0 exception inattendue (`test_grant_concurrence_reelle_un_seul_gagnant`).
+- **[Sécurité] `revoke()` ne vérifiait pas l'appartenance à l'organisation** : le paramètre
+  `organization_id` ne servait qu'à l'audit, pas au contrôle d'accès — une requête avec le
+  mauvais `organization_id` révoquait quand même le droit réel. Fix : `organization_id`
+  obligatoire, clause `WHERE ... AND organization_id = :org` dans l'`UPDATE`.
+- **[Robustesse] Race condition sur l'unicité d'identifiant de compte** (`create_account`) :
+  vérification puis insertion en deux étapes sans capture de la contrainte `UNIQUE` — une
+  création concurrente du même identifiant remontait une `IntegrityError` SQLAlchemy brute
+  (500) au lieu du message métier attendu. Fix : capture `IntegrityError` →
+  `UsernameAlreadyExistsError`.
+- **[Robustesse] `ValueError` non catché sur `organization_id`** (`portal_admin.py`, 3 routes) :
+  parsing `int(str(...))` maison au lieu du helper `filter_int()` déjà utilisé ailleurs dans
+  le dépôt — une valeur non numérique provoquait une 500 au lieu d'un fallback propre.
+- **[UX/Sécurité] Collision de mot de passe temporaire entre deux actions admin concurrentes** :
+  stocké sous une clé de session FIXE — créer un compte puis en réinitialiser un autre avant
+  de recharger la page écrasait silencieusement le premier mot de passe temporaire, jamais
+  affiché. Fix : dict en session keyé par `account_id`, chaque mot de passe survit
+  indépendamment jusqu'à son propre affichage.
+- **[UX] CTA « Accéder à l'espace client » menant à un 404 brut** quand le portail n'est pas
+  configuré (état explicitement supporté, ex. déploiement sans `APSYS_PORTAL_DB_*`). Fix :
+  `portal_configured` dans le contexte de `home.html`, bouton masqué si absent.
+- **[UX] Lien de pied de page fiche produit portail pointait vers `/`** (accueil publique
+  anonyme) au lieu de `/client` en contexte `portal_view=True` — incohérence avec le même
+  correctif déjà appliqué à `bundle.html`.
+- **[UX] Intitulé de colonne trompeur** dans l'admin portail (« 1re connexion », qui n'existe
+  pas dans le modèle) — affichait en réalité le statut du mot de passe temporaire. Renommé
+  « Mot de passe ».
+
+Tests : `tests/test_portal_repositories.py` (+2, dont le test de concurrence réel),
+`tests/test_portal_admin.py` (+2 régression), fakes (`tests/portal_fakes.py`) alignés sur les
+nouvelles signatures. **Suite complète : 741 passed, 0 failed** (19 min 29). `ruff check`,
+`compileall`, `bandit -r app -ll` propres. Aucune migration nécessaire.
+
+## 1.6.0
+
+**test(portal) + docs(portal) : garde-fous complémentaires, exploitation, rollback, recette Docker (Lot 6, DERNIER LOT).**
+
+- **Isolation structurelle corrigée** : les 5 repositories SQL portail (Lot 2) déplacés de
+  `app/domain/repositories/portal_*.py` vers **`app/domain/portal_repositories/portal_*.py`**
+  (paquet neuf, sans agrégateur). `app/domain/repositories/__init__.py` ré-exporte TOUS les
+  repositories de la base principale ; Python l'exécute dès qu'un seul sous-module est importé,
+  même par chemin complet ciblé — l'app publique important les repos portail par l'ancien
+  chemin la recouplait donc **structurellement** à la base principale (aucune connexion réelle
+  ouverte, SQLAlchemy est paresseux, mais violation du critère d'isolation #5). Détecté par le
+  nouveau garde-fou `tests/test_portal_isolation.py`.
+- **`tests/test_portal_isolation.py`** (nouveau) : l'app publique et `app/portal_web/*`
+  n'importent jamais (même transitivement, scan AST niveau MODULE — pas les imports différés
+  internes aux fonctions, pattern F3 déjà établi dans ce dépôt) `app.core.database` ni
+  `app.web.routes` ; aucun SQL brut dans les routes (publiques et admin) ; smoke test consolidé
+  garantissant qu'aucune route protégée `/client*` n'oublie sa garde de session.
+- **`tests/test_portal_http_helpers.py`** (nouveau) : comble un angle mort réel — AUCUN test des
+  Lots 3-5 n'exerçait `settings.is_production=True` ; la branche `__Host-`/`Secure=True` des
+  cookies portail (arbitrage A1) n'avait jamais été testée. 15 tests purs (aucun serveur).
+- **Documentation d'exploitation** : nouveau `docs/database/PORTAL_CLIENT_OPERATIONS.md`
+  (architecture, procédure de déploiement, scénario de validation terrain complet, sécurité,
+  **rollback** — dont désactivation réversible sans perte de données via `APSYS_PORTAL_DB_*`
+  vidé, sans passer par une migration `downgrade`). `docs/PROD_CHECKLIST.md` étendu (§7bis,
+  7e fichier `.env.portal-migrate`, point de vérification terrain avant ouverture).
+- **CI** : aucun changement nécessaire — `pytest -q` auto-découvre les nouveaux fichiers de
+  tests, `ruff check app scripts tests` et `bandit -r app` couvrent déjà tous les nouveaux
+  chemins par leur portée large existante.
+- **Recette Docker Desktop réelle** (mission complète, `docker compose -p feat-portal`,
+  ports/noms distincts de toute stack déjà active) : 3 chaînes de migration appliquées sur
+  MariaDB neuve, comptes SQL provisionnés, superadmin créé, intranet + public démarrés sains.
+  **Parcours bout-en-bout vérifié en conditions réelles** (pas seulement via TestClient) :
+  création entreprise/compte/attribution (mot de passe temporaire affiché UNE fois, vérifié
+  disparu au rechargement suivant) → connexion client → changement de mot de passe forcé →
+  recherche → fiche rendue **sans aucune fuite de token** (vérifié précisément, pas par
+  approximation) → refus générique sur série inexistante → URL jamais porteuse de la série →
+  en-têtes `no-store`/`noindex` confirmés (curl) → QR `/p/{token}` toujours fonctionnel en
+  anonyme → `/lookup` et `/?sn=` toujours 410 → aucune route `/client` dans `/openapi.json` →
+  journal portail intranet reflète fidèlement les 8 événements réels de la session. Stack
+  entièrement démontée après vérification (conteneurs, réseau, volumes, images).
+- **Signalement en cours de recette** : le seed de données de référence
+  (`migrate seed-reference-data`) crée des sous-ensembles mais aucune **référence produit**
+  (table `product_references`, 3e niveau du catalogue) — la création de produit par
+  l'interface standard `/products/create` est donc bloquée sur une base neuve tant qu'aucune
+  référence n'existe. Contourné pour la recette (insertion SQL directe du produit de test) ;
+  hors périmètre de cette mission (fonctionnalité de catalogue pré-existante), signalé au PO.
+
+## 1.5.0
+
+**feat(portal) : administration intranet « Accès clients » (Lot 5, superadmin).**
+
+- **Nouvelle section intranet `/admin/portal`** (`app/web/routes/portal_admin.py`, superadmin
+  seul, lien sidebar ADMINISTRATION) : liste des entreprises portail + création ; fiche
+  entreprise (comptes, produits/bundles attribués, journal portail) avec activation/
+  désactivation en cascade. Composition inline (repos/services du Lot 2 reconstruits par
+  requête sur `portal_engine()` — connexion PORTAIL dédiée, jamais la base principale).
+- **Comptes** : création (mot de passe temporaire **généré**, jamais typé par l'admin —
+  spec §10.1), réinitialisation, activation/désactivation. Le temporaire est **affiché une
+  seule fois** via `request.session` (jamais dans l'URL/les logs) — lu puis effacé au premier
+  rendu de la page suivante.
+- **Attribution (spec §7, arbitrage A10)** : la série saisie est vérifiée dans la base
+  **PRINCIPALE** (`ProductRepository`/`BundleRepository`) AVANT toute écriture dans la base
+  portail ; refus explicite si absente. Unicité globale d'un actif (A8) : refus si déjà
+  attribué activement à une AUTRE entreprise, message clair. Révocation idempotente (2e
+  révocation → message propre, jamais d'erreur serveur).
+- **Journal interne (arbitrage A4, révisé pendant l'implémentation)** : `record_security_event`
+  écarté (réservé aux tentatives *refusées*, sémantique différente d'un CRUD légitime) au
+  profit du pattern déjà utilisé par `users.py` — `_logger.warning("portal_xxx actor=...
+  cible=...")`, un log par action (spec §13, 6 événements nommés). `portal_audit_logs`
+  (base portail) reste la source structurée, déjà alimentée automatiquement par les services
+  du Lot 2 — visible sur la fiche entreprise.
+- 2 gabarits `admin/portal_index.html` / `admin/portal_organization_detail.html` (styles
+  `ds-*`/`pg-*` existants réutilisés ; ajout `.ds-inline-form`, `admin.css` → v2.0.3).
+- **Tests (+18)** `tests/test_portal_admin.py` : droits (anonyme/opérateur/superadmin), CRUD
+  organisations/comptes, affichage unique du temporaire (vérifié sur 2 GET successifs),
+  invalidation de session au reset (vérifiée en base portail : `session_version` bumpée),
+  attribution succès/échec (série absente, déjà prise ailleurs), révocation idempotente,
+  état neutre si portail non configuré. Base principale SQLite, base portail MariaDB réelle
+  (testcontainers) — même conteneur que les Lots 1/2.
+
+## 1.4.0
+
+**feat(portal) : recherche manuelle par série autorisée + fiche portail (Lot 4).**
+
+- **`POST /client/search`** (session + CSRF lié à la session) : recherche EXACTE normalisée,
+  pattern POST/Redirect/GET — succès → `303 /client/assets/{portal_asset_id}` (identifiant
+  OPAQUE, la série n'apparaît JAMAIS dans une URL) ; **tout le reste passe par UN SEUL
+  chemin générique** `303 /client?result=notfound` + « Produit introuvable ou non
+  accessible. » : série inexistante, révoquée, appartenant à une autre entreprise, refus de
+  débit (20/session + 40/IP sur 10 min, AVANT tout accès base) et même droit valide dont la
+  fiche miroir n'est pas synchronisée — indistinguables.
+- **`GET /client/assets/{portal_asset_id}`** : REVÉRIFIE le droit à chaque affichage
+  (compte + entreprise + actif) puis rend la fiche depuis les lecteurs MIROIR — mêmes
+  données que la fiche QR publique (spec §9.5). **Sanitisation A9** (`portal_web/fiche.py`) :
+  `public_token`/`qr_url` expurgés du contexte (top niveau, values, payload, items du
+  bundle, colonnes) AVANT tout rendu — prouvé par des fiches de test piégées.
+- **Fiche bundle portail** : gabarit public réutilisé avec `portal_view=True` — les liens
+  membres `/product?sn=` (morts en 410 depuis le cutover, et interdits en URL portail) sont
+  rendus en texte. (Au passage : ces liens restent AFFICHÉS côté fiche QR publique où ils
+  tombent en 410 — bug préexistant hors périmètre, signalé au PO.)
+- **`read_public_bundle` RESTAURÉE** dans `app/domain/public_mirror.py` (supprimée comme
+  code mort par la PR #40 — elle redevient le lecteur de la fiche bundle portail).
+- **Home publique (spec §9.1)** : champ de recherche anonyme SUPPRIMÉ (il pointait sur
+  `/lookup`, fermé en 410) ; bouton « Accéder à l'espace client » + texte d'orientation.
+  Les résolutions par série restent fermées (410) — non-régression testée.
+- **Home portail** : formulaire de recherche (spec §9.4) + message générique.
+- **Tests (+17)** `tests/test_portal_web_search.py` : isolation inter-entreprises au niveau
+  HTTP, uniformité des refus (recherche ET accès direct), aucune fuite de token (fiches
+  piégées), rate limit indistinguable, PRG sans série en URL, cutover intact, sanitisation.
+
+## 1.3.0
+
+**feat(portal) : authentification et sessions client sécurisées — routes `/client/*` (Lot 3).**
+
+- **Nouveau paquet présentation `app/portal_web/`** (app publique uniquement) : `routes.py`
+  (GET/POST `/client/login`, POST `/client/logout`, GET `/client`, GET/POST
+  `/client/password` — toutes hors OpenAPI), `http.py` (cookies, CSRF, empreintes),
+  `composition.py` (racine de composition DIP : repositories SQL → services ; portail
+  désactivé = 404 uniforme sur tout `/client*`).
+- **Sessions serveur** : cookie `__Host-apsys-portal` en production / `apsys-portal` hors
+  production (arbitrage A1 — le préfixe impose Secure), HttpOnly, SameSite=Lax, Path=/,
+  Max-Age = borne absolue 8 h ; inactivité 30 min glissante ; **rotation à la connexion et
+  après changement de mot de passe** ; l'ancienne session meurt par bump atomique de
+  `session_version`.
+- **CSRF double niveau** (spec §10.3) : double-soumission (cookie anonyme apparié au champ
+  caché) pour la connexion ; **jeton HMAC dérivé de la session** (lié, non transférable
+  entre comptes, rien à stocker) pour déconnexion/mot de passe (et recherche au Lot 4).
+- **Anti-abus AVANT tout accès base** (spec §11) : limiteurs mémoire séparés — 5/IP/15 min
+  et 5/identifiant/15 min à la connexion, 5/session/heure au changement de mot de passe ;
+  refus rate-limit JAMAIS écrits en base (pas d'amplification) ; réglages `APSYS_PORTAL_*`
+  (défauts = spec).
+- **Anti-énumération** : message de connexion UNIQUE, corps de réponse STRICTEMENT identique
+  compte inconnu / mauvais mot de passe (testé par égalité de corps).
+- **Parcours première connexion** : `force_password_change` redirige tout `/client*` vers le
+  changement de mot de passe (politique 12+/4 classes, confirmation, refus du mot de passe
+  identique) puis rouvre une session neuve.
+- **En-têtes `Cache-Control: no-store` / `Pragma: no-cache` / `X-Robots-Tag: noindex,
+  nofollow`** posés par middleware sur TOUTES les réponses `/client*` (redirections
+  comprises).
+- 3 gabarits `templates/portal/` (connexion, espace, mot de passe) dans le style de la
+  fiche publique ; la recherche par série arrive au Lot 4.
+- **Tests (+23)** `tests/test_portal_web_auth.py` (TestClient bout-en-bout sur services
+  en mémoire — fakes partagés extraits dans `tests/portal_fakes.py`) ; QR publics revérifiés
+  (cutover /p /b /lookup intact).
+
+## 1.2.0
+
+**feat(portal) : domaine, ports, repositories et services du portail client (Lot 2).**
+
+- **Domaine pur `app/domain/portal/`** (stdlib uniquement, garde-fou CI) : entités gelées
+  (`PortalOrganization`/`PortalAccount` — statut d'entreprise dénormalisé —/`PortalSession`/
+  `PortalAssetAccess`/`PortalAuditEvent` + résultats typés), règles pures (normalisation
+  d'identifiant, token de session + hash SHA-256, empreintes HMAC poivrées ip/user-agent,
+  masquage de série pour l'audit, mot de passe temporaire conforme politique), erreurs
+  métier, et les **5 ports** de la spec §14 (ISP, une interface par agrégat).
+- **Repositories SQL** `app/domain/repositories/portal_*.py` (moteur portail dédié, SQL
+  explicite 100 % statique — bandit B608 néant) : une transaction par écriture ; les flux
+  critiques tiennent en UN UPDATE (`set_password` bumpe `session_version` atomiquement =
+  invalidation globale des sessions, spec §10.2) ; réactivation d'un droit révoqué en
+  conservant son `portal_asset_id` historique.
+- **Services applicatifs `app/application/portal/`** (SRP spec §14, DIP : ports uniquement) :
+  `PortalAuthenticationService` (réponse générique unique, hash TOUJOURS vérifié même compte
+  inconnu — anti-énumération temporelle A21, verrouillage 5 échecs/15 min, changement de mot
+  de passe), `PortalSessionService` (absolu 8 h, inactivité 30 min glissante, rotation,
+  révocation, purge), `PortalAssetAccessService` (refus par défaut, isolation stricte
+  inter-entreprises, attribution avec unicité globale d'un actif — A8), 
+  `PortalAccountAdministrationService` (entreprises/comptes/temporaires affichés une fois),
+  `PortalAuditService` (best-effort : une panne d'audit ne bloque jamais le flux).
+- **Tests (+62)** : 20 règles pures, 4 garde-fous d'architecture (domaine sans framework,
+  cas d'usage sans HTTP/ORM/repositories, sens unique des dépendances), 29 tests de services
+  sur doubles mémoire (générique login, verrouillage, sessions glissantes/absolues/version,
+  isolation assets, admin), 9 intégrations MariaDB réelle (testcontainers, conteneur partagé).
+- Aucune route HTTP dans ce lot : le câblage `/client/*` arrive aux Lots 3-4.
+
+## 1.1.0
+
+**feat(portal) : socle base de données du portail client (Lot 1 mission « espace client »).**
+
+- Nouvelle chaîne de migrations **`alembic/portal/`** (3e historique Alembic, indépendant
+  du principal et du miroir) : révision `0001_portal_initial_schema` créant les 5 tables
+  de la base DÉDIÉE `apsys_qr_portal` — `portal_organizations`, `portal_accounts`,
+  `portal_sessions` (hash de token uniquement), `portal_asset_access` (droits explicites,
+  refus par défaut), `portal_audit_logs` (sans FK, append-only). Aucun impact sur la base
+  principale ni le miroir ; downgrade documenté (DROP, sauvegarde préalable obligatoire).
+- Runner d'exploitation **`scripts/portal_migrate.py`** (current/history/upgrade/stamp/
+  validate-schema — socle `_alembic_runner` réutilisé) + service Compose **`portal-migrate`**
+  (profil tools, compte DDL dédié `apsys_portal_migrator` injecté via `.env.portal-migrate`).
+- Configuration **`APSYS_PORTAL_DB_*`** + `Settings.portal_database_url` : variables
+  absentes = portail désactivé (même convention que le miroir). Moteurs dédiés dans
+  `app/domain/portal_db.py` (`portal_engine` applicatif, `build_portal_engine` scripts).
+- **Validation read-only au boot public étendue** (`validate_portal_schema`) : si la base
+  portail est configurée, l'app publique refuse de démarrer tant qu'elle n'est pas migrée
+  à head (règle F6). Portail non configuré : démarrage strictement inchangé.
+- **Provisioning moindre privilège** (`01_create_accounts.sql.example` §7 +
+  `SQL_PRIVILEGES_MODEL.md`) : `apsys_portal_public` (droits par table : audit en INSERT
+  pur, droits d'accès en lecture seule), `apsys_portal_admin` (DML intranet, aucun DDL),
+  `apsys_portal_migrator` (DDL portail seul) ; compte backup étendu en lecture seule.
+- Tests `tests/test_portal_migrations.py` : cycle réel refus → upgrade → validation →
+  downgrade sur MariaDB (testcontainers, auto-skip sans Docker) + garde-fous sans Docker
+  (head lisible, tables requises couvertes par le DDL, URL portail encodée).
+- Aucune route portail dans ce lot : les routes `/client/*` arrivent aux Lots 3-4.
+
 ## 1.0.2
 
 **chore(code mort) : retrait de fonctions/méthodes jamais appelées (Python).**

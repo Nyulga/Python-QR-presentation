@@ -1,0 +1,63 @@
+{# =========================================================================
+   Portail client — page de CONNEXION (/client/login).
+   Contexte : csrf_form_token (double-soumission, cookie anonyme apparié),
+   error (message UNIQUE quel que soit l'échec — anti-énumération spec §9.2).
+   Réutilise le style de la fiche publique (public.css) : chrome intranet
+   absent (user=None dans base.html).
+   ========================================================================= #}
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">INNLED QR</p>
+        <h1>Espace client</h1>
+        <p class="product-hero-subtitle">Connectez-vous pour rechercher vos produits et bundles par num&eacute;ro de s&eacute;rie.</p>
+      </header>
+
+      <div class="product-sheet-body">
+        {% if error %}
+          <p class="alert error public-search-feedback">{{ error }}</p>
+        {% endif %}
+
+        <form class="public-search-form" method="post" action="/client/login" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_form_token }}">
+          <label for="portal-username">Identifiant</label>
+          <input
+            id="portal-username"
+            name="username"
+            maxlength="100"
+            autocomplete="username"
+            autofocus
+            required
+          >
+          <label for="portal-password">Mot de passe</label>
+          <input
+            id="portal-password"
+            name="password"
+            type="password"
+            maxlength="200"
+            autocomplete="current-password"
+            required
+          >
+          <button class="btn public-search-button" type="submit">Se connecter</button>
+        </form>
+
+        <p class="muted public-search-help">
+          Acc&egrave;s r&eacute;serv&eacute; aux clients disposant d'un compte fourni par Innled.
+          La consultation par QR code reste disponible sans connexion.
+        </p>
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

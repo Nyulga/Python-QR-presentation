@@ -18,6 +18,7 @@ Documents détaillés associés (cette checklist les orchestre, elle ne les remp
 | Migrations Alembic (principale + miroir) | `docs/DEPLOY_MIGRATIONS.md` |
 | Modèle de comptes SQL | `docs/database/SQL_PRIVILEGES_MODEL.md` |
 | Archive append-only + restauration | `docs/database/ARCHIVE_BACKUP.md` |
+| Portail client (espace client) : exploitation, sécurité, rollback | `docs/database/PORTAL_CLIENT_OPERATIONS.md` |
 | Architecture publique miroir | `docs/ARCHITECTURE_BASE_MIROIR_PUBLIC_FREEPRO_GANDI.md` |
 | Sécurité applicative | `docs/SECURITY.md` |
 
@@ -52,7 +53,7 @@ Documents détaillés associés (cette checklist les orchestre, elle ne les remp
       requis : le validateur de configuration refuse une URL de base intranet en
       HTTP). Mise en œuvre : §10.
 
-## 2. Préparer les fichiers `.env` (6 fichiers, jamais versionnés)
+## 2. Préparer les fichiers `.env` (7 fichiers, jamais versionnés)
 
 Chaque service ne voit **que** les secrets dont il a besoin (moindre privilège).
 
@@ -64,6 +65,7 @@ Chaque service ne voit **que** les secrets dont il a besoin (moindre privilège)
 | `.env.archive` | `.env.archive.example` | `archive-setup` / `archive-restore` |
 | `.env.backup` | `.env.backup.example` | `apsys-backup` (compte SELECT-only) |
 | `.env.public` | `.env.public.production.example` | `apsys-qr-public` |
+| `.env.portal-migrate` | `.env.portal-migrate.example` | `portal-migrate` (compte DDL `apsys_portal_migrator`) |
 
 ```bash
 cd /volume1/docker/apsys-qr
@@ -73,6 +75,7 @@ cp .env.migrate.example           .env.migrate && nano .env.migrate
 cp .env.archive.example           .env.archive && nano .env.archive
 cp .env.backup.example            .env.backup  && nano .env.backup
 cp .env.public.production.example .env.public  && nano .env.public
+cp .env.portal-migrate.example     .env.portal-migrate && nano .env.portal-migrate
 ```
 
 Points d'attention :
@@ -88,6 +91,12 @@ Points d'attention :
 - [ ] `.env.public` : identifiants base principale **laissés vides** ;
       `APSYS_MIRROR_DB_USER=apsys_qr_public_reader` (lecture seule) ;
       `APSYS_ALLOWED_HOSTS=<domaine-public>`.
+- [ ] Portail client (espace client, optionnel — laisser `APSYS_PORTAL_DB_*` vide
+      pour rester désactivé) : `.env` reçoit le compte `apsys_portal_admin` (DML
+      sans DDL), `.env.public` reçoit `apsys_portal_public` (droits par table,
+      voir `docs/database/SQL_PRIVILEGES_MODEL.md`), `.env.portal-migrate` reçoit
+      `apsys_portal_migrator` (DDL, service `portal-migrate` seul). Détails
+      complets : `docs/database/PORTAL_CLIENT_OPERATIONS.md`.
 - [ ] `APSYS_ALLOWED_NETWORKS` restreint au vrai LAN (jamais `0.0.0.0/0`).
 - [ ] Valider avant tout démarrage :
 
@@ -162,6 +171,26 @@ docker compose run --rm mirror-migrate validate-schema
       automatique ~60 s après le démarrage puis toutes les
       `APSYS_MIRROR_SYNC_INTERVAL_HOURS` (24 h par défaut), ou manuellement via
       Réglages → fiche publique / synchronisation SQL (« Synchroniser maintenant »).
+
+## 7bis. Base portail client (espace client) — optionnel
+
+Uniquement si `APSYS_PORTAL_DB_*` est renseigné (portail client activé).
+Procédure complète, scénario de validation terrain et rollback :
+**`docs/database/PORTAL_CLIENT_OPERATIONS.md`**.
+
+```bash
+docker compose run --rm portal-migrate upgrade          # schéma portail (historique Alembic séparé)
+docker compose run --rm portal-migrate validate-schema
+```
+
+- [ ] Comptes SQL `apsys_portal_public` / `apsys_portal_admin` / `apsys_portal_migrator`
+      provisionnés (§3 ci-dessus inclut déjà le modèle §7 de
+      `01_create_accounts.sql.example`).
+- [ ] `apsys-qr-public` refuse de démarrer si le schéma portail n'est pas à
+      `head` (F6 étendue) — vérifier les logs après redéploiement si le
+      conteneur ne devient pas `healthy`.
+- [ ] Créer une entreprise + un compte de test + attribuer un produit de test,
+      puis dérouler le scénario terrain complet avant d'ouvrir à un vrai client.
 
 ## 8. Démarrage des services
 
@@ -426,6 +455,11 @@ Vérifié dans le code à cette date, **aucune correction nécessaire** :
          (IP NAS) reste à faire par le PO (`docs/scrub-ip-nas/`).
 9. - [ ] **Décision PO** : reset du versioning à `1.0.0` (Python + mobile) au
          moment du lancement.
+10. - [ ] **Portail client** (espace client, mission dédiée) : si activé, dérouler
+          le scénario de validation terrain complet de
+          `docs/database/PORTAL_CLIENT_OPERATIONS.md` §3 (entreprise/compte/
+          attribution de test, isolation inter-clients, absence de série en URL)
+          avant d'ouvrir l'accès à un vrai client.
 
 ---
 

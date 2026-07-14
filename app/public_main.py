@@ -2,7 +2,9 @@
 
 Cette app est prevue pour etre exposee via HTTPS/reverse proxy. Elle ne charge
 pas les routes intranet, ne se connecte pas a la base principale et lit
-uniquement la table publique de la base miroir.
+uniquement la table publique de la base miroir. Le portail client (mission
+« espace client ») s'appuie en plus sur la base portail dediee apsys_qr_portal
+(APSYS_PORTAL_DB_*) — jamais sur la base principale.
 """
 
 from __future__ import annotations
@@ -29,9 +31,15 @@ from app.core.logging import (
 )
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter
-from app.core.schema_validation import SchemaValidationError, validate_mirror_schema
+from app.core.schema_validation import (
+    SchemaValidationError,
+    validate_mirror_schema,
+    validate_portal_schema,
+)
 from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
+from app.domain.portal_db import portal_engine
+from app.portal_web.composition import get_portal_web_services
 from app.domain.public_mirror import (
     mirror_public_engine,
     read_public_asset_content,
@@ -40,6 +48,7 @@ from app.domain.public_mirror import (
     read_public_product_by_token,
 )
 from app.domain.services.public_token import is_valid_public_token
+from app.portal_web.routes import router as portal_router
 
 settings = get_settings()
 APP_DIR = Path(__file__).resolve().parent
@@ -54,8 +63,9 @@ product_limiter = RateLimiter(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """F6 — refuse de demarrer si le schema MIROIR n'est pas pret (revision a head,
-    tables miroir presentes). Validation en LECTURE SEULE sur la base miroir ; ne
-    touche JAMAIS la base principale (le service public n'y a aucun acces)."""
+    tables miroir presentes). Meme regle pour la base PORTAIL client si elle est
+    configuree (portail desactive sinon). Validation en LECTURE SEULE ; ne touche
+    JAMAIS la base principale (le service public n'y a aucun acces)."""
 
     if settings.is_production:
         engine = mirror_public_engine()
@@ -67,6 +77,17 @@ async def lifespan(app: FastAPI):
         except SchemaValidationError as exc:
             logger.error("Demarrage refuse : %s", exc)
             raise
+        # Portail client (Lot 1) : si la base portail est configuree, elle doit
+        # etre migree a head AVANT le demarrage (regle F6 etendue). Portail NON
+        # configure (APSYS_PORTAL_DB_* absents) = fonctionnalite desactivee,
+        # demarrage normal sans validation.
+        portal = portal_engine()
+        if portal is not None:
+            try:
+                validate_portal_schema(portal)
+            except SchemaValidationError as exc:
+                logger.error("Demarrage refuse : %s", exc)
+                raise
     else:
         logger.info(
             "Validation du schema miroir au demarrage ignoree (env=%s, hors production).",
@@ -89,6 +110,10 @@ if settings.allowed_hosts:
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+# Portail client (mission « espace client ») : routes /client/* — hors schéma
+# OpenAPI, actives uniquement si APSYS_PORTAL_DB_* est configuré (404 sinon).
+app.include_router(portal_router)
+
 
 @app.middleware("http")
 async def request_context_middleware(request: Request, call_next):
@@ -97,6 +122,23 @@ async def request_context_middleware(request: Request, call_next):
     request_id = new_request_id()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.middleware("http")
+async def portal_cache_headers_middleware(request: Request, call_next):
+    """Spec §11 : aucune page /client* mise en cache ni indexée (proxy compris).
+
+    Posé en middleware (et non route par route) pour couvrir AUSSI les
+    redirections et les erreurs — aucune réponse du portail n'y échappe.
+    """
+
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/client" or path.startswith("/client/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
 
@@ -172,6 +214,13 @@ def _home_context(request: Request, serial: str = "") -> dict:
         "role": "",
         "serial": serial,
         "not_found": False,
+        # Correctif Lot 6 : sans cela, le CTA « Accéder à l'espace client »
+        # restait affiché même APSYS_PORTAL_DB_* absent, menant à un 404 brut
+        # sur /client/login (portail désactivé = état supporté, cf.
+        # docs/database/PORTAL_CLIENT_OPERATIONS.md). Utilise la MÊME source
+        # de vérité que les routes /client* elles-mêmes (get_portal_web_services,
+        # injectable pour les tests) plutôt que portal_engine() directement.
+        "portal_configured": get_portal_web_services() is not None,
     }
 
 

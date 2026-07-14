@@ -1,0 +1,156 @@
+"""Règles pures du domaine portail : normalisation, tokens, empreintes, constantes.
+
+Couche : domaine pur (stdlib uniquement). Toutes les fonctions sont
+déterministes ou n'utilisent que ``secrets`` (générateurs) — aucune E/S,
+aucun framework, aucune base de données.
+
+Convention temporelle : ``utc_now()`` renvoie un ``datetime`` **UTC naïf**.
+Toute la logique temporelle du portail (verrouillage, expiration, inactivité)
+compare exclusivement des valeurs produites par cette fonction — jamais les
+défauts ``CURRENT_TIMESTAMP`` du serveur MariaDB (fuseau conteneur), qui
+restent purement informatifs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import string
+import uuid
+from datetime import UTC, datetime
+
+# --- Constantes de statut / type (valeurs stockées en base) -----------------
+
+ORGANIZATION_STATUS_ACTIVE = "active"
+ORGANIZATION_STATUS_DISABLED = "disabled"
+
+ACCOUNT_STATUS_ACTIVE = "active"
+ACCOUNT_STATUS_DISABLED = "disabled"
+# « locked » = verrouillage administratif MANUEL (réservé, non posé par la V1).
+# Le verrouillage anti-bruteforce TEMPORAIRE passe par ``locked_until`` (auto-
+# expirant), pas par ce statut. Tout statut != active refuse la connexion.
+ACCOUNT_STATUS_LOCKED = "locked"
+
+ASSET_TYPE_PRODUCT = "product"
+ASSET_TYPE_BUNDLE = "bundle"
+ASSET_TYPES: tuple[str, ...] = (ASSET_TYPE_PRODUCT, ASSET_TYPE_BUNDLE)
+
+# --- Vocabulaire d'audit portail (event_type de ``portal_audit_logs``) ------
+# Les actions d'administration ont EN PLUS un écho dans le journal interne
+# intranet (arbitrage A4) sous les noms ``portal_*`` de la spec §13.
+
+EVENT_LOGIN = "login"
+EVENT_LOGOUT = "logout"
+EVENT_SEARCH = "search"
+EVENT_ASSET_VIEW = "asset_view"
+EVENT_PASSWORD_CHANGE = "password_change"
+EVENT_PASSWORD_RESET = "password_reset"
+EVENT_ACCOUNT_CREATED = "account_created"
+EVENT_ACCOUNT_STATUS = "account_status"
+EVENT_ORGANIZATION_CREATED = "organization_created"
+EVENT_ORGANIZATION_STATUS = "organization_status"
+EVENT_ASSET_GRANTED = "asset_granted"
+EVENT_ASSET_REVOKED = "asset_revoked"
+
+OUTCOME_SUCCESS = "success"
+OUTCOME_DENIED = "denied"
+
+# Identifiant client : minuscules/chiffres + . _ - , 3 à 100 caractères,
+# commence par un alphanumérique. Normalisé AVANT validation.
+_USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,99}$")
+
+
+def utc_now() -> datetime:
+    """Horloge du portail : UTC **naïf** (convention unique du module)."""
+
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def normalize_username(raw: object) -> str:
+    """Normalise un identifiant client : trim + minuscules (arbitrage A12)."""
+
+    return str(raw or "").strip().lower()
+
+
+def is_valid_username(username_normalized: str) -> bool:
+    """Un identifiant DÉJÀ normalisé est-il acceptable à la création ?"""
+
+    return bool(_USERNAME_RE.fullmatch(username_normalized))
+
+
+def generate_opaque_id() -> str:
+    """Identifiant opaque non séquentiel (UUID4) — ``public_key``/``portal_asset_id``.
+
+    Jamais dérivé de la série ni d'un compteur : un identifiant exposé dans une
+    URL du portail ne doit rien révéler ni permettre l'énumération.
+    """
+
+    return str(uuid.uuid4())
+
+
+def generate_session_token() -> str:
+    """Token de session aléatoire (256 bits) porté par le cookie — jamais stocké."""
+
+    return secrets.token_urlsafe(32)
+
+
+def hash_session_token(token: str) -> str:
+    """Empreinte SHA-256 (64 hex) du token — seule forme stockée en base.
+
+    Pas de poivre nécessaire : le token est déjà un aléa de 256 bits, non
+    devinable ; le hash ne sert qu'à rendre un dump de base inexploitable.
+    """
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def hash_fingerprint(value: str | None, pepper: str) -> str | None:
+    """Empreinte HMAC-SHA-256 (64 hex) d'une donnée client (IP, user-agent).
+
+    Poivrée par ``pepper`` (secret applicatif) : contrairement au token de
+    session, une IP est énumérable — un simple SHA-256 serait réversible par
+    force brute. ``None``/vide → ``None`` (colonne nullable).
+    """
+
+    cleaned = str(value or "").strip()
+    if not cleaned:
+        return None
+    return hmac.new(pepper.encode("utf-8"), cleaned.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def mask_serial(normalized_serial: str) -> str:
+    """Version MASQUÉE d'un numéro de série pour l'audit (spec §6.1).
+
+    Jamais la série complète dans les journaux d'échec : on garde de quoi
+    investiguer (préfixe/suffixe) sans permettre l'énumération.
+    """
+
+    serial = str(normalized_serial or "")
+    if len(serial) <= 4:
+        return "***"
+    return f"{serial[:2]}***{serial[-2:]}"
+
+
+def generate_temporary_password(length: int = 16) -> str:
+    """Mot de passe temporaire aléatoire, conforme à la politique (12+ / 4 classes).
+
+    Généré UNIQUEMENT par l'administration interne (spec §10.1), affiché une
+    seule fois, jamais journalisé. Chaque classe (majuscule, minuscule,
+    chiffre, symbole) est garantie puis le tout est mélangé cryptographiquement.
+    """
+
+    if length < 12:
+        raise ValueError("Un mot de passe temporaire fait au moins 12 caractères.")
+    symbols = "!#$%*+-=?@_"
+    pools = (string.ascii_uppercase, string.ascii_lowercase, string.digits, symbols)
+    chars = [secrets.choice(pool) for pool in pools]
+    alphabet = "".join(pools)
+    chars += [secrets.choice(alphabet) for _ in range(length - len(chars))]
+    # Mélange de Fisher-Yates alimenté par ``secrets`` (pas ``random.shuffle``,
+    # non cryptographique) : la position des classes garanties reste imprévisible.
+    for i in range(len(chars) - 1, 0, -1):
+        j = secrets.randbelow(i + 1)
+        chars[i], chars[j] = chars[j], chars[i]
+    return "".join(chars)

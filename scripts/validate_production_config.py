@@ -80,6 +80,17 @@ def check(settings) -> tuple[list[str], list[str]]:
             "(APSYS_MIRROR_DB_*)."
         )
 
+    # Base portail client (mission « espace client ») : moindre privilège —
+    # chaque base a son compte SQL dédié, jamais partagé avec une autre base.
+    portal_url = settings.portal_database_url
+    if portal_url:
+        if settings.portal_db_user and settings.portal_db_user == settings.db_user:
+            errors.append("La base portail utilise le même compte SQL que la base principale.")
+        if settings.portal_db_user and settings.portal_db_user == settings.mirror_db_user:
+            errors.append("La base portail utilise le même compte SQL que la base miroir.")
+        if settings.portal_db_pass and _looks_like_example(settings.portal_db_pass):
+            warnings.append("APSYS_PORTAL_DB_PASS ressemble à une valeur d'exemple.")
+
     return errors, warnings
 
 
