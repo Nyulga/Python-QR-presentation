@@ -223,7 +223,11 @@ def test_run_syncs_bundle(sync_env):
     service, session, engine = sync_env
     from app.domain.models import Bundle, BundleItem
 
-    _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    # Jeton posé sur le PRODUIT membre (pas seulement sur le bundle) : verrouille
+    # le lien cliquable /p/{token} de la fiche bundle publique vers ses membres.
+    _seed_family_and_product(
+        session, serial="AA0001", statut="Stock", public_token="Xk7Qm2Lp9Rt4"
+    )
     # LOT 4b : la construction ORM directe ne pose pas de jeton ; on le fournit.
     bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
     session.add(bundle)
@@ -246,6 +250,10 @@ def test_run_syncs_bundle(sync_env):
     assert row["public_token"] == "Bdl7Qm2Lp9Rt"
     # Le payload du bundle contient le produit rattaché.
     assert "AA0001" in row["payload_json"]
+    # Le jeton opaque du PRODUIT membre est aussi publié dans l'item du payload
+    # (indépendamment des colonnes affichées) : c'est lui qui permet au gabarit
+    # de lier vers /p/{public_token} au lieu de l'ancien /product?sn= (410 Gone).
+    assert "Xk7Qm2Lp9Rt4" in row["payload_json"]
 
 
 def test_run_errors_without_mirror_database():

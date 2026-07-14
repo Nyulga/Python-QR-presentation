@@ -321,6 +321,7 @@ class MirrorSyncService:
             f"""
             SELECT
               p.serial,
+              p.public_token,
               p.product_family_id,
               f.name AS product_family,
               p.produit AS product_name,
@@ -434,8 +435,13 @@ class MirrorSyncService:
                     "commentaire": item.get("commentaire") or "",
                 }
                 public_items.append({
-                    key: str(item_values.get(key) or "")
-                    for key in bundle_fields
+                    **{key: str(item_values.get(key) or "") for key in bundle_fields},
+                    # Jeton opaque du produit (LOT 4) : transmis systematiquement, comme
+                    # product_serial, pour que le gabarit puisse lier vers la fiche
+                    # publique du membre (/p/{public_token}) sans dependre des colonnes
+                    # choisies par l'admin pour l'affichage. Vide (jamais None) si le
+                    # produit n'a pas encore ete backfille.
+                    "public_token": str(item.get("public_token") or ""),
                 })
 
             payload = {

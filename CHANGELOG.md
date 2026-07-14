@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.2
+
+**fix(fiche bundle publique) : lien mort des produits membres (410 Gone).**
+
+Depuis le cutover anti-énumération (LOT 4), la route héritée `/product?sn=`
+répond systématiquement 410 pour tout visiteur public. Le tableau des membres
+d'un bundle public y pointait encore, rendant chaque numéro de série cliqué
+depuis une fiche bundle publique inutilisable.
+
+- `app/domain/mirror_sync.py` : le jeton opaque (`public_token`) du produit
+  membre est désormais lu (`_lookup_bundle_products`) et publié dans le miroir
+  (`_sync_public_bundles`), systématiquement — comme `product_serial` —
+  indépendamment des colonnes choisies par l'admin pour l'affichage du bundle ;
+- `app/templates/public/bundle.html` : le lien du numéro de série route vers
+  `/p/{public_token}` (fiche publique du membre) quand ce jeton est disponible,
+  et retombe en texte simple sinon (produit hérité jamais backfillé) — jamais
+  plus de lien mort. Réconcilié avec le garde `portal_view` du portail client
+  (mission « espace client », mergée entre-temps sur `main`) qui partage ce
+  même gabarit : le portail garde sa propre règle (jamais de lien, quel que
+  soit le jeton), inchangée.
+- Tests : `test_run_syncs_bundle` (MariaDB) verrouille la propagation du jeton
+  dans le payload miroir ; deux nouveaux cas dans `test_public_app_cutover.py`
+  couvrent le rendu (lien `/p/{token}` présent, et absence totale de tout lien
+  `/product?sn=` avec ou sans jeton).
+
 ## 1.6.1
 
 **fix(portal) : durcissement post-revue multi-agents (10 angles) — 8 correctifs, mission « espace client » déjà terminée.**
