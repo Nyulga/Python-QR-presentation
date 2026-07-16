@@ -29,8 +29,15 @@
    feuille (entêtes détectées + nb de lignes réelles) avec **case à cocher par
    feuille** (le PO exclut `INDEX`/`Listes`/`Ttes ref`…) → validation. Pré-cocher
    les feuilles où une colonne n° de série est détectée.
-3. **Détection de la ligne d'entêtes** : première ligne non vide de la feuille
-   (ligne 2 chez INNLED, ligne 1 chez Muza) — pas « ligne 1 » en dur.
+3. **Détection de la ligne d'entêtes — RÈGLE CORRIGÉE (test à blanc du
+   2026-07-16 sur les fichiers réels)** : « première ligne non vide » NE SUFFIT
+   PAS — dans `TP470N & TP472N` et `TP470B & TP472B`, la ligne 1 contient des
+   cellules parasites `'T4'` en colonnes 18-22 (invisible à l'écran) → prise pour
+   entêtes → **~10 300 produits perdus**. Règle normative : parmi les ~10
+   premières lignes non vides, la ligne d'entêtes est **celle qui a le plus de
+   cellules non vides** (à égalité : la première). Vérification d'acceptation :
+   les 4 feuilles TP470*/TP472* doivent ressortir avec `Serial Number` détecté
+   (~10 300 lignes au total).
 4. **Normalisation des entêtes** : aplatir retours à la ligne et espaces multiples
    AVANT la normalisation actuelle (`Serial\nNumber` → `serial_number`).
 5. **Colonne n° de série principale** : détection par alias sur entête normalisée
@@ -53,6 +60,23 @@
 - Filtres de consultation : jeu de données ET feuille (= modèle produit) ;
   colonnes dynamiques par feuille.
 - La recherche par n° de série interroge la colonne `serial` indexée (normalisée).
+
+## Résultat du test à blanc (2026-07-16, code 4B en cours sur les 3 fichiers réels)
+
+- ✅ `.xlsm` lus, 50 feuilles énumérées, entêtes ligne 2 trouvées (hors bug TP470*),
+  `SN/Base`/`SN/Plate`/`Serial Number` détectés, client/réf/désignation mappés,
+  feuilles utilitaires `Listes`/`Ttes ref`/`Liste` non pré-cochées.
+- ✅ Lignes fantômes domptées : ` TP458N & TP458NLR` = 6 562 lignes réelles (au lieu
+  de 1 036 729) ; `MZ200B` = 83 lignes exactes (2 729 brutes) ; analyse du classeur
+  INNLED 7,1 Mo en ~46 s (acceptable pour un import superadmin, à surveiller).
+- ❌ Bug entêtes TP470*/TP472* (voir règle corrigée au point 3) — à corriger avant
+  livraison du lot.
+- ℹ️ Feuilles `MZ200W/201W/202W` réellement vides (0 ligne = correct) — reco UX :
+  ne pas pré-cocher une feuille à 0 ligne. Feuille `INDEX` pré-cochée (colonne
+  `SN` légitime au sens de l'alias) : à décocher MANUELLEMENT par le PO à l'import
+  (52 lignes d'index, pas des produits).
+- 📏 Volumétrie réelle totale attendue : **~37 500 lignes** (27 100 détectées
+  + ~10 300 TP470*/TP472* après correctif) — calibre les tests de charge C6.
 
 ## Conséquences pour les tests (4B/4C/C6)
 
