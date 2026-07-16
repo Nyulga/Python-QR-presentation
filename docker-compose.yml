@@ -281,6 +281,7 @@ services:
       - -c
       - |
         # LOT 2 audit 2026 : 3 dumps (principale + archive + miroir) + SHA-256.
+        # Extension 2026-07-16 : 4e dump (portail, gap détecté au Lot 5 import/export).
         # --single-transaction : InnoDB cohérent sans LOCK TABLES.
         # --skip-triggers : compte backup (SELECT seul) n'a ni TRIGGER ni LOCK TABLES.
         set -o pipefail
@@ -328,6 +329,20 @@ services:
             fi
           fi
 
+          # --- Dump base PORTAIL (si MYSQL_PORTAL_USER configuré) ---
+          if [ -n "$${MYSQL_PORTAL_USER:-}" ]; then
+            f_portal="/backups/portal-$$ts.sql.gz"
+            if mariadb-dump --single-transaction --skip-triggers \
+                 -h db -u "$$MYSQL_PORTAL_USER" -p"$$MYSQL_PORTAL_PASSWORD" \
+                 "$${MYSQL_PORTAL_DATABASE:-apsys_qr_portal}" \
+                 | gzip > "$$f_portal" && gzip -t "$$f_portal"; then
+              echo "portail OK $$ts"
+            else
+              echo "BACKUP PORTAIL ECHEC $$(date)" >&2; rm -f "$$f_portal"
+              errors=$$((errors+1))
+            fi
+          fi
+
           # --- Manifeste SHA-256 (tous les dumps réussis de cette session) ---
           sha256sum /backups/*-$$ts.sql.gz > "/backups/manifest-$$ts.sha256" 2>/dev/null || true
 
@@ -335,6 +350,7 @@ services:
           find /backups -name 'main-*.sql.gz'     -mtime +7 -delete
           find /backups -name 'archive-*.sql.gz'  -mtime +7 -delete
           find /backups -name 'mirror-*.sql.gz'   -mtime +7 -delete
+          find /backups -name 'portal-*.sql.gz'   -mtime +7 -delete
           find /backups -name 'manifest-*.sha256' -mtime +7 -delete
 
           # --- Copie offsite (uniquement si 0 erreur) ---
