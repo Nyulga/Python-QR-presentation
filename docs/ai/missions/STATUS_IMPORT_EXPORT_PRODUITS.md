@@ -20,13 +20,18 @@
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
-| 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ⬜ à faire | | ⬜ |
+| 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ⬜ |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4 | Import Excel/réf/fusion/colonnes + verrou superadmin (D4+D5) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc déploiement | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-16 — Lot 1 (Haiku 4.5)** : suppression des 2 ancres `/serials/export` de
+  `app/templates/serial/generate.html`. Zéro back. Commit `cf162c5` v1.6.4.
+  Vérif : manage.html exporte toujours (lignes 19, 23), route inchangée.
+  Prêt pour revue coordinateur.
 
 - **2026-07-16 — Lot 0 (coordinateur, Fable 5)** : worktree `D:/feat-import-export`
   créé depuis `origin/main` @ `7cf500b` (v1.6.3). Fiche mission v3 (D5 ajouté,
