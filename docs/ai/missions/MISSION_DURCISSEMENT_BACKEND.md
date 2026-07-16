@@ -95,6 +95,19 @@ les exports mobiles volumineux.
 Livrable : **contrat API documenté** (`docs/api/MOBILE_API_1_2.md`) consommé par le
 futur Lot D5 Android. ⚠️ Zéro régression APK 1.1.2 (tests contrat existants verts
 sans modification).
+**Décisions FIGÉES avec Codex (canal `MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md`,
+2026-07-16) — l'exécuteur C4 les applique telles quelles** :
+pagination = `next_cursor` opaque + `has_more` (`total` optionnel, page 50 bornée,
+curseur invalidé par changement de filtre → 400 `cursor_invalid`) ; atomicité par
+invariant métier (scans check partiel ; affectation lot / transition statut /
+bundle-BL-expédition tout-ou-rien ; QC atomique par produit partiel entre produits ;
+photos BL indépendantes idempotentes) ; format de réponse batch unique (statut
+global + `results[]` par élément) ; `Idempotency-Key` UUID scope (user, endpoint),
+rétention 7 jours, 409 `idempotency_payload_mismatch` / `idempotency_key_expired` ;
+capacités `api_capabilities` dans login ET `/me` (`products.cursor_pagination`,
+`batch.scan_check`, `batch.status_transition`, `idempotency.v1`,
+`rbac.permissions`) distinctes des permissions RBAC ; tests contrat = rejeu,
+conflit, expiration, atomicité prouvée en base, erreurs par élément, compat 1.1.2.
 
 ### Lot C5 — Audit complet du portail client — **Opus 4.8 · high**
 Partir de la revue multi-agents PR #41 (vérifier les 8 correctifs, réutiliser les
