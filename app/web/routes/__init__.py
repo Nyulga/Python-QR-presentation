@@ -13,6 +13,7 @@ from app.web.routes import (
     auth,
     facturation,
     home,
+    legacy_admin,
     logistique,
     logs,
     manufacturing,
@@ -48,5 +49,6 @@ router.include_router(logs.router)
 router.include_router(security_events.router)
 router.include_router(user_bug_reports.router)
 router.include_router(portal_admin.router)
+router.include_router(legacy_admin.router)
 
 __all__ = ["router", "redirect_to", "require_web_user"]

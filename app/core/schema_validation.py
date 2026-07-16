@@ -84,6 +84,16 @@ REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
     }
 )
 
+# Tables que le schéma LEGACY DOIT contenir (base apsys_qr_legacy, chaîne
+# alembic/legacy — mission « import/export », Lot 4B).
+REQUIRED_LEGACY_TABLES: frozenset[str] = frozenset(
+    {
+        "legacy_imports",
+        "legacy_rows",
+        "legacy_upload_staging",
+    }
+)
+
 
 class SchemaValidationError(RuntimeError):
     """Le schéma de la base ne correspond pas à l'état attendu (read-only)."""
@@ -222,4 +232,27 @@ def validate_portal_schema(bind: Engine | Connection) -> None:
             label="portail",
             script_dir=_PROJECT_ROOT / "alembic" / "portal",
             required=REQUIRED_PORTAL_TABLES,
+        )
+
+
+def validate_legacy_schema(bind: Engine | Connection) -> None:
+    """Vérifie le schéma de la base LEGACY. Lève ``SchemaValidationError`` sinon.
+
+    À n'appeler que si la base Legacy est configurée (``legacy_database_url``) :
+    Legacy non configurée = fonctionnalité désactivée, pas une erreur.
+    """
+    if isinstance(bind, Engine):
+        with bind.connect() as connection:
+            _validate(
+                connection,
+                label="legacy",
+                script_dir=_PROJECT_ROOT / "alembic" / "legacy",
+                required=REQUIRED_LEGACY_TABLES,
+            )
+    else:
+        _validate(
+            bind,
+            label="legacy",
+            script_dir=_PROJECT_ROOT / "alembic" / "legacy",
+            required=REQUIRED_LEGACY_TABLES,
         )

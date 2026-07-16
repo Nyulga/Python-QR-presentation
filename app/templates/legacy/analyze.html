@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "legacy_analyze.title" %}
+{% set page_band_title_default = "Import Legacy — sélection des feuilles" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("legacy_analyze.subtitle", "Choisissez les feuilles à importer (une par modèle produit). Les feuilles où un n° de série est détecté sont pré-cochées ; les feuilles utilitaires (index, listes) sont laissées de côté.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy/imports">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("legacy_analyze.cancel", "Annuler") }}
+      </a>
+    </div>
+  </div>
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">
+        {% if replace_id %}{{ ui_edit("legacy_analyze.replace_title", "Remplacer") }}{% else %}{{ ui_edit("legacy_analyze.new_title", "Nouveau jeu de données") }}{% endif %}
+        : {{ dataset_name }}
+      </span>
+      <span class="ds-badge">{{ filename }}</span>
+    </div>
+    <div class="ds-panel-body">
+      <form method="post" action="/legacy/imports/confirm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="name" value="{{ dataset_name }}">
+        {% if replace_id %}<input type="hidden" name="replace_id" value="{{ replace_id }}">{% endif %}
+
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th style="width:60px">{{ ui_edit("legacy_analyze.col_keep", "Importer") }}</th>
+                <th>{{ ui_edit("legacy_analyze.col_sheet", "Feuille") }}</th>
+                <th>{{ ui_edit("legacy_analyze.col_rows", "Lignes") }}</th>
+                <th>{{ ui_edit("legacy_analyze.col_serial", "Colonne n° de série") }}</th>
+                <th>{{ ui_edit("legacy_analyze.col_headers", "Colonnes détectées") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sheet in sheets %}
+                <tr>
+                  <td style="text-align:center">
+                    <input type="checkbox" name="sheets[]" value="{{ sheet.name }}"
+                           {% if sheet.serial_detected %}checked{% endif %}
+                           {% if sheet.row_count == 0 %}disabled{% endif %}>
+                  </td>
+                  <td><strong>{{ sheet.name }}</strong></td>
+                  <td>{{ sheet.row_count }}</td>
+                  <td>
+                    {% if sheet.serial_column %}
+                      <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ sheet.serial_column }}</span>
+                    {% else %}
+                      <span class="ds-muted-sm">{{ ui_text("legacy_analyze.no_serial", "aucune détectée") }}</span>
+                    {% endif %}
+                  </td>
+                  <td style="font-size:12px;color:var(--text-muted)">
+                    {{ sheet.headers[:8] | join(", ") }}{% if sheet.headers | length > 8 %} … (+{{ sheet.headers | length - 8 }}){% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+          <button class="ds-btn ds-btn-gold" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">database</span>
+            {% if replace_id %}{{ ui_edit("legacy_analyze.confirm_replace", "Remplacer avec les feuilles sélectionnées") }}{% else %}{{ ui_edit("legacy_analyze.confirm_import", "Importer les feuilles sélectionnées") }}{% endif %}
+          </button>
+          <a class="ds-btn ds-btn-ghost" href="/legacy/imports">{{ ui_edit("legacy_analyze.cancel", "Annuler") }}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

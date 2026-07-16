@@ -189,6 +189,38 @@ services:
       - ALL
 
   # ---------------------------------------------------------------------------
+  # Service de migration EXPLICITE de la base LEGACY (historique Alembic séparé :
+  # alembic/legacy — mission « import/export », Lot 4B). Mêmes règles que
+  # portal-migrate : profile tools, pas de port, pas de restart. Compte DDL dédié
+  # `apsys_legacy_migrator` injecté via `.env.legacy-migrate` (surcharge
+  # APSYS_LEGACY_DB_*) : le compte applicatif Legacy n'a AUCUN droit DDL.
+  # N'accède jamais à la base principale, au miroir ni au portail.
+  #   docker compose run --rm legacy-migrate current
+  #   docker compose run --rm legacy-migrate upgrade
+  # ---------------------------------------------------------------------------
+  legacy-migrate:
+    build: .
+    profiles: ["tools"]
+    # `.env.legacy-migrate` est lu APRÈS `.env` et surcharge APSYS_LEGACY_DB_*
+    # par le compte migrateur (DDL) pour ce seul service.
+    env_file:
+      - .env
+      - .env.legacy-migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/legacy_migrate.py"]
+    command: ["current"]
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # ---------------------------------------------------------------------------
   # Provisionnement de la base d'ARCHIVE append-only (backup total de la
   # principale). Compte privilégié (≠ compte applicatif) : chaque écriture sur
   # la principale est recopiée par trigger dans `apsys_qr_archive`, inaccessible

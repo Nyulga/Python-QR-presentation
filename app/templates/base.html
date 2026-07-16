@@ -167,6 +167,12 @@
                   </span>
                   <span>{{ ui_edit("nav.mirror_sync", "Sync SQL") }}</span>
                 </a>
+                <a href="/legacy/imports" class="nav-item {% if request.url.path.startswith('/legacy') %}active{% endif %}">
+                  <span class="nav-icon nav-icon-trash" aria-hidden="true">
+                    <span class="material-symbols-rounded">database</span>
+                  </span>
+                  <span>{{ ui_edit("nav.legacy_imports", "Import Legacy") }}</span>
+                </a>
               {% endif %}
             </div>
           {% endif %}

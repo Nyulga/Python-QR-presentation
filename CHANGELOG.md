@@ -1,5 +1,65 @@
 # Changelog
 
+## 1.10.0
+
+**feat(legacy) : base séparée `apsys_qr_legacy` + import Excel MULTI-FEUILLES en 2 temps (Lot 4B mission import/export, D6-legacy socle).**
+
+Les numéros de série **historiques** (anciens classeurs Excel) vivent désormais
+dans une base MySQL **physiquement séparée** (`apsys_qr_legacy`), sans aucun lien
+(FK / jointure / écran commun) avec la production. Import et gestion réservés au
+**superadmin** (D5). Transpose le pattern du portail client (base dédiée, chaîne
+Alembic dédiée, service compose, envs, feature flag). Conforme à
+`ANNEXE_FICHIERS_LEGACY_REELS.md` (structure réelle des fichiers du PO).
+
+- **Base & connexion** : `app/domain/legacy_db.py` (`legacy_engine()` mis en
+  cache / `None` si non configurée ; `build_legacy_engine()` pour les scripts) ;
+  settings `legacy_db_*` + `legacy_database_url` + limites d'import dédiées
+  (`legacy_upload_max_bytes` 30 Mo, `legacy_max_rows_per_sheet`,
+  `legacy_empty_row_run`, `legacy_staging_ttl_minutes`). Variables
+  `APSYS_LEGACY_DB_*` absentes = fonctionnalité **désactivée** (démarrage normal,
+  écrans en état neutre).
+- **Migrations** : chaîne **dédiée `alembic/legacy`** (migration
+  `0001_legacy_initial_schema`) — **aucune migration sur la base principale**
+  (0021 reste réservé à la mission RBAC). Runner `scripts/legacy_migrate.py`.
+  `validate_legacy_schema` + `REQUIRED_LEGACY_TABLES`
+  (`app/core/schema_validation.py`) ; `app/main.py` valide le schéma Legacy au
+  démarrage **uniquement si configurée**.
+- **Modèle** (migration 0001, 3 tables) :
+  - `legacy_imports` (jeu de données : nom, fichier, date, auteur, nb lignes
+    total, `headers` JSON = entêtes ordonnées **PAR FEUILLE**
+    `{feuille: [entêtes]}` — les colonnes varient d'un modèle à l'autre) ;
+  - `legacy_rows` (`sheet` / `serial` **NORMALISÉ** / `reference` /
+    `designation` / `client` extraits et **indexés** ; `data` JSON = la ligne
+    complète de la feuille, valeurs **originales**, dont n° de série
+    secondaires) — FK `import_id` ON DELETE CASCADE. `client` indexé + `serial`
+    normalisé = clé du futur rattachement au portail (préparation Mission E) ;
+  - `legacy_upload_staging` (fichier uploadé en attente entre les 2 étapes,
+    keyé par token, purgé par TTL — pas de système de fichiers, compatible
+    conteneur `read_only`).
+- **Parseur** (`ExcelParser`, générique) : `.xlsx` **ET** `.xlsm` ; entêtes =
+  **1re ligne non vide** (ligne 2 chez INNLED) ; entêtes **aplaties**
+  (`Serial\nNumber` → `Serial Number`) ; **lignes fantômes** bornées (arrêt après
+  N vides consécutives + plafond dur) ; `sheet_names`/`read_sheet` multi-feuilles
+  — `parse()` (Lot 4A) **inchangé**.
+- **Import en 2 temps** (`app/application/legacy/`, `app/web/routes/legacy_admin.py`,
+  guard `("superadmin",)`, CSRF) : upload → **analyse** (chaque feuille : entêtes,
+  nb de lignes réelles, colonne n° de série détectée, feuilles à n° série
+  pré-cochées) → **sélection** des feuilles → **validation**. Le fichier est mis
+  en attente côté serveur (staging) entre les 2 étapes. Remplacement ciblé (P2)
+  et suppression (cascade) d'UN jeu de données. Détection du n° de série
+  principal par alias (`SN/Base`, `SN/Plate`, `Serial Number`…), n° secondaires
+  conservés dans `data`. État neutre si base non configurée. Lien de nav
+  superadmin (`base.html`).
+- **Déploiement** : service compose `legacy-migrate` (profile tools, compte DDL
+  dédié) + `.env.legacy-migrate.example` (doc ops NAS complète au Lot 5).
+- Tests : `tests/test_legacy_migrations.py` (head, tables couvertes, URL, cycle
+  MariaDB refus→upgrade→validation→downgrade) et `tests/test_legacy_import.py`
+  (parseur : entête 1re ligne non vide, aplatissement, lignes fantômes, plafond,
+  multi-feuilles ; extraction serial normalisé/client/sheet + `data` complet ;
+  import multi-feuilles, 2 imports coexistent, remplacement ciblé, suppression
+  cascade, staging ; flux 2 temps analyse→validation superadmin ; admin→403 ;
+  état neutre sans base).
+
 ## 1.9.0
 
 **feat(référentiel) : import catalogue — création de références par fichier CSV/XLSX (Lot 4A mission import/export, D4-cat).**

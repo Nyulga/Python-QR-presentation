@@ -22,7 +22,12 @@ from app import __version__
 from app.api.routes import router as api_router
 from app.core.config import get_settings
 from app.core.database import engine, SessionLocal
-from app.core.schema_validation import SchemaValidationError, validate_main_schema
+from app.domain.legacy_db import legacy_engine
+from app.core.schema_validation import (
+    SchemaValidationError,
+    validate_legacy_schema,
+    validate_main_schema,
+)
 from app.core.logging import (
     build_error_record,
     configure_logging,
@@ -63,6 +68,14 @@ async def lifespan(app: FastAPI):
     if settings.is_production:
         try:
             validate_main_schema()
+            # Base Legacy (mission import/export, Lot 4B) : validee UNIQUEMENT si
+            # configuree (APSYS_LEGACY_DB_* presents). Non configuree =
+            # fonctionnalite desactivee, demarrage normal (feature flag). Si
+            # configuree mais pas a head, le demarrage est refuse comme pour la
+            # base principale (schema incoherent = risque de donnees).
+            legacy = legacy_engine()
+            if legacy is not None:
+                validate_legacy_schema(legacy)
         except SchemaValidationError as exc:
             logger.error("Demarrage refuse : %s", exc)
             # Evenement systeme (Lot 7) best-effort : si `error_logs` existe deja
