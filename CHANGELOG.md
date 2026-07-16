@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.4
+
+**chore(ui): retrait du bouton « Export complet » de l'onglet Générer (Lot 1 mission import/export).**
+
+Les boutons « Export complet » (redirects vers `/serials/export`) disparaissent de la page
+d'onglet Générer (Générer des numéros). La route reste inchangée (utilisée par l'onglet Gérer
+et remplacée au Lot 3 par un export filtré de la page Produits). Le flux de la page Générer
+exposait deux accès redondants ; un seul était pertinent (exporter les résultats après une
+génération) — les deux sont retirés pour simplifier l'UI.
+
+- `app/templates/serial/generate.html` : retrait des 2 ancres `/serials/export` 
+  (bloc `.gen-result-actions` et bloc `.gen-panel-head` statut « aucun résultat »).
+
 ## 1.6.3
 
 **fix(seed) : le seed de référence pose désormais une référence de démo par sous-ensemble réel.**
