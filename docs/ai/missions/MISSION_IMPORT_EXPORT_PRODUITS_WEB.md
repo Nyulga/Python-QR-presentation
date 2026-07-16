@@ -109,9 +109,14 @@ filtrée — brief v3 toujours valable).
 - Base **`apsys_qr_legacy`** : connexion/session dédiée (pattern `portal_db.py`),
   chaîne **`alembic/legacy`** (0001), service compose + env + doc provisioning.
 - Modèle : `legacy_imports` (id, nom, fichier d'origine, date, auteur, nb lignes,
-  entêtes ordonnées) + `legacy_rows` (import_id FK, `serial`/`reference`/`designation`
-  extraits et indexés pour la recherche + **`data` JSON** = toutes les colonnes du
-  fichier telles quelles). Les fichiers Excel hétérogènes passent sans schéma rigide.
+  entêtes ordonnées) + `legacy_rows` (import_id FK, `serial` (normalisé) /
+  `reference`/`designation`/`client` extraits et indexés pour la recherche +
+  **`data` JSON** = toutes les colonnes du fichier telles quelles). Les fichiers
+  Excel hétérogènes passent sans schéma rigide.
+  *(Amendement 2026-07-16 : `client` indexé + `serial` normalisé = préparation de
+  la future **Mission E** — miroir public Legacy rattaché aux entreprises du
+  portail, recherche manuelle par n° de série côté client. Voir
+  `BACKLOG_MISSION_E_LEGACY_PORTAIL.md`. Rien d'autre de E n'entre en mission A.)*
 - Écrans superadmin : upload (nom du jeu de données + fichier `.xlsx`), liste des
   imports (date/auteur/lignes), suppression et remplacement d'UN import (P2).
   Écriture 100% superadmin (D5).

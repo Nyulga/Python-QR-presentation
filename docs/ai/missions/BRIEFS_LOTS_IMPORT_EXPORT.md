@@ -93,8 +93,16 @@ historiques, importés et gérés exclusivement par le superadmin.
     `imported_at`, `imported_by_username`, `row_count`, `headers` (JSON, entêtes
     ordonnées du fichier) ;
   - `legacy_rows` : id, `import_id` FK CASCADE, `serial` / `reference` /
-    `designation` (extraits si les colonnes existent, **indexés** pour la recherche),
-    `data` JSON (LA ligne complète, toutes colonnes du fichier telles quelles).
+    `designation` / **`client`** (extraits si les colonnes existent — alias FR/EN —,
+    **indexés** pour la recherche ; `serial` normalisé via `normalize_serial` pour
+    permettre une recherche exacte fiable), `data` JSON (LA ligne complète, toutes
+    colonnes du fichier telles quelles).
+    ⚠️ **Amendement 2026-07-16 (préparation Mission E)** : la colonne `client`
+    extraite+indexée et le `serial` normalisé sont OBLIGATOIRES dès la migration
+    legacy 0001 — le PO prévoit à terme un miroir public Legacy rattaché aux
+    entreprises du portail client avec recherche manuelle par n° de série ;
+    ces deux colonnes sont la clé du rattachement futur. Rien d'autre du besoin
+    portail n'entre dans ce lot.
 - Écrans superadmin (guard `("superadmin",)`, D5) :
   - upload : nom du jeu de données + fichier `.xlsx` (réutilise `ExcelParser` du 4A) ;
   - liste des imports (nom, fichier, date, auteur, nb lignes) ;
