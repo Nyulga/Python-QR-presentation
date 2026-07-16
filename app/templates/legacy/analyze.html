@@ -54,7 +54,7 @@
                 <tr{% if sheet.truncated %} style="background:#fff4e5"{% endif %}>
                   <td style="text-align:center">
                     <input type="checkbox" name="sheets[]" value="{{ sheet.name }}"
-                           {% if sheet.serial_detected %}checked{% endif %}
+                           {% if sheet.serial_detected and sheet.row_count > 0 %}checked{% endif %}
                            {% if sheet.row_count == 0 %}disabled{% endif %}>
                   </td>
                   <td><strong>{{ sheet.name }}</strong></td>
