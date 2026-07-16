@@ -22,7 +22,7 @@
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
-| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | 🔄 en cours | | ⬜ |
+| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ⬜ |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,36 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Lot 3 (Opus 4.8)** : export XLS + vue imprimable de la **vue
+  produits filtrée** (mêmes filtres + colonnes utilisateur qu'à l'écran).
+  - Domaine : `ProductRepository.export_active_filtered_iter` (itérateur filtré
+    **par lots**, réutilise `_active_search_criteria`, forme identique à
+    `active_list` — enrichissement Réf/Désignation + valeurs perso possibles).
+  - Présentation partagée : primitives XLS (échappement + enveloppe HTML +
+    streaming) extraites dans `app/web/routes/xls_export.py` ; **serial.py
+    refactoré pour les réutiliser (zéro duplication)** — sortie **byte-identique**
+    (seules les frontières de chunk changent), comportement séries inchangé.
+  - Application : `app/application/product_export.py` (colonnes visibles via
+    `TableColumnLayoutRepository`, mise en forme cellules par `kind`, exclusion
+    « Action », enrichissement **par lot** → mémoire bornée, streaming +
+    matérialisation impression).
+  - Routes minces : `GET /products/export` (streaming, `ADMIN_ROLES`) +
+    `GET /products/print` (page épurée autonome, borne 5000 lignes, décision Q2).
+  - `product/print.html` + `static/js/product-print.js` (bouton Imprimer → JS
+    **externe** car CSP `script-src 'self'` interdit l'inline) + `@media print`.
+  - `list.html` : « Export XLS » + « Imprimer » portant les filtres courants,
+    remplacent l'ancien « Export actifs XLS » (qui ignorait les filtres, → tout).
+  - 9 tests dédiés (droits admin 403, filtres q/famille/sous-ensemble/référence,
+    colonnes utilisateur + champ perso masqué, enrichissement réf, exclusion
+    « Action », export = **générateur paresseux**, impression + troncature).
+  - **Suite complète verte : 745 passed, 12 skipped, 0 échec** (27 min,
+    testcontainers MariaDB). `ruff check app/ tests/…` propre. Rendu de la vue
+    imprimable inspecté (entêtes sans « Action », réf enrichie, tri
+    antichronologique). Bump 1.7.0 → **1.8.0** (pyproject + __init__ + CHANGELOG).
+    Commit `<à compléter>`. Prêt pour revue coordinateur.
+  - ⚠️ Note pivot v4 : le Lot 3 (D3) n'est pas affecté par le pivot ; il portait
+    déjà sur l'onglet Produits **production** (export/impression), pas sur l'import.
 
 - **2026-07-16 (après-midi) — PIVOT v4 (coordinateur, Fable 5, sur recadrage PO)** :
   l'import production (ancien Lot 4) ne répondait pas au besoin réel. Nouvelle cible :
