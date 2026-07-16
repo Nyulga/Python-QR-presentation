@@ -44,6 +44,15 @@
     1. **Préparation Mission E** : `serial` NORMALISÉ (`normalize_serial`) +
        `client` extrait+indexé **dès la migration 0001** (clé du futur miroir
        public Legacy rattaché au portail). Appliqué.
+    4. **Bug entêtes RÉEL** (test à blanc coordinateur sur les 3 classeurs du PO,
+       docs `ebf26e5` → **correctif `7e5c68d`**) : sur `TP470*/TP472*`, des
+       cellules parasites `T4` (cols 18-22) en **ligne 1** étaient prises pour
+       entêtes → ~**10 300 produits perdus**. Règle corrigée : entêtes = **ligne
+       la plus dense parmi les ~10 premières lignes non vides** (égalité → la
+       1re) ; les lignes non vides au-dessus = décor (ignorées, `header_row`
+       affiché). Reco UX appliquée : feuille à 0 ligne **non pré-cochée**
+       (`5915908`/`ebf26e5` mentionnaient aussi `INDEX` à décocher manuellement —
+       alias `sn` légitime, laissé au PO). Test dédié bug T4 ajouté.
     3. **Garantie « ZÉRO PERTE »** (principe directeur PO normatif, docs
        `5915908`, reçu après le 1er commit du lot → **correctif `b8ed9c9`** avant
        revue) : colonne **sans entête mais avec données → entête synthétique
