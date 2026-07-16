@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.11.0
+
+**feat(legacy) : consultation de l'historique Legacy + signalement d'erreur (Lot 4C mission import/export, D6-legacy consultation).**
+
+Tout utilisateur connecté peut désormais **consulter** l'historique des anciens
+numéros de série (base Legacy du Lot 4B) en **lecture seule** et **signaler une
+erreur** sur une ligne — le signalement atterrit dans le journal des bugs
+**existant** (`user_bug_reports`), traité par le superadmin (aucune nouvelle
+table ni page de traitement).
+
+- **Page « Historique Legacy »** `GET /legacy` (`app/web/routes/legacy_consult.py`,
+  guard `SCAN_ROLES`, lecture seule) : recherche paginée (n° de série, référence,
+  désignation, client — colonnes **indexées**), filtres par **jeu de données** et
+  par **feuille** (= modèle produit). **Colonnes dynamiques** = entêtes exactes de
+  la feuille sélectionnée (valeurs lues depuis `data` JSON) quand jeu + feuille
+  sont choisis ; sinon colonnes de base (série / réf / désignation / client /
+  feuille / jeu). Pagination façon Lot 2.
+- **Vue détail** `GET /legacy/rows/{id}` : toutes les colonnes de la ligne (ordre
+  des entêtes d'origine + toute clé supplémentaire de `data`, jamais de cellule
+  cachée) + formulaire **« Signaler une erreur »**.
+- **Signalement** `POST /legacy/report-error` (`SCAN_ROLES`, CSRF) : réutilise le
+  service `signaler_bug` existant, en préfixant la description du **contexte**
+  (jeu de données, feuille, n° de série, référence) pour que le superadmin
+  retrouve la ligne. Écrit dans la base **principale** (`user_bug_reports`),
+  jamais dans la base Legacy.
+- **Repository** : `search_rows` / `count_search` (recherche + filtres jeu/feuille,
+  colonnes indexées) + `get_row` ajoutés à `SqlLegacyImportRepository`.
+- **Navigation** : entrée « Historique Legacy » visible pour **tous les rôles
+  connectés** (`base.html`) ; le lien « Gérer les imports » (écriture) reste
+  réservé à l'admin/superadmin. L'écriture Legacy (import/remplacement/
+  suppression) reste **superadmin** (Lot 4B).
+- État neutre si la base Legacy n'est pas configurée.
+- Tests : `tests/test_legacy_consult.py` (recherche serial/référence + filtre
+  feuille, `get_row` fidèle, consultation opérateur, colonnes dynamiques, détail,
+  signalement opérateur → entrée `user_bug_reports` créée, description requise,
+  opérateur sans bouton d'admin, POST d'écriture Legacy opérateur → 403).
+
 ## 1.10.0
 
 **feat(legacy) : base séparée `apsys_qr_legacy` + import Excel MULTI-FEUILLES en 2 temps (Lot 4B mission import/export, D6-legacy socle).**

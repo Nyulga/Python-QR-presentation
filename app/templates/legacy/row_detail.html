@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "legacy_detail.title" %}
+{% set page_band_title_default = "Ligne Legacy" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("legacy_detail.subtitle", "Détail d'une ligne de l'historique Legacy (toutes les colonnes du fichier d'origine).") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("legacy_detail.back", "Retour à l'historique") }}
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">
+        {{ row.serial or ("Ligne #" ~ row.id) }}
+        {% if dataset_name %}<span style="font-weight:600;color:var(--text-muted)"> — {{ dataset_name }} / {{ row.sheet }}</span>{% endif %}
+      </span>
+    </div>
+    <div class="pg-table-wrap">
+      <table class="pg-table">
+        <tbody>
+          {% for col in columns %}
+            <tr>
+              <th style="width:38%;text-align:left">{{ col }}</th>
+              <td>{{ row.data.get(col, "") }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── Signaler une erreur → journal des bugs existant (tous rôles connectés) ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("legacy_detail.report_title", "Signaler une erreur sur ce produit") }}</span>
+    </div>
+    <div class="ds-panel-body">
+      <form method="post" action="/legacy/report-error">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="row_id" value="{{ row.id }}">
+        <input type="hidden" name="serial" value="{{ row.serial or '' }}">
+        <input type="hidden" name="reference" value="{{ row.reference or '' }}">
+        <input type="hidden" name="dataset_name" value="{{ dataset_name }}">
+        <input type="hidden" name="sheet" value="{{ row.sheet or '' }}">
+        <input type="hidden" name="return_page" value="/legacy/rows/{{ row.id }}">
+        <div class="ds-field">
+          <label for="legacyErr">{{ ui_edit("legacy_detail.report_label", "Décrivez l'erreur constatée") }}</label>
+          <textarea id="legacyErr" name="description" rows="3" maxlength="2000"
+                    placeholder="{{ ui_text('legacy_detail.report_placeholder', 'Ex : le client indiqué est incorrect, la référence ne correspond pas…') }}" required></textarea>
+        </div>
+        <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">flag</span>
+          {{ ui_edit("legacy_detail.report_submit", "Signaler l'erreur") }}
+        </button>
+        <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">
+          {{ ui_help("legacy_detail.report_hint", "Votre signalement est transmis à l'administrateur avec le contexte du produit (jeu de données, n° de série, référence).") }}
+        </p>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

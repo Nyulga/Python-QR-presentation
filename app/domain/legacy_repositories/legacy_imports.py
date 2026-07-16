@@ -240,6 +240,73 @@ class SqlLegacyImportRepository:
             ).mappings().all()
         return [_map_row(row) for row in rows]
 
+    # ------------------------------------------------------- consultation (4C)
+
+    @staticmethod
+    def _search_where(query: str, import_id: int, sheet: str) -> tuple[str, dict[str, Any]]:
+        """Construit la clause WHERE de recherche (colonnes INDEXÉES uniquement).
+
+        Recherche sur ``serial``/``reference``/``designation``/``client`` (toutes
+        indexées) ; filtres facultatifs par jeu de données et par feuille. Renvoie
+        ``(clause, paramètres)``.
+        """
+        clauses: list[str] = ["1=1"]
+        params: dict[str, Any] = {}
+        clean = str(query or "").strip()
+        if clean:
+            params["like"] = f"%{clean}%"
+            clauses.append(
+                "(serial LIKE :like OR reference LIKE :like "
+                "OR designation LIKE :like OR client LIKE :like)"
+            )
+        if import_id:
+            params["import_id"] = int(import_id)
+            clauses.append("import_id = :import_id")
+        clean_sheet = str(sheet or "").strip()
+        if clean_sheet:
+            params["sheet"] = clean_sheet
+            clauses.append("sheet = :sheet")
+        return " AND ".join(clauses), params
+
+    def count_search(self, query: str = "", import_id: int = 0, sheet: str = "") -> int:
+        where, params = self._search_where(query, import_id, sheet)
+        with self._engine.connect() as conn:
+            total = conn.execute(
+                text(f"SELECT COUNT(*) FROM legacy_rows WHERE {where}"),  # noqa: S608 — clause construite en interne, valeurs paramétrées
+                params,
+            ).scalar()
+        return int(total or 0)
+
+    def search_rows(
+        self, query: str = "", import_id: int = 0, sheet: str = "", limit: int = 100, offset: int = 0
+    ) -> list[LegacyRow]:
+        """Recherche paginée de lignes Legacy (consultation lecture seule, Lot 4C)."""
+        where, params = self._search_where(query, import_id, sheet)
+        params["limit"] = max(1, min(int(limit or 100), 500))
+        params["offset"] = max(0, int(offset or 0))
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT id, import_id, sheet, serial, reference, designation, client, data "
+                    f"FROM legacy_rows WHERE {where} "  # noqa: S608 — clause interne, valeurs paramétrées
+                    "ORDER BY id ASC LIMIT :limit OFFSET :offset"
+                ),
+                params,
+            ).mappings().all()
+        return [_map_row(row) for row in rows]
+
+    def get_row(self, row_id: int) -> LegacyRow | None:
+        """Une ligne Legacy par son id (vue détail de la consultation)."""
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    "SELECT id, import_id, sheet, serial, reference, designation, client, data "
+                    "FROM legacy_rows WHERE id = :id"
+                ),
+                {"id": int(row_id or 0)},
+            ).mappings().first()
+        return _map_row(row) if row else None
+
     # --------------------------------------------------------- staging d'upload
 
     def stage_upload(

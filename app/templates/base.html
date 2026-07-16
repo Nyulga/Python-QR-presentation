@@ -89,6 +89,14 @@
               <span>{{ ui_edit("nav.logistique", "Logistique") }}</span>
             </a>
 
+            {# Historique Legacy : consultation lecture seule, tous rôles connectés. #}
+            <a href="/legacy" class="nav-item {% if request.url.path == '/legacy' or request.url.path.startswith('/legacy/rows') %}active{% endif %}">
+              <span class="nav-icon nav-icon-products" aria-hidden="true">
+                <span class="material-symbols-rounded">history</span>
+              </span>
+              <span>{{ ui_edit("nav.legacy_consult", "Historique Legacy") }}</span>
+            </a>
+
             {% if user.role in ["superadmin", "admin"] %}
             <a href="/facturation" class="nav-item {% if request.url.path.startswith('/facturation') %}active{% endif %}">
               <span class="nav-icon" aria-hidden="true">
