@@ -59,10 +59,6 @@
       <form method="post" action="/legacy/report-error">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="row_id" value="{{ row.id }}">
-        <input type="hidden" name="serial" value="{{ row.serial or '' }}">
-        <input type="hidden" name="reference" value="{{ row.reference or '' }}">
-        <input type="hidden" name="dataset_name" value="{{ dataset_name }}">
-        <input type="hidden" name="sheet" value="{{ row.sheet or '' }}">
         <input type="hidden" name="return_page" value="/legacy/rows/{{ row.id }}">
         <div class="ds-field">
           <label for="legacyErr">{{ ui_edit("legacy_detail.report_label", "Décrivez l'erreur constatée") }}</label>

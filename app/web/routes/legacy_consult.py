@@ -178,11 +178,17 @@ async def legacy_report_error(request: Request, db: Session = Depends(get_db)):
         return redirect_to(return_page, msg="Merci de decrire l'erreur constatee.")
 
     # Contexte du produit legacy (jeu de données, n° de série, référence, feuille)
-    # intégré au signalement, pour que le superadmin retrouve la ligne concernée.
-    serial = str(form.get("serial", "")).strip()
-    reference = str(form.get("reference", "")).strip()
-    dataset_name = str(form.get("dataset_name", "")).strip()
-    sheet = str(form.get("sheet", "")).strip()
+    # relu EN BASE depuis row_id — jamais depuis le formulaire (un client ne peut
+    # pas forger un contexte mensonger dans le signalement).
+    repo = _repo()
+    row = repo.get_row(row_id) if repo else None
+    if row is None:
+        return redirect_to("/legacy", err="Ligne introuvable.")
+    dataset = repo.get_import(row.import_id)
+    serial = row.serial or ""
+    reference = row.reference or ""
+    dataset_name = dataset.name if dataset else ""
+    sheet = row.sheet or ""
     context = (
         f"[Historique Legacy] Signalement sur la ligne #{row_id} — "
         f"jeu de données « {dataset_name} », feuille « {sheet} », "

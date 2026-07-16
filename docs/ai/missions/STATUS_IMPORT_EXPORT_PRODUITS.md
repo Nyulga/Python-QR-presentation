@@ -25,7 +25,7 @@
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
-| 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ⬜ |
+| 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ✅ 2026-07-16 (1 correctif) |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
 
@@ -34,6 +34,20 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 4C (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif
+  appliqué par le coordinateur. Conforme au brief : lecture seule réelle (guards
+  `SCAN_ROLES` sur les 3 routes, écriture Legacy restée superadmin, test 403
+  opérateur avec CSRF valide), colonnes dynamiques par feuille + clés `data`
+  supplémentaires affichées (zéro cellule cachée), signalement via `signaler_bug`
+  existant SANS nouvelle table (base principale, jamais la base Legacy).
+  **Correctif de revue (anticipe le critère C6 « aucune injection de contexte ») :**
+  le contexte du signalement (n° série/référence/jeu/feuille) venait de champs
+  cachés du FORMULAIRE → désormais relu EN BASE depuis `row_id`
+  (`legacy_consult.py` + `row_detail.html`) ; un client ne peut plus forger un
+  contexte mensonger. Re-vérifié : 10 tests verts après correctif, ruff propre.
+  Choix « recherche sur colonnes indexées seulement » VALIDÉ (perf ; plein-texte
+  sur `data` JSON = candidat C6/Mission E si besoin réel). Feu vert Lot 4D.
 
 - **2026-07-16 — Lot 4C (Sonnet 5)** : consultation de l'historique Legacy
   (lecture seule, **tous rôles connectés** `SCAN_ROLES`) + signalement d'erreur
