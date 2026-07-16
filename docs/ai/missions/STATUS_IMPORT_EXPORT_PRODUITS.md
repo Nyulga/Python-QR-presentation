@@ -20,13 +20,21 @@
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
-| 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ⬜ |
+| 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4 | Import Excel/réf/fusion/colonnes + verrou superadmin (D4+D5) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc déploiement | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 1 (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif.
+  Diff conforme (2 ancres `/serials/export` retirées de `generate.html` seul ;
+  `manage.html`, `/serials/export-last` et la route intacts). Oubli corrigé par le
+  coordinateur : `app/__init__.py` resté à 1.6.3 → 1.6.4 (c'est LA version affichée
+  UI/API/journal des bugs — rappel exécuteurs : le bump = pyproject **+ __init__.py**
+  + CHANGELOG). Vérifié : parse Jinja du template, `tests/test_serials_generate_route.py`
+  4 passed (env uv + testcontainers opérationnel dans le worktree). Feu vert Lot 2.
 
 - **2026-07-16 — Lot 1 (Haiku 4.5)** : suppression des 2 ancres `/serials/export` de
   `app/templates/serial/generate.html`. Zéro back. Commit `cf162c5` v1.6.4.
