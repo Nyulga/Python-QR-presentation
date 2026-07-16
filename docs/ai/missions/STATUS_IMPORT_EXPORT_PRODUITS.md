@@ -23,7 +23,7 @@
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
-| 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ⬜ |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,52 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Lot 4A (Sonnet 5)** : import catalogue — un fichier CSV/XLSX crée
+  les références manquantes dans les sous-ensembles **existants** du référentiel
+  (D4-cat). Réservé au superadmin (D5).
+  - Domaine : `ExcelParser` (`app/domain/services/excel_parser.py`) et
+    `GenericCsvParser` (`generic_csv_parser.py`) — parseurs **purs et génériques**
+    (entêtes normalisées -> dict, AUCUNE logique catalogue) ; `.xlsx` en
+    `read_only` (openpyxl, nouvelle dépendance `pyproject.toml`+`uv.lock`).
+    Gardés génériques exprès (brief 4A) pour être réutilisés tels quels au Lot 4B.
+  - Application : `importer_references_catalogue`
+    (`app/application/catalogue/references_import.py`) — traite chaque ligne
+    (créée / déjà présente / rejetée) en appelant **directement**
+    `ReferenceRepository.add`/`.by_code` (mêmes règles d'unicité que le
+    référentiel manuel, zéro duplication — pas d'escalade Opus nécessaire, le
+    repo expose déjà la primitive par-référence adéquate). Sous-ensemble résolu
+    par nom (contrainte UNIQUE existante sur `Category.nom`, donc pas
+    d'ambiguïté) ; jamais de création de famille/sous-ensemble ; une référence
+    déjà présente n'est **jamais** modifiée (désignation conservée) ; doublon
+    fichier rejeté après la 1re occurrence ; commit unique si ≥1 création,
+    rollback sinon.
+  - Routes minces `GET`+`POST /products/references/import`
+    (`app/web/routes/referentiel.py`, guard `("superadmin",)` — pas `ADMIN_ROLES`,
+    conforme D5) : upload (CSV ou XLSX selon extension), récap complet
+    créées/présentes/rejetées avec motif par ligne. Réutilise
+    `settings.csv_max_bytes`.
+  - `product/references_import.html` (formulaire + modal récap, même famille
+    visuelle que l'import CSV produit existant) ; `product/attributes.html` :
+    bouton d'accès affiché **uniquement** si `user.role == "superadmin"`.
+  - 18 tests dédiés (`tests/test_catalog_import.py`) : parseurs (entêtes,
+    cellules vides/numériques, BOM/délimiteur), les 4 issues par ligne
+    (créée/présente/rejetée/doublon), non-écrasement désignation existante,
+    aucune création de sous-ensemble, droits (admin → 403 **avec CSRF valide**
+    pour isoler du refus CSRF — la garde vérifie le jeton avant le rôle, comme
+    le reste de `referentiel.py` ; superadmin → 200), lien UI masqué pour
+    l'admin, CSV et XLSX bout en bout, extension non supportée rejetée.
+  - ⚠️ Piège rencontré (documenté pour la suite) : `uv sync` (sans `--extra dev`)
+    **désinstalle** les dépendances dev (pytest/ruff/testcontainers) — toujours
+    `uv sync --extra dev` dans ce worktree.
+  - **Suite complète verte : 775 passed, 0 échec** (24 min, testcontainers
+    MariaDB). `ruff check app/ tests/…` propre. Smoke manuel (dump HTML du
+    récap) : ligne créée, ligne rejetée « Code de référence manquant », ligne
+    rejetée « Sous-ensemble « X » introuvable » — tous corrects. Bump 1.8.0 →
+    **1.9.0** (pyproject + `__init__` + CHANGELOG). `uv.lock` commité cette fois
+    (dépendance réellement ajoutée, contrairement aux lots précédents où il
+    restait un artefact local hors-périmètre). Commit `7556fd2`. Prêt pour
+    revue coordinateur.
 
 - **2026-07-16 — Revue Lot 3 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   Points contrôlés : (1) exactitude des filtres — l'itérateur réutilise
