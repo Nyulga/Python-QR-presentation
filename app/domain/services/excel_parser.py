@@ -29,6 +29,10 @@ from openpyxl import load_workbook
 # direct). Les vraies bornes viennent de la config (settings.legacy_*).
 _DEFAULT_MAX_ROWS = 200_000
 _DEFAULT_EMPTY_RUN = 100
+# Nombre de premières lignes non vides examinées pour trouver la ligne d'entêtes
+# (la plus dense l'emporte). Couvre les feuilles réelles à décor/parasites en
+# tête (ex. `T4` en ligne 1 des TP470*/TP472*) sans jamais parcourir la feuille.
+_HEADER_SCAN = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,8 +106,11 @@ class ExcelParser:
     ) -> SheetReadResult:
         """Lit UNE feuille FIDÈLEMENT (garantie « zéro perte », annexe Legacy).
 
-        - Détection de l'entête = **1re ligne non vide** (le n° de cette ligne est
-          renvoyé : les éventuelles lignes de décor au-dessus sont ainsi visibles).
+        - Détection de l'entête = **ligne la plus dense parmi les ~10 premières
+          lignes non vides** (à égalité : la première). « 1re ligne non vide » ne
+          suffit PAS : certaines feuilles réelles (TP470*/TP472*) portent des
+          cellules parasites (`T4`) en ligne 1 → la ligne d'entêtes réelle est la
+          plus remplie. Le n° de la ligne retenue est renvoyé (décor visible).
         - **Aucune cellule perdue** : une colonne sans entête MAIS porteuse de
           données reçoit une entête **synthétique** (``colonne_<n>``) au lieu d'être
           ignorée ; ``data`` de chaque ligne contient toutes les colonnes retenues.
@@ -120,43 +127,71 @@ class ExcelParser:
                 return SheetReadResult([], [], 0, False, 0)
             sheet = workbook[sheet_name]
             rows_iter = sheet.iter_rows(values_only=True)
-
-            physical = 0
-            header_cells: tuple | None = None
-            header_row = 0
-            for row in rows_iter:
-                physical += 1
-                if self._is_blank(row):
-                    continue  # décor / lignes vides de tête (ligne 1 vide chez INNLED)
-                header_cells = row
-                header_row = physical
-                break
-            if header_cells is None:
-                return SheetReadResult([], [], 0, False, 0)
-
-            # Collecte des lignes de données (bornée), en gardant les tuples bruts
-            # pour décider ensuite quelles colonnes conserver (zéro perte).
-            raw_rows: list[tuple] = []
-            empty_run = 0
-            truncated = False
-            truncated_at = 0
             cap = max(1, max_rows)
             run_limit = max(1, empty_row_run)
+
+            # Phase A — cherche la ligne d'entêtes parmi les premières lignes non
+            # vides (bornée par _HEADER_SCAN ET par l'arrêt anti-lignes-fantômes,
+            # pour ne jamais parcourir la plage gonflée si peu de lignes).
+            candidates: list[tuple[int, tuple]] = []
+            physical = 0
+            empty_run = 0
+            reached_end = False
             for row in rows_iter:
                 physical += 1
                 if self._is_blank(row):
                     empty_run += 1
                     if empty_run >= run_limit:
-                        break  # fin de données (lignes fantômes) — pas une perte
+                        reached_end = True
+                        break
                     continue
                 empty_run = 0
-                if len(raw_rows) >= cap:
-                    # Plafond dur atteint ALORS qu'il reste des données : coupure
-                    # RÉELLE → signalée (jamais silencieuse).
-                    truncated = True
-                    truncated_at = physical
+                candidates.append((physical, row))
+                if len(candidates) >= _HEADER_SCAN:
                     break
+            if not candidates:
+                return SheetReadResult([], [], 0, False, 0)
+
+            # Entête = candidat le plus dense ; à égalité, le premier (indice min).
+            header_pos = max(
+                range(len(candidates)),
+                key=lambda i: (self._count_nonblank(candidates[i][1]), -i),
+            )
+            header_row, header_cells = candidates[header_pos]
+
+            # Lignes de données : les candidats APRÈS l'entête (les lignes non vides
+            # AVANT l'entête sont du décor, ignorées) puis la suite du flux.
+            raw_rows: list[tuple] = []
+            truncated = False
+            truncated_at = 0
+
+            def _append(row_physical: int, row: tuple) -> bool:
+                nonlocal truncated, truncated_at
+                if len(raw_rows) >= cap:
+                    truncated = True  # plafond dur atteint alors qu'il reste des données
+                    truncated_at = row_physical
+                    return False
                 raw_rows.append(row)
+                return True
+
+            stopped = False
+            for cand_physical, cand_row in candidates[header_pos + 1 :]:
+                if not _append(cand_physical, cand_row):
+                    stopped = True
+                    break
+
+            if not stopped and not reached_end:
+                empty_run = 0
+                for row in rows_iter:
+                    physical += 1
+                    if self._is_blank(row):
+                        empty_run += 1
+                        if empty_run >= run_limit:
+                            break  # fin de données (lignes fantômes) — pas une perte
+                        continue
+                    empty_run = 0
+                    if not _append(physical, row):
+                        break
 
             headers, indexed = self._resolve_columns(header_cells, raw_rows)
             if not headers:
@@ -224,6 +259,13 @@ class ExcelParser:
         if row is None:
             return True
         return all(cell is None or str(cell).strip() == "" for cell in row)
+
+    @staticmethod
+    def _count_nonblank(row: object) -> int:
+        """Nombre de cellules non vides d'une ligne (densité, choix de l'entête)."""
+        if row is None:
+            return 0
+        return sum(1 for cell in row if cell is not None and str(cell).strip() != "")
 
     @staticmethod
     def _cell_text(value: object) -> str:

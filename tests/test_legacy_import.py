@@ -96,12 +96,40 @@ def test_parser_zero_loss_synthesizes_header_for_unnamed_column_with_data():
     """Garantie zéro perte : une colonne sans entête mais avec données est conservée."""
     from app.domain.services import ExcelParser
 
-    # Ligne 1 vide ; ligne 2 = entêtes (colonne 2 sans entête) ; données en col 2.
-    data = _wb_bytes({"S": [[], ["Serial", "", "Client"], ["s1", "extra", "KAISER"]]})
+    # Entêtes = 3 colonnes nommées + 1 sans entête (col 4) ; la ligne d'entêtes
+    # reste la plus dense (3 non vides) ; une donnée existe dans la col 4 non nommée.
+    data = _wb_bytes(
+        {"S": [[], ["Serial", "Ref", "Client", ""], ["s1", "", "", "extra"]]}
+    )
     result = ExcelParser().read_sheet(data, "S")
-    assert result.headers == ["Serial", "colonne_2", "Client"]
+    assert result.headers == ["Serial", "Ref", "Client", "colonne_4"]
     # La cellule de la colonne sans entête n'est PAS perdue.
-    assert result.rows[0]["colonne_2"] == "extra"
+    assert result.rows[0]["colonne_4"] == "extra"
+
+
+def test_parser_header_is_densest_row_not_first_nonempty():
+    """Bug réel TP470*/TP472* : cellules parasites en ligne 1 ne sont pas l'entête.
+
+    La ligne 1 porte des cellules parasites (`T4` en colonnes 4-5), la ligne 2 est
+    la vraie ligne d'entêtes (plus dense) → c'est elle qui doit être retenue,
+    sinon ~10 300 produits seraient perdus.
+    """
+    from app.domain.services import ExcelParser
+
+    data = _wb_bytes(
+        {
+            "TP470N": [
+                [None, None, None, "T4", "T4"],           # ligne 1 : parasites
+                ["Serial Number", "Référence", "Client"],  # ligne 2 : vraies entêtes
+                ["sn1", "TPN52", "KAISER"],
+                ["sn2", "TPN52", "STOCK"],
+            ]
+        }
+    )
+    result = ExcelParser().read_sheet(data, "TP470N")
+    assert result.header_row == 2
+    assert result.headers[:3] == ["Serial Number", "Référence", "Client"]
+    assert [r["Serial Number"] for r in result.rows] == ["sn1", "sn2"]
 
 
 def test_parser_fidelity_cell_by_cell():

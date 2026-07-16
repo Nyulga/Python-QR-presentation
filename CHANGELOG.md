@@ -37,10 +37,13 @@ Alembic dédiée, service compose, envs, feature flag). Conforme à
     keyé par token, purgé par TTL — pas de système de fichiers, compatible
     conteneur `read_only`).
 - **Parseur** (`ExcelParser`, générique) : `.xlsx` **ET** `.xlsm` ; entêtes =
-  **1re ligne non vide** (ligne 2 chez INNLED) ; entêtes **aplaties**
-  (`Serial\nNumber` → `Serial Number`) ; **lignes fantômes** bornées (arrêt après
-  N vides consécutives + plafond dur) ; `sheet_names`/`read_sheet` multi-feuilles
-  — `parse()` (Lot 4A) **inchangé**.
+  **ligne la plus dense parmi les ~10 premières lignes non vides** (à égalité :
+  la première) — « 1re ligne non vide » ne suffit pas : des feuilles réelles
+  (TP470*/TP472*) portent des cellules parasites `T4` en ligne 1 qui, prises pour
+  entêtes, perdaient ~10 300 produits (bug attrapé au test à blanc sur les
+  fichiers réels) ; entêtes **aplaties** (`Serial\nNumber` → `Serial Number`) ;
+  **lignes fantômes** bornées (arrêt après N vides consécutives + plafond dur) ;
+  `sheet_names`/`read_sheet` multi-feuilles — `parse()` (Lot 4A) **inchangé**.
 - **Import en 2 temps** (`app/application/legacy/`, `app/web/routes/legacy_admin.py`,
   guard `("superadmin",)`, CSRF) : upload → **analyse** (chaque feuille : entêtes,
   ligne d'entêtes retenue, nb de lignes réelles, colonne n° de série détectée,
