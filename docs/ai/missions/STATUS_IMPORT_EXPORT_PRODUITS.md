@@ -26,7 +26,7 @@
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ✅ 2026-07-16 (1 correctif) |
-| 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 4D | Retrait import production (D-retrait) | Sonnet 5 | ✅ livré 2026-07-16 | 1.12.0 | ⬜ |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 > ⚠️ **PIVOT v4 (PO, 2026-07-16 après-midi)** : l'ancien Lot 4 (import production
@@ -34,6 +34,41 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Lot 4D (Sonnet 5)** : retrait de l'import CSV production côté
+  web (D-retrait) — l'onglet Produits n'a plus d'import ; le besoin réel est
+  couvert par le catalogue (4A) et la base Legacy (4B/4C). Commit `f7e95fe`
+  v1.12.0.
+  - `app/web/routes/product.py` : retrait `GET`+`POST /products/import`
+    (→ **404** vérifié GET+POST, y compris pour un rôle ex-autorisé) ; imports
+    `ProductImportService`/`importer_produits` nettoyés (inspection ligne à
+    ligne de chaque symbole avant suppression — `ProductLogger`/
+    `CategoryRepository`/`RolePolicy` gardés, utilisés ailleurs dans le fichier).
+  - `product/import.html` supprimé ; bouton « Importer CSV » retiré de
+    `product/list.html` ; entrée `"products/import"` retirée du mapping de
+    redirection PHP historique (`home.py` — `?r=products/import` retombe
+    proprement sur `/`, 308 vérifié) ; clé `products.import` retirée du
+    **registre de raccourcis** (`shortcuts.py`) — une préférence utilisateur
+    déjà persistée sur cette clé disparaît **silencieusement** (filtrage
+    existant du registre, `is_allowed`/`validate_preferences`), zéro
+    exception, testé explicitement.
+  - **Conservé intact, zéro fichier `app/api/` modifié** : `ProductImportService`,
+    `save_scan_item`, `CsvParser` (toujours utilisé par le service), et
+    `importer_produits` (couche application, **appelé par
+    `POST /api/mobile/csv/import`** — trouvaille du grep préalable : cette
+    fonction est partagée web/API, donc gardée dans
+    `app/application/product/produits.py`, seul son import dans la route web
+    supprimée). `git diff --stat -- app/api/` confirmé vide.
+  - 7 tests dédiés (`tests/test_products_import_removed.py`) : 404 GET+POST,
+    bouton absent, redirection PHP gracieuse, clé retirée du registre,
+    préférence persistée filtrée sans erreur, symboles API mobile présents.
+    Suite API mobile (33 tests) + `test_save_scan_item_reference.py` rejoués
+    verts en ciblé avant la suite complète.
+  - **Suite complète : 815 passed, 1 échec** — `test_portal_repositories.py::
+    test_grant_concurrence_reelle_un_seul_gagnant` (race condition, sensible à
+    la charge), **flaky confirmé** : ré-exécuté seul → vert ; `git diff --stat`
+    sur les fichiers portail = vide (zéro lien avec ce lot). Ruff propre. Bump
+    1.11.0 → **1.12.0**. Prêt pour revue coordinateur.
 
 - **2026-07-16 — Revue Lot 4C (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif
   appliqué par le coordinateur. Conforme au brief : lecture seule réelle (guards
