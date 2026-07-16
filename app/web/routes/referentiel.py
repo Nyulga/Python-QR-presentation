@@ -21,17 +21,24 @@ from app.application.catalogue import (
     enregistrer_categories,
     enregistrer_classes_attributs,
     enregistrer_references,
+    importer_references_catalogue,
     supprimer_categorie,
     supprimer_classe_attribut,
     supprimer_famille,
     supprimer_reference,
 )
 from app.application.settings import enregistrer_specs_plaque_reference
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import verify_csrf
+from app.core.templating import render
 from app.domain.constants import ADMIN_ROLES
+from app.domain.repositories import CategoryRepository
+from app.domain.services import ExcelParser, GenericCsvParser
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import filter_int, redirect_to
+
+settings = get_settings()
 
 
 router = APIRouter()
@@ -209,6 +216,90 @@ async def product_reference_nameplate_save(request: Request, db: Session = Depen
         f"Plaque signalétique : {count} ligne(s) enregistrée(s)."
         if count
         else "Plaque signalétique : aucune ligne (section masquée).",
+    )
+
+
+@router.get("/products/references/import", name="product_references_import")
+async def product_references_import(request: Request, db: Session = Depends(get_db)):
+    """Formulaire d'import catalogue (créer des références par fichier, D5 : superadmin)."""
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(
+        request,
+        "product/references_import.html",
+        {
+            "title": "Import du catalogue de références",
+            "user": user,
+            "categories": CategoryRepository(db).all_rows(),
+            "summary": None,
+            "error": "",
+        },
+    )
+
+
+@router.post("/products/references/import", name="product_references_import_store")
+async def product_references_import_store(request: Request, db: Session = Depends(get_db)):
+    """Traite le fichier CSV/XLSX : crée les références manquantes (Lot 4A / D4-cat)."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, ("superadmin",))
+    if isinstance(user, RedirectResponse):
+        return user
+
+    categories = CategoryRepository(db).all_rows()
+
+    def _error(message: str):
+        return render(
+            request,
+            "product/references_import.html",
+            {
+                "title": "Import du catalogue de références",
+                "user": user,
+                "categories": categories,
+                "summary": None,
+                "error": message,
+            },
+        )
+
+    upload = form.get("catalog_file")
+    if upload is None or not hasattr(upload, "read"):
+        return _error("Aucun fichier reçu.")
+
+    filename = str(getattr(upload, "filename", "") or "").strip().lower()
+    is_xlsx = filename.endswith(".xlsx")
+    is_csv = filename.endswith(".csv")
+    if not is_xlsx and not is_csv:
+        return _error("Format non reconnu : seuls .csv et .xlsx sont acceptés.")
+
+    raw = await upload.read(settings.csv_max_bytes + 1)  # type: ignore[attr-defined]
+    if len(raw) > settings.csv_max_bytes:
+        return _error("Fichier trop volumineux.")
+    if not raw:
+        return _error("Le fichier est vide.")
+
+    if is_xlsx:
+        try:
+            rows = ExcelParser().parse(raw)
+        except Exception:
+            return _error("Fichier .xlsx illisible ou corrompu.")
+    else:
+        rows = GenericCsvParser().parse(raw.decode("utf-8-sig", errors="replace"))
+
+    if not rows:
+        return _error("Le fichier ne contient aucune ligne de données.")
+
+    summary = importer_references_catalogue(db, user, rows)
+    return render(
+        request,
+        "product/references_import.html",
+        {
+            "title": "Import du catalogue de références",
+            "user": user,
+            "categories": categories,
+            "summary": summary,
+            "error": "",
+        },
     )
 
 

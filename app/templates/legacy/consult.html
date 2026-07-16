@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "legacy_consult.title" %}
+{% set page_band_title_default = "Historique Legacy" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("legacy_consult.subtitle", "Consultation de l'historique des anciens numéros de série (lecture seule). Recherche par n° de série, référence, client ou désignation.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      {% if is_admin %}
+        <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy/imports">
+          <span class="material-symbols-rounded" aria-hidden="true">database</span>
+          {{ ui_edit("legacy_consult.manage", "Gérer les imports") }}
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+  {% if error %}
+    <div class="ds-alert ds-alert-error" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  {% if not legacy_enabled %}
+    <div class="ds-alert ds-alert-error">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ ui_text("legacy_consult.disabled", "Base Legacy non configurée. La consultation est indisponible.") }}</span>
+    </div>
+  {% else %}
+
+    {# ── Filtres ── #}
+    <form method="get" action="/legacy" class="pg-toolbar" style="margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="pg-toolbar-field" style="flex:2;min-width:220px">
+        <label for="legacyQ">{{ ui_edit("legacy_consult.search_label", "Recherche") }}</label>
+        <input id="legacyQ" type="search" name="q" value="{{ query }}" maxlength="100"
+               placeholder="{{ ui_text('legacy_consult.search_placeholder', 'N° de série, référence, client…') }}">
+      </div>
+      <div class="pg-toolbar-field">
+        <label for="legacyDataset">{{ ui_edit("legacy_consult.dataset_filter", "Jeu de données") }}</label>
+        <select id="legacyDataset" name="import_id">
+          <option value="">{{ ui_text("legacy_consult.dataset_all", "Tous les jeux") }}</option>
+          {% for imp in imports %}
+            <option value="{{ imp.id }}" {% if imp.id == import_id_filter %}selected{% endif %}>{{ imp.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="pg-toolbar-field">
+        <label for="legacySheet">{{ ui_edit("legacy_consult.sheet_filter", "Feuille (modèle)") }}</label>
+        <select id="legacySheet" name="sheet">
+          <option value="">{{ ui_text("legacy_consult.sheet_all", "Toutes les feuilles") }}</option>
+          {% for s in sheet_options %}
+            <option value="{{ s }}" {% if s == sheet_filter %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="pg-toolbar-actions">
+        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">search</span>
+          {{ ui_edit("legacy_consult.search", "Rechercher") }}
+        </button>
+        {% if query or import_id_filter or sheet_filter %}
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy">{{ ui_edit("legacy_consult.reset", "Réinitialiser") }}</a>
+        {% endif %}
+        <span class="pg-results-badge">{{ total }} {{ ui_edit("legacy_consult.result_suffix", "ligne(s)") }}</span>
+      </div>
+    </form>
+    {% if not (import_id_filter and sheet_filter) %}
+      <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 14px">
+        {{ ui_help("legacy_consult.dynamic_hint", "Sélectionnez un jeu de données ET une feuille pour afficher les colonnes exactes du fichier d'origine.") }}
+      </p>
+    {% endif %}
+
+    {# ── Résultats ── #}
+    {% if rows %}
+      <div class="ds-panel">
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                {% if dynamic_columns %}
+                  {% for col in dynamic_columns %}<th>{{ col }}</th>{% endfor %}
+                {% else %}
+                  <th>{{ ui_edit("legacy_consult.col_serial", "N° de série") }}</th>
+                  <th>{{ ui_edit("legacy_consult.col_reference", "Référence") }}</th>
+                  <th>{{ ui_edit("legacy_consult.col_designation", "Désignation") }}</th>
+                  <th>{{ ui_edit("legacy_consult.col_client", "Client") }}</th>
+                  <th>{{ ui_edit("legacy_consult.col_sheet", "Feuille") }}</th>
+                  <th>{{ ui_edit("legacy_consult.col_dataset", "Jeu de données") }}</th>
+                {% endif %}
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  {% if dynamic_columns %}
+                    {% for col in dynamic_columns %}<td>{{ row.data.get(col, "") }}</td>{% endfor %}
+                  {% else %}
+                    <td><strong>{{ row.serial or "" }}</strong></td>
+                    <td>{{ row.reference or "" }}</td>
+                    <td>{{ row.designation or "" }}</td>
+                    <td>{{ row.client or "" }}</td>
+                    <td>{{ row.sheet or "" }}</td>
+                    <td>{{ import_names.get(row.import_id, "") }}</td>
+                  {% endif %}
+                  <td style="white-space:nowrap;text-align:right">
+                    <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy/rows/{{ row.id }}">
+                      {{ ui_edit("legacy_consult.detail", "Détail") }}
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if total_pages > 1 %}
+        <nav class="pg-pager" aria-label="{{ ui_text('legacy_consult.pagination_label', 'Pagination historique Legacy') }}">
+          {% if has_previous_page %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/legacy', q=query, import_id=import_id_filter, sheet=sheet_filter, page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+          {% endif %}
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+          {% if has_next_page %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/legacy', q=query, import_id=import_id_filter, sheet=sheet_filter, page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
+        {% if query or import_id_filter or sheet_filter %}
+          {{ ui_edit("legacy_consult.empty_search", "Aucune ligne ne correspond à cette recherche.") }}
+        {% else %}
+          {{ ui_edit("legacy_consult.empty", "Aucun historique importé pour le moment.") }}
+        {% endif %}
+      </div>
+    {% endif %}
+
+  {% endif %}
+
+</div>
+{% endblock %}

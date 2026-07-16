@@ -1,5 +1,310 @@
 # Changelog
 
+## 1.13.0
+
+**test(mission import/export) : couverture transverse + documentation d'exploitation NAS (Lot 5, dernier lot — mission complète).**
+
+Consolidation finale de la mission « import/export produits » (Lots 1 à 4D) :
+comble les lacunes de couverture identifiées au brief, prépare le déploiement
+NAS de la base Legacy et vérifie de bout en bout les 3 parcours principaux en
+navigateur.
+
+- **Couverture transverse ajoutée** (`tests/test_legacy_import.py`,
+  `tests/test_legacy_consult.py`, `tests/test_catalog_import.py`) :
+  - `ExcelParser.read_sheet` : feuille vide, nom de feuille inconnu, cellules
+    date/nombre (restitution texte, garantie zéro perte), fichier au contenu
+    corrompu (extension `.xlsx` correcte mais octets invalides → exception
+    propre, capturée en erreur utilisateur lisible côté route, jamais un 500) ;
+  - Import catalogue multi-sous-ensembles : vérification explicite que chaque
+    référence créée est rattachée au **bon** sous-ensemble (pas de
+    contamination croisée) ;
+  - Historique Legacy **volumineux** : pagination sur 150 lignes (> 100/page),
+    page 1/2 cohérentes, dernière ligne absente de la première page ;
+  - **Droits D5 sur toutes les surfaces d'écriture Legacy** : `/legacy/imports/
+    confirm` et `/legacy/imports/{id}/delete` refusent désormais explicitement
+    un admin (403) — seul `/legacy/imports/analyze` était testé jusqu'ici.
+  - +41 tests (37 côté Legacy, 1 côté catalogue, 4 tests parseur/route ciblés).
+- **Documentation d'exploitation NAS** :
+  - `docs/database/LEGACY_DB_OPERATIONS.md` (nouveau, modèle
+    `PORTAL_CLIENT_OPERATIONS.md`) : architecture, séquence de déploiement
+    (⚠️ rappel critique **rebuild de TOUTES les images Docker avant toute
+    migration** — `openpyxl` est une dépendance nouvelle, un service migré sans
+    rebuild plante au premier import avec `ModuleNotFoundError`, pas au
+    démarrage), scénario de validation terrain complet (catalogue + Legacy +
+    export filtré), sécurité, rollback, dépannage, dette opérationnelle connue
+    (purge du staging d'upload non planifiée — même nature que la dette de
+    purge de sessions déjà documentée pour le portail).
+  - `docs/PROD_CHECKLIST.md` : nouvelle section **§7ter** (base Legacy,
+    optionnelle) + entrée `.env.legacy-migrate` dans le tableau des fichiers
+    d'environnement + rappel du piège `openpyxl`.
+  - `docs/database/SQL_PRIVILEGES_MODEL.md` : comptes `apsys_legacy_app`
+    (DML, intranet uniquement) et `apsys_legacy_migrator` (DDL) documentés.
+  - `database/provisioning/01_create_accounts.sql.example` (§8) : création de
+    la base `apsys_qr_legacy` + les deux comptes + extension du compte
+    `apsys_qr_backup` (lecture seule).
+  - `.env.production.example` : bloc `APSYS_LEGACY_DB_*` (désactivé par défaut)
+    + limites d'import Legacy explicites (taille, lignes/feuille, TTL staging).
+  - `docker-compose.yml` / `.env.backup.example` : le service `apsys-backup`
+    inclut désormais le dump quotidien de la base Legacy (si configurée) —
+    même schéma que le dump archive (hôte partagé, compte dédié).
+- **Smoke navigateur** (parcours vérifiés de bout en bout, captures à l'appui) :
+  import catalogue → référence visible au Référentiel ; import Legacy →
+  consultation (colonnes dynamiques) + signalement → visible page superadmin
+  « Signalements utilisateurs » ; export XLS filtré (Lot 3) → fichier téléchargé
+  conforme aux filtres et colonnes affichés à l'écran.
+- ⚠️ Gap pré-existant repéré en passant (**hors périmètre de cette mission**,
+  signalé séparément) : le service `apsys-backup` ne dumpait jamais la base
+  **portail** malgré des droits SQL déjà accordés au compte de sauvegarde et
+  une documentation qui le laissait supposer — corrigé pour la base Legacy
+  dans ce lot, la même correction pour le portail est proposée comme tâche
+  indépendante.
+- Bump 1.12.0 → **1.13.0** (pyproject + `__init__` + CHANGELOG). Suite complète
+  pytest verte. Mission prête pour PR (le coordinateur ouvre la PR).
+
+## 1.12.0
+
+**chore(produits) : retrait de l'import CSV production côté web (Lot 4D mission import/export, D-retrait).**
+
+L'onglet Produits n'a plus de fonction d'import : le besoin réel du PO
+(créer des références, historiser les anciens n° de série) est désormais couvert
+par l'import catalogue (Lot 4A) et la base Legacy (Lots 4B/4C). L'ancien import
+CSV « fusion en masse dans la production » est retiré.
+
+- `app/web/routes/product.py` : retrait des routes `GET`+`POST /products/import`
+  (guard `ADMIN_ROLES`) — `/products/import` répond désormais **404**. Imports
+  devenus inutiles nettoyés (`ProductImportService`, `importer_produits`).
+- `app/templates/product/import.html` : supprimé.
+- `app/templates/product/list.html` : bouton « Importer CSV » retiré.
+- `app/web/routes/home.py` : entrée `"products/import"` retirée du mapping de
+  redirection PHP historique (`?r=products/import` retombe proprement sur `/`).
+- `app/domain/shortcuts.py` : entrée `ShortcutDef("products.import", …)` retirée
+  du registre — une préférence utilisateur persistée pointant sur cette clé
+  disparaît **silencieusement** (filtrage existant du registre), sans erreur.
+- **Conservé intact (API mobile, D-retrait explicite)** : `ProductImportService`,
+  `save_scan_item` (`app/domain/services/product_import_service.py`),
+  `CsvParser` (toujours utilisé par le service), `importer_produits`
+  (`app/application/product/produits.py`, appelé par
+  `POST /api/mobile/csv/import`) — **zéro fichier `app/api/` modifié**.
+- Tests : `tests/test_products_import_removed.py` (404 GET+POST, bouton absent
+  de la liste, redirection PHP gracieuse, clé de raccourci retirée du registre,
+  préférence persistée filtrée silencieusement, symboles API mobile intacts).
+
+## 1.11.0
+
+**feat(legacy) : consultation de l'historique Legacy + signalement d'erreur (Lot 4C mission import/export, D6-legacy consultation).**
+
+Tout utilisateur connecté peut désormais **consulter** l'historique des anciens
+numéros de série (base Legacy du Lot 4B) en **lecture seule** et **signaler une
+erreur** sur une ligne — le signalement atterrit dans le journal des bugs
+**existant** (`user_bug_reports`), traité par le superadmin (aucune nouvelle
+table ni page de traitement).
+
+- **Page « Historique Legacy »** `GET /legacy` (`app/web/routes/legacy_consult.py`,
+  guard `SCAN_ROLES`, lecture seule) : recherche paginée (n° de série, référence,
+  désignation, client — colonnes **indexées**), filtres par **jeu de données** et
+  par **feuille** (= modèle produit). **Colonnes dynamiques** = entêtes exactes de
+  la feuille sélectionnée (valeurs lues depuis `data` JSON) quand jeu + feuille
+  sont choisis ; sinon colonnes de base (série / réf / désignation / client /
+  feuille / jeu). Pagination façon Lot 2.
+- **Vue détail** `GET /legacy/rows/{id}` : toutes les colonnes de la ligne (ordre
+  des entêtes d'origine + toute clé supplémentaire de `data`, jamais de cellule
+  cachée) + formulaire **« Signaler une erreur »**.
+- **Signalement** `POST /legacy/report-error` (`SCAN_ROLES`, CSRF) : réutilise le
+  service `signaler_bug` existant, en préfixant la description du **contexte**
+  (jeu de données, feuille, n° de série, référence) pour que le superadmin
+  retrouve la ligne. Écrit dans la base **principale** (`user_bug_reports`),
+  jamais dans la base Legacy.
+- **Repository** : `search_rows` / `count_search` (recherche + filtres jeu/feuille,
+  colonnes indexées) + `get_row` ajoutés à `SqlLegacyImportRepository`.
+- **Navigation** : entrée « Historique Legacy » visible pour **tous les rôles
+  connectés** (`base.html`) ; le lien « Gérer les imports » (écriture) reste
+  réservé à l'admin/superadmin. L'écriture Legacy (import/remplacement/
+  suppression) reste **superadmin** (Lot 4B).
+- État neutre si la base Legacy n'est pas configurée.
+- Tests : `tests/test_legacy_consult.py` (recherche serial/référence + filtre
+  feuille, `get_row` fidèle, consultation opérateur, colonnes dynamiques, détail,
+  signalement opérateur → entrée `user_bug_reports` créée, description requise,
+  opérateur sans bouton d'admin, POST d'écriture Legacy opérateur → 403).
+
+## 1.10.0
+
+**feat(legacy) : base séparée `apsys_qr_legacy` + import Excel MULTI-FEUILLES en 2 temps (Lot 4B mission import/export, D6-legacy socle).**
+
+Les numéros de série **historiques** (anciens classeurs Excel) vivent désormais
+dans une base MySQL **physiquement séparée** (`apsys_qr_legacy`), sans aucun lien
+(FK / jointure / écran commun) avec la production. Import et gestion réservés au
+**superadmin** (D5). Transpose le pattern du portail client (base dédiée, chaîne
+Alembic dédiée, service compose, envs, feature flag). Conforme à
+`ANNEXE_FICHIERS_LEGACY_REELS.md` (structure réelle des fichiers du PO).
+
+- **Base & connexion** : `app/domain/legacy_db.py` (`legacy_engine()` mis en
+  cache / `None` si non configurée ; `build_legacy_engine()` pour les scripts) ;
+  settings `legacy_db_*` + `legacy_database_url` + limites d'import dédiées
+  (`legacy_upload_max_bytes` 30 Mo, `legacy_max_rows_per_sheet`,
+  `legacy_empty_row_run`, `legacy_staging_ttl_minutes`). Variables
+  `APSYS_LEGACY_DB_*` absentes = fonctionnalité **désactivée** (démarrage normal,
+  écrans en état neutre).
+- **Migrations** : chaîne **dédiée `alembic/legacy`** (migration
+  `0001_legacy_initial_schema`) — **aucune migration sur la base principale**
+  (0021 reste réservé à la mission RBAC). Runner `scripts/legacy_migrate.py`.
+  `validate_legacy_schema` + `REQUIRED_LEGACY_TABLES`
+  (`app/core/schema_validation.py`) ; `app/main.py` valide le schéma Legacy au
+  démarrage **uniquement si configurée**.
+- **Modèle** (migration 0001, 3 tables) :
+  - `legacy_imports` (jeu de données : nom, fichier, date, auteur, nb lignes
+    total, `headers` JSON = entêtes ordonnées **PAR FEUILLE**
+    `{feuille: [entêtes]}` — les colonnes varient d'un modèle à l'autre) ;
+  - `legacy_rows` (`sheet` / `serial` **NORMALISÉ** / `reference` /
+    `designation` / `client` extraits et **indexés** ; `data` JSON = la ligne
+    complète de la feuille, valeurs **originales**, dont n° de série
+    secondaires) — FK `import_id` ON DELETE CASCADE. `client` indexé + `serial`
+    normalisé = clé du futur rattachement au portail (préparation Mission E) ;
+  - `legacy_upload_staging` (fichier uploadé en attente entre les 2 étapes,
+    keyé par token, purgé par TTL — pas de système de fichiers, compatible
+    conteneur `read_only`).
+- **Parseur** (`ExcelParser`, générique) : `.xlsx` **ET** `.xlsm` ; entêtes =
+  **ligne la plus dense parmi les ~10 premières lignes non vides** (à égalité :
+  la première) — « 1re ligne non vide » ne suffit pas : des feuilles réelles
+  (TP470*/TP472*) portent des cellules parasites `T4` en ligne 1 qui, prises pour
+  entêtes, perdaient ~10 300 produits (bug attrapé au test à blanc sur les
+  fichiers réels) ; entêtes **aplaties** (`Serial\nNumber` → `Serial Number`) ;
+  **lignes fantômes** bornées (arrêt après N vides consécutives + plafond dur) ;
+  `sheet_names`/`read_sheet` multi-feuilles — `parse()` (Lot 4A) **inchangé**.
+- **Import en 2 temps** (`app/application/legacy/`, `app/web/routes/legacy_admin.py`,
+  guard `("superadmin",)`, CSRF) : upload → **analyse** (chaque feuille : entêtes,
+  ligne d'entêtes retenue, nb de lignes réelles, colonne n° de série détectée,
+  feuilles à n° série pré-cochées) → **sélection** des feuilles → **validation**.
+  Le fichier est mis en attente côté serveur (staging) entre les 2 étapes.
+  Remplacement ciblé (P2) et suppression (cascade) d'UN jeu de données. Détection
+  du n° de série principal par alias (`SN/Base`, `SN/Plate`, `Serial Number`…),
+  n° secondaires conservés dans `data`. État neutre si base non configurée. Lien
+  de nav superadmin (`base.html`).
+- **Garantie « zéro perte »** (principe directeur PO, normatif) : aucune cellule
+  du fichier n'est perdue à l'import. Une colonne **sans entête mais avec des
+  données** reçoit une entête **synthétique** (`colonne_N`) au lieu d'être
+  ignorée ; les valeurs de `data` sont **verbatim** (espace final significatif
+  « KAISER » conservé — seules les colonnes indexées sont normalisées) ; toute
+  **coupure** de lecture (plafond dur `max_rows`) est **affichée** à l'analyse
+  (« coupée à la ligne N »), jamais silencieuse ; la **ligne d'entêtes** retenue
+  est affichée (les lignes de décor au-dessus restent visibles). Test
+  d'acceptation de **fidélité cellule à cellule** sur des feuilles réalistes.
+- **Déploiement** : service compose `legacy-migrate` (profile tools, compte DDL
+  dédié) + `.env.legacy-migrate.example` (doc ops NAS complète au Lot 5).
+- Tests : `tests/test_legacy_migrations.py` (head, tables couvertes, URL, cycle
+  MariaDB refus→upgrade→validation→downgrade) et `tests/test_legacy_import.py`
+  (parseur : entête 1re ligne non vide, aplatissement, lignes fantômes, plafond,
+  multi-feuilles ; extraction serial normalisé/client/sheet + `data` complet ;
+  import multi-feuilles, 2 imports coexistent, remplacement ciblé, suppression
+  cascade, staging ; flux 2 temps analyse→validation superadmin ; admin→403 ;
+  état neutre sans base).
+
+## 1.9.0
+
+**feat(référentiel) : import catalogue — création de références par fichier CSV/XLSX (Lot 4A mission import/export, D4-cat).**
+
+Un fichier CSV ou Excel (`.xlsx`) crée les références (code + désignation) manquantes
+dans les sous-ensembles **existants** du référentiel — le besoin réel derrière
+l'ancien import produit, remplacé au pivot v4. Réservé au **superadmin** (D5).
+
+- `app/domain/services/excel_parser.py` (`ExcelParser`) et
+  `app/domain/services/generic_csv_parser.py` (`GenericCsvParser`) : parseurs
+  domaine **purs et génériques** (aucune logique catalogue), entêtes normalisées,
+  `.xlsx` en `read_only` (openpyxl). Interface commune `parse(...) -> list[dict]`,
+  déjà pensés pour être réutilisés tels quels au Lot 4B (import Legacy).
+- `app/application/catalogue/references_import.py`
+  (`importer_references_catalogue`) : traite chaque ligne (créée / déjà présente
+  / rejetée) en réutilisant **sans duplication** `ReferenceRepository.add`/`by_code`
+  (mêmes règles d'unicité que le référentiel manuel). Le sous-ensemble doit déjà
+  exister (jamais créé par l'import) ; une référence déjà présente n'est **jamais
+  écrasée** ; un doublon dans le fichier est rejeté après sa première occurrence.
+- Routes `GET`/`POST /products/references/import` (`app/web/routes/referentiel.py`,
+  guard `("superadmin",)`) : upload, traitement, récap créées/présentes/rejetées
+  avec motif par ligne. Réutilise `settings.csv_max_bytes` (même limite que
+  l'import produit).
+- `app/templates/product/references_import.html` : formulaire + modal récap
+  (mêmes composants visuels que l'import CSV produit existant).
+- `app/templates/product/attributes.html` : bouton « Importer un catalogue »
+  visible uniquement pour le superadmin, près de l'ajout manuel de référence.
+- Dépendance `openpyxl` ajoutée (`pyproject.toml` + `uv.lock`) — ⚠️ déploiement :
+  rebuild de TOUTES les images Docker avant `migrate upgrade`.
+- Tests : `tests/test_catalog_import.py` (18) — parseurs (entêtes, cellules vides,
+  BOM/délimiteurs), les 4 issues par ligne (créée/présente/rejetée/doublon),
+  non-écrasement d'une désignation existante, droits (admin → 403, superadmin →
+  OK), lien UI masqué pour l'admin, import CSV et XLSX bout en bout, extension
+  non supportée rejetée.
+
+## 1.8.0
+
+**feat(produits) : export XLS + vue imprimable de la VUE FILTRÉE (Lot 3 mission import/export).**
+
+Depuis la page Produits, l'export et l'impression respectent désormais **exactement
+ce qu'on voit** : les mêmes filtres (recherche, famille, sous-ensemble, référence —
+décision Q1 : pas de nouveaux filtres) et les **colonnes configurées de l'utilisateur**
+(dont champs personnalisés). L'ancien bouton « Export actifs XLS » (qui exportait
+TOUS les produits en ignorant les filtres) est remplacé par un export filtré + un
+bouton « Imprimer ».
+
+- **Export XLS** `GET /products/export` (`ADMIN_ROLES`) : généré **en flux**
+  (aucune matérialisation de la liste, audit A02) via un itérateur filtré
+  `ProductRepository.export_active_filtered_iter` (mêmes critères que la page,
+  lecture base par lots) + enrichissement Réf/Désignation + valeurs personnalisées
+  **par lot** (mémoire bornée). Colonnes = colonnes visibles de l'utilisateur,
+  hors « Action ».
+- **Impression** `GET /products/print` (`ADMIN_ROLES`, décision Q2) : page épurée
+  autonome, sélection complète sans pagination, CSS `@media print`, bouton
+  « Imprimer » → `window.print()` (JS externe `static/js/product-print.js`, la CSP
+  interdit le JS inline). Bornée à 5000 lignes (protection mémoire NAS) avec
+  avertissement de troncature au-delà.
+- Refactor sans duplication : primitives d'export XLS (échappement de cellule,
+  enveloppe HTML, streaming) extraites dans `app/web/routes/xls_export.py`,
+  partagées par l'export séries (`serial.py`, comportement inchangé) et le nouvel
+  export produits.
+- Orchestration lecture seule en `app/application/product_export.py` (colonnes
+  visibles, mise en forme des cellules, streaming/matérialisation) — routes minces.
+- `app/templates/product/list.html` : boutons « Export XLS » + « Imprimer »
+  portant les filtres courants (vue produits uniquement).
+- Tests : `tests/test_products_export_print.py` (droits admin, respect des filtres
+  q/famille/sous-ensemble/référence, colonnes utilisateur + champ personnalisé,
+  enrichissement réf, exclusion « Action », export = générateur paresseux,
+  vue imprimable + troncature).
+
+## 1.7.0
+
+**feat(séries) : historique paginé des générations de numéros de série (Lot 2 mission import/export).**
+
+Nouvelle page `GET /serials/generations` (onglet Générer → « Historique des
+générations ») listant, tri antichronologique et paginé (50/page), les
+générations passées : date, auteur, préfixe, plage de numéros, quantité. Par
+ligne, re-téléchargement direct du XLS et régénération du PDF étiquettes L6008
+(saisie du nom produit au moment du téléchargement, comportement inchangé —
+routes existantes `serials_generation_export`/`serials_generation_labels`,
+non modifiées).
+
+- `app/domain/repositories/serial.py` : `SerialGenerationRepository.count_all`
+  et `.list_paginated` (tri `created_at desc, id desc`).
+- `app/web/routes/serial.py` : route `GET /serials/generations`
+  (`ADMIN_ROLES`, pagination façon `quality.py`/`logistique.py`).
+- `app/templates/serial/generations.html` : nouveau template (famille visuelle
+  des pages « bons de livraison » / « fiches de fin de fab » — `ds-panel`,
+  `ds-table`, pager `pg-pager`).
+- `app/templates/serial/generate.html` : lien d'accès « Historique des
+  générations » dans l'en-tête.
+- Tests : `tests/test_serials_generations_route.py` (guard de rôle, état vide,
+  contenu de la liste, tri antichronologique, pagination).
+
+## 1.6.4
+
+**chore(ui): retrait du bouton « Export complet » de l'onglet Générer (Lot 1 mission import/export).**
+
+Les boutons « Export complet » (redirects vers `/serials/export`) disparaissent de la page
+d'onglet Générer (Générer des numéros). La route reste inchangée (utilisée par l'onglet Gérer
+et remplacée au Lot 3 par un export filtré de la page Produits). Le flux de la page Générer
+exposait deux accès redondants ; un seul était pertinent (exporter les résultats après une
+génération) — les deux sont retirés pour simplifier l'UI.
+
+- `app/templates/serial/generate.html` : retrait des 2 ancres `/serials/export` 
+  (bloc `.gen-result-actions` et bloc `.gen-panel-head` statut « aucun résultat »).
+
 ## 1.6.3
 
 **fix(seed) : le seed de référence pose désormais une référence de démo par sous-ensemble réel.**

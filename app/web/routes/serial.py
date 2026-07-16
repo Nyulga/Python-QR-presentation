@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import io
 from collections.abc import Iterable, Iterator
-from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -23,7 +21,6 @@ from app.core.uow import transaction
 from app.core.security import (
     is_valid_serial_prefix,
     normalize_serial,
-    safe_csv_cell,
     verify_csrf,
 )
 from app.core.templating import render
@@ -51,11 +48,13 @@ from app.application.serials import (
 )
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
+from app.web.routes.xls_export import iter_xls_document
 
 router = APIRouter()
 settings = get_settings()
 
 DEFAULT_SERIAL_QUANTITY = 189
+SERIAL_GENERATIONS_PER_PAGE = 50
 
 
 def _serial_url(serial: str, db: Session) -> str:
@@ -163,6 +162,50 @@ async def serials_generate_store(request: Request, db: Session = Depends(get_db)
     request.session["generate_message"] = f"{len(serials)} numero(s) genere(s)."
     request.session["generate_errors"] = errors
     return redirect_to("/serials/generate")
+
+
+@router.get("/serials/generations", name="serials_generations")
+async def serials_generations(
+    request: Request,
+    page: int = 1,
+    db: Session = Depends(get_db),
+):
+    """Historique paginé des générations de numéros de série (D2)."""
+
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    generations = SerialGenerationRepository(db)
+    total = generations.count_all()
+    total_pages = max(1, (total + SERIAL_GENERATIONS_PER_PAGE - 1) // SERIAL_GENERATIONS_PER_PAGE)
+    current_page = min(max(int(page or 1), 1), total_pages)
+    offset = (current_page - 1) * SERIAL_GENERATIONS_PER_PAGE
+    rows = generations.list_paginated(SERIAL_GENERATIONS_PER_PAGE, offset)
+    # Familles produit proposees pour le nom imprime sur les etiquettes au
+    # re-telechargement (meme datalist que la page Generer).
+    product_families = [
+        row["name"] for row in CategoryRepository(db).family_rows() if row.get("name")
+    ]
+    return render(
+        request,
+        "serial/generations.html",
+        {
+            "title": "Historique des générations de numéros",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "generations": rows,
+            "product_families": product_families,
+            "page": current_page,
+            "per_page": SERIAL_GENERATIONS_PER_PAGE,
+            "total_pages": total_pages,
+            "total_generations": total,
+            "has_previous_page": current_page > 1,
+            "has_next_page": current_page < total_pages,
+            "previous_page": max(1, current_page - 1),
+            "next_page": min(total_pages, current_page + 1),
+        },
+    )
 
 
 @router.get("/serials/manage", name="serials_manage")
@@ -297,29 +340,43 @@ async def serials_action(request: Request, db: Session = Depends(get_db)):
     return redirect_to("/serials/manage", msg="Action inconnue.")
 
 
-def _xls_cell(value: object) -> str:
-    return escape(safe_csv_cell(value), quote=True)
+def _serial_row_cells(
+    rows: Iterable[dict[str, Any]],
+    db: Session,
+    last_only: bool,
+) -> Iterator[list[object]]:
+    """Met en forme chaque ligne produit en cellules (spécifique aux séries).
+
+    Isole la logique de colonnes propre à l'export séries ; l'enveloppe HTML du
+    document est déléguée à ``iter_xls_document`` (module partagé ``xls_export``).
+    """
+    for row in rows:
+        if last_only:
+            yield [
+                row.get("serial", ""),
+                row.get("produit", ""),
+                row.get("statut", ""),
+                _serial_url(str(row.get("serial", "")), db),
+            ]
+        else:
+            yield [
+                row.get("serial", ""),
+                row.get("produit", ""),
+                row.get("statut", ""),
+                row.get("client", ""),
+                row.get("date_fab", ""),
+                row.get("commentaire", ""),
+                row.get("updated_by", ""),
+                format_local_datetime(row.get("created_at", "")),
+                format_local_datetime(row.get("updated_at", "")),
+                format_local_datetime(row.get("deleted_at", "")),
+                _serial_url(str(row.get("serial", "")), db),
+            ]
 
 
 def _xls_table(headers: list[str], data_rows: list[list[object]]) -> str:
-    buffer = io.StringIO()
-    buffer.write(
-        "\ufeff"
-        '<html><head><meta charset="utf-8">'
-        "<style>table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px}</style>"
-        "</head><body><table>"
-    )
-    buffer.write("<thead><tr>")
-    for header in headers:
-        buffer.write(f"<th>{_xls_cell(header)}</th>")
-    buffer.write("</tr></thead><tbody>")
-    for row in data_rows:
-        buffer.write("<tr>")
-        for value in row:
-            buffer.write(f"<td>{_xls_cell(value)}</td>")
-        buffer.write("</tr>")
-    buffer.write("</tbody></table></body></html>")
-    return buffer.getvalue()
+    """Document XLS matérialisé (table HTML) — enveloppe partagée ``xls_export``."""
+    return "".join(iter_xls_document(headers, data_rows))
 
 
 def _xls_stream(
@@ -335,39 +392,7 @@ def _xls_stream(
     chaque ligne est rendue puis cédée immédiatement au client. Évite l'OOM sur
     les très gros exports (cf. audit A02). Lecture seule.
     """
-    yield (
-        "﻿"
-        '<html><head><meta charset="utf-8">'
-        "<style>table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px}</style>"
-        "</head><body><table><thead><tr>"
-    )
-    for header in headers:
-        yield f"<th>{_xls_cell(header)}</th>"
-    yield "</tr></thead><tbody>"
-    for row in rows:
-        if last_only:
-            cells: list[object] = [
-                row.get("serial", ""),
-                row.get("produit", ""),
-                row.get("statut", ""),
-                _serial_url(str(row.get("serial", "")), db),
-            ]
-        else:
-            cells = [
-                row.get("serial", ""),
-                row.get("produit", ""),
-                row.get("statut", ""),
-                row.get("client", ""),
-                row.get("date_fab", ""),
-                row.get("commentaire", ""),
-                row.get("updated_by", ""),
-                format_local_datetime(row.get("created_at", "")),
-                format_local_datetime(row.get("updated_at", "")),
-                format_local_datetime(row.get("deleted_at", "")),
-                _serial_url(str(row.get("serial", "")), db),
-            ]
-        yield "<tr>" + "".join(f"<td>{_xls_cell(value)}</td>" for value in cells) + "</tr>"
-    yield "</tbody></table></body></html>"
+    yield from iter_xls_document(headers, _serial_row_cells(rows, db, last_only))
 
 
 def _xls_response(

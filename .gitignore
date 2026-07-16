@@ -11,6 +11,7 @@
 !.env.backup.example
 !.env.deploy.example
 !.env.portal-migrate.example
+!.env.legacy-migrate.example
 *.env
 
 # --- Module CMS interne Directus (donnees runtime, jamais versionnees) ---

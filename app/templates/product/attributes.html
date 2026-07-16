@@ -282,6 +282,12 @@
               {% if inactive_count %}
                 <button type="button" class="isp-btn isp-btn--ghost isp-btn--sm" data-isp-reffilter data-count="{{ inactive_count }}">{{ ui_text("attributes.hide_inactive", "Masquer les désactivées") }} ({{ inactive_count }})</button>
               {% endif %}
+              {% if user.role == "superadmin" %}
+                <a class="isp-btn isp-btn--ghost isp-btn--sm" href="/products/references/import">
+                  <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+                  {{ ui_edit("attributes.import_catalog", "Importer un catalogue") }}
+                </a>
+              {% endif %}
             </div>
 
             {% for ref in sub_refs %}

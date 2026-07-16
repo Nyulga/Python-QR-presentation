@@ -1,0 +1,38 @@
+Migrations Alembic de la BASE LEGACY (mission « import/export », Lot 4B).
+
+Environnement SEPARE de l'intranet (../README), du miroir (../mirror/README) et
+du portail (../portal/README) : la base Legacy apsys_qr_legacy
+(get_settings().legacy_database_url) heberge exclusivement l'HISTORIQUE des
+anciens numeros de serie importes depuis des fichiers Excel. Historique et
+revisions ne sont JAMAIS melanges avec une autre base.
+
+Revisions
+- "0001_legacy_initial_schema" : cree les 2 tables Legacy —
+  legacy_imports (jeux de donnees importes) et legacy_rows (lignes des fichiers,
+  avec data JSON = ligne complete telle quelle). Voir
+  docs/ai/missions/MISSION_IMPORT_EXPORT_PRODUITS_WEB.md.
+
+Principes
+- Les tables Legacy n'ont pas de modele ORM partage : schema gere en SQL
+  explicite dans les revisions (target_metadata = None, pas d'autogenerate).
+- Jamais lance par app.main : etape de deploiement explicite via
+  scripts/legacy_migrate.py (service Compose `legacy-migrate`, compte SQL DDL
+  dedie apsys_legacy_migrator via .env.legacy-migrate).
+- L'application intranet VALIDE ce schema en lecture seule au demarrage
+  (app/core/schema_validation.py::validate_legacy_schema) UNIQUEMENT si la base
+  Legacy est configuree, et refuse de demarrer si elle l'est mais pas a head.
+  Legacy non configuree (APSYS_LEGACY_DB_* absents) = fonctionnalite desactivee,
+  demarrage normal.
+- Downgrade de 0001 = DROP des 2 tables (perte de l'historique importe) :
+  sauvegarde prealable OBLIGATOIRE avant toute manoeuvre.
+- AUCUNE FK/jointure/ecran commun avec la base principale : l'import Legacy
+  n'ecrit QUE dans apsys_qr_legacy.
+
+Commandes
+- Base Legacy vierge / appliquer :
+      python scripts/legacy_migrate.py upgrade
+- Etat / historique :
+      python scripts/legacy_migrate.py current
+      python scripts/legacy_migrate.py history
+- Verification lecture seule :
+      python scripts/legacy_migrate.py validate-schema

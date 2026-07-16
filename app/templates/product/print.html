@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ ui_text("products.print_title", "Impression des produits") }}</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #16181d;
+      background: #fff;
+      padding: 24px;
+    }
+    .print-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .print-bar h1 { font-size: 20px; margin: 0; font-weight: 800; }
+    .print-bar .meta { font-size: 13px; color: #5b6169; }
+    .print-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      padding: 8px 14px; border-radius: 8px; text-decoration: none;
+      border: 1.5px solid #cbd2da; background: #f4f6f9; color: #16181d;
+    }
+    .btn-primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+    .notice {
+      margin: 0 0 16px; padding: 10px 14px; border-radius: 8px;
+      background: #fff4e5; border: 1px solid #f0c67e; color: #7a4f00; font-size: 13px;
+    }
+    table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+    thead th {
+      text-align: left; background: #eef1f5; border: 1px solid #c7ced7;
+      padding: 6px 8px; font-weight: 700; white-space: nowrap;
+    }
+    tbody td { border: 1px solid #d5dbe3; padding: 5px 8px; vertical-align: top; }
+    tbody tr:nth-child(even) td { background: #f7f9fb; }
+    .empty { padding: 30px; text-align: center; color: #5b6169; }
+
+    @media print {
+      body { padding: 0; }
+      .print-bar .print-actions { display: none; }
+      .notice { display: none; }
+      thead { display: table-header-group; }
+      tbody tr { break-inside: avoid; }
+      tbody tr:nth-child(even) td { background: #fff; }
+      table { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <div>
+      <h1>{{ ui_text("products.print_title", "Impression des produits") }}</h1>
+      <div class="meta">{{ row_count }} {{ ui_text("products.print_count_suffix", "produit(s)") }}</div>
+    </div>
+    <div class="print-actions">
+      <button class="btn btn-primary" type="button" data-print-trigger>
+        {{ ui_text("products.print_button", "Imprimer") }}
+      </button>
+      <a class="btn" href="{{ path('/products', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter) }}">
+        {{ ui_text("products.print_back", "Retour à la liste") }}
+      </a>
+    </div>
+  </div>
+
+  {% if truncated %}
+    <p class="notice">
+      {{ ui_text("products.print_truncated", "Aperçu limité aux") }} {{ max_rows }}
+      {{ ui_text("products.print_truncated_suffix", "premières lignes. Affinez les filtres ou utilisez l'export XLS pour tout récupérer.") }}
+    </p>
+  {% endif %}
+
+  {% if rows %}
+    <table>
+      <thead>
+        <tr>
+          {% for header in headers %}<th>{{ header }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">{{ ui_text("products.print_empty", "Aucun produit ne correspond à cette sélection.") }}</div>
+  {% endif %}
+
+  <script src="/static/js/product-print.js"></script>
+</body>
+</html>

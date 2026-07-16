@@ -15,6 +15,12 @@
     <div>
       <p>{{ ui_edit("serial.generate_subtitle", "Création de numéros de série et de QR codes pour de nouveaux produits.") }}</p>
     </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/serials/generations">
+        <span class="material-symbols-rounded" aria-hidden="true">folder_open</span>
+        {{ ui_edit("serial.generations_link", "Historique des générations") }}
+      </a>
+    </div>
   </div>
 
   {# ── Deux colonnes ── #}
@@ -117,18 +123,10 @@
             <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">download</span>
             XLS
           </a>
-          <a class="gen-btn-ghost" href="/serials/export">
-            <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">download</span>
-            {{ ui_edit("serial.export_full", "Export complet") }}
-          </a>
         </div>
       {% else %}
         <div class="gen-panel-head">
           <span class="gen-panel-head-title">{{ ui_edit("serial.stats_title", "Statistiques") }}</span>
-          <a class="gen-btn-ghost" href="/serials/export">
-            <span class="material-symbols-rounded" style="font-size:16px" aria-hidden="true">download</span>
-            {{ ui_edit("serial.export_full", "Export complet") }}
-          </a>
         </div>
         <div class="gen-stats">
           <div class="gen-stat">

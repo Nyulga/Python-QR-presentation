@@ -89,4 +89,28 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_portal.* TO 'apsys_portal_admin
 -- 7d) Sauvegarde : étendre le compte backup à la base portail (lecture seule).
 GRANT SELECT ON apsys_qr_portal.* TO 'apsys_qr_backup'@'%';
 
+-- 8) Base Legacy (mission « import/export produits ») : historique des anciens
+--    numéros de série (classeurs Excel importés). Base DÉDIÉE apsys_qr_legacy,
+--    séparée de la principale, du miroir ET du portail : aucun compte Legacy
+--    n'a le moindre droit sur les autres bases, et réciproquement (hors
+--    backup, lecture seule). INTRANET UNIQUEMENT — contrairement au portail,
+--    l'application publique ne lit ni n'écrit jamais cette base : un seul
+--    compte applicatif suffit (pas de distinction public/admin).
+--    Cf. docs/database/LEGACY_DB_OPERATIONS.md.
+CREATE DATABASE IF NOT EXISTS apsys_qr_legacy CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- 8a) Migrations Legacy : DDL + DML sur la base Legacy SEULE (service
+--     `legacy-migrate`, identifiants via .env.legacy-migrate uniquement).
+CREATE USER IF NOT EXISTS 'apsys_legacy_migrator'@'%' IDENTIFIED BY '<mdp-legacy-migrator>';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+  ON apsys_qr_legacy.* TO 'apsys_legacy_migrator'@'%';
+
+-- 8b) Application intranet (import + consultation + staging d'upload) : DML
+--     complet sur la base Legacy, AUCUN DDL.
+CREATE USER IF NOT EXISTS 'apsys_legacy_app'@'%' IDENTIFIED BY '<mdp-legacy-app>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_legacy.* TO 'apsys_legacy_app'@'%';
+
+-- 8c) Sauvegarde : étendre le compte backup à la base Legacy (lecture seule).
+GRANT SELECT ON apsys_qr_legacy.* TO 'apsys_qr_backup'@'%';
+
 FLUSH PRIVILEGES;

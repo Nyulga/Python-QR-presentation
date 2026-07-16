@@ -13,10 +13,12 @@ explicitement (service `migrate` / `mirror-migrate`).
 | `apsys_qr_mirror_writer` | Synchro intranet → miroir + service `mirror-migrate` | miroir | DDL + DML sur la base miroir uniquement |
 | `apsys_qr_public_reader` | Application publique (`apsys-qr-public`) | miroir | `SELECT` uniquement |
 | `apsys_qr_archive_admin` | Services `archive-setup` / `archive-restore` | principale + archive + restore | `SELECT, TRIGGER` sur `apsys_qr` ; `SELECT, INSERT, CREATE, ALTER, INDEX` sur `apsys_qr_archive` ; droits de restauration sur `apsys_qr_restored` |
-| `apsys_qr_backup` | Service `apsys-backup` (dump SQL quotidien) | principale + archive + miroir + portail | `SELECT` sur les quatre bases — **aucun DDL, aucune écriture** |
+| `apsys_qr_backup` | Service `apsys-backup` (dump SQL quotidien) | principale + archive + miroir + portail + legacy | `SELECT` sur les cinq bases — **aucun DDL, aucune écriture** |
 | `apsys_portal_public` | Application publique (`apsys-qr-public`) — portail client | portail | Moindre privilège **par table** : `SELECT` organisations/comptes/droits ; `SELECT, UPDATE` comptes ; `SELECT, INSERT, UPDATE, DELETE` sessions ; `INSERT` seul sur l'audit — **aucun DDL, aucun accès principale/miroir** |
 | `apsys_portal_admin` | Intranet (`apsys-qr`) — section « Accès clients » (superadmin) | portail | `SELECT, INSERT, UPDATE, DELETE` sur la base portail — **aucun DDL** |
 | `apsys_portal_migrator` | Service `portal-migrate` | portail | DDL complet + DML sur la base portail uniquement (identifiants via `.env.portal-migrate`) |
+| `apsys_legacy_app` | Intranet (`apsys-qr`) — import + consultation Legacy (mission « import/export ») | legacy | `SELECT, INSERT, UPDATE, DELETE` sur la base Legacy — **aucun DDL**. INTRANET UNIQUEMENT : l'application publique n'y accède jamais, un seul compte applicatif suffit |
+| `apsys_legacy_migrator` | Service `legacy-migrate` | legacy | DDL complet + DML sur la base Legacy uniquement (identifiants via `.env.legacy-migrate`) |
 
 > L'**archive append-only** (`apsys_qr_archive`) est le backup total de la
 > principale. Le compte applicatif n'y a **aucun droit** : seuls les triggers
@@ -46,6 +48,14 @@ explicitement (service `migrate` / `mirror-migrate`).
    ni toucher aux droits d'accès (`portal_asset_access` en lecture seule) : ces
    écritures passent exclusivement par l'intranet (`apsys_portal_admin`).
    L'audit portail est append-only côté public (`INSERT` sans `SELECT`).
+7. **Base Legacy** (`apsys_qr_legacy`, mission « import/export produits ») :
+   aucun compte Legacy n'a de droit sur la base principale, le miroir ou le
+   portail, et réciproquement — seule passerelle applicative : le signalement
+   d'erreur sur une ligne Legacy écrit dans `user_bug_reports` (base
+   principale, compte `apsys_qr_app` standard), jamais l'inverse. INTRANET
+   UNIQUEMENT : contrairement au portail, l'application publique ne lit ni
+   n'écrit jamais cette base, d'où un seul compte applicatif
+   (`apsys_legacy_app`, pas de distinction public/admin).
 
 ## Provisionnement
 

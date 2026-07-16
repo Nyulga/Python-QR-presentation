@@ -87,7 +87,6 @@ _REGISTRY_LIST: tuple[ShortcutDef, ...] = (
     ShortcutDef("products.list", "products", "Produits", "box", SCAN_ROLES),
     ShortcutDef("products.history", "product_history", "Historique produits", "clock", SCAN_ROLES),
     ShortcutDef("products.attributes", "product_attributes", "Attributs produits", "sliders", ADMIN_ROLES),
-    ShortcutDef("products.import", "products_import", "Import produits", "box", ADMIN_ROLES),
     ShortcutDef("serials.generate", "serials_generate", "Générer des numéros", "tag", ADMIN_ROLES),
     ShortcutDef("serials.manage", "serials_manage", "Gérer les numéros", "tag", ADMIN_ROLES),
     ShortcutDef("quality.list", "quality", "Contrôle qualité", "check", SCAN_ROLES),

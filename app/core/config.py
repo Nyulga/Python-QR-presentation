@@ -94,6 +94,32 @@ class Settings(BaseSettings):
     portal_search_ip_window_seconds: int = 10 * 60
     portal_session_inactivity_seconds: int = 30 * 60
     portal_session_absolute_seconds: int = 8 * 60 * 60
+    # ------------------------------------------------------------------
+    # Base LEGACY (mission « import/export », Lot 4B) : base MariaDB DÉDIÉE
+    # apsys_qr_legacy hébergeant l'HISTORIQUE des anciens numéros de série
+    # (fichiers Excel importés), séparée de la principale, du miroir et du
+    # portail. Aucune FK/jointure inter-bases. Convention identique au portail :
+    # variables absentes = fonctionnalité Legacy DÉSACTIVÉE (l'intranet démarre
+    # normalement, les écrans Legacy affichent un état neutre). Le compte SQL
+    # diffère par conteneur : apsys_legacy_app (intranet) et
+    # apsys_legacy_migrator (service legacy-migrate seul, DDL).
+    # ------------------------------------------------------------------
+    legacy_db_host: str = ""
+    legacy_db_port: int = 3306
+    legacy_db_name: str = ""
+    legacy_db_user: str = ""
+    legacy_db_pass: str = ""
+    # Limites d'import Legacy (fichiers Excel volumineux, multi-feuilles) — cf.
+    # ANNEXE_FICHIERS_LEGACY_REELS.md. Dédiées : `csv_max_bytes` est calibré pour
+    # de petits CSV, un classeur de 40 feuilles pèse bien plus. Les « lignes
+    # fantômes » (plage utilisée Excel gonflée à ~1M) sont bornées par un arrêt
+    # après N lignes vides consécutives + un plafond dur par feuille.
+    legacy_upload_max_bytes: int = 30 * 1024 * 1024
+    legacy_max_rows_per_sheet: int = 200_000
+    legacy_empty_row_run: int = 100
+    # Durée de vie d'un fichier uploadé en attente de validation (flux 2 temps :
+    # analyse -> sélection des feuilles -> validation). Purge best-effort.
+    legacy_staging_ttl_minutes: int = 60
 
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(
@@ -194,6 +220,19 @@ class Settings(BaseSettings):
         return (
             f"mysql+pymysql://{user}:{password}@{self.portal_db_host}:"
             f"{self.portal_db_port}/{database}?charset=utf8mb4"
+        )
+
+    @property
+    def legacy_database_url(self) -> str:
+        """URL SQLAlchemy de la base Legacy ; vide = fonctionnalité Legacy désactivée."""
+        if not (self.legacy_db_host and self.legacy_db_name and self.legacy_db_user):
+            return ""
+        user = quote_plus(self.legacy_db_user)
+        password = quote_plus(self.legacy_db_pass)
+        database = quote_plus(self.legacy_db_name)
+        return (
+            f"mysql+pymysql://{user}:{password}@{self.legacy_db_host}:"
+            f"{self.legacy_db_port}/{database}?charset=utf8mb4"
         )
 
     @property
