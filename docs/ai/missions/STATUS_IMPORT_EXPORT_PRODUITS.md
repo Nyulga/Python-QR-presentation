@@ -44,6 +44,17 @@
     1. **Préparation Mission E** : `serial` NORMALISÉ (`normalize_serial`) +
        `client` extrait+indexé **dès la migration 0001** (clé du futur miroir
        public Legacy rattaché au portail). Appliqué.
+    3. **Garantie « ZÉRO PERTE »** (principe directeur PO normatif, docs
+       `5915908`, reçu après le 1er commit du lot → **correctif `b8ed9c9`** avant
+       revue) : colonne **sans entête mais avec données → entête synthétique
+       `colonne_N`** (plus jamais ignorée) ; valeurs `data` **verbatim** (espace
+       final significatif « KAISER » conservé ; `_cell_text` strippé réservé à
+       `parse()`/Lot 4A) ; **coupure de lecture affichée** à l'analyse (plafond
+       `max_rows` → « coupée à la ligne N », jamais silencieuse ; l'arrêt
+       anti-lignes-fantômes reste une fin de données normale) ; **ligne d'entêtes
+       retenue affichée** (décor au-dessus visible, exception #5) ; test
+       d'acceptation de **fidélité cellule à cellule**. `read_sheet` renvoie
+       désormais un `SheetReadResult`.
     2. **ANNEXE_FICHIERS_LEGACY_REELS.md** (structure réelle des 3 fichiers PO) :
        refonte **complète** du modèle et du parseur — `.xlsx` ET `.xlsm` ;
        entête = 1re ligne **non vide** (ligne 2 chez INNLED) ; entêtes aplaties
