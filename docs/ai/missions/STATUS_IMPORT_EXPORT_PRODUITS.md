@@ -21,12 +21,25 @@
 |---|---|---|---|---|---|
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
-| 2 | Historique générations séries (D2) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ⬜ |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4 | Import Excel/réf/fusion/colonnes + verrou superadmin (D4+D5) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc déploiement | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-16 — Lot 2 (Sonnet 5)** : nouvelle route `GET /serials/generations`
+  (`ADMIN_ROLES`) + `SerialGenerationRepository.count_all`/`.list_paginated`
+  (tri `created_at desc, id desc`) + template `serial/generations.html`
+  (famille visuelle imitée : `ds-panel`/`ds-table` de `logistique/delivery_notes.html`,
+  pager `pg-pager` de `quality/passed.html`) + lien d'accès dans l'en-tête de
+  `generate.html`. Routes `labels`/`export` par génération réutilisées
+  **sans modification**. 5 tests dédiés (guard rôle 403, état vide, contenu,
+  tri antichronologique, pagination 51 générations → 2 pages) + non-régression
+  `test_serials_generate_route.py` (4/4). **Suite complète verte : 707 passed,
+  41 skipped, 0 échec** (22 min, testcontainers MariaDB). `ruff check` propre
+  sur les fichiers modifiés (baseline projet = 4 erreurs pré-existantes dans
+  `docs/`, hors périmètre). Commit `f744480` v1.7.0. Prêt pour revue coordinateur.
 
 - **2026-07-16 — Revue Lot 1 (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif.
   Diff conforme (2 ancres `/serials/export` retirées de `generate.html` seul ;
