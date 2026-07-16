@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.8.0
+
+**feat(produits) : export XLS + vue imprimable de la VUE FILTRÉE (Lot 3 mission import/export).**
+
+Depuis la page Produits, l'export et l'impression respectent désormais **exactement
+ce qu'on voit** : les mêmes filtres (recherche, famille, sous-ensemble, référence —
+décision Q1 : pas de nouveaux filtres) et les **colonnes configurées de l'utilisateur**
+(dont champs personnalisés). L'ancien bouton « Export actifs XLS » (qui exportait
+TOUS les produits en ignorant les filtres) est remplacé par un export filtré + un
+bouton « Imprimer ».
+
+- **Export XLS** `GET /products/export` (`ADMIN_ROLES`) : généré **en flux**
+  (aucune matérialisation de la liste, audit A02) via un itérateur filtré
+  `ProductRepository.export_active_filtered_iter` (mêmes critères que la page,
+  lecture base par lots) + enrichissement Réf/Désignation + valeurs personnalisées
+  **par lot** (mémoire bornée). Colonnes = colonnes visibles de l'utilisateur,
+  hors « Action ».
+- **Impression** `GET /products/print` (`ADMIN_ROLES`, décision Q2) : page épurée
+  autonome, sélection complète sans pagination, CSS `@media print`, bouton
+  « Imprimer » → `window.print()` (JS externe `static/js/product-print.js`, la CSP
+  interdit le JS inline). Bornée à 5000 lignes (protection mémoire NAS) avec
+  avertissement de troncature au-delà.
+- Refactor sans duplication : primitives d'export XLS (échappement de cellule,
+  enveloppe HTML, streaming) extraites dans `app/web/routes/xls_export.py`,
+  partagées par l'export séries (`serial.py`, comportement inchangé) et le nouvel
+  export produits.
+- Orchestration lecture seule en `app/application/product_export.py` (colonnes
+  visibles, mise en forme des cellules, streaming/matérialisation) — routes minces.
+- `app/templates/product/list.html` : boutons « Export XLS » + « Imprimer »
+  portant les filtres courants (vue produits uniquement).
+- Tests : `tests/test_products_export_print.py` (droits admin, respect des filtres
+  q/famille/sous-ensemble/référence, colonnes utilisateur + champ personnalisé,
+  enrichissement réf, exclusion « Action », export = générateur paresseux,
+  vue imprimable + troncature).
+
 ## 1.7.0
 
 **feat(séries) : historique paginé des générations de numéros de série (Lot 2 mission import/export).**

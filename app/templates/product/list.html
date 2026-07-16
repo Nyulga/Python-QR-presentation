@@ -31,10 +31,17 @@
         <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
         {{ ui_edit("products.import_csv", "Importer CSV") }}
       </a>
-      {% if is_admin %}
-        <a class="ds-btn ds-btn-green ds-btn-sm" href="/serials/export">
+      {% if is_admin and not bundles_view %}
+        {# Export + impression de la VUE FILTRÉE (mêmes filtres + colonnes qu'à l'écran, Lot 3). #}
+        <a class="ds-btn ds-btn-green ds-btn-sm"
+           href="{{ path('/products/export', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter) }}">
           <span class="material-symbols-rounded" aria-hidden="true">download</span>
-          {{ ui_edit("products.export_active_csv", "Export actifs XLS") }}
+          {{ ui_edit("products.export_filtered_xls", "Export XLS") }}
+        </a>
+        <a class="ds-btn ds-btn-ghost ds-btn-sm" target="_blank" rel="noopener"
+           href="{{ path('/products/print', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter) }}">
+          <span class="material-symbols-rounded" aria-hidden="true">print</span>
+          {{ ui_edit("products.print_filtered", "Imprimer") }}
         </a>
       {% endif %}
     </div>

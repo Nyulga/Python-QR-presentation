@@ -48,15 +48,26 @@ from app.application.product import (
     reinitialiser_colonnes_produits,
     resoudre_alerte_produit,
 )
+from app.application.product_export import (
+    collect_product_print_rows,
+    column_headers,
+    data_columns,
+    iter_product_export_cells,
+    resolve_visible_product_columns,
+)
 from app.application.reference_labels import attach_reference_labels
 from app.web.routes.access_control import _public_feature_requires_login, _remember_login_redirect, require_web_user
 from app.web.routes.routing import filter_int, redirect_to
 from app.web.routes.rules_context import resolve_rules_family_context
+from app.web.routes.xls_export import xls_streaming_response
 
 router = APIRouter()
 settings = get_settings()
 
 PRODUCTS_PER_PAGE = 100
+# Vue imprimable : borne de sécurité (mémoire NAS) — au-delà, l'écran invite à
+# affiner les filtres ou à utiliser l'export XLS (non borné, en flux).
+PRODUCTS_PRINT_MAX_ROWS = 5000
 
 
 @router.get("/product", name="product_show")
@@ -220,6 +231,95 @@ async def products(
             "custom_values_by_product": field_repo.values_for_products(
                 [int(row["id"]) for row in product_rows]
             ),
+        },
+    )
+
+
+@router.get("/products/export", name="products_export")
+async def products_export(
+    request: Request,
+    q: str = "",
+    product_family: str = "",
+    product_type: str = "",
+    reference: str = "",
+    db: Session = Depends(get_db),
+):
+    """Export XLS de la **vue produits filtrée** (mêmes filtres + colonnes qu'à l'écran).
+
+    Reprend exactement les filtres de ``GET /products`` (décision Q1 : pas de
+    nouveaux filtres) et les colonnes configurées par l'utilisateur. Généré en
+    flux (aucune matérialisation de la liste, cf. audit A02).
+    """
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    search = str(q or "").strip()[:100]
+    product_family_filter = filter_int(product_family)
+    product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
+    columns = data_columns(resolve_visible_product_columns(db, user.id))
+    headers = column_headers(columns)
+    rows = iter_product_export_cells(
+        db,
+        search,
+        product_type_filter,
+        product_family_filter,
+        reference_filter,
+        columns,
+    )
+    return xls_streaming_response("innled_qr_produits_filtres.xls", headers, rows)
+
+
+@router.get("/products/print", name="products_print")
+async def products_print(
+    request: Request,
+    q: str = "",
+    product_family: str = "",
+    product_type: str = "",
+    reference: str = "",
+    db: Session = Depends(get_db),
+):
+    """Vue imprimable de la **vue produits filtrée** (mêmes filtres + colonnes).
+
+    Page épurée sans pagination + CSS ``@media print`` : l'utilisateur déclenche
+    l'impression navigateur (bouton « Imprimer » ou Ctrl-P). Bornée à
+    ``PRODUCTS_PRINT_MAX_ROWS`` pour la mémoire (décision Q2 : impression = vue
+    navigateur, pas de PDF serveur).
+    """
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    search = str(q or "").strip()[:100]
+    product_family_filter = filter_int(product_family)
+    product_type_filter = filter_int(product_type)
+    reference_filter = filter_int(reference)
+    columns = data_columns(resolve_visible_product_columns(db, user.id))
+    headers = column_headers(columns)
+    rows, truncated = collect_product_print_rows(
+        db,
+        search,
+        product_type_filter,
+        product_family_filter,
+        reference_filter,
+        columns,
+        PRODUCTS_PRINT_MAX_ROWS,
+    )
+    return render(
+        request,
+        "product/print.html",
+        {
+            "title": "Impression des produits",
+            "user": user,
+            "headers": headers,
+            "rows": rows,
+            "truncated": truncated,
+            "row_count": len(rows),
+            "max_rows": PRODUCTS_PRINT_MAX_ROWS,
+            # Filtres courants, pour le lien « Retour » vers la liste.
+            "query": search,
+            "product_family_filter": product_family_filter,
+            "product_type_filter": product_type_filter,
+            "reference_filter": reference_filter,
         },
     )
 
