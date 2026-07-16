@@ -78,6 +78,35 @@
 - 📏 Volumétrie réelle totale attendue : **~37 500 lignes** (27 100 détectées
   + ~10 300 TP470*/TP472* après correctif) — calibre les tests de charge C6.
 
+## Garantie « ZÉRO PERTE » (principe directeur PO, 2026-07-16 — NORMATIF)
+
+**Aucune information présente dans le fichier Excel ne doit être perdue à
+l'import.** Les deux informations les plus importantes : le **nom de la feuille**
+(= catégorie/modèle produit) et le **contenu des cellules**. Traduction en règles :
+
+1. **Colonnes sans entête mais avec des données** : entête synthétique
+   (`colonne_18`, …) au lieu d'être ignorées — le code actuel les ignore
+   (`_read_headers` : « colonnes sans entête ignorées ») → À CORRIGER.
+   État empirique 2026-07-16 : 0 donnée hors colonnes nommées sur les 10 feuilles
+   réelles testées (TP470* compris : 62 colonnes nommées en ligne 2) — la règle
+   est une assurance pour les fichiers FUTURS, pas un correctif de données.
+2. **Toute coupure de lecture est VISIBLE** : si l'arrêt anti-lignes-fantômes
+   (`empty_row_run`) ou le plafond (`max_rows`) interrompt une feuille, l'écran
+   d'analyse affiche un avertissement explicite (« feuille coupée à la ligne N ») —
+   jamais de troncature silencieuse. Le PO compare les comptes par feuille avec
+   Excel AVANT de valider.
+3. **Nom de feuille conservé par ligne** (`legacy_rows.sheet`, déjà acté) et
+   affiché en consultation — c'est la « catégorie ».
+4. **`data` JSON = toutes les cellules de la ligne**, y compris les colonnes non
+   mappées aux alias (serial/référence/désignation/client ne sont que des INDEX,
+   jamais un filtre).
+5. **Seule exception documentée** : les lignes AU-DESSUS de la ligne d'entêtes
+   (décor, ex. cellules `T4` de TP470*) — visibles à l'analyse via le n° de la
+   ligne d'entêtes retenue.
+6. **Test d'acceptation « fidélité »** (4B et re-vérifié C6) : sur chaque type de
+   feuille réelle, une ligne échantillon reconstruite depuis `data` JSON doit être
+   **cellule à cellule identique** au fichier Excel.
+
 ## Conséquences pour les tests (4B/4C/C6)
 
 Fixtures reproduisant la réalité : `.xlsm`, entêtes ligne 2, entêtes avec `\n`,
