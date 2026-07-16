@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.3
+
+**fix(seed) : le seed de référence pose désormais une référence de démo par sous-ensemble réel.**
+
+`scripts/seed_initial_reference_data.py` (`docker compose run --rm migrate
+seed-reference-data`) créait les familles et sous-ensembles mais aucune
+référence (`product_references`, 3e niveau du catalogue) — sur une base
+fraîchement migrée + seedée, la création de produit (`/products/create`)
+était donc bloquée dès la sélection d'un sous-ensemble par « Aucune référence
+disponible : un administrateur doit d'abord en créer une. » (règle métier
+« référence obligatoire »).
+
+- Ajout de `_REFERENCES` (code + désignation) et de la boucle de création
+  correspondante dans `seed_reference_data()`, même garantie d'idempotence
+  (*check-then-insert* par `code`, jamais d'écrasement d'une référence déjà
+  éditée par un administrateur) ;
+- une référence par sous-ensemble **réel** seulement (Tête T4, Rallonge T4,
+  Embase T4, Tête Muza, Caisson Muza, Muza Touch) — les deux sous-ensembles
+  sentinelles (« Numéro de série non affecté », « Article non créer »)
+  restent volontairement sans référence : le flux d'affectation les exclut
+  déjà de la règle « référence obligatoire », leur en poser une n'aurait
+  aucun effet utile.
+- `tests/test_seed_reference_data.py` étendu (compte des références créées,
+  idempotence, rattachement famille, absence sur les 2 sentinelles).
+
 ## 1.6.2
 
 **fix(fiche bundle publique) : lien mort des produits membres (410 Gone).**
