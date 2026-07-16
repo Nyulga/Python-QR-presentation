@@ -27,7 +27,7 @@
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ✅ 2026-07-16 (1 correctif) |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ✅ livré 2026-07-16 | 1.12.0 | ✅ 2026-07-16 |
-| 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ✅ livré 2026-07-16 | 1.13.0 | ⬜ |
+| 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ✅ livré 2026-07-16 | 1.13.0 | ✅ 2026-07-16 |
 
 > ⚠️ **PIVOT v4 (PO, 2026-07-16 après-midi)** : l'ancien Lot 4 (import production
 > fusion non destructive + colonnes inconnues) est ABANDONNÉ avant démarrage.
@@ -38,6 +38,20 @@
 > (coordinateur). Version finale : **1.13.0** (base 1.6.3 au départ).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 5 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif —
+  **MISSION A COMPLÈTE (9/9 lots livrés et revus), prête pour PR.**
+  Vérifié : 56 tests re-joués verts sur les 3 suites enrichies, ruff global
+  propre, `docker compose config` valide (stubs env), bump 1.13.0 complet,
+  doc ops `LEGACY_DB_OPERATIONS.md` + PROD_CHECKLIST §7ter + provisioning §8 +
+  dump backup Legacy câblé (pattern PR #44). Le smoke navigateur en conditions
+  réelles (serveur + MariaDB éphémères) a validé les 3 parcours de bout en bout,
+  dont le correctif anti-forgeage du 4C. Gap backup portail détecté au passage :
+  traité HORS mission (PR #44, vérifiée et ouverte par le coordinateur).
+  Dette assumée documentée : purge du staging d'upload best-effort (même nature
+  que la dette sessions portail). ⚠️ Coordination merge : PR #44 et cette branche
+  touchent le même bloc compose (service backup) — le second à merger portera un
+  petit conflit, résolution par le coordinateur.
 
 - **2026-07-16 — Lot 5 (Sonnet 5, DERNIER LOT)** : couverture transverse +
   documentation d'exploitation NAS pour la base Legacy + smoke navigateur des
