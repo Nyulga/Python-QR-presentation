@@ -26,7 +26,7 @@
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
 | R0 | Setup + re-vérification inventaire post-merge | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
-| R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ⬜ à faire | | ⬜ |
+| R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ⬜ à faire | | ⬜ |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,62 @@
 
 ## Journal
 
+- **2026-07-17 — Revue R1 (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif
+  de fond appliqué par le coordinateur. Qualité du socle excellente : migration
+  0021 (seed AVANT la FK, seed FIGÉ dans la migration sans import du code,
+  downgrade documenté), résolveur domaine pur immuable (cache par requête,
+  refus journalisé des clés inconnues, superadmin par code), fixture minimale
+  (noms de rôles seuls, zéro assertion modifiée).
+  **Correctif (violation D5 en germe)** : le seed accordait `produits.importer`
+  au rôle `admin` — or depuis la mission A, TOUTES les surfaces d'import de
+  fichiers sont superadmin-only (import production supprimé, catalogue+Legacy
+  superadmin). Un mapping R2 l'aurait silencieusement rendue à l'admin. Retirée
+  du seed (admin = 6+13) + test aligné + consigne explicite ajoutée au brief R2
+  (`produits.importer`/`legacy.administrer` = accordées à AUCUN rôle seedé).
+  **Vérdict empirique** : suite COMPLÈTE 809 passed / 29 skipped (36 min) —
+  l'unique échec était un artefact de la correction appliquée pendant le run
+  (fichiers réédités en cours de collecte) ; le test de migration rejoué seul
+  ensuite : vert. Ruff propre, bump 1.14.0 complet.
+  **Rappels process exécuteurs (à respecter au R2)** : (1) committer son lot
+  (règle 3 — le travail était resté non committé, commit fait par le
+  coordinateur) ; (2) ne marquer « livré » qu'avec la suite complète VERTE
+  CONFIRMÉE (règle 5), pas « en cours de validation ». Feu vert R2.
+
+- **2026-07-17 — R1 (exécuteur, Opus 4.8)** : socle RBAC livré, **iso-comportement**
+  (aucun guard basculé — c'est le R2). **Version 1.13.0 → 1.14.0** (minor : pyproject
+  + `app/__init__.py` + CHANGELOG).
+  - **Nouveau `app/domain/permissions.py`** : registre canonique des **26** permissions
+    métier groupées par domaine + libellés FR (`ALL_PERMISSIONS`,
+    `is_known_permission`, `permission_label`). Clé inconnue = refus, jamais d'accès
+    par défaut.
+  - **Modèles** (`app/domain/models.py`) : `Role` (name unique, `is_system`) +
+    `RolePermission` (`UNIQUE(role_id, permission)`, FK CASCADE). `users.role` :
+    Enum → `VARCHAR(50)` + FK `roles.name` `ON UPDATE CASCADE` (on garde le NOM en
+    clair — lisibilité des logs).
+  - **Migration `0021`** (chaîne principale, `Revises: 0020`) : crée les 2 tables,
+    convertit `users.role`, pose la FK, **sème les 3 rôles système iso-existant** :
+    `superadmin` = 0 ligne (tout par code), `operateur` = 6 permissions
+    (ex-`SCAN_ROLES`), `admin` = 6 + 14 (ex-`ADMIN_ROLES`). Downgrade réversible
+    (retour Enum + DROP). Cartographie tirée du **grep réel des guards** (web + API),
+    pas de la seule fiche.
+  - **`PermissionResolver`** (`app/domain/services/permission_resolver.py`) +
+    **`RoleRepository`** (`app/domain/repositories/role.py`, `permission_map()` en
+    1 requête) : instantané immuable construit 1×/requête = « cache par requête »,
+    aucun SQL par check ; `superadmin` court-circuité.
+  - **Schéma** : `roles`/`role_permissions` ajoutées à `REQUIRED_MAIN_TABLES` (27).
+  - **Fixture** : `tests/conftest_mariadb.py` sème les 3 rôles système après
+    `create_all` (la FK `users.role` l'exige ; ce n'est PAS une modif d'assertion).
+  - **Tests** : `test_permissions_registry.py`, `test_permission_resolver.py`
+    (purs + intégration SQLite : superadmin=tout, rôle inconnu=rien, permission
+    inconnue refusée+journalisée, cache), `test_roles_migration.py` (MariaDB réelle :
+    seed exact rôle×permission, `users.role` varchar+FK, downgrade). **`ruff` propre**,
+    `test_roles_migration` + `test_alembic_no_drift` **verts** (modèle↔migration sans
+    dérive), 60 tests MariaDB (fixture) verts. Suite SQLite complète en cours de
+    validation finale.
+  - **Points pour le R2** : basculer les 3 guards sur `permission=…` via un
+    `PermissionResolver` construit 1×/requête depuis `RoleRepository.permission_map`.
+    Fix critique `auth.py:57` = `mobile.acces`. Cartographie tier→permission figée
+    dans le seed 0021 (annexe route→permission à produire au R2 pour la matrice R5).
 - **2026-07-16 — R0 (coordinateur, Fable 5)** : worktree `D:/feat-roles` créé depuis
   `origin/main` @ `f57daba` (v1.13.0, missions A + PR #44 mergées). Inventaire des
   permissions RE-VÉRIFIÉ post-merge (chiffres et périmètre dans l'en-tête de la

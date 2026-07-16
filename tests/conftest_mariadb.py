@@ -44,6 +44,20 @@ def mariadb_engine():
                 conn.execute(text("SET NAMES utf8mb4"))
             Base.metadata.create_all(engine)
 
+            # RBAC (migration 0021) : ``users.role`` porte désormais une FK vers
+            # ``roles.name``. ``create_all`` ne sème pas de données ; on insère donc
+            # les 3 rôles système pour que les nombreux tests qui créent des
+            # utilisateurs (``User(role="admin")``…) satisfassent la contrainte,
+            # exactement comme en production après le seed de la migration.
+            with engine.begin() as conn:
+                for role_name in ("superadmin", "admin", "operateur"):
+                    conn.execute(
+                        text(
+                            "INSERT INTO roles (name, is_system) VALUES (:name, 1)"
+                        ),
+                        {"name": role_name},
+                    )
+
             yield engine
             engine.dispose()
     except Exception as exc:

@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.14.0
+
+**feat(RBAC) : les rôles deviennent des données — modèle, migration 0021 et résolveur (mission « rôles personnalisables », Lot R1).**
+
+Premier lot de la mission RBAC : poser le socle sans RIEN changer au
+comportement des 3 rôles système (non-régression absolue). Aucun guard n'est
+encore basculé (c'est le Lot R2) ; le code lit toujours `user.role` comme une
+chaîne et les 3 valeurs historiques restent valides.
+
+- **Registre canonique des permissions** (`app/domain/permissions.py`, nouveau) :
+  26 capacités métier groupées par domaine avec libellés français
+  (`ALL_PERMISSIONS`, `is_known_permission`, `permission_label`). Une clé
+  inconnue est toujours refusée — jamais d'accès par défaut.
+- **Modèle de données** (`app/domain/models.py`) : nouvelles entités `Role`
+  (nom unique, `is_system`) et `RolePermission` (une ligne par permission,
+  `UNIQUE(role_id, permission)`). `users.role` passe de l'Enum figé à une chaîne
+  `VARCHAR(50)` référençant `roles.name` (FK `ON UPDATE CASCADE`) — on garde le
+  nom du rôle en clair pour la lisibilité des journaux.
+- **Migration `0021`** (`alembic/versions/0021_roles_permissions.py`) : crée les
+  2 tables, convertit `users.role`, pose la FK et **sème les 3 rôles système à
+  iso-comportement** : `superadmin` sans aucune ligne (toutes permissions par
+  code), `operateur` avec les 6 permissions « tout utilisateur connecté »,
+  `admin` avec ces 6 + les 14 permissions d'administration courante. Downgrade
+  réversible (retour Enum + suppression des 2 tables).
+- **Résolveur** (`app/domain/services/permission_resolver.py`, nouveau) :
+  `PermissionResolver` traduit un rôle en ensemble de permissions
+  (`superadmin` = tout) et répond à `has(role, permission)`. Instantané immuable
+  construit une fois par requête depuis `RoleRepository.permission_map`
+  (`app/domain/repositories/role.py`, nouveau) — aucun SQL par vérification.
+- **Validation de schéma** : `roles` et `role_permissions` ajoutées aux tables
+  requises du schéma principal (27 tables).
+- **Tests** : registre (vocabulaire, doublons, complétude), résolveur (superadmin
+  = tout, rôle inconnu = rien, permission inconnue refusée + journalisée, cache
+  par requête), migration réelle MariaDB (seed exact par rôle × permission,
+  `users.role` en VARCHAR + FK, downgrade). Suite existante inchangée.
+
 ## 1.13.0
 
 **test(mission import/export) : couverture transverse + documentation d'exploitation NAS (Lot 5, dernier lot — mission complète).**

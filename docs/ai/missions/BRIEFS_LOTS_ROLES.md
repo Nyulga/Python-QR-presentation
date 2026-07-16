@@ -59,6 +59,11 @@ comportent EXACTEMENT comme avant (c'est LE critère de revue).
   permission=...)` — signature rôles conservée le temps de la migration puis
   retirée en fin de lot. Refus → `security_events` `access_denied_permission`
   (même canal que `access_denied_role`).
+- ⚠️ **Consigne de revue R1 (D5)** : les routes d'import de fichiers restent
+  superadmin-only — import catalogue (`referentiel.py`) → `produits.importer`
+  et admin Legacy (`legacy_admin.py`) → `legacy.administrer` : ces deux
+  permissions ne sont accordées à AUCUN rôle seedé (superadmin passe par code).
+  Ne JAMAIS les mapper vers une permission du seed admin.
 - **Mapping mécanique des 27 fichiers** (inventaire R0 en tête de fiche) :
   chaque `("superadmin",)`/`ADMIN_ROLES`/`SCAN_ROLES` remplacé par SA permission
   (annexe : produire le tableau route → permission dans le commit, il servira à

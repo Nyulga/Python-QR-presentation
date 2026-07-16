@@ -30,10 +30,12 @@ from alembic.script import ScriptDirectory
 _PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 _ALEMBIC_INI = _PROJECT_ROOT / "alembic.ini"
 
-# Tables que le schéma principal DOIT contenir (25 tables ORM).
+# Tables que le schéma principal DOIT contenir (27 tables ORM).
 REQUIRED_MAIN_TABLES: frozenset[str] = frozenset(
     {
         "users",
+        "roles",
+        "role_permissions",
         "product_families",
         "sous_ensemble_produit",
         "app_settings",
