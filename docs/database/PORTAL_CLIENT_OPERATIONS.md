@@ -137,6 +137,14 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
 
 ## 7. Dette opérationnelle connue
 
+> **Point comblé le 2026-07-16 :** la base portail est désormais incluse dans la
+> sauvegarde quotidienne. Le service `apsys-backup` dumpe `apsys_qr_portal` (4e
+> dump, aux côtés principale/archive/miroir), activé via `MYSQL_PORTAL_*` dans
+> `.env.backup` — cf. `docker-compose.yml` (bloc « Dump base PORTAIL ») et
+> `docs/database/SQL_PRIVILEGES_MODEL.md` (le compte `apsys_qr_backup` avait déjà
+> le `SELECT` sur les quatre bases ; seul le script de dump ne s'en servait pas
+> encore). Gap détecté lors du Lot 5 de la mission import/export.
+
 - **Purge des sessions expirées non planifiée** : `PortalSessionService.purge_expired()`
   (`SqlPortalSessionRepository.delete_expired`, compte `apsys_portal_public` déjà habilité au
   `DELETE` nécessaire) existe mais n'est appelée par AUCUNE route, script ou tâche planifiée —
