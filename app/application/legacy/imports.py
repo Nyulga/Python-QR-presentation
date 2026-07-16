@@ -58,6 +58,9 @@ class SheetAnalysis:
     row_count: int
     serial_column: str | None  # entête d'origine détectée comme n° de série
     serial_detected: bool = field(default=False)
+    header_row: int = 0        # n° de la ligne d'entêtes retenue (décor au-dessus visible)
+    truncated: bool = False    # plafond dur atteint -> lecture coupée (à AFFICHER)
+    truncated_at: int = 0      # n° de ligne physique où la coupure a eu lieu
 
 
 def _normalize(header: str) -> str:
@@ -133,17 +136,20 @@ def analyze_workbook(
     parser = ExcelParser()
     analyses: list[SheetAnalysis] = []
     for name in parser.sheet_names(file_bytes):
-        headers, rows = parser.read_sheet(
+        result = parser.read_sheet(
             file_bytes, name, max_rows=max_rows, empty_row_run=empty_row_run
         )
-        serial_column = _resolve_field_keys(headers)["serial"] if headers else None
+        serial_column = _resolve_field_keys(result.headers)["serial"] if result.headers else None
         analyses.append(
             SheetAnalysis(
                 name=name,
-                headers=headers,
-                row_count=len(rows),
+                headers=result.headers,
+                row_count=len(result.rows),
                 serial_column=serial_column,
                 serial_detected=serial_column is not None,
+                header_row=result.header_row,
+                truncated=result.truncated,
+                truncated_at=result.truncated_at,
             )
         )
     return analyses
@@ -160,13 +166,13 @@ def _build_payload(
     for name in selected_sheets:
         if name not in available:
             continue  # feuille inconnue (payload forgé) — ignorée
-        headers, rows = parser.read_sheet(
+        result = parser.read_sheet(
             file_bytes, name, max_rows=max_rows, empty_row_run=empty_row_run
         )
-        if not headers:
+        if not result.headers:
             continue
-        headers_by_sheet[name] = headers
-        prepared.extend(_prepare_sheet_rows(name, headers, rows))
+        headers_by_sheet[name] = result.headers
+        prepared.extend(_prepare_sheet_rows(name, result.headers, result.rows))
     return headers_by_sheet, prepared
 
 

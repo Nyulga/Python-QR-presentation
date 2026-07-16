@@ -43,6 +43,7 @@
               <tr>
                 <th style="width:60px">{{ ui_edit("legacy_analyze.col_keep", "Importer") }}</th>
                 <th>{{ ui_edit("legacy_analyze.col_sheet", "Feuille") }}</th>
+                <th>{{ ui_edit("legacy_analyze.col_headerrow", "Entêtes") }}</th>
                 <th>{{ ui_edit("legacy_analyze.col_rows", "Lignes") }}</th>
                 <th>{{ ui_edit("legacy_analyze.col_serial", "Colonne n° de série") }}</th>
                 <th>{{ ui_edit("legacy_analyze.col_headers", "Colonnes détectées") }}</th>
@@ -50,14 +51,24 @@
             </thead>
             <tbody>
               {% for sheet in sheets %}
-                <tr>
+                <tr{% if sheet.truncated %} style="background:#fff4e5"{% endif %}>
                   <td style="text-align:center">
                     <input type="checkbox" name="sheets[]" value="{{ sheet.name }}"
                            {% if sheet.serial_detected %}checked{% endif %}
                            {% if sheet.row_count == 0 %}disabled{% endif %}>
                   </td>
                   <td><strong>{{ sheet.name }}</strong></td>
-                  <td>{{ sheet.row_count }}</td>
+                  <td style="font-size:12px;color:var(--text-muted)">
+                    {% if sheet.header_row %}{{ ui_text("legacy_analyze.row_prefix", "ligne") }} {{ sheet.header_row }}{% else %}—{% endif %}
+                  </td>
+                  <td>
+                    {{ sheet.row_count }}
+                    {% if sheet.truncated %}
+                      <span class="pg-chip pg-chip-red" title="{{ ui_text('legacy_analyze.truncated_title', 'Comparez avec Excel avant de valider.') }}">
+                        <span class="pg-chip-dot"></span>{{ ui_text("legacy_analyze.truncated", "coupée à la ligne") }} {{ sheet.truncated_at }}
+                      </span>
+                    {% endif %}
+                  </td>
                   <td>
                     {% if sheet.serial_column %}
                       <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ sheet.serial_column }}</span>
@@ -72,6 +83,9 @@
               {% endfor %}
             </tbody>
           </table>
+          <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">
+            {{ ui_help("legacy_analyze.zero_loss_hint", "Toutes les cellules du fichier sont conservées (les colonnes sans entête reçoivent un nom « colonne_N »). Une feuille « coupée » signale que le plafond de lecture a été atteint : comparez son compte de lignes avec Excel avant de valider.") }}
+          </p>
         </div>
 
         <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">

@@ -51,19 +51,21 @@ def test_parser_detects_header_on_first_nonempty_row():
 
     # Ligne 1 vide (comme les fichiers INNLED) : entêtes en ligne 2.
     data = _wb_bytes({"TP458B": [[], ["Serial Number", "Client"], ["sn1", "KAISER"]]})
-    headers, rows = ExcelParser().read_sheet(data, "TP458B")
-    assert headers == ["Serial Number", "Client"]
-    assert rows == [{"Serial Number": "sn1", "Client": "KAISER"}]
+    result = ExcelParser().read_sheet(data, "TP458B")
+    assert result.headers == ["Serial Number", "Client"]
+    assert result.rows == [{"Serial Number": "sn1", "Client": "KAISER"}]
+    # Ligne d'entêtes retenue = ligne 2 (le décor/vide au-dessus est visible).
+    assert result.header_row == 2
 
 
 def test_parser_flattens_multiline_headers():
     from app.domain.services import ExcelParser
 
     data = _wb_bytes({"MZ200B": [["Serial\nNumber", "N° de\n commande"], ["s1", "C1"]]})
-    headers, rows = ExcelParser().read_sheet(data, "MZ200B")
+    result = ExcelParser().read_sheet(data, "MZ200B")
     # Retours à la ligne + espaces multiples aplatis en un seul espace.
-    assert headers == ["Serial Number", "N° de commande"]
-    assert rows[0]["Serial Number"] == "s1"
+    assert result.headers == ["Serial Number", "N° de commande"]
+    assert result.rows[0]["Serial Number"] == "s1"
 
 
 def test_parser_stops_after_consecutive_empty_rows():
@@ -71,18 +73,48 @@ def test_parser_stops_after_consecutive_empty_rows():
 
     rows = [["Serial"], ["a"], ["b"]] + [[None]] * 5 + [["ghost"]]
     data = _wb_bytes({"S": rows})
-    # empty_row_run=3 : lecture stoppée avant la ligne « ghost » située après le trou.
-    headers, read = ExcelParser().read_sheet(data, "S", empty_row_run=3)
-    assert headers == ["Serial"]
-    assert [r["Serial"] for r in read] == ["a", "b"]
+    # empty_row_run=3 : lecture stoppée (fin de données) — « ghost » après le trou ignoré.
+    result = ExcelParser().read_sheet(data, "S", empty_row_run=3)
+    assert result.headers == ["Serial"]
+    assert [r["Serial"] for r in result.rows] == ["a", "b"]
+    # L'arrêt anti-lignes-fantômes n'est PAS une troncature (fin de données normale).
+    assert result.truncated is False
 
 
-def test_parser_caps_rows_per_sheet():
+def test_parser_caps_rows_and_flags_truncation():
     from app.domain.services import ExcelParser
 
     data = _wb_bytes({"S": [["Serial"]] + [[f"n{i}"] for i in range(10)]})
-    headers, read = ExcelParser().read_sheet(data, "S", max_rows=4)
-    assert len(read) == 4
+    result = ExcelParser().read_sheet(data, "S", max_rows=4)
+    assert len(result.rows) == 4
+    # Plafond dur atteint alors qu'il reste des données -> coupure SIGNALÉE.
+    assert result.truncated is True
+    assert result.truncated_at > 0
+
+
+def test_parser_zero_loss_synthesizes_header_for_unnamed_column_with_data():
+    """Garantie zéro perte : une colonne sans entête mais avec données est conservée."""
+    from app.domain.services import ExcelParser
+
+    # Ligne 1 vide ; ligne 2 = entêtes (colonne 2 sans entête) ; données en col 2.
+    data = _wb_bytes({"S": [[], ["Serial", "", "Client"], ["s1", "extra", "KAISER"]]})
+    result = ExcelParser().read_sheet(data, "S")
+    assert result.headers == ["Serial", "colonne_2", "Client"]
+    # La cellule de la colonne sans entête n'est PAS perdue.
+    assert result.rows[0]["colonne_2"] == "extra"
+
+
+def test_parser_fidelity_cell_by_cell():
+    """Test d'acceptation « fidélité » : data reconstruit == cellules du fichier."""
+    from app.domain.services import ExcelParser
+
+    source = ["SN/Base", "Référence", "Client", "Version PCB", "SN/Cell1"]
+    values = ["MZ001", "TPN52", "KAISER ", "v3", "cell-a"]
+    data = _wb_bytes({"MZ200B": [[], source, values]})
+    result = ExcelParser().read_sheet(data, "MZ200B")
+    # Chaque cellule est restituée à l'identique (espaces compris pour les valeurs).
+    assert result.headers == source
+    assert result.rows[0] == dict(zip(source, values, strict=False))
 
 
 def test_parser_lists_sheet_names():

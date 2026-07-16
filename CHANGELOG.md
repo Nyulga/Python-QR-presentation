@@ -43,13 +43,22 @@ Alembic dédiée, service compose, envs, feature flag). Conforme à
   — `parse()` (Lot 4A) **inchangé**.
 - **Import en 2 temps** (`app/application/legacy/`, `app/web/routes/legacy_admin.py`,
   guard `("superadmin",)`, CSRF) : upload → **analyse** (chaque feuille : entêtes,
-  nb de lignes réelles, colonne n° de série détectée, feuilles à n° série
-  pré-cochées) → **sélection** des feuilles → **validation**. Le fichier est mis
-  en attente côté serveur (staging) entre les 2 étapes. Remplacement ciblé (P2)
-  et suppression (cascade) d'UN jeu de données. Détection du n° de série
-  principal par alias (`SN/Base`, `SN/Plate`, `Serial Number`…), n° secondaires
-  conservés dans `data`. État neutre si base non configurée. Lien de nav
-  superadmin (`base.html`).
+  ligne d'entêtes retenue, nb de lignes réelles, colonne n° de série détectée,
+  feuilles à n° série pré-cochées) → **sélection** des feuilles → **validation**.
+  Le fichier est mis en attente côté serveur (staging) entre les 2 étapes.
+  Remplacement ciblé (P2) et suppression (cascade) d'UN jeu de données. Détection
+  du n° de série principal par alias (`SN/Base`, `SN/Plate`, `Serial Number`…),
+  n° secondaires conservés dans `data`. État neutre si base non configurée. Lien
+  de nav superadmin (`base.html`).
+- **Garantie « zéro perte »** (principe directeur PO, normatif) : aucune cellule
+  du fichier n'est perdue à l'import. Une colonne **sans entête mais avec des
+  données** reçoit une entête **synthétique** (`colonne_N`) au lieu d'être
+  ignorée ; les valeurs de `data` sont **verbatim** (espace final significatif
+  « KAISER » conservé — seules les colonnes indexées sont normalisées) ; toute
+  **coupure** de lecture (plafond dur `max_rows`) est **affichée** à l'analyse
+  (« coupée à la ligne N »), jamais silencieuse ; la **ligne d'entêtes** retenue
+  est affichée (les lignes de décor au-dessus restent visibles). Test
+  d'acceptation de **fidélité cellule à cellule** sur des feuilles réalistes.
 - **Déploiement** : service compose `legacy-migrate` (profile tools, compte DDL
   dédié) + `.env.legacy-migrate.example` (doc ops NAS complète au Lot 5).
 - Tests : `tests/test_legacy_migrations.py` (head, tables couvertes, URL, cycle
