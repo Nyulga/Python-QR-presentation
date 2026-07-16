@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.models import (
@@ -57,6 +57,21 @@ class SerialGenerationRepository:
             .where(SerialGeneration.created_by_user_id == user.id)
             .order_by(SerialGeneration.created_at.desc(), SerialGeneration.id.desc())
             .limit(1)
+        )
+
+    def count_all(self) -> int:
+        """Nombre total de generations, pour la pagination de l'historique."""
+        return self.db.scalar(select(func.count(SerialGeneration.id))) or 0
+
+    def list_paginated(self, limit: int, offset: int) -> list[SerialGeneration]:
+        """Historique des generations, tri antichronologique, page par page."""
+        return list(
+            self.db.scalars(
+                select(SerialGeneration)
+                .order_by(SerialGeneration.created_at.desc(), SerialGeneration.id.desc())
+                .limit(limit)
+                .offset(offset)
+            ).all()
         )
 
     def items(self, generation_id: int) -> list[SerialGenerationItem]:

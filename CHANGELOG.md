@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.7.0
+
+**feat(séries) : historique paginé des générations de numéros de série (Lot 2 mission import/export).**
+
+Nouvelle page `GET /serials/generations` (onglet Générer → « Historique des
+générations ») listant, tri antichronologique et paginé (50/page), les
+générations passées : date, auteur, préfixe, plage de numéros, quantité. Par
+ligne, re-téléchargement direct du XLS et régénération du PDF étiquettes L6008
+(saisie du nom produit au moment du téléchargement, comportement inchangé —
+routes existantes `serials_generation_export`/`serials_generation_labels`,
+non modifiées).
+
+- `app/domain/repositories/serial.py` : `SerialGenerationRepository.count_all`
+  et `.list_paginated` (tri `created_at desc, id desc`).
+- `app/web/routes/serial.py` : route `GET /serials/generations`
+  (`ADMIN_ROLES`, pagination façon `quality.py`/`logistique.py`).
+- `app/templates/serial/generations.html` : nouveau template (famille visuelle
+  des pages « bons de livraison » / « fiches de fin de fab » — `ds-panel`,
+  `ds-table`, pager `pg-pager`).
+- `app/templates/serial/generate.html` : lien d'accès « Historique des
+  générations » dans l'en-tête.
+- Tests : `tests/test_serials_generations_route.py` (guard de rôle, état vide,
+  contenu de la liste, tri antichronologique, pagination).
+
 ## 1.6.4
 
 **chore(ui): retrait du bouton « Export complet » de l'onglet Générer (Lot 1 mission import/export).**

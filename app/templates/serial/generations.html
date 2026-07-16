@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "serial.generations_title" %}
+{% set page_band_title_default = "Historique des générations" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("serial.generations_subtitle", "Retrouve les PDF d'étiquettes et les exports XLS des générations de numéros de série passées.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/serials/generate">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("serial.generations_back", "Générer") }}
+      </a>
+    </div>
+  </div>
+
+  {# ── Liste ── #}
+  {% if generations %}
+    <div class="ds-panel">
+      <table class="ds-table">
+        <thead>
+          <tr>
+            <th>{{ ui_edit("serial.generations_col_date", "Date") }}</th>
+            <th>{{ ui_edit("serial.generations_col_author", "Auteur") }}</th>
+            <th>{{ ui_edit("serial.generations_col_prefix", "Préfixe") }}</th>
+            <th>{{ ui_edit("serial.generations_col_range", "Plage") }}</th>
+            <th>{{ ui_edit("serial.generations_col_quantity", "Quantité") }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for generation in generations %}
+            <tr>
+              <td style="white-space:nowrap">{{ generation.created_at | local_datetime }}</td>
+              <td>{{ generation.created_by_username or "" }}</td>
+              <td>{{ generation.prefix or "" }}</td>
+              <td>
+                {% if generation.first_serial and generation.last_serial %}
+                  {{ generation.first_serial }} → {{ generation.last_serial }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>{{ generation.quantity }}</td>
+              <td style="white-space:nowrap;text-align:right">
+                <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/serials/generations/{{ generation.id }}/export">
+                  <span class="material-symbols-rounded" aria-hidden="true">download</span>
+                  XLS
+                </a>
+                <form class="gen-export-row" style="display:inline-flex;gap:6px" method="get" action="/serials/generations/{{ generation.id }}/labels">
+                  <input type="text" name="produit" list="productFamilyOptions"
+                         placeholder="{{ ui_text('serial.label_product_placeholder', 'Famille produit ou saisie libre') }}"
+                         maxlength="40" autocomplete="off" style="width:180px"
+                         aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
+                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
+                    <span class="material-symbols-rounded" aria-hidden="true">label</span>
+                    {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <datalist id="productFamilyOptions">
+      {% for family in product_families %}<option value="{{ family }}"></option>{% endfor %}
+    </datalist>
+
+    {% if total_pages > 1 %}
+      <nav class="pg-pager" aria-label="{{ ui_text('serial.generations_pagination_label', 'Pagination historique des générations') }}">
+        {% if has_previous_page %}
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/serials/generations', page=previous_page) }}">{{ ui_edit("products.previous", "Précédent") }}</a>
+        {% else %}
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.previous", "Précédent") }}</span>
+        {% endif %}
+        <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+        {% if has_next_page %}
+          <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/serials/generations', page=next_page) }}">{{ ui_edit("products.next", "Suivant") }}</a>
+        {% else %}
+          <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">{{ ui_edit("products.next", "Suivant") }}</span>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
+      {{ ui_edit("serial.generations_empty", "Aucune génération de numéros de série pour le moment.") }}
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

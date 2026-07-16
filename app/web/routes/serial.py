@@ -56,6 +56,7 @@ router = APIRouter()
 settings = get_settings()
 
 DEFAULT_SERIAL_QUANTITY = 189
+SERIAL_GENERATIONS_PER_PAGE = 50
 
 
 def _serial_url(serial: str, db: Session) -> str:
@@ -163,6 +164,50 @@ async def serials_generate_store(request: Request, db: Session = Depends(get_db)
     request.session["generate_message"] = f"{len(serials)} numero(s) genere(s)."
     request.session["generate_errors"] = errors
     return redirect_to("/serials/generate")
+
+
+@router.get("/serials/generations", name="serials_generations")
+async def serials_generations(
+    request: Request,
+    page: int = 1,
+    db: Session = Depends(get_db),
+):
+    """Historique paginé des générations de numéros de série (D2)."""
+
+    user = require_web_user(request, db, ADMIN_ROLES)
+    if isinstance(user, RedirectResponse):
+        return user
+    generations = SerialGenerationRepository(db)
+    total = generations.count_all()
+    total_pages = max(1, (total + SERIAL_GENERATIONS_PER_PAGE - 1) // SERIAL_GENERATIONS_PER_PAGE)
+    current_page = min(max(int(page or 1), 1), total_pages)
+    offset = (current_page - 1) * SERIAL_GENERATIONS_PER_PAGE
+    rows = generations.list_paginated(SERIAL_GENERATIONS_PER_PAGE, offset)
+    # Familles produit proposees pour le nom imprime sur les etiquettes au
+    # re-telechargement (meme datalist que la page Generer).
+    product_families = [
+        row["name"] for row in CategoryRepository(db).family_rows() if row.get("name")
+    ]
+    return render(
+        request,
+        "serial/generations.html",
+        {
+            "title": "Historique des générations de numéros",
+            "user": user,
+            "role": user.role,
+            "is_admin": user.role in ADMIN_ROLES,
+            "generations": rows,
+            "product_families": product_families,
+            "page": current_page,
+            "per_page": SERIAL_GENERATIONS_PER_PAGE,
+            "total_pages": total_pages,
+            "total_generations": total,
+            "has_previous_page": current_page > 1,
+            "has_next_page": current_page < total_pages,
+            "previous_page": max(1, current_page - 1),
+            "next_page": min(total_pages, current_page + 1),
+        },
+    )
 
 
 @router.get("/serials/manage", name="serials_manage")
