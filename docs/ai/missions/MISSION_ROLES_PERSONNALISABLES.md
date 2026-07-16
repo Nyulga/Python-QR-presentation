@@ -75,6 +75,12 @@ et leur donner **plus ou moins de droits**, au lieu des trois rôles figés actu
    gestion des rôles elle-même.
 4. **Miroir public / portail** : les comptes du portail client (base `apsys_qr_portal`)
    sont un système d'auth SÉPARÉ — hors périmètre, ne pas toucher.
+5. **Comparaisons de rôles HORS guards** (repérées au fil des revues — le Lot R2 doit
+   les balayer par grep, pas seulement les guards) :
+   `SerialGenerationRepository.find_for_export` (`app/domain/repositories/serial.py`)
+   compare `user.role in ("superadmin", "admin")` en couche domaine ;
+   `app/core/templating.py:194-195` ; `RolePolicy.is_admin` ; et tout `user.role ==` /
+   `in ADMIN_ROLES` résiduel dans routes et templates.
 
 ---
 

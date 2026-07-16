@@ -21,12 +21,24 @@
 |---|---|---|---|---|---|
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
-| 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ⬜ |
+| 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4 | Import Excel/réf/fusion/colonnes + verrou superadmin (D4+D5) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc déploiement | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 2 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  Diff conforme au brief : repo pur (`count_all`/`list_paginated`), route mince
+  read-only guardée `ADMIN_ROLES`, pagination bornée (page clampée 1..total_pages),
+  routes `labels`/`export` existantes NON modifiées, formulaire « nom produit »
+  fidèle au comportement Générer (datalist familles + saisie libre, param `produit`
+  conforme à la signature de la route). Cohérence droits vérifiée :
+  `find_for_export` autorise tout admin/superadmin → aucun 404 surprise depuis la
+  page (elle-même ADMIN_ROLES). Bump complet (pyproject + __init__ + CHANGELOG,
+  leçon Lot 1 appliquée). Re-vérifié empiriquement : 9 passed (5 nouveaux + 4
+  non-régression), ruff propre. Au passage : comparaison de rôles en dur dans
+  `find_for_export` (couche domaine) ajoutée aux pièges de la fiche RBAC. Feu vert Lot 3.
 
 - **2026-07-16 — Lot 2 (Sonnet 5)** : nouvelle route `GET /serials/generations`
   (`ADMIN_ROLES`) + `SerialGenerationRepository.count_all`/`.list_paginated`
