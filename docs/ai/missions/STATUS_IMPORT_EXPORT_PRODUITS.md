@@ -24,7 +24,7 @@
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
-| 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ⬜ |
+| 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,25 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 4B (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  Le lot le plus lourd de la mission, livré avec les 4 amendements intégrés (chacun
+  son commit correctif — exemplaire). Contre-vérifications indépendantes :
+  (1) **Test d'acceptation sur les 3 classeurs RÉELS du PO : PASSÉ** —
+  TP470N&472N détectée (8 051 lignes, `Serial Number`), TP470B&472B (2 264),
+  **total 37 422 lignes** (fourchette prédite ~37 500), 38+7+2 feuilles détectées,
+  feuilles utilitaires non pré-cochées ; (2) **fidélité verbatim** : `'KAISER '`
+  conservé avec son espace final, entêtes ligne 2, dates lisibles ;
+  (3) **isolation** : zéro référence aux modèles de la base principale dans tout
+  le code legacy, `alembic/versions` INTACT (0021 toujours libre pour le RBAC),
+  chaîne `alembic/legacy` 0001 dédiée ; (4) guards `("superadmin",)` + CSRF sur
+  les 3 POST, transactions atomiques par `engine.begin()` dans le repository
+  legacy (session dédiée, pas de commit en présentation) ; (5) 42 tests re-joués
+  verts (24 legacy + 18 catalogue/parseur partagé), ruff propre, bump 1.10.0
+  complet. Décision staging validée (table `legacy_upload_staging` token+TTL,
+  compatible conteneur read-only). ℹ️ À suivre (non bloquant) : analyse du
+  classeur 7,1 Mo passée de 46 s à 75 s avec la règle d'entêtes dense + verbatim —
+  acceptable pour un import superadmin, à surveiller au C6. Feu vert Lot 4C.
 
 - **2026-07-16 — Lot 4B (Opus 4.8)** : base Legacy séparée `apsys_qr_legacy` +
   import Excel **multi-feuilles en 2 temps** (D6-legacy socle). Commit `c5f4eda`
