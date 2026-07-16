@@ -22,7 +22,7 @@
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
-| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ⬜ |
+| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,20 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 3 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  Points contrôlés : (1) exactitude des filtres — l'itérateur réutilise
+  `_active_search_criteria` (@staticmethod, appel non-lié correct) = la MÊME source
+  que la page, pas une réimplémentation ; (2) streaming réel — lecture par lots
+  LIMIT/OFFSET + `expunge` + enrichissement tamponné à 500, prouvé par le test
+  « générateur paresseux » ; (3) colonnes = config utilisateur via
+  `TableColumnLayoutRepository` (source unique écran/export/impression) ; (4) refactor
+  `serial.py` → primitives partagées `xls_export.py` sans changement de comportement
+  (test_export_streaming vert) ; (5) guards `ADMIN_ROLES`, borne print 5000, JS
+  externe (CSP) ; (6) `list.html` : ancien « Export actifs XLS » (/serials/export)
+  remplacé, les 2 nouveaux boutons portent les filtres courants. Re-vérifié
+  empiriquement : 21 passed (9 nouveaux + streaming + séries), ruff propre, bump
+  1.8.0 complet. Feu vert Lot 4A.
 
 - **2026-07-16 — Lot 3 (Opus 4.8)** : export XLS + vue imprimable de la **vue
   produits filtrée** (mêmes filtres + colonnes utilisateur qu'à l'écran).
