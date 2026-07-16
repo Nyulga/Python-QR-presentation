@@ -27,13 +27,96 @@
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ✅ 2026-07-16 (1 correctif) |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ✅ livré 2026-07-16 | 1.12.0 | ✅ 2026-07-16 |
-| 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ✅ livré 2026-07-16 | 1.13.0 | ⬜ |
 
 > ⚠️ **PIVOT v4 (PO, 2026-07-16 après-midi)** : l'ancien Lot 4 (import production
 > fusion non destructive + colonnes inconnues) est ABANDONNÉ avant démarrage.
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
+> ✅ **MISSION COMPLÈTE 2026-07-16** : les 9 lots (0 → 5) sont livrés. Reste
+> uniquement la **revue coordinateur du Lot 5** puis l'ouverture de la PR
+> (coordinateur). Version finale : **1.13.0** (base 1.6.3 au départ).
+
 ## Journal
+
+- **2026-07-16 — Lot 5 (Sonnet 5, DERNIER LOT)** : couverture transverse +
+  documentation d'exploitation NAS pour la base Legacy + smoke navigateur des
+  3 parcours principaux. Commit `a9a947d` v1.13.0.
+  - **Couverture transverse** (+41 tests, lacunes du brief comblées une à une) :
+    - `ExcelParser.read_sheet` : feuille vide (`headers=[]`), nom de feuille
+      inconnu, cellules **date/nombre** (restitution texte, `str(date(...))`/
+      `str(float)`, zéro exception), fichier `.xlsx` au contenu **corrompu**
+      (extension correcte, octets invalides → exception capturée par les
+      routes, message utilisateur lisible, **jamais un 500** — vérifié aux
+      2 points d'entrée : catalogue ET Legacy) ;
+    - Import catalogue **multi-sous-ensembles** : test dédié vérifiant que
+      chaque référence créée dans une même passe est rattachée au **bon**
+      `sous_ensemble_id` (zéro contamination croisée entre lignes) ;
+    - Historique Legacy **volumineux** : pagination sur 150 lignes
+      (`_PER_PAGE=100`), page 1/2 cohérentes, dernière ligne absente de la
+      1re page (seed direct via repository pour la vitesse, pas de génération
+      Excel) ;
+    - **Droits D5 sur TOUTES les surfaces d'écriture Legacy** : seul
+      `/legacy/imports/analyze` était testé jusqu'ici → ajout explicite de
+      `/legacy/imports/confirm` et `/legacy/imports/{id}/delete` refusant un
+      admin (403, CSRF valide fourni pour isoler le refus de rôle).
+  - **Documentation d'exploitation NAS** (modèle `PORTAL_CLIENT_OPERATIONS.md`,
+    adapté : base Legacy = **intranet uniquement**, un seul compte applicatif
+    `apsys_legacy_app` — pas de distinction public/admin comme le portail) :
+    - `docs/database/LEGACY_DB_OPERATIONS.md` (nouveau) : architecture,
+      séquence de déploiement (rappel **critique** rebuild TOUTES les images
+      avant migration — `openpyxl`), scénario de validation terrain complet
+      (3a catalogue, 3b Legacy multi-feuilles, 3c export filtré), sécurité,
+      rollback (downgrade = DROP des 3 tables dont `legacy_upload_staging`),
+      dépannage, **dette opérationnelle documentée** (purge du staging
+      d'upload non planifiée — best-effort au prochain import seulement, même
+      nature que la dette de purge de sessions déjà actée pour le portail) ;
+    - `docs/PROD_CHECKLIST.md` : nouvelle **§7ter** + entrée `.env.legacy-migrate` ;
+    - `docs/database/SQL_PRIVILEGES_MODEL.md` : comptes `apsys_legacy_app`
+      (DML) / `apsys_legacy_migrator` (DDL) + règle d'isolation (règle 7) ;
+    - `database/provisioning/01_create_accounts.sql.example` §8 : base +
+      2 comptes + extension `apsys_qr_backup` (lecture seule) ;
+    - `.env.production.example` : bloc `APSYS_LEGACY_DB_*` (désactivé par
+      défaut) + limites d'import explicites (taille/lignes/TTL) ;
+    - `docker-compose.yml` + `.env.backup.example` : dump quotidien Legacy
+      ajouté au service `apsys-backup` (même schéma que le dump archive :
+      hôte partagé `db`, compte/base dédiés) — testé (`docker compose config
+      --quiet` = exit 0).
+  - **⚠️ Gap pré-existant repéré EN PASSANT** (hors périmètre de cette
+    mission, **signalé séparément via tâche indépendante**, pas corrigé ici) :
+    le service `apsys-backup` ne dumpait **jamais** la base **portail**
+    malgré des droits SQL déjà accordés au compte de sauvegarde
+    (`GRANT SELECT ON apsys_qr_portal.*`, §7d du script de provisionnement)
+    et une doc (`SQL_PRIVILEGES_MODEL.md`) qui laissait croire le dump actif —
+    le script bash du service ne contenait aucune commande `mariadb-dump`
+    pour le portail. Corrigé pour Legacy dans ce lot (dump réellement câblé,
+    pas seulement les droits SQL) ; la même correction pour le portail est
+    proposée comme tâche indépendante (spawn_task).
+  - **Smoke navigateur** (environnement réel : conteneur MariaDB éphémère +
+    `uvicorn` local, PAS les fixtures pytest — preuve indépendante) : les
+    3 parcours du brief vérifiés de bout en bout :
+    1. **Import catalogue** → `SMK001` créée → visible immédiatement au
+       Référentiel (carte de référence + aperçu de fiche) ;
+    2. **Import Legacy multi-feuilles** (classeur 2 feuilles, dont une
+       utilitaire `INDEX` non pré-cochée) → analyse → sélection → import →
+       recherche (`LEG001` trouvé) → détail (toutes colonnes) → signalement
+       → **visible dans « Signalements utilisateurs »** avec le contexte
+       exact (jeu de données, feuille) relu depuis la base (correctif anti-
+       forgeage du Lot 4C confirmé fonctionnel en conditions réelles) ;
+    3. **Export XLS filtré** (Lot 3) : produit hors-filtre absent du fichier
+       téléchargé (vérifié par grep), colonnes = colonnes affichées à
+       l'écran ; **vue imprimable** filtrée également vérifiée.
+    Environnement smoke entièrement nettoyé après usage (conteneur Docker
+    supprimé, `launch.json` local non committé — contenait des secrets de
+    test).
+  - Ruff propre (`app/`, `tests/`, `scripts/`). Bump 1.12.0 → **1.13.0**.
+    **Suite complète : 824 passed, 1 échec flaky non lié**
+    (`test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant`
+    — deadlock MariaDB explicite sous charge threads réelle, **même test déjà
+    signalé flaky à la revue Lot 4D** ; ré-exécuté seul → vert ; `git diff
+    --stat` sur les fichiers portail = vide, zéro lien avec ce lot ; candidat
+    de stabilisation C7 déjà noté par le coordinateur, hors périmètre import/
+    export). **Mission COMPLÈTE — prête pour PR** après revue de ce dernier lot.
 
 - **2026-07-16 — Revue Lot 4D (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   Suppression chirurgicale conforme : `grep products/import` vide dans `app/`,
