@@ -23,7 +23,7 @@
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
-| 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ⬜ |
+| 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,20 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 4A (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  (1) Réutilisation réelle des règles du référentiel : `ReferenceRepository.add`
+  re-vérifie lui-même l'unicité (code unique dans TOUT le catalogue, docstring du
+  repo) → le pré-check `by_code` + le filet `created_ref is None` sont alignés,
+  zéro duplication de règle ; (2) `ExcelParser` vraiment générique (aucune logique
+  catalogue, read_only, entêtes normalisées) → réutilisable tel quel au 4B ;
+  (3) transaction portée par la couche application (commit si ≥1 création,
+  rollback sinon — garde-fou vague3 respecté), route mince, CSRF avant rôle,
+  guard `("superadmin",)` GET+POST, borne `csv_max_bytes`, xlsx corrompu géré ;
+  (4) openpyxl en dépendance principale avec note de déploiement dans pyproject ;
+  `uv.lock` désormais TRACKÉ (1er commit — accepté : reproductibilité des builds).
+  Re-vérifié empiriquement : 30 passed (18 nouveaux + 12 non-régression
+  références), ruff propre, bump 1.9.0 complet. Feu vert Lot 4B.
 
 - **2026-07-16 — Lot 4A (Sonnet 5)** : import catalogue — un fichier CSV/XLSX crée
   les références manquantes dans les sous-ensembles **existants** du référentiel
