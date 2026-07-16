@@ -25,7 +25,7 @@
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
-| 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ⬜ |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
 
@@ -34,6 +34,37 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Lot 4C (Sonnet 5)** : consultation de l'historique Legacy
+  (lecture seule, **tous rôles connectés** `SCAN_ROLES`) + signalement d'erreur
+  branché sur le journal des bugs **existant** (P4). Commit `52b8d31` v1.11.0.
+  **Suite complète verte : 809 passed, 0 échec** (+10 tests 4C).
+  - Page `GET /legacy` : recherche paginée (serial/réf/désignation/client
+    **indexés**), filtres **jeu de données + feuille**, **colonnes dynamiques** =
+    entêtes exactes de la feuille (valeurs depuis `data` JSON) quand jeu+feuille
+    sélectionnés, sinon colonnes de base (série/réf/désignation/client/feuille/
+    jeu). Pagination façon Lot 2. Vue détail `GET /legacy/rows/{id}` = toutes les
+    colonnes (ordre entêtes + clés `data` supplémentaires, jamais de cellule
+    cachée).
+  - Signalement `POST /legacy/report-error` (`SCAN_ROLES`, CSRF) : **réutilise**
+    `signaler_bug` (aucune table ni page de traitement créée — le superadmin
+    traite dans `/admin/user-bug-reports` existant) ; la description est
+    préfixée du **contexte** (jeu, feuille, n° série, référence). Écrit dans la
+    base **principale** (`user_bug_reports`), **jamais** dans la base Legacy.
+  - Repository : `search_rows`/`count_search` (colonnes indexées + filtres
+    jeu/feuille) + `get_row`. Nav « Historique Legacy » tous rôles (`base.html`) ;
+    lien « Gérer les imports » (écriture) admin seulement ; écriture Legacy
+    (import/remplacement/suppression) **reste superadmin** (Lot 4B).
+  - 10 tests (`tests/test_legacy_consult.py`) : recherche serial/référence +
+    filtre feuille, `get_row` fidèle, consultation opérateur, colonnes
+    dynamiques, détail, signalement opérateur → **entrée `user_bug_reports`
+    créée** (compte main DB), description requise, opérateur **sans** bouton
+    d'admin, POST d'écriture Legacy opérateur → **403** (CSRF valide fourni pour
+    isoler le refus de rôle). Ruff propre. Prêt pour revue coordinateur.
+  - Note : recherche sur les colonnes **indexées** seulement (pas de LIKE sur le
+    `data` JSON complet — perf ; les 4 champs indexés couvrent série/réf/client/
+    désignation). Choix à valider en revue si une recherche « plein texte » sur
+    toutes les colonnes du fichier devient nécessaire (C6/Mission E).
 
 - **2026-07-16 — Revue Lot 4B (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   Le lot le plus lourd de la mission, livré avec les 4 amendements intégrés (chacun
