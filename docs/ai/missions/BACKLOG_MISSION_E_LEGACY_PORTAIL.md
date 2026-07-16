@@ -29,8 +29,22 @@ numéro de série** (les produits historiques n'ont pas de QR code).
    y compris d'éventuelles colonnes internes → le miroir public expose une
    **liste blanche de colonnes** (par jeu de données, choisie par le superadmin),
    jamais le JSON brut.
-3. **Architecture miroir** : suivre le pattern miroir existant (sync intranet →
-   tables mirror côté app publique) — cohérent avec le choix PO « bases séparées ».
+3. **Architecture miroir — DÉCISION PO ACTÉE (2026-07-16)** : répliquer le
+   **principe** du miroir public actuel (synchronisation intranet → miroir +
+   personnalisation de ce qui est publié), mais dans une **chaîne de bases
+   entièrement séparée** — rien n'est mélangé avec l'existant :
+   - `apsys_qr_legacy` (intranet, mission A) → **synchro dédiée** →
+     **base miroir legacy dédiée** (ex. `apsys_qr_legacy_mirror`, chaîne Alembic
+     propre), lue par l'app publique/portail en lecture seule ;
+   - la synchro legacy a son propre déclencheur et son propre code (s'inspirer de
+     `mirror_sync.py` — pattern DELETE+INSERT, jamais de secret côté public — sans
+     le modifier ni partager ses tables) ;
+   - **personnalisation propre** : ce qui est publié se règle côté intranet par
+     jeu de données/feuille (liste blanche de colonnes, cf. point 2) — même
+     philosophie que la personnalisation de la fiche publique produits, réglages
+     distincts ;
+   - le miroir produits existant, la base portail et le miroir legacy restent
+     TROIS systèmes disjoints (aucune table, migration ou synchro partagée).
 4. **Sécurité de la recherche manuelle** (angles C5 à réappliquer) : réservée aux
    comptes portail connectés, cloisonnée à l'entreprise (multi-tenant strict),
    refus génériques anti-énumération (un n° de série hors périmètre = même réponse
