@@ -22,11 +22,27 @@
 | 0 | Setup worktree + fiches | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | 1 | Retrait bouton « Export complet » (D1) | Haiku 4.5 | ✅ livré 2026-07-16 | 1.6.4 | ✅ 2026-07-16 |
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
-| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ⬜ à faire | | ⬜ |
-| 4 | Import Excel/réf/fusion/colonnes + verrou superadmin (D4+D5) | Opus 4.8 | ⬜ à faire | | ⬜ |
-| 5 | Tests + finitions + doc déploiement | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | 🔄 en cours | | ⬜ |
+| 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
+| 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
+| 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
+
+> ⚠️ **PIVOT v4 (PO, 2026-07-16 après-midi)** : l'ancien Lot 4 (import production
+> fusion non destructive + colonnes inconnues) est ABANDONNÉ avant démarrage.
+> Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 (après-midi) — PIVOT v4 (coordinateur, Fable 5, sur recadrage PO)** :
+  l'import production (ancien Lot 4) ne répondait pas au besoin réel. Nouvelle cible :
+  **4A** import catalogue (créer réf+désignations, superadmin), **4B** base MySQL
+  séparée `apsys_qr_legacy` (pattern portail, chaîne `alembic/legacy`, imports Excel
+  par jeu de données gérés superadmin), **4C** consultation tous rôles + bouton
+  « signaler une erreur » branché sur le journal des bugs existant, **4D** retrait de
+  l'import production (⚠️ `save_scan_item` reste — API mobile). Fiche v4 + briefs v4
+  réécrits. Lots 1-3 non affectés (3 en cours au moment du pivot).
 
 - **2026-07-16 — Revue Lot 2 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   Diff conforme au brief : repo pur (`count_all`/`list_paginated`), route mince

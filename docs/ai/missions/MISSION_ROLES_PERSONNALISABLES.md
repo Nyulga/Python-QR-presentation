@@ -109,7 +109,8 @@ câblage, par diff exhaustif des guards) :
 `fabrication.valider` · `logistique.expedier` · `logistique.administrer` ·
 `facturation.gerer` · `referentiel.gerer` · `reglages.modifier` · `reglages.systeme` ·
 `libelles.editer` · `utilisateurs.gerer` · `roles.gerer` · `journal.consulter` ·
-`portail.administrer` · `mobile.acces`
+`portail.administrer` · `mobile.acces` · `legacy.consulter` · `legacy.administrer`
+(les 2 dernières arrivent avec la Legacy DB de la mission A v4)
 
 ### Guards
 - Les 3 guards gagnent une variante **permission** (`require_web_user(request, db,
