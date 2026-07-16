@@ -77,6 +77,15 @@ les sous-ensembles concernés du Référentiel. C'est le besoin réel du PO (D4-
 
 ## Lot 4B — Legacy DB : base séparée + imports Excel gérés par fichier (Opus 4.8 · high)
 
+> ⚠️ **AMENDEMENT MAJEUR 2026-07-16 (2e) — LIRE `ANNEXE_FICHIERS_LEGACY_REELS.md`
+> AVANT de figer modèle et parseur.** Les fichiers réels du PO ont été inspectés :
+> format **.xlsm** à accepter, **multi-feuilles avec sélection** (2 temps),
+> entêtes en ligne 2 (détection 1re ligne non vide), entêtes multi-lignes à
+> aplatir, alias du n° de série (`SN/Base`…), lignes fantômes (feuilles à 1M de
+> lignes — arrêt après 100 vides consécutives + plafond), colonne `sheet` indexée
+> + entêtes par feuille, limite d'upload dédiée (~30 Mo). Les 8 points normatifs
+> de l'annexe font partie des critères d'acceptation du lot.
+
 **But** : une base MySQL séparée `apsys_qr_legacy` reçoit les fichiers Excel
 historiques, importés et gérés exclusivement par le superadmin.
 
@@ -124,10 +133,12 @@ historiques, importés et gérés exclusivement par le superadmin.
 une erreur sur un produit, qui atterrit dans le journal des bugs existant.
 
 - Page « Historique Legacy » (guard `SCAN_ROLES`, **lecture seule**) : recherche
-  (n° de série, référence, texte), filtre par jeu de données, **colonnes dynamiques**
-  = `headers` du jeu de données (les valeurs viennent de `data` JSON), pagination
-  (pattern Lot 2). Si plusieurs jeux mélangés à l'écran : colonnes de base
-  (n° série / référence / désignation / jeu de données) + détail par ligne.
+  (n° de série, référence, texte), filtres par jeu de données **et par feuille**
+  (= modèle produit — cf. `ANNEXE_FICHIERS_LEGACY_REELS.md`), **colonnes
+  dynamiques** = entêtes de la feuille (les valeurs viennent de `data` JSON),
+  pagination (pattern Lot 2). Si plusieurs jeux/feuilles mélangés à l'écran :
+  colonnes de base (n° série / référence / désignation / client / feuille / jeu)
+  + détail par ligne.
 - Vue détail d'une ligne (toutes les colonnes du fichier) + bouton
   **« Signaler une erreur »** → crée une entrée dans le système `user_bug_reports`
   EXISTANT (P4) avec contexte : jeu de données, n° de série, référence, page.
