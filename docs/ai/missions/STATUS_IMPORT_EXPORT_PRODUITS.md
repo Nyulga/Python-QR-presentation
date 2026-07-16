@@ -24,7 +24,7 @@
 | 2 | Historique générations séries (D2) | Sonnet 5 | ✅ livré 2026-07-16 | 1.7.0 | ✅ 2026-07-16 |
 | 3 | Export XLS + impression vue filtrée (D3) | Opus 4.8 | ✅ livré 2026-07-16 | 1.8.0 | ✅ 2026-07-16 |
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
-| 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ⬜ à faire | | ⬜ |
+| 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ⬜ |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 4D | Retrait import production (D-retrait) | Sonnet 5 | ⬜ à faire | | ⬜ |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
@@ -34,6 +34,49 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Lot 4B (Opus 4.8)** : base Legacy séparée `apsys_qr_legacy` +
+  import Excel **multi-feuilles en 2 temps** (D6-legacy socle). Commit `c5f4eda`
+  v1.10.0. **Suite complète verte : 796 passed, 0 échec** (30 min, 3 modules
+  testcontainers MariaDB : portal + legacy migrations + legacy import).
+  - **⚠️ 2 amendements reçus EN COURS de lot** (via le PO/coordinateur), traités
+    avant tout commit — rien de figé prématurément :
+    1. **Préparation Mission E** : `serial` NORMALISÉ (`normalize_serial`) +
+       `client` extrait+indexé **dès la migration 0001** (clé du futur miroir
+       public Legacy rattaché au portail). Appliqué.
+    2. **ANNEXE_FICHIERS_LEGACY_REELS.md** (structure réelle des 3 fichiers PO) :
+       refonte **complète** du modèle et du parseur — `.xlsx` ET `.xlsm` ;
+       entête = 1re ligne **non vide** (ligne 2 chez INNLED) ; entêtes aplaties
+       (`Serial\n Number`) ; **lignes fantômes** bornées (plage Excel gonflée à
+       ~1M) ; **multi-feuilles** (1 feuille = 1 modèle) ; colonne `sheet`
+       indexée + `headers` **par feuille** ; **import 2 temps** (analyse →
+       cases à cocher par feuille, pré-cochage si n° série détecté → validation)
+       avec **stockage temporaire serveur** entre les 2 étapes (**décision PO** :
+       table `legacy_upload_staging` keyée par token + TTL — pas de FS,
+       compatible conteneur `read_only`) ; alias n° série élargis (`SN/Base`,
+       `SN/Plate`…), n° secondaires (`SN/Cell1..3`) conservés dans `data` ;
+       limite d'upload dédiée (30 Mo). Tout refait et testé.
+  - **Pattern portail transposé** : `legacy_db.py` (moteur mis en cache /
+    feature flag) ; chaîne **`alembic/legacy`** (0001, `target_metadata=None`,
+    SQL explicite) ; runner `scripts/legacy_migrate.py` ; `validate_legacy_schema`
+    + `REQUIRED_LEGACY_TABLES` (3 tables) ; `app/main.py` valide au boot **si
+    configurée** (prod). **AUCUNE migration base principale** (0021 réservé RBAC).
+  - **Couches** : repository SQL `SqlLegacyImportRepository` (paquet séparé
+    `legacy_repositories/`, transactions atomiques, staging) ; application
+    `app/application/legacy/` (analyse multi-feuilles + import/remplacement/
+    suppression + extraction) ; routes minces `legacy_admin.py`
+    (`("superadmin",)`, CSRF, 2 POST analyze/confirm). Parseur `ExcelParser`
+    étendu (générique) **sans toucher `parse()`** (Lot 4A) ; `read_rows`
+    (mono-feuille, ajouté puis rendu caduc par l'annexe) **retiré** ; méthode
+    `sheet_headers` inutilisée retirée (zéro code mort).
+  - **Interdits respectés** : aucune FK/jointure/écran commun avec la production ;
+    l'import n'écrit QUE dans `apsys_qr_legacy` ; API mobile intouchée.
+  - Déploiement : service compose `legacy-migrate` + `.env.legacy-migrate.example`
+    (doc ops NAS complète au Lot 5). `uv.lock` = simple bump (openpyxl déjà en
+    place depuis 4A). Ruff propre. Prêt pour revue coordinateur.
+  - Smoke : analyse multi-feuilles vérifiée (entête ligne 2 détectée, feuille
+    `INDEX` non pré-cochée, accents préservés) ; état neutre sans base OK ;
+    flux 2 temps analyse→validation prouvé bout en bout sur MariaDB réel.
 
 - **2026-07-16 — Revue Lot 4A (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   (1) Réutilisation réelle des règles du référentiel : `ReferenceRepository.add`
