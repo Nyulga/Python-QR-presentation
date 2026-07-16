@@ -152,6 +152,65 @@ def test_parser_lists_sheet_names():
     assert ExcelParser().sheet_names(data) == ["A", "B"]
 
 
+def test_read_sheet_on_empty_sheet_returns_empty_result():
+    """Couverture transverse (Lot 5) : feuille sans aucune ligne (ni entête)."""
+    from app.domain.services import ExcelParser
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.remove(wb.active)
+    wb.create_sheet(title="Vide")  # feuille créée mais jamais remplie
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    result = ExcelParser().read_sheet(buffer.getvalue(), "Vide")
+    assert result.headers == []
+    assert result.rows == []
+    assert result.header_row == 0
+    assert result.truncated is False
+
+
+def test_read_sheet_missing_sheet_name_returns_empty_result():
+    from app.domain.services import ExcelParser
+
+    data = _wb_bytes({"A": [["Serial"], ["s1"]]})
+    result = ExcelParser().read_sheet(data, "Inconnue")
+    assert result.headers == []
+    assert result.rows == []
+
+
+def test_read_sheet_handles_date_and_number_cell_types():
+    """Couverture transverse (Lot 5) : cellules date/nombre restituées en texte."""
+    from datetime import date
+
+    from app.domain.services import ExcelParser
+
+    data = _wb_bytes(
+        {
+            "S": [
+                ["Serial", "Date commande", "Quantite"],
+                ["s1", date(2024, 3, 15), 42],
+                ["s2", 3.5, 0],
+            ]
+        }
+    )
+    result = ExcelParser().read_sheet(data, "S")
+    assert result.headers == ["Serial", "Date commande", "Quantite"]
+    # Aucune exception ; valeurs converties en texte lisible (garantie zéro perte :
+    # data porte une représentation texte, pas l'objet Python d'origine).
+    assert result.rows[0]["Quantite"] == "42"
+    assert "2024" in result.rows[0]["Date commande"]
+    assert result.rows[1]["Date commande"] == "3.5"
+    assert result.rows[1]["Quantite"] == "0"
+
+
+def test_excel_parser_raises_on_corrupted_content():
+    """Fichier non-Excel (extension correcte, contenu invalide) : exception propre."""
+    from app.domain.services import ExcelParser
+
+    with pytest.raises(Exception):  # noqa: B017 — openpyxl lève selon le type de corruption
+        ExcelParser().sheet_names(b"ceci n'est pas un classeur Excel")
+
+
 def test_analyze_workbook_detects_serial_column_and_counts():
     from app.application.legacy import analyze_workbook
 
@@ -525,3 +584,49 @@ def test_admin_cannot_analyze(legacy_client):
         files={"legacy_file": ("x.xlsx", b"PK", "application/octet-stream")},
     )
     assert resp.status_code == 403
+
+
+def test_admin_cannot_confirm_import(legacy_client):
+    """D5 sur TOUTES les surfaces d'écriture Legacy : /confirm aussi (pas que /analyze)."""
+    client, factory = legacy_client
+    _seed_user(factory, "adm", "admin")
+    _login(client, "adm")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', client.get("/products/attributes").text
+    ).group(1)
+    resp = client.post(
+        "/legacy/imports/confirm",
+        data={"csrf_token": token, "token": "forged-token", "sheets[]": "X"},
+    )
+    assert resp.status_code == 403
+
+
+def test_admin_cannot_delete_import(legacy_client):
+    """D5 sur TOUTES les surfaces d'écriture Legacy : /delete aussi."""
+    client, factory = legacy_client
+    _seed_user(factory, "adm", "admin")
+    _login(client, "adm")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', client.get("/products/attributes").text
+    ).group(1)
+    resp = client.post("/legacy/imports/1/delete", data={"csrf_token": token})
+    assert resp.status_code == 403
+
+
+def test_analyze_rejects_corrupted_xlsx_content(legacy_client):
+    """Fichier .xlsx (bonne extension) mais contenu corrompu -> erreur propre, pas 500."""
+    client, factory = legacy_client
+    _seed_user(factory, "sup", "superadmin")
+    _login(client, "sup")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', client.get("/legacy/imports").text
+    ).group(1)
+    resp = client.post(
+        "/legacy/imports/analyze",
+        data={"csrf_token": token, "name": "Corrompu"},
+        files={"legacy_file": ("corrompu.xlsx", b"pas un vrai classeur excel du tout",
+               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "illisible" in resp.text.lower() or "corrompu" in resp.text.lower()

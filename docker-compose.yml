@@ -312,7 +312,8 @@ services:
       - bash
       - -c
       - |
-        # LOT 2 audit 2026 : 3 dumps (principale + archive + miroir) + SHA-256.
+        # LOT 2 audit 2026 : dumps (principale + archive + miroir) + SHA-256.
+        # Mission import/export (2026-07) : + base Legacy (si configurée).
         # --single-transaction : InnoDB cohérent sans LOCK TABLES.
         # --skip-triggers : compte backup (SELECT seul) n'a ni TRIGGER ni LOCK TABLES.
         set -o pipefail
@@ -360,6 +361,22 @@ services:
             fi
           fi
 
+          # --- Dump base LEGACY (si MYSQL_LEGACY_USER configuré) ---
+          # Même hôte que la principale (db), compte/base dédiés — mission
+          # « import/export produits », cf. docs/database/LEGACY_DB_OPERATIONS.md.
+          if [ -n "$${MYSQL_LEGACY_USER:-}" ]; then
+            f_legacy="/backups/legacy-$$ts.sql.gz"
+            if mariadb-dump --single-transaction --skip-triggers \
+                 -h db -u "$$MYSQL_LEGACY_USER" -p"$$MYSQL_LEGACY_PASSWORD" \
+                 "$${MYSQL_LEGACY_DATABASE:-apsys_qr_legacy}" \
+                 | gzip > "$$f_legacy" && gzip -t "$$f_legacy"; then
+              echo "legacy OK $$ts"
+            else
+              echo "BACKUP LEGACY ECHEC $$(date)" >&2; rm -f "$$f_legacy"
+              errors=$$((errors+1))
+            fi
+          fi
+
           # --- Manifeste SHA-256 (tous les dumps réussis de cette session) ---
           sha256sum /backups/*-$$ts.sql.gz > "/backups/manifest-$$ts.sha256" 2>/dev/null || true
 
@@ -367,6 +384,7 @@ services:
           find /backups -name 'main-*.sql.gz'     -mtime +7 -delete
           find /backups -name 'archive-*.sql.gz'  -mtime +7 -delete
           find /backups -name 'mirror-*.sql.gz'   -mtime +7 -delete
+          find /backups -name 'legacy-*.sql.gz'   -mtime +7 -delete
           find /backups -name 'manifest-*.sha256' -mtime +7 -delete
 
           # --- Copie offsite (uniquement si 0 erreur) ---

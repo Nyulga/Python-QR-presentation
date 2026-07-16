@@ -19,6 +19,7 @@ Documents détaillés associés (cette checklist les orchestre, elle ne les remp
 | Modèle de comptes SQL | `docs/database/SQL_PRIVILEGES_MODEL.md` |
 | Archive append-only + restauration | `docs/database/ARCHIVE_BACKUP.md` |
 | Portail client (espace client) : exploitation, sécurité, rollback | `docs/database/PORTAL_CLIENT_OPERATIONS.md` |
+| Base Legacy (historique numéros de série) : exploitation, sécurité, rollback | `docs/database/LEGACY_DB_OPERATIONS.md` |
 | Architecture publique miroir | `docs/ARCHITECTURE_BASE_MIROIR_PUBLIC_FREEPRO_GANDI.md` |
 | Sécurité applicative | `docs/SECURITY.md` |
 
@@ -66,6 +67,7 @@ Chaque service ne voit **que** les secrets dont il a besoin (moindre privilège)
 | `.env.backup` | `.env.backup.example` | `apsys-backup` (compte SELECT-only) |
 | `.env.public` | `.env.public.production.example` | `apsys-qr-public` |
 | `.env.portal-migrate` | `.env.portal-migrate.example` | `portal-migrate` (compte DDL `apsys_portal_migrator`) |
+| `.env.legacy-migrate` | `.env.legacy-migrate.example` | `legacy-migrate` (compte DDL `apsys_legacy_migrator`) |
 
 ```bash
 cd /volume1/docker/apsys-qr
@@ -76,6 +78,7 @@ cp .env.archive.example           .env.archive && nano .env.archive
 cp .env.backup.example            .env.backup  && nano .env.backup
 cp .env.public.production.example .env.public  && nano .env.public
 cp .env.portal-migrate.example     .env.portal-migrate && nano .env.portal-migrate
+cp .env.legacy-migrate.example     .env.legacy-migrate && nano .env.legacy-migrate
 ```
 
 Points d'attention :
@@ -97,6 +100,13 @@ Points d'attention :
       voir `docs/database/SQL_PRIVILEGES_MODEL.md`), `.env.portal-migrate` reçoit
       `apsys_portal_migrator` (DDL, service `portal-migrate` seul). Détails
       complets : `docs/database/PORTAL_CLIENT_OPERATIONS.md`.
+- [ ] Base Legacy (historique numéros de série, optionnel — laisser
+      `APSYS_LEGACY_DB_*` vide pour rester désactivée) : `.env` reçoit le compte
+      `apsys_legacy_app` (DML sans DDL, intranet uniquement — rien côté
+      `.env.public`) ; `.env.legacy-migrate` reçoit `apsys_legacy_migrator`
+      (DDL, service `legacy-migrate` seul). ⚠️ Nouvelle dépendance `openpyxl` :
+      **rebuild de TOUTES les images Docker avant toute migration**. Détails
+      complets : `docs/database/LEGACY_DB_OPERATIONS.md`.
 - [ ] `APSYS_ALLOWED_NETWORKS` restreint au vrai LAN (jamais `0.0.0.0/0`).
 - [ ] Valider avant tout démarrage :
 
@@ -191,6 +201,28 @@ docker compose run --rm portal-migrate validate-schema
       conteneur ne devient pas `healthy`.
 - [ ] Créer une entreprise + un compte de test + attribuer un produit de test,
       puis dérouler le scénario terrain complet avant d'ouvrir à un vrai client.
+
+## 7ter. Base Legacy (historique numéros de série) — optionnel
+
+Uniquement si `APSYS_LEGACY_DB_*` est renseigné (import/consultation Legacy
+activés). Procédure complète, scénario de validation terrain et rollback :
+**`docs/database/LEGACY_DB_OPERATIONS.md`**.
+
+```bash
+docker compose build                                    # ⚠️ TOUTES les images (openpyxl)
+docker compose run --rm legacy-migrate upgrade           # schéma Legacy (historique Alembic séparé)
+docker compose run --rm legacy-migrate validate-schema
+```
+
+- [ ] Comptes SQL `apsys_legacy_app` / `apsys_legacy_migrator` provisionnés
+      (§3 ci-dessus inclut déjà le modèle §8 de `01_create_accounts.sql.example`).
+- [ ] `apsys-qr` (intranet) refuse de démarrer si le schéma Legacy n'est pas à
+      `head` (F6 étendue) — vérifier les logs après redéploiement si le
+      conteneur ne devient pas `healthy`.
+- [ ] Importer un premier classeur `.xlsx`/`.xlsm` de test (Import Legacy,
+      superadmin), vérifier la consultation (tous rôles) et le signalement
+      d'erreur, puis dérouler le scénario terrain complet avant d'importer les
+      classeurs réels du PO.
 
 ## 8. Démarrage des services
 

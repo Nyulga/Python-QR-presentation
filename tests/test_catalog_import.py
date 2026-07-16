@@ -213,6 +213,32 @@ def test_import_mixed_creates_present_and_rejected(catalog_env):
     assert [r["code"] for r in summary["rejected"]] == ["BAD1"]
 
 
+def test_import_multi_sous_ensembles_attaches_correct_category(catalog_env):
+    """Couverture transverse (Lot 5) : un fichier avec plusieurs sous-ensembles
+
+    crée chaque référence sous le BON sous-ensemble (pas de contamination croisée
+    entre lignes traitées dans la même passe).
+    """
+    from app.application.catalogue import importer_references_catalogue
+    from app.domain.repositories import ReferenceRepository
+
+    db, user, cat_tete, cat_rallonge = catalog_env
+    rows = [
+        {"sous_ensemble": "Tete", "reference": "T1", "designation": "Une tete"},
+        {"sous_ensemble": "Rallonge", "reference": "R1", "designation": "Une rallonge"},
+        {"sous_ensemble": "Tete", "reference": "T2", "designation": "Autre tete"},
+        {"sous_ensemble": "Rallonge", "reference": "R2", "designation": "Autre rallonge"},
+    ]
+    summary = importer_references_catalogue(db, user, rows)
+    assert len(summary["created"]) == 4
+
+    refs = ReferenceRepository(db)
+    assert refs.by_code("T1")["sous_ensemble_id"] == cat_tete.id
+    assert refs.by_code("T2")["sous_ensemble_id"] == cat_tete.id
+    assert refs.by_code("R1")["sous_ensemble_id"] == cat_rallonge.id
+    assert refs.by_code("R2")["sous_ensemble_id"] == cat_rallonge.id
+
+
 # ─────────────────────────── Routes (droits + bout en bout) ───────────────────────────
 
 @pytest.fixture()

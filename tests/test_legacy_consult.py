@@ -118,6 +118,29 @@ def _seed_dataset(legacy_url):
     return created
 
 
+def _seed_large_dataset(legacy_url, row_count: int):
+    """Jeu de données volumineux : ``row_count`` lignes sur une seule feuille.
+
+    Insertion directe via le repository (pas de génération Excel) : plus rapide
+    pour un volume de test — couverture transverse « legacy volumineux » (Lot 5).
+    """
+    from app.domain.legacy_repositories.legacy_imports import SqlLegacyImportRepository
+
+    engine = create_engine(legacy_url, pool_pre_ping=True)
+    repo = SqlLegacyImportRepository(engine)
+    rows = [
+        {"sheet": "Gros", "serial": f"S{i:05d}", "reference": "REF1", "designation": None,
+         "client": None, "data": {"Serial": f"S{i:05d}"}}
+        for i in range(row_count)
+    ]
+    created = repo.create_import(
+        name="Volumineux", filename="gros.xlsx", imported_by_username="sup",
+        headers={"Gros": ["Serial"]}, rows=rows,
+    )
+    engine.dispose()
+    return created
+
+
 # ─────────────────────────── Repository : recherche (4C) ───────────────────────────
 
 @pytest.fixture()
@@ -267,6 +290,29 @@ def test_row_detail_shows_all_columns(client, legacy_url):
     detail = tc.get(f"/legacy/rows/{row_id}")
     assert detail.status_code == 200
     assert "SN/Base" in detail.text and "Client" in detail.text
+
+
+def test_pagination_on_large_dataset(client, legacy_url):
+    """Couverture transverse (Lot 5) : historique Legacy volumineux, pagination.
+
+    150 lignes (> _PER_PAGE=100) : la page 1 est pleine, la page 2 porte le
+    reliquat, avec les indicateurs de pagination cohérents.
+    """
+    tc, factory = client
+    _seed_user(factory, "op", "operateur")
+    _login(tc, "op")
+    _seed_large_dataset(legacy_url, 150)
+
+    page1 = tc.get("/legacy")
+    assert page1.status_code == 200
+    assert "Page 1 / 2" in page1.text
+    assert "S00000" in page1.text  # 1re ligne (tri par id croissant)
+
+    page2 = tc.get("/legacy", params={"page": 2})
+    assert page2.status_code == 200
+    assert "Page 2 / 2" in page2.text
+    assert "S00149" in page2.text  # dernière ligne, absente de la page 1
+    assert "S00000" not in page2.text
 
 
 def test_operator_can_report_error_creates_bug_report(client, legacy_url):

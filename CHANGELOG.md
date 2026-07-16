@@ -1,5 +1,66 @@
 # Changelog
 
+## 1.13.0
+
+**test(mission import/export) : couverture transverse + documentation d'exploitation NAS (Lot 5, dernier lot — mission complète).**
+
+Consolidation finale de la mission « import/export produits » (Lots 1 à 4D) :
+comble les lacunes de couverture identifiées au brief, prépare le déploiement
+NAS de la base Legacy et vérifie de bout en bout les 3 parcours principaux en
+navigateur.
+
+- **Couverture transverse ajoutée** (`tests/test_legacy_import.py`,
+  `tests/test_legacy_consult.py`, `tests/test_catalog_import.py`) :
+  - `ExcelParser.read_sheet` : feuille vide, nom de feuille inconnu, cellules
+    date/nombre (restitution texte, garantie zéro perte), fichier au contenu
+    corrompu (extension `.xlsx` correcte mais octets invalides → exception
+    propre, capturée en erreur utilisateur lisible côté route, jamais un 500) ;
+  - Import catalogue multi-sous-ensembles : vérification explicite que chaque
+    référence créée est rattachée au **bon** sous-ensemble (pas de
+    contamination croisée) ;
+  - Historique Legacy **volumineux** : pagination sur 150 lignes (> 100/page),
+    page 1/2 cohérentes, dernière ligne absente de la première page ;
+  - **Droits D5 sur toutes les surfaces d'écriture Legacy** : `/legacy/imports/
+    confirm` et `/legacy/imports/{id}/delete` refusent désormais explicitement
+    un admin (403) — seul `/legacy/imports/analyze` était testé jusqu'ici.
+  - +41 tests (37 côté Legacy, 1 côté catalogue, 4 tests parseur/route ciblés).
+- **Documentation d'exploitation NAS** :
+  - `docs/database/LEGACY_DB_OPERATIONS.md` (nouveau, modèle
+    `PORTAL_CLIENT_OPERATIONS.md`) : architecture, séquence de déploiement
+    (⚠️ rappel critique **rebuild de TOUTES les images Docker avant toute
+    migration** — `openpyxl` est une dépendance nouvelle, un service migré sans
+    rebuild plante au premier import avec `ModuleNotFoundError`, pas au
+    démarrage), scénario de validation terrain complet (catalogue + Legacy +
+    export filtré), sécurité, rollback, dépannage, dette opérationnelle connue
+    (purge du staging d'upload non planifiée — même nature que la dette de
+    purge de sessions déjà documentée pour le portail).
+  - `docs/PROD_CHECKLIST.md` : nouvelle section **§7ter** (base Legacy,
+    optionnelle) + entrée `.env.legacy-migrate` dans le tableau des fichiers
+    d'environnement + rappel du piège `openpyxl`.
+  - `docs/database/SQL_PRIVILEGES_MODEL.md` : comptes `apsys_legacy_app`
+    (DML, intranet uniquement) et `apsys_legacy_migrator` (DDL) documentés.
+  - `database/provisioning/01_create_accounts.sql.example` (§8) : création de
+    la base `apsys_qr_legacy` + les deux comptes + extension du compte
+    `apsys_qr_backup` (lecture seule).
+  - `.env.production.example` : bloc `APSYS_LEGACY_DB_*` (désactivé par défaut)
+    + limites d'import Legacy explicites (taille, lignes/feuille, TTL staging).
+  - `docker-compose.yml` / `.env.backup.example` : le service `apsys-backup`
+    inclut désormais le dump quotidien de la base Legacy (si configurée) —
+    même schéma que le dump archive (hôte partagé, compte dédié).
+- **Smoke navigateur** (parcours vérifiés de bout en bout, captures à l'appui) :
+  import catalogue → référence visible au Référentiel ; import Legacy →
+  consultation (colonnes dynamiques) + signalement → visible page superadmin
+  « Signalements utilisateurs » ; export XLS filtré (Lot 3) → fichier téléchargé
+  conforme aux filtres et colonnes affichés à l'écran.
+- ⚠️ Gap pré-existant repéré en passant (**hors périmètre de cette mission**,
+  signalé séparément) : le service `apsys-backup` ne dumpait jamais la base
+  **portail** malgré des droits SQL déjà accordés au compte de sauvegarde et
+  une documentation qui le laissait supposer — corrigé pour la base Legacy
+  dans ce lot, la même correction pour le portail est proposée comme tâche
+  indépendante.
+- Bump 1.12.0 → **1.13.0** (pyproject + `__init__` + CHANGELOG). Suite complète
+  pytest verte. Mission prête pour PR (le coordinateur ouvre la PR).
+
 ## 1.12.0
 
 **chore(produits) : retrait de l'import CSV production côté web (Lot 4D mission import/export, D-retrait).**
