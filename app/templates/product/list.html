@@ -27,10 +27,6 @@
           {{ ui_edit("products.view_bundles", "Voir les bundles") }}
         </a>
       {% endif %}
-      <a class="ds-btn ds-btn-gold ds-btn-sm" href="/products/import">
-        <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
-        {{ ui_edit("products.import_csv", "Importer CSV") }}
-      </a>
       {% if is_admin and not bundles_view %}
         {# Export + impression de la VUE FILTRÉE (mêmes filtres + colonnes qu'à l'écran, Lot 3). #}
         <a class="ds-btn ds-btn-green ds-btn-sm"

@@ -1,4 +1,4 @@
-"""Routes HTML : produits (liste, fiche, import, attributs, historique)."""
+"""Routes HTML : produits (liste, fiche, attributs, historique)."""
 
 from __future__ import annotations
 
@@ -39,11 +39,10 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.public_mirror import read_public_assets, read_public_product
-from app.domain.services import ProductImportService, RolePolicy
+from app.domain.services import RolePolicy
 
 from app.application.product import (
     enregistrer_colonnes_produits,
-    importer_produits,
     mettre_produit_corbeille,
     reinitialiser_colonnes_produits,
     resoudre_alerte_produit,
@@ -381,109 +380,6 @@ async def product_trash(request: Request, db: Session = Depends(get_db)):
 
     count, _existed = mettre_produit_corbeille(db, user, serial)
     return redirect_to("/products", msg=f"{count} produit deplace dans la corbeille.")
-
-
-@router.get("/products/import", name="products_import")
-async def products_import(request: Request, db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ADMIN_ROLES)
-    if isinstance(user, RedirectResponse):
-        return user
-    categories = RolePolicy(user.role).categories(CategoryRepository(db))
-    return render(
-        request,
-        "product/import.html",
-        {
-            "title": "Import CSV produits",
-            "user": user,
-            "categories": categories,
-            "summary": None,
-            "error": "",
-        },
-    )
-
-
-@router.post("/products/import", name="products_import_store")
-async def products_import_store(request: Request, db: Session = Depends(get_db)):
-    form = await request.form()
-    verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
-    if isinstance(user, RedirectResponse):
-        return user
-
-    categories_repo = CategoryRepository(db)
-    categories = RolePolicy(user.role).categories(categories_repo)
-    default_product = str(form.get("default_product", "")).strip()
-    upload = form.get("csv_file")
-
-    if upload is None or not hasattr(upload, "read"):
-        return render(
-            request,
-            "product/import.html",
-            {
-                "title": "Import CSV produits",
-                "user": user,
-                "categories": categories,
-                "summary": None,
-                "error": "Aucun fichier CSV recu.",
-            },
-        )
-
-    raw = await upload.read(settings.csv_max_bytes + 1)  # type: ignore[attr-defined]
-    if len(raw) > settings.csv_max_bytes:
-        error = "Fichier CSV trop volumineux."
-        return render(
-            request,
-            "product/import.html",
-            {
-                "title": "Import CSV produits",
-                "user": user,
-                "categories": categories,
-                "summary": None,
-                "error": error,
-            },
-        )
-
-    csv_text = raw.decode("utf-8-sig", errors="replace")
-    if not csv_text.strip():
-        return render(
-            request,
-            "product/import.html",
-            {
-                "title": "Import CSV produits",
-                "user": user,
-                "categories": categories,
-                "summary": None,
-                "error": "Le fichier CSV est vide.",
-            },
-        )
-
-    service = ProductImportService(ProductRepository(db), categories_repo, ProductLogger(db))
-    items = service.parse_csv(csv_text, default_product)
-    if not items:
-        return render(
-            request,
-            "product/import.html",
-            {
-                "title": "Import CSV produits",
-                "user": user,
-                "categories": categories,
-                "summary": None,
-                "error": "Aucune ligne exploitable dans le CSV.",
-            },
-        )
-
-    summary = importer_produits(db, service, items, user)
-    return render(
-        request,
-        "product/import.html",
-        {
-            "title": "Import CSV produits",
-            "user": user,
-            "categories": categories,
-            "summary": summary,
-            "error": "",
-        },
-    )
 
 
 @router.post("/alerts/product/resolve", name="product_alert_resolve")

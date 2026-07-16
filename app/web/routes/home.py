@@ -47,7 +47,6 @@ async def legacy_index(request: Request):
         "admin": "/admin",
         "product": "/product",
         "products": "/products",
-        "products/import": "/products/import",
         "serials/generate": "/serials/generate",
         "serials/manage": "/serials/manage",
         "settings/product-fields": "/products/attributes",

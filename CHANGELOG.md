@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.12.0
+
+**chore(produits) : retrait de l'import CSV production côté web (Lot 4D mission import/export, D-retrait).**
+
+L'onglet Produits n'a plus de fonction d'import : le besoin réel du PO
+(créer des références, historiser les anciens n° de série) est désormais couvert
+par l'import catalogue (Lot 4A) et la base Legacy (Lots 4B/4C). L'ancien import
+CSV « fusion en masse dans la production » est retiré.
+
+- `app/web/routes/product.py` : retrait des routes `GET`+`POST /products/import`
+  (guard `ADMIN_ROLES`) — `/products/import` répond désormais **404**. Imports
+  devenus inutiles nettoyés (`ProductImportService`, `importer_produits`).
+- `app/templates/product/import.html` : supprimé.
+- `app/templates/product/list.html` : bouton « Importer CSV » retiré.
+- `app/web/routes/home.py` : entrée `"products/import"` retirée du mapping de
+  redirection PHP historique (`?r=products/import` retombe proprement sur `/`).
+- `app/domain/shortcuts.py` : entrée `ShortcutDef("products.import", …)` retirée
+  du registre — une préférence utilisateur persistée pointant sur cette clé
+  disparaît **silencieusement** (filtrage existant du registre), sans erreur.
+- **Conservé intact (API mobile, D-retrait explicite)** : `ProductImportService`,
+  `save_scan_item` (`app/domain/services/product_import_service.py`),
+  `CsvParser` (toujours utilisé par le service), `importer_produits`
+  (`app/application/product/produits.py`, appelé par
+  `POST /api/mobile/csv/import`) — **zéro fichier `app/api/` modifié**.
+- Tests : `tests/test_products_import_removed.py` (404 GET+POST, bouton absent
+  de la liste, redirection PHP gracieuse, clé de raccourci retirée du registre,
+  préférence persistée filtrée silencieusement, symboles API mobile intacts).
+
 ## 1.11.0
 
 **feat(legacy) : consultation de l'historique Legacy + signalement d'erreur (Lot 4C mission import/export, D6-legacy consultation).**
