@@ -26,7 +26,7 @@
 | 4A | Import catalogue : créer réf + désignations (D4-cat) | Sonnet 5 | ✅ livré 2026-07-16 | 1.9.0 | ✅ 2026-07-16 |
 | 4B | Legacy DB : base séparée + imports Excel gérés (D6) | Opus 4.8 | ✅ livré 2026-07-16 | 1.10.0 | ✅ 2026-07-16 |
 | 4C | Consultation Legacy + signalement erreur (D6) | Sonnet 5 | ✅ livré 2026-07-16 | 1.11.0 | ✅ 2026-07-16 (1 correctif) |
-| 4D | Retrait import production (D-retrait) | Sonnet 5 | ✅ livré 2026-07-16 | 1.12.0 | ⬜ |
+| 4D | Retrait import production (D-retrait) | Sonnet 5 | ✅ livré 2026-07-16 | 1.12.0 | ✅ 2026-07-16 |
 | 5 | Tests + finitions + doc ops NAS (base legacy) | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 > ⚠️ **PIVOT v4 (PO, 2026-07-16 après-midi)** : l'ancien Lot 4 (import production
@@ -34,6 +34,16 @@
 > Voir fiche mission v4 §1 (D4-cat, D6-legacy, D-retrait, décisions P1-P4).
 
 ## Journal
+
+- **2026-07-16 — Revue Lot 4D (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  Suppression chirurgicale conforme : `grep products/import` vide dans `app/`,
+  `git diff app/api/` = **zéro ligne**, `importer_produits` conservé (partagé
+  avec `POST /api/mobile/csv/import` — bonne trouvaille du grep préalable),
+  `CsvParser`/`save_scan_item` intacts, registre de raccourcis nettoyé avec
+  filtrage silencieux des préférences persistées. Re-vérifié : 17 tests verts
+  (7 retrait + contrat mobile + save_scan_item + le test portail signalé flaky,
+  vert ici → flakiness confirmée, PAS une régression ; sa stabilisation =
+  candidat C7). Ruff propre, bump 1.12.0 complet. Feu vert Lot 5 (dernier lot).
 
 - **2026-07-16 — Lot 4D (Sonnet 5)** : retrait de l'import CSV production côté
   web (D-retrait) — l'onglet Produits n'a plus d'import ; le besoin réel est
