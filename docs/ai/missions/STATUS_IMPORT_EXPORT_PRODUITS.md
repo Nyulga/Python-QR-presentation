@@ -61,7 +61,7 @@
     testcontainers MariaDB). `ruff check app/ tests/…` propre. Rendu de la vue
     imprimable inspecté (entêtes sans « Action », réf enrichie, tri
     antichronologique). Bump 1.7.0 → **1.8.0** (pyproject + __init__ + CHANGELOG).
-    Commit `<à compléter>`. Prêt pour revue coordinateur.
+    Commit `87c1c7d`. Prêt pour revue coordinateur.
   - ⚠️ Note pivot v4 : le Lot 3 (D3) n'est pas affecté par le pivot ; il portait
     déjà sur l'onglet Produits **production** (export/impression), pas sur l'import.
 
