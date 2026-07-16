@@ -13,6 +13,8 @@ from app.domain.services.public_token import (
     is_valid_public_token,
 )
 from app.domain.services.csv_parser import CsvParser
+from app.domain.services.excel_parser import ExcelParser
+from app.domain.services.generic_csv_parser import GenericCsvParser
 from app.domain.services.product_catalog_service import ProductCatalogService
 from app.domain.services.product_import_service import (
     ProductImportService,
@@ -21,6 +23,7 @@ from app.domain.services.product_import_service import (
 
 __all__ = [
     "RolePolicy", "SerialService", "build_serial_url", "CsvParser",
+    "ExcelParser", "GenericCsvParser",
     "ProductCatalogService", "ProductImportService", "scan_status_payload",
     "DEFAULT_PUBLIC_TOKEN_TEMPLATE", "build_public_token_url",
     "generate_public_token", "is_valid_public_token",

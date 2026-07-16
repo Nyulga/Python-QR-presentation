@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "1.8.0"
+version = "1.9.0"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,11 @@ dependencies = [
   "bcrypt>=4.0,<5",
   "qrcode>=7.4,<9",
   "reportlab>=4.0,<5",
+  # Lecture des fichiers .xlsx (import catalogue Lot 4A, réutilisé Lot 4B legacy).
+  # ⚠️ Déploiement : rebuild de TOUTES les images Docker avant `migrate upgrade`
+  # (piège connu — une nouvelle dépendance Python n'est PAS reprise par migrate
+  # si son image n'est pas reconstruite).
+  "openpyxl>=3.1,<4",
   # Alembic est la source de vérité du schéma : migrations exécutées comme
   # étape de déploiement EXPLICITE (service Compose `migrate`) + validation
   # read-only au démarrage de l'app. Requis dans l'image de prod, pas qu'en dev.

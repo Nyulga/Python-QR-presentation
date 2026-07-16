@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.9.0
+
+**feat(référentiel) : import catalogue — création de références par fichier CSV/XLSX (Lot 4A mission import/export, D4-cat).**
+
+Un fichier CSV ou Excel (`.xlsx`) crée les références (code + désignation) manquantes
+dans les sous-ensembles **existants** du référentiel — le besoin réel derrière
+l'ancien import produit, remplacé au pivot v4. Réservé au **superadmin** (D5).
+
+- `app/domain/services/excel_parser.py` (`ExcelParser`) et
+  `app/domain/services/generic_csv_parser.py` (`GenericCsvParser`) : parseurs
+  domaine **purs et génériques** (aucune logique catalogue), entêtes normalisées,
+  `.xlsx` en `read_only` (openpyxl). Interface commune `parse(...) -> list[dict]`,
+  déjà pensés pour être réutilisés tels quels au Lot 4B (import Legacy).
+- `app/application/catalogue/references_import.py`
+  (`importer_references_catalogue`) : traite chaque ligne (créée / déjà présente
+  / rejetée) en réutilisant **sans duplication** `ReferenceRepository.add`/`by_code`
+  (mêmes règles d'unicité que le référentiel manuel). Le sous-ensemble doit déjà
+  exister (jamais créé par l'import) ; une référence déjà présente n'est **jamais
+  écrasée** ; un doublon dans le fichier est rejeté après sa première occurrence.
+- Routes `GET`/`POST /products/references/import` (`app/web/routes/referentiel.py`,
+  guard `("superadmin",)`) : upload, traitement, récap créées/présentes/rejetées
+  avec motif par ligne. Réutilise `settings.csv_max_bytes` (même limite que
+  l'import produit).
+- `app/templates/product/references_import.html` : formulaire + modal récap
+  (mêmes composants visuels que l'import CSV produit existant).
+- `app/templates/product/attributes.html` : bouton « Importer un catalogue »
+  visible uniquement pour le superadmin, près de l'ajout manuel de référence.
+- Dépendance `openpyxl` ajoutée (`pyproject.toml` + `uv.lock`) — ⚠️ déploiement :
+  rebuild de TOUTES les images Docker avant `migrate upgrade`.
+- Tests : `tests/test_catalog_import.py` (18) — parseurs (entêtes, cellules vides,
+  BOM/délimiteurs), les 4 issues par ligne (créée/présente/rejetée/doublon),
+  non-écrasement d'une désignation existante, droits (admin → 403, superadmin →
+  OK), lien UI masqué pour l'admin, import CSV et XLSX bout en bout, extension
+  non supportée rejetée.
+
 ## 1.8.0
 
 **feat(produits) : export XLS + vue imprimable de la VUE FILTRÉE (Lot 3 mission import/export).**

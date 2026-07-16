@@ -24,6 +24,7 @@ from app.application.catalogue.references import (
     enregistrer_references,
     supprimer_reference,
 )
+from app.application.catalogue.references_import import importer_references_catalogue
 from app.application.catalogue.selection_categorie import _selected_category
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "enregistrer_categories",
     "enregistrer_classes_attributs",
     "enregistrer_references",
+    "importer_references_catalogue",
     "supprimer_categorie",
     "supprimer_classe_attribut",
     "supprimer_famille",

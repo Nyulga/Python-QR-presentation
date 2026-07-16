@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "catalog_import.title" %}
+{% set page_band_title_default = "Import du catalogue de références" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("catalog_import.subtitle", "Crée les références (code + désignation) manquantes dans les sous-ensembles existants du référentiel. Réservé au superadmin.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products/attributes">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        {{ ui_edit("catalog_import.back", "Référentiel") }}
+      </a>
+    </div>
+  </div>
+
+  <div class="import-wrap">
+
+    {% if error %}
+      <div class="ds-alert ds-alert-error" style="margin-bottom:18px">
+        <span class="material-symbols-rounded" aria-hidden="true">error</span>
+        <span>{{ error }}</span>
+      </div>
+    {% endif %}
+
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("catalog_import.form_title", "Fichier à importer") }}</span>
+      </div>
+      <div class="ds-panel-body">
+        <form method="post" action="/products/references/import" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <div class="ds-field">
+            <label for="catalog_file">{{ ui_edit("catalog_import.file_label", "Fichier CSV ou Excel (.xlsx)") }}</label>
+            <input id="catalog_file" name="catalog_file" type="file"
+                   accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                   required>
+          </div>
+
+          <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px">
+            {{ ui_help("catalog_import.columns_help", "Colonnes attendues : sous_ensemble (nom exact du sous-ensemble existant), reference (code), designation (facultative).") }}
+          </p>
+
+          {% if categories %}
+            <details style="margin:0 0 16px">
+              <summary style="font-size:12.5px;color:var(--text-muted);cursor:pointer">{{ ui_edit("catalog_import.categories_hint", "Voir les sous-ensembles existants") }}</summary>
+              <p style="font-size:12.5px;color:var(--text-muted);margin:8px 0 0">
+                {% for category in categories %}{{ category.nom }}{% if not loop.last %}, {% endif %}{% endfor %}
+              </p>
+            </details>
+          {% endif %}
+
+          <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
+            {{ ui_edit("catalog_import.submit", "Importer le fichier") }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+{# ── Modal résultat import ── #}
+{% if summary %}
+  <div class="modal-overlay active" id="catalog-import-result-modal">
+    <div class="modal-card" style="max-width:760px;width:95vw">
+      <a class="modal-close" href="/products/attributes" aria-label="{{ ui_text('catalog_import.close', 'Fermer') }}">&times;</a>
+      <h2 style="font-size:18px;font-weight:800;color:var(--ink);margin:0 0 20px">{{ ui_edit("catalog_import.result_title", "Récap import catalogue") }}</h2>
+
+      <div class="import-result-stats">
+        <div class="ds-kpi" style="--c:var(--ok-icon)">
+          <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">add_circle</span></div>
+          <div class="ds-kpi-body">
+            <div class="ds-kpi-value">{{ summary.created | length }}</div>
+            <div class="ds-kpi-label">{{ ui_edit("catalog_import.kpi_created", "Créées") }}</div>
+          </div>
+        </div>
+        <div class="ds-kpi" style="--c:var(--neutral)">
+          <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">check_circle</span></div>
+          <div class="ds-kpi-body">
+            <div class="ds-kpi-value">{{ summary.already_present | length }}</div>
+            <div class="ds-kpi-label">{{ ui_edit("catalog_import.kpi_present", "Déjà présentes") }}</div>
+          </div>
+        </div>
+        <div class="ds-kpi" style="--c:var(--danger)">
+          <div class="ds-kpi-icon"><span class="material-symbols-rounded" aria-hidden="true">cancel</span></div>
+          <div class="ds-kpi-body">
+            <div class="ds-kpi-value">{{ summary.rejected | length }}</div>
+            <div class="ds-kpi-label">{{ ui_edit("catalog_import.kpi_rejected", "Rejetées") }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-table-wrap" style="max-height:360px;overflow-y:auto">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>{{ ui_edit("catalog_import.col_line", "Ligne") }}</th>
+              <th>{{ ui_edit("products.column_reference", "Réf") }}</th>
+              <th>{{ ui_edit("catalog_import.result_state", "État") }}</th>
+              <th>{{ ui_edit("catalog_import.result_message", "Détail") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in summary.created %}
+              <tr>
+                <td class="ds-muted-sm">{{ row.line }}</td>
+                <td style="font-family:var(--font-mono);font-size:13px">{{ row.code }}</td>
+                <td><span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>{{ ui_edit("catalog_import.status_created", "Créée") }}</span></td>
+                <td class="ds-muted-sm">{{ row.sous_ensemble }}{% if row.designation %} — {{ row.designation }}{% endif %}</td>
+              </tr>
+            {% endfor %}
+            {% for row in summary.already_present %}
+              <tr>
+                <td class="ds-muted-sm">{{ row.line }}</td>
+                <td style="font-family:var(--font-mono);font-size:13px">{{ row.code }}</td>
+                <td><span class="pg-chip"><span class="pg-chip-dot"></span>{{ ui_edit("catalog_import.status_present", "Déjà présente") }}</span></td>
+                <td class="ds-muted-sm">{{ row.sous_ensemble }}</td>
+              </tr>
+            {% endfor %}
+            {% for row in summary.rejected %}
+              <tr>
+                <td class="ds-muted-sm">{{ row.line }}</td>
+                <td style="font-family:var(--font-mono);font-size:13px">{{ row.code }}</td>
+                <td><span class="pg-chip pg-chip-red"><span class="pg-chip-dot"></span>{{ ui_edit("catalog_import.status_rejected", "Rejetée") }}</span></td>
+                <td class="ds-muted-sm">{{ row.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap">
+        <a class="ds-btn ds-btn-gold" href="/products/attributes">{{ ui_edit("catalog_import.see_catalog", "Voir le référentiel") }}</a>
+        <a class="ds-btn ds-btn-ghost" href="/products/references/import">{{ ui_edit("catalog_import.import_another", "Importer un autre fichier") }}</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
