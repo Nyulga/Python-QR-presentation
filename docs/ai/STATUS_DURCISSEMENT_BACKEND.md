@@ -405,10 +405,43 @@ interchangeables.
   rencontré.
 - `ruff` propre, `bandit -ll` « No issues identified » (0 Medium/High),
   `compileall` propre, YAML des 2 workflows validé (`yaml.safe_load`).
-- Suite complète AVEC Docker : voir entrée finale du journal (résultat exact
-  avant commit).
+- **Suite complète AVEC Docker : 1008 passed / 0 failed / 0 skipped en 45 min
+  39** (1001 baseline C2 + 7 nouveaux tests lifespan C3) — DoD tenue, **sur
+  pytest 9.1.1**. Aucun conteneur orphelin avant le run (vérifié
+  `docker ps`), aucune contention rencontrée cette fois.
 
 ## Journal
+
+- **2026-07-18 — C3 (exécuteur, Sonnet 5)** : configuration de production
+  fail-closed + supply-chain livrées. **Version 1.20.1 → 1.21.0** (minor).
+  **Aucune migration.** Audité l'existant en premier (§8.1) : le validateur
+  était déjà complet fonctionnellement, seulement jamais appelé au démarrage
+  réel — comblé en le déplaçant vers `app/core/production_config_validation.py`
+  (source unique) et en le câblant au lifespan des 2 apps (avant la validation
+  de schéma), mode dev strictement inchangé, `app.public_main` sans écriture
+  base principale (isolation F3). README corrigé (exemple prod HTTP
+  contradictoire — aurait été refusé par le validateur lui-même). Supply-chain
+  complète : `uv sync --frozen` CI+Docker, pytest 9.1.1 (pip-audit "No known
+  vulnerabilities found"), 5 GitHub Actions épinglées SHA (vérifiées `gh api`),
+  Trivy par release exacte + `sha256sum -c`, image Python épinglée digest
+  (**vérifiée par build Docker local réussi + inspection du venv/app importé**),
+  job CI SBOM CycloneDX pour les 2 images. Digests/SHA récupérés via `gh api`
+  (authentifié, fiable) plutôt que WebFetch quand possible — sinon
+  double-vérifiés par 2 requêtes indépendantes. Tests :
+  `tests/test_production_config_lifespan.py` (7 cas, refus/passage/mode dev ×
+  intranet/publique). `ruff` propre, `bandit -ll` « No issues identified ».
+  **Suite complète AVEC Docker : 1008 passed / 0 failed / 0 skipped en 45 min
+  39, sur pytest 9.1.1** — DoD tenue. Premier commit `6c77b6a` (lot complet),
+  cette entrée de STATUS = commit de suite (jamais d'amend, consigne du brief
+  suite à la leçon C2). Pas de push (revue coordinateur).
+  - ⚠️ **Point non résolu, hors mandat exécuteur** : `apsys-qr-app` reste
+    `unhealthy` depuis l'incident Docker du Lot C2 (conteneurs `apsys-qr-db`/
+    `apsys-qr-backup` supprimés par erreur, `docker compose up -d` bloqué par
+    le classifier sur le checkout partagé `D:\New project`). Signalé au PO en
+    fin de C2, non touché dans ce lot (hors périmètre, checkout partagé
+    interdit par les règles de la mission). Le worktree `D:/hardening-backend`
+    et le run pytest Docker (testcontainers, conteneurs indépendants) n'en
+    dépendent pas.
 
 - **2026-07-17 — Revue coordinateur C2 (Fable 5) : APPROUVÉE, 2 correctifs
   coordinateur (v1.20.1).** Lecture de fond sans reproche (middleware monté le
