@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_permission_resolver
 from app.core.security import csrf_token, normalize_serial
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
@@ -33,6 +34,15 @@ from app.domain.repositories import (
     ReferenceRepository,
 )
 from app.domain.services import RolePolicy
+from app.domain.services.permission_resolver import SUPERADMIN_ROLE
+
+# RBAC (Lot R4) : capacité annoncée dans le payload de session — décision figée
+# avec Codex (MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md, §5) : liste stable de
+# noms, indépendante des permissions elles-mêmes (« fonction techniquement
+# disponible » vs « utilisateur autorisé »). Un ancien APK 1.1.2 l'ignore
+# (champ additif, jamais lu).
+MOBILE_API_CAPABILITIES: tuple[str, ...] = ("rbac.permissions",)
+
 
 def mobile_session_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:
     policy = RolePolicy(user.role)
@@ -43,8 +53,17 @@ def mobile_session_payload(request: Request, user: User, categories: CategoryRep
     # Objet réf. = { id, sous_ensemble_id, family_id, code, designation, is_active }.
     reference_tree = ReferenceRepository(categories.db).by_category_map(include_inactive=False)
     references_flat = [ref for refs in reference_tree.values() for ref in refs]
+    # RBAC (Lot R4) : champs ADDITIFS pour le futur APK 1.2 — décisions figées avec
+    # Codex. `is_superadmin` reste tel quel (compat 1.1.2, MainActivity.kt compare
+    # encore les chaînes de rôle) ; `permissions` = permissions RÉELLES du rôle
+    # (résolveur mis en cache par requête, superadmin = tout par code) ;
+    # `api_capabilities` annonce que le serveur sait exposer `permissions`.
+    resolver = get_permission_resolver(request, categories.db)
     return {
         "user": {"username": user.username, "role": user.role},
+        "is_superadmin": user.role == SUPERADMIN_ROLE,
+        "permissions": sorted(resolver.permissions_for(user.role)),
+        "api_capabilities": list(MOBILE_API_CAPABILITIES),
         "csrf_token": csrf_token(request),
         "categories": policy.categories(categories),
         "product_families": categories.family_rows(),

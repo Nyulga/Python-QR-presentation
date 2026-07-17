@@ -28,7 +28,6 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES
 from app.domain.labels import bundle_label_pdf, delivery_note_pdf
 from app.domain.repositories import (
     AppSettingRepository,
@@ -153,7 +152,6 @@ async def logistique(
             "title": "Logistique",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "products": rows,
             "query": search_query,
@@ -347,7 +345,6 @@ async def logistique_delivery_notes(
             "title": "Bons de livraison",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "query": search_query,
             "notes": notes,
@@ -408,7 +405,6 @@ async def logistique_delivery_note(
             "title": f"Bon de livraison {note['serial']}",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "note": note,
             # #9 photos d'emballage (traçabilité interne).
@@ -521,7 +517,6 @@ async def logistique_bundle(request: Request, serial: str, msg: str = "", db: Se
             "title": f"Bundle {bundle['serial']}",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "bundle": bundle,
             "bundle_public_url": _bundle_public_url(db, bundle["serial"]),

@@ -29,10 +29,95 @@
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
-| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
+| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.0 | ⬜ à revoir |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — R4 (exécuteur, Sonnet 5)** : affichage par permission (menus,
+  dashboard) + payload mobile additif livrés. **Version 1.16.0 → 1.17.0**
+  (minor). AUCUNE migration (schéma RBAC = celui du R1).
+  - **Helper `user_can("permission")`** (`app/core/templating.py`), injecté
+    dans le contexte de rendu à côté d'`app_version`. Réutilise le résolveur
+    déjà mis en cache par le garde de la route (`request.state.permission_resolver`)
+    — zéro requête SQL supplémentaire dans le cas courant ; ouvre une session
+    dédiée seulement si aucun garde n'a encore tourné (page sans utilisateur).
+  - **Inventaire exhaustif** (relecture directe du code, pas seulement la
+    fiche — les numéros de ligne avaient encore dérivé) : **~21 occurrences**
+    `is_admin`/`ADMIN_ROLES`/`user.role ==` dans **8 fichiers de routes web**
+    (`admin.py`, `product.py`, `legacy_consult.py`, `logistique.py`,
+    `manufacturing.py`, `quality.py`, `serial.py`) + les menus `base.html`.
+    Un sous-agent Explore a fait le premier passage (quel élément UI chaque
+    flag gate), **vérifié à la main sur les templates + les guards des routes
+    cibles** avant tout changement (résultats confirmés, aucune correction
+    nécessaire).
+  - **Mapping** (permission = celle de la route/action qu'il gate, garantit la
+    non-régression car admin détient TOUJOURS toutes les permissions admin-only
+    en bloc et opérateur AUCUNE) : `produits.creer` (créer un produit inconnu,
+    bouton « Créer/affecter »), `produits.modifier` (bouton « Modifier fiche »,
+    panneau alertes sous-ensembles, lien Personnalisation fiche), `produits.corbeille`
+    (bouton Corbeille liste produits), `produits.exporter` (Export XLS/Impression),
+    `referentiel.gerer` (option « Créer un nouveau sous-ensemble »),
+    `qc.administrer` (panneau Nettoyage QC, delete history produit),
+    `fabrication.valider` (suppression fiche fin de fab), `logistique.administrer`
+    (suppression bundle/BL, colonne delete liste produits), `reglages.modifier`
+    (Focus du jour, fiche publique, fiche client), `reglages.systeme` (Sync SQL),
+    `legacy.administrer` (Gérer les imports Legacy), `series.generer` (Corbeille
+    séries), `utilisateurs.gerer`/`roles.gerer`/`journal.consulter`/
+    `portail.administrer` (groupe nav ADMINISTRATION, chacun son lien).
+  - **Bug corrigé en chemin** (`app/web/routes/product.py`, `/products/create`) :
+    un second contrôle `if not serial and not is_admin` **redondant** après le
+    garde `permission="produits.creer"` bloquait à tort un rôle personnalisé
+    pourtant autorisé (nom de rôle ≠ "admin"/"superadmin" mais permission
+    détenue) — supprimé (le garde de route suffit déjà, code mort/faux).
+  - **Nettoyage code mort** : 7 occurrences d'`is_admin` strictement JAMAIS
+    lues par leur template (vérifié par grep exhaustif template par template) —
+    `logistique/index.html`, `logistique/delivery_note.html` (singulier),
+    `manufacturing/finish.html`, `quality/index.html` (+ le `{% set
+    category_options %}` non-op associé — les deux branches produisaient la
+    même valeur), `serial/generations.html`, `legacy/row_detail.html` — retirées
+    des routes (variable ET clé de contexte).
+  - **`templating.py`** : `inline_ui_edit_enabled` (édition inline des
+    libellés) → permission `libelles.editer` (admin+superadmin au seed) au
+    lieu de `user.role in {"superadmin","admin"}`. Badge « bugs non résolus »
+    (nav) → permission `journal.consulter` au lieu de `user.role ==
+    "superadmin"`.
+  - **Mobile intentionnellement NON touché** : `RolePolicy.is_admin` dans
+    `mobile_base_payload`/`mobile_product_payload` (tuiles admin mobile) et
+    `app/api/routes/product.py` restent sur le nom de rôle — c'est la décision
+    **R-Q2** actée dans la fiche (« V1 sans nouvel APK : un rôle personnalisé a
+    l'UI opérateur sur mobile ») : un rôle custom n'ayant jamais le nom
+    "admin"/"superadmin", `is_admin` y reste `False` par construction, ce qui
+    EST le comportement voulu, pas un oubli.
+  - **API mobile (serveur, décisions figées avec Codex — 
+    `docs/ai/MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md` §5)** :
+    `mobile_session_payload` (login **et** `/me`, seule fonction utilisée par
+    ces 2 routes) gagne `permissions: [string]` (résolveur mis en cache par
+    requête, superadmin = tout par code) et `api_capabilities:
+    ["rbac.permissions"]`. `is_superadmin` conservé (`user.role ==
+    SUPERADMIN_ROLE`, compat 1.1.2 — absent auparavant du payload de session,
+    ajouté par cohérence avec `mobile_base_payload` sans rien casser : champ
+    additif pur). Tests contrat 1.1.2 existants (`test_api_auth.py`) verts
+    SANS modification.
+  - **Tests** : `tests/test_rbac_permission_templates.py` (15 tests) —
+    non-régression 3 rôles système sur `/admin` (panneau QC, Focus du jour,
+    bouton Modifier/Renseigner selon recherche produit) et les 3 groupes de nav
+    `base.html` (REGLES/DONNEES/ADMINISTRATION, y compris les sous-liens
+    Sync SQL/Import Legacy admin-only vs superadmin-only) ; **séparation FINE
+    désormais possible** pour un rôle personnalisé (`qc.administrer` seul → voit
+    le panneau QC SANS voir Focus du jour, impossible avant ce lot où
+    `is_admin` était tout-ou-rien) ; `libelles.editer` piloté par permission ;
+    payload mobile additif (login + /me, rôle système et personnalisé, y
+    compris `is_superadmin`/`permissions` exacts).
+  - **Validation** : `ruff` propre, `bandit -ll` propre (fichiers les plus
+    modifiés). **Suite COMPLÈTE : 792 passed, 0 failed, 85 skipped en 15 min
+    17** — Docker INDISPONIBLE cette session (comme R3) : skips = tests
+    conteneurs MariaDB, aucun rapport avec ce lot (zéro migration, zéro
+    modification de schéma).
+  - **Pour le R5** : matrice de non-régression paramétrée (peut réutiliser
+    `ANNEXE_ROUTE_PERMISSION_R2.md` + le mapping ci-dessus) ; re-passer la
+    suite complète AVEC Docker (0 skip) avant le bilan final ; smoke navigateur
+    (créer un rôle, cocher 2 permissions, vérifier le menu qui apparaît/disparaît).
 
 - **2026-07-17 — Revue R3 (coordinateur, Fable 5) : ✅ APPROUVÉ sans correctif.**
   Re-vérifié empiriquement : 44 tests RBAC ciblés verts (dont les 15 nouveaux),

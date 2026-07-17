@@ -17,7 +17,6 @@ from app.application.manufacturing import (
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES
 from app.domain.labels import manufacturing_finish_sheet_pdf
 from app.domain.repositories import (
     CategoryRepository,
@@ -133,7 +132,6 @@ async def manufacturing_finish(
             "title": "Fin fabrication",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "query": search_query,
             "product_family_filter": product_family_filter,
@@ -206,7 +204,6 @@ async def manufacturing_sheets(
             "title": "Fiches de fin de fabrication",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "query": search_query,
             "sheets": sheets,

@@ -151,7 +151,6 @@
               {% for product in products %}
                 {% set quality = quality_by_serial.get(product.serial) %}
                 {% set resultat = quality.resultat if quality else quality_pending %}
-                {% set category_options = categories if is_admin else operator_categories %}
                 {% set plan = quality_plan_by_serial.get(product.serial, {}) %}
                 {% set rules = plan.current_rules if plan else [] %}
                 {% set saved_checks = quality.checks if quality and quality.checks else [] %}

@@ -19,7 +19,6 @@ from app.core.security import (
 )
 from app.core.templating import render, route_path
 from app.domain.constants import (
-    ADMIN_ROLES,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
     UNASSIGNED_PRODUCT,
@@ -147,7 +146,6 @@ async def products(
     user = require_web_user(request, db, permission="produits.consulter")
     if isinstance(user, RedirectResponse):
         return user
-    is_admin = user.role in ADMIN_ROLES
     # Vue "bundles" : l'onglet Produits permet aussi de consulter les bundles
     # créés (accès direct, sans passer par la page Logistique). (v2.4.0)
     bundles_view = str(view or "").strip().lower() == "bundles"
@@ -197,7 +195,6 @@ async def products(
         {
             "title": "Liste des produits",
             "user": user,
-            "is_admin": is_admin,
             "message": msg,
             "bundles_view": bundles_view,
             "bundles": BundleRepository(db).list_bundles(200) if bundles_view else [],
@@ -565,9 +562,6 @@ async def product_create(
     user = require_web_user(request, db, permission=required_permission)
     if isinstance(user, RedirectResponse):
         return user
-    is_admin = user.role in ADMIN_ROLES
-    if not serial and not is_admin:
-        return redirect_to("/admin", msg="Acces reserve aux administrateurs.")
 
     products = ProductRepository(db)
     categories = CategoryRepository(db)
@@ -598,7 +592,6 @@ async def product_create(
             "date_fab_value": date_fab_value,
             "user": user,
             "role": user.role,
-            "is_admin": is_admin,
             "message": msg,
             "article_catalog_mode": not serial,
             "serial_recherche": serial,

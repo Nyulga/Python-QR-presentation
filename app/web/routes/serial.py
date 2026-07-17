@@ -26,7 +26,6 @@ from app.core.security import (
 )
 from app.core.templating import render
 from app.domain.constants import (
-    ADMIN_ROLES,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
 )
@@ -194,7 +193,6 @@ async def serials_generations(
             "title": "Historique des générations de numéros",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "generations": rows,
             "product_families": product_families,
             "page": current_page,

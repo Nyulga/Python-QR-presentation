@@ -1,5 +1,60 @@
 # Changelog
 
+## 1.17.0
+
+**feat(RBAC) : affichage par permission (menus, dashboard) + payload mobile additif (mission « rôles personnalisables », Lot R4).**
+
+L'affichage suit désormais les permissions RBAC plutôt que le nom de rôle en
+dur ; le mobile 1.1.2 ne voit AUCUNE différence, un futur APK 1.2 reçoit ses
+champs.
+
+- **Helper `user_can("permission")`** (`app/core/templating.py`), injecté dans
+  le contexte de rendu à côté d'`app_version` : lit l'ensemble des permissions
+  du rôle, calculé UNE fois par requête (réutilise le résolveur déjà mis en
+  cache par le garde de la route — zéro requête SQL supplémentaire dans le cas
+  courant).
+- **Menus `base.html`** (groupes REGLES / DONNEES / ADMINISTRATION) et **~20
+  flags `is_admin`/comparaisons de rôle** dans 8 fichiers de routes web
+  (`admin.py`, `product.py`, `legacy_consult.py`, `logistique.py`,
+  `manufacturing.py`, `quality.py`, `serial.py`) migrés vers des permissions
+  explicites (`produits.creer`, `produits.modifier`, `produits.corbeille`,
+  `produits.exporter`, `referentiel.gerer`, `qc.administrer`,
+  `fabrication.valider`, `logistique.administrer`, `reglages.modifier`,
+  `reglages.systeme`, `legacy.administrer`, `series.generer`,
+  `utilisateurs.gerer`, `roles.gerer`, `journal.consulter`,
+  `portail.administrer`). Rendu **IDENTIQUE** pour les 3 rôles système (chaque
+  permission choisie reproduit exactement l'ancien `ADMIN_ROLES`/
+  `user.role == "superadmin"`, prouvé par tests).
+- **Bug corrigé en chemin** (`product.py:568-569`, `/products/create`) : un
+  second contrôle `is_admin` redondant après le garde `permission="produits.creer"`
+  bloquait à tort un rôle personnalisé pourtant autorisé (nom de rôle ≠
+  "admin"/"superadmin" mais permission détenue) — supprimé (dead code, le
+  garde de route suffit).
+- **Nettoyage** : 7 occurrences d'`is_admin` strictement mortes (jamais lues
+  par leur template — `logistique/index.html`, `logistique/delivery_note.html`,
+  `manufacturing/finish.html`, `quality/index.html` (+ `category_options` non-op
+  associé), `serial/generations.html`, `legacy/row_detail.html`) supprimées des
+  routes correspondantes.
+- **Édition inline des libellés** (`templating.py`, ex-`inline_ui_edit_enabled`)
+  → permission `libelles.editer` (admin+superadmin au seed) au lieu du nom de
+  rôle en dur. **Badge « bugs non résolus »** → permission `journal.consulter`
+  (au lieu de `user.role == "superadmin"`).
+- **API mobile (serveur seulement, décisions figées avec Codex —
+  `docs/ai/MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md` §5)** : payload de
+  session (login **et** `/me`, `mobile_session_payload`) gagne 2 champs
+  additifs — `permissions: [string]` (permissions réelles du rôle, résolveur
+  mis en cache par requête) et `api_capabilities: ["rbac.permissions"]`.
+  `is_superadmin` conservé (compat APK 1.1.2, `MainActivity.kt` compare encore
+  les chaînes de rôle). Tests contrat 1.1.2 existants inchangés (additif pur).
+- **Tests** : `tests/test_rbac_permission_templates.py` (15) — non-régression
+  des 3 rôles système sur le dashboard `/admin` et les menus `base.html`
+  (REGLES/DONNEES/ADMINISTRATION), séparation FINE désormais possible pour un
+  rôle personnalisé (ex. seulement `qc.administrer` → voit le panneau QC sans
+  voir les autres blocs admin, impossible avant ce lot où `is_admin` était
+  tout-ou-rien), `libelles.editer` piloté par permission, payload mobile
+  additif (login/me, rôle système et personnalisé).
+- Aucune migration (schéma RBAC = celui du Lot R1).
+
 ## 1.16.0
 
 **feat(RBAC) : page de gestion des rôles + affectation dynamique (mission « rôles personnalisables », Lot R3).**

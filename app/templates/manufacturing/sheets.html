@@ -71,7 +71,7 @@
                   <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
                   {{ ui_edit("manufacturing_sheets.open_pdf", "PDF") }}
                 </a>
-                {% if is_admin %}
+                {% if user_can("fabrication.valider") %}
                   <form method="post" action="/fin-fabrication/fiches/{{ sheet.serial }}/delete" style="display:inline"
                         data-confirm="{{ ui_text('manufacturing_sheets.delete_confirm', 'Supprimer cette fiche de fin de fabrication ? (les produits ne sont pas modifiés)') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

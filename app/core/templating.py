@@ -80,6 +80,47 @@ templates.env.globals["ui_help"] = ui_help
 templates.env.globals["readable_log_changes"] = readable_log_changes
 
 
+def _user_permissions(request: Request, user: object | None) -> frozenset[str]:
+    """Permissions du rôle de ``user`` pour ce rendu (RBAC, Lot R4).
+
+    Réutilise le résolveur déjà mis en cache sur ``request.state`` par le garde
+    de la route (``require_web_user`` → ``get_permission_resolver``) : aucune
+    requête SQL supplémentaire dans le cas courant. Si aucun garde n'a encore
+    tourné (page sans utilisateur, ex. connexion), une session dédiée est ouverte
+    le temps du calcul, comme les autres chargements de ``render`` ci-dessus
+    (``_load_ui_texts`` etc.) — jamais d'exception qui casserait le rendu.
+    """
+
+    if user is None:
+        return frozenset()
+    try:
+        from app.core.auth import get_permission_resolver
+        from app.core.database import SessionLocal
+
+        db = SessionLocal()
+        try:
+            return get_permission_resolver(request, db).permissions_for(user.role)
+        finally:
+            db.close()
+    except Exception:
+        return frozenset()
+
+
+@pass_context
+def user_can(context, permission: str) -> bool:  # type: ignore[no-untyped-def]
+    """Vrai si l'utilisateur courant détient ``permission`` (helper de template).
+
+    Lit l'ensemble déjà calculé par ``render()`` (``user_permissions``) — jamais
+    de requête depuis le template. Une clé absente du registre renvoie toujours
+    faux (même garde-fou que ``PermissionResolver.has``).
+    """
+
+    return permission in (context.get("user_permissions") or frozenset())
+
+
+templates.env.globals["user_can"] = user_can
+
+
 def route_path(path: str, **params: object) -> str:
     cleaned = {
         key: value
@@ -189,10 +230,14 @@ def render(request: Request, template_name: str, context: dict | None = None):
     }
     if context:
         base_context.update(context)
-    user_role = getattr(user, "role", None)
+    user_permissions = _user_permissions(request, user)
+    base_context["user_permissions"] = user_permissions
     base_context["ui_customizer_enabled"] = bool(user is not None)
-    base_context["inline_ui_edit_enabled"] = bool(user_role in {"superadmin", "admin"})
-    if user_role == "superadmin":
+    # RBAC (Lot R4) : édition inline des libellés = permission ``libelles.editer``
+    # (admin+superadmin au seed) au lieu du nom de rôle en dur — un rôle
+    # personnalisé qui la détient l'obtient aussi désormais.
+    base_context["inline_ui_edit_enabled"] = "libelles.editer" in user_permissions
+    if "journal.consulter" in user_permissions:
         base_context.setdefault("bug_unresolved_count", _load_bug_unresolved_count())
     else:
         base_context.setdefault("bug_unresolved_count", 0)
