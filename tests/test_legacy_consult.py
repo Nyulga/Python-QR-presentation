@@ -272,10 +272,28 @@ def test_operator_sees_no_admin_write_link(client, legacy_url):
     assert "/legacy/imports" not in page.text
 
 
-def test_admin_sees_manage_link(client, legacy_url):
+def test_admin_does_not_see_manage_link(client, legacy_url):
+    """Arbitrage revue R4 (mission RBAC) — remplace ``test_admin_sees_manage_link``.
+
+    Depuis la mission A, le bouton « Gérer les imports » s'affichait pour admin
+    alors que ``/legacy/imports`` lui est INTERDIT (superadmin only, D5) : un
+    bouton cul-de-sac consacré par l'ancien test. L'affichage suit désormais la
+    permission réelle (``legacy.administrer``) : seuls les rôles qui peuvent
+    ouvrir la page voient le bouton. Les DROITS d'accès, eux, sont inchangés
+    (admin → 403 avant comme après)."""
     tc, factory = client
     _seed_user(factory, "adm", "admin")
     _login(tc, "adm")
+    _seed_dataset(legacy_url)
+    page = tc.get("/legacy")
+    assert page.status_code == 200
+    assert "/legacy/imports" not in page.text
+
+
+def test_superadmin_sees_manage_link(client, legacy_url):
+    tc, factory = client
+    _seed_user(factory, "sup", "superadmin")
+    _login(tc, "sup")
     _seed_dataset(legacy_url)
     page = tc.get("/legacy")
     assert "/legacy/imports" in page.text

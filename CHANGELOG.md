@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.1
+
+**fix(tests) : le bouton « Gérer les imports » Legacy suit la permission réelle (arbitrage revue R4).**
+
+Depuis la mission import/export, le bouton s'affichait pour admin alors que la
+page `/legacy/imports` lui est interdite (superadmin only, D5) — bouton
+cul-de-sac consacré par `test_admin_sees_manage_link`. Le Lot R4 ayant aligné
+l'affichage sur `legacy.administrer`, le test est remplacé par
+`test_admin_does_not_see_manage_link` + `test_superadmin_sees_manage_link`
+(les droits d'accès, eux, n'ont jamais changé). Détecté par la CI (tests
+conteneurs MariaDB, skippés localement sans Docker).
+
 ## 1.17.0
 
 **feat(RBAC) : affichage par permission (menus, dashboard) + payload mobile additif (mission « rôles personnalisables », Lot R4).**

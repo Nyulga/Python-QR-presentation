@@ -29,10 +29,26 @@
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
-| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.0 | ✅ 2026-07-17 (1 correctif doc) |
+| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.1 | ✅ 2026-07-17 (2 correctifs) |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — Revue R4, correctif 2 (coordinateur, post-CI) : la CI a
+  attrapé ce que 2 sessions sans Docker ne pouvaient pas voir.**
+  `test_legacy_consult.py::test_admin_sees_manage_link` ROUGE en CI (test
+  conteneur MariaDB, skippé localement) : le R4 a mis le bouton « Gérer les
+  imports » de `/legacy` sous `legacy.administrer` alors que la mission A
+  l'affichait en `is_admin` — pour un ADMIN qui n'a JAMAIS eu le droit d'ouvrir
+  `/legacy/imports` (superadmin only, D5, vérifié sur origin/main : `_guard` =
+  `("superadmin",)`). **Arbitrage : le comportement R4 est le bon** (affichage
+  aligné sur les droits ; l'ancien rendu = bouton cul-de-sac, bug cosmétique de
+  la mission A consacré par le test). Exception ASSUMÉE à la règle 6 (2e de la
+  mission après le renommage d'événement du R2) : l'assertion portait sur
+  l'AFFICHAGE d'un lien mort, pas sur un droit — les droits d'accès sont
+  inchangés. Test remplacé par `test_admin_does_not_see_manage_link` +
+  `test_superadmin_sees_manage_link` (docstring d'arbitrage), **v1.17.1**.
+  Rappel confirmé : le R5 DOIT tourner avec Docker (0 skip).
 
 - **2026-07-17 — Revue R4 (coordinateur, Fable 5) : ✅ APPROUVÉ, 1 correctif
   documentaire appliqué par le coordinateur.** Re-vérifié empiriquement :
