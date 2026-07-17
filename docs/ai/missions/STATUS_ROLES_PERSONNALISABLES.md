@@ -30,9 +30,25 @@
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.1 | ✅ 2026-07-17 (2 correctifs) |
-| R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.0 | ⬜ à revoir |
+| R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.0 | ✅ 2026-07-17 |
 
 ## Journal
+
+- **2026-07-17 — Revue R5 (coordinateur, Fable 5) : ✅ APPROUVÉ sans correctif —
+  MISSION TERMINÉE, PR à ouvrir.** Re-vérifié empiriquement AVEC Docker :
+  matrice complète rejouée (101 passed en 40 s), migration 0021 rejouée sur
+  MariaDB réelle testcontainers (seed exact, FK, downgrade), `ruff` propre,
+  `bandit -ll` « No issues identified », bump 1.18.0 complet, note 0021 dans
+  PROD_CHECKLIST conforme au piège connu (rebuild TOUTES les images avant
+  migrate upgrade). Points validés : granularité « un représentant par garde
+  distincte » assumée et argumentée (l'annexe R2 groupe déjà les routes au
+  garde identique) ; couverture croisée des 26 permissions vérifiée — les 3
+  absentes de la matrice le sont à bon droit (`mobile.acces` → R2 + e2e,
+  `libelles.editer` → R4, `series.exporter` → ne garde AUCUNE route, registre
+  seul) ; bout-en-bout par vraies routes HTTP accepté comme équivalent du
+  smoke navigateur (pas d'env navigateur dans ce worktree, cohérent mission).
+  Definition of Done TENUE : suite complète 979 passed / 0 failed / **0 skip**
+  avec Docker (exécuteur), confirmée par mes reruns ciblés + la CI.
 
 - **2026-07-17 — R5 (exécuteur, Sonnet 5)** : matrice de non-régression +
   finitions livrées — **dernier lot de la mission**. **Version 1.17.1 →
