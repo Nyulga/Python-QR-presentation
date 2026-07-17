@@ -20,8 +20,8 @@ après revue.
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
-| C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | — |
-| C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
+| C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | ✅ approuvé 2026-07-18 (sans correctif) |
+| C4 | Contrats API mobile et performances | Opus 4.8 | brief émis | — | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
@@ -411,6 +411,24 @@ interchangeables.
   `docker ps`), aucune contention rencontrée cette fois.
 
 ## Journal
+
+- **2026-07-18 — Revue coordinateur C3 (Fable 5) : APPROUVÉE, zéro correctif.**
+  Rejeux empiriques : suite complète AVEC Docker sur pytest 9.1.1 rejouée par le
+  coordinateur → **1008 passed / 0 failed / 0 skipped en 37 min 04** (confirme
+  le run exécuteur) ; ruff/bandit propres ; 22/22 tests validateur ; épinglages
+  vérifiés en AMONT et INDÉPENDAMMENT : checksum Trivy 0.72.0 conforme au
+  `trivy_0.72.0_checksums.txt` officiel (curl + grep coordinateur), digest
+  `python:3.12-slim` identique au tag courant via l'API Docker Hub (le
+  `docker manifest inspect` local échouait pour cause réseau, PAS de digest
+  faux — recoupé par le build local réel de l'exécuteur §8.3). pip-audit :
+  plus aucun avis. Lecture de fond : source unique des contrôles bien
+  factorisée, `record_system_event` absent du lifespan public (isolation F3
+  respectée), README profils dev/prod nets. Seule inconnue assumée : syntaxe
+  du job SBOM, jugée au premier run CI post-push (surveillé par le
+  coordinateur). Hors mandat : incident Docker local du C2 soldé par le
+  coordinateur (conteneurs db/backup recréés sur volumes INTACTS — zéro perte ;
+  `.env.db` recréé placeholder, `.env.backup` à refournir par le PO). Brief C4
+  émis. Push coordinateur.
 
 - **2026-07-18 — C3 (exécuteur, Sonnet 5)** : configuration de production
   fail-closed + supply-chain livrées. **Version 1.20.1 → 1.21.0** (minor).

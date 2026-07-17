@@ -339,3 +339,102 @@ digest image ; SBOM ; `uv sync --frozen` partout ; README corrigé ;
 bump 1.21.0 + CHANGELOG ; **commit(s) sur la branche — chaque complément
 APRÈS un commit = commit de suite, JAMAIS d'amend** ; pas de push (revue
 coordinateur).
+
+> ✅ C3 livré (`6c77b6a`+`c1557bb`, v1.21.0) et revu/approuvé sans correctif le
+> 2026-07-18 (rejeu coordinateur 1008/0/0 pytest 9.1.1 ; checksum Trivy et
+> digest Python vérifiés indépendamment en amont).
+
+---
+
+## Brief Lot C4 — Contrats API mobile et performances — **Opus 4.8 · high**
+
+**Baseline de départ** : v1.21.0, suite 1008/0/0 avec Docker (pytest 9.1.1).
+**Bump : minor → 1.22.0.** C'est le lot le plus lourd de la mission : prends le
+temps de lire la fiche mère §C4 EN ENTIER et le canal
+`docs/ai/MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md` AVANT de coder.
+
+### Décisions FIGÉES avec Codex (2026-07-16) — à appliquer TELLES QUELLES
+
+1. **Pagination `/api/mobile/products`** : curseur opaque `next_cursor` +
+   `has_more` (`total` optionnel), page bornée à 50, curseur invalidé par
+   changement de filtre → 400 `cursor_invalid`. **Compat APK 1.1.2
+   obligatoire** : réponse legacy par défaut (opt-in paginé ou champ additif —
+   choix motivé dans le STATUS), tests contrat existants verts SANS
+   modification.
+2. **Endpoints batch** avec atomicité PAR INVARIANT MÉTIER :
+   - vérification de scans : succès PARTIEL (résultat par élément) ;
+   - affectation d'un lot / transition de statut / bundle-BL-expédition :
+     TOUT-OU-RIEN (transaction unique) ;
+   - QC : atomique PAR PRODUIT, partiel ENTRE produits ;
+   - photos BL : indépendantes, idempotentes.
+   Format de réponse UNIQUE : statut global + `results[]` par élément.
+3. **`Idempotency-Key`** : UUID, scope (user, endpoint), rétention 7 jours ;
+   rejeu → réponse originale ; 409 `idempotency_payload_mismatch` (même clé,
+   corps différent) / `idempotency_key_expired`. Stockage persistant requis.
+4. **`api_capabilities`** (login ET `/mobile/me`, ADDITIF au payload R4) :
+   `products.cursor_pagination`, `batch.scan_check`,
+   `batch.status_transition`, `idempotency.v1` (+ `rbac.permissions` déjà
+   présent). Distinctes des permissions RBAC.
+
+### Performances
+
+- Éliminer les N+1 identifiés par la fiche : bundles, champs personnalisés,
+  expéditions (mesurer AVANT/APRÈS : compter les requêtes SQL par endpoint via
+  event listener SQLAlchemy dans un test dédié).
+- `EXPLAIN` sur les requêtes chaudes mobiles → index SI justifiés.
+- Borner/streamer les exports mobiles volumineux.
+
+### Migrations AUTORISÉES (prévues par la fiche — tout autre = STOP)
+
+- **0023** : table des clés d'idempotence (scope user+endpoint, payload hash,
+  réponse sérialisée, expiration 7 j — prévoir la purge des clés expirées).
+- **0024** (si nécessaire) : index justifiés par `EXPLAIN` (le STATUS documente
+  chaque index avec son EXPLAIN avant/après).
+
+### Livrable contrat
+
+**`docs/api/MOBILE_API_1_2.md`** : contrat COMPLET consommé par le futur Lot
+D5 Android (Codex) — endpoints, paramètres, curseur, sémantique d'atomicité
+par endpoint, erreurs (`cursor_invalid`, 409 idempotence…), capacités,
+exemples de requêtes/réponses. C'est un CONTRAT : chaque affirmation doit être
+adossée à un test.
+
+### Points de réexamen à trancher (documenter la décision dans le STATUS)
+
+- Permission de `/mobile/csv/import` (aujourd'hui `scan.utiliser`, arbitrage
+  R2) : la conserver sauf argument contraire — c'est le flux APK opérateur ;
+  toute modification casserait la compat 1.1.2 (interdit).
+
+### Contraintes
+
+- ⚠️ ZÉRO régression APK 1.1.2 : les tests contrat mobile existants passent
+  SANS modification — c'est le critère n°1 de la revue.
+- Transactions possédées par la couche application (SKILL §10) ; les batchs
+  tout-ou-rien s'appuient sur ce motif (cf. C1 : verrou tenu jusqu'au commit).
+- Idempotence : la réponse rejouée doit être STRICTEMENT identique à
+  l'originale (stockage de la réponse, pas re-calcul).
+- Middleware C2 : les nouveaux endpoints batch restent sous le plafond global
+  de corps ; pas de nouvelle limite dédiée sans raison motivée.
+
+### Tests obligatoires (fiche + contrat Codex)
+
+1. Contrat pagination : curseur stable, page 50, filtre changé → 400
+   `cursor_invalid`, dernier lot → `has_more=false`.
+2. Idempotence : rejeu (réponse identique prouvée octet à octet), conflit 409
+   payload_mismatch, expiration 409 key_expired (horloge simulée), scope
+   (user, endpoint) prouvé (même clé, autre user → indépendant).
+3. Atomicité PROUVÉE EN BASE sur MariaDB : batch tout-ou-rien avec un élément
+   invalide au milieu → AUCUNE écriture ; QC multi-produits avec échec sur un
+   produit → les autres persistés.
+4. Erreurs par élément : `results[]` aligné sur l'ordre d'entrée.
+5. Compat 1.1.2 : tests contrat existants verts SANS modification + réponse
+   legacy par défaut prouvée.
+6. N+1 : test comptant les requêtes SQL (avant/après documenté au STATUS).
+7. Suite complète AVEC Docker : 0 failed / 0 skipped.
+
+### Critère de sortie
+
+Contrat `MOBILE_API_1_2.md` complet et adossé aux tests ; capacités exposées ;
+migrations 0023(/0024) montantes ET descendantes testées sur MariaDB ;
+tests 1-7 verts ; bump 1.22.0 + CHANGELOG ; commit(s) sur la branche (JAMAIS
+d'amend) ; pas de push (revue coordinateur).
