@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "1.20.0"
+version = "1.20.1"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"

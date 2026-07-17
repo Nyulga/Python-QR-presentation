@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.20.1
+
+**chore(tests) : timeout de demarrage des conteneurs testcontainers porte a 300 s (revue C2).**
+
+Correctif coordinateur : sous charge (suite complete ~45 min), le demarrage d'un
+conteneur MariaDB pouvait depasser les 120 s par defaut de testcontainers et
+faire auto-skipper a tort des tests d'integration (3 runs : 66/34/13 skips,
+zero echec). `TC_MAX_TRIES=300` pose dans `tests/conftest.py` (lu a l'import,
+couvre tous les points de creation). Preuve DoD C2 : suite complete
+**1001 passed / 0 failed / 0 skipped** (43 min 46). Les timeouts explicites par
+conteneur restent au Lot C7.
+
 ## 1.20.0
 
 **feat(hardening) : limites des requêtes et uploads — mission C, Lot C2.**

@@ -261,3 +261,81 @@ Plus aucune route ne charge un corps non borné (grep `await request.body()`,
 `await upload.read()` sans argument → zéro occurrence hors middleware) ;
 tests 1-7 verts ; doc reverse proxy à jour ; bump 1.20.0 + CHANGELOG ;
 commit(s) sur la branche, pas de push (revue coordinateur).
+
+> ✅ C2 livré (`6a073b8`, v1.20.0) et revu/approuvé le 2026-07-17 avec
+> 2 correctifs coordinateur (v1.20.1) : pointeur doc config.py + filet
+> `TC_MAX_TRIES=300` (DoD prouvée : 1001/0/0 en 43 min 46).
+
+---
+
+## Brief Lot C3 — Configuration de production et supply-chain — **Sonnet 5 · medium**
+
+**Baseline de départ** : v1.20.1, suite 1001/0/0 avec Docker.
+**Bump : minor → 1.21.0.** Migration : AUCUNE (toute migration = STOP
+coordinateur). Périmètre : config runtime, CI, Docker, README — quasi aucun
+code métier.
+
+### 1. Validateur de configuration fail-closed (cœur du lot)
+
+Existant à auditer d'abord : `scripts/validate_production_config.py` (hérité
+mission portail — recenser ce qu'il couvre déjà et ce qui manque). Cible :
+en **mode production**, le démarrage de l'application est REFUSÉ si la
+configuration est invalide — appel automatique au lifespan (motif existant :
+la validation de schéma read-only de `app/core/schema_validation.py` refuse
+déjà de démarrer sur dérive Alembic ; s'en inspirer).
+
+- Conditions bloquantes (au minimum) : secrets par défaut/vides ou trop
+  courts (`APSYS_SECRET_KEY`…), `secure_cookies`/HSTS incohérents avec le
+  mode prod, hôtes/réseaux autorisés vides ou ouverts à tout, URL publique
+  absente quand le miroir est activé.
+- Message d'erreur ACTIONNABLE (quelle variable, quelle valeur attendue) ;
+  fail-closed mais jamais cryptique.
+- Mode dev STRICTEMENT inchangé (aucune friction locale nouvelle) ; la
+  bascule prod/dev s'appuie sur la config existante (pas de nouveau flag si
+  un existant suffit).
+- ⚠️ Ne JAMAIS écrire de valeur réelle de secret/IP/domaine dans le dépôt ou
+  les messages : exemples avec placeholders uniquement.
+- Critère fiche : un conteneur volontairement mal configuré refuse de
+  démarrer — test qui instancie l'app en mode prod avec une config invalide
+  et vérifie le refus + le message.
+
+### 2. README : exemples HTTP contradictoires
+
+Corriger les exemples qui montrent du HTTP là où la prod exige HTTPS
+(cohérence avec le validateur ci-dessus et PROD_CHECKLIST).
+
+### 3. Supply-chain CI/Docker
+
+- `uv sync --frozen` OBLIGATOIRE en CI et dans les Dockerfiles (uv.lock reste
+  tracké — acquis mission A) ; échec si lock désynchronisé.
+- **pytest → 9.0.3** (purge `PYSEC-2026-1845`, seul avis pip-audit restant) ;
+  attention aux breaking changes pytest 9 — la suite complète avec Docker
+  doit rester 0 failed/0 skipped, c'est le vrai test du lot.
+- GitHub Actions épinglées par **SHA de commit** (toutes les actions de
+  `.github/workflows/*.yml`, commentaire `# vX.Y.Z` à côté).
+- Trivy (`security.yml:63-66`) : remplacer `curl | sh` du script `main` par
+  une installation ÉPINGLÉE (version fixe) avec **checksum sha256 vérifié**
+  avant exécution.
+- Images Docker : base Python épinglée par **digest** (`python:X.Y-slim@sha256:…`)
+  dans les Dockerfiles.
+- **SBOM** généré pour les images de prod (job CI ou étape build —
+  syft/trivy sbom, artefact attaché).
+- ⚠️ La CI doit rester VERTE : le coordinateur pousse et surveille, mais
+  vérifie localement tout ce qui est vérifiable avant livraison (bandit,
+  ruff, suite, build Docker local si possible).
+
+### Tests obligatoires
+
+1. Test du validateur : config prod invalide → refus de démarrage avec
+   message actionnable ; config prod valide → démarre ; mode dev → inchangé.
+2. Suite complète AVEC Docker : 0 failed / 0 skipped (sur pytest 9 !).
+3. `uv run ruff check app scripts tests` + `bandit -ll` propres.
+
+### Critère de sortie
+
+Conteneur mal configuré = refus de démarrer prouvé par test ; pytest 9.0.3 ;
+pip-audit sans avis ; actions épinglées SHA ; Trivy épinglé + checksum ;
+digest image ; SBOM ; `uv sync --frozen` partout ; README corrigé ;
+bump 1.21.0 + CHANGELOG ; **commit(s) sur la branche — chaque complément
+APRÈS un commit = commit de suite, JAMAIS d'amend** ; pas de push (revue
+coordinateur).

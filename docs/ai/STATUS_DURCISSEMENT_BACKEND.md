@@ -19,8 +19,8 @@ après revue.
 |---|---|---|---|---|---|
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
-| C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | — |
-| C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
+| C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
+| C3 | Configuration prod et supply-chain | Sonnet 5 | brief émis | — | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
@@ -310,6 +310,27 @@ photos en un seul POST dont le total dépasse 100 Mo recevrait un 413 — l'usag
 ajoute les photos une par une ; documenté dans PROD_CHECKLIST §10.1.
 
 ## Journal
+
+- **2026-07-17 — Revue coordinateur C2 (Fable 5) : APPROUVÉE, 2 correctifs
+  coordinateur (v1.20.1).** Lecture de fond sans reproche (middleware monté le
+  plus externe → son exception interne est captée avant le
+  `ServerErrorMiddleware` ; bornes max+1 aux 4 surfaces ; guard ZIP sans
+  décompression ; magic bytes dans `add_photo`). Rejeux : ruff/bandit propres,
+  1001 collectés, nouveaux tests + régression photos 23/23 + régression élargie
+  de la revue C1 réutilisée. **Correctif 1 (doc)** : `config.py` renvoyait vers
+  `docs/database/REVERSE_PROXY_NAS.md` (inexistant) → `docs/PROD_CHECKLIST.md
+  §10.1` (absorbé ensuite dans le commit amendé du lot). **Correctif 2 (infra
+  tests, anticipe C7)** : 3 runs complets coordinateur + 1 run exécuteur, tous
+  **0 échec**, mais 66 / 34 / 13 skips selon la charge — cause unique prouvée :
+  démarrage du conteneur MariaDB > 120 s sous contention (défaut testcontainers,
+  conteneur pourtant démarré) → `TC_MAX_TRIES=300` posé dans `tests/conftest.py`
+  (lu à l'import, couvre les ~20 points de création ; timeouts explicites par
+  conteneur restent au C7) → **run final : 1001 passed / 0 failed / 0 skipped
+  en 43 min 46 — DoD TENUE.** ⚠️ Process : lot livré NON committé (rappel R1),
+  puis commit amendé par l'exécuteur APRÈS que le coordinateur avait committé
+  le lot — pas de dégât (aucun push entre-temps), mais règle réaffirmée : un
+  exécuteur ne réécrit JAMAIS un commit existant ; ses compléments vont dans un
+  commit de suite. Brief C3 émis. Push coordinateur.
 
 - **2026-07-17 — C2 (exécuteur, Opus 4.8)** : limites des requêtes et uploads
   livrées. **Version 1.19.0 → 1.20.0** (minor). **Aucune migration.** Middleware

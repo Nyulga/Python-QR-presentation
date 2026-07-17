@@ -20,6 +20,15 @@ from app.core.config import get_settings
 from app.domain.models import Base
 from app.domain.permissions import SYSTEM_ROLE_DEFAULT_PERMISSIONS
 
+# Testcontainers : sous charge (suite complète ~50 min), le démarrage d'un
+# conteneur MariaDB peut dépasser les 120 s par défaut → auto-skip à tort des
+# tests d'intégration (constaté revue C2 : 2 runs à 66 puis 34 skips, tous
+# « ready for connections » non émis en 120 s, conteneur pourtant démarré).
+# ``TC_MAX_TRIES`` est lu À L'IMPORT de ``testcontainers.core.config`` : le
+# poser ici (conftest chargé avant tout module de test) couvre les ~20 points
+# de création. Le passage aux timeouts explicites par conteneur reste au C7.
+os.environ.setdefault("TC_MAX_TRIES", "300")
+
 
 @event.listens_for(Base.metadata, "after_create")
 def _seed_system_roles_after_create(target, connection, **kw):
