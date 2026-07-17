@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.18.1
+
+**chore(hardening) : baseline C0 — mission C durcissement backend.**
+
+Lot d'ouverture de la mission C (durcissement backend post-RBAC) : baseline
+outillée reproductible, inventaire des surfaces (routes/permissions, routes à
+corps et leurs bornes, 4 bases et leurs chaînes de migrations), audit
+différentiel de chaque affirmation de la fiche mission. **Aucune correction
+applicative** — ce lot mesure et cartographie, il ne répare rien (interdiction
+explicite du brief C0).
+
+- Ruff propre, Bandit « No issues identified », pip-audit = 1 CVE dev-only
+  déjà connue (`pytest`, `PYSEC-2026-1845`), compileall propre.
+- Suite pytest complète relancée avec Docker (résultat détaillé dans
+  `docs/ai/STATUS_DURCISSEMENT_BACKEND.md`).
+- Annexe route→permission du Lot R2 (mission B) revérifiée exhaustivement :
+  toujours exacte sur l'état v1.18.0.
+- 4 bases/chaînes de migrations cartographiées (principale → 0021, mirror →
+  0003, portal → 0001, legacy → 0001 ; durcissement démarre à 0022/0004/0002/0002).
+- Nouveau `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` (suivi de mission).
+- Test flaky `tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant`
+  rejoué 4× isolément : skip observé imputé à une contention Docker (2 suites
+  testcontainers concurrentes), pas à la logique testée.
+
 ## 1.18.0
 
 **feat(RBAC) : matrice de non-régression + finitions — clôture de la mission « rôles personnalisables » (Lot R5).**

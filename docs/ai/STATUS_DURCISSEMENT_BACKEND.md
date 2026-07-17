@@ -1,0 +1,218 @@
+# STATUS — Mission C : Durcissement backend (hardening/backend-post-rbac)
+
+> Tenu à jour par **chaque session** (coordinateur et exécuteurs) à la fin de son
+> intervention. Fiche mission : `docs/ai/missions/MISSION_DURCISSEMENT_BACKEND.md` ·
+> briefs : `docs/ai/BRIEFS_LOTS_DURCISSEMENT.md`.
+
+## Règles de la mission (rappel exécuteurs)
+
+Cf. `BRIEFS_LOTS_DURCISSEMENT.md` §« Règles communes ». Résumé : worktree
+`D:/hardening-backend` uniquement, branche `hardening/backend-post-rbac`,
+un seul exécuteur à la fois, bump patch (C0) / minor (C1-C8), suite pytest
+complète AVEC Docker exigée en DoD, migrations 0022+ (principale) et prochain
+numéro propre par chaîne mirror/portal/legacy, push fait par le coordinateur
+après revue.
+
+## Avancement
+
+| Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
+|---|---|---|---|---|---|
+| C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | — |
+| C1 | Numéros métier transactionnels | Opus 4.8 | à venir | — | — |
+| C2 | Limites requêtes et uploads | Opus 4.8 | à venir | — | — |
+| C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
+| C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
+| C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
+| C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
+| C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
+| C8 | Recette et livraison | Sonnet 5 | à venir | — | — |
+
+## 1. Baseline outillée (2026-07-17, worktree `D:/hardening-backend` @ `00a6bf8`)
+
+Environnement : `uv sync --extra dev` — 67 paquets dev résolus, install propre.
+
+| Outil | Invocation | Résultat |
+|---|---|---|
+| Ruff | `uv run ruff check app scripts tests` | **All checks passed!** (0 erreur) |
+| Bandit | `uv run bandit -r app -c pyproject.toml -ll` | **No issues identified** (Medium/High = 0 ; 23 Low + 7 `# nosec` dialecte préexistants hors seuil `-ll`, tous déjà documentés missions précédentes) |
+| pip-audit | `uvx pip-audit -r <export uv dev sans -e .>` (CI utilise l'action `pypa/gh-action-pip-audit@v1.1.0`, invocation équivalente en local — `uv run pip-audit` indisponible : outil absent de `[project.optional-dependencies].dev`) | **1 vulnérabilité connue** : `pytest 8.4.2` → `PYSEC-2026-1845`, correctif en `9.0.3` (dépendance **dev uniquement**, aucune exposition en production) |
+| Compilation | `uv run python -m compileall app scripts` | Propre, aucune erreur de syntaxe/bytecode |
+| Suite pytest | `uv run pytest` (Docker Desktop actif, testcontainers MariaDB) | **Voir §1.1** |
+
+### 1.1 Résultat pytest complet
+
+**Deux exécutions**, la première contaminée par ma propre contention Docker,
+la seconde isolée et conforme à la DoD :
+
+| Run | Contexte | Résultat | Durée |
+|---|---|---|---|
+| 1 | Lancée en tâche de fond PENDANT que je rejouais en parallèle 4× le test de concurrence portail (§1.2), lui-même testcontainers — deux suites Docker-lourdes simultanées sur la même machine | **950 passed, 29 skipped, 0 failed** | 39 min 57 (2397.52s) |
+| 2 | **Isolée** (aucune autre commande Docker en parallèle) | **979 passed, 0 failed, 0 skipped** — reproduit EXACTEMENT la DoD de la mission B (979/0/0) | (numérotation exacte confirmée : `--collect-only` → 979 tests collectés ; run réel → exit code 0, zéro entrée `SKIPPED` sous `-rs`, cohérent avec 979/979 passés) |
+
+**Conclusion C0** : la baseline reproductible du lot est le **run 2** (979
+passed / 0 failed / 0 skipped). Le run 1 n'est **pas** une régression du
+dépôt — c'est un artefact de contention Docker que j'ai moi-même provoqué en
+lançant deux suites testcontainers en parallèle (leçon consignée : ne jamais
+lancer un test/suite Docker supplémentaire pendant que la suite complète
+tourne, même pour un rejeu ciblé comme §1.2). Aucune correction de code
+requise ni appliquée.
+
+### 1.2 Test flaky rejoué (consigne brief C0)
+
+`tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant`
+rejoué en isolation **4 fois** (au lieu de 3, la 1re série ayant chevauché en
+partie le lancement de la suite complète en tâche de fond — contention Docker
+volontairement documentée plutôt que dissimulée) :
+
+| Run | Résultat | Détail |
+|---|---|---|
+| 1 | ✅ passed (185.85s) | — |
+| 2 | ⚠️ **skipped** (129.75s) | `pytest.skip(f"Docker/MariaDB indisponible : {exc}")` — le test a son propre garde-fou auto-skip (`tests/test_portal_repositories.py:48-49`) ; échec de démarrage du conteneur MariaDB pendant que la suite complète (elle-même testcontainers) tournait en parallèle dans une autre invocation `pytest` sur la même machine Docker — **contention de ressources, pas une flakiness du test lui-même** |
+| 3 | ✅ passed (100.20s) | — |
+| 4 | ✅ passed (94.32s) | — |
+
+**Conclusion C0** : 3/4 passed, 1/4 skip pour cause documentée et non liée à la
+logique testée (le test verrouille bien « exactement 1 gagnant » quand il
+s'exécute réellement — cf. mémoire mission portail 2026-07-11, 8 threads
+`threading.Barrier`). Pas de preuve de flakiness fonctionnelle sur cet
+échantillon. Recommandation pour C5 (qui réutilise ce test) : l'exécuter seul,
+jamais en parallèle d'une autre suite Docker-lourde.
+
+## 2. Inventaire des surfaces
+
+### 2.1 Routes FastAPI par routeur, garde et permission RBAC
+
+Table exhaustive déjà produite par le Lot R2 de la mission B :
+`docs/ai/missions/ANNEXE_ROUTE_PERMISSION_R2.md` — **revérifiée par grep
+exhaustif** (`permission="..."` sur `app/`, ~140 occurrences) le 2026-07-17 :
+**toujours exacte**, aucune dérive de fichier:ligne détectée entre l'annexe et
+l'état réel v1.18.0. Résumé par routeur :
+
+- **Web** (`app/web/routes/`, 24 fichiers) : gardes `require_web_user(...,
+  permission=...)` sur toutes les routes protégées. Permissions couvertes :
+  `scan.utiliser`, `produits.consulter/creer/modifier/exporter/corbeille`,
+  `referentiel.gerer`, `produits.importer` (superadmin-only, D5),
+  `qc.effectuer/administrer`, `fabrication.valider`, `logistique.expedier/administrer`,
+  `series.generer`, `reglages.modifier/systeme`, `legacy.consulter/administrer`,
+  `journal.consulter`, `utilisateurs.gerer`, `roles.gerer`, `facturation.gerer`,
+  `portail.administrer`.
+- **API mobile** (`app/api/routes/`, 8 fichiers + `mobile/` sous-paquet 3
+  fichiers) : `require_api_user(..., permission=...)`. `POST /mobile/login`
+  (fichier `auth.py:37-72`) utilise un chemin dédié (pas de garde
+  générique — vérification mot de passe factice anti-énumération A21 avant le
+  contrôle `mobile.acces`, cf. §2.2). `GET /mobile/me` → `mobile.acces`.
+  Préférences personnelles (layout, mot de passe) → authentifié seul, pas de
+  permission métier (inchangé R2).
+- **Portail client** (`app/portal_web/routes.py`) : **hors RBAC principal** —
+  authentification par session dédiée base `apsys_qr_portal`
+  (`PortalSessionService`), pas de permission du registre `app/domain/permissions.py`.
+  Administration intranet du portail (`app/web/routes/portal_admin.py`) EST
+  dans le RBAC principal (`portail.administrer`, superadmin seul).
+- **Mirror public** (`app/public_main.py`) : app FastAPI séparée, aucune
+  authentification (fiches publiques anonymes par jeton opaque `/p/{token}`,
+  `/b/{token}`) — hors périmètre RBAC par conception (LOT 4 QR jeton opaque).
+- **Legacy** : consultation (`legacy_consult.py`) → `legacy.consulter`
+  (SCAN) ; administration import/suppression (`legacy_admin.py`) →
+  `legacy.administrer` (superadmin seul, aucun rôle seedé, D5 respectée).
+
+### 2.2 Routes acceptant un corps et état de leurs bornes
+
+| Route / point d'entrée | Type de corps | Borne actuelle | Fichier:ligne |
+|---|---|---|---|
+| `/api/products/legacy/*` import Legacy (xlsx/xlsm) | multipart | **Bornée** : `upload.read(legacy_upload_max_bytes + 1)` puis rejet si dépassé (30 Mo) | `app/web/routes/legacy_admin.py:90-93` |
+| Import catalogue (référentiel) | multipart CSV/XLSX | **Bornée** : `upload.read(csv_max_bytes + 1)` puis rejet (1 Mo) | `app/web/routes/referentiel.py:274-275` |
+| Photos BL web (`/logistique/.../photos`) | multipart (plusieurs fichiers) | **NON bornée en lecture** : `content = await upload.read()` — lecture intégrale en mémoire AVANT tout contrôle ; la borne (`MAX_PHOTO_BYTES` 8 Mo) n'est vérifiée qu'**après** en aval (`len(image) > self.MAX_PHOTO_BYTES`) | `app/web/routes/logistique.py:450` (lecture) → `app/domain/repositories/delivery_note.py:141,162` (contrôle a posteriori) |
+| Photos BL mobile (`/mobile/logistique/.../photo`) | multipart | **NON bornée en lecture**, même schéma (lecture intégrale puis contrôle en aval) | `app/api/routes/mobile/logistique.py:249` |
+| PDF procédure QC (upload admin) | multipart | Contrôle a posteriori seulement (`MAX_PROCEDURE_PDF_BYTES` 20 Mo, vérifié après lecture complète) | `app/domain/repositories/quality_rules.py:387,398` |
+| Logo/plaque paramètres (`/settings/nameplate-identity`) | multipart image | **NON bornée en lecture** : `content = await upload.read()` sans limite explicite avant traitement | `app/web/routes/settings.py:60` |
+| Assets publics (fiche publique, logos famille) | — (lecture, pas upload direct utilisateur) | Bornes déclarées `max_bytes` (5/20/80 Mo selon type) mais contrôle après lecture complète (`len(content) > max_bytes`) | `app/domain/public_assets.py:87-108,287-288` |
+| `POST /api/mobile/login` (avant authentification) | JSON/CSV/form via `request_data()` | **AUCUNE borne** : `await request.body()` intégral, décodage UTF-8, AVANT le rate-limit (`_login_guard.allow`) et AVANT toute vérification de mot de passe — accessible à un client anonyme | `app/api/routes/request_parsing.py:19-20` appelé depuis `app/api/routes/auth.py:37-39` |
+| Toutes les autres routes `request.form()`/`request.json()` (CSRF, formulaires web) | form/JSON | **AUCUNE borne applicative explicite** ; dépend uniquement des limites par défaut de Starlette/serveur ASGI (aucune config `max_upload_size` trouvée) | ~35 occurrences `await request.form()` dans `app/web/routes/` et `app/api/routes/` |
+| **Aucune limite globale de corps HTTP** | — | Confirmé : aucun middleware de limite de taille dans `app/main.py` (middlewares présents : `SecurityHeadersMiddleware`, `PrivateNetworkMiddleware`, `SessionMiddleware`, `TrustedHostMiddleware`, `CORSMiddleware`) — aucun n'impose de plafond de `Content-Length` ni de flux chunké | `app/main.py:110-125` |
+
+**Constat C0 (pour C2)** : les bornes existantes de la mission A
+(`csv_max_bytes+1`, `legacy_upload_max_bytes+1`) restent en place et sont les
+SEULES à borner la lecture EN AMONT (avant de charger le contenu en mémoire).
+Toutes les autres surfaces (photos BL web/mobile, PDF procédure, logo/plaque,
+assets publics) ne bornent qu'**après** avoir lu l'intégralité du flux —
+protection contre le stockage d'un fichier trop gros, pas contre l'épuisement
+mémoire par un flux volumineux. `/api/mobile/login`, accessible sans
+authentification, n'a aucune borne du tout.
+
+### 2.3 Les 4 bases et leurs chaînes de migrations
+
+| Base | Chaîne Alembic | Dernière migration | Tables requises (validées au démarrage, lecture seule) |
+|---|---|---|---|
+| Principale (`apsys_qr_*`, défaut) | `alembic/versions/` | **`0021_roles_permissions.py`** (Revises 0020) — durcissement commence à **0022** | 27 tables (`REQUIRED_MAIN_TABLES`, `app/core/schema_validation.py:34-64`) : dont `users`, `roles`, `role_permissions` (RBAC v1.18.0), `Serial_Number`, `bundles`/`bundle_items`, `manufacturing_sheets`, `delivery_notes`, `security_events`, `user_bug_reports`. Tables interdites (CMS retiré) : `cms_contents`, `cms_media` |
+| Mirror public (`apsys_qr_mirror`) | `alembic/mirror/versions/` | **`0003_mirror_bundle_public_token.py`** — prochain numéro propre : **0004** | 3 tables (`REQUIRED_MIRROR_TABLES:69-75`) : `mirror_public_product_sheets`, `mirror_public_bundles`, `mirror_public_family_assets` |
+| Portail client (`apsys_qr_portal`) | `alembic/portal/versions/` | **`0001_portal_initial_schema.py`** — prochain numéro propre : **0002** | 5 tables (`REQUIRED_PORTAL_TABLES:79-87`) : `portal_organizations`, `portal_accounts`, `portal_sessions`, `portal_asset_access`, `portal_audit_logs` |
+| Legacy (`apsys_qr_legacy`) | `alembic/legacy/versions/` | **`0001_legacy_initial_schema.py`** — prochain numéro propre : **0002** | 3 tables (`REQUIRED_LEGACY_TABLES:91-97`) : `legacy_imports`, `legacy_rows`, `legacy_upload_staging` |
+
+**Validation au démarrage** : `app/core/schema_validation.py` compare la
+révision Alembic enregistrée en base (`alembic_version`) au *head* du dossier
+de révisions — lecture seule, refus de démarrer si dérive (mission Alembic
+source de vérité, PR #6). Points d'entrée croisés : app principale valide la
+base principale au lifespan ; app publique (`app.public_main`) valide mirror
++ portail (si configuré) au lifespan ; 3 scripts CLI dédiés
+(`db_migrate.py`/`mirror_migrate.py`/`portal_migrate.py`) exposent chacun une
+action `validate-schema`. Aucune connexion croisée entre bases au niveau
+applicatif (isolation par construction — vérification approfondie multi-
+tenant/isolation réservée au Lot C5 pour le portail, C6 pour la Legacy).
+
+## 3. Audit différentiel de la fiche mission
+
+Chaque affirmation des « Points d'ancrage vérifiés » (fiche, lignes 23-39) et
+des lots C1-C8 re-vérifiée sur l'état réel v1.18.0 (`00a6bf8`), le 2026-07-17.
+
+| # | Affirmation de la fiche | Verdict | Détail |
+|---|---|---|---|
+| Ancrage 1 | C1 confirmé : 3 générateurs `COUNT(*)` — `delivery_note.py:30`, `manufacturing_sheet.py:28`, `bundle.py:20` | **CONFIRMÉ** | Grep direct : les 3 lignes exactes contiennent toujours `select(func.count()).select_from(...)` suivi de `+1` implicite dans la génération du numéro. Aucune régression depuis l'audit du 2026-07-16. |
+| Ancrage 2 | C5 : portail revu multi-agents avant merge PR #41, 8 bugs corrigés dont TOCTOU d'attribution (test de concurrence) | **CONFIRMÉ (spot-check)** | `SELECT ... FOR UPDATE` toujours présent (`app/domain/portal_repositories/portal_asset_access.py:132-146`) ; `revoke()` filtre toujours `organization_id` dans le `WHERE` (`portal_asset_access.py:211-226`). Les 6 autres correctifs (IntegrityError capture, filter_int, mot de passe temporaire keyé, 3 UX) **non revérifiés en détail dans ce lot** — audit complet exhaustif = mandat explicite du Lot C5, pas du C0 (la fiche elle-même le précise : « C5 part de ces conclusions »). |
+| Ancrage 3 | Déjà acquis mission A : `uv.lock` tracké ; lectures bornées `csv_max_bytes+1` catalogue/legacy ; `openpyxl>=3.1,<4` épinglé | **CONFIRMÉ** | `git ls-files` liste `uv.lock` ; `referentiel.py:274` et `legacy_admin.py:90` bornent bien en `max+1` ; `pyproject.toml:25` = `openpyxl>=3.1,<4`. |
+| Ancrage 4 | C3 : demande CI Trivy existante, non tracké côté PO | **ÉVOLUÉ** | Le brief C0 (2026-07-17) indique déjà que `DEMANDE_CI_FIX_TRIVY.md` est RÉSOLUE côté action GitHub (Trivy installé en direct) MAIS l'installation `curl \| sh` reste non épinglée et sans vérification de checksum. **Reconfirmé tel quel** (`security.yml:63-66`) : install par script distant non épinglé, aucun `sha256sum`. Écart réel à traiter en C3, pas un simple report de fiche obsolète. |
+| Ancrage 5 | Baseline post-merges à établir ; à la date de la fiche (v1.9.0) : 775 tests, ruff 0 | **ÉVOLUÉ** | Attendu (fiche datée mission A, avant B). Baseline réelle post-RBAC (v1.18.0) = voir §1 : ruff 0 confirmé, nombre de tests voir résultat pytest §1.1 (référence DoD mission B = 979 passed/0 failed/0 skipped). |
+| Lot C0 | Rebaser sur main post-RBAC, inventaire, lancer les 5 outils + pytest, créer STATUS, aucune correction | **CONFIRMÉ (ce lot)** | Worktree déjà sur `00a6bf8` (post-merge PR #48) dès l'ouverture de la mission — aucun rebase nécessaire. Inventaire et outils : §1-2 ci-dessus. Zéro correction appliquée (conforme interdiction du brief). |
+| Lot C1 | 3 générateurs `COUNT(*)+1` à corriger, compteur SQL monotone + verrou transactionnel | **CONFIRMÉ (cible toujours valide)** | Rien n'a changé sur ces 3 fichiers depuis le cadrage — le lot C1 peut démarrer sur les lignes annoncées sans réajustement. |
+| Lot C2 | Limites requêtes/uploads à généraliser, aucune limite globale actuelle | **CONFIRMÉ** | §2.2 : confirmé qu'aucun middleware ne borne le corps HTTP globalement, et que plusieurs surfaces (photos BL, logo, PDF, `/mobile/login`) ne sont pas bornées EN AMONT de la lecture. |
+| Lot C3 | Config prod fail-closed à ajouter ; `uv sync --frozen` ; Trivy à épingler ; pytest à mettre à jour (avis en cours) | **CONFIRMÉ + PRÉCISÉ** | pip-audit confirme l'avis pytest : `PYSEC-2026-1845` (fix 9.0.3), dépendance dev uniquement. Existant : `scripts/validate_production_config.py` déjà présent (mission portail, mais son périmètre exact face à HTTPS/cookies/secrets/réseaux reste à vérifier par l'exécuteur C3 — non audité en détail ici, hors mandat C0 qui est un audit de SURFACE, pas un audit de conformité point par point de chaque validateur). |
+| Lot C4 | Pagination `/api/mobile/products`, endpoints batch idempotents, contrat documenté | **CONFIRMÉ (cible toujours valide)** | `/api/mobile/products` (`app/api/routes/product.py:399-406`, permission `produits.consulter`) appelle `products.active_list()` sans aucun paramètre de pagination — liste complète non paginée confirmée. Décisions figées avec Codex dans `MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md` toujours présentes et non entamées. |
+| Lot C5 | Portail à auditer en profondeur (angles listés dans la fiche) | **CONFIRMÉ (périmètre inchangé)** | Portail toujours en base séparée `apsys_qr_portal`, 3e chaîne Alembic isolée (§2.3). Aucun angle de la liste C5 traité par C0 au-delà du spot-check de l'ancrage 2. |
+| Lot C6 | Legacy DB : isolation, bornes XLSX/CSV, pagination, requêtes non indexées | **CONFIRMÉ (cible toujours valide)** | Base `apsys_qr_legacy` toujours isolée en 3e chaîne (§2.3) ; bornes actuelles = `legacy_upload_max_bytes` (30 Mo) en taille SEULEMENT, aucune borne en nombre de lignes trouvée dans `legacy_admin.py` — reste un écart réel pour C6. |
+| Lot C7 | Séparation tests, couverture CI, avertissements Starlette/httpx/Passlib | **NON AUDITÉ en détail** | Hors du périmètre outillage C0 (5 commandes de baseline) — un décompte des `DeprecationWarning` lors du run pytest sera visible dans le log complet (§1.1) mais leur traitement est le mandat C7, pas C0. |
+| Lot C8 | Recette finale, migration depuis sauvegarde, rollback documenté | **NON APPLICABLE à ce stade** | Dernier lot de la mission, rien à vérifier en C0. |
+| Points de réexamen | `/mobile/csv/import` sur `scan.utiliser` (candidat C4) | **CONFIRMÉ inchangé** | `app/api/routes/product.py:210-214` : toujours `permission="scan.utiliser"`. Arbitrage coordinateur R2 (2026-07-17, STATUS_ROLES_PERSONNALISABLES.md) déjà tranché : reste ainsi, réexamen prévu C4 (contrat mobile 1.2), pas une régression à corriger ici. |
+| Points de réexamen | Test flaky portail à rejouer 3× | **FAIT** | §1.2 : 4 exécutions (3 passed, 1 skip documenté pour contention Docker, pas pour logique). |
+
+## 4. Écarts confirmés (synthèse pour les lots suivants)
+
+1. **C1** : 3 générateurs `COUNT(*)+1` toujours en `app/domain/repositories/{delivery_note.py:30, manufacturing_sheet.py:28, bundle.py:20}` — cible inchangée.
+2. **C2** : aucune limite globale de corps HTTP (pas de middleware) ; `/api/mobile/login` lit le corps intégral sans borne AVANT authentification (`request_parsing.py:19-20`) ; 4 surfaces d'upload (photos BL web/mobile, logo/plaque, PDF procédure, assets publics) bornent APRÈS lecture complète, pas avant.
+3. **C3** : install Trivy CI par `curl | sh` non épinglé sans checksum (`security.yml:63-66`) ; `pytest` dev a un avis CVE connu (`PYSEC-2026-1845`, fix 9.0.3).
+4. **C6** : import Legacy borné en taille (30 Mo) mais aucune borne en nombre de lignes détectée dans `legacy_admin.py`.
+5. **Test flaky portail** : le skip observé est un artefact de contention Docker (2 suites testcontainers concurrentes), pas une flakiness de la logique testée — à garder en tête pour C5/C7 (ne pas lancer ce test en parallèle d'une autre suite lourde).
+
+## 5. Questions au coordinateur
+
+Aucune question bloquante à l'issue de ce lot — tous les écarts identifiés
+sont documentés avec fichier:ligne et rentrent dans le périmètre déjà prévu
+des lots C1-C8 suivants. Point d'attention à transmettre à l'exécuteur C2 :
+le choix de la stratégie de bornage EN AMONT pour les 4 surfaces d'upload
+non bornées (actuellement bornées seulement a posteriori) devra couvrir à la
+fois le multipart classique et le cas `/api/mobile/login` (JSON/form avant
+authentification, donc accessible anonymement).
+
+## Journal
+
+- **2026-07-17 — C0 (exécuteur, Sonnet 5)** : baseline outillée + inventaire
+  des surfaces + audit différentiel livrés. **Version 1.18.0 → 1.18.1**
+  (patch). **Aucune correction appliquée** (conforme interdiction du brief).
+  Ruff propre, Bandit « No issues identified », pip-audit = 1 CVE dev-only
+  connue (`pytest`, déjà notée dans la fiche), compileall propre. Suite
+  pytest complète relancée deux fois (§1.1) : run 1 contaminé par ma propre
+  contention Docker (950 passed/29 skipped), run 2 isolé = **979 passed/0
+  failed/0 skipped**, reproduit exactement la DoD mission B. Test flaky portail rejoué 4× (3 passed,
+  1 skip pour contention Docker documentée, pas pour logique). Annexe R2
+  (route→permission) revérifiée exhaustivement par grep : toujours exacte,
+  aucune dérive. 4 bases/chaînes de migrations cartographiées
+  (`schema_validation.py`). Écarts confirmés : voir §4. Zéro question
+  bloquante.
