@@ -28,11 +28,29 @@
 | R0 | Setup + re-vérification inventaire post-merge | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
-| R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ⬜ à revoir |
+| R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — Revue R3 (coordinateur, Fable 5) : ✅ APPROUVÉ sans correctif.**
+  Re-vérifié empiriquement : 44 tests RBAC ciblés verts (dont les 15 nouveaux),
+  `ruff` propre sur le périmètre CI (`app scripts tests` — les 4 erreurs
+  résiduelles sont dans `docs/build_*.py`, scripts hérités HORS périmètre CI,
+  pas de ce lot), `bandit -r app -c pyproject.toml -ll` → « No issues
+  identified ». Points validés : verrous superadmin (update ET delete refusés
+  en couche application, pas seulement à l'affichage), anti-lockout dernier
+  superadmin sur `/users/save` (+ non-régression : 2e superadmin rétrogradable),
+  3 mutations journalisées `role_mutation` avec avant/après, garde-fous portés
+  dans `app/application/roles.py` (point d'entrée unique des écritures),
+  permissions inconnues filtrées registre (défense anti-formulaire trafiqué),
+  CSRF sur les 3 POST, renommage répercuté sur `users.role` indépendamment du
+  moteur. Nav « Rôles » sous `user.role == "superadmin"` : ACTÉ, à migrer vers
+  `user_can` au R4 (un rôle custom doté de `roles.gerer` ne verra pas le lien
+  d'ici là — accès direct URL fonctionnel). NOTE : Docker indisponible dans les
+  2 sessions (85 skips conteneurs) — aucun changement de migration au R3, la CI
+  post-push fait foi ; le R5 devra re-passer la suite AVEC Docker (0 skip).
 
 - **2026-07-17 — R3 (exécuteur, Sonnet 5)** : page superadmin de gestion des rôles
   livrée. **Version 1.15.0 → 1.16.0** (minor). AUCUNE migration (schéma RBAC =
