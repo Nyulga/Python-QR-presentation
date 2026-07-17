@@ -132,6 +132,18 @@ class Settings(BaseSettings):
     secure_cookies: bool = False
     enable_hsts: bool = False
     csv_max_bytes: int = 1_048_576
+    # Durcissement C2 — plafonds de corps HTTP (middleware ``BodyLimitMiddleware``).
+    # `max_request_body_bytes` : plafond GLOBAL de l'app intranet. Doit dépasser le
+    # plus gros upload légitime (vidéo de montage d'asset public = 80 Mo, cf.
+    # `PublicAssetManager.PUBLIC_ASSETS`) — 100 Mo laisse la marge du multipart.
+    # `public_max_request_body_bytes` : app publique (aucun upload : QR, formulaire
+    # SAV, portail) → plafond bas. `login_max_body_bytes` : borne dédiée basse pour
+    # `/api/mobile/login` (accessible AVANT authentification, corps JSON minuscule).
+    # Le reverse proxy NAS doit poser un `client_max_body_size` cohérent (cf.
+    # docs/PROD_CHECKLIST.md §10.1).
+    max_request_body_bytes: int = 100 * 1024 * 1024
+    public_max_request_body_bytes: int = 1 * 1024 * 1024
+    login_max_body_bytes: int = 64 * 1024
     session_max_age_seconds: int = 8 * 60 * 60
     login_attempts_per_window: int = 5
     login_window_seconds: int = 5 * 60

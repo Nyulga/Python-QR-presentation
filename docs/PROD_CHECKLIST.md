@@ -315,6 +315,31 @@ Internet → box (NAT TCP 443 seul) → DSM Reverse Proxy (HTTPS, certificat)
 - [ ] Ports 80/443 : gérés par la box + DSM uniquement. Ne **jamais** créer de
       redirection box vers `8000`, `8081`, `3306`, `5000`, `5001`.
 
+### 10.1 Plafond de taille de corps (durcissement C2)
+
+L'application borne elle-même la taille des corps HTTP (middleware
+`BodyLimitMiddleware`, `APSYS_MAX_REQUEST_BODY_BYTES` = **100 Mo** par défaut sur
+l'intranet, `APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES` = **1 Mo** sur l'app publique).
+Le reverse proxy DSM doit poser un plafond **cohérent** — sinon il coupe un
+upload légitime AVANT l'application (erreur « 413 » côté proxy, sans message
+métier), ou il laisse passer plus que l'application n'accepte.
+
+- [ ] **Règle intranet** (`intranet.<nom-nas>.synology.me` → `localhost:8000`) :
+      DSM → Proxy inversé → la règle → **Personnalisé (Custom Header)** ou fichier
+      de conf nginx associé → `client_max_body_size 100m;` (= le plafond
+      applicatif intranet, qui doit dépasser le plus gros upload légitime : vidéo
+      d'asset public 80 Mo, import Legacy 30 Mo, PDF procédure 20 Mo, photo 8 Mo).
+- [ ] **Règle publique** (`<domaine-public>` → `localhost:8081`) : l'app publique
+      n'a **aucun upload** → `client_max_body_size 1m;` (aligné sur
+      `APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES`), coupe tôt tout corps anormal.
+- [ ] Après changement : rejouer un import Legacy réel (classeur de recette) et un
+      upload de photo depuis l'APK → doivent **passer** ; un fichier volontairement
+      trop gros → **413 propre** (JSON côté API, page côté web).
+
+> Repère réseau (exemple, **jamais l'IP réelle du NAS**) : si un proxy amont
+> ré-écrit vers le NAS, il pointe une adresse LAN du type `192.168.0.10` — valeur
+> d'illustration uniquement ; l'IP réelle n'est jamais consignée dans le dépôt.
+
 ## 11. Vérifier que SEUL le public est exposé
 
 Depuis l'**extérieur** du LAN (smartphone en 4G/5G, pas en Wi-Fi) :

@@ -25,6 +25,12 @@ from dataclasses import dataclass, field
 
 from openpyxl import load_workbook
 
+from app.domain.services.excel_guard import (
+    MAX_COLUMNS,
+    assert_safe_xlsx_archive,
+    clip_cell,
+)
+
 # Valeurs par défaut si l'appelant ne fournit pas de bornes (protège tout appel
 # direct). Les vraies bornes viennent de la config (settings.legacy_*).
 _DEFAULT_MAX_ROWS = 200_000
@@ -65,6 +71,7 @@ class ExcelParser:
         vides deviennent une chaîne vide ; les lignes entièrement vides sont
         ignorées. ``read_only=True`` : mémoire bornée.
         """
+        assert_safe_xlsx_archive(file_bytes)  # C2 : anti zip-bomb + archive corrompue
         workbook = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
         try:
             sheet = workbook.worksheets[0]
@@ -73,7 +80,8 @@ class ExcelParser:
                 header_row = next(rows_iter)
             except StopIteration:
                 return []
-            columns = [self._normalize_header(cell) for cell in header_row]
+            # C2 : borne le nombre de colonnes lues (défense anti-entête forgée).
+            columns = [self._normalize_header(cell) for cell in header_row[:MAX_COLUMNS]]
             items: list[dict[str, str]] = []
             for row in rows_iter:
                 if self._is_blank(row):
@@ -90,6 +98,7 @@ class ExcelParser:
 
     def sheet_names(self, file_bytes: bytes) -> list[str]:
         """Noms des feuilles du classeur, dans l'ordre (analyse Legacy, Lot 4B)."""
+        assert_safe_xlsx_archive(file_bytes)  # C2 : anti zip-bomb + archive corrompue
         workbook = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
         try:
             return list(workbook.sheetnames)
@@ -121,6 +130,7 @@ class ExcelParser:
 
         Feuille absente / sans entête -> résultat vide. Reste **générique**.
         """
+        assert_safe_xlsx_archive(file_bytes)  # C2 : anti zip-bomb + archive corrompue
         workbook = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
         try:
             if sheet_name not in workbook.sheetnames:
@@ -232,6 +242,11 @@ class ExcelParser:
             for index, cell in enumerate(row):
                 if cell is not None and str(cell).strip() != "":
                     cols_with_data.add(index)
+        # C2 : borne le nombre de colonnes retenues (défense anti-feuille forgée à
+        # centaines de milliers de colonnes). Excel autorise 16384 colonnes ; un
+        # import métier réel en a quelques dizaines — MAX_COLUMNS laisse une marge
+        # large sans jamais matérialiser une plage aberrante.
+        width = min(width, MAX_COLUMNS)
 
         indexed: list[tuple[int, str]] = []
         for index in range(width):
@@ -272,14 +287,18 @@ class ExcelParser:
         """Valeur strippée — pour l'import catalogue (Lot 4A, ``parse``)."""
         if value is None:
             return ""
-        return str(value).strip()
+        # C2 : borne la taille de cellule (défense anti-cellule forgée). Excel
+        # plafonne déjà à 32767 caractères, donc aucune donnée réelle n'est tronquée.
+        return clip_cell(str(value).strip())
 
     @staticmethod
     def _cell_value(value: object) -> str:
         """Valeur VERBATIM (non strippée) — fidélité ``data`` Legacy (zéro perte)."""
         if value is None:
             return ""
-        return str(value)
+        # C2 : borne la taille de cellule (cf. ``_cell_text``) — sans effet sur un
+        # classeur réel (< 32767 caractères par cellule, limite propre à Excel).
+        return clip_cell(str(value))
 
     @staticmethod
     def _flatten_header(value: object) -> str:

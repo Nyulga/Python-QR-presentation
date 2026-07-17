@@ -246,7 +246,9 @@ async def mobile_delivery_note_photo_add(
     upload = form.get("photo")
     if upload is None or not getattr(upload, "filename", ""):
         return {"ok": False, "error": "Aucune photo fournie (champ « photo »)."}
-    content = await upload.read()
+    # Durcissement C2 : lecture bornée EN AMONT (max+1) ; ``add_photo`` rejette
+    # proprement au-delà de MAX_PHOTO_BYTES.
+    content = await upload.read(DeliveryNoteRepository.MAX_PHOTO_BYTES + 1)
     ok, message, photo_id = ajouter_photo_bon_livraison(
         db,
         user,

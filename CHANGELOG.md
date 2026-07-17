@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.20.0
+
+**feat(hardening) : limites des requêtes et uploads — mission C, Lot C2.**
+
+Aucun corps HTTP n'est plus chargé sans borne. Aucune migration, aucun
+changement de schéma, aucune nouvelle permission ; APK 1.1.2 intact.
+
+- **Plafond global de corps HTTP** : nouveau middleware ASGI
+  `BodyLimitMiddleware` (`app/core/body_limit.py`), le plus externe, sur l'app
+  intranet (`APSYS_MAX_REQUEST_BODY_BYTES` = 100 Mo) et l'app publique
+  (`APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES` = 1 Mo). Vérifie le `Content-Length`
+  ET compte le flux réel (corps *chunked* / `Content-Length` mensonger) sans
+  jamais consommer le corps → **413 propre** (JSON pour l'API, texte pour le web).
+- **`/api/mobile/login`** (anonyme, avant authentification) : lecture bornée
+  dédiée (`APSYS_LOGIN_MAX_BODY_BYTES` = 64 Ko) — un gros corps est coupé sans
+  être chargé.
+- **4 surfaces d'upload** (photos BL web/mobile, assets publics de famille, PDF
+  procédure QC) passées en lecture bornée `max+1` en amont du contrôle de taille.
+- **Excel** : garde anti zip-bomb (`app/domain/services/excel_guard.py`) —
+  inspection du répertoire central du ZIP (volume décompressé + taux de
+  compression) avant openpyxl ; faux `.xlsx` rejeté proprement ; bornes de
+  colonnes (1024) et de taille de cellule (32767). Les bornes de lignes
+  existaient déjà.
+- **Signatures réelles (magic bytes)** : photos de bon de livraison validées par
+  leurs octets réels (`app/core/file_signatures.py`, JPEG/PNG/WEBP/GIF/HEIC) —
+  les assets publics et le PDF QC l'étaient déjà.
+- **Ops** : `docs/PROD_CHECKLIST.md` §10.1 — `client_max_body_size` du reverse
+  proxy NAS aligné sur le plafond applicatif.
+- Tests : `tests/test_body_limits.py`, `tests/test_excel_guard.py`.
+
 ## 1.19.0
 
 **feat(hardening) : numéros de documents transactionnels — mission C, Lot C1.**

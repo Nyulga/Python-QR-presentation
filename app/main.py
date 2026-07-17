@@ -38,6 +38,7 @@ from app.core.logging import (
     redact_query_string,
     redact_request_body,
 )
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.middleware import PrivateNetworkMiddleware, SecurityHeadersMiddleware
 from app.core.security import ApiError
 from app.domain.mirror_sync import MirrorSyncService
@@ -149,6 +150,13 @@ async def request_context_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     return response
+
+
+# Durcissement C2 : plafond global de corps HTTP. Ajouté EN DERNIER pour être le
+# middleware le PLUS EXTERNE — il rejette (413) un corps trop gros avant tout
+# autre traitement, et son exception interne de dépassement ne traverse jamais le
+# ``BaseHTTPMiddleware`` de request_context (qui l'envelopperait).
+app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes)
 
 
 def _run_mirror_sync_once() -> None:

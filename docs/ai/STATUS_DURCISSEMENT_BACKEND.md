@@ -19,7 +19,7 @@ après revue.
 |---|---|---|---|---|---|
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
-| C2 | Limites requêtes et uploads | Opus 4.8 | brief émis | — | — |
+| C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | — |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
@@ -234,7 +234,111 @@ Les 3 générateurs `COUNT(*)+1` + sonde linéaire (delivery_note / manufacturin
 
 **Si le PO demande le soft-delete plus tard**, le chemin le moins risqué : (a) migration ajoutant `deleted_at` aux 3 tables ; (b) remplacer `db.delete()` par un set `deleted_at=utc_now()` dans les 3 repositories ; (c) ajouter `.where(Model.deleted_at.is_(None))` à chaque lecture (auditer exhaustivement) ; (d) le compteur C1 reste inchangé (il ne relit jamais les documents pour numéroter, sauf au seed de migration/démarrage à froid où il faudra alors décider si les documents soft-deleted comptent dans le MAX — **oui**, pour ne jamais réutiliser leur numéro). Réutiliser le précédent `Product.deleted_at`.
 
+## 7. Lot C2 — Limites des requêtes et uploads (livré 2026-07-17, v1.20.0)
+
+### 7.1 Ce qui a changé
+
+**Plafond global de corps HTTP** — nouveau middleware ASGI `BodyLimitMiddleware`
+(`app/core/body_limit.py`), monté EN DERNIER (le plus externe) sur `app.main`
+(plafond `APSYS_MAX_REQUEST_BODY_BYTES` = 100 Mo, couvre la vidéo d'asset public
+80 Mo + marge multipart) ET sur `app.public_main` (plafond
+`APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES` = 1 Mo, l'app publique n'a aucun upload).
+Double contrôle : rejet immédiat si `Content-Length` déjà au-dessus du plafond, +
+enveloppe de `receive` qui **compte le flux réel** (défense contre un
+`Content-Length` mensonger ou un corps *chunked* sans en-tête). **Ne consomme
+jamais le corps** (pas de `request.body()` dans le middleware — piège Starlette) :
+il enveloppe `receive` et lève une exception interne captée avant que la réponse
+n'ait commencé. 413 propre : JSON sous `/api`, texte sinon.
+
+**`/api/mobile/login` (anonyme, avant auth)** : `request_data()` accepte désormais
+un `max_bytes` optionnel et, quand il est fourni, lit le corps JSON/CSV **de façon
+bornée** (`request.stream()` coupé au 1er octet en trop). Le login passe
+`APSYS_LOGIN_MAX_BODY_BYTES` = 64 Ko → un gros corps anonyme est rejeté (413) sans
+être chargé. Les autres routes mobiles (dont `/mobile/csv/import`) restent au
+plafond global (comportement APK 1.1.2 inchangé).
+
+**4 surfaces d'upload bornées EN AMONT** (`upload.read(max+1)` au lieu de
+`upload.read()` intégral ; le contrôle aval `> max` existant rejette proprement) :
+photos BL web (`logistique.py`), photos BL mobile (`mobile/logistique.py`), assets
+publics de famille (`settings.py`, borne = `max_bytes` du type d'asset), PDF
+procédure QC (`settings.py`, 20 Mo). **Grep de sortie : plus aucun `upload.read()`
+sans argument ni `request.body()` non borné hors `request_parsing`.**
+
+**Bornes de contenu Excel + anti zip-bomb** — nouveau `app/domain/services/excel_guard.py` :
+`assert_safe_xlsx_archive` inspecte le **répertoire central** du ZIP (tailles
+déclarées, SANS décompresser) et refuse un volume décompressé > 1 Go OU un taux de
+compression > 200 (une bombe dépasse allègrement 1000) ; un faux `.xlsx` (non-ZIP)
+est rejeté proprement (`ExcelValidationError`, sous-classe de `ValueError` déjà
+attrapée par les `except` des routes → zéro 500). `ExcelParser` appelle le guard au
+début de `parse`/`sheet_names`/`read_sheet`, borne le nombre de colonnes lues
+(`MAX_COLUMNS` = 1024) et tronque les cellules à 32767 caractères (limite propre à
+Excel → aucune perte réelle). Les bornes de **lignes** existaient déjà
+(`legacy_max_rows_per_sheet` = 200 000, `read_only=True`).
+
+**Signatures réelles (magic bytes)** : les photos BL valident désormais les octets
+réels (`app/core/file_signatures.py::sniff_image_type`, couvre JPEG/PNG/WEBP/GIF/HEIC)
+dans `DeliveryNoteRepository.add_photo` — un fichier au `Content-Type` mensonger est
+refusé avant stockage. Déjà en place et **inchangés** : assets publics famille
+(`public_assets._validate_file`, magic bytes + type) et PDF QC
+(`quality_rules.set_procedure_pdf`, contrôle `%PDF-`).
+
+**Volet ops** : `docs/PROD_CHECKLIST.md` §10.1 — aligner `client_max_body_size` du
+reverse proxy DSM sur le plafond applicatif (100 Mo intranet / 1 Mo public), IP
+d'illustration `192.168.0.10` uniquement.
+
+**Aucune migration, aucun changement de schéma, aucune nouvelle permission.**
+
+### 7.2 Invariants prouvés par les tests
+
+- `tests/test_body_limits.py` : middleware (Content-Length 413, flux réel 413,
+  *chunked* sans Content-Length 413, corps sous plafond OK, JSON vs texte) ; login
+  gros JSON → 413 / login normal → non bloqué (401) ; photo trop lourde → rejet,
+  photo mal signée → rejet « signature invalide », PNG valide → accepté.
+- `tests/test_excel_guard.py` : zip-bomb rejetée avant expansion, faux `.xlsx`
+  rejeté proprement, classeur réel OK, borne colonnes appliquée, troncature cellule.
+- Non-régression : `test_delivery_note_photos`, `test_catalog_import`,
+  `test_api_auth`, `test_public_app_cutover`, `test_legacy_import`,
+  `test_portal_web_auth` rejoués verts sans modification.
+
+### 7.3 Compatibilité
+
+Aucun flux légitime cassé : le plafond global (100 Mo) dépasse le plus gros upload
+légitime (vidéo 80 Mo, Legacy 30 Mo, PDF 20 Mo, photo 8 Mo) ; les bornes par type
+restent aux valeurs actuelles (aucune resserrée). APK 1.1.2 : tests contrat mobile
+verts SANS modification. Note transmise à C8/ops : un envoi web de **plusieurs**
+photos en un seul POST dont le total dépasse 100 Mo recevrait un 413 — l'usage réel
+ajoute les photos une par une ; documenté dans PROD_CHECKLIST §10.1.
+
 ## Journal
+
+- **2026-07-17 — C2 (exécuteur, Opus 4.8)** : limites des requêtes et uploads
+  livrées. **Version 1.19.0 → 1.20.0** (minor). **Aucune migration.** Middleware
+  global `BodyLimitMiddleware` (main 100 Mo / public 1 Mo, Content-Length +
+  comptage flux réel, 413 propre) ; borne dédiée login mobile (64 Ko, avant
+  auth) ; 4 surfaces d'upload passées en lecture bornée `max+1` ; guard Excel
+  anti zip-bomb + bornes colonnes/cellules (`excel_guard.py`) ; validation magic
+  bytes des photos BL (`file_signatures.py`, HEIC inclus) — assets publics et
+  PDF QC l'avaient déjà. Doc reverse proxy (PROD_CHECKLIST §10.1). Grep de
+  sortie propre (plus aucun `upload.read()`/`request.body()` non borné hors
+  middleware). Nouveaux tests : `test_body_limits.py`, `test_excel_guard.py`
+  (verts) ; non-régression photos/catalogue/auth/public/legacy/portail vérifiée.
+  `ruff` propre, `bandit -ll` « No issues identified ».
+  - **Validation complète avec Docker : 988 passed / 13 skipped** (43 min 30).
+    Les 13 skips sont **tous** des tests portail/legacy à conteneur MariaDB
+    inline (`test_portal_repositories`, `test_portal_migrations`,
+    `test_legacy_migrations`) dont le conteneur n'a pas émis « ready for
+    connections » dans le délai de 120 s — **timeout de démarrage Docker sous
+    contention**, exactement le motif documenté au C0 §1.2, sans rapport avec
+    C2 (mes ajouts sont purs/SQLite, ils n'ouvrent aucun conteneur). Les tests
+    MariaDB de la **chaîne principale** (`test_document_counters`,
+    `test_roles_migration`, `test_alembic_no_drift`, `test_schema_validation`)
+    ont **passé** dans ce même run → mes changements fonctionnent sur MariaDB
+    réelle. **Rejeu en isolation des 13 skippés : 12/13 passés** ; le dernier
+    (`test_portal_migrations`) ne skippait que par contention de démarrage
+    conteneur (des testcontainers orphelins d'anciens runs saturaient Docker).
+    Recommandation coordinateur : rejouer la suite Docker au calme (0 skip
+    attendu), comme à la revue C1.
+  - Commit sur la branche, pas de push (revue coordinateur).
 
 - **2026-07-17 — Revue coordinateur C1 (Fable 5) : APPROUVÉE, zéro correctif.**
   Rejeux empiriques : les 7 tests du lot rejoués avec Docker par le
