@@ -20,7 +20,7 @@ après revue.
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
-| C3 | Configuration prod et supply-chain | Sonnet 5 | brief émis | — | — |
+| C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
@@ -308,6 +308,105 @@ restent aux valeurs actuelles (aucune resserrée). APK 1.1.2 : tests contrat mob
 verts SANS modification. Note transmise à C8/ops : un envoi web de **plusieurs**
 photos en un seul POST dont le total dépasse 100 Mo recevrait un 413 — l'usage réel
 ajoute les photos une par une ; documenté dans PROD_CHECKLIST §10.1.
+
+## 8. Lot C3 — Configuration de production et supply-chain (livré 2026-07-18, v1.21.0)
+
+### 8.1 Audit de l'existant (`scripts/validate_production_config.py`)
+
+Avant toute modification : le script existait déjà (mission portail) et
+couvrait DÉJÀ secret faible/exemple, mot de passe SQL d'exemple, auth
+désactivée en prod, HTTPS/cookies sécurisés, HSTS (avertissement), réseau
+intranet ouvert, bases miroir/portail partageant des identifiants avec la
+principale. **Gap réel identifié** : appelé UNIQUEMENT en manuel
+(`scripts/deploy_release.py`, pré-déploiement) — **jamais au démarrage réel de
+l'application**. C'est ce gap que ce lot comble.
+
+### 8.2 Ce qui a changé
+
+**Validateur fail-closed au lifespan** — la logique de `check()` est déplacée
+vers `app/core/production_config_validation.py` (source unique, aucune
+duplication) avec un nouveau `validate_production_config(settings)` qui lève
+`ConfigValidationError` (message actionnable, une ligne par erreur, jamais de
+valeur de secret) si des erreurs bloquantes existent. Câblé dans les DEUX
+lifespans, **avant** la validation de schéma (ne nécessite pas de connexion
+BD) :
+- `app.main` (intranet) : erreur → `record_system_event("system", ...)` (log
+  best-effort dans `error_logs`, catégorie déjà existante — `"config"` n'était
+  PAS dans `CATEGORY_CHOICES`, `"system"` utilisée à la place) ;
+- `app.public_main` : **aucun** `record_system_event` (écrirait dans la base
+  PRINCIPALE via `SessionLocal` — interdit par l'isolation F3, cf. docstring
+  du fichier) — log seul.
+
+`scripts/validate_production_config.py` devient une fine enveloppe CLI
+important `check` depuis la source unique — comportement manuel identique,
+zéro duplication de logique.
+
+**README** : le bloc `.env` de l'exemple « production » combinait
+`APSYS_ENV=production` avec `APSYS_PUBLIC_BASE_URL=http://...` (HTTP) et
+`APSYS_SECURE_COOKIES=false` — configuration que le NOUVEAU validateur
+refuserait désormais. Remplacé par deux profils explicites (dev/prod) non
+interchangeables.
+
+**Supply-chain** :
+- `uv sync --frozen` en CI (`ci.yml`, remplace `pip install -e .[dev]`) et
+  dans le `Dockerfile` (remplace `pip install .`) — échoue si `uv.lock`
+  diverge de `pyproject.toml`. `uv` lui-même épinglé à une version exacte
+  (`0.5.9`, pip dans le Dockerfile ; `astral-sh/setup-uv@<sha>` en CI).
+- `pytest` → `9.1.1` (satisfait `>=9.0.3,<10`, purge `PYSEC-2026-1845`) —
+  **pip-audit rejoué : « No known vulnerabilities found »**, zéro avis
+  restant. Aucun breaking change pytest 9 rencontré sur la suite (voir §8.3).
+- **Toutes** les GitHub Actions (`ci.yml` + `security.yml`, 5 actions
+  distinctes) épinglées par SHA de commit (jamais un objet tag annoté — chaque
+  SHA déréférencé et vérifié réel via `gh api` avant écriture, commentaire
+  `# vX.Y.Z` conservé à côté).
+- **Trivy** (`security.yml`) : le `curl | sh` du script d'installation
+  officiel (non épinglé, sans vérification, écart confirmé au C0) remplacé par
+  un téléchargement de la release EXACTE (`v0.72.0`) + **`sha256sum -c` avant
+  extraction** (checksum officiel récupéré du fichier
+  `trivy_0.72.0_checksums.txt` de la release GitHub). `DEMANDE_CI_FIX_TRIVY.md`
+  marquée résolue.
+- **Image Python épinglée par digest** :
+  `python:3.12-slim@sha256:57cd7c3a7a273101a6485ba99423ee568157882804b1124b4dd04266317710de`
+  — digest récupéré via l'API publique Docker Hub (2 requêtes indépendantes,
+  valeur identique) le 2026-07-18 pour le tag `3.12-slim`. **Vérifié par un
+  build Docker local réel** (`docker build --target intranet`, §8.3) : le
+  build a réussi (si le digest avait été erroné, Docker aurait refusé le pull
+  avec une erreur de somme cryptographique — jamais un pull silencieux d'une
+  mauvaise image).
+- **SBOM** : nouveau job CI `sbom` (`security.yml`) — build des 2 images
+  (intranet + publique), génération CycloneDX via le même binaire Trivy
+  épinglé, upload en artefact de build (rétention 90 jours). Syntaxe Trivy
+  standard non ré-exécutée localement (poste Windows, binaire Linux only) —
+  à confirmer par le premier run CI.
+
+**Aucune migration, aucun changement de schéma.**
+
+### 8.3 Validation empirique
+
+- **Build Docker réel** (`docker build --target intranet .`, image de test
+  supprimée après coup) : **réussi** — confirme le digest Python correct,
+  `uv sync --frozen` fonctionnel, dépendances **dev absentes** de l'image
+  (grep de la sortie : ni `pytest` ni `ruff` ni `bandit` dans les paquets
+  installés — `[project.optional-dependencies].dev` n'est PAS le mécanisme
+  PEP 735 « dependency-groups », donc `uv sync --frozen` sans `--extra dev`
+  les exclut par défaut, aucun flag supplémentaire nécessaire). Image testée :
+  `python --version` → 3.12.13, `python -c "import app; print(app.__version__)"`
+  → `1.20.1` (version au moment du build de test, avant le bump final de ce
+  lot), venv actif sur `PATH` (`which python` → `/app/.venv/bin/python`).
+- **Tests lifespan** (`tests/test_production_config_lifespan.py`, 7 cas) :
+  refus prod invalide + message actionnable (intranet ET publique), message
+  listant CHAQUE variable en erreur, config valide ne bloque pas la garde
+  (schéma neutralisé pour isoler le test), **mode dev strictement inchangé**
+  même avec un secret catastrophique (intranet ET publique).
+- **pytest 9 — échantillon avant suite complète** : 37 tests ciblés C2/C3
+  (body limits, excel guard, config validation/lifespan) + 43 tests plus
+  larges (bons de livraison, fiches fab, compteurs documents, auth API, RBAC,
+  validation schéma) — **tous verts**, aucun breaking change pytest 9
+  rencontré.
+- `ruff` propre, `bandit -ll` « No issues identified » (0 Medium/High),
+  `compileall` propre, YAML des 2 workflows validé (`yaml.safe_load`).
+- Suite complète AVEC Docker : voir entrée finale du journal (résultat exact
+  avant commit).
 
 ## Journal
 

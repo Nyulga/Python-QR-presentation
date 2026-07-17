@@ -28,6 +28,10 @@ from app.core.schema_validation import (
     validate_legacy_schema,
     validate_main_schema,
 )
+from app.core.production_config_validation import (
+    ConfigValidationError,
+    validate_production_config,
+)
 from app.core.logging import (
     build_error_record,
     configure_logging,
@@ -59,14 +63,26 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Cycle de vie applicatif (remplace ``@app.on_event`` deprecie).
 
-    Valide le schema en LECTURE SEULE (jamais de DDL au demarrage : les
-    migrations sont une etape d'exploitation explicite, service ``migrate``).
-    Si le schema n'est pas a l'etat attendu, l'application refuse de demarrer.
-    Demarre ensuite la boucle de synchronisation miroir, puis annule proprement
-    la tache de fond a l'arret.
+    Durcissement C3 : en production, refuse de demarrer si la CONFIGURATION
+    est dangereuse (secrets faibles, HTTPS/cookies incoherents, reseau
+    intranet ouvert...) AVANT meme de valider le schema — un secret invalide
+    n'a pas besoin d'une connexion BD pour etre detecte. Valide ensuite le
+    schema en LECTURE SEULE (jamais de DDL au demarrage : les migrations sont
+    une etape d'exploitation explicite, service ``migrate``). Si le schema
+    n'est pas a l'etat attendu, l'application refuse de demarrer. Demarre
+    ensuite la boucle de synchronisation miroir, puis annule proprement la
+    tache de fond a l'arret.
     """
 
     if settings.is_production:
+        try:
+            warnings = validate_production_config(settings)
+            for warning in warnings:
+                logger.warning("Configuration de production : %s", warning)
+        except ConfigValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            record_system_event("system", f"Configuration de production invalide : {exc}")
+            raise
         try:
             validate_main_schema()
             # Base Legacy (mission import/export, Lot 4B) : validee UNIQUEMENT si

@@ -1,0 +1,116 @@
+"""Validation de la configuration de PRODUCTION — fail-closed au démarrage.
+
+Rôle du fichier : source unique de vérité des contrôles de configuration
+« dangereuse » (secrets faibles, HTTPS/cookies incohérents, réseau intranet
+ouvert, bases partageant des identifiants…). Deux consommateurs :
+- **`app.main`/`app.public_main`** (lifespan) : en mode production, le
+  démarrage est REFUSÉ si un contrôle bloquant échoue — même motif que
+  `app.core.schema_validation` (refus fail-closed, message actionnable,
+  aucune écriture, mode dev totalement inchangé) ;
+- **`scripts/validate_production_config.py`** (CLI pré-déploiement, mission
+  prod historique) : vérification manuelle AVANT de préparer un `.env` de
+  prod, en dehors du cycle de vie de l'application.
+
+Aucun secret n'est jamais affiché ni journalisé ; seuls des constats
+(nom de variable, nature du problème) sont rapportés.
+"""
+
+from __future__ import annotations
+
+_EXAMPLE_MARKERS = ("change-me", "change-me-", "example", "test-local", "votre", "your-")
+
+
+def _looks_like_example(value: str) -> bool:
+    low = value.strip().lower()
+    return any(marker in low for marker in _EXAMPLE_MARKERS)
+
+
+class ConfigValidationError(RuntimeError):
+    """Configuration de production invalide : démarrage refusé (fail-closed)."""
+
+
+def check(settings) -> tuple[list[str], list[str]]:
+    """Retourne (erreurs bloquantes, avertissements) pour ``settings``.
+
+    Contrôles (durs = bloquants, doux = avertissements) : secret key
+    faible/exemple, mot de passe SQL d'exemple, authentification désactivée en
+    production, partie publique en HTTP, cookies non sécurisés, réseau
+    intranet ouvert à tout, bases miroir/portail partageant des identifiants
+    avec la principale, surface publique activée sans miroir configuré.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    is_prod = settings.is_production
+
+    # Secret key
+    if len(settings.secret_key) < 32:
+        errors.append("APSYS_SECRET_KEY trop courte (< 32 caractères).")
+    if _looks_like_example(settings.secret_key):
+        errors.append("APSYS_SECRET_KEY ressemble à une valeur d'exemple — générer une clé aléatoire.")
+
+    # Mots de passe SQL
+    if not settings.db_pass or _looks_like_example(settings.db_pass):
+        errors.append("APSYS_DB_PASS vide ou valeur d'exemple (CHANGE-ME/test).")
+
+    # Auth / surfaces publiques en prod
+    if is_prod and not settings.require_authentication:
+        errors.append("APSYS_REQUIRE_AUTHENTICATION=false en production (login désactivé).")
+
+    # HTTPS / cookies en prod
+    if is_prod and not settings.is_https:
+        errors.append("URL de base non HTTPS en production (APSYS_APP_BASE_URL / PUBLIC_BASE_URL).")
+    if is_prod and not settings.secure_cookies:
+        errors.append("APSYS_SECURE_COOKIES=false en production.")
+    if is_prod and not settings.enable_hsts:
+        warnings.append("APSYS_ENABLE_HSTS=false : à activer après validation du certificat TLS.")
+
+    # Réseau intranet ouvert
+    if "0.0.0.0/0" in settings.allowed_networks or "::/0" in settings.allowed_networks:
+        errors.append("APSYS_ALLOWED_NETWORKS ouvert à tout l'Internet (0.0.0.0/0) — restreindre au LAN.")
+    if not settings.allowed_networks:
+        warnings.append("APSYS_ALLOWED_NETWORKS vide : l'intranet n'est pas restreint par IP.")
+
+    # Base miroir vs principale
+    mirror_url = settings.mirror_database_url
+    if mirror_url:
+        if settings.mirror_db_user and settings.mirror_db_user == settings.db_user:
+            errors.append("La base miroir utilise le même compte SQL que la base principale.")
+        if settings.mirror_db_pass and _looks_like_example(settings.mirror_db_pass):
+            warnings.append("APSYS_MIRROR_DB_PASS ressemble à une valeur d'exemple.")
+
+    # Surfaces publiques activées sans miroir configuré
+    if (settings.public_qr_enabled or settings.public_sav_enabled) and not mirror_url:
+        warnings.append(
+            "Surface publique activée (QR/SAV) mais base miroir non configurée "
+            "(APSYS_MIRROR_DB_*)."
+        )
+
+    # Base portail client (mission « espace client ») : moindre privilège —
+    # chaque base a son compte SQL dédié, jamais partagé avec une autre base.
+    portal_url = settings.portal_database_url
+    if portal_url:
+        if settings.portal_db_user and settings.portal_db_user == settings.db_user:
+            errors.append("La base portail utilise le même compte SQL que la base principale.")
+        if settings.portal_db_user and settings.portal_db_user == settings.mirror_db_user:
+            errors.append("La base portail utilise le même compte SQL que la base miroir.")
+        if settings.portal_db_pass and _looks_like_example(settings.portal_db_pass):
+            warnings.append("APSYS_PORTAL_DB_PASS ressemble à une valeur d'exemple.")
+
+    return errors, warnings
+
+
+def validate_production_config(settings) -> list[str]:
+    """Lève ``ConfigValidationError`` si la config de prod est invalide.
+
+    À appeler au lifespan, UNIQUEMENT si ``settings.is_production`` (mode dev
+    strictement inchangé — cet appel n'existe pas hors production). Message
+    actionnable : une ligne par erreur, jamais de valeur de secret. Renvoie la
+    liste des avertissements (non bloquants) pour journalisation par l'appelant.
+    """
+    errors, warnings = check(settings)
+    if errors:
+        detail = "\n".join(f"  - {e}" for e in errors)
+        raise ConfigValidationError(
+            f"Configuration de production invalide ({len(errors)} erreur(s)) :\n{detail}"
+        )
+    return warnings

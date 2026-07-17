@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.21.0
+
+**feat(hardening) : configuration de production fail-closed et supply-chain — mission C, Lot C3.**
+
+L'application refuse désormais de démarrer en production sur une configuration
+dangereuse. Aucune migration, aucun changement de schéma.
+
+- **Validateur de configuration fail-closed au lifespan** : la logique de
+  `scripts/validate_production_config.py` (secrets faibles/exemple, mots de
+  passe SQL d'exemple, HTTPS/cookies sécurisés incohérents avec la prod,
+  réseau intranet ouvert, bases miroir/portail partageant des identifiants…)
+  est déplacée dans `app/core/production_config_validation.py` (source unique)
+  et appelée automatiquement au démarrage des DEUX applications
+  (`app.main`/`app.public_main`) quand `APSYS_ENV=production` — démarrage
+  REFUSÉ avec message actionnable si invalide. **Mode dev strictement
+  inchangé** (le contrôle ne s'exécute que si `is_production`). Le script CLI
+  reste disponible pour une vérification manuelle avant déploiement.
+- **README** : exemples `.env` HTTP contradictoires en contexte de production
+  corrigés — deux profils dev/prod clairement séparés, HTTPS/cookies
+  sécurisés obligatoires en production.
+- **Supply-chain** :
+  - `uv sync --frozen` en CI (`ci.yml`) et dans le `Dockerfile` (échoue si
+    `uv.lock` désynchronisé de `pyproject.toml`) ;
+  - `pytest` mis à jour à `9.1.1` (purge l'avis `PYSEC-2026-1845`, pip-audit
+    ne signale plus aucune vulnérabilité) ;
+  - toutes les GitHub Actions épinglées par **SHA de commit** (commentaire
+    `# vX.Y.Z` à côté) ;
+  - Trivy (CI) : remplace le `curl | sh` non épinglé par un téléchargement de
+    la release exacte (v0.72.0) avec **vérification sha256 avant extraction** ;
+  - image Docker de base épinglée par **digest**
+    (`python:3.12-slim@sha256:57cd7c3a…`) ;
+  - **SBOM** (CycloneDX, via Trivy) généré pour les images intranet et
+    publique, attaché comme artefact de build CI.
+- Tests : `tests/test_production_config_lifespan.py` (refus de démarrage prod
+  invalide avec message actionnable, config valide non bloquée, mode dev
+  inchangé — intranet ET app publique).
+
 ## 1.20.1
 
 **chore(tests) : timeout de demarrage des conteneurs testcontainers porte a 300 s (revue C2).**

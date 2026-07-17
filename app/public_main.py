@@ -37,6 +37,10 @@ from app.core.schema_validation import (
     validate_mirror_schema,
     validate_portal_schema,
 )
+from app.core.production_config_validation import (
+    ConfigValidationError,
+    validate_production_config,
+)
 from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
 from app.domain.portal_db import portal_engine
@@ -66,9 +70,23 @@ async def lifespan(app: FastAPI):
     """F6 — refuse de demarrer si le schema MIROIR n'est pas pret (revision a head,
     tables miroir presentes). Meme regle pour la base PORTAIL client si elle est
     configuree (portail desactive sinon). Validation en LECTURE SEULE ; ne touche
-    JAMAIS la base principale (le service public n'y a aucun acces)."""
+    JAMAIS la base principale (le service public n'y a aucun acces).
+
+    Durcissement C3 : refuse aussi de demarrer sur une CONFIGURATION dangereuse
+    (secrets faibles, HTTPS/cookies incoherents...) — memes controles que
+    l'intranet (``app.core.production_config_validation``, source unique).
+    Aucun ``record_system_event`` ici (ecrirait dans la base PRINCIPALE via
+    ``SessionLocal`` : interdit par l'isolation F3) — log seul.
+    """
 
     if settings.is_production:
+        try:
+            warnings = validate_production_config(settings)
+            for warning in warnings:
+                logger.warning("Configuration de production : %s", warning)
+        except ConfigValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            raise
         engine = mirror_public_engine()
         if engine is None:
             logger.error("Demarrage refuse : base miroir non configuree (APSYS_MIRROR_DB_*).")
