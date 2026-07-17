@@ -101,3 +101,80 @@ dans le rapport, pas un patch. Seuls fichiers modifiés/créés autorisés :
 Baseline reproductible (n'importe qui peut relancer les 6 commandes et obtenir
 les mêmes chiffres) + chaque écart de la fiche re-vérifié sur l'état réel
 post-merges avec référence fichier:ligne + STATUS créé + zéro correction.
+
+> ✅ C0 livré (`f0e4c42`, v1.18.1) et revu/approuvé sans correctif le 2026-07-17.
+
+---
+
+## Brief Lot C1 — Numéros métier transactionnels — **Opus 4.8 · high**
+
+**Baseline de départ** : v1.18.1, suite 979/0/0 avec Docker (cf. STATUS §1).
+**Bump : minor → 1.19.0.** Migration : **0022** chaîne principale UNIQUEMENT.
+
+### Cibles (confirmées C0, code identique dans les 3 fichiers)
+
+Les 3 méthodes `_next_serial()` sont des clones du même motif fautif
+`COUNT(*)+1` puis sonde linéaire d'unicité :
+- `app/domain/repositories/delivery_note.py:29-37` (préfixe
+  `DELIVERY_NOTE_SERIAL_PREFIX`, format `{prefix}{n:06d}`) ;
+- `app/domain/repositories/manufacturing_sheet.py:27-35`
+  (`MANUFACTURING_SHEET_SERIAL_PREFIX`) ;
+- `app/domain/repositories/bundle.py:19-26` (préfixe `"BDL"` en dur).
+
+Défauts à éliminer : (a) réutilisation d'un numéro après suppression du
+dernier document (COUNT redescend) ; (b) course en concurrence — deux
+transactions lisent le même COUNT, la sonde ne voit pas la ligne non committée
+de l'autre → doublon ou 500 selon la contrainte ; (c) la sonde linéaire masque
+le problème au lieu de le résoudre.
+
+### Solution imposée (fiche mission)
+
+1. **Migration 0022** : table de compteurs (ex. `document_counters` —
+   `counter_key` PK VARCHAR, `next_value` BIGINT NOT NULL). Une ligne par type
+   de document (`delivery_note`, `manufacturing_sheet`, `bundle`).
+   **Initialisation depuis le MAXIMUM numérique existant des serials** (parser
+   le suffixe numérique de `{prefix}NNNNNN`, PAS un COUNT), base vide → 0.
+   Downgrade propre. Le modèle SQLAlchemy doit être déclaré dans
+   `app/domain/models.py` pour que les fixtures SQLite (`create_all`)
+   fabriquent la table dans les tests unitaires.
+2. **Service commun** (un seul code, pas 3 clones) : réservation du prochain
+   numéro par `SELECT ... FOR UPDATE` sur la ligne du compteur
+   (`with_for_update()`), incrément, DANS LA MÊME transaction que la création
+   du document (couche application = propriétaire de la transaction, cf.
+   mission V3 : pas de commit dans les repositories). Rollback de la création
+   → le verrou est relâché sans incrément commité ; un trou de numérotation
+   éventuel est ACCEPTABLE et documenté, une RÉUTILISATION ne l'est jamais.
+3. Collisions capturées (IntegrityError → rollback géré + erreur propre, zéro
+   500) ; ordre strictement monotone ; format `{prefix}{n:06d}` conservé
+   (au-delà de 999999 le format s'élargit naturellement — pas de troncature).
+4. **Soft-delete des documents de traçabilité : ÉTUDE SEULEMENT** —
+   recommandation motivée au PO dans le STATUS (impacts, sémantique, coût).
+   AUCUNE implémentation dans ce lot sans décision PO.
+
+### Contraintes
+
+- ⚠️ `with_for_update()` est un no-op sur SQLite : les tests de concurrence
+  DOIVENT tourner sur MariaDB réel (testcontainers), pas sur les fixtures
+  SQLite. Les tests unitaires SQLite existants doivent rester verts sans
+  modification de leur logique.
+- Zéro changement de contrat : formats de serial identiques, routes web et
+  mobile inchangées, APK 1.1.2 intact (tests contrat verts sans modification).
+- Aucune autre migration que 0022 ; toute surprise = STOP coordinateur.
+
+### Tests obligatoires (fiche mission, tous requis)
+
+1. Suppression du dernier document de chaque type puis re-création → le
+   numéro supprimé n'est PAS repris (sur les 3 types).
+2. 10-20 créations concurrentes par type sur MariaDB testcontainers
+   (threads + barrier, cf. motif `test_grant_concurrence_reelle_un_seul_gagnant`) :
+   unicité totale, ordre monotone, zéro 500.
+3. Migration 0022 montante sur base peuplée (serials existants → compteur
+   initialisé au max) + downgrade + scénario de restauration (upgrade rejoué).
+4. Suite complète AVEC Docker : 0 failed / 0 skipped.
+
+### Critère de sortie
+
+Les 3 `_next_serial` COUNT(*) ont disparu au profit du service commun ;
+tests 1-4 verts ; recommandation soft-delete rédigée dans le STATUS ;
+bump 1.19.0 + CHANGELOG ; commit(s) sur la branche, pas de push (revue
+coordinateur).

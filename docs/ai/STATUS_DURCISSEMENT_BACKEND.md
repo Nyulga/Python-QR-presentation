@@ -17,8 +17,8 @@ après revue.
 
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
-| C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | — |
-| C1 | Numéros métier transactionnels | Opus 4.8 | à venir | — | — |
+| C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
+| C1 | Numéros métier transactionnels | Opus 4.8 | brief émis | — | — |
 | C2 | Limites requêtes et uploads | Opus 4.8 | à venir | — | — |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
@@ -202,6 +202,20 @@ fois le multipart classique et le cas `/api/mobile/login` (JSON/form avant
 authentification, donc accessible anonymement).
 
 ## Journal
+
+- **2026-07-17 — Revue coordinateur C0 (Fable 5) : APPROUVÉE, zéro correctif.**
+  Vérifications empiriques : diff du commit `f0e4c42` conforme à l'interdiction
+  de correction (5 fichiers : STATUS + bump + `uv.lock` limité à la version du
+  projet lui-même) ; ruff et bandit rejoués par le coordinateur (propres) ;
+  `pytest --collect-only` rejoué = **979 tests collectés** (cohérent baseline) ;
+  affirmations fichier:ligne du §2.2 spot-checkées en direct
+  (`request_parsing.py` corps intégral sans borne, `logistique.py:450` et
+  `settings.py:60` lecture intégrale avant contrôle, `main.py` aucun middleware
+  de taille) — toutes exactes. Double entrée `## 1.18.1` du CHANGELOG vérifiée :
+  la 2e (ligne ~3183) est l'entrée historique de la première ère de versionnage
+  (pré-reset 1.0.0), pas un doublon fautif. Honnêteté du rapport saluée (run 1
+  contaminé documenté au lieu d'écarté silencieusement). Brief C1 émis dans
+  `BRIEFS_LOTS_DURCISSEMENT.md`. Push coordinateur après cette revue.
 
 - **2026-07-17 — C0 (exécuteur, Sonnet 5)** : baseline outillée + inventaire
   des surfaces + audit différentiel livrés. **Version 1.18.0 → 1.18.1**
