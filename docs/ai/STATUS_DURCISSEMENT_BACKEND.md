@@ -18,7 +18,7 @@ après revue.
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
-| C1 | Numéros métier transactionnels | Opus 4.8 | brief émis | — | — |
+| C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | — |
 | C2 | Limites requêtes et uploads | Opus 4.8 | à venir | — | — |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
@@ -201,7 +201,60 @@ non bornées (actuellement bornées seulement a posteriori) devra couvrir à la
 fois le multipart classique et le cas `/api/mobile/login` (JSON/form avant
 authentification, donc accessible anonymement).
 
+## 6. Lot C1 — Numéros métier transactionnels (livré 2026-07-17, v1.19.0)
+
+### 6.1 Ce qui a changé
+
+Les 3 générateurs `COUNT(*)+1` + sonde linéaire (delivery_note / manufacturing_sheet / bundle) sont remplacés par un **service commun à compteur monotone verrouillé** :
+
+- **Table `document_counters`** (migration 0022, chaîne principale) : `counter_key` (PK VARCHAR(50)), `next_value` (BIGINT NOT NULL). Une ligne par type de document. Modèle `DocumentCounter` déclaré dans `app/domain/models.py` (les fixtures SQLite `create_all` fabriquent donc la table).
+- **Seed au `MAX+1`** (migration, SQL statique par type) : chaque compteur initialisé au plus grand suffixe numérique **existant** + 1 (REGEXP `^PREFIXE[0-9]+$` + `CAST(SUBSTRING(...) AS UNSIGNED)`), PAS un `COUNT`. Sur une base où des documents ont été supprimés, le compteur repart après le plus grand numéro encore présent — jamais en dessous. Base vide → 1.
+- **Service `DocumentCounterRepository.reserve_next_serial(counter_key)`** (`app/domain/repositories/document_counter.py`) : `SELECT ... FOR UPDATE` sur la ligne du compteur → lecture `next_value` → incrément → `flush`, **le tout dans la transaction possédée par la couche application** (aucun `commit` dans le repository, SKILL §10). Le verrou est donc tenu jusqu'au `commit` applicatif → deux créations concurrentes sont sérialisées. Registre `counter_key → (modèle, colonne serial, préfixe)`. Chemin de démarrage à froid (ligne absente : fixtures SQLite ou 1re utilisation) : init au `MAX+1` avec repli `IntegrityError` (savepoint) si course — en production la migration sème la ligne, ce chemin n'est jamais le hot-path concurrent.
+- Format `{prefix}{n:06d}` **inchangé** (BL/FAB/BDL), zéro changement de contrat (routes web/mobile intactes, APK 1.1.2 non impacté). `BUNDLE_SERIAL_PREFIX="BDL"` sorti en constante (`app/domain/constants.py`) au lieu du littéral en dur. `document_counters` ajoutée à `REQUIRED_MAIN_TABLES` (28 tables).
+
+### 6.2 Invariants prouvés par les tests (`tests/test_document_counters.py`)
+
+1. **Pas de réutilisation** (SQLite, 3 types) : créer 2 documents, supprimer le dernier, recréer → le numéro supprimé n'est **pas** repris (`{prefix}000003`, pas `000002`). L'ancien `COUNT(*)+1` l'aurait réattribué.
+2. **Concurrence réelle** (MariaDB testcontainers, 3 types) : 15 créations simultanées (`threading.Barrier`) → 15 serials **uniques**, suite **contiguë** 000002..000016, **zéro exception**, compteur final cohérent. `with_for_update` étant un no-op SQLite, ce test tourne **exclusivement** sur MariaDB (auto-skip sinon).
+3. **Migration 0022** (MariaDB) : sur base peuplée à trous (BL000003+BL000007, FAB000002+FAB000005, BDL000009) → seed `{delivery_note:8, manufacturing_sheet:6, bundle:10}` (MAX+1, pas COUNT+1) ; downgrade (drop) ; re-upgrade (restauration) → reconstruction déterministe à l'identique.
+
+`alembic check` (test_alembic_no_drift) **vert** : le modèle `DocumentCounter` et la DDL de 0022 ne divergent pas.
+
+### 6.3 Recommandation soft-delete (ÉTUDE — décision PO requise, aucune implémentation)
+
+**Contexte.** La fiche C1 demande d'« étudier le soft-delete pour les documents de traçabilité (recommandation motivée au PO si changement de sémantique) ». Aujourd'hui les 3 documents sont en **hard delete** (`DeliveryNoteRepository.delete`, `ManufacturingSheetRepository.delete`, `BundleRepository.delete_bundle` → `db.delete(...)`). À noter : `Product` porte DÉJÀ un soft-delete (`deleted_at`, `app/domain/models.py:295`) — il existe donc un précédent maison cohérent.
+
+**Le compteur C1 rend le soft-delete NON nécessaire pour corriger la réutilisation de numéro** : la non-réutilisation est désormais garantie par le compteur, quel que soit le mode de suppression. Le soft-delete répondrait à un besoin **différent** (conservation/traçabilité/audit des documents supprimés), pas au défaut C1.
+
+**Recommandation : NE PAS implémenter le soft-delete dans cette mission, le laisser à l'arbitrage PO comme évolution fonctionnelle distincte.** Motifs :
+
+- **Le défaut de sécurité C1 est déjà corrigé** sans lui — l'ajouter maintenant élargirait le périmètre d'un lot « durcissement » vers une évolution fonctionnelle (rétention documentaire), hors mandat.
+- **Impact transverse non trivial** si adopté : il faudrait un `deleted_at` sur les 3 tables (migration), filtrer `deleted_at IS NULL` dans TOUTES les lectures (`search`, `find_by_serial`, `list_bundles`, `stock_bundles`, générateurs PDF, sélecteurs logistique), décider du sort des `bundle_items`/`delivery_note_photos` liés, et arbitrer l'UX (un document « supprimé » reste-t-il consultable ? réactivable ? exclu des recherches ?). Chaque lecture oubliée = fuite ou incohérence.
+- **Question métier réelle pour le PO** : la suppression d'un bon de livraison / fiche de fab / bundle doit-elle être *définitive* (RGPD/minimisation, comportement actuel) ou *réversible avec archivage* (traçabilité renforcée) ? C'est une décision de politique documentaire, pas une décision technique.
+
+**Si le PO demande le soft-delete plus tard**, le chemin le moins risqué : (a) migration ajoutant `deleted_at` aux 3 tables ; (b) remplacer `db.delete()` par un set `deleted_at=utc_now()` dans les 3 repositories ; (c) ajouter `.where(Model.deleted_at.is_(None))` à chaque lecture (auditer exhaustivement) ; (d) le compteur C1 reste inchangé (il ne relit jamais les documents pour numéroter, sauf au seed de migration/démarrage à froid où il faudra alors décider si les documents soft-deleted comptent dans le MAX — **oui**, pour ne jamais réutiliser leur numéro). Réutiliser le précédent `Product.deleted_at`.
+
 ## Journal
+
+- **2026-07-17 — C1 (exécuteur, Opus 4.8)** : numéros métier transactionnels
+  livrés. **Version 1.18.1 → 1.19.0** (minor). **Migration 0022** (chaîne
+  principale, unique migration du lot). Les 3 générateurs `COUNT(*)+1` ont
+  disparu au profit de `DocumentCounterRepository` (compteur monotone
+  `SELECT ... FOR UPDATE` dans la transaction applicative). Format de serial et
+  contrats inchangés (APK 1.1.2 intact). Tests : non-réutilisation après
+  suppression (SQLite, 3 types), concurrence réelle 15 threads (MariaDB, 3
+  types : unicité + suite contiguë + 0 exception), migration montante/
+  descendante/restauration au MAX+1 — tous verts ; `alembic check` sans dérive,
+  schema validation (28 tables) verte, `test_roles_migration` vert.
+  Recommandation soft-delete rédigée (§6.3) : **ne pas implémenter dans la
+  mission, décision PO** (le compteur corrige déjà la réutilisation ; le
+  soft-delete répond à un besoin de rétention distinct, à fort impact
+  transverse). **Validation complète AVEC Docker : suite entière
+  986 passed / 0 failed / 0 skipped en 37 min 11** (baseline C0 = 979 + 7
+  nouveaux tests C1 : 3 non-réutilisation SQLite + 3 concurrence MariaDB +
+  1 migration 0022). `ruff` propre, `bandit -ll` « No issues identified »
+  (0 Medium/High), `compileall` propre. Commit sur la branche, pas de push
+  (revue coordinateur).
 
 - **2026-07-17 — Revue coordinateur C0 (Fable 5) : APPROUVÉE, zéro correctif.**
   Vérifications empiriques : diff du commit `f0e4c42` conforme à l'interdiction

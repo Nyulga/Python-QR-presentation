@@ -7,23 +7,21 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.domain.constants import BUNDLE_SERIAL_PREFIX
 from app.domain.models import Bundle, BundleItem, Category, Product, ProductFamily, utc_now
+from app.domain.repositories.document_counter import DocumentCounterRepository
 
 
 class BundleRepository:
-    SERIAL_PREFIX = "BDL"
+    SERIAL_PREFIX = BUNDLE_SERIAL_PREFIX
 
     def __init__(self, db: Session) -> None:
         self.db = db
 
     def _next_serial(self) -> str:
-        count = int(self.db.scalar(select(func.count()).select_from(Bundle)) or 0)
-        number = count + 1
-        serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        while self.db.scalar(select(Bundle.id).where(Bundle.serial == serial).limit(1)):
-            number += 1
-            serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        return serial
+        # Durcissement C1 : numero reserve par compteur monotone verrouille
+        # (``SELECT ... FOR UPDATE``), plus de ``COUNT(*)+1`` reutilisable.
+        return DocumentCounterRepository(self.db).reserve_next_serial("bundle")
 
     def create_bundle(self, product_serials: list[str], label: str, user) -> Bundle | None:
         # Import paresseux : un import au niveau module passerait par

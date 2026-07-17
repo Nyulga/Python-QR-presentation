@@ -11,11 +11,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.domain.constants import MANUFACTURING_SHEET_SERIAL_PREFIX
 from app.domain.models import ManufacturingSheet, utc_now
+from app.domain.repositories.document_counter import DocumentCounterRepository
 
 
 class ManufacturingSheetRepository:
@@ -25,15 +26,9 @@ class ManufacturingSheetRepository:
         self.db = db
 
     def _next_serial(self) -> str:
-        count = int(self.db.scalar(select(func.count()).select_from(ManufacturingSheet)) or 0)
-        number = count + 1
-        serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        while self.db.scalar(
-            select(ManufacturingSheet.id).where(ManufacturingSheet.serial == serial).limit(1)
-        ):
-            number += 1
-            serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        return serial
+        # Durcissement C1 : numero reserve par compteur monotone verrouille
+        # (``SELECT ... FOR UPDATE``), plus de ``COUNT(*)+1`` reutilisable.
+        return DocumentCounterRepository(self.db).reserve_next_serial("manufacturing_sheet")
 
     @staticmethod
     def _derive_header(

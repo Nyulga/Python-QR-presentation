@@ -34,6 +34,9 @@ MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
 # Prefixe du numero d'un bon de livraison persiste (expedition logistique).
 DELIVERY_NOTE_SERIAL_PREFIX = "BL"
 
+# Prefixe du numero de serie d'un bundle logistique (regroupement de produits).
+BUNDLE_SERIAL_PREFIX = "BDL"
+
 # RBAC (mission « rôles personnalisables ») : les GUARDS de routes ne comparent
 # plus ces tuples — ils sont passés aux permissions (Lot R2), et l'affichage web
 # (menus, badges, boutons) est passé au helper ``user_can`` (Lot R4). Usages

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.constants import DELIVERY_NOTE_SERIAL_PREFIX
 from app.domain.models import DeliveryNote, DeliveryNotePhoto, utc_now
+from app.domain.repositories.document_counter import DocumentCounterRepository
 
 
 class DeliveryNoteRepository:
@@ -27,15 +28,9 @@ class DeliveryNoteRepository:
         self.db = db
 
     def _next_serial(self) -> str:
-        count = int(self.db.scalar(select(func.count()).select_from(DeliveryNote)) or 0)
-        number = count + 1
-        serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        while self.db.scalar(
-            select(DeliveryNote.id).where(DeliveryNote.serial == serial).limit(1)
-        ):
-            number += 1
-            serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        return serial
+        # Durcissement C1 : numero reserve par compteur monotone verrouille
+        # (``SELECT ... FOR UPDATE``), plus de ``COUNT(*)+1`` reutilisable.
+        return DocumentCounterRepository(self.db).reserve_next_serial("delivery_note")
 
     def create_from_entries(
         self,

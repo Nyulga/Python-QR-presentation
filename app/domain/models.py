@@ -7,6 +7,7 @@ mais le referentiel des sous-ensembles porte maintenant son nom metier.
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Enum,
@@ -596,6 +597,27 @@ class SerialGenerationItem(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
     )
+
+
+class DocumentCounter(Base):
+    """Compteur monotone par type de document metier (numeros BL / FAB / BDL).
+
+    Durcissement C1 : remplace la generation ``COUNT(*)+1`` des trois
+    repositories de documents (bons de livraison, fiches de fin de fabrication,
+    bundles), qui reutilisait un numero apres suppression du dernier document et
+    ne resistait pas a la concurrence. Une ligne par type de document
+    (``counter_key``) ; ``next_value`` = prochain entier a attribuer. La
+    reservation se fait par ``SELECT ... FOR UPDATE`` sur la ligne du compteur,
+    dans la transaction de la couche application (cf.
+    ``DocumentCounterRepository``) : deux creations concurrentes sont serialisees,
+    aucun numero n'est jamais reutilise (un trou apres rollback est acceptable,
+    une reutilisation ne l'est jamais).
+    """
+
+    __tablename__ = "document_counters"
+
+    counter_key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    next_value: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class Bundle(Base):

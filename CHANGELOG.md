@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.19.0
+
+**feat(hardening) : numéros de documents transactionnels — mission C, Lot C1.**
+
+Remplace les 3 générateurs de numéros métier `COUNT(*)+1` (bons de livraison,
+fiches de fin de fabrication, bundles) par un compteur monotone verrouillé.
+Corrige deux défauts : (a) réutilisation d'un numéro après suppression du
+dernier document (le COUNT redescendait) ; (b) doublon/500 en création
+concurrente (deux transactions lisaient le même COUNT).
+
+- **Migration 0022** (chaîne principale) : table `document_counters`
+  (`counter_key` PK, `next_value` BIGINT), une ligne par type de document,
+  **initialisée au plus grand numéro existant + 1** (pas un COUNT — pas de
+  réutilisation sur base déjà exploitée). Downgrade propre.
+- **Service commun `DocumentCounterRepository`**
+  (`app/domain/repositories/document_counter.py`) : réservation par
+  `SELECT ... FOR UPDATE` sur la ligne du compteur, incrément **dans la
+  transaction de la couche application** (aucun commit dans le repository) → deux
+  créations concurrentes sérialisées, jamais de numéro réutilisé (un trou après
+  rollback est acceptable, une réutilisation ne l'est jamais).
+- Format de serial (`BL`/`FAB`/`BDL` + 6 chiffres) et contrats **inchangés**
+  (routes web/mobile intactes, APK 1.1.2 non impacté). `BUNDLE_SERIAL_PREFIX`
+  sorti en constante.
+- Tests : non-réutilisation après suppression (3 types) ; **concurrence réelle
+  15 threads sur MariaDB** (unicité + suite contiguë + zéro exception, 3 types) ;
+  migration montante/descendante/restauration au MAX+1. `alembic check` sans
+  dérive modèle↔migration.
+- Étude **soft-delete** des documents de traçabilité (demandée par la fiche) :
+  recommandation motivée de **ne pas l'implémenter dans cette mission** (le
+  compteur corrige déjà la réutilisation ; le soft-delete répond à un besoin de
+  rétention distinct à fort impact transverse) — décision laissée au PO
+  (cf. `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §6.3).
+
 ## 1.18.1
 
 **chore(hardening) : baseline C0 — mission C durcissement backend.**
