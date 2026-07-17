@@ -29,10 +29,28 @@
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
-| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.0 | ⬜ à revoir |
+| R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.0 | ✅ 2026-07-17 (1 correctif doc) |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — Revue R4 (coordinateur, Fable 5) : ✅ APPROUVÉ, 1 correctif
+  documentaire appliqué par le coordinateur.** Re-vérifié empiriquement :
+  44 tests verts (les 16 nouveaux + contrat mobile `test_api_auth.py` SANS
+  modification + suites R2/R3), `ruff` périmètre CI propre, `bandit -ll` « No
+  issues identified ». Points validés : `user_can` sans SQL depuis le template
+  (résolveur du garde réutilisé), payload mobile additif conforme au contrat
+  Codex §5 (login ET `/me` passent par `mobile_session_payload`, champs
+  `permissions`/`api_capabilities`/`is_superadmin`), badge bugs préservé
+  (`journal.consulter` au registre + superadmin = ALL), zéro `is_admin` restant
+  dans les templates web, bug `/products/create` (contrôle redondant bloquant
+  un rôle custom autorisé) bien réel et bien corrigé. **Correctif coordinateur**
+  : le commentaire de `constants.py` annonçait encore `shortcuts.py`/`layout.py`
+  comme périmètre R4 — vérification faite, `MODULE_REQUIRED_ROLES`/
+  `allowed_for_role` n'ont AUCUN appelant runtime hors tests (socle dormant,
+  décision PO mission code mort) : commentaire réécrit pour acter les usages
+  restants (R-Q2 mobile + surfaces dormantes) au lieu de promettre une
+  migration fantôme. Aucun impact fonctionnel, aucune régression.
 
 - **2026-07-17 — R4 (exécuteur, Sonnet 5)** : affichage par permission (menus,
   dashboard) + payload mobile additif livrés. **Version 1.16.0 → 1.17.0**

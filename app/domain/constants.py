@@ -35,15 +35,18 @@ MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
 DELIVERY_NOTE_SERIAL_PREFIX = "BL"
 
 # RBAC (mission « rôles personnalisables ») : les GUARDS de routes ne comparent
-# plus ces tuples — ils sont passés aux permissions (Lot R2). Ces deux constantes
-# ne subsistent que pour des usages d'AFFICHAGE et de VALIDATION encore alignés sur
-# les 3 rôles système, à migrer dans des lots dédiés :
-#   - ``is_admin`` de contexte template (menus, badges) → Lot R4 (helper user_can) ;
-#   - visibilité des raccourcis / modules de tableau de bord (``shortcuts.py``,
-#     ``layout.py``) et ``RolePolicy.is_admin`` (tuiles mobile) → Lot R4 ;
-#   - validation du rôle choisi à la création d'un utilisateur (``users.py``) →
-#     Lot R3 (sélecteur de rôle dynamique).
-# Ne PAS les réintroduire dans un guard de route.
+# plus ces tuples — ils sont passés aux permissions (Lot R2), et l'affichage web
+# (menus, badges, boutons) est passé au helper ``user_can`` (Lot R4). Usages
+# restants, tous VOULUS tels quels :
+#   - ``RolePolicy.is_admin`` + ``api/routes/users.py`` (validation du rôle côté
+#     API mobile) : décision R-Q2 — l'APK 1.1.2 reste sur les 3 rôles système,
+#     un rôle personnalisé a l'UI opérateur sur mobile (bascule aux permissions
+#     = chantier mobile 1.2 / contrat C4) ;
+#   - ``shortcuts.py`` / ``layout.py`` (``MODULE_REQUIRED_ROLES``) : surfaces
+#     DORMANTES (aucun appelant runtime hors tests, socle conservé sur décision
+#     PO — mission code mort) ; à aligner sur les permissions le jour où la
+#     personnalisation de layout est réactivée.
+# Ne PAS les réintroduire dans un guard de route ni dans un template web.
 ADMIN_ROLES = ("superadmin", "admin")
 SCAN_ROLES = ("superadmin", "admin", "operateur")
 
