@@ -23,9 +23,7 @@ from app.domain.repositories import (
     PageModuleLayoutRepository,
     TableColumnLayoutRepository,
 )
-from app.domain.constants import ADMIN_ROLES
 
-from app.api.routes.mobile_payloads import require_mobile_role
 from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
@@ -48,7 +46,7 @@ def _table_column_defaults(db: Session, table_name: str) -> list[dict[str, Any]]
 async def ui_text_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="libelles.editer")
     key = str(data.get("key", "")).strip()
     value = str(data.get("value", "")).strip()
     with transaction(db):
@@ -64,7 +62,7 @@ async def ui_text_visibility(request: Request, db: Session = Depends(get_db)):
     """Bascule la visibilité globale d'un texte explicatif (masquer/afficher)."""
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="libelles.editer")
     key = str(data.get("key", "")).strip()
     if not key:
         raise ApiError(400, "Cle manquante.")

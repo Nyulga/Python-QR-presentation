@@ -94,7 +94,7 @@ def _portal_services():
 def _guard(request: Request, db: Session):
     """Superadmin requis ; renvoie l'utilisateur ou une redirection/erreur."""
 
-    return require_web_user(request, db, ("superadmin",))
+    return require_web_user(request, db, permission="portail.administrer")
 
 
 def _stash_temp_password(request: Request, account_id: int, *, username: str, password: str) -> None:

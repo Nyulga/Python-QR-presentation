@@ -15,12 +15,11 @@ from app.core.security import (
     verify_csrf,
 )
 from app.core.templating import render
-from app.domain.constants import (
-    SCAN_ROLES,
-)
 from app.domain.repositories import (
+    RoleRepository,
     UserRepository,
 )
+from app.domain.services.permission_resolver import SUPERADMIN_ROLE
 
 from app.application.utilisateurs import (
     enregistrer_utilisateur,
@@ -36,7 +35,7 @@ _logger = logging.getLogger(__name__)
 
 @router.get("/users", name="users")
 async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
     users_repository = UserRepository(db)
@@ -50,7 +49,8 @@ async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
             "message": msg,
             "users": users_repository.all(),
             "current_user_id": user.id,
-            "superadmin_count": users_repository.count_by_role("superadmin"),
+            "superadmin_count": users_repository.count_by_role(SUPERADMIN_ROLE),
+            "roles": RoleRepository(db).all(),
         },
     )
 
@@ -59,26 +59,39 @@ async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
 async def users_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
     username = str(form.get("username", "")).strip()
     password = str(form.get("password", ""))
     role = str(form.get("role", "operateur"))
+    users_repository = UserRepository(db)
+    known_role_names = {r.name for r in RoleRepository(db).all()}
     strength_errors = validate_password_strength(password) if password else ["mot de passe requis"]
-    if username and password and role in SCAN_ROLES and not strength_errors:
-        enregistrer_utilisateur(db, username, password, role)
-        return redirect_to("/users", msg="Utilisateur cree / mis a jour.")
-    if strength_errors:
-        return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
-    return redirect_to("/users", msg="Formulaire utilisateur incomplet.")
+
+    if not (username and password and role in known_role_names and not strength_errors):
+        if strength_errors:
+            return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
+        return redirect_to("/users", msg="Formulaire utilisateur incomplet.")
+
+    existing = users_repository.find_by_username(username)
+    if (
+        existing is not None
+        and existing.role == SUPERADMIN_ROLE
+        and role != SUPERADMIN_ROLE
+        and users_repository.count_by_role(SUPERADMIN_ROLE) <= 1
+    ):
+        return redirect_to("/users", msg="Impossible de retrograder le dernier superadmin.")
+
+    enregistrer_utilisateur(db, username, password, role)
+    return redirect_to("/users", msg="Utilisateur cree / mis a jour.")
 
 
 @router.post("/users/reset-password", name="users_reset_password")
 async def users_reset_password(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -97,8 +110,8 @@ async def users_reset_password(request: Request, db: Session = Depends(get_db)):
         return redirect_to("/users", msg="Utilisateur introuvable.")
     if target.id == user.id:
         return redirect_to("/users", msg="Utilise la page Mot de passe pour changer ton propre mot de passe.")
-    if target.role not in ("admin", "operateur"):
-        return redirect_to("/users", msg="La reinitialisation directe est reservee aux comptes admin et operateur.")
+    if target.role == SUPERADMIN_ROLE:
+        return redirect_to("/users", msg="La reinitialisation directe n'est pas disponible pour le role superadmin.")
 
     strength_errors = validate_password_strength(new_password)
     if strength_errors:
@@ -116,7 +129,7 @@ async def users_reset_password(request: Request, db: Session = Depends(get_db)):
 async def users_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -131,7 +144,7 @@ async def users_delete(request: Request, db: Session = Depends(get_db)):
         return redirect_to("/users", msg="Utilisateur introuvable.")
     if target.id == user.id:
         return redirect_to("/users", msg="Impossible de supprimer le compte connecte.")
-    if target.role == "superadmin" and users_repository.count_by_role("superadmin") <= 1:
+    if target.role == SUPERADMIN_ROLE and users_repository.count_by_role(SUPERADMIN_ROLE) <= 1:
         return redirect_to("/users", msg="Impossible de supprimer le dernier superadmin.")
 
     deleted_username = target.username

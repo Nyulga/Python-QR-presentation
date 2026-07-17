@@ -41,13 +41,19 @@ class SerialGenerationRepository:
             )
         return generation
 
-    def find_for_export(self, generation_id: int, user: User) -> SerialGeneration | None:
+    def find_for_export(
+        self, generation_id: int, user: User, *, can_export_any: bool
+    ) -> SerialGeneration | None:
+        """Génération exportable : accessible si l'appelant détient la permission
+        d'export global (``can_export_any``, résolu de ``series.generer`` en
+        présentation) OU s'il en est le créateur. La décision de permission est
+        prise par l'appelant (couche présentation) : le domaine ne compare plus de
+        rôle en dur.
+        """
         generation = self.db.get(SerialGeneration, generation_id)
         if generation is None:
             return None
-        if user.role in ("superadmin", "admin"):
-            return generation
-        if generation.created_by_user_id == user.id:
+        if can_export_any or generation.created_by_user_id == user.id:
             return generation
         return None
 

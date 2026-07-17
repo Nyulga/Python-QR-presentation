@@ -300,7 +300,9 @@ def test_operateur_still_gets_403_on_superadmin_route(sec_events_client):
     db = factory()
     try:
         events = SecurityEventRepository(db).list_recent()
-        assert any(e["event_type"] == "access_denied_role" for e in events)
+        # RBAC (Lot R2) : le refus de route par rôle insuffisant est désormais
+        # journalisé comme ``access_denied_permission`` (même canal qu'avant).
+        assert any(e["event_type"] == "access_denied_permission" for e in events)
     finally:
         db.close()
 

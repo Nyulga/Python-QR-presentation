@@ -71,7 +71,7 @@
                   <span class="material-symbols-rounded" aria-hidden="true">picture_as_pdf</span>
                   {{ ui_edit("delivery_notes.open_pdf", "PDF") }}
                 </a>
-                {% if is_admin %}
+                {% if user_can("logistique.administrer") %}
                   <form method="post" action="/logistique/delivery-note/{{ note.serial }}/delete" style="display:inline"
                         data-confirm="{{ ui_text('delivery_notes.delete_confirm', 'Supprimer ce bon de livraison ? (les produits ne sont pas modifiés)') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

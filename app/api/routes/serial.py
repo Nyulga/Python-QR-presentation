@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.auth import require_api_user
+from app.core.auth import require_api_user, role_has_permission
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.dates import format_local_datetime
@@ -20,7 +20,6 @@ from app.core.security import (
     verify_api_csrf,
 )
 from app.domain.constants import (
-    ADMIN_ROLES,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
 )
@@ -38,7 +37,7 @@ from app.application.serials import (
     generer_numeros_serie_mobile,
     tracer_export_serials,
 )
-from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
+from app.api.routes.mobile_payloads import mobile_base_payload
 from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
@@ -144,7 +143,9 @@ def _mobile_xls(
 
 def _serial_generation_xls(db: Session, user: User, generation_id: int) -> dict[str, str]:
     generations = SerialGenerationRepository(db)
-    generation = generations.find_for_export(generation_id, user)
+    generation = generations.find_for_export(
+        generation_id, user, can_export_any=role_has_permission(db, user.role, "series.generer")
+    )
     if generation is None:
         raise ApiError(404, "Generation introuvable.")
 
@@ -182,7 +183,7 @@ async def mobile_serials_generate(
     largeur: int = 7,
     db: Session = Depends(get_db),
 ):
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="series.generer")
     separator = ""
     width = max(int(largeur or 7), 1)
     products = ProductRepository(db)
@@ -210,7 +211,7 @@ async def mobile_serials_generate(
 async def mobile_serials_generate_store(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="series.generer")
 
     serials, errors, generation_id = generer_numeros_serie_mobile(db, user, data)
     # Lignes affichées (avec lien QR à jeton opaque) construites en présentation ;
@@ -235,7 +236,7 @@ async def mobile_serials_generate_store(request: Request, db: Session = Depends(
 
 @router.get("/mobile/serials/manage", name="api_mobile_serials_manage")
 async def mobile_serials_manage(request: Request, db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="series.generer")
     products = ProductRepository(db)
     payload = mobile_base_payload(request, user, CategoryRepository(db))
     payload.update(
@@ -252,7 +253,7 @@ async def mobile_serials_manage(request: Request, db: Session = Depends(get_db))
 async def mobile_serials_action(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="series.generer")
     # Dispatch de l'action + transaction portés par le cas d'usage ; la route
     # recharge ensuite le contexte « Gérer » et attache le message.
     message = executer_action_serials_mobile(db, user, data)
@@ -269,7 +270,7 @@ async def mobile_serials_export(
     unassigned: str = "0",
     db: Session = Depends(get_db),
 ):
-    require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    require_api_user(request, db, permission="series.generer")
     include_trash = trash == "1"
     only_unassigned = unassigned == "1"
     filename = "innled_qr_corbeille.xls" if include_trash else "innled_qr_produits_actifs.xls"
@@ -284,7 +285,7 @@ async def mobile_serials_export(
 
 @router.get("/mobile/serials/export-last", name="api_mobile_serials_export_last")
 async def mobile_serials_export_last(request: Request, db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="series.generer")
     generation = SerialGenerationRepository(db).last_for_user(user)
     if generation is None:
         raise ApiError(404, "Aucune generation recente a exporter.")

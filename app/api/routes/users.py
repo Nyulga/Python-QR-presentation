@@ -25,7 +25,7 @@ from app.domain.repositories import (
 )
 
 from app.application.utilisateurs import changer_mot_de_passe, enregistrer_utilisateur
-from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
+from app.api.routes.mobile_payloads import mobile_base_payload
 from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
@@ -33,7 +33,7 @@ settings = get_settings()
 
 @router.get("/mobile/users", name="api_mobile_users")
 async def mobile_users(request: Request, db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), ("superadmin",))
+    user = require_api_user(request, db, permission="utilisateurs.gerer")
     payload = mobile_base_payload(request, user, CategoryRepository(db))
     payload["users"] = UserRepository(db).all()
     return payload
@@ -43,7 +43,7 @@ async def mobile_users(request: Request, db: Session = Depends(get_db)):
 async def mobile_users_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    require_mobile_role(require_api_user(request, db), ("superadmin",))
+    require_api_user(request, db, permission="utilisateurs.gerer")
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
     role = str(data.get("role", "operateur"))

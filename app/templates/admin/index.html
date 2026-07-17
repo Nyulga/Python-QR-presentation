@@ -14,7 +14,7 @@
 
 {% block page_band_extra %}
   <div class="dash-hero-meta">
-    {% if is_admin %}
+    {% if user_can("reglages.modifier") %}
       <details>
         <summary title="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}" aria-label="{{ ui_text('dashboard.focus_settings', 'Modifier le focus du jour') }}">&#9881;</summary>
         <form method="post" action="/settings/home-message">
@@ -64,7 +64,7 @@
           <div class="dash-search-actions">
             <a class="ds-btn ds-btn-red ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("nav.quality", "Contrôle qualité") }}</a>
             <a class="ds-btn ds-btn-green ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">
-              {% if is_admin %}{{ ui_edit("dashboard.modify_article", "Modifier fiche") }}{% else %}{{ ui_edit("dashboard.fill_sheet", "Renseigner fiche") }}{% endif %}
+              {% if user_can("produits.modifier") %}{{ ui_edit("dashboard.modify_article", "Modifier fiche") }}{% else %}{{ ui_edit("dashboard.fill_sheet", "Renseigner fiche") }}{% endif %}
             </a>
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a>
           </div>
@@ -73,7 +73,7 @@
             <span class="material-symbols-rounded" aria-hidden="true">info</span>
             {{ ui_edit("dashboard.no_active_product", "Aucun produit actif trouvé pour ce numéro.") }}
           </div>
-          {% if is_admin %}
+          {% if user_can("produits.creer") %}
             <a class="ds-btn ds-btn-green ds-btn-sm dash-search-create" href="{{ path('/products/create', sn=serial_recherche) }}">{{ ui_edit("dashboard.create_assign", "Créer / affecter ce numéro") }}</a>
           {% endif %}
         {% endif %}
@@ -183,7 +183,7 @@
   </div>{# /dash-grid #}
 
   {# ── Sous-ensembles à créer (admin) ── #}
-  {% if is_admin and product_alerts %}
+  {% if user_can("produits.modifier") and product_alerts %}
     <div class="dash-alerts-panel">
       <div class="dash-alerts-head">
         <div class="dash-alerts-head-icon">
@@ -268,7 +268,7 @@
   {% endif %}
 
   {# ── Nettoyage QC (admin) ── #}
-  {% if is_admin %}
+  {% if user_can("qc.administrer") %}
     <div class="dash-admin-cleanup">
       <div class="dash-admin-cleanup-title">
         <span>{{ ui_edit("quality.delete_history_title", "Nettoyage historique QC de test") }}</span>

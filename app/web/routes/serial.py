@@ -14,6 +14,7 @@ from starlette.responses import (
     StreamingResponse,
 )
 
+from app.core.auth import role_has_permission
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.dates import format_local_datetime
@@ -25,7 +26,6 @@ from app.core.security import (
 )
 from app.core.templating import render
 from app.domain.constants import (
-    ADMIN_ROLES,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
 )
@@ -104,7 +104,7 @@ async def serials_generate(
     largeur: int = 0,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     width = max(int(largeur or 7), 1)
@@ -146,7 +146,7 @@ async def serials_generate(
 async def serials_generate_store(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -172,7 +172,7 @@ async def serials_generations(
 ):
     """Historique paginé des générations de numéros de série (D2)."""
 
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     generations = SerialGenerationRepository(db)
@@ -193,7 +193,6 @@ async def serials_generations(
             "title": "Historique des générations de numéros",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "generations": rows,
             "product_families": product_families,
             "page": current_page,
@@ -210,7 +209,7 @@ async def serials_generations(
 
 @router.get("/serials/manage", name="serials_manage")
 async def serials_manage(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     products = ProductRepository(db)
@@ -234,7 +233,7 @@ async def serials_manage(request: Request, msg: str = "", db: Session = Depends(
 async def serials_action(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -421,7 +420,7 @@ async def serials_export(
     unassigned: str = "0",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     include_trash = trash == "1"
@@ -453,7 +452,7 @@ async def serials_export(
 
 @router.get("/serials/export-last", name="serials_export_last")
 async def serials_export_last(request: Request, db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     generation = SerialGenerationRepository(db).last_for_user(user)
@@ -468,7 +467,7 @@ async def serials_generation_export(
     generation_id: int,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     return _serial_generation_xls_response(db, user, generation_id)
@@ -476,7 +475,9 @@ async def serials_generation_export(
 
 def _serial_generation_xls_response(db: Session, user: User, generation_id: int) -> Response:
     generations = SerialGenerationRepository(db)
-    generation = generations.find_for_export(generation_id, user)
+    generation = generations.find_for_export(
+        generation_id, user, can_export_any=role_has_permission(db, user.role, "series.generer")
+    )
     if generation is None:
         return PlainTextResponse("Generation introuvable.", status_code=404)
 
@@ -512,7 +513,7 @@ async def serials_export_last_labels(
     produit: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     generation = SerialGenerationRepository(db).last_for_user(user)
@@ -528,7 +529,7 @@ async def serials_generation_labels(
     produit: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="series.generer")
     if isinstance(user, RedirectResponse):
         return user
     return _serial_labels_pdf_response(db, user, generation_id, produit)
@@ -538,7 +539,9 @@ def _serial_labels_pdf_response(
     db: Session, user: User, generation_id: int, product_name: str
 ) -> Response:
     generations = SerialGenerationRepository(db)
-    generation = generations.find_for_export(generation_id, user)
+    generation = generations.find_for_export(
+        generation_id, user, can_export_any=role_has_permission(db, user.role, "series.generer")
+    )
     if generation is None:
         return PlainTextResponse("Generation introuvable.", status_code=404)
 

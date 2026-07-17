@@ -42,6 +42,10 @@ def mariadb_engine():
             # mais suffisant pour tester les upserts ORM).
             with engine.connect() as conn:
                 conn.execute(text("SET NAMES utf8mb4"))
+            # RBAC (migration 0021) : ``users.role`` porte une FK vers ``roles.name``
+            # et le résolveur a besoin des permissions. Le seed des 3 rôles système
+            # est fait par le listener ``after_create`` de conftest.py (source unique,
+            # SQLite comme MariaDB) — donc rien à insérer ici.
             Base.metadata.create_all(engine)
 
             yield engine

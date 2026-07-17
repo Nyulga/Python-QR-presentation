@@ -13,12 +13,10 @@ from sqlalchemy.orm import Session
 from app.api.routes.mobile_payloads import (
     mobile_base_payload,
     mobile_product_payload,
-    require_mobile_role,
 )
 from app.core.auth import require_api_user
 from app.core.database import get_db
 from app.core.security import ApiError
-from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import CategoryRepository, ProductRepository
 from app.domain.services.public_token import is_valid_public_token
 
@@ -26,7 +24,7 @@ router = APIRouter()
 
 @router.get("/mobile/dashboard", name="api_mobile_dashboard")
 async def mobile_dashboard(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     return mobile_product_payload(request, user, db, sn)
 
 
@@ -42,7 +40,7 @@ async def mobile_resolve_token(request: Request, token: str = "", db: Session = 
 
     Réponses : 400 jeton malformé, 404 jeton inconnu, sinon ``{serial, ...}``.
     """
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     clean = str(token or "").strip()
     if not is_valid_public_token(clean):
         raise ApiError(400, "Jeton invalide.")

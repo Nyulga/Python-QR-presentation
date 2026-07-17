@@ -1,5 +1,229 @@
 # Changelog
 
+## 1.18.0
+
+**feat(RBAC) : matrice de non-régression + finitions — clôture de la mission « rôles personnalisables » (Lot R5).**
+
+Dernier lot de la mission B (rôles personnalisables/RBAC) : **preuve**, pas
+promesse, que les 3 rôles système gardent exactement leurs droits d'avant la
+mission, et que le circuit rôle-personnalisé fonctionne de bout en bout.
+
+- **Matrice paramétrée rôles système × routes** (`tests/test_rbac_non_regression_matrix.py`) :
+  générée depuis la table route→permission du Lot R2
+  (`docs/ai/missions/ANNEXE_ROUTE_PERMISSION_R2.md`) — un représentant par
+  garde distincte (fichier × permission) de l'annexe, 3 rôles système ×
+  30 routes = 90 cas paramétrés. Pour chacun : superadmin/admin/opérateur
+  obtiennent exactement le même verdict qu'avant la mission (refusé si le tier
+  d'origine ne couvrait pas le rôle, autorisé sinon).
+- **Cas dynamique** `/products/create` (n° scanné = `scan.utiliser`, création
+  libre = `produits.creer`) et **consigne D5** (`produits.importer`/
+  `legacy.administrer` refusées à admin ET opérateur, superadmin seul) rejoués
+  en tests dédiés.
+- **Rôle personnalisé de bout en bout, EN PASSANT PAR LES VRAIES ROUTES HTTP**
+  (pas un seed direct en base) : création via `/admin/roles/save` (UI R3,
+  superadmin) → 2 permissions cochées (`logistique.expedier` + `mobile.acces`)
+  → affectation via `/users/save` (sélecteur de rôle dynamique R3) → connexion
+  web (accès accordés/refusés selon les cases cochées, menu REGLES absent) →
+  login mobile OK avec les permissions exactes dans le payload.
+- **Anti-lockout et journalisation rejoués** : dernier superadmin
+  non-rétrogradable, rôle `superadmin` non-supprimable, `access_denied_permission`
+  journalisé ET visible sur `/admin/security-events`.
+- **Doc déploiement** (`docs/PROD_CHECKLIST.md`) : rappel migration `0021`
+  (rôles/permissions, seed iso-comportement) — rebuild de TOUTES les images
+  Docker avant `migrate upgrade` (même piège que la dépendance `openpyxl` de
+  la mission A).
+- **Definition of Done de la mission** : suite complète rejouée **avec Docker
+  démarré** (0 skip — tests conteneurs MariaDB inclus : migration 0021,
+  non-dérive du schéma modèle↔migration).
+- Aucune migration additionnelle (schéma RBAC = celui du Lot R1, migration
+  `0021` unique de toute la mission).
+
+## 1.17.1
+
+**fix(tests) : le bouton « Gérer les imports » Legacy suit la permission réelle (arbitrage revue R4).**
+
+Depuis la mission import/export, le bouton s'affichait pour admin alors que la
+page `/legacy/imports` lui est interdite (superadmin only, D5) — bouton
+cul-de-sac consacré par `test_admin_sees_manage_link`. Le Lot R4 ayant aligné
+l'affichage sur `legacy.administrer`, le test est remplacé par
+`test_admin_does_not_see_manage_link` + `test_superadmin_sees_manage_link`
+(les droits d'accès, eux, n'ont jamais changé). Détecté par la CI (tests
+conteneurs MariaDB, skippés localement sans Docker).
+
+## 1.17.0
+
+**feat(RBAC) : affichage par permission (menus, dashboard) + payload mobile additif (mission « rôles personnalisables », Lot R4).**
+
+L'affichage suit désormais les permissions RBAC plutôt que le nom de rôle en
+dur ; le mobile 1.1.2 ne voit AUCUNE différence, un futur APK 1.2 reçoit ses
+champs.
+
+- **Helper `user_can("permission")`** (`app/core/templating.py`), injecté dans
+  le contexte de rendu à côté d'`app_version` : lit l'ensemble des permissions
+  du rôle, calculé UNE fois par requête (réutilise le résolveur déjà mis en
+  cache par le garde de la route — zéro requête SQL supplémentaire dans le cas
+  courant).
+- **Menus `base.html`** (groupes REGLES / DONNEES / ADMINISTRATION) et **~20
+  flags `is_admin`/comparaisons de rôle** dans 8 fichiers de routes web
+  (`admin.py`, `product.py`, `legacy_consult.py`, `logistique.py`,
+  `manufacturing.py`, `quality.py`, `serial.py`) migrés vers des permissions
+  explicites (`produits.creer`, `produits.modifier`, `produits.corbeille`,
+  `produits.exporter`, `referentiel.gerer`, `qc.administrer`,
+  `fabrication.valider`, `logistique.administrer`, `reglages.modifier`,
+  `reglages.systeme`, `legacy.administrer`, `series.generer`,
+  `utilisateurs.gerer`, `roles.gerer`, `journal.consulter`,
+  `portail.administrer`). Rendu **IDENTIQUE** pour les 3 rôles système (chaque
+  permission choisie reproduit exactement l'ancien `ADMIN_ROLES`/
+  `user.role == "superadmin"`, prouvé par tests).
+- **Bug corrigé en chemin** (`product.py:568-569`, `/products/create`) : un
+  second contrôle `is_admin` redondant après le garde `permission="produits.creer"`
+  bloquait à tort un rôle personnalisé pourtant autorisé (nom de rôle ≠
+  "admin"/"superadmin" mais permission détenue) — supprimé (dead code, le
+  garde de route suffit).
+- **Nettoyage** : 7 occurrences d'`is_admin` strictement mortes (jamais lues
+  par leur template — `logistique/index.html`, `logistique/delivery_note.html`,
+  `manufacturing/finish.html`, `quality/index.html` (+ `category_options` non-op
+  associé), `serial/generations.html`, `legacy/row_detail.html`) supprimées des
+  routes correspondantes.
+- **Édition inline des libellés** (`templating.py`, ex-`inline_ui_edit_enabled`)
+  → permission `libelles.editer` (admin+superadmin au seed) au lieu du nom de
+  rôle en dur. **Badge « bugs non résolus »** → permission `journal.consulter`
+  (au lieu de `user.role == "superadmin"`).
+- **API mobile (serveur seulement, décisions figées avec Codex —
+  `docs/ai/MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md` §5)** : payload de
+  session (login **et** `/me`, `mobile_session_payload`) gagne 2 champs
+  additifs — `permissions: [string]` (permissions réelles du rôle, résolveur
+  mis en cache par requête) et `api_capabilities: ["rbac.permissions"]`.
+  `is_superadmin` conservé (compat APK 1.1.2, `MainActivity.kt` compare encore
+  les chaînes de rôle). Tests contrat 1.1.2 existants inchangés (additif pur).
+- **Tests** : `tests/test_rbac_permission_templates.py` (15) — non-régression
+  des 3 rôles système sur le dashboard `/admin` et les menus `base.html`
+  (REGLES/DONNEES/ADMINISTRATION), séparation FINE désormais possible pour un
+  rôle personnalisé (ex. seulement `qc.administrer` → voit le panneau QC sans
+  voir les autres blocs admin, impossible avant ce lot où `is_admin` était
+  tout-ou-rien), `libelles.editer` piloté par permission, payload mobile
+  additif (login/me, rôle système et personnalisé).
+- Aucune migration (schéma RBAC = celui du Lot R1).
+
+## 1.16.0
+
+**feat(RBAC) : page de gestion des rôles + affectation dynamique (mission « rôles personnalisables », Lot R3).**
+
+Le superadmin gère désormais les rôles depuis le site — plus besoin d'une
+migration pour créer un rôle personnalisé.
+
+- **Nouvelle page `/admin/roles`** (guard `roles.gerer`, accordée à AUCUN rôle
+  seedé — superadmin uniquement par code, décision R-Q1) : liste des rôles
+  (badge « Système », nombre d'utilisateurs, nombre de permissions), création
+  d'un rôle personnalisé, édition (description + permissions par cases à
+  cocher groupées par domaine, registre `app/domain/permissions.py`),
+  suppression.
+- **Protections système (décision R-Q3)** : `superadmin` totalement
+  intouchable (ni permissions, ni description, ni suppression) ; `admin` et
+  `operateur` gardent leur nom figé (de nombreuses comparaisons de chaîne
+  ailleurs dans l'app en dépendent encore, migration progressive R4/R5) mais
+  leurs permissions restent modifiables ; un rôle personnalisé est librement
+  renommable et se supprime seulement s'il n'est plus porté par personne.
+  Renommer un rôle personnalisé répercute explicitement `users.role` des
+  comptes concernés (pas seulement le `ON UPDATE CASCADE` de la FK, qui ne se
+  déclenche pas en SQLite sans activation explicite des clés étrangères).
+- **Anti-lockout** (`app/web/routes/users.py`) : impossible de rétrograder le
+  dernier compte `superadmin` depuis la page Utilisateurs.
+- **Sélecteur de rôle dynamique** (page Utilisateurs) : la liste déroulante et
+  la validation du formulaire de création/mise à jour d'un compte lisent les
+  rôles réels en base au lieu des 3 valeurs figées ; la réinitialisation
+  directe du mot de passe reste réservée aux comptes non-`superadmin` (identique
+  pour les 3 rôles système, désormais ouvert aux rôles personnalisés aussi).
+- **Journalisation** : toute mutation de rôle (création / modification /
+  suppression) enregistre un événement `role_mutation` dans `security_events`
+  (qui, quoi, permissions avant/après).
+- **Écritures** via un nouveau cas d'usage `app/application/roles.py` ; le
+  repository `RoleRepository` gagne des méthodes d'écriture
+  (`create`/`delete`/`set_permissions`). Aucune migration (schéma RBAC =
+  celui du Lot R1).
+- **Tests** : `tests/test_roles_admin_ui.py` — accès réservé à `roles.gerer`,
+  CRUD complet, protections système (superadmin intouchable, nom figé pour les
+  rôles historiques), suppression bloquée si porté, anti-lockout, renommage
+  répercuté sur les utilisateurs, sélecteur dynamique, journalisation.
+
+## 1.15.0
+
+**feat(RBAC) : bascule des guards et des routes vers les permissions (mission « rôles personnalisables », Lot R2).**
+
+Les gardes d'accès ne comparent plus des tuples de rôles figés mais des
+**permissions** métier résolues par `PermissionResolver`. Objectif tenu :
+**aucun changement de comportement pour les 3 rôles système** (superadmin / admin /
+operateur) — c'est le critère de non-régression du lot.
+
+- **Guards** (`app/core/auth.py`, `app/web/routes/access_control.py`) : les gardes
+  web et API acceptent un paramètre `permission="…"`. Le résolveur est construit
+  **une fois par requête** (carte rôle→permissions chargée en 1 requête, mémorisée
+  sur `request.state`) ; le superadmin est court-circuité. Refus journalisé
+  `access_denied_permission` (même canal que `access_denied_role`).
+- **Bascule mécanique des 28 fichiers de routes** (web + API) : chaque
+  `SCAN_ROLES` / `ADMIN_ROLES` / `("superadmin",)` remplacé par SA permission
+  (table complète dans `docs/ai/missions/ANNEXE_ROUTE_PERMISSION_R2.md`). Cas
+  dynamiques traités : `/products/create` (scan d'un n° = `scan.utiliser`, création
+  libre = `produits.creer`) ; préférences perso mobile (layout, mot de passe) =
+  authentifié seul. `require_mobile_role` supprimé (son rôle est désormais couvert
+  par `require_api_user(permission=…)`).
+- **Fix critique login mobile** (`app/api/routes/auth.py`) : l'accès à l'app mobile
+  est conditionné à la permission `mobile.acces` (au lieu des 3 rôles en dur) — un
+  rôle personnalisé qui la détient peut se connecter (UI opérateur). Les 3 rôles
+  système la conservent.
+- **Consigne D5 respectée** : import catalogue (`referentiel.py`) → `produits.importer`
+  et admin Legacy (`legacy_admin.py`) → `legacy.administrer` — deux permissions
+  accordées à AUCUN rôle seedé (superadmin only).
+- **Hors guards** : `SerialGenerationRepository.find_for_export` ne compare plus de
+  rôle en dur (booléen `can_export_any` résolu de `series.generer` par l'appelant) ;
+  renommage produit à la volée (`enregistrer_controles_mobile`) → `produits.modifier`.
+- **Constantes** : `ADMIN_ROLES` / `SCAN_ROLES` retirées de tous les guards de
+  routes ; conservées et documentées pour les usages d'affichage/menus (Lot R4) et
+  la validation du rôle à la création d'utilisateur (Lot R3).
+- **Tests** : `test_rbac_permissions_routes.py` (rôle custom web/API, login mobile
+  avec/sans `mobile.acces`, `access_denied_permission` journalisé, non-régression
+  des 3 rôles système). Amorçage des rôles système dans les bases de test via un
+  listener `after_create` partagé (les tests ne rejouent pas la migration). Aucune
+  assertion de droits existante modifiée (seul le type d'événement d'un test
+  d'observabilité passe de `access_denied_role` à `access_denied_permission`, comme
+  spécifié). Aucune migration (le schéma RBAC est celui du Lot R1).
+
+## 1.14.0
+
+**feat(RBAC) : les rôles deviennent des données — modèle, migration 0021 et résolveur (mission « rôles personnalisables », Lot R1).**
+
+Premier lot de la mission RBAC : poser le socle sans RIEN changer au
+comportement des 3 rôles système (non-régression absolue). Aucun guard n'est
+encore basculé (c'est le Lot R2) ; le code lit toujours `user.role` comme une
+chaîne et les 3 valeurs historiques restent valides.
+
+- **Registre canonique des permissions** (`app/domain/permissions.py`, nouveau) :
+  26 capacités métier groupées par domaine avec libellés français
+  (`ALL_PERMISSIONS`, `is_known_permission`, `permission_label`). Une clé
+  inconnue est toujours refusée — jamais d'accès par défaut.
+- **Modèle de données** (`app/domain/models.py`) : nouvelles entités `Role`
+  (nom unique, `is_system`) et `RolePermission` (une ligne par permission,
+  `UNIQUE(role_id, permission)`). `users.role` passe de l'Enum figé à une chaîne
+  `VARCHAR(50)` référençant `roles.name` (FK `ON UPDATE CASCADE`) — on garde le
+  nom du rôle en clair pour la lisibilité des journaux.
+- **Migration `0021`** (`alembic/versions/0021_roles_permissions.py`) : crée les
+  2 tables, convertit `users.role`, pose la FK et **sème les 3 rôles système à
+  iso-comportement** : `superadmin` sans aucune ligne (toutes permissions par
+  code), `operateur` avec les 6 permissions « tout utilisateur connecté »,
+  `admin` avec ces 6 + les 14 permissions d'administration courante. Downgrade
+  réversible (retour Enum + suppression des 2 tables).
+- **Résolveur** (`app/domain/services/permission_resolver.py`, nouveau) :
+  `PermissionResolver` traduit un rôle en ensemble de permissions
+  (`superadmin` = tout) et répond à `has(role, permission)`. Instantané immuable
+  construit une fois par requête depuis `RoleRepository.permission_map`
+  (`app/domain/repositories/role.py`, nouveau) — aucun SQL par vérification.
+- **Validation de schéma** : `roles` et `role_permissions` ajoutées aux tables
+  requises du schéma principal (27 tables).
+- **Tests** : registre (vocabulaire, doublons, complétude), résolveur (superadmin
+  = tout, rôle inconnu = rien, permission inconnue refusée + journalisée, cache
+  par requête), migration réelle MariaDB (seed exact par rôle × permission,
+  `users.role` en VARCHAR + FK, downgrade). Suite existante inchangée.
+
 ## 1.13.1
 
 **fix(ci) : la CI Security (bandit) était rouge depuis la v1.13.0.**
@@ -9,6 +233,7 @@ Les 2 suppressions B608 de `legacy_imports.py` utilisaient la syntaxe ruff
 (style maison, cf. `mirror_sync.py`). Aucun changement de comportement :
 les clauses WHERE restent construites en interne avec valeurs paramétrées
 (revu mission import/export, Lot 4C).
+
 
 ## 1.13.0
 

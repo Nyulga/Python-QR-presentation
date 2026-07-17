@@ -27,7 +27,7 @@
           {{ ui_edit("products.view_bundles", "Voir les bundles") }}
         </a>
       {% endif %}
-      {% if is_admin and not bundles_view %}
+      {% if user_can("produits.exporter") and not bundles_view %}
         {# Export + impression de la VUE FILTRÉE (mêmes filtres + colonnes qu'à l'écran, Lot 3). #}
         <a class="ds-btn ds-btn-green ds-btn-sm"
            href="{{ path('/products/export', q=query, product_family=product_family_filter, product_type=product_type_filter, reference=reference_filter) }}">
@@ -69,7 +69,7 @@
               <th>{{ ui_edit("logistique.bundle_items", "Produits") }}</th>
               <th>{{ ui_edit("quality.created_at", "Date") }}</th>
               <th>{{ ui_edit("products.edit_button", "Détail") }}</th>
-              {% if is_admin %}<th></th>{% endif %}
+              {% if user_can("logistique.administrer") %}<th></th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -80,7 +80,7 @@
                 <td style="text-align:center"><span class="ds-badge">{{ bundle.item_count }}</span></td>
                 <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">{{ bundle.created_at | local_datetime }}</td>
                 <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bundle/{{ bundle.serial }}">{{ ui_edit("products.edit_button", "Détail") }}</a></td>
-                {% if is_admin %}
+                {% if user_can("logistique.administrer") %}
                   <td>
                     <form method="post" action="/logistique/bundle/{{ bundle.serial }}/delete"
                           data-confirm="{{ ui_text('bundle.delete_confirm', 'Supprimer ce bundle ? Les produits restent expédiés, seul le regroupement est supprimé.') }}">
@@ -186,7 +186,7 @@
         <div class="ds-flex-wrap">
           <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">{{ ui_edit("products.save_table_fields", "Enregistrer l'affichage") }}</button>
           <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="action" value="reset">{{ ui_edit("products.reset_table_fields", "Réinitialiser") }}</button>
-          {% if is_admin %}
+          {% if user_can("produits.modifier") %}
             <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/products/attributes">{{ ui_edit("nav.attributes", "Personnalisation fiche produit") }}</a>
           {% endif %}
         </div>
@@ -253,7 +253,7 @@
                   <td data-label="{{ column.label }}">
                     <div style="display:flex;gap:6px;flex-wrap:wrap">
                       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/create', sn=product.serial) }}">{{ ui_edit("products.edit_button", "Modifier") }}</a>
-                      {% if is_admin %}
+                      {% if user_can("produits.corbeille") %}
                         <form method="post" action="/products/trash"
                               data-confirm="{{ ui_text('products.trash_product_confirm', 'Mettre ce produit dans la corbeille ?') }}">
                           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

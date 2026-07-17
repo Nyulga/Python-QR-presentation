@@ -26,7 +26,6 @@ from app.domain.constants import (
     QUALITY_OK,
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     STOCK_LOCATION,
 )
 from app.domain.repositories import (
@@ -37,7 +36,7 @@ from app.domain.repositories import (
     QualityControlRuleRepository,
 )
 
-from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
+from app.api.routes.mobile_payloads import mobile_base_payload
 from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
@@ -51,7 +50,7 @@ async def mobile_quality(
     sns: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="qc.effectuer")
     products = ProductRepository(db)
     quality_controls = QualityControlRepository(db)
     quality_rules = QualityControlRuleRepository(db)
@@ -103,7 +102,7 @@ async def mobile_quality_procedure(rule_id: int, request: Request, db: Session =
     Le contexte ``/mobile/quality`` expose ``help_text`` et ``has_procedure_pdf``
     par règle ; l'APK récupère le PDF ici avec l'auth API (id de la règle).
     """
-    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    require_api_user(request, db, permission="qc.effectuer")
     pdf = QualityControlRuleRepository(db).get_procedure_pdf(rule_id)
     if pdf is None:
         raise ApiError(404, "Procedure introuvable.")
@@ -118,7 +117,7 @@ async def mobile_quality_procedure(rule_id: int, request: Request, db: Session =
 async def mobile_quality_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="qc.effectuer")
     items = data.get("items")
     if not isinstance(items, list):
         raise ApiError(400, "Liste de controles manquante.")

@@ -16,11 +16,9 @@ from app.core.security import (
 )
 from app.core.templating import render
 from app.domain.constants import (
-    ADMIN_ROLES,
     QUALITY_OK,
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
 )
@@ -59,7 +57,7 @@ async def quality(
     page: int = 1,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -129,7 +127,6 @@ async def quality(
             "stock_status": STOCK_LOCATION,
             "categories": categories_repo.category_payload(),
             "operator_categories": categories_repo.category_payload(),
-            "is_admin": user.role in ADMIN_ROLES,
             "unassigned_product": UNASSIGNED_PRODUCT,
             "message": request.session.pop("quality_message", ""),
             "errors": request.session.pop("quality_errors", []),
@@ -163,7 +160,7 @@ async def quality_passed(
     page: int = 1,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -195,7 +192,6 @@ async def quality_passed(
             "title": "Produits controle qualite OK",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "products": rows,
             "quality_ok": QUALITY_OK,
             "query": search_query,
@@ -227,7 +223,7 @@ async def quality_failed(
     db: Session = Depends(get_db),
 ):
     """Page dédiée : produits « Non conforme » (contrôle qualité KO)."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -251,7 +247,6 @@ async def quality_failed(
             "title": "Controles non conformes",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "products": rows,
             "query": search_query,
             "product_type_filter": product_type_filter,
@@ -274,7 +269,7 @@ async def quality_failed(
 async def quality_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -296,7 +291,7 @@ async def quality_save(request: Request, db: Session = Depends(get_db)):
 async def quality_history_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
 

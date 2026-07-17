@@ -24,7 +24,6 @@ from app.core.database import get_db
 from app.core.logging import get_request_id
 from app.core.security import safe_redirect_target, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES, SCAN_ROLES
 from app.domain.legacy_db import legacy_engine
 from app.domain.legacy_repositories.legacy_imports import SqlLegacyImportRepository
 from app.web.routes.access_control import require_web_user
@@ -55,7 +54,7 @@ async def legacy_consult(
     db: Session = Depends(get_db),
 ):
     """Historique Legacy : recherche paginée, filtres jeu + feuille (lecture seule)."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="legacy.consulter")
     if isinstance(user, RedirectResponse):
         return user
     repo = _repo()
@@ -67,7 +66,6 @@ async def legacy_consult(
                 "title": "Historique Legacy",
                 "user": user,
                 "legacy_enabled": False,
-                "is_admin": user.role in ADMIN_ROLES,
                 "message": msg,
                 "error": err,
             },
@@ -104,7 +102,6 @@ async def legacy_consult(
             "title": "Historique Legacy",
             "user": user,
             "legacy_enabled": True,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "error": err,
             "rows": rows,
@@ -132,7 +129,7 @@ async def legacy_row_detail(
     request: Request, row_id: int, msg: str = "", db: Session = Depends(get_db)
 ):
     """Détail d'une ligne Legacy (toutes ses colonnes) + signalement d'erreur."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="legacy.consulter")
     if isinstance(user, RedirectResponse):
         return user
     repo = _repo()
@@ -153,7 +150,6 @@ async def legacy_row_detail(
         {
             "title": "Ligne Legacy",
             "user": user,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "row": row,
             "columns": columns,
@@ -167,7 +163,7 @@ async def legacy_report_error(request: Request, db: Session = Depends(get_db)):
     """Signale une erreur sur une ligne Legacy → journal des bugs EXISTANT (P4)."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="legacy.consulter")
     if isinstance(user, RedirectResponse):
         return user
 

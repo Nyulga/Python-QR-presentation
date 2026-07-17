@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 from app.application.catalogue import _selected_category
 from app.core.security import normalize_serial
 from app.domain.constants import (
-    ADMIN_ROLES,
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
     MISSING_ARTICLE_CHOICE,
@@ -46,8 +45,10 @@ from app.domain.repositories import (
     ProductRepository,
     QualityControlRepository,
     QualityControlRuleRepository,
+    RoleRepository,
     product_dict,
 )
+from app.domain.services.permission_resolver import PermissionResolver
 
 
 @dataclass
@@ -117,6 +118,14 @@ def enregistrer_controles_qualite_mobile(
     logger = ProductLogger(db)
     result = ResultatControlesQualiteMobile()
 
+    # RBAC (Lot R2) : seul un rôle détenant ``produits.modifier`` peut renommer un
+    # produit à la volée (champ ``produit_new``) ; sinon la valeur est ignorée. On
+    # résout la permission UNE fois pour tout le lot (les 3 rôles système gardent le
+    # comportement d'avant : admin/superadmin oui, opérateur non).
+    can_rename_product = PermissionResolver(
+        RoleRepository(db).permission_map()
+    ).has(user.role, "produits.modifier")
+
     for item in items:
         if not isinstance(item, dict):
             continue
@@ -140,7 +149,7 @@ def enregistrer_controles_qualite_mobile(
         product_name, product_category_id = _selected_category(
             CategoryRepository(db),
             product_select,
-            product_new if user.role in ADMIN_ROLES else "",
+            product_new if can_rename_product else "",
         )
         if is_missing_article_choice(product_name):
             ProductAlertRepository(db).create_missing_article(

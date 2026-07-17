@@ -31,14 +31,72 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class Role(Base):
+    """Rôle applicatif : un nom + un ensemble de permissions (RBAC, migration 0021).
+
+    Remplace l'ancien Enum figé (``superadmin``/``admin``/``operateur``) par des
+    données modifiables. ``is_system`` protège les 3 rôles historiques : ils ne
+    sont ni supprimables ni renommables librement (cf. Lot R3). Le rôle
+    ``superadmin`` détient toutes les permissions par construction (aucune ligne
+    dans ``role_permissions``) et reste totalement intouchable (anti-verrouillage).
+    ``name`` est la clé métier référencée par ``users.role`` (FK) : on conserve le
+    nom en clair dans ``users.role`` pour la lisibilité des journaux/audits qui
+    stockent ``user_role`` textuellement.
+    """
+
+    __tablename__ = "roles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(String(255))
+    is_system: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RolePermission(Base):
+    """Permission accordée à un rôle (une ligne par permission — RBAC, migration 0021).
+
+    ``permission`` est une clé du registre ``app.domain.permissions`` (capacité
+    métier, pas une route). L'unicité ``(role_id, permission)`` empêche les
+    doublons. La suppression d'un rôle emporte ses permissions (FK CASCADE). Le
+    rôle ``superadmin`` n'a JAMAIS de ligne ici (il est « toutes permissions » par
+    code) : ne pas s'appuyer sur cette table pour le superadmin.
+    """
+
+    __tablename__ = "role_permissions"
+    __table_args__ = (
+        UniqueConstraint("role_id", "permission", name="uq_role_permissions_role_permission"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    role_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(80), nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # RBAC (migration 0021) : le rôle n'est plus un Enum figé mais une chaîne libre
+    # référençant ``roles.name`` (FK ON UPDATE CASCADE : renommer un rôle propage
+    # ici automatiquement). On garde le NOM du rôle (pas un id) pour la lisibilité
+    # des journaux/audits. Les 3 rôles système existants restent des valeurs
+    # valides (semées par la migration), donc aucun utilisateur ne change de
+    # comportement au déploiement.
     role: Mapped[str] = mapped_column(
-        Enum("superadmin", "admin", "operateur"), nullable=False, default="operateur"
+        String(50),
+        ForeignKey("roles.name", onupdate="CASCADE"),
+        nullable=False,
+        default="operateur",
     )
     session_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0")

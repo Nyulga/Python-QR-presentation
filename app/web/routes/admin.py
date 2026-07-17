@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
+from app.core.auth import user_has_permission
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
@@ -17,11 +18,9 @@ from app.core.security import (
 )
 from app.core.templating import render, route_path
 from app.domain.constants import (
-    ADMIN_ROLES,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
     is_missing_article_choice,
@@ -44,7 +43,7 @@ from app.domain.repositories import (
     UserQuickViewRepository,
     product_dict,
 )
-from app.domain.services import ProductCatalogService, RolePolicy
+from app.domain.services import ProductCatalogService
 
 from app.web.routes.access_control import require_web_user
 from app.application.catalogue import _selected_category
@@ -70,7 +69,7 @@ def _product_system_value(form: Any, key: str, options: dict[str, list[str]]) ->
 
 @router.get("/admin", name="admin")
 async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -83,8 +82,8 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
     product_detail = products.detail_by_serial(serial) if product else None
     quality_control = quality_controls.find_by_serial(serial) if product else None
     quality_alerts = products.quality_candidates(10)
-    is_admin = user.role in ADMIN_ROLES
-    product_alerts = ProductAlertRepository(db).open_missing_article_alerts(20) if is_admin else []
+    can_modify_products = user_has_permission(request, db, user, "produits.modifier")
+    product_alerts = ProductAlertRepository(db).open_missing_article_alerts(20) if can_modify_products else []
     product_logger = ProductLogger(db)
     # Vue rapide personnalisable : chaque utilisateur masque les boutons qu'il ne
     # veut pas voir. On ne stocke que les clés masquées (le reste = visible).
@@ -99,8 +98,8 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
         {"key": "qc_a_traiter", "label": "QC à traiter", "url": "/quality", "count": qstats.get("a_traiter", 0), "icon": "warning", "color": "danger"},
         {"key": "non_conforme", "label": "Qualités non OK", "url": "/quality/failed", "count": stats["non_conforme"], "icon": "cancel", "color": "danger"},
     ]
-    if user.role == "superadmin":
-        # Badge journal des bugs (spec §10.1) : réservé superadmin, comme la page.
+    if user_has_permission(request, db, user, "journal.consulter"):
+        # Badge journal des bugs (spec §10.1) : réservé à la permission de la page.
         bug_counters = ErrorLogRepository(db).dashboard_counters()
         quick_view_all.append({
             "key": "bugs",
@@ -124,7 +123,6 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
             "title": "Accueil",
             "user": user,
             "role": user.role,
-            "is_admin": is_admin,
             "quick_view_items": quick_view_all,
             "message": msg,
             "stats": stats,
@@ -154,7 +152,7 @@ async def admin_quick_view_save(request: Request, db: Session = Depends(get_db))
     """Enregistre la Vue rapide personnalisée de l'utilisateur."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     # Cases cochées = boutons VISIBLES ; le cas d'usage persiste le complément.
@@ -165,7 +163,7 @@ async def admin_quick_view_save(request: Request, db: Session = Depends(get_db))
 
 @router.get("/dashboard", name="dashboard")
 async def dashboard(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     return redirect_to("/admin", msg=msg)
@@ -175,7 +173,7 @@ async def dashboard(request: Request, msg: str = "", db: Session = Depends(get_d
 async def admin_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -194,8 +192,12 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
 
     old = products.find_active_by_serial(serial)
     old_snapshot = product_dict(old) if old else None
-    policy = RolePolicy(user.role)
-    if not old and not policy.is_admin:
+    # RBAC (Lot R4) : créer un produit inconnu = permission produits.creer (avant :
+    # nom de rôle en dur, cf. ADMIN_ROLES) ; créer un nouveau sous-ensemble à la
+    # volée = referentiel.gerer (surface distincte, cf. product/create.html).
+    can_create_products = user_has_permission(request, db, user, "produits.creer")
+    can_manage_referentiel = user_has_permission(request, db, user, "referentiel.gerer")
+    if not old and not can_create_products:
         return redirect_to(
             "/admin",
             sn=serial,
@@ -208,7 +210,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
     product_name, product_category_id = _selected_category(
         categories,
         product_select,
-        product_new if policy.is_admin else "",
+        product_new if can_manage_referentiel else "",
         product_family_id,
     )
     selected_category = categories.category_by_id(product_category_id)
@@ -323,7 +325,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             date_fab_value=date_fab_value,
             ordre_fabrication_value=ordre_fabrication_value,
             commentaire=str(form.get("commentaire", "")).strip(),
-            is_admin=policy.is_admin,
+            is_admin=can_create_products,
             user=user,
             custom_form_values=custom_form_values,
         ),

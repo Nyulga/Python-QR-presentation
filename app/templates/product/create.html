@@ -178,7 +178,7 @@
   {% endif %}
 
   {% if serial_recherche and not product %}
-    {% if is_admin %}
+    {% if user_can("produits.creer") %}
       <div class="ds-alert ds-alert-warn" style="margin-bottom:18px">
         <span class="material-symbols-rounded" aria-hidden="true">warning</span>
         <span>{{ ui_edit("catalog.no_product_admin", "Aucun produit actif trouvé pour ce numéro. Tu peux l'affecter ci-dessous.") }}</span>
@@ -198,7 +198,7 @@
     </div>
   {% endif %}
 
-  {% if product or is_admin %}
+  {% if product or user_can("produits.creer") %}
     <div class="assign-layout">
 
       {# ── Formulaire fiche ── #}
@@ -262,7 +262,7 @@
                       >{{ category.nom }}</option>
                     {% endif %}
                   {% endfor %}
-                  {% if is_admin %}
+                  {% if user_can("referentiel.gerer") %}
                     <option value="Creer un nouvel article">{{ ui_text("catalog.create_new_article", "Créer un nouveau sous-ensemble") }}</option>
                   {% endif %}
                 </select>
@@ -449,7 +449,7 @@
             <div style="padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap">
               <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("catalog.history_product", "Historique produit") }}</a>
               <a class="ds-btn ds-btn-blue ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("catalog.quality", "Contrôle qualité") }}</a>
-              {% if is_admin %}
+              {% if user_can("qc.administrer") %}
                 <form method="post" action="/quality/history/delete"
                       data-confirm="{{ ui_text('quality.delete_history_one_confirm', 'Supprimer l historique QC de ce produit ?') }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

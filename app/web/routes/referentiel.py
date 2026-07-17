@@ -32,7 +32,6 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES
 from app.domain.repositories import CategoryRepository
 from app.domain.services import ExcelParser, GenericCsvParser
 from app.web.routes.access_control import require_web_user
@@ -55,7 +54,7 @@ def _product_settings_redirect(form: Any) -> str:
 async def product_categories_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -86,7 +85,7 @@ async def product_categories_save(request: Request, db: Session = Depends(get_db
 async def product_category_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -111,7 +110,7 @@ async def product_category_delete(request: Request, db: Session = Depends(get_db
 async def product_family_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -149,7 +148,7 @@ def _redirect_create_family(form: Any, msg: str) -> RedirectResponse:
 async def product_references_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -166,7 +165,7 @@ async def product_references_save(request: Request, db: Session = Depends(get_db
 async def product_reference_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -187,7 +186,7 @@ async def product_reference_delete(request: Request, db: Session = Depends(get_d
 async def product_reference_archive(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -203,7 +202,7 @@ async def product_reference_nameplate_save(request: Request, db: Session = Depen
     """Enregistre les lignes « Conformité » de plaque signalétique d'une référence (#6)."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -222,7 +221,7 @@ async def product_reference_nameplate_save(request: Request, db: Session = Depen
 @router.get("/products/references/import", name="product_references_import")
 async def product_references_import(request: Request, db: Session = Depends(get_db)):
     """Formulaire d'import catalogue (créer des références par fichier, D5 : superadmin)."""
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="produits.importer")
     if isinstance(user, RedirectResponse):
         return user
     return render(
@@ -243,7 +242,7 @@ async def product_references_import_store(request: Request, db: Session = Depend
     """Traite le fichier CSV/XLSX : crée les références manquantes (Lot 4A / D4-cat)."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="produits.importer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -307,7 +306,7 @@ async def product_references_import_store(request: Request, db: Session = Depend
 async def product_classes_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -327,7 +326,7 @@ async def product_classes_save(request: Request, db: Session = Depends(get_db)):
 async def product_class_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -356,7 +355,7 @@ async def product_class_delete(request: Request, db: Session = Depends(get_db)):
 async def product_system_attributes_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="referentiel.gerer")
     if isinstance(user, RedirectResponse):
         return user
 

@@ -16,7 +16,6 @@ from app.application.facturation import marquer_facture
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES
 from app.domain.repositories import ProductRepository
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import redirect_to
@@ -32,7 +31,7 @@ async def facturation(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="facturation.gerer")
     if isinstance(user, RedirectResponse):
         return user
     repo = ProductRepository(db)
@@ -61,7 +60,7 @@ async def facturation(
 async def facturation_mark(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="facturation.gerer")
     if isinstance(user, RedirectResponse):
         return user
     serials = [s for s in (normalize_serial(x) for x in form.getlist("serial[]")) if s]

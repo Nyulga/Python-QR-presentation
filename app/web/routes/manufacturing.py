@@ -17,7 +17,6 @@ from app.application.manufacturing import (
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES, SCAN_ROLES
 from app.domain.labels import manufacturing_finish_sheet_pdf
 from app.domain.repositories import (
     CategoryRepository,
@@ -53,7 +52,7 @@ async def manufacturing_finish(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -133,7 +132,6 @@ async def manufacturing_finish(
             "title": "Fin fabrication",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "query": search_query,
             "product_family_filter": product_family_filter,
@@ -167,7 +165,7 @@ async def manufacturing_finish(
 async def manufacturing_finish_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -194,7 +192,7 @@ async def manufacturing_sheets(
 ):
     """Onglet de consultation/recherche des fiches de fin de fabrication."""
 
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     search_query = str(q or "").strip()[:100]
@@ -206,7 +204,6 @@ async def manufacturing_sheets(
             "title": "Fiches de fin de fabrication",
             "user": user,
             "role": user.role,
-            "is_admin": user.role in ADMIN_ROLES,
             "message": msg,
             "query": search_query,
             "sheets": sheets,
@@ -218,7 +215,7 @@ async def manufacturing_sheets(
 async def manufacturing_sheet_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
     """Regenere le PDF d'une fiche persistee a partir de son instantane fige."""
 
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     clean = normalize_serial(serial)
@@ -249,7 +246,7 @@ async def manufacturing_sheet_pdf(request: Request, serial: str, db: Session = D
 async def manufacturing_sheet_delete(request: Request, serial: str, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="fabrication.valider")
     if isinstance(user, RedirectResponse):
         return user
     info = supprimer_fiche_fabrication(db, user, serial)
@@ -262,7 +259,7 @@ async def manufacturing_sheet_delete(request: Request, serial: str, db: Session 
 async def manufacturing_stock_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -288,7 +285,7 @@ async def manufacturing_bundle_create(request: Request, db: Session = Depends(ge
     """
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 

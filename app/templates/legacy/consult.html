@@ -15,7 +15,7 @@
       <p>{{ ui_help("legacy_consult.subtitle", "Consultation de l'historique des anciens numéros de série (lecture seule). Recherche par n° de série, référence, client ou désignation.") }}</p>
     </div>
     <div class="ds-ph-actions">
-      {% if is_admin %}
+      {% if user_can("legacy.administrer") %}
         <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy/imports">
           <span class="material-symbols-rounded" aria-hidden="true">database</span>
           {{ ui_edit("legacy_consult.manage", "Gérer les imports") }}

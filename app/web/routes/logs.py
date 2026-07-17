@@ -48,7 +48,7 @@ async def admin_bugs(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -105,7 +105,7 @@ async def admin_bug_detail(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -140,7 +140,7 @@ async def admin_bug_report(
 ):
     """Rapport Markdown « développeur » d'un bug (déjà rédigé, spec §9.3)."""
 
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -161,7 +161,7 @@ async def admin_bug_report_json(
 ):
     """Export JSON « développeur » d'un bug (spec §14 lot 7), déjà rédigé."""
 
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -181,7 +181,7 @@ async def admin_bug_resolve(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -209,7 +209,7 @@ async def admin_bug_in_progress(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -225,7 +225,7 @@ async def admin_bug_ignore(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -242,7 +242,7 @@ async def admin_bug_duplicate(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -266,7 +266,7 @@ async def admin_bug_links(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -289,7 +289,7 @@ async def admin_bug_purge_occurrences(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -304,7 +304,7 @@ async def admin_bugs_purge(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -319,7 +319,7 @@ async def admin_bugs_purge_resolved(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -336,7 +336,7 @@ async def admin_bugs_purge_ignored(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 

@@ -7,6 +7,22 @@
 > Branche future : `feat/roles-personnalisables` depuis `origin/main` post-merge A,
 > worktree dédié `D:/feat-roles`. Référence : `SKILL.md` racine (priorité 1 = sécurité).
 > Tout ce qui suit a été **vérifié dans le code** d'`origin/main` @ `7cf500b` (v1.6.3).
+>
+> **R0 FAIT — re-vérification post-merge (2026-07-16, `origin/main` @ `f57daba`,
+> v1.13.0, mission A mergée)** : l'inventaire est CONFIRMÉ et complété —
+> **27 fichiers** de routes guardés ; guards : **36× `("superadmin",)`** (la mission
+> A en a ajouté : import catalogue `referentiel.py`, admin Legacy `legacy_admin.py`),
+> **42× `ADMIN_ROLES`** (+ `products/export`, `products/print`, `serials/generations`),
+> **36× `SCAN_ROLES`** (+ consultation Legacy `legacy_consult.py`), **28×**
+> authentifié-seul (sans tuple), 2 cas dynamiques (`product.py` create par scan,
+> `roles`/`required_roles`). Hors guards (à balayer au R2) : `templating.py:194-195`
+> (édition inline), `serial.py:48` (`find_for_export`), `role_policy.py:25`,
+> `admin.py:86,102`, ~15 `is_admin` passés aux templates (routes logistique/
+> manufacturing/legacy_consult/quality/product…), et **1 en couche APPLICATION** :
+> `app/application/qualite/enregistrer_controles_mobile.py:143` (renommage produit
+> réservé admin). Permissions `legacy.consulter`/`legacy.administrer` intégrées à la
+> liste §3. Suivi : `STATUS_ROLES_PERSONNALISABLES.md` · briefs :
+> `BRIEFS_LOTS_ROLES.md`.
 
 ---
 

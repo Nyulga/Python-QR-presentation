@@ -116,65 +116,80 @@
             {% endif %}
           </div>
 
-          {# --- REGLES (admin et superadmin uniquement) --- #}
-          {% if user.role in ["superadmin", "admin"] %}
+          {# --- REGLES (par permission, RBAC Lot R4) --- #}
+          {% if user_can("produits.creer") or user_can("produits.modifier") or user_can("qc.administrer") or user_can("reglages.modifier") %}
             <div class="nav-group">
               <span class="nav-group-label">{{ ui_edit("nav.group_rules", "REGLES") }}</span>
 
-              <a href="/products/create" class="nav-item {% if request.url.path == '/products/create' %}active{% endif %}">
-                <span class="nav-icon nav-icon-catalog" aria-hidden="true">
-                  <span class="material-symbols-rounded">layers</span>
-                </span>
-                <span>{{ ui_edit("nav.catalog", "Referentiel produits") }}</span>
-              </a>
+              {% if user_can("produits.creer") %}
+                <a href="/products/create" class="nav-item {% if request.url.path == '/products/create' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-catalog" aria-hidden="true">
+                    <span class="material-symbols-rounded">layers</span>
+                  </span>
+                  <span>{{ ui_edit("nav.catalog", "Referentiel produits") }}</span>
+                </a>
+              {% endif %}
 
-              <a href="/products/attributes" class="nav-item {% if request.url.path == '/products/attributes' %}active{% endif %}">
-                <span class="nav-icon nav-icon-attributes" aria-hidden="true">
-                  <span class="material-symbols-rounded">tune</span>
-                </span>
-                <span>{{ ui_edit("nav.attributes", "Personnalisation fiche interne") }}</span>
-              </a>
+              {% if user_can("produits.modifier") %}
+                <a href="/products/attributes" class="nav-item {% if request.url.path == '/products/attributes' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-attributes" aria-hidden="true">
+                    <span class="material-symbols-rounded">tune</span>
+                  </span>
+                  <span>{{ ui_edit("nav.attributes", "Personnalisation fiche interne") }}</span>
+                </a>
+              {% endif %}
 
-              <a href="/settings/quality-controls" class="nav-item {% if request.url.path == '/settings/quality-controls' %}active{% endif %}">
-                <span class="nav-icon nav-icon-qc" aria-hidden="true">
-                  <span class="material-symbols-rounded">menu_book</span>
-                </span>
-                <span>{{ ui_edit("nav.quality_settings", "Regles QC") }}</span>
-              </a>
+              {% if user_can("qc.administrer") %}
+                <a href="/settings/quality-controls" class="nav-item {% if request.url.path == '/settings/quality-controls' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-qc" aria-hidden="true">
+                    <span class="material-symbols-rounded">menu_book</span>
+                  </span>
+                  <span>{{ ui_edit("nav.quality_settings", "Regles QC") }}</span>
+                </a>
+              {% endif %}
 
-              <a href="/settings/public-product-sheet" class="nav-item {% if request.url.path == '/settings/public-product-sheet' %}active{% endif %}">
-                <span class="nav-icon nav-icon-public" aria-hidden="true">
-                  <span class="material-symbols-rounded">public</span>
-                </span>
-                <span>{{ ui_edit("nav.public_product_sheet", "Fiche publique") }}</span>
-              </a>
+              {% if user_can("reglages.modifier") %}
+                <a href="/settings/public-product-sheet" class="nav-item {% if request.url.path == '/settings/public-product-sheet' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-public" aria-hidden="true">
+                    <span class="material-symbols-rounded">public</span>
+                  </span>
+                  <span>{{ ui_edit("nav.public_product_sheet", "Fiche publique") }}</span>
+                </a>
 
-              <a href="/settings/clients" class="nav-item {% if request.url.path == '/settings/clients' %}active{% endif %}">
-                <span class="nav-icon nav-icon-public" aria-hidden="true">
-                  <span class="material-symbols-rounded">contacts</span>
-                </span>
-                <span>{{ ui_edit("nav.clients", "Fiche Client") }}</span>
-              </a>
+                <a href="/settings/clients" class="nav-item {% if request.url.path == '/settings/clients' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-public" aria-hidden="true">
+                    <span class="material-symbols-rounded">contacts</span>
+                  </span>
+                  <span>{{ ui_edit("nav.clients", "Fiche Client") }}</span>
+                </a>
+              {% endif %}
             </div>
+          {% endif %}
 
-            {# --- DONNEES --- #}
+          {# --- DONNEES (par permission, RBAC Lot R4) --- #}
+          {% if user_can("series.generer") or user_can("reglages.systeme") or user_can("legacy.administrer") %}
             <div class="nav-group">
               <span class="nav-group-label">{{ ui_edit("nav.group_data", "DONNEES") }}</span>
 
-              <a href="/serials/manage" class="nav-item {% if request.url.path == '/serials/manage' %}active{% endif %}">
-                <span class="nav-icon nav-icon-trash" aria-hidden="true">
-                  <span class="material-symbols-rounded">delete</span>
-                </span>
-                <span>{{ ui_edit("nav.trash", "Corbeille") }}</span>
-              </a>
+              {% if user_can("series.generer") %}
+                <a href="/serials/manage" class="nav-item {% if request.url.path == '/serials/manage' %}active{% endif %}">
+                  <span class="nav-icon nav-icon-trash" aria-hidden="true">
+                    <span class="material-symbols-rounded">delete</span>
+                  </span>
+                  <span>{{ ui_edit("nav.trash", "Corbeille") }}</span>
+                </a>
+              {% endif %}
 
-              {% if user.role == "superadmin" %}
+              {% if user_can("reglages.systeme") %}
                 <a href="/settings/mirror-sync" class="nav-item {% if request.url.path == '/settings/mirror-sync' %}active{% endif %}">
                   <span class="nav-icon nav-icon-sync" aria-hidden="true">
                     <span class="material-symbols-rounded">sync</span>
                   </span>
                   <span>{{ ui_edit("nav.mirror_sync", "Sync SQL") }}</span>
                 </a>
+              {% endif %}
+
+              {% if user_can("legacy.administrer") %}
                 <a href="/legacy/imports" class="nav-item {% if request.url.path.startswith('/legacy') %}active{% endif %}">
                   <span class="nav-icon nav-icon-trash" aria-hidden="true">
                     <span class="material-symbols-rounded">database</span>
@@ -189,14 +204,25 @@
           <div class="nav-group">
             <span class="nav-group-label">{{ ui_edit("nav.group_admin", "ADMINISTRATION") }}</span>
 
-            {% if user.role == "superadmin" %}
+            {% if user_can("utilisateurs.gerer") %}
               <a href="/users" class="nav-item {% if request.url.path == '/users' %}active{% endif %}">
                 <span class="nav-icon nav-icon-users" aria-hidden="true">
                   <span class="material-symbols-rounded">group</span>
                 </span>
                 <span>{{ ui_edit("nav.users", "Utilisateurs") }}</span>
               </a>
+            {% endif %}
 
+            {% if user_can("roles.gerer") %}
+              <a href="/admin/roles" class="nav-item {% if request.url.path == '/admin/roles' %}active{% endif %}">
+                <span class="nav-icon nav-icon-users" aria-hidden="true">
+                  <span class="material-symbols-rounded">admin_panel_settings</span>
+                </span>
+                <span>{{ ui_edit("nav.roles", "Rôles") }}</span>
+              </a>
+            {% endif %}
+
+            {% if user_can("journal.consulter") %}
               <a href="/admin/bugs" class="nav-item {% if request.url.path.startswith('/admin/bugs') %}active{% endif %}">
                 <span class="nav-icon nav-icon-bugs" aria-hidden="true">
                   <span class="material-symbols-rounded">bug_report</span>
@@ -213,14 +239,18 @@
                 </span>
                 <span>{{ ui_edit("nav.security_events", "Événements sécurité") }}</span>
               </a>
+            {% endif %}
 
+            {% if user_can("portail.administrer") %}
               <a href="/admin/portal" class="nav-item {% if request.url.path.startswith('/admin/portal') %}active{% endif %}">
                 <span class="nav-icon nav-icon-users" aria-hidden="true">
                   <span class="material-symbols-rounded">badge</span>
                 </span>
                 <span>{{ ui_edit("nav.portal_access", "Accès clients") }}</span>
               </a>
+            {% endif %}
 
+            {% if user_can("journal.consulter") %}
               <a href="/admin/user-bug-reports" class="nav-item {% if request.url.path.startswith('/admin/user-bug-reports') %}active{% endif %}">
                 <span class="nav-icon nav-icon-bugs" aria-hidden="true">
                   <span class="material-symbols-rounded">forum</span>
