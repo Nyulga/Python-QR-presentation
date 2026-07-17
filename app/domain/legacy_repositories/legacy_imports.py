@@ -272,7 +272,7 @@ class SqlLegacyImportRepository:
         where, params = self._search_where(query, import_id, sheet)
         with self._engine.connect() as conn:
             total = conn.execute(
-                text(f"SELECT COUNT(*) FROM legacy_rows WHERE {where}"),  # noqa: S608 — clause construite en interne, valeurs paramétrées
+                text(f"SELECT COUNT(*) FROM legacy_rows WHERE {where}"),  # nosec B608 — clause construite en interne, valeurs paramétrées
                 params,
             ).scalar()
         return int(total or 0)
@@ -288,7 +288,7 @@ class SqlLegacyImportRepository:
             rows = conn.execute(
                 text(
                     "SELECT id, import_id, sheet, serial, reference, designation, client, data "
-                    f"FROM legacy_rows WHERE {where} "  # noqa: S608 — clause interne, valeurs paramétrées
+                    f"FROM legacy_rows WHERE {where} "  # nosec B608 — clause interne, valeurs paramétrées
                     "ORDER BY id ASC LIMIT :limit OFFSET :offset"
                 ),
                 params,
