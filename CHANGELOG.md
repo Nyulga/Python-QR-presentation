@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.1
+
+**fix(ci) : la CI Security (bandit) était rouge depuis la v1.13.0.**
+
+Les 2 suppressions B608 de `legacy_imports.py` utilisaient la syntaxe ruff
+(`# noqa: S608`) que bandit ne lit pas → converties en `# nosec B608`
+(style maison, cf. `mirror_sync.py`). Aucun changement de comportement :
+les clauses WHERE restent construites en interne avec valeurs paramétrées
+(revu mission import/export, Lot 4C).
+
 ## 1.13.0
 
 **test(mission import/export) : couverture transverse + documentation d'exploitation NAS (Lot 5, dernier lot — mission complète).**
