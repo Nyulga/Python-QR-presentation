@@ -18,8 +18,8 @@ après revue.
 | Lot | Contenu | Modèle | Statut | Version | Revue coordinateur |
 |---|---|---|---|---|---|
 | C0 | Baseline et audit différentiel | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.1 | ✅ approuvé 2026-07-17 (sans correctif) |
-| C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | — |
-| C2 | Limites requêtes et uploads | Opus 4.8 | à venir | — | — |
+| C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
+| C2 | Limites requêtes et uploads | Opus 4.8 | brief émis | — | — |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | à venir | — | — |
 | C4 | Contrats API mobile et performances | Opus 4.8 | à venir | — | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
@@ -235,6 +235,21 @@ Les 3 générateurs `COUNT(*)+1` + sonde linéaire (delivery_note / manufacturin
 **Si le PO demande le soft-delete plus tard**, le chemin le moins risqué : (a) migration ajoutant `deleted_at` aux 3 tables ; (b) remplacer `db.delete()` par un set `deleted_at=utc_now()` dans les 3 repositories ; (c) ajouter `.where(Model.deleted_at.is_(None))` à chaque lecture (auditer exhaustivement) ; (d) le compteur C1 reste inchangé (il ne relit jamais les documents pour numéroter, sauf au seed de migration/démarrage à froid où il faudra alors décider si les documents soft-deleted comptent dans le MAX — **oui**, pour ne jamais réutiliser leur numéro). Réutiliser le précédent `Product.deleted_at`.
 
 ## Journal
+
+- **2026-07-17 — Revue coordinateur C1 (Fable 5) : APPROUVÉE, zéro correctif.**
+  Rejeux empiriques : les 7 tests du lot rejoués avec Docker par le
+  coordinateur → **7/7 passed en 5 min 11** (concurrence MariaDB 15 threads ×
+  3 types + migration 0022 seed/downgrade/restauration incluses) ; régression
+  ciblée des surfaces touchées (BL, photos BL, fiches fab, bundles, logistique
+  web+mobile) → **39/39 passed** ; ruff propre, bandit « No issues identified »,
+  collecte = **986 tests** (979 baseline + 7 C1, cohérent avec le run complet
+  986/0/0 de l'exécuteur). Lecture de fond : service commun sans commit
+  (transaction possédée par la couche application, conforme SKILL §10),
+  seed migration au MAX+1 par REGEXP (pas COUNT), démarrage à froid tolérant
+  la course (savepoint + IntegrityError), `document_counters` bien ajoutée à
+  `REQUIRED_MAIN_TABLES`, préfixe BDL sorti en constante. Étude soft-delete
+  §6.3 conforme au brief (recommandation : NE PAS implémenter, décision PO —
+  transmise au PO avec la revue). Brief C2 émis. Push coordinateur.
 
 - **2026-07-17 — C1 (exécuteur, Opus 4.8)** : numéros métier transactionnels
   livrés. **Version 1.18.1 → 1.19.0** (minor). **Migration 0022** (chaîne

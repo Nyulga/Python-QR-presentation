@@ -178,3 +178,86 @@ Les 3 `_next_serial` COUNT(*) ont disparu au profit du service commun ;
 tests 1-4 verts ; recommandation soft-delete rédigée dans le STATUS ;
 bump 1.19.0 + CHANGELOG ; commit(s) sur la branche, pas de push (revue
 coordinateur).
+
+> ✅ C1 livré (`3b08187`, v1.19.0) et revu/approuvé sans correctif le 2026-07-17
+> (rejeux coordinateur : 7/7 Docker + 39/39 régression ciblée).
+
+---
+
+## Brief Lot C2 — Limites des requêtes et uploads — **Opus 4.8 · high**
+
+**Baseline de départ** : v1.19.0, suite 986/0/0 avec Docker.
+**Bump : minor → 1.20.0.** Migration : AUCUNE attendue (toute migration = STOP
+coordinateur).
+
+### Cibles (cartographiées au C0, STATUS §2.2 — à relire en entier)
+
+1. **Aucune limite globale de corps HTTP** : aucun middleware de taille dans
+   `app/main.py:110-125`. À créer : middleware ASGI de plafond configurable
+   (réglage `APSYS_*` via `app/core/config.py`), qui vérifie `Content-Length`
+   ET compte le flux réel (un client peut mentir ou envoyer du chunked sans
+   `Content-Length`) → **413 propre** (JSON pour l'API, page/flash pour le
+   web) dès le dépassement, sans charger le reste en mémoire. ⚠️ Piège
+   Starlette : ne PAS consommer le body dans le middleware (wrapper de
+   `receive` qui compte et coupe, pas un `await request.body()`).
+   L'app publique (`app/public_main.py`) reçoit le même middleware (elle n'a
+   aucun upload : plafond bas).
+2. **`/api/mobile/login` (anonyme, AVANT auth)** : `request_data()`
+   (`app/api/routes/request_parsing.py:19-20`) lit le corps intégral sans
+   borne. Borner en amont (le middleware global suffit si son plafond
+   s'applique bien à cette route ; sinon borne dédiée basse — un login
+   n'a jamais besoin de plus de quelques Ko).
+3. **4 surfaces bornées seulement APRÈS lecture complète** — basculer en
+   lecture bornée `max+1` AVANT (motif mission A `referentiel.py:274`) :
+   - photos BL web `app/web/routes/logistique.py:450` (8 Mo/photo) ;
+   - photos BL mobile `app/api/routes/mobile/logistique.py:249` (8 Mo) ;
+   - logo/plaque `app/web/routes/settings.py:60` ;
+   - PDF procédure QC (`app/domain/repositories/quality_rules.py:387` fait le
+     contrôle a posteriori — la borne amont se pose au point de lecture de
+     l'upload, à localiser dans la route appelante).
+4. **Bornes de contenu Excel** (imports catalogue + legacy) : nombre de
+   lignes, nombre de colonnes, taille de cellule ; protection zip-bomb XLSX
+   (ratio décompressé/compressé borné ou plafond d'octets décompressés — via
+   inspection `zipfile` avant parse openpyxl). Constat C0/C6 : l'import
+   Legacy est borné à 30 Mo compressés mais AUCUNE borne en lignes — la borne
+   lignes posée ici doit laisser passer les classeurs réels de recette
+   (~37 500 lignes, marge large : plancher 200 000 lignes ou configurable).
+5. **Signatures réelles** : valider les magic bytes des images (logo, photos
+   BL, assets famille) et des PDF (procédure QC) — pas l'extension ni le
+   Content-Type déclaré. Rejet propre (message actionnable), pas de 500.
+6. **Volet ops** : documenter la config du reverse proxy NAS
+   (`client_max_body_size` ou équivalent, cohérent avec le plafond
+   applicatif) dans la doc d'exploitation existante — IP NAS = placeholder
+   `192.168.0.10` UNIQUEMENT.
+
+### Contraintes de compatibilité (non négociables)
+
+- Aucun flux légitime existant ne casse : import legacy 30 Mo, PDF QC 20 Mo,
+  photos 8 Mo, import catalogue 1 Mo, CSV mobile — le plafond global doit
+  dépasser le plus grand upload légitime, les plafonds par type restent aux
+  valeurs actuelles (resserrer une valeur existante = décision coordinateur,
+  pas exécuteur).
+- APK 1.1.2 intact : tests contrat mobile existants verts SANS modification ;
+  le CSV mobile (`/mobile/csv/import`) garde son comportement, borné au
+  plafond global.
+- Zéro migration, zéro changement de schéma, zéro nouvelle permission.
+
+### Tests obligatoires (fiche mission)
+
+1. Gros JSON anonyme sur `/api/mobile/login` (SANS authentification) → 413,
+   mémoire non épuisée (le corps n'est pas chargé intégralement).
+2. Multipart trop gros sur CHAQUE route d'upload (photos web/mobile, logo,
+   PDF QC, import catalogue, import legacy) → 413/400 propre + message.
+3. Corps chunked sans Content-Length dépassant le plafond → coupé proprement.
+4. XLSX fortement compressé (zip-bomb synthétique) → rejeté AVANT expansion.
+5. Fichiers corrompus/mal signés (fausse image, faux PDF, faux XLSX) →
+   rejet propre, zéro 500.
+6. Flux légitimes aux tailles maximales actuelles → toujours acceptés.
+7. Suite complète AVEC Docker : 0 failed / 0 skipped.
+
+### Critère de sortie
+
+Plus aucune route ne charge un corps non borné (grep `await request.body()`,
+`await upload.read()` sans argument → zéro occurrence hors middleware) ;
+tests 1-7 verts ; doc reverse proxy à jour ; bump 1.20.0 + CHANGELOG ;
+commit(s) sur la branche, pas de push (revue coordinateur).
