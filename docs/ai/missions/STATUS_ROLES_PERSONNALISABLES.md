@@ -30,9 +30,75 @@
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ✅ 2026-07-17 |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ✅ livré 2026-07-17 | 1.17.1 | ✅ 2026-07-17 (2 correctifs) |
-| R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
+| R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ✅ livré 2026-07-17 | 1.18.0 | ⬜ à revoir |
 
 ## Journal
+
+- **2026-07-17 — R5 (exécuteur, Sonnet 5)** : matrice de non-régression +
+  finitions livrées — **dernier lot de la mission**. **Version 1.17.1 →
+  1.18.0** (minor). AUCUNE migration additionnelle (0021 reste l'unique
+  migration de toute la mission).
+  - **Docker démarré pour ce lot** (consigne PO explicite) : Docker Desktop
+    n'était pas lancé en début de session (`docker info` échouait) —
+    démarré via `D:\DockerDesktop\Docker Desktop.exe`, attendu prêt (~2 min,
+    2 tentatives car le premier lancement n'a pas pris). Les conteneurs
+    persistants du PO (`apsys-qr-app`/`apsys-qr-db`/`apsys-qr-backup`,
+    redémarrés par la politique `restart` de Docker) tournaient déjà en
+    parallèle — **non touchés**, aucune interaction avec cette pile en dehors
+    de la vérification `docker ps`.
+  - **`tests/test_rbac_non_regression_matrix.py`** (nouveau, 101 tests) :
+    - **Matrice paramétrée** (`test_route_permission_matrix`) : 31 gardes
+      distinctes de l'annexe R2 (`ANNEXE_ROUTE_PERMISSION_R2.md`) × 3 rôles
+      système = 93 cas (+ 8 tests dédiés : cas dynamique, D5, bout-en-bout,
+      anti-lockout, journalisation). Portée assumée et documentée dans le
+      docstring du fichier : **un représentant par garde distincte** (fichier×permission),
+      pas littéralement chaque route de l'annexe — l'annexe elle-même groupe
+      déjà les routes au code de garde identique (ex. « logs.py (13 routes) »),
+      le risque de régression est au niveau de la garde. Verdict vérifié :
+      refusé (403) si le tier d'origine ne couvrait pas le rôle, autorisé
+      (`!= 403`) sinon — le statut exact au-delà du refus dépend de données
+      métier déjà couvertes par le reste de la suite (979 tests).
+    - **Cas dynamique** `/products/create` (scan.utiliser si n° scanné,
+      produits.creer sinon) et **consigne D5** (`produits.importer`/
+      `legacy.administrer` refusées à admin ET opérateur) rejoués en tests
+      dédiés.
+    - **Rôle personnalisé de bout en bout EN PASSANT PAR LES VRAIES ROUTES
+      HTTP** (pas un seed direct en base, contrairement aux autres fichiers
+      RBAC) : `/admin/roles/save` (2 permissions cochées : `logistique.expedier`
+      + `mobile.acces`) → `/users/save` (affectation) → connexion web (accès
+      accordés/refusés selon les cases, menu REGLES absent) → login mobile
+      avec les permissions exactes dans le payload. Équivalent programmatique
+      du smoke navigateur demandé par la fiche (pas de compte SQL/`.env` de
+      dev configuré dans ce worktree pour un vrai clic-navigateur — cohérent
+      avec toutes les sessions précédentes de la mission).
+    - **Anti-lockout et journalisation rejoués** : dernier superadmin
+      non-rétrogradable, rôle superadmin non-supprimable,
+      `access_denied_permission` journalisé ET visible sur
+      `/admin/security-events`.
+    - **1 bug de test corrigé en cours de rédaction** (pas applicatif) : deux
+      allers-retours utilisateur dans un même `TestClient` nécessitent un
+      `/logout` explicite entre les deux (sinon `_login_web` du 2e échoue
+      silencieusement — page `/` n'affiche plus le formulaire, donc plus de
+      `csrf_token`, une fois connecté) ; et le `/logout` lui-même doit extraire
+      son CSRF d'une page **authentifiée** (`/admin`), pas de `/` (dont le
+      formulaire de connexion — et son `csrf_token` — disparaît une fois
+      connecté).
+  - **`docs/PROD_CHECKLIST.md`** : note migration `0021` ajoutée sous
+    « Migrations Alembic », même style que l'avertissement `openpyxl` déjà
+    présent (rebuild de TOUTES les images Docker avant `migrate upgrade`).
+  - **CHANGELOG consolidé** : entrée `1.18.0` récapitule la clôture de la
+    mission (matrice, cas dynamique/D5, bout-en-bout, anti-lockout,
+    journalisation, doc déploiement, Definition of Done).
+  - **Validation — Definition of Done de la mission tenue** : `ruff` propre,
+    **suite COMPLÈTE AVEC DOCKER DÉMARRÉ : 979 passed, 0 failed, 0 skipped en
+    35 min 54** (tous les tests conteneurs MariaDB inclus, dont
+    `test_roles_migration`/`test_alembic_no_drift` — migration 0021
+    revérifiée sans dérive modèle↔migration). Testcontainers nettoyés par
+    Ryuk après coup (`docker ps` confirmé propre, seule la pile persistante
+    du PO reste).
+  - **Pour le coordinateur** : lots R1-R5 tous livrés et re-testés verts avec
+    Docker à un moment ou un autre de la mission ; reste à ouvrir la PR
+    (`feat/roles-personnalisables` → `main`) après revue de ce dernier lot.
 
 - **2026-07-17 — Revue R4, correctif 2 (coordinateur, post-CI) : la CI a
   attrapé ce que 2 sessions sans Docker ne pouvaient pas voir.**

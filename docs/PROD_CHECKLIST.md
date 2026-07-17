@@ -150,6 +150,15 @@ docker compose run --rm migrate seed-reference-data  # données de référence (
 - [ ] Rappel : après **chaque** migration future → `docker compose run --rm archive-setup`
       (réconciliation des triggers d'archive), app arrêtée pendant l'opération
       (séquence complète dans `docs/PRODUCTION_FRESH_INSTALL.md` §Évolution ultérieure).
+- [ ] Migration `0021` (rôles personnalisables / RBAC — tables `roles` +
+      `role_permissions`, `users.role` Enum → VARCHAR + FK) : seed des 3 rôles
+      système (superadmin/admin/opérateur) à **iso-comportement** de l'existant,
+      aucune action manuelle requise. ⚠️ Comme pour `openpyxl` ci-dessus :
+      **rebuild de TOUTES les images Docker avant `migrate upgrade`** (une
+      dépendance/un modèle Python non repris par une image non reconstruite
+      fait échouer la migration ou, pire, la valide silencieusement en retard).
+      Après déploiement, le superadmin gère les rôles depuis `/admin/roles`
+      (aucune commande CLI dédiée pour cette mission).
 
 ## 5. Premier superadmin
 

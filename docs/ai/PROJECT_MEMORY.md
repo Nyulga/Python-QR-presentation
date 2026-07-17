@@ -1,3 +1,11 @@
+## Mise a jour Claude Sonnet 5 - 2026-07-17 - RBAC Lot R5 : matrice de non-régression + clôture mission (v1.18.0, branche feat/roles-personnalisables)
+
+- **Mission B « rôles personnalisables », Lot R5 — DERNIER LOT**. `tests/test_rbac_non_regression_matrix.py` (101 tests) : matrice paramétrée (31 gardes distinctes de `ANNEXE_ROUTE_PERMISSION_R2.md` × 3 rôles système = 93 cas, verdict `403` vs `!= 403` comparé au tier d'origine) + cas dynamique `/products/create` + consigne D5 (`produits.importer`/`legacy.administrer`) + rôle personnalisé de bout en bout **via les vraies routes HTTP** (`/admin/roles/save` → `/users/save` → login web+mobile) + anti-lockout rejoué + `access_denied_permission` journalisé et visible.
+- **Docker requis pour ce lot** (consigne PO explicite, contrairement aux sessions R3/R4) : Docker Desktop pas lancé en début de session, démarré manuellement (`D:\DockerDesktop\Docker Desktop.exe`, ~2 tentatives). Conteneurs persistants du PO (`apsys-qr-app`/`apsys-qr-db`/`apsys-qr-backup`) déjà présents au redémarrage du daemon — **non touchés**.
+- `docs/PROD_CHECKLIST.md` : note migration 0021 ajoutée (rebuild toutes images avant `migrate upgrade`, même piège que `openpyxl` mission A).
+- **Validation — Definition of Done de la mission tenue** : **suite COMPLÈTE AVEC DOCKER DÉMARRÉ : 979 passed / 0 failed / 0 SKIPPED en 35 min 54** (tous les tests conteneurs MariaDB inclus — migration 0021 + non-dérive schéma revérifiées). `ruff` propre. Testcontainers nettoyés par Ryuk après coup. Bump **1.17.1 → 1.18.0**.
+- **Mission RBAC (R0-R5) prête pour la PR finale** `feat/roles-personnalisables` → `main` après revue coordinateur du R5.
+
 ## Mise a jour Claude Sonnet 5 - 2026-07-17 - RBAC Lot R4 : affichage par permission + payload mobile additif (v1.17.0, branche feat/roles-personnalisables)
 
 - **Mission B « rôles personnalisables », Lot R4** (worktree `D:/feat-roles`). Helper `user_can("permission")` dans `templating.py` (contexte de rendu, cache 1×/requête via le résolveur déjà posé sur `request.state`) + migration de ~21 flags `is_admin`/`user.role ==` (8 fichiers de routes web + `base.html`) vers des permissions explicites. **AUCUNE migration** (schéma RBAC = R1).

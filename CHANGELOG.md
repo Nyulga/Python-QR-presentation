@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.18.0
+
+**feat(RBAC) : matrice de non-régression + finitions — clôture de la mission « rôles personnalisables » (Lot R5).**
+
+Dernier lot de la mission B (rôles personnalisables/RBAC) : **preuve**, pas
+promesse, que les 3 rôles système gardent exactement leurs droits d'avant la
+mission, et que le circuit rôle-personnalisé fonctionne de bout en bout.
+
+- **Matrice paramétrée rôles système × routes** (`tests/test_rbac_non_regression_matrix.py`) :
+  générée depuis la table route→permission du Lot R2
+  (`docs/ai/missions/ANNEXE_ROUTE_PERMISSION_R2.md`) — un représentant par
+  garde distincte (fichier × permission) de l'annexe, 3 rôles système ×
+  30 routes = 90 cas paramétrés. Pour chacun : superadmin/admin/opérateur
+  obtiennent exactement le même verdict qu'avant la mission (refusé si le tier
+  d'origine ne couvrait pas le rôle, autorisé sinon).
+- **Cas dynamique** `/products/create` (n° scanné = `scan.utiliser`, création
+  libre = `produits.creer`) et **consigne D5** (`produits.importer`/
+  `legacy.administrer` refusées à admin ET opérateur, superadmin seul) rejoués
+  en tests dédiés.
+- **Rôle personnalisé de bout en bout, EN PASSANT PAR LES VRAIES ROUTES HTTP**
+  (pas un seed direct en base) : création via `/admin/roles/save` (UI R3,
+  superadmin) → 2 permissions cochées (`logistique.expedier` + `mobile.acces`)
+  → affectation via `/users/save` (sélecteur de rôle dynamique R3) → connexion
+  web (accès accordés/refusés selon les cases cochées, menu REGLES absent) →
+  login mobile OK avec les permissions exactes dans le payload.
+- **Anti-lockout et journalisation rejoués** : dernier superadmin
+  non-rétrogradable, rôle `superadmin` non-supprimable, `access_denied_permission`
+  journalisé ET visible sur `/admin/security-events`.
+- **Doc déploiement** (`docs/PROD_CHECKLIST.md`) : rappel migration `0021`
+  (rôles/permissions, seed iso-comportement) — rebuild de TOUTES les images
+  Docker avant `migrate upgrade` (même piège que la dépendance `openpyxl` de
+  la mission A).
+- **Definition of Done de la mission** : suite complète rejouée **avec Docker
+  démarré** (0 skip — tests conteneurs MariaDB inclus : migration 0021,
+  non-dérive du schéma modèle↔migration).
+- Aucune migration additionnelle (schéma RBAC = celui du Lot R1, migration
+  `0021` unique de toute la mission).
+
 ## 1.17.1
 
 **fix(tests) : le bouton « Gérer les imports » Legacy suit la permission réelle (arbitrage revue R4).**
