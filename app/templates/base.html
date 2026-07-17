@@ -197,6 +197,13 @@
                 <span>{{ ui_edit("nav.users", "Utilisateurs") }}</span>
               </a>
 
+              <a href="/admin/roles" class="nav-item {% if request.url.path == '/admin/roles' %}active{% endif %}">
+                <span class="nav-icon nav-icon-users" aria-hidden="true">
+                  <span class="material-symbols-rounded">admin_panel_settings</span>
+                </span>
+                <span>{{ ui_edit("nav.roles", "Rôles") }}</span>
+              </a>
+
               <a href="/admin/bugs" class="nav-item {% if request.url.path.startswith('/admin/bugs') %}active{% endif %}">
                 <span class="nav-icon nav-icon-bugs" aria-hidden="true">
                   <span class="material-symbols-rounded">bug_report</span>

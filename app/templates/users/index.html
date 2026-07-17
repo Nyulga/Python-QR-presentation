@@ -46,9 +46,9 @@
           <div class="ds-field" style="margin-bottom:22px">
             <label for="newRole">{{ ui_edit("users.role", "Rôle") }}</label>
             <select id="newRole" name="role">
-              <option value="admin">Admin</option>
-              <option value="operateur">Opérateur</option>
-              <option value="superadmin">Superadmin</option>
+              {% for role_option in roles %}
+                <option value="{{ role_option.name }}" {% if role_option.name == "operateur" %}selected{% endif %}>{{ role_option.name }}</option>
+              {% endfor %}
             </select>
           </div>
           <button class="ds-btn ds-btn-gold ds-btn-full" type="submit">
@@ -85,7 +85,7 @@
                   </span>
                 </td>
                 <td>
-                  {% if row.id != current_user_id and row.role in ["admin", "operateur"] %}
+                  {% if row.id != current_user_id and row.role != "superadmin" %}
                     <form class="users-reset-form" method="post" action="/users/reset-password">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="user_id" value="{{ row.id }}">

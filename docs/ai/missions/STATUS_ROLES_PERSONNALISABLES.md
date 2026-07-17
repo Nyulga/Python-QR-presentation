@@ -28,11 +28,83 @@
 | R0 | Setup + re-vérification inventaire post-merge | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
 | R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
-| R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ⬜ à faire | | ⬜ |
+| R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ✅ livré 2026-07-17 | 1.16.0 | ⬜ à revoir |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — R3 (exécuteur, Sonnet 5)** : page superadmin de gestion des rôles
+  livrée. **Version 1.15.0 → 1.16.0** (minor). AUCUNE migration (schéma RBAC =
+  celui du R1).
+  - **Nouvelle page `/admin/roles`** (guard `roles.gerer`, accordée à AUCUN rôle
+    seedé — superadmin uniquement par code, R-Q1 ; cohérent avec le fait que
+    `utilisateurs.gerer` n'est déjà accordée à aucun rôle seedé). Liste (badge
+    « Système », nb utilisateurs, nb permissions), création, édition
+    (description + permissions en cases à cocher groupées par domaine —
+    `PERMISSIONS_BY_DOMAIN`), suppression. Lien de nav ajouté à côté
+    d'Utilisateurs (même garde `user.role == "superadmin"` que l'existant —
+    l'helper `user_can` par permission est le périmètre du R4, pas de ce lot).
+  - **Protections système (R-Q3)** : `superadmin` totalement intouchable
+    (`modifier_role`/`supprimer_role` refusent dès `role.name ==
+    SUPERADMIN_ROLE`) ; `admin`/`operateur` gardent leur nom figé (is_system) —
+    de nombreuses comparaisons de chaîne ailleurs dans l'app en dépendent
+    encore (constants.py, is_admin templates, RolePolicy — migration R4/R5) —
+    mais leurs permissions restent modifiables ; rôle personnalisé librement
+    renommable et supprimable seulement si 0 utilisateur ne le porte.
+  - **Renommage d'un rôle personnalisé répercuté explicitement sur
+    `users.role`** des comptes concernés (`UPDATE users SET role=...` dans la
+    même transaction), plutôt que de compter sur le seul `ON UPDATE CASCADE`
+    de la FK — celui-ci ne se déclenche pas en SQLite sans activation
+    explicite des clés étrangères (absente des tests) : la mise à jour reste
+    fiable indépendamment du moteur. Prouvé par test
+    (`test_rename_custom_role_updates_attributed_users`).
+  - **Anti-lockout** (`app/web/routes/users.py`) : `/users/save` refuse de
+    rétrograder un compte `superadmin` si c'est le dernier (vérifié avant
+    d'appeler `enregistrer_utilisateur`) ; un 2e superadmin reste rétrogradable
+    (non-régression). Le rôle `superadmin` lui-même reste indélébile côté page
+    Rôles (protection au niveau du rôle, pas seulement de l'utilisateur).
+  - **Sélecteur de rôle dynamique** (page Utilisateurs) : liste déroulante de
+    création + validation du formulaire lisent les rôles réels en base
+    (`RoleRepository.all()`) au lieu des 3 valeurs figées. Effet de bord
+    positif non-régressif : la réinitialisation directe de mot de passe était
+    limitée à `role in ("admin","operateur")` (donc de facto « pas
+    superadmin ») — généralisée à « pas superadmin », comportement identique
+    pour les 3 rôles système, désormais ouvert aux rôles personnalisés.
+  - **Journalisation** : `role_mutation` (nouveau type ajouté à
+    `EVENT_TYPE_CHOICES`, pas de migration — même mécanique que
+    `access_denied_permission` au R2, `security_events.event_type` est un
+    VARCHAR libre) sur chaque création/modification/suppression, avec
+    `metadata` avant/après (permissions, renommage).
+  - **Couches** : nouveau cas d'usage `app/application/roles.py`
+    (`creer_role`/`modifier_role`/`supprimer_role`, transaction + garde-fous
+    anti-verrouillage portés ICI, pas seulement en présentation, car ce module
+    est le point d'entrée unique des écritures rôles) ; `RoleRepository` gagne
+    `find_by_id`/`create`/`delete`/`set_permissions` (écritures, docstring mis
+    à jour — il n'était « lecture seule » qu'au R1) ; routes minces
+    (`app/web/routes/roles.py`), CSRF sur les 3 POST.
+  - **Tests** : `tests/test_roles_admin_ui.py` (15 tests) — accès réservé
+    (admin/opérateur 403, superadmin 200), CRUD (création, doublon rejeté,
+    renommage + répercussion utilisateurs, suppression libre/bloquée si
+    porté), protections système (superadmin intouchable en update ET delete,
+    nom figé mais permissions modifiables pour `operateur`, `admin` non
+    supprimable), anti-lockout (dernier superadmin protégé, 2e rétrogradable),
+    sélecteur dynamique + `/users/save` accepte un rôle personnalisé,
+    3 `role_mutation` journalisés (créé/modifié/supprimé).
+  - **Validation** : `ruff` propre, `bandit -ll` propre (nouveaux fichiers).
+    **Suite COMPLÈTE : 777 passed, 0 failed, 85 skipped en 17 min** — Docker
+    INDISPONIBLE dans cette session (contrairement au R2) : les 85 skips sont
+    les tests conteneurs MariaDB (dont `test_roles_migration` et
+    `test_alembic_no_drift`, qui verrouillent le schéma 0021 du R1 — non
+    touché par ce lot, aucune migration ajoutée). Les 15 tests R3 tournent sur
+    SQLite (comme R2) et sont tous passés. Suite ciblée RBAC/sécurité
+    (rbac_permissions_routes, permission_resolver, permissions_registry,
+    roles_migration non-skip, security_events, security_permissions)
+    re-vérifiée séparément : 48 passed, 1 skipped (Docker), 0 failed.
+  - **Pour le R4** : `user_can("permission")` dans `templating.py` + menus
+    `base.html`/7 templates par permission (le lien nav « Rôles » ajouté ici
+    utilise encore `user.role == "superadmin"`, à migrer avec le reste) ;
+    payload mobile additif (`permissions`, `api_capabilities`).
 
 - **2026-07-17 — Revue R2 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
   Lot le plus sensible de la mission, exécuté avec rigueur ET process respecté

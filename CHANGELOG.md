@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.16.0
+
+**feat(RBAC) : page de gestion des rôles + affectation dynamique (mission « rôles personnalisables », Lot R3).**
+
+Le superadmin gère désormais les rôles depuis le site — plus besoin d'une
+migration pour créer un rôle personnalisé.
+
+- **Nouvelle page `/admin/roles`** (guard `roles.gerer`, accordée à AUCUN rôle
+  seedé — superadmin uniquement par code, décision R-Q1) : liste des rôles
+  (badge « Système », nombre d'utilisateurs, nombre de permissions), création
+  d'un rôle personnalisé, édition (description + permissions par cases à
+  cocher groupées par domaine, registre `app/domain/permissions.py`),
+  suppression.
+- **Protections système (décision R-Q3)** : `superadmin` totalement
+  intouchable (ni permissions, ni description, ni suppression) ; `admin` et
+  `operateur` gardent leur nom figé (de nombreuses comparaisons de chaîne
+  ailleurs dans l'app en dépendent encore, migration progressive R4/R5) mais
+  leurs permissions restent modifiables ; un rôle personnalisé est librement
+  renommable et se supprime seulement s'il n'est plus porté par personne.
+  Renommer un rôle personnalisé répercute explicitement `users.role` des
+  comptes concernés (pas seulement le `ON UPDATE CASCADE` de la FK, qui ne se
+  déclenche pas en SQLite sans activation explicite des clés étrangères).
+- **Anti-lockout** (`app/web/routes/users.py`) : impossible de rétrograder le
+  dernier compte `superadmin` depuis la page Utilisateurs.
+- **Sélecteur de rôle dynamique** (page Utilisateurs) : la liste déroulante et
+  la validation du formulaire de création/mise à jour d'un compte lisent les
+  rôles réels en base au lieu des 3 valeurs figées ; la réinitialisation
+  directe du mot de passe reste réservée aux comptes non-`superadmin` (identique
+  pour les 3 rôles système, désormais ouvert aux rôles personnalisés aussi).
+- **Journalisation** : toute mutation de rôle (création / modification /
+  suppression) enregistre un événement `role_mutation` dans `security_events`
+  (qui, quoi, permissions avant/après).
+- **Écritures** via un nouveau cas d'usage `app/application/roles.py` ; le
+  repository `RoleRepository` gagne des méthodes d'écriture
+  (`create`/`delete`/`set_permissions`). Aucune migration (schéma RBAC =
+  celui du Lot R1).
+- **Tests** : `tests/test_roles_admin_ui.py` — accès réservé à `roles.gerer`,
+  CRUD complet, protections système (superadmin intouchable, nom figé pour les
+  rôles historiques), suppression bloquée si porté, anti-lockout, renommage
+  répercuté sur les utilisateurs, sélecteur dynamique, journalisation.
+
 ## 1.15.0
 
 **feat(RBAC) : bascule des guards et des routes vers les permissions (mission « rôles personnalisables », Lot R2).**

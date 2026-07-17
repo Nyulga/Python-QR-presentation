@@ -20,6 +20,7 @@ EVENT_TYPE_CHOICES: tuple[str, ...] = (
     "csrf_invalid",
     "access_denied_role",
     "access_denied_permission",
+    "role_mutation",
     "login_rate_limited",
     "sav_rate_limited",
     "sav_abuse_honeypot",

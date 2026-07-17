@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "roles.title" %}
+{% set page_band_title_default = "Gestion des rôles" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/roles.css?v=1.0.0">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("roles.subtitle", "Créer des rôles personnalisés et choisir leurs permissions, regroupées par domaine.") }}</p>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 20px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+
+  {# ── Créer un rôle ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("roles.create_title", "Créer un rôle") }}</span>
+    </div>
+    <div style="padding:22px">
+      <form method="post" action="/admin/roles/save">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="ds-field">
+          <label for="newRoleName">{{ ui_edit("roles.name", "Nom du rôle") }}</label>
+          <input id="newRoleName" name="name" required maxlength="50" autocomplete="off">
+        </div>
+        <div class="ds-field">
+          <label for="newRoleDescription">{{ ui_edit("roles.description", "Description") }}</label>
+          <input id="newRoleDescription" name="description" maxlength="255" autocomplete="off">
+        </div>
+        <fieldset class="roles-fieldset">
+          <legend>{{ ui_edit("roles.permissions", "Permissions") }}</legend>
+          <div class="roles-permissions-grid">
+            {% for domain, permissions in permissions_by_domain.items() %}
+              <div class="roles-permissions-domain">
+                <div class="roles-permissions-domain-title">{{ domain }}</div>
+                {% for permission in permissions %}
+                  <label class="roles-permissions-item">
+                    <input type="checkbox" name="permissions" value="{{ permission.key }}">
+                    {{ permission.label }}
+                  </label>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">add_moderator</span>
+          {{ ui_edit("roles.save", "Créer le rôle") }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  {# ── Liste des rôles ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">{{ ui_edit("roles.list_title", "Rôles") }}</span>
+      <span class="ds-badge">{{ role_rows | length }}</span>
+    </div>
+    <div class="roles-list">
+      {% for entry in role_rows %}
+        {% set role = entry.role %}
+        <details class="roles-row">
+          <summary class="roles-row-summary">
+            <span class="pg-chip {% if role.name == superadmin_role %}pg-chip-blue{% elif role.is_system %}pg-chip-warn{% else %}pg-chip-gray{% endif %}">
+              <span class="pg-chip-dot"></span>{{ role.name }}
+            </span>
+            {% if role.is_system %}
+              <span class="roles-row-badge">{{ ui_edit("roles.system_badge", "Système") }}</span>
+            {% endif %}
+            <span class="roles-row-desc">{{ role.description or "" }}</span>
+            <span class="roles-row-count">{{ entry.user_count }} {{ ui_edit("roles.users_count", "utilisateur(s)") }}</span>
+            <span class="roles-row-perm-count">{{ entry.permissions | length }} {{ ui_edit("roles.permissions_count", "permission(s)") }}</span>
+            <span class="roles-row-caret material-symbols-rounded" aria-hidden="true">expand_more</span>
+          </summary>
+
+          <div class="roles-row-body">
+            {% if role.name == superadmin_role %}
+              <p class="roles-row-locked">
+                {{ ui_edit("roles.superadmin_locked", "Le rôle superadmin détient toutes les permissions et n'est ni modifiable ni supprimable.") }}
+              </p>
+            {% else %}
+              <form method="post" action="/admin/roles/update">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="role_id" value="{{ role.id }}">
+                {% if not role.is_system %}
+                  <div class="ds-field">
+                    <label for="roleName{{ role.id }}">{{ ui_edit("roles.name", "Nom du rôle") }}</label>
+                    <input id="roleName{{ role.id }}" name="name" value="{{ role.name }}" required maxlength="50">
+                  </div>
+                {% endif %}
+                <div class="ds-field">
+                  <label for="roleDescription{{ role.id }}">{{ ui_edit("roles.description", "Description") }}</label>
+                  <input id="roleDescription{{ role.id }}" name="description" value="{{ role.description or '' }}" maxlength="255">
+                </div>
+                <fieldset class="roles-fieldset">
+                  <legend>{{ ui_edit("roles.permissions", "Permissions") }}</legend>
+                  <div class="roles-permissions-grid">
+                    {% for domain, permissions in permissions_by_domain.items() %}
+                      <div class="roles-permissions-domain">
+                        <div class="roles-permissions-domain-title">{{ domain }}</div>
+                        {% for permission in permissions %}
+                          <label class="roles-permissions-item">
+                            <input type="checkbox" name="permissions" value="{{ permission.key }}" {% if permission.key in entry.permissions %}checked{% endif %}>
+                            {{ permission.label }}
+                          </label>
+                        {% endfor %}
+                      </div>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+                <button class="ds-btn ds-btn-gold ds-btn-sm" type="submit">
+                  <span class="material-symbols-rounded" aria-hidden="true">save</span>
+                  {{ ui_edit("roles.update_save", "Enregistrer") }}
+                </button>
+              </form>
+
+              {% set can_delete = not role.is_system and entry.user_count == 0 %}
+              {% if can_delete %}
+                <form method="post" action="/admin/roles/delete" class="roles-delete-form" data-confirm="Supprimer définitivement ce rôle ?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="role_id" value="{{ role.id }}">
+                  <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
+                    <span class="material-symbols-rounded" aria-hidden="true">delete</span>
+                    {{ ui_edit("roles.delete", "Supprimer le rôle") }}
+                  </button>
+                </form>
+              {% elif role.is_system %}
+                <p class="roles-row-locked">{{ ui_edit("roles.system_protected", "Rôle système : suppression impossible.") }}</p>
+              {% else %}
+                <p class="roles-row-locked">{{ ui_edit("roles.attributed_protected", "Suppression impossible : ce rôle est encore attribué à des utilisateurs.") }}</p>
+              {% endif %}
+            {% endif %}
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
