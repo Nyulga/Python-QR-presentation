@@ -27,12 +27,34 @@
 |---|---|---|---|---|---|
 | R0 | Setup + re-vérification inventaire post-merge | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
-| R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ⬜ à revoir |
+| R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ✅ 2026-07-17 |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — Revue R2 (coordinateur, Fable 5)** : ✅ APPROUVÉ sans correctif.
+  Lot le plus sensible de la mission, exécuté avec rigueur ET process respecté
+  (committé, suite complète CONFIRMÉE 847 passed/0 skipped — les rappels R1 ont
+  porté). Vérifié : consigne D5 appliquée (import catalogue → `produits.importer`,
+  admin Legacy → `legacy.administrer`, aucun rôle seedé) ;
+  `SYSTEM_ROLE_DEFAULT_PERMISSIONS` = source unique alignée sur le seed corrigé
+  (sans `produits.importer` admin) verrouillée par test ; fix login mobile propre
+  (`mobile.acces`, refus journalisé dédié) ; `require_mobile_role` supprimé sans
+  résidu (grep vide) ; hors-guards traités (`find_for_export` sans tuple en
+  domaine, `enregistrer_controles_mobile` → `produits.modifier`) ; reports R3/R4
+  explicites et légitimes (drapeaux d'affichage, validation création utilisateur) ;
+  UNE seule assertion existante modifiée = renommage d'événement d'observabilité
+  (`access_denied_role`→`access_denied_permission`), pas un droit ;
+  `ANNEXE_ROUTE_PERMISSION_R2.md` prête pour la matrice R5. Re-vérifié : 39 tests
+  ciblés verts (rbac routes, security events, contrat mobile, séries), ruff
+  propre, bump 1.15.0 complet.
+  **Arbitrage coordinateur (question posée par l'exécuteur)** : `/mobile/csv/import`
+  RESTE sur `scan.utiliser` — c'est le flux de scans par lot de l'APK (opérateurs
+  terrain), pas une surface d'import de fichiers au sens D5 ; le durcir casserait
+  le mobile 1.1.2 (invariant mission). Réexamen prévu au C4 (contrat mobile 1.2).
+  Feu vert R3.
 
 - **2026-07-17 — R2 (exécuteur, Opus 4.8)** : bascule des guards et des routes vers
   les permissions, **iso-comportement des 3 rôles système**. **Version 1.14.0 →
