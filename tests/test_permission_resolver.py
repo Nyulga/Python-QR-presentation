@@ -12,10 +12,20 @@ from __future__ import annotations
 
 import logging
 
+from sqlalchemy import text
+
 from app.domain.models import Role, RolePermission
 from app.domain.permissions import ALL_PERMISSIONS
 from app.domain.repositories import RoleRepository
 from app.domain.services.permission_resolver import PermissionResolver
+
+
+def _reset_roles(db) -> None:
+    """Repart d'une table ``roles`` vide (le listener conftest sème les 3 rôles
+    système à ``create_all`` ; ces tests unitaires veulent un contenu maîtrisé)."""
+    db.execute(text("DELETE FROM role_permissions"))
+    db.execute(text("DELETE FROM roles"))
+    db.flush()
 
 
 def test_superadmin_has_every_permission():
@@ -77,6 +87,7 @@ def _seed_role(db, name: str, permissions: tuple[str, ...], *, is_system: bool =
 
 def test_permission_map_and_resolver_over_repository(db_session):
     """La carte issue du repository alimente correctement le résolveur (SQLite)."""
+    _reset_roles(db_session)
     _seed_role(db_session, "superadmin", (), is_system=True)
     _seed_role(
         db_session,
@@ -102,6 +113,7 @@ def test_permission_map_and_resolver_over_repository(db_session):
 def test_resolver_snapshot_ignores_later_db_writes(db_session):
     """Cache par requête : le résolveur construit ne voit pas une permission
     ajoutée en base après coup (il faut reconstruire à la requête suivante)."""
+    _reset_roles(db_session)
     _seed_role(db_session, "controle", ("qc.effectuer",))
     resolver = PermissionResolver(RoleRepository(db_session).permission_map())
     assert not resolver.has("controle", "qc.administrer")

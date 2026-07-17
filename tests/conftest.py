@@ -12,11 +12,46 @@ import os
 import sys
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import get_settings
+from app.domain.models import Base
+from app.domain.permissions import SYSTEM_ROLE_DEFAULT_PERMISSIONS
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _seed_system_roles_after_create(target, connection, **kw):
+    """Amorce les 3 rôles système (RBAC) juste après ``create_all``, sur TOUTE base
+    de test (SQLite ou MariaDB testcontainers).
+
+    Les tests ne rejouent pas la migration 0021 (ils créent le schéma via
+    ``Base.metadata.create_all``) : sans ce seed, la table ``roles`` serait vide et
+    le résolveur refuserait tout aux rôles ``admin``/``operateur`` (le superadmin
+    est court-circuité). On reproduit ici EXACTEMENT le seed de la migration
+    (``SYSTEM_ROLE_DEFAULT_PERMISSIONS``). Idempotent (skip si déjà peuplé) et
+    silencieux si la table ``roles`` n'a pas été créée par ce ``create_all``.
+    """
+
+    created = {t.name for t in (kw.get("tables") or [])}
+    if "roles" not in created and "role_permissions" not in created:
+        return
+    if connection.execute(text("SELECT COUNT(*) FROM roles")).scalar():
+        return
+    for name, permissions in SYSTEM_ROLE_DEFAULT_PERMISSIONS.items():
+        connection.execute(
+            text("INSERT INTO roles (name, is_system) VALUES (:name, 1)"),
+            {"name": name},
+        )
+        for permission in permissions:
+            connection.execute(
+                text(
+                    "INSERT INTO role_permissions (role_id, permission) "
+                    "SELECT id, :permission FROM roles WHERE name = :name"
+                ),
+                {"permission": permission, "name": name},
+            )
 
 # Posé AVANT que les tests n'importent les routes : beaucoup de modules capturent
 # ``settings = get_settings()`` au niveau module (à l'import), donc une variable

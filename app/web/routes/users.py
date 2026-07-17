@@ -36,7 +36,7 @@ _logger = logging.getLogger(__name__)
 
 @router.get("/users", name="users")
 async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
     users_repository = UserRepository(db)
@@ -59,7 +59,7 @@ async def users(request: Request, msg: str = "", db: Session = Depends(get_db)):
 async def users_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
     username = str(form.get("username", "")).strip()
@@ -78,7 +78,7 @@ async def users_save(request: Request, db: Session = Depends(get_db)):
 async def users_reset_password(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -116,7 +116,7 @@ async def users_reset_password(request: Request, db: Session = Depends(get_db)):
 async def users_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
     if isinstance(user, RedirectResponse):
         return user
 

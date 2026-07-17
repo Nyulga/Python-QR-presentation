@@ -20,7 +20,6 @@ from app.domain.constants import (
     QUALITY_OK,
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
 )
@@ -59,7 +58,7 @@ async def quality(
     page: int = 1,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -163,7 +162,7 @@ async def quality_passed(
     page: int = 1,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -227,7 +226,7 @@ async def quality_failed(
     db: Session = Depends(get_db),
 ):
     """Page dédiée : produits « Non conforme » (contrôle qualité KO)."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -274,7 +273,7 @@ async def quality_failed(
 async def quality_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -296,7 +295,7 @@ async def quality_save(request: Request, db: Session = Depends(get_db)):
 async def quality_history_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
 

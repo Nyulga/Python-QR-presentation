@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.core.security import ApiError, csrf_token, normalize_serial
+from app.core.security import csrf_token, normalize_serial
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
@@ -56,12 +56,6 @@ def mobile_session_payload(request: Request, user: User, categories: CategoryRep
         "system_field_options": settings_repo.product_system_field_options(),
         "site_url": str(request.base_url),
     }
-
-
-def require_mobile_role(user: User, roles: tuple[str, ...]) -> User:
-    if user.role not in roles:
-        raise ApiError(403, "Acces refuse.")
-    return user
 
 
 def mobile_base_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:

@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.15.0
+
+**feat(RBAC) : bascule des guards et des routes vers les permissions (mission « rôles personnalisables », Lot R2).**
+
+Les gardes d'accès ne comparent plus des tuples de rôles figés mais des
+**permissions** métier résolues par `PermissionResolver`. Objectif tenu :
+**aucun changement de comportement pour les 3 rôles système** (superadmin / admin /
+operateur) — c'est le critère de non-régression du lot.
+
+- **Guards** (`app/core/auth.py`, `app/web/routes/access_control.py`) : les gardes
+  web et API acceptent un paramètre `permission="…"`. Le résolveur est construit
+  **une fois par requête** (carte rôle→permissions chargée en 1 requête, mémorisée
+  sur `request.state`) ; le superadmin est court-circuité. Refus journalisé
+  `access_denied_permission` (même canal que `access_denied_role`).
+- **Bascule mécanique des 28 fichiers de routes** (web + API) : chaque
+  `SCAN_ROLES` / `ADMIN_ROLES` / `("superadmin",)` remplacé par SA permission
+  (table complète dans `docs/ai/missions/ANNEXE_ROUTE_PERMISSION_R2.md`). Cas
+  dynamiques traités : `/products/create` (scan d'un n° = `scan.utiliser`, création
+  libre = `produits.creer`) ; préférences perso mobile (layout, mot de passe) =
+  authentifié seul. `require_mobile_role` supprimé (son rôle est désormais couvert
+  par `require_api_user(permission=…)`).
+- **Fix critique login mobile** (`app/api/routes/auth.py`) : l'accès à l'app mobile
+  est conditionné à la permission `mobile.acces` (au lieu des 3 rôles en dur) — un
+  rôle personnalisé qui la détient peut se connecter (UI opérateur). Les 3 rôles
+  système la conservent.
+- **Consigne D5 respectée** : import catalogue (`referentiel.py`) → `produits.importer`
+  et admin Legacy (`legacy_admin.py`) → `legacy.administrer` — deux permissions
+  accordées à AUCUN rôle seedé (superadmin only).
+- **Hors guards** : `SerialGenerationRepository.find_for_export` ne compare plus de
+  rôle en dur (booléen `can_export_any` résolu de `series.generer` par l'appelant) ;
+  renommage produit à la volée (`enregistrer_controles_mobile`) → `produits.modifier`.
+- **Constantes** : `ADMIN_ROLES` / `SCAN_ROLES` retirées de tous les guards de
+  routes ; conservées et documentées pour les usages d'affichage/menus (Lot R4) et
+  la validation du rôle à la création d'utilisateur (Lot R3).
+- **Tests** : `test_rbac_permissions_routes.py` (rôle custom web/API, login mobile
+  avec/sans `mobile.acces`, `access_denied_permission` journalisé, non-régression
+  des 3 rôles système). Amorçage des rôles système dans les bases de test via un
+  listener `after_create` partagé (les tests ne rejouent pas la migration). Aucune
+  assertion de droits existante modifiée (seul le type d'événement d'un test
+  d'observabilité passe de `access_denied_role` à `access_denied_permission`, comme
+  spécifié). Aucune migration (le schéma RBAC est celui du Lot R1).
+
 ## 1.14.0
 
 **feat(RBAC) : les rôles deviennent des données — modèle, migration 0021 et résolveur (mission « rôles personnalisables », Lot R1).**

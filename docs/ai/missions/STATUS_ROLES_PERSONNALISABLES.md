@@ -27,12 +27,54 @@
 |---|---|---|---|---|---|
 | R0 | Setup + re-vérification inventaire post-merge | Fable 5 (coordinateur) | ✅ livré 2026-07-16 | — (docs only) | — |
 | R1 | Modèle de données + migration 0021 + seed + PermissionResolver | Opus 4.8 | ✅ livré 2026-07-17 | 1.14.0 | ✅ 2026-07-17 (1 correctif) |
-| R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ⬜ à faire | | ⬜ |
+| R2 | Bascule guards + routes + hors-guards vers permissions | Opus 4.8 | ✅ livré 2026-07-17 | 1.15.0 | ⬜ à revoir |
 | R3 | UI gestion des rôles + affectation utilisateurs | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R4 | Menus/templates par permission + API mobile serveur | Sonnet 5 | ⬜ à faire | | ⬜ |
 | R5 | Matrice de non-régression + tests custom + finitions | Sonnet 5 | ⬜ à faire | | ⬜ |
 
 ## Journal
+
+- **2026-07-17 — R2 (exécuteur, Opus 4.8)** : bascule des guards et des routes vers
+  les permissions, **iso-comportement des 3 rôles système**. **Version 1.14.0 →
+  1.15.0** (minor). AUCUNE migration (schéma RBAC = celui du R1).
+  - **Guards** : `require_web_user` / `require_api_user` prennent `permission="…"`
+    (keyword-only) ; résolveur construit 1×/requête (`get_permission_resolver`,
+    cache `request.state`), superadmin court-circuité ; refus →
+    `access_denied_permission`. `require_mobile_role` **supprimé** (subsumé par
+    `require_api_user(permission=…)` — évite le double contrôle).
+  - **28 fichiers de routes** basculés (web + API). Table complète :
+    `ANNEXE_ROUTE_PERMISSION_R2.md`. Cas dynamiques : `/products/create`
+    (`scan.utiliser` si n° scanné, `produits.creer` sinon) ; préférences perso
+    mobile (layout, mot de passe) = authentifié seul.
+  - **Fix critique login mobile** (`api/auth.py`) : `mobile.acces` au lieu des 3
+    rôles en dur. `/mobile/me` idem.
+  - **D5 respectée** : import catalogue → `produits.importer`, admin Legacy →
+    `legacy.administrer` (aucun rôle seedé).
+  - **Hors guards** : `find_for_export` (booléen `can_export_any` résolu de
+    `series.generer`, plus de tuple en domaine) ; `enregistrer_controles_mobile`
+    renommage → `produits.modifier`.
+  - **Constantes** : `ADMIN_ROLES`/`SCAN_ROLES` retirées de TOUS les guards ;
+    conservées + documentées (`constants.py`) pour l'affichage/menus (R4 :
+    `is_admin` contexte, `RolePolicy`, `shortcuts`, `layout`) et la validation du
+    rôle à la création d'utilisateur (R3 : `users.py`).
+  - **Reporté explicitement** : `templating.py` `inline_ui_edit_enabled` (drapeau
+    d'AFFICHAGE — la SÉCURITÉ de l'écriture est déjà sur `/ui-text` →
+    `libelles.editer`) et `RolePolicy.is_admin` → **R4** ; validation rôle
+    `users.py` → **R3**.
+  - **Tests** : `test_rbac_permissions_routes.py` (rôle custom web/API, login
+    mobile avec/sans `mobile.acces`, `access_denied_permission` journalisé,
+    non-régression 3 rôles système). Amorçage des rôles système dans les bases de
+    test via listener `after_create` partagé (conftest, source unique
+    `SYSTEM_ROLE_DEFAULT_PERMISSIONS`) — les tests ne rejouent pas la migration.
+    **1 seule assertion existante modifiée** (observabilité, PAS un droit) :
+    `test_security_events` `access_denied_role` → `access_denied_permission`.
+  - **⚠️ À trancher coordinateur** : `api/product.py` `/mobile/csv/import` était
+    `SCAN_ROLES` et hors périmètre D5 → mappé `scan.utiliser` (non-régressif). Le
+    durcir en `produits.importer` serait une régression volontaire admin/opérateur.
+  - **Validation** : `ruff` propre ; **suite COMPLÈTE VERTE : 847 passed, 0 failed,
+    0 skipped en 33 min 35** (Docker dispo → tous les tests conteneurs MariaDB
+    inclus, dont `test_roles_migration` + `test_alembic_no_drift`).
+  - **Pour le R3** : sélecteur de rôle dynamique (`users.py`) + page CRUD rôles.
 
 - **2026-07-17 — Revue R1 (coordinateur, Fable 5)** : ✅ APPROUVÉ avec 1 correctif
   de fond appliqué par le coordinateur. Qualité du socle excellente : migration

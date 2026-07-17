@@ -95,7 +95,7 @@ async def admin_user_bug_reports(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -130,7 +130,7 @@ async def admin_user_bug_report_detail(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -158,7 +158,7 @@ async def admin_user_bug_report_status(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -177,7 +177,7 @@ async def admin_user_bug_report_link(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -198,7 +198,7 @@ async def admin_user_bug_reports_purge(
 ):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="journal.consulter")
     if isinstance(user, RedirectResponse):
         return user
 

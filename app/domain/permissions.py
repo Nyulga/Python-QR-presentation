@@ -115,6 +115,47 @@ PERMISSION_LABELS: dict[str, str] = {
 }
 
 
+# Permissions accordées par DÉFAUT aux 3 rôles système — reproduction exacte de la
+# cartographie d'origine (ex-``SCAN_ROLES``/``ADMIN_ROLES``) et du seed de la
+# migration 0021. ``superadmin`` n'a AUCUNE ligne : il détient tout par code (le
+# résolveur le court-circuite). Sert de source unique pour amorcer les bases de
+# test (create_all ne rejoue pas la migration) et, plus tard, une éventuelle
+# réinitialisation aux valeurs par défaut. Toute évolution ici doit rester
+# cohérente avec la migration 0021 (verrouillé par les tests).
+_OPERATEUR_DEFAULT_PERMISSIONS: frozenset[str] = frozenset(
+    {
+        "scan.utiliser",
+        "produits.consulter",
+        "qc.effectuer",
+        "logistique.expedier",
+        "mobile.acces",
+        "legacy.consulter",
+    }
+)
+_ADMIN_DEFAULT_PERMISSIONS: frozenset[str] = _OPERATEUR_DEFAULT_PERMISSIONS | frozenset(
+    {
+        "produits.creer",
+        "produits.modifier",
+        "produits.corbeille",
+        "produits.exporter",
+        "series.generer",
+        "series.exporter",
+        "qc.administrer",
+        "fabrication.valider",
+        "logistique.administrer",
+        "facturation.gerer",
+        "referentiel.gerer",
+        "reglages.modifier",
+        "libelles.editer",
+    }
+)
+SYSTEM_ROLE_DEFAULT_PERMISSIONS: dict[str, frozenset[str]] = {
+    "superadmin": frozenset(),  # toutes par code — aucune ligne en base
+    "admin": _ADMIN_DEFAULT_PERMISSIONS,
+    "operateur": _OPERATEUR_DEFAULT_PERMISSIONS,
+}
+
+
 def is_known_permission(permission: str) -> bool:
     """Indique si ``permission`` est une clé déclarée dans le registre.
 

@@ -21,7 +21,6 @@ from app.domain.constants import (
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
     is_missing_article_choice,
@@ -70,7 +69,7 @@ def _product_system_value(form: Any, key: str, options: dict[str, list[str]]) ->
 
 @router.get("/admin", name="admin")
 async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -154,7 +153,7 @@ async def admin_quick_view_save(request: Request, db: Session = Depends(get_db))
     """Enregistre la Vue rapide personnalisée de l'utilisateur."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     # Cases cochées = boutons VISIBLES ; le cas d'usage persiste le complément.
@@ -165,7 +164,7 @@ async def admin_quick_view_save(request: Request, db: Session = Depends(get_db))
 
 @router.get("/dashboard", name="dashboard")
 async def dashboard(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     return redirect_to("/admin", msg=msg)
@@ -175,7 +174,7 @@ async def dashboard(request: Request, msg: str = "", db: Session = Depends(get_d
 async def admin_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
 

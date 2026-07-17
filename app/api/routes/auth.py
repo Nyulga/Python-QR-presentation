@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.auth import require_api_user
+from app.core.auth import get_permission_resolver, require_api_user
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.logging import record_security_event
@@ -54,7 +54,18 @@ async def mobile_login(request: Request, db: Session = Depends(get_db)):
     # ne pas révéler l'existence d'un identifiant par le temps de réponse.
     if not verify_password_or_dummy(password, user.password_hash if user else None):
         raise ApiError(401, "Identifiants incorrects.")
-    if user.role not in ("superadmin", "admin", "operateur"):
+    # RBAC (Lot R2) : l'accès à l'app mobile n'est plus réservé aux 3 rôles système
+    # figés mais conditionné à la permission ``mobile.acces`` — un rôle personnalisé
+    # qui la détient peut se connecter (UI opérateur, décision R-Q2). Les 3 rôles
+    # système la conservent (seed 0021), donc aucun changement pour eux.
+    if not get_permission_resolver(request, db).has(user.role, "mobile.acces"):
+        record_security_event(
+            "access_denied_permission",
+            request=request,
+            username=user.username,
+            user_id=user.id,
+            message=f"Role '{user.role}' sans la permission 'mobile.acces' (login mobile).",
+        )
         raise ApiError(403, "Acces refuse.")
 
     rotate_session(request, user.id, user.session_version)
@@ -63,7 +74,7 @@ async def mobile_login(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/mobile/me", name="api_mobile_me")
 async def mobile_me(request: Request, db: Session = Depends(get_db)):
-    user = require_api_user(request, db)
+    user = require_api_user(request, db, permission="mobile.acces")
     return mobile_session_payload(request, user, CategoryRepository(db))
 
 

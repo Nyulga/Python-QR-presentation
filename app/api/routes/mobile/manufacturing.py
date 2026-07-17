@@ -17,20 +17,18 @@ from app.application.manufacturing import (
     regrouper_bundle_mobile,
     valider_fiches_fabrication_mobile,
 )
-from app.api.routes.mobile_payloads import require_mobile_role
 from app.api.routes.request_parsing import request_data
 from app.api.routes.mobile.manufacturing_payload import _manufacturing_payload
 from app.api.routes.mobile.payload_fields import _mobile_serials
 from app.core.auth import require_api_user
 from app.core.database import get_db
 from app.core.security import ApiError, verify_api_csrf
-from app.domain.constants import SCAN_ROLES
 
 router = APIRouter()
 
 @router.get("/mobile/manufacturing", name="api_mobile_manufacturing")
 async def mobile_manufacturing(request: Request, sns: str = "", db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     return _manufacturing_payload(
         request,
         user,
@@ -43,7 +41,7 @@ async def mobile_manufacturing(request: Request, sns: str = "", db: Session = De
 async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     items = data.get("items")
     if not isinstance(items, list):
         raise ApiError(400, "Liste de fiches fin fabrication manquante.")
@@ -66,7 +64,7 @@ async def mobile_manufacturing_save(request: Request, db: Session = Depends(get_
 async def mobile_manufacturing_stock(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     items = data.get("items")
     if not isinstance(items, list):
         raise ApiError(400, "Liste de produits a mettre en stock manquante.")
@@ -93,7 +91,7 @@ async def mobile_manufacturing_bundle(request: Request, db: Session = Depends(ge
     """
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
     items = data.get("items")
     if not isinstance(items, list):
         raise ApiError(400, "Liste de produits a regrouper manquante.")

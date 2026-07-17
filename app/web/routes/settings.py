@@ -28,7 +28,6 @@ from app.core.security import (
 )
 from app.core.templating import render
 from app.domain.constants import (
-    ADMIN_ROLES,
     UNASSIGNED_PRODUCT,
     is_missing_article_choice,
 )
@@ -132,7 +131,7 @@ def _quality_target_rows(
 async def settings_home_message(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -142,7 +141,7 @@ async def settings_home_message(request: Request, db: Session = Depends(get_db))
 
 @router.get("/settings/interface", name="settings_interface")
 async def settings_interface(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     return redirect_to(
@@ -155,7 +154,7 @@ async def settings_interface(request: Request, msg: str = "", db: Session = Depe
 async def settings_interface_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -167,7 +166,7 @@ async def settings_interface_save(request: Request, db: Session = Depends(get_db
 async def settings_product_fields(
     request: Request, msg: str = "", db: Session = Depends(get_db)
 ):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     return redirect_to(
@@ -178,7 +177,7 @@ async def settings_product_fields(
 
 @router.get("/settings/mirror-sync", name="settings_mirror_sync")
 async def settings_mirror_sync(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     settings_repo = AppSettingRepository(db)
@@ -239,7 +238,7 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
 async def settings_mirror_sync_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     message = enregistrer_sync_miroir(db, form, user)
@@ -253,7 +252,7 @@ async def settings_public_product_sheet(
     product_family_id: int = 0,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
     categories_repo = CategoryRepository(db)
@@ -307,7 +306,7 @@ async def settings_public_product_sheet(
 async def settings_public_base_url_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ("superadmin",))
+    user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     enregistrer_url_publique(db, form, user)
@@ -322,7 +321,7 @@ async def settings_public_base_url_save(request: Request, db: Session = Depends(
 async def settings_nameplate_identity_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
     enregistrer_identite_plaque(db, form, user)
@@ -337,7 +336,7 @@ async def settings_nameplate_identity_save(request: Request, db: Session = Depen
 async def settings_public_product_sheet_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
     try:
@@ -374,7 +373,7 @@ async def settings_quality_controls(
     reference_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
     categories_repo = CategoryRepository(db)
@@ -464,7 +463,7 @@ async def settings_quality_controls(
 async def settings_quality_controls_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -499,7 +498,7 @@ async def settings_quality_controls_save(request: Request, db: Session = Depends
 async def settings_quality_controls_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
     deleted, label = supprimer_regle_qc(db, form, user)
@@ -538,7 +537,7 @@ def _redir_qc_scope(form: Any, msg: str) -> RedirectResponse:
 async def settings_qc_procedure_upload(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
     rule_id = filter_int(form.get("rule_id", 0))
@@ -556,7 +555,7 @@ async def settings_qc_procedure_upload(request: Request, db: Session = Depends(g
 async def settings_qc_procedure_delete(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="qc.administrer")
     if isinstance(user, RedirectResponse):
         return user
     rule_id = filter_int(form.get("rule_id", 0))
@@ -569,7 +568,7 @@ async def settings_qc_procedure_delete(request: Request, db: Session = Depends(g
 async def qc_procedure_pdf(rule_id: int, request: Request, db: Session = Depends(get_db)):
     # Accessible à tout utilisateur connecté (l'opérateur consulte la procédure
     # pendant le contrôle), pas seulement aux admins.
-    user = require_web_user(request, db, ("superadmin", "admin", "operateur"))
+    user = require_web_user(request, db, permission="qc.effectuer")
     if isinstance(user, RedirectResponse):
         return user
     pdf = QualityControlRuleRepository(db).get_procedure_pdf(rule_id)
@@ -611,7 +610,7 @@ def _clients_response(request: Request, db: Session, user: Any, message: str):
 
 @router.get("/settings/clients", name="settings_clients")
 async def settings_clients(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
     return render(request, "settings/clients.html", _clients_context(db, user, msg))
@@ -621,7 +620,7 @@ async def settings_clients(request: Request, msg: str = "", db: Session = Depend
 async def settings_clients_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
 

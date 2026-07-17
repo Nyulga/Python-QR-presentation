@@ -34,6 +34,16 @@ MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
 # Prefixe du numero d'un bon de livraison persiste (expedition logistique).
 DELIVERY_NOTE_SERIAL_PREFIX = "BL"
 
+# RBAC (mission « rôles personnalisables ») : les GUARDS de routes ne comparent
+# plus ces tuples — ils sont passés aux permissions (Lot R2). Ces deux constantes
+# ne subsistent que pour des usages d'AFFICHAGE et de VALIDATION encore alignés sur
+# les 3 rôles système, à migrer dans des lots dédiés :
+#   - ``is_admin`` de contexte template (menus, badges) → Lot R4 (helper user_can) ;
+#   - visibilité des raccourcis / modules de tableau de bord (``shortcuts.py``,
+#     ``layout.py``) et ``RolePolicy.is_admin`` (tuiles mobile) → Lot R4 ;
+#   - validation du rôle choisi à la création d'un utilisateur (``users.py``) →
+#     Lot R3 (sélecteur de rôle dynamique).
+# Ne PAS les réintroduire dans un guard de route.
 ADMIN_ROLES = ("superadmin", "admin")
 SCAN_ROLES = ("superadmin", "admin", "operateur")
 

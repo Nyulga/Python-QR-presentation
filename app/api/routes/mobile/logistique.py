@@ -20,7 +20,7 @@ from app.application.logistique import (
     logistique_displayed_custom_fields,
     logistique_system_fields,
 )
-from app.api.routes.mobile_payloads import mobile_base_payload, require_mobile_role
+from app.api.routes.mobile_payloads import mobile_base_payload
 from app.api.routes.request_parsing import request_data
 from app.api.routes.mobile.payload_fields import (
     _mobile_logistique_error,
@@ -31,7 +31,6 @@ from app.api.routes.mobile.payload_fields import (
 from app.core.auth import require_api_user
 from app.core.database import get_db
 from app.core.security import csrf_token, normalize_serial, verify_api_csrf
-from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import (
     BundleRepository,
     CategoryRepository,
@@ -82,7 +81,7 @@ def _logistique_context_payload(
 
 @router.get("/mobile/logistique/context", name="api_mobile_logistique_context")
 async def mobile_logistique_context(request: Request, sns: str = "", db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="logistique.expedier")
     return _logistique_context_payload(request, user, db, _mobile_serials(sns))
 
 
@@ -98,7 +97,7 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     """
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="logistique.expedier")
 
     products = ProductRepository(db)
     bundle_repo = BundleRepository(db)
@@ -185,7 +184,7 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/mobile/bundle/list", name="api_mobile_bundle_list")
 async def mobile_bundle_list(request: Request, db: Session = Depends(get_db)):
-    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    require_api_user(request, db, permission="logistique.expedier")
     bundles = BundleRepository(db).list_bundles(50)
     return {
         "bundles": [
@@ -202,7 +201,7 @@ async def mobile_delivery_note_photos(serial: str, request: Request, db: Session
     Permet à l'app d'afficher combien de photos existent déjà pour ce BL et de
     construire les URL de vignette (``/logistique/delivery-note/photo/{id}``,
     servies par l'intranet — accès authentifié)."""
-    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    require_api_user(request, db, permission="logistique.expedier")
     repo = DeliveryNoteRepository(db)
     note = repo.find_by_serial(normalize_serial(serial))
     if note is None:
@@ -239,7 +238,7 @@ async def mobile_delivery_note_photo_add(
     """
     form = await request.form()
     verify_api_csrf(request, form)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="logistique.expedier")
 
     note = DeliveryNoteRepository(db).find_by_serial(normalize_serial(serial))
     if note is None:

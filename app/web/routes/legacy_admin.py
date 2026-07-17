@@ -55,7 +55,7 @@ def _repo() -> SqlLegacyImportRepository | None:
 
 def _guard(request: Request, db: Session):
     """Superadmin requis (D5) — renvoie l'utilisateur ou une redirection/403."""
-    return require_web_user(request, db, ("superadmin",))
+    return require_web_user(request, db, permission="legacy.administrer")
 
 
 @router.get("/legacy/imports", name="legacy_imports")

@@ -18,13 +18,11 @@ from app.core.security import (
     verify_api_csrf,
 )
 from app.domain.constants import (
-    ADMIN_ROLES,
     FINISHED_MANUFACTURING_STATUS,
     MANUFACTURING_SHEET_STATUS,
     NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
     UNASSIGNED_STATUS,
@@ -60,7 +58,6 @@ from app.api.routes.mobile_payloads import (
     _selected_category,
     mobile_base_payload,
     mobile_product_payload,
-    require_mobile_role,
 )
 from app.api.routes.request_parsing import request_data
 
@@ -105,7 +102,7 @@ async def api_product(request: Request, sn: str = "", db: Session = Depends(get_
 
 @router.get("/admin-scan", name="api_admin_scan")
 async def api_admin_scan(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    user = require_api_user(request, db)
+    user = require_api_user(request, db, permission="scan.utiliser")
     serial = normalize_serial(sn)
     if not serial:
         raise ApiError(400, "Aucun numero.")
@@ -115,7 +112,7 @@ async def api_admin_scan(request: Request, sn: str = "", db: Session = Depends(g
 
 @router.get("/mobile/scan/check", name="api_mobile_scan_check")
 async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    user = require_api_user(request, db)
+    user = require_api_user(request, db, permission="scan.utiliser")
     serial = normalize_serial(sn)
     if not serial:
         raise ApiError(400, "Aucun numero.")
@@ -195,7 +192,7 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
 async def mobile_scan_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_api_user(request, db)
+    user = require_api_user(request, db, permission="scan.utiliser")
     items = data.get("items")
     if not isinstance(items, list):
         items = [data]
@@ -214,7 +211,7 @@ async def mobile_scan_save(request: Request, db: Session = Depends(get_db)):
 async def mobile_csv_import(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_api_user(request, db)
+    user = require_api_user(request, db, permission="scan.utiliser")
     csv_text = str(data.get("csv", ""))
     if not csv_text.strip():
         raise ApiError(400, "CSV vide.")
@@ -238,7 +235,7 @@ async def mobile_csv_import(request: Request, db: Session = Depends(get_db)):
 async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="scan.utiliser")
 
     products = ProductRepository(db)
     categories = CategoryRepository(db)
@@ -401,7 +398,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/mobile/products", name="api_mobile_products")
 async def mobile_products(request: Request, db: Session = Depends(get_db)):
-    user = require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    user = require_api_user(request, db, permission="produits.consulter")
     products = ProductRepository(db)
     payload = mobile_base_payload(request, user, CategoryRepository(db))
     payload.update({"products": products.active_list(), "stats": products.stats()})
@@ -412,7 +409,7 @@ async def mobile_products(request: Request, db: Session = Depends(get_db)):
 async def mobile_product_trash(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
     verify_api_csrf(request, data)
-    user = require_mobile_role(require_api_user(request, db), ADMIN_ROLES)
+    user = require_api_user(request, db, permission="produits.corbeille")
     products = ProductRepository(db)
     serial = normalize_serial(data.get("serial", ""))
     if not serial:
@@ -433,7 +430,7 @@ async def mobile_product_trash(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/mobile/product/history", name="api_mobile_product_history")
 async def mobile_product_history(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    require_mobile_role(require_api_user(request, db), SCAN_ROLES)
+    require_api_user(request, db, permission="produits.consulter")
     serial = normalize_serial(sn)
     if not serial or not is_valid_serial(serial):
         raise ApiError(400, "Numero de serie invalide.")

@@ -19,6 +19,7 @@ from app.domain.models import SecurityEvent, utc_now
 EVENT_TYPE_CHOICES: tuple[str, ...] = (
     "csrf_invalid",
     "access_denied_role",
+    "access_denied_permission",
     "login_rate_limited",
     "sav_rate_limited",
     "sav_abuse_honeypot",

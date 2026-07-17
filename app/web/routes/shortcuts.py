@@ -26,7 +26,6 @@ from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.core.templating import render
 from app.domain import shortcuts as registry
-from app.domain.constants import SCAN_ROLES
 from app.domain.repositories import UserShortcutRepository
 
 from app.application.raccourcis import enregistrer_raccourcis, reinitialiser_raccourcis
@@ -40,7 +39,7 @@ router = APIRouter()
 async def shortcuts_manage(request: Request, msg: str = "", db: Session = Depends(get_db)):
     """Page de personnalisation : raccourcis actuels + raccourcis ajoutables."""
 
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     repo = UserShortcutRepository(db)
@@ -105,7 +104,7 @@ async def shortcuts_save(request: Request, db: Session = Depends(get_db)):
 
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     raw = _parse_form_preference(form, user.role)
@@ -122,7 +121,7 @@ async def shortcuts_reset(request: Request, db: Session = Depends(get_db)):
 
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="scan.utiliser")
     if isinstance(user, RedirectResponse):
         return user
     reinitialiser_raccourcis(db, user.id)

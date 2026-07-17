@@ -22,7 +22,6 @@ from app.domain.constants import (
     ADMIN_ROLES,
     QUALITY_OK,
     QUALITY_RESULT_LABELS,
-    SCAN_ROLES,
     UNASSIGNED_PRODUCT,
 )
 from app.domain.repositories import (
@@ -145,7 +144,7 @@ async def products(
     view: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="produits.consulter")
     if isinstance(user, RedirectResponse):
         return user
     is_admin = user.role in ADMIN_ROLES
@@ -249,7 +248,7 @@ async def products_export(
     nouveaux filtres) et les colonnes configurées par l'utilisateur. Généré en
     flux (aucune matérialisation de la liste, cf. audit A02).
     """
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="produits.exporter")
     if isinstance(user, RedirectResponse):
         return user
     search = str(q or "").strip()[:100]
@@ -285,7 +284,7 @@ async def products_print(
     ``PRODUCTS_PRINT_MAX_ROWS`` pour la mémoire (décision Q2 : impression = vue
     navigateur, pas de PDF serveur).
     """
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="produits.exporter")
     if isinstance(user, RedirectResponse):
         return user
     search = str(q or "").strip()[:100]
@@ -327,7 +326,7 @@ async def products_print(
 async def product_columns_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="produits.consulter")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -370,7 +369,7 @@ async def product_columns_save(request: Request, db: Session = Depends(get_db)):
 async def product_trash(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="produits.corbeille")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -386,7 +385,7 @@ async def product_trash(request: Request, db: Session = Depends(get_db)):
 async def product_alert_resolve(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="produits.modifier")
     if isinstance(user, RedirectResponse):
         return user
     try:
@@ -408,7 +407,7 @@ async def product_attributes(
     reference_id: int | str = 0,
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="produits.modifier")
     if isinstance(user, RedirectResponse):
         return user
     settings_repo = AppSettingRepository(db)
@@ -559,8 +558,11 @@ async def product_create(
     db: Session = Depends(get_db),
 ):
     serial = normalize_serial(sn)
-    required_roles = SCAN_ROLES if serial else ADMIN_ROLES
-    user = require_web_user(request, db, required_roles)
+    # Cas dynamique : scanner un n° existant pour l'affecter = opération d'atelier
+    # (scan.utiliser) ; créer un produit sans n° de série = acte d'administration
+    # (produits.creer). Deux permissions distinctes pour le même point d'entrée.
+    required_permission = "scan.utiliser" if serial else "produits.creer"
+    user = require_web_user(request, db, permission=required_permission)
     if isinstance(user, RedirectResponse):
         return user
     is_admin = user.role in ADMIN_ROLES
@@ -650,7 +652,7 @@ async def product_create(
 
 @router.get("/products/history", name="product_history")
 async def product_history(request: Request, sn: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="produits.consulter")
     if isinstance(user, RedirectResponse):
         return user
     serial = normalize_serial(sn)

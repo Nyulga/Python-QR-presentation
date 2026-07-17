@@ -28,7 +28,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
-from app.domain.constants import ADMIN_ROLES, SCAN_ROLES
+from app.domain.constants import ADMIN_ROLES
 from app.domain.labels import bundle_label_pdf, delivery_note_pdf
 from app.domain.repositories import (
     AppSettingRepository,
@@ -75,7 +75,7 @@ async def logistique(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     products = ProductRepository(db)
@@ -184,7 +184,7 @@ async def logistique(
 async def logistique_ship(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     serials = list(dict.fromkeys(s for s in (normalize_serial(v) for v in form.getlist("serial[]")) if s))
@@ -217,7 +217,7 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
 async def logistique_fields_save(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     serials = list(dict.fromkeys(s for s in (normalize_serial(v) for v in form.getlist("serial[]")) if s))
@@ -241,7 +241,7 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
     """
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
 
@@ -335,7 +335,7 @@ async def logistique_delivery_notes(
     request: Request, q: str = "", msg: str = "", db: Session = Depends(get_db)
 ):
     """Consultation / recherche des bons de livraison."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     search_query = str(q or "").strip()[:100]
@@ -364,7 +364,7 @@ async def logistique_delivery_note_pdf(request: Request, serial: str, db: Sessio
     « / ») et le téléchargement PDF répond « Bon de livraison introuvable »
     (recette prod BUG-8). Starlette matche les routes dans l'ordre de déclaration.
     """
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     clean = normalize_serial(serial)
@@ -394,7 +394,7 @@ async def logistique_delivery_note_pdf(request: Request, serial: str, db: Sessio
 async def logistique_delivery_note(
     request: Request, serial: str, msg: str = "", db: Session = Depends(get_db)
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     repo = DeliveryNoteRepository(db)
@@ -422,7 +422,7 @@ async def logistique_delivery_note_photo(
     request: Request, photo_id: int, db: Session = Depends(get_db)
 ):
     """Sert le binaire d'une photo d'emballage (interne, authentifié)."""
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     result = DeliveryNoteRepository(db).get_photo(photo_id)
@@ -439,7 +439,7 @@ async def logistique_delivery_note_photo_add(
     """Ajoute une (ou plusieurs) photo(s) d'emballage à un bon de livraison (web)."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     clean = normalize_serial(serial)
@@ -475,7 +475,7 @@ async def logistique_delivery_note_photo_delete(
     """Supprime une photo d'emballage (retour vers le bon de livraison)."""
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     supprimer_photo_bon_livraison(db, user, photo_id)
@@ -489,7 +489,7 @@ async def logistique_delivery_note_photo_delete(
 async def logistique_delivery_note_delete(request: Request, serial: str, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="logistique.administrer")
     if isinstance(user, RedirectResponse):
         return user
     info = supprimer_bon_livraison(db, user, serial)
@@ -500,7 +500,7 @@ async def logistique_delivery_note_delete(request: Request, serial: str, db: Ses
 
 @router.get("/logistique/bundle/{serial}", name="logistique_bundle")
 async def logistique_bundle(request: Request, serial: str, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     bundle = BundleRepository(db).find_by_serial(normalize_serial(serial))
@@ -539,7 +539,7 @@ async def logistique_bundle(request: Request, serial: str, msg: str = "", db: Se
 async def logistique_bundle_delete(request: Request, serial: str, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, ADMIN_ROLES)
+    user = require_web_user(request, db, permission="logistique.administrer")
     if isinstance(user, RedirectResponse):
         return user
     info = supprimer_bundle(db, user, serial)
@@ -550,7 +550,7 @@ async def logistique_bundle_delete(request: Request, serial: str, db: Session = 
 
 @router.get("/logistique/bundle/{serial}/qr.svg", name="logistique_bundle_qr")
 async def logistique_bundle_qr(request: Request, serial: str, db: Session = Depends(get_db)):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     clean = normalize_serial(serial)
@@ -567,7 +567,7 @@ async def logistique_bundle_qr(request: Request, serial: str, db: Session = Depe
 async def logistique_bundle_label(
     request: Request, serial: str, copies: str = "1", db: Session = Depends(get_db)
 ):
-    user = require_web_user(request, db, SCAN_ROLES)
+    user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
     clean = normalize_serial(serial)
