@@ -438,3 +438,33 @@ Contrat `MOBILE_API_1_2.md` complet et adossé aux tests ; capacités exposées 
 migrations 0023(/0024) montantes ET descendantes testées sur MariaDB ;
 tests 1-7 verts ; bump 1.22.0 + CHANGELOG ; commit(s) sur la branche (JAMAIS
 d'amend) ; pas de push (revue coordinateur).
+
+### Addendum C4 — décision PO 2026-07-18 (ADDITIF, ne rouvre pas le gel Codex)
+
+Le PO a acté côté mobile : **écran de scan UNIQUE** + **fonction retour/SAV au
+scan d'un produit expédié**. Conséquences C4 (toutes additives, zéro impact
+APK 1.1.2) :
+
+1. **Table de routage scan dans le contrat** : `docs/api/MOBILE_API_1_2.md`
+   documente la table COMPLÈTE `next_action` → écran (source :
+   `scan_status_payload`, `app/domain/services/product_import_service.py:210-252`)
+   pour que Codex construise l'écran unique. AUCUNE valeur `next_action`
+   existante ne change (`Expédié` reste `view_product` — compat 1.1.2).
+2. **Retour/SAV** : PAS de nouveau statut, PAS d'endpoint dédié — les statuts
+   `SAV`/`Réparé` existent déjà (`app/domain/constants.py:65-79`, déjà
+   accessibles opérateur). Le endpoint batch de transition de statut (décision
+   figée n°2) doit couvrir la transition `Expédié → SAV` avec un champ
+   OPTIONNEL `motif` (texte libre borné, journalisé via `ProductLogger`),
+   permission `scan.utiliser` (alignée sur `/mobile/product/save`,
+   `app/api/routes/product.py:239`).
+3. **Champ additif scan** : quand `statut == Expédié`, la réponse scan ajoute
+   `secondary_actions: ["return_sav"]` (champ NOUVEAU, ignoré par 1.1.2 ;
+   tests contrat existants inchangés).
+4. **Capacité** : + `scan.return_sav` dans `api_capabilities`.
+5. Tests : transition `Expédié → SAV` (unitaire + batch tout-ou-rien avec
+   motif journalisé prouvé en base), présence de `secondary_actions` pour un
+   produit expédié, absence pour les autres statuts.
+
+Hors périmètre C4 (rappel) : lookup Legacy mobile = mission E ; UX de l'écran
+unique = mission D (Codex).
+
