@@ -470,3 +470,62 @@ APK 1.1.2) :
 Hors périmètre C4 (rappel) : lookup Legacy mobile = mission E ; UX de l'écran
 unique = mission D (Codex).
 
+---
+
+## Brief Lot C5 — Audit complet du portail client — **Opus 4.8 · high**
+
+**Baseline de départ** : v1.22.0, suite **1040/0/0** avec Docker (STATUS §9).
+**Bump : minor → 1.23.0** (des correctifs sont attendus ; si l'audit ne produit
+AUCUN changement de code, bump patch 1.22.1 avec le rapport d'audit seul).
+**Migration : AUCUNE prévue** — toute migration nécessaire = STOP + question au
+coordinateur.
+
+### Mandat
+
+C'est un lot d'AUDIT AVEC PREUVES : chaque affirmation « conforme » doit être
+adossée à un test qui échouerait si elle devenait fausse ; chaque écart devient
+un correctif dans CE lot (ou un STOP si structurel). Aucune vérification sur
+papier. Point de départ obligatoire : la revue multi-agents de la PR #41 (espace
+client) — retrouver ses 8 correctifs dans le code actuel et vérifier qu'aucune
+mission ultérieure (A/B/C1-C4) ne les a régressés.
+
+### Surfaces à auditer et TESTER (fiche mère §C5)
+
+1. **Isolation `apsys_qr_portal`** : aucune lecture/écriture croisée avec la base
+   principale/miroir/legacy depuis le container public ; comptes SQL distincts
+   (la validation C3 le refuse déjà en prod — vérifier le chemin portail).
+2. **Mots de passe** : hashage/politique ; mot de passe temporaire à USAGE
+   UNIQUE + changement forcé au premier login.
+3. **Sessions** : rotation/invalidation (login, logout, changement de mot de
+   passe), fixation de session, rejeu d'un cookie révoqué.
+4. **Cookies** : Secure/HttpOnly/SameSite + préfixe `__Host-`.
+5. **CSRF** lié à la session.
+6. **Rate-limit** IP + compte + session ; refus GÉNÉRIQUES (anti-énumération de
+   comptes ET de numéros de série).
+7. **Multi-tenant** : séparation PARFAITE entre organisations — un compte de
+   l'org A ne voit JAMAIS un produit/BL/document de l'org B, même par URL
+   directe, même via un id deviné.
+8. **Concurrence** : attributions de produits concurrentes (réutiliser
+   `test_grant_concurrence_reelle_un_seul_gagnant` — ⚠️ le rejouer SEUL, jamais
+   en parallèle d'une autre suite testcontainers, cf. STATUS §1.2) ; révocation
+   immédiate d'un droit (l'accès tombe à la requête suivante).
+9. **Fuites** : absence de tokens QR internes dans les réponses portail ;
+   `no-store`/`noindex`/CSP ; journalisation des événements sensibles.
+10. **Anti-lockout** administrateurs (côté intranet « Accès clients »).
+
+### Contraintes
+
+- Worktree `D:\hardening-backend` UNIQUEMENT ; règles communes du présent
+  fichier (pas de push, commit(s) du lot, JAMAIS d'amend, pas de secret).
+- Zéro impact API mobile et web intranet hors périmètre portail : les tests
+  contrat mobiles restent verts SANS modification.
+- Tests concurrents réels sur MariaDB (testcontainers), pas de mock.
+- STATUS : nouvelle section §10 (grille d'audit surface par surface : constat,
+  preuve fichier:ligne, test, verdict conforme/corrigé) + entrée de journal.
+
+### Critère de sortie
+
+Grille d'audit complète avec preuve testée par ligne ; correctifs appliqués et
+testés ; suite complète AVEC Docker **0 failed / 0 skipped** ; `ruff` et
+`bandit` propres ; bump + CHANGELOG ; commit(s) sur la branche, pas de push.
+
