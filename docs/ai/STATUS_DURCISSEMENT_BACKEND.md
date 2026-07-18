@@ -573,3 +573,20 @@ interchangeables.
   aucune dérive. 4 bases/chaînes de migrations cartographiées
   (`schema_validation.py`). Écarts confirmés : voir §4. Zéro question
   bloquante.
+
+## Backlog C7 — points collectés en cours de mission (à intégrer au brief C7)
+
+1. **Timeouts testcontainers explicites par conteneur** (le `TC_MAX_TRIES=300`
+   global de `tests/conftest.py` est un filet ; C7 pose les timeouts propres).
+2. **Test flaky portail** `tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant`
+   (rejouer 3 fois, consigner ; jamais 2 suites testcontainers en parallèle).
+3. **Avertissements de dépréciation** Starlette/httpx (`StarletteDeprecationWarning`
+   testclient) et Passlib.
+4. **Alignement RBAC du bouton « Importer un catalogue »** (décision PO
+   2026-07-18) : `app/templates/product/attributes.html:285` affiche le bouton
+   sur `user.role == "superadmin"` alors que la route
+   `/products/references/import` (`app/web/routes/referentiel.py:224`) vérifie la
+   permission `produits.importer` → remplacer par
+   `user_can("produits.importer")` pour qu'un rôle personnalisé doté de la
+   permission voie le bouton (même arbitrage que le bouton « Gérer les imports
+   Legacy », revue R4 mission B).
