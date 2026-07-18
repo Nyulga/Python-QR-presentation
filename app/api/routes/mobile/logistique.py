@@ -135,13 +135,18 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     ref_map = ReferenceRepository(db).codes_by_ids(
         [row.get("reference_id") for row in rows_by_serial.values()]
     )
+    # Durcissement C4 (N+1) : une seule requête pour TOUTES les valeurs de champs
+    # du lot (au lieu d'un ``values_for_product`` par numéro dans la boucle).
+    values_by_product = field_repo.values_for_products(
+        [int(row["id"]) for row in rows_by_serial.values() if row.get("id")]
+    )
     entries: list[dict[str, object]] = []
     for serial in all_serials:
         row = rows_by_serial.get(serial)
         if not row:
             continue
         ref_info = ref_map.get(row.get("reference_id")) or {}
-        values = field_repo.values_for_product(int(row["id"])) if row.get("id") else {}
+        values = values_by_product.get(int(row["id"]), {}) if row.get("id") else {}
         entries.append(
             {
                 "serial": serial,

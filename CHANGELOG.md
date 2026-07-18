@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.22.0
+
+**feat(mobile) : contrat API mobile 1.2 — pagination, batchs idempotents, N+1 — mission C, Lot C4.**
+
+Contrat complet : `docs/api/MOBILE_API_1_2.md` (consommé par le futur Lot D5
+Android). **Zéro régression APK 1.1.2** (tests contrat existants verts sans
+modification). Migration `0023` (idempotence) ; aucun index `0024` (les requêtes
+chaudes utilisent déjà PRIMARY / l'index `serial`, cf. EXPLAIN au STATUS §C4).
+
+- **Pagination curseur de `/api/mobile/products`** (capacité
+  `products.cursor_pagination`) : **réponse legacy par défaut** (compat 1.1.2) ;
+  pagination OPT-IN (`?cursor=`/`?paginated=1`/`?limit=`) renvoyant une page de
+  50 max + `next_cursor` opaque signé + `has_more`. Un changement de filtre
+  invalide le curseur → 400 `cursor_invalid`. Keyset `id DESC` (sans dérive).
+- **Endpoints batch** (format de réponse unique `{status, results[]}`, atomicité
+  PAR INVARIANT MÉTIER) :
+  - `POST /api/mobile/batch/scan/check` (capacité `batch.scan_check`) : lecture,
+    succès **partiel**, un résultat par élément ;
+  - `POST /api/mobile/batch/status` (capacité `batch.status_transition`) :
+    transition d'un lot homogène **tout-ou-rien** (cible `stock` en 1.2), un
+    élément invalide ⇒ aucune écriture. Nouveau routeur `mobile_batch.py`
+    DISTINCT du sous-paquet `mobile` (contrat de routes figé intact).
+- **Idempotence** (capacité `idempotency.v1`) : en-tête `Idempotency-Key` (UUID),
+  scope (utilisateur, endpoint), rétention 7 jours. Rejeu → réponse d'origine à
+  l'identique ; même clé + corps différent → 409 `idempotency_payload_mismatch` ;
+  clé expirée → 409 `idempotency_key_expired`. Table `idempotency_keys`
+  (migration 0023) ; écriture dans la même transaction que l'opération.
+- **`api_capabilities`** : ajout de `products.cursor_pagination`,
+  `batch.scan_check`, `batch.status_transition`, `idempotency.v1` (login ET
+  `/me`, additif, distinct des permissions RBAC).
+- **N+1 éliminés** (preuve par comptage de requêtes) : construction du bon de
+  livraison (`/mobile/ship`) et de la fiche de fin de fabrication
+  (`/mobile/manufacturing/save`) — une requête de lot (`values_for_products`) au
+  lieu d'une par produit.
+- **`ApiError`** gagne un `error_code` machine STABLE (additif au message) exposé
+  dans la réponse JSON quand fourni ; erreurs historiques inchangées.
+- **Retour SAV au scan (addendum C4, décision PO 2026-07-18, additif)** : la
+  réponse de scan d'un produit **expédié** ajoute `secondary_actions:
+  ["return_sav"]` (`next_action` inchangé = `view_product`, compat 1.1.2) ; le
+  batch de transition de statut accepte `target="return_sav"` (Expédié → SAV,
+  `motif` optionnel journalisé) ; capacité `scan.return_sav` ; table de routage
+  `next_action` → écran documentée au contrat §9.
+- Tests : `tests/test_mobile_products_pagination.py`,
+  `tests/test_mobile_idempotency.py`, `tests/test_mobile_batch.py`,
+  `tests/test_mobile_n1_queries.py`, `tests/test_mobile_batch_mariadb.py`
+  (atomicité prouvée en base + migration 0023 up/down).
+
 ## 1.21.0
 
 **feat(hardening) : configuration de production fail-closed et supply-chain — mission C, Lot C3.**

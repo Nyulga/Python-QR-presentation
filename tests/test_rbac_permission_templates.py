@@ -294,7 +294,13 @@ def test_mobile_login_payload_has_additive_rbac_fields(templates_client):
     assert resp.status_code == 200
     payload = resp.json()
     assert payload["is_superadmin"] is False
-    assert payload["api_capabilities"] == ["rbac.permissions"]
+    # `api_capabilities` est ADDITIF (R4) : la capacité historique reste annoncée ;
+    # le Lot C4 en ajoute (pagination, batchs, idempotence, retour SAV — décisions
+    # figées avec Codex). On vérifie donc la présence, pas une égalité figée.
+    assert "rbac.permissions" in payload["api_capabilities"]
+    assert {"products.cursor_pagination", "batch.status_transition", "idempotency.v1"} <= set(
+        payload["api_capabilities"]
+    )
     assert set(payload["permissions"]) == {
         "scan.utiliser",
         "produits.consulter",
@@ -333,7 +339,10 @@ def test_mobile_me_payload_also_has_additive_fields(templates_client):
     assert me.status_code == 200
     payload = me.json()
     assert payload["is_superadmin"] is False
-    assert payload["api_capabilities"] == ["rbac.permissions"]
+    # Champ additif (cf. test login) : présence de la capacité historique + celles
+    # ajoutées par C4, jamais une égalité figée.
+    assert "rbac.permissions" in payload["api_capabilities"]
+    assert "scan.return_sav" in payload["api_capabilities"]
     assert "produits.creer" in payload["permissions"]
     assert "utilisateurs.gerer" not in payload["permissions"]
 

@@ -144,6 +144,15 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = 100 * 1024 * 1024
     public_max_request_body_bytes: int = 1 * 1024 * 1024
     login_max_body_bytes: int = 64 * 1024
+    # Durcissement C4 — contrat API mobile 1.2.
+    # `mobile_products_page_size` : taille de page de la pagination curseur de
+    # `/api/mobile/products` (décision figée Codex = 50, bornée serveur).
+    # `idempotency_retention_days` : durée de vie d'une clé d'idempotence
+    # (décision figée = 7 jours ; au-delà → 409 `idempotency_key_expired`, jamais
+    # de ré-exécution silencieuse — une commande plus vieille passe en
+    # réconciliation manuelle). Cf. docs/api/MOBILE_API_1_2.md.
+    mobile_products_page_size: int = 50
+    idempotency_retention_days: int = 7
     session_max_age_seconds: int = 8 * 60 * 60
     login_attempts_per_window: int = 5
     login_window_seconds: int = 5 * 60

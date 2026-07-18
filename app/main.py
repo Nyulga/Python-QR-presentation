@@ -234,7 +234,13 @@ async def service_worker():
 @app.exception_handler(ApiError)
 async def api_error_handler(request: Request, exc: ApiError):
     if request.url.path.startswith("/api/"):
-        return JSONResponse({"error": exc.message}, status_code=exc.status_code)
+        body: dict[str, str] = {"error": exc.message}
+        # Durcissement C4 : code machine stable additif (cursor_invalid, 409
+        # idempotence…) exposé UNIQUEMENT quand la route en fournit un. Les erreurs
+        # historiques (error_code None) gardent leur payload {"error": ...} exact.
+        if exc.error_code:
+            body["error_code"] = exc.error_code
+        return JSONResponse(body, status_code=exc.status_code)
     return PlainTextResponse(exc.message, status_code=exc.status_code)
 
 

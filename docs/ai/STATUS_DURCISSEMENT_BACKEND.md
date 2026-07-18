@@ -21,7 +21,7 @@ après revue.
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | ✅ approuvé 2026-07-18 (sans correctif) |
-| C4 | Contrats API mobile et performances | Opus 4.8 | brief émis | — | — |
+| C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | — |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
@@ -410,7 +410,166 @@ interchangeables.
   pytest 9.1.1**. Aucun conteneur orphelin avant le run (vérifié
   `docker ps`), aucune contention rencontrée cette fois.
 
+## 9. Lot C4 — Contrats API mobile et performances (livré 2026-07-18, v1.22.0)
+
+Contrat complet publié : **`docs/api/MOBILE_API_1_2.md`** (chaque affirmation
+adossée à un test), consommé par le futur Lot D5 Android (Codex). Décisions
+figées avec Codex (`MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md`) appliquées
+telles quelles. **Zéro régression APK 1.1.2** : les tests contrat mobiles
+existants (dont `test_api_mobile_split` qui fige les routes du sous-paquet
+`mobile`) passent SANS modification.
+
+### 9.1 Ce qui a changé
+
+- **Pagination curseur `/api/mobile/products`** (capacité
+  `products.cursor_pagination`) : **réponse legacy par défaut** (compat 1.1.2,
+  aucun champ curseur) ; pagination **opt-in** dès `?cursor=`/`?paginated=1`/
+  `?limit=` → page de 50 max (bornée serveur) + `next_cursor` **opaque signé**
+  (`itsdangerous`, `app/domain/services/mobile_cursor.py`) + `has_more`. Keyset
+  `id DESC` (`ProductRepository.active_page`, `id < pivot`) = pas de dérive. Un
+  changement de filtre invalide le curseur (empreinte des filtres) → 400
+  `cursor_invalid`.
+- **Endpoints batch** (nouveau routeur `app/api/routes/mobile_batch.py`, monté
+  sur `/api` mais **DISTINCT** du sous-paquet `mobile` dont le contrat de routes
+  est figé — d'où zéro impact 1.1.2). Format de réponse **unique**
+  `{status, results[]}` (`client_item_id`/`serial`/`status`/`error_code`/
+  `message`), atomicité **par invariant métier** :
+  - `POST /mobile/batch/scan/check` (`batch.scan_check`) : lecture, succès
+    **partiel**, un résultat par élément dans l'ordre d'entrée ;
+  - `POST /mobile/batch/status` (`batch.status_transition`) : transition d'un lot
+    homogène **tout-ou-rien** (`target="stock"` en 1.2 — préconditions de
+    `mettre_en_stock_mobile` réutilisées), un élément invalide ⇒ **aucune
+    écriture**. Use-cases : `app/application/mobile_batch/`.
+  - **Arbitrage de périmètre** (documenté au contrat §3.2) : la 1.2 livre la
+    cible `stock` du `batch.status_transition` ; d'autres cibles pourront
+    s'ajouter de façon **additive** sans casser le contrat. Les autres invariants
+    (QC atomique par produit/partiel entre produits, expédition tout-ou-rien,
+    photos idempotentes) restent portés par les endpoints **existants** (contrat
+    §3.3), inchangés — la revue Codex du 2026-07-16 les a validés tels quels.
+- **Idempotence** (`idempotency.v1`) : en-tête `Idempotency-Key` (UUID), scope
+  **(utilisateur, endpoint)**, rétention **7 jours**. Table `idempotency_keys`
+  (migration **0023**), modèle `IdempotencyKey`, repo
+  `IdempotencyRepository`, orchestration `app/application/idempotence`
+  (`execute_idempotent`) : la ligne d'idempotence est écrite dans la **même
+  transaction** que l'opération (`commit` unique — atomicité). Rejeu → réponse
+  d'origine **octet à octet** (stockée, pas recalculée) ; même clé + corps
+  différent → 409 `idempotency_payload_mismatch` ; clé expirée → 409
+  `idempotency_key_expired` (jamais de ré-exécution silencieuse). Concurrence :
+  l'unicité `(scope, endpoint, clé)` sérialise deux rejeux (le perdant annule ses
+  écritures et rejoue le gagnant).
+- **`api_capabilities`** (login ET `/me`) : ajout de `products.cursor_pagination`,
+  `batch.scan_check`, `batch.status_transition`, `idempotency.v1` — additif,
+  distinct des permissions RBAC.
+- **`ApiError`** gagne un `error_code` machine STABLE (optionnel, additif au
+  message), exposé dans la réponse JSON quand fourni ; les erreurs historiques
+  (1.1.2) gardent leur payload `{"error": …}` exact.
+- **Addendum C4 — retour/SAV au scan (décision PO 2026-07-18, additif)** :
+  intégré à ce lot. `scan_status_payload` ajoute
+  `secondary_actions: ["return_sav"]` **uniquement** pour un produit « Expédié »
+  (`next_action` reste `view_product` — aucune valeur existante ne change, compat
+  1.1.2). Le batch `POST /mobile/batch/status` accepte `target="return_sav"`
+  (Expédié → `SAV`, tout-ou-rien, `motif` optionnel borné 500 c. **journalisé par
+  produit**, motif d'item prioritaire sur motif de lot), permission
+  `scan.utiliser`. Pas de nouveau statut ni d'endpoint (SAV déjà en
+  `constants.py`). Capacité `scan.return_sav`. Table de routage `next_action` →
+  écran publiée au contrat §9. Tests : `test_services.py` (2 : présence/absence de
+  `secondary_actions`), `test_mobile_batch.py` (3 : transition + rejet
+  tout-ou-rien + `secondary_actions` au scan), `test_mobile_batch_mariadb.py`
+  (1 : tout-ou-rien + motif journalisé prouvé en base).
+
+### 9.2 Performances (N+1) — mesure avant/après
+
+Deux N+1 éliminés (une requête de lot `values_for_products` au lieu d'un
+`values_for_product` par produit) :
+
+- **Expédition** (`/mobile/ship`) : construction des entrées du bon de livraison ;
+- **Fin de fabrication** (`/mobile/manufacturing/save`) : construction de la
+  fiche persistée.
+
+Preuve par comptage SQL (`tests/test_mobile_n1_queries.py`). Mesure sur
+`/mobile/manufacturing/save` (SELECT sur `product_custom_field_values`) :
+
+| N produits validés | Avant (double boucle) | Après (C4) |
+|---|---|---|
+| 3 | ~2·N (pente 2/produit) | **5** (pente 1/produit) |
+| 6 | ~2·N | **8** |
+
+La pente est passée de **2 lectures/produit** à **1** : la construction de fiche
+n'émet plus qu'**une** requête de lot (le `+cste` du tableau), la lecture
+résiduelle (1/produit) étant une validation `missing_required_labels` distincte,
+hors périmètre de ce correctif (candidate C7). La primitive `values_for_products`
+est prouvée O(1) requête (`test_values_for_products_is_single_query`).
+
+### 9.3 Index (EXPLAIN) — pas de migration 0024
+
+`EXPLAIN` sur MariaDB 11.4 des requêtes chaudes mobiles (500 produits, ~2 %
+supprimés) :
+
+| Requête | `type` | `key` | Verdict |
+|---|---|---|---|
+| Page keyset (`deleted_at IS NULL AND id < pivot ORDER BY id DESC LIMIT 51`) | `range` | `PRIMARY` | Optimal (range sur la PK). |
+| Première page (`deleted_at IS NULL ORDER BY id DESC LIMIT 51`) | `index` | `PRIMARY` | Optimal (`rows`=51, LIMIT sur la PK). |
+| `active_by_serials` (`serial IN (...)`) | `range` | `serial` | Optimal (index `serial` existant). |
+
+Les requêtes chaudes utilisent **déjà** la clé primaire et l'index `serial`
+existant → **aucun index supplémentaire justifié**, migration **0024 non
+créée** (conforme au brief : index « SI justifiés par EXPLAIN »).
+
+### 9.4 Validation empirique
+
+- Tests C4 (tous verts) : `test_mobile_products_pagination.py` (7),
+  `test_mobile_idempotency.py` (6), `test_mobile_batch.py` (6),
+  `test_mobile_n1_queries.py` (2) — SQLite ; `test_mobile_batch_mariadb.py` (5) —
+  **MariaDB** : atomicité tout-ou-rien prouvée EN BASE (rejet ⇒ aucune écriture),
+  succès persisté, rejeu idempotent appliqué **une seule fois**, QC partiel entre
+  produits, migration 0023 up/down (table + unicité + index).
+- Non-régression contrat mobile : `test_api_mobile_split`, `test_mobile_workflows`,
+  `test_api_product`, `test_mobile_references_contract`, `test_api_auth`,
+  `test_mobile_logistique`, `test_mobile_resolve_token` → **52 passed** sans
+  modification. `test_alembic_no_drift` + `test_schema_validation` (29 tables) →
+  **5 passed** (MariaDB) : modèle ↔ migration 0023 cohérents.
+- `ruff check app scripts tests` propre ; `bandit -r app -c pyproject.toml -ll`
+  « No issues identified ».
+- **Suite complète AVEC Docker : voir entrée de journal ci-dessous.**
+
 ## Journal
+
+- **2026-07-18 — C4 (exécuteur, Opus 4.8)** : contrats API mobile 1.2 +
+  performances livrés. **Version 1.21.0 → 1.22.0** (minor). **Migration 0023**
+  (idempotence) ; **aucune 0024** (EXPLAIN : requêtes chaudes déjà sur PRIMARY /
+  index `serial`, §9.3). Détail §9. Décisions figées avec Codex appliquées telles
+  quelles ; **addendum C4 (retour/SAV au scan, décision PO 2026-07-18) intégré**.
+  Contrat publié `docs/api/MOBILE_API_1_2.md` (chaque affirmation adossée à un
+  test). Nouveaux modules : `mobile_cursor` (curseur signé), `IdempotencyKey`/
+  `IdempotencyRepository` + `application/idempotence` (transaction unique
+  opération+idempotence), `application/mobile_batch`, routeur `mobile_batch.py`
+  (DISTINCT du sous-paquet `mobile` figé). N+1 ship + fiche fab → lecture de lot.
+  - **Zéro régression APK 1.1.2** : contrat mobile **52/52** sans modification
+    (dont `test_api_mobile_split`, routes figées). **2 tests R4**
+    (`test_rbac_permission_templates.py`) figeaient `api_capabilities ==
+    ["rbac.permissions"]` (égalité exacte) → mis à jour en **présence** (le champ
+    est ADDITIF par décision Codex ; capacités additives = rétrocompatibles, un
+    APK ignore les noms inconnus) : ce n'est PAS une régression de contrat APK,
+    c'est l'assertion de test qui figeait une valeur que le lot fait sciemment
+    croître.
+  - Tests C4 : pagination (7), idempotence (6), batch (9 dont 3 return_sav),
+    N+1 (2), `scan_status_payload`/secondary_actions (2) — SQLite ;
+    `test_mobile_batch_mariadb.py` (6) — **MariaDB** : atomicité tout-ou-rien
+    prouvée EN BASE (stock + return_sav), rejeu idempotent appliqué une seule
+    fois, QC partiel entre produits, migration 0023 up/down.
+  - `ruff` propre, `bandit -r app -c pyproject.toml -ll` « No issues identified »,
+    `compileall` propre. `test_alembic_no_drift` + `test_schema_validation`
+    (29 tables) verts (MariaDB) : modèle ↔ migration 0023 cohérents.
+  - **Suite complète AVEC Docker : 1040 passed / 0 failed / 0 skipped en 41 min
+    01** (1008 baseline C3 + 32 tests C4) — DoD tenue. Historique des runs, en
+    toute transparence : run 1 = 2 échecs (les 2 assertions R4 d'égalité exacte
+    `api_capabilities` ci-dessus, 0 skipped) → corrigées ; run 2 = 1 échec =
+    `test_grant_concurrence_reelle_un_seul_gagnant` (portail), **deadlock MariaDB
+    1213 sous contention** — le flaky documenté au C0 §1.2, hors périmètre C4
+    (aucun code portail touché), **rejoué vert en isolation** (84 s) ; run 3
+    (Docker au calme, aucun conteneur orphelin) = **1040/0/0 propre**. Premier
+    commit = lot complet ; toute suite = commit de suite (JAMAIS d'amend, consigne
+    de brief). Pas de push (revue coordinateur).
 
 - **2026-07-18 — Revue coordinateur C3 (Fable 5) : APPROUVÉE, zéro correctif.**
   Rejeux empiriques : suite complète AVEC Docker sur pytest 9.1.1 rejouée par le
