@@ -21,7 +21,7 @@ après revue.
 | C1 | Numéros métier transactionnels | Opus 4.8 | ✅ livré 2026-07-17 | 1.19.0 | ✅ approuvé 2026-07-17 (sans correctif) |
 | C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | ✅ approuvé 2026-07-18 (sans correctif) |
-| C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | — |
+| C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | ✅ approuvé 2026-07-18 (1 correctif documentaire coordinateur) |
 | C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
@@ -533,6 +533,31 @@ créée** (conforme au brief : index « SI justifiés par EXPLAIN »).
 - **Suite complète AVEC Docker : voir entrée de journal ci-dessous.**
 
 ## Journal
+
+- **2026-07-18 — Revue coordinateur C4 (Fable 5) : APPROUVÉE, 1 correctif
+  documentaire.** Rejeux empiriques : suite complète AVEC Docker rejouée par le
+  coordinateur → **1040 passed / 0 failed / 0 skipped en 46 min 25** (identique
+  à la livraison) ; tests ciblés C4 rejoués (60/60 dont les 6 MariaDB —
+  atomicité tout-ou-rien prouvée en base, rejeu idempotent appliqué une seule
+  fois, migration 0023 up/down) ; **contrat APK 1.1.2 : 52/52 verts et les 7
+  fichiers de tests contrat INTACTS (diff vide)** — critère n°1 tenu ; `ruff`
+  propre ; `bandit` « No issues identified ». Lecture intégrale :
+  `mobile_cursor` (curseur signé, empreinte de filtres, `itsdangerous` déjà en
+  dépendance → `--frozen` sain), `application/idempotence` (transaction unique,
+  course concurrente par unicité + rollback/rejeu, purge opportuniste),
+  `application/mobile_batch` (validation complète AVANT toute écriture),
+  `active_page` (keyset `limit+1`), migration 0023, handler `ApiError.error_code`
+  additif. Modification des 2 tests R4 jugée LÉGITIME (égalité stricte →
+  présence : le champ `api_capabilities` est additif par conception). Absence de
+  0024 validée (EXPLAIN §9.3 : PRIMARY/index `serial`).
+  - **Correctif coordinateur (docs)** : les décisions figées mentionnaient
+    « affectation d'un lot = tout-ou-rien » ; la 1.2 ne livre pas d'endpoint
+    batch d'affectation (liste de capacités figée sans `batch.assign`) et
+    `/mobile/scan/save` est intouchable (1.1.2). Ajout au contrat §3.3 de la
+    ligne « Affectation d'un lot de scans » (comportement réel 1.1.2 : résultats
+    par élément, commit unique) + note de périmètre, et entrée « (bis) » au
+    canal Codex demandant confirmation (`batch.assign` additif si D5 en a
+    besoin). Aucun correctif de code.
 
 - **2026-07-18 — C4 (exécuteur, Opus 4.8)** : contrats API mobile 1.2 +
   performances livrés. **Version 1.21.0 → 1.22.0** (minor). **Migration 0023**

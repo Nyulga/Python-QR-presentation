@@ -170,6 +170,15 @@ et fait partie du contrat 1.2 (pas de changement de comportement) :
 | Fin de fabrication en lot | `POST /api/mobile/manufacturing/save` | Succès partiel par produit. |
 | Expédition (bundle/BL) | `POST /api/mobile/ship` | **Tout-ou-rien** (un BL cohérent ou rien). |
 | Photos de BL | `POST /api/mobile/delivery-note/{serial}/photo` | Indépendantes, idempotentes par nature. |
+| Affectation d'un lot de scans | `POST /api/mobile/scan/save` (`items[]`) | **Comportement 1.1.2 inchangé** : résultats par élément, commit UNIQUE du lot (les éléments valides sont enregistrés même si d'autres échouent). |
+
+> **Note de périmètre (revue coordinateur C4)** : les décisions figées du
+> 2026-07-16 mentionnaient une affectation de lot « tout-ou-rien ». La 1.2 ne
+> livre PAS de nouvel endpoint batch d'affectation (la liste de capacités figée
+> n'en annonçait pas) et ne peut pas changer `/mobile/scan/save` sans casser la
+> 1.1.2. Si le Lot D5 a besoin d'une affectation atomique, elle s'ajoutera de
+> façon **additive** (nouvelle cible ou endpoint + capacité `batch.assign`) —
+> à confirmer par Codex dans le canal partagé.
 
 *Test de l'invariant QC (partiel entre produits) prouvé en base* :
 `tests/test_mobile_batch_mariadb.py::test_quality_save_partial_between_products`.

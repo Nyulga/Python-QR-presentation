@@ -348,6 +348,8 @@ coordinateur).
 
 ## Brief Lot C4 — Contrats API mobile et performances — **Opus 4.8 · high**
 
+> ✅ C4 livré (`3690730`, v1.22.0) et revu/approuvé le 2026-07-18 (1 correctif documentaire coordinateur : contrat §3.3 affectation de lot).
+
 **Baseline de départ** : v1.21.0, suite 1008/0/0 avec Docker (pytest 9.1.1).
 **Bump : minor → 1.22.0.** C'est le lot le plus lourd de la mission : prends le
 temps de lire la fiche mère §C4 EN ENTIER et le canal
