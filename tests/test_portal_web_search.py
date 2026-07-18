@@ -222,6 +222,26 @@ def test_fiche_refus_uniforme_inconnu_autre_entreprise_revoque():
             assert response.headers["location"] == "/client?result=notfound"
 
 
+def test_revocation_immediate_mid_session_tombe_a_la_requete_suivante():
+    """Révocation immédiate (audit C5, surface 8) : un droit révoqué PENDANT
+    une session active rend la fiche — accessible à l'instant t — générique dès
+    la requête SUIVANTE (spec §8 : le droit est revérifié à chaque affichage),
+    sans casser la session elle-même."""
+    with portal_app(**readers()) as (env, client):
+        access = grant_product(env)
+        do_login(client)
+        url = f"/client/assets/{access.portal_asset_id}"
+        assert client.get(url).status_code == 200  # droit actif : fiche rendue
+        # L'admin révoque le droit alors que la session client reste vivante.
+        env.services.assets.revoke(access.id, organization_id=env.organization.id)
+        # Requête suivante, MÊME URL opaque, MÊME session : refus générique.
+        response = client.get(url)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/client?result=notfound"
+        # La session n'est PAS cassée par la perte du droit : l'espace reste ouvert.
+        assert client.get("/client").status_code == 200
+
+
 def test_fiche_sans_session_redirige_login():
     with portal_app(**readers()) as (env, client):
         access = grant_product(env)

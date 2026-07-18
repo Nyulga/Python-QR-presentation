@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.22.1
+
+**audit(portail) : audit complet de l'espace client avec preuves — mission C, Lot C5.**
+
+Audit de sécurité exhaustif du portail client (`apsys_qr_portal`) sur les 10
+surfaces de la fiche mère §C5, en partant de la revue multi-agents de la PR #41
+(v1.6.1). **Résultat : conformité intégrale, aucun écart de comportement de
+production.** Les 8 correctifs de la PR #41 sont tous présents et non régressés
+par les missions A/B/C1-C4 (grep + lecture directe + rejeu du test de
+concurrence). Le bump est un **patch** (et non un minor) : l'audit n'a produit
+AUCUN changement de code de production — seuls sont ajoutés des tests de
+verrouillage (« regression locks ») et la grille d'audit `STATUS §10`.
+
+Trois invariants réels étaient vrais dans le code mais n'étaient couverts par
+aucun test dédié ; ils sont désormais verrouillés (un test échouerait si
+l'invariant devenait faux) :
+
+- **Fixation de session** (`test_session_fixation_cookie_arbitraire_non_honore`) :
+  un cookie de session inventé n'ouvre aucune session ; la connexion émet via
+  `Set-Cookie` un token aléatoire choisi par le serveur, jamais celui présenté
+  par le client.
+- **Rejeu d'un cookie révoqué** (`test_rejeu_cookie_revoque_apres_logout_refuse`) :
+  rejouer le cookie d'une session déconnectée ne rouvre jamais l'accès (la
+  révocation est revérifiée à chaque requête, pas seulement effacée du
+  navigateur).
+- **Révocation immédiate mid-session**
+  (`test_revocation_immediate_mid_session_tombe_a_la_requete_suivante`) : un
+  droit révoqué pendant une session active rend la fiche générique dès la
+  requête suivante, sans casser la session (spec §8, revérification du droit à
+  chaque affichage). Les tests existants ne couvraient que la révocation
+  AVANT connexion.
+
+Aucune migration, aucun changement de schéma, aucun changement de route ou de
+contrat. Détail complet : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §10 (grille
+d'audit surface par surface).
+
 ## 1.22.0
 
 **feat(mobile) : contrat API mobile 1.2 — pagination, batchs idempotents, N+1 — mission C, Lot C4.**

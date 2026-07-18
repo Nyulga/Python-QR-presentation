@@ -532,7 +532,106 @@ créée** (conforme au brief : index « SI justifiés par EXPLAIN »).
   « No issues identified ».
 - **Suite complète AVEC Docker : voir entrée de journal ci-dessous.**
 
+## 10. Lot C5 — Audit complet du portail client (livré 2026-07-18, v1.22.1)
+
+**Mandat** : audit AVEC PREUVES des 10 surfaces de la fiche mère §C5, en partant
+de la revue multi-agents PR #41 (v1.6.1). **Résultat : conformité intégrale du
+portail, AUCUN écart de comportement de production trouvé.** Bump **patch**
+(1.22.1) et non minor : l'audit ne modifie aucun code de production — seuls sont
+ajoutés 3 tests de verrouillage (invariants réels non couverts jusqu'ici) et
+cette grille. Base séparée `apsys_qr_portal`, 3e chaîne Alembic isolée (§2.3),
+servie par `app.public_main` (compte SQL `apsys_portal_public`, moindre
+privilège) ; administration intranet par `app.web.routes.portal_admin`
+(`portail.administrer`, superadmin, compte `apsys_portal_admin`).
+
+### 10.1 Non-régression des 8 correctifs PR #41 (v1.6.1) — point de départ obligatoire
+
+| # | Correctif PR #41 | État actuel (fichier:ligne) | Verdict | Preuve (test) |
+|---|---|---|---|---|
+| 1 | TOCTOU `grant()` — unicité globale, `SELECT … FOR UPDATE` une transaction | `portal_asset_access.py:140-209` (verrou + décision + écriture atomiques) | **CONFORME** | `test_grant_concurrence_reelle_un_seul_gagnant` (MariaDB, 8 threads) — **rejoué SEUL 2026-07-18 : 1 passed (90 s)**, 1 gagnant / 7 conflits |
+| 2 | `revoke()` filtre `organization_id` dans le WHERE | `portal_asset_access.py:224` (`AND organization_id = :org`) | **CONFORME** | `test_asset_access_attribution_recherche_revocation_reactivation`, service `revoke` §198-201 ; grille 10.2 #7-8 |
+| 3 | `create_account` capture `IntegrityError` → `UsernameAlreadyExistsError` | `portal_accounts.py:129-132` | **CONFORME** | `test_accounts_username_unique_en_base`, `test_creation_compte_identifiant_deja_pris_refusee` |
+| 4 | `filter_int` sur `organization_id` (3 routes portal_admin) | `portal_admin.py:345,375,455` (`filter_int(...)`) | **CONFORME** | `test_organization_id_non_numerique_ne_provoque_pas_de_500` |
+| 5 | Mot de passe temporaire keyé par `account_id` en session | `portal_admin.py:100-129` (`_stash`/`_pop_temp_password_for`) | **CONFORME** | `test_deux_creations_sans_recharger_aucun_mot_de_passe_perdu` |
+| 6 | `portal_configured` masque le CTA quand portail absent | `portal_admin.py:180` ; home publique idem | **CONFORME** | `test_page_liste_gere_portail_non_configure` ; `test_home_publique_sans_recherche_anonyme_et_cutover_intact` |
+| 7 | Lien pied de page fiche → `/client` en `portal_view` (pas `/`) | `routes.py:389` (`portal_view=True` coupe `/product?sn=`) | **CONFORME** | `test_fiche_bundle_liens_coupes_et_colonne_piegee_absente` (`href="/product"` absent) |
+| 8 | Intitulé colonne « Mot de passe » (pas « 1re connexion ») | `templates/admin/portal_organization_detail.html` | **CONFORME** | rendu vérifié par `test_creation_compte_affiche_le_temporaire_une_seule_fois` |
+
+**Conclusion 10.1 : les 8 correctifs sont TOUS présents et non régressés** par
+les missions A/B/C1-C4 (vérif. par grep + lecture directe + rejeu réel du test
+de concurrence, le plus critique).
+
+### 10.2 Grille d'audit surface par surface (fiche §C5)
+
+| # | Surface | Constat (fichier:ligne) | Verdict | Preuve (test) |
+|---|---|---|---|---|
+| 1 | **Isolation `apsys_qr_portal`** | `portal_db.py:17` « ne lit ni n'écrit JAMAIS la base principale ni le miroir » ; moteur dédié, comptes SQL distincts par conteneur (`portal_db.py:12-15`) ; validation prod C3 refuse le partage d'identifiants | **CONFORME** | `test_public_main_never_imports_main_database_or_intranet_routes`, `test_portal_web_package_never_imports_main_database_or_intranet_routes`, `test_portal_public_routes_contain_no_raw_sql`, `test_portal_admin_route_contains_no_raw_sql` |
+| 2 | **Mots de passe / temporaire usage unique** | Argon2id réutilisé (`authentication.py:26-30` → `app.core.security`) ; politique 12+/4 classes ; temporaire 16 c. 4 classes mélange `secrets` (`rules.py:136-156`), affiché une fois, jamais journalisé ; `force_password_change` bloque tout `/client*` jusqu'au remplacement | **CONFORME** | `test_generate_temporary_password_conforme_politique`, `test_create_account_temporaire_conforme_et_force_change`, `test_premiere_connexion_force_le_changement_partout`, `test_changement_succes_rotation_et_ancienne_session_morte` (ancien mdp refusé après changement) |
+| 3 | **Sessions : rotation / invalidation / fixation / rejeu** | Rotation à la connexion (`open_session`, token neuf) et après changement (`rotate`, `routes.py:499`) ; invalidation atomique par `session_version` (`portal_accounts.py:177-203`) ; token toujours généré serveur (`rules.py:93`), jamais dérivé d'une entrée client (anti-fixation) ; révocation revérifiée à CHAQUE requête (`sessions.py:103-127`) | **CONFORME** | `test_changement_succes_rotation_et_ancienne_session_morte`, `test_session_invalidee_par_changement_de_mot_de_passe`, `test_logout_revoque_efface_le_cookie_et_protege_par_csrf` + **NOUVEAUX** `test_session_fixation_cookie_arbitraire_non_honore`, `test_rejeu_cookie_revoque_apres_logout_refuse` |
+| 4 | **Cookies Secure/HttpOnly/SameSite + `__Host-`** | `http.py:54-79` : session HttpOnly, `secure=is_production`, SameSite=Lax, Path=/, sans Domain ; préfixe `__Host-apsys-portal` en prod uniquement (A1) ; CSRF cookie idem HttpOnly | **CONFORME** | `test_set_session_cookie_prod_secure_et_host_prefix`, `test_set_csrf_cookie_prod_prefixe_et_secure`, `test_set_session_cookie_dev_pas_secure_pas_host_prefix` |
+| 5 | **CSRF lié à la session** | Double-soumission avant session (`http.py:116-123`) ; jeton HMAC(secret, hash token session) sous session (`http.py:126-142`) — non réutilisable entre comptes | **CONFORME** | `test_session_csrf_token_deterministe_et_lie_a_la_session`, `test_changement_csrf_lie_a_la_session_pas_reutilisable`, `test_login_sans_csrf_refuse`, `test_search_csrf_invalide_refuse` |
+| 6 | **Rate-limit IP+compte+session + refus génériques** | Limiteurs AVANT tout accès base (`routes.py:164-170` login IP+identifiant, `:298-306` recherche session+IP, `:454-458` mdp session) ; refus non écrits en base ; message login UNIQUE (`routes.py:61`), refus recherche = MÊME redirection générique | **CONFORME** | `test_rate_limit_ip_sur_la_connexion`, `test_rate_limit_par_identifiant_independant_de_l_ip`, `test_rate_limit_changement_par_session`, `test_login_reponse_identique_compte_inconnu_et_mauvais_mot_de_passe`, `test_search_rate_limit_reponse_generique_meme_pour_un_droit_valide`, `test_authenticate_compte_inconnu_meme_issue_et_verify_appele` (hash factice A21) |
+| 7 | **Multi-tenant : séparation parfaite** | `resolve_serial` ne rend que le droit ACTIF de l'org du compte (`asset_access.py:58-93`) ; `authorize_view` revérifie org à CHAQUE GET, y compris id opaque d'une autre org (`asset_access.py:95-127`, `routes.py:350`) ; `None` indistinct | **CONFORME** | `test_authorize_view_isolation_stricte_entre_entreprises`, `test_fiche_refus_uniforme_inconnu_autre_entreprise_revoque` (URL directe / id deviné / autre org / révoqué), `test_search_serie_d_une_autre_entreprise_indistinguable` |
+| 8 | **Concurrence + révocation immédiate** | `grant` sérialisé par `FOR UPDATE` (10.1 #1) ; révocation → `is_active=0` revérifié à chaque affichage (l'accès tombe à la requête suivante, session intacte) | **CONFORME** | `test_grant_concurrence_reelle_un_seul_gagnant` (MariaDB, **rejoué seul**) + **NOUVEAU** `test_revocation_immediate_mid_session_tombe_a_la_requete_suivante` ; `test_reinitialisation_mot_de_passe_coupe_les_sessions` (MariaDB) |
+| 9 | **Fuites / entêtes / journalisation** | Sanitisation A9 `fiche.py:19-57` (top/values/payload/items/visible_fields expurgés de `public_token`/`qr_url`) ; `no-store`/`noindex` sur tout `/client*` (`public_main.py:147-161`, redirections/erreurs comprises) ; CSP `default-src 'self'` + `frame-ancestors 'none'` (`middleware.py:82-94`) ; audit structuré `portal_audit_logs` + écho intranet | **CONFORME** | `test_fiche_produit_autorisee_rendue_sans_aucun_token`, `test_sanitize_public_product_expurge_partout`, `test_sanitize_public_bundle_expurge_items_et_colonnes`, `test_espace_avec_session_et_en_tetes_no_store_partout` (redirections incluses), `test_audit_roundtrip_filtres_et_metadata`, `test_journal_portail_visible_sur_la_fiche` |
+| 10 | **Anti-lockout administrateurs (intranet « Accès clients »)** | **Conforme par construction** : `portal_admin` gère UNIQUEMENT des comptes CLIENTS d'une base séparée — il ne touche jamais la table `users` intranet (aucun auto-verrouillage admin possible) ; toute désactivation client/org est RÉVERSIBLE par le superadmin | **CONFORME** | `test_portal_admin_route_contains_no_raw_sql` + isolation d'import (surface 1) ; réversibilité `test_desactivation_reactivation_compte`, `test_bascule_statut_organisation` ; garde superadmin `test_operateur_recoit_403`, `test_anonyme_redirige_vers_connexion` |
+
+### 10.3 Observations non bloquantes (candidates C7, hors mandat C5)
+
+Aucune ne justifie un changement de code dans un lot d'audit à iso-comportement
+(règle commune §8) — signalées pour transparence :
+
+1. **`GET /client/assets/{id}` non rate-limité** : seul le POST de recherche
+   l'est (20/session, 40/IP). Un client authentifié pourrait marteler des UUID
+   aléatoires ; risque réel FAIBLE (UUID4 = 122 bits non devinables, réponse
+   TOUJOURS générique, session valide requise), mais chaque appel écrit une
+   ligne d'audit `asset_view` DENIED → croissance non bornée du journal sous
+   abus. Piste C7 : limiteur session sur l'affichage de fiche, ou plafond des
+   refus. **Question au coordinateur** : traiter en C7 ou acter le risque
+   comme acceptable ?
+2. **SameSite=Lax** (et non `Strict`) sur le cookie de session : choix assumé
+   (A1) pour préserver la navigation QR→portail ; les jetons CSRF couvrent les
+   POST. Aucun changement recommandé.
+3. **Double-soumission CSRF de connexion** : sensible en théorie à une fixation
+   du cookie CSRF anonyme (login CSRF, faible sévérité) ; les actions
+   authentifiées utilisent le jeton lié à la session (non concerné). Documenté,
+   pas de correctif.
+
+### 10.4 Tests ajoutés (verrouillage d'invariants — aucune modif de production)
+
+- `tests/test_portal_web_auth.py` (+2) : `test_session_fixation_cookie_arbitraire_non_honore`,
+  `test_rejeu_cookie_revoque_apres_logout_refuse`.
+- `tests/test_portal_web_search.py` (+1) : `test_revocation_immediate_mid_session_tombe_a_la_requete_suivante`.
+
+Les 3 tournent sur le harness SQLite en mémoire (services portail factices
+injectés — sémantiques SQL prouvées par ailleurs sur MariaDB par
+`test_portal_repositories`). **3 passed** en isolation (2,6 s). Le test de
+concurrence MariaDB a été **rejoué SEUL** (consigne §1.2) : **1 passed (90 s)**.
+
+### 10.5 Validation empirique
+
+- `ruff check` propre (tests modifiés + suite), `bandit -r app -c
+  pyproject.toml -ll` « No issues identified » (aucun code `app/` touché).
+- **Suite complète AVEC Docker : 1043 passed / 0 failed / 0 skipped en 49 min
+  17** (1040 baseline C4 + 3 tests de verrouillage C5) — DoD tenue, aucun skip,
+  aucun flaky (Docker au calme). Reproduit sur pytest 9.1.1.
+
 ## Journal
+
+- **2026-07-18 — C5 (exécuteur, Opus 4.8)** : audit complet du portail client
+  livré. **Version 1.22.0 → 1.22.1** (patch — audit sans changement de code de
+  production). **Aucune migration.** Les 8 correctifs PR #41 confirmés non
+  régressés ; 10 surfaces auditées, TOUTES conformes, chacune adossée à un test
+  (§10.1/§10.2). 3 invariants réels non couverts jusqu'ici verrouillés par de
+  nouveaux tests (fixation de session, rejeu de cookie révoqué, révocation
+  immédiate mid-session — §10.4). Aucun écart de production trouvé (portail déjà
+  durci par la revue 10 agents de la PR #41 + non-régression A/B/C1-C4). 3
+  observations non bloquantes transmises à C7 (§10.3), dont 1 question au
+  coordinateur (rate-limit de `GET /client/assets/{id}`). Test de concurrence
+  MariaDB rejoué SEUL (consigne §1.2) : 1 passed (90 s). `ruff`/`bandit`
+  propres. **Suite complète AVEC Docker : 1043 passed / 0 failed / 0 skipped en
+  49 min 17** (1040 C4 + 3 C5, voir §10.5). Commit sur la branche, pas de push
+  (revue coordinateur).
 
 - **2026-07-18 — Revue coordinateur C4 (Fable 5) : APPROUVÉE, 1 correctif
   documentaire.** Rejeux empiriques : suite complète AVEC Docker rejouée par le
