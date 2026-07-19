@@ -535,6 +535,8 @@ testés ; suite complète AVEC Docker **0 failed / 0 skipped** ; `ruff` et
 
 ## Brief Lot C6 — Legacy DB, imports et charge — **Sonnet 5 · medium**
 
+> ✅ C6 livré (`0966f68`, v1.22.2 — audit sans changement de code de production) et revu/approuvé le 2026-07-19 (1 correctif documentaire coordinateur : tableau des lots). Observations → backlog C7 point 6.
+
 **Baseline de départ** : v1.22.1, suite **1043/0/0** avec Docker (STATUS §10.5).
 **Bump : minor → 1.23.0** (des correctifs sont attendus ; si l'audit ne produit
 AUCUN changement de code de production, bump patch 1.22.2 avec le rapport
@@ -621,4 +623,107 @@ Grille d'audit complète avec preuve testée par ligne ; correctifs appliqués e
 testés ; test de charge consigné (volume, durée, mémoire) ; suite complète AVEC
 Docker **0 failed / 0 skipped** ; `ruff` et `bandit` propres ; bump +
 CHANGELOG ; commit(s) sur la branche, pas de push.
+
+---
+
+## Brief Lot C7 — Qualité, couverture et observabilité — **Sonnet 5 · medium**
+
+**Baseline de départ** : v1.22.2, suite **1050/0/0** avec Docker (STATUS §11.5).
+**Bump : minor → 1.23.0** (ce lot MODIFIE du code, contrairement à C5/C6).
+**Migration : AUCUNE prévue** sur les 4 chaînes — toute migration nécessaire =
+STOP + question au coordinateur (le FULLTEXT Legacy du backlog est explicitement
+HORS périmètre, voir point 6).
+
+### Mandat
+
+Lot d'exécution (pas d'audit) : solder le backlog accumulé pendant la mission
+(STATUS « Backlog C7 », 6 points) + le volet qualité/observabilité de la fiche
+mère §C7. Discipline inchangée : chaque changement de comportement est couvert
+par un test ; iso-comportement PARTOUT ailleurs (intranet, portail, API mobile,
+Legacy) — les tests contrat mobiles 1.1.2 restent verts SANS modification.
+
+### Travaux (dans cet ordre de priorité)
+
+**A. Backlog (STATUS « Backlog C7 », points 1-6) :**
+
+1. **Alignement RBAC du bouton « Importer un catalogue »** (décision PO) :
+   `app/templates/product/attributes.html:285` passe de
+   `user.role == "superadmin"` à `user_can("produits.importer")` — même
+   arbitrage que le bouton Legacy (revue R4 mission B). Test : un rôle
+   personnalisé doté de la permission voit le bouton ; un rôle sans ne le voit
+   pas ; superadmin inchangé.
+2. **Rate-limit de `GET /client/assets/{portal_asset_id}`** (arbitrage
+   coordinateur post-C5) : limiteur PAR SESSION sur l'affichage de fiche
+   portail (`app/portal_web/routes.py:328`), même patron que le limiteur de
+   recherche existant (`search_session_limiter`) ; refus = MÊME redirection
+   générique `notfound` (anti-énumération, pas un 429 distinctif côté client) ;
+   borne généreuse (les navigations légitimes ne doivent JAMAIS la voir).
+   Tests : martèlement au-delà de la borne → générique ; usage normal intact.
+3. **Timeouts testcontainers explicites** : remplacer le filet global
+   `TC_MAX_TRIES=300` de `tests/conftest.py` par une configuration délibérée
+   et documentée par conteneur (démarrage MariaDB sous charge > 120 s vu au
+   C2) ; garder le comportement effectif (pas de retour aux skips sous charge).
+4. **Flaky portail** `test_grant_concurrence_reelle_un_seul_gagnant` (deadlock
+   MariaDB 1213 sous contention, vu aux runs C4 et C6) : stabiliser le TEST
+   sans affaiblir l'invariant (« 1 gagnant, N-1 conflits propres ») — un retry
+   borné sur l'erreur 1213 DANS le test (le deadlock InnoDB entre threads
+   concurrents est un comportement normal du moteur, pas un bug applicatif)
+   est acceptable ; NE PAS modifier le code de production `grant()` sans STOP
+   + question au coordinateur. Rejouer le test 3 fois de suite, consigner.
+5. **Avertissements de dépréciation** Starlette/httpx (TestClient) et Passlib :
+   corriger ce qui relève de NOTRE code d'appel ; si la correction exige un
+   changement de dépendance majeur, documenter et question au coordinateur.
+6. **FULLTEXT Legacy : AUCUN code** — consigner seulement dans le STATUS le
+   seuil de déclenchement retenu (volume cumulé Legacy dépassant nettement
+   ~40 000 lignes ET recherche libre ressentie lente) et la marche à suivre
+   (migration legacy 0002, à cadrer hors mission C). C'est une note, pas un
+   chantier.
+
+**B. Fiche mère §C7 (qualité/couverture/observabilité) :**
+
+7. **Séparation nette des suites** : marqueurs pytest `unit` / `integration`
+   (MariaDB testcontainers) / `concurrency`, câblés dans `pyproject.toml` et
+   documentés (lancer les unitaires seuls doit prendre < 2 min, sans Docker).
+   AUCUN test supprimé ni affaibli ; la CI continue de tout lancer.
+8. **Couverture mesurée en CI** : `pytest --cov` sur les surfaces prioritaires
+   (sécurité/auth, transactions/compteurs C1, portail, API mobile, Legacy) —
+   rapport en artefact CI + seuil indicatif consigné dans le STATUS (PAS de
+   gate bloquant à ce stade : on mesure d'abord, le PO décidera d'un seuil).
+9. **Typage progressif** : `mypy` (ou pyright) en mode strict ciblé sur les
+   NOUVELLES couches de la mission C uniquement (`app/application/idempotence`,
+   `app/application/mobile_batch`, `app/domain/services/mobile_cursor.py`,
+   `app/domain/repositories/idempotency.py`, `app/core/production_config_validation.py`,
+   compteurs C1) — zéro erreur sur ce périmètre, job CI dédié non bloquant pour
+   le reste du code.
+10. **Métriques d'exploitation** : s'appuyer sur le mini-Sentry EXISTANT
+    (`record_system_event`) pour journaliser les événements 413 (corps trop
+    grand) et 429 (rate-limit) côté intranet/API mobile avec leur route — SANS
+    spam (échantillonnage ou dédoublonnage par fenêtre si nécessaire) et SANS
+    aucune donnée sensible (pas de corps de requête, pas d'identifiants).
+    ⚠️ Côté portail public : NE PAS brancher `record_system_event` (isolation
+    F3, décision C3) — les métriques portail restent les logs structurés
+    existants.
+11. **Tests de charge ciblés** (patron du test C6, bornes généreuses
+    anti-dérive, pas des SLA) : login intranet, recherche produits web,
+    `GET /api/mobile/products` paginé (page 50 sur volume ~10k), import
+    catalogue. Consigner durées dans le STATUS.
+
+### Contraintes
+
+- Worktree `D:\hardening-backend` UNIQUEMENT ; règles communes (pas de push,
+  commit(s) du lot, JAMAIS d'amend, pas de secret, aucune IP réelle).
+- Le point 2 touche le portail : rejouer les tests portail concernés + le test
+  de concurrence SEUL ; jamais 2 suites testcontainers en parallèle.
+- Nouvelles dépendances dev éventuelles (`pytest-cov`, `mypy`) : ajout via
+  `uv add --dev` (lock tracké) — AUCUNE dépendance runtime nouvelle.
+- STATUS : nouvelle section §12 (un tableau « point → livré/preuve » pour les
+  11 points ci-dessus) + entrée de journal.
+
+### Critère de sortie
+
+11 points traités ou explicitement arbitrés (avec question au coordinateur si
+STOP) ; tests contrat mobiles 1.1.2 verts SANS modification ; suite complète
+AVEC Docker **0 failed / 0 skipped** ; flaky portail rejoué 3× consigné ;
+`ruff` et `bandit` propres ; bump 1.23.0 + CHANGELOG ; commit(s) sur la
+branche, pas de push.
 
