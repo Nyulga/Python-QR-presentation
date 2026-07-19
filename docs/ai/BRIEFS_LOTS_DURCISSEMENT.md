@@ -474,6 +474,8 @@ unique = mission D (Codex).
 
 ## Brief Lot C5 — Audit complet du portail client — **Opus 4.8 · high**
 
+> ✅ C5 livré (`aae8e0e`, v1.22.1 — audit sans changement de code de production) et revu/approuvé le 2026-07-19 (2 correctifs documentaires coordinateur : tableau des lots + arbitrage §10.3-1 → backlog C7 point 5).
+
 **Baseline de départ** : v1.22.0, suite **1040/0/0** avec Docker (STATUS §9).
 **Bump : minor → 1.23.0** (des correctifs sont attendus ; si l'audit ne produit
 AUCUN changement de code, bump patch 1.22.1 avec le rapport d'audit seul).
@@ -528,4 +530,95 @@ mission ultérieure (A/B/C1-C4) ne les a régressés.
 Grille d'audit complète avec preuve testée par ligne ; correctifs appliqués et
 testés ; suite complète AVEC Docker **0 failed / 0 skipped** ; `ruff` et
 `bandit` propres ; bump + CHANGELOG ; commit(s) sur la branche, pas de push.
+
+---
+
+## Brief Lot C6 — Legacy DB, imports et charge — **Sonnet 5 · medium**
+
+**Baseline de départ** : v1.22.1, suite **1043/0/0** avec Docker (STATUS §10.5).
+**Bump : minor → 1.23.0** (des correctifs sont attendus ; si l'audit ne produit
+AUCUN changement de code de production, bump patch 1.22.2 avec le rapport
+d'audit seul — même règle que C5). **Migration : AUCUNE prévue** sur les 4
+chaînes (principale, mirror, portal, legacy) — toute migration nécessaire =
+STOP + question au coordinateur.
+
+### Mandat
+
+Même discipline que C5 : lot d'AUDIT AVEC PREUVES sur le périmètre Legacy
+(mission A, base `apsys_qr_legacy`). Chaque affirmation « conforme » est
+adossée à un test qui échouerait si elle devenait fausse ; chaque écart devient
+un correctif dans CE lot (ou un STOP si structurel). Le module est récent et a
+déjà des garde-fous (pagination `_PER_PAGE` sur `/legacy`, `max_rows` et
+troncature des champs à l'import) — le mandat est de PROUVER qu'ils tiennent,
+et de combler ce qui manque.
+
+### État réel (repères vérifiés par le coordinateur)
+
+- Module : `app/application/legacy/imports.py`, `app/domain/legacy_db.py`,
+  `app/domain/legacy_repositories/`, routes `app/web/routes/legacy_admin.py`
+  (analyze/confirm/delete, permission `legacy.administrer`) et
+  `legacy_consult.py` (consultation paginée + `/legacy/rows/{row_id}` +
+  `POST /legacy/report-error`, permission `legacy.consulter`).
+- Le signalement d'erreur réutilise la table `user_bug_reports` EXISTANTE de la
+  base principale (pas de table dédiée).
+- C2 a posé les limites de corps HTTP/uploads globales ; C3 valide en prod que
+  les comptes SQL legacy sont distincts.
+
+### Surfaces à auditer et TESTER (fiche mère §C6)
+
+1. **Isolation `apsys_qr_legacy`** : aucune lecture/écriture croisée avec la
+   base principale/miroir/portail depuis le module Legacy ; moteur et comptes
+   SQL dédiés ; le container public n'a AUCUN identifiant legacy ; tests
+   d'import interdits (même patron que
+   `test_public_main_never_imports_main_database_or_intranet_routes`).
+2. **Cycle import/remplacement/suppression** : un jeu de données importé,
+   remplacé puis supprimé laisse la base dans un état cohérent (pas de lignes
+   orphelines, compteurs justes) ; la suppression est bien bornée au dataset
+   visé.
+3. **Bornes d'import XLSX/CSV** : taille DÉCOMPRESSÉE bornée (anti zip-bomb —
+   un XLSX minuscule qui gonfle en mémoire doit être refusé proprement) ET
+   nombre de lignes borné (`max_rows` : vérifier la valeur, le comportement au
+   dépassement, et que le refus est propre, pas un 500) ; troncature des champs
+   sans erreur.
+4. **Pagination de la consultation** : impossible d'obtenir une réponse non
+   paginée (paramètres `page` hostiles : 0, négatif, énorme, non numérique) ;
+   taille de page bornée côté serveur.
+5. **Requêtes non indexées** : EXPLAIN sur les requêtes de recherche/filtres de
+   `legacy_consult` avec un volume réaliste — si un index manque, STOP +
+   question au coordinateur (ce serait une migration legacy 0002, non prévue).
+6. **Test de charge** : import réel de plusieurs DIZAINES de milliers de lignes
+   (générées, pas de données client) sur MariaDB testcontainers — durée
+   d'import raisonnable et bornée en mémoire, consultation/recherche fluides
+   ensuite (le PO a validé la mission A sur ~37 400 lignes réelles : viser cet
+   ordre de grandeur).
+7. **Bouton de signalement** (`POST /legacy/report-error`) : aucune injection
+   de contexte (le contenu de la ligne legacy ne peut pas forger/altérer le
+   rapport ni exécuter quoi que ce soit au rendu), aucune fuite inter-base
+   (le rapport écrit dans `user_bug_reports` ne doit véhiculer aucun
+   identifiant sensible legacy non prévu), CSRF et permission vérifiés.
+8. **RBAC des deux routes** : `legacy.consulter` (tous rôles) vs
+   `legacy.administrer` (superadmin) — vérifier les gardes réels sur CHAQUE
+   route (y compris delete et confirm) et qu'un rôle personnalisé sans la
+   permission ne voit ni n'atteint rien.
+
+### Contraintes
+
+- Worktree `D:\hardening-backend` UNIQUEMENT ; règles communes du présent
+  fichier (pas de push, commit(s) du lot, JAMAIS d'amend, pas de secret, aucune
+  donnée client réelle dans les tests — données générées).
+- Zéro impact API mobile, portail client et web intranet hors périmètre
+  Legacy : les tests contrat mobiles restent verts SANS modification.
+- Tests sur MariaDB testcontainers pour tout ce qui touche la sémantique SQL ;
+  ⚠️ jamais 2 suites testcontainers en parallèle (STATUS §1.2) ; le test de
+  charge peut être long — le journaliser avec sa durée.
+- STATUS : nouvelle section §11 (grille d'audit surface par surface : constat,
+  preuve fichier:ligne, test, verdict conforme/corrigé) + entrée de journal.
+  Observations non bloquantes → backlog C7.
+
+### Critère de sortie
+
+Grille d'audit complète avec preuve testée par ligne ; correctifs appliqués et
+testés ; test de charge consigné (volume, durée, mémoire) ; suite complète AVEC
+Docker **0 failed / 0 skipped** ; `ruff` et `bandit` propres ; bump +
+CHANGELOG ; commit(s) sur la branche, pas de push.
 
