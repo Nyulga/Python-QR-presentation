@@ -816,7 +816,188 @@ sont TOUS traités par ce lot (grille §12.1, points 1-6). Aucun report.
   `test_mobile_products_pagination.py`, `test_services.py`) : verts, **aucune
   modification** de ces fichiers dans ce lot.
 
+## 13. Lot C8 — Recette et livraison (DERNIER lot, livré 2026-07-19, v1.23.1)
+
+**Mandat** : recette globale de la branche `hardening/backend-post-rbac`
+(C0→C7, v1.18.0 → v1.23.0) et préparation de la livraison. Ce lot NE MERGE
+PAS — la PR unique vers `main` est ouverte par le coordinateur après revue.
+**Résultat : iso-comportement total, AUCUN correctif de code de production
+nécessaire** — un gap de méthodologie de test a été trouvé et comblé (chaîne
+mirror, §13.2), zéro régression de comportement applicatif. **Bump patch**
+(1.23.1), conforme au mandat (recette/doc/tests, aucun code app/ modifié).
+
+### 13.1 Rapport de recette — DoD backend (PO) → preuve
+
+| # | Critère DoD | Preuve |
+|---|---|---|
+| 1 | Aucun numéro métier réutilisable ou concurrent | C1 (`document_counters`, verrou `FOR UPDATE`, migration 0022 seedée au MAX+1) ; **reconfirmé ce lot** par `test_recette_migration_0021_vers_head_puis_retour_avec_donnees_representatives` sur un jeu représentatif de 111 lignes AVEC trous de numérotation volontaires (§13.2) |
+| 2 | Aucun corps HTTP chargé sans limite | C2 (`BodyLimitMiddleware`, plafonds intranet/public/login dédié) + C7 (413 journalisés côté intranet, isolation F3 préservée côté public) |
+| 3 | Portail client audité et isolé | C5 (audit 10 surfaces, 8 correctifs PR #41 non régressés) + C7 (rate-limit `GET /client/assets/{id}`) — suite portail rejouée ce lot (§13.4) |
+| 4 | Configuration de production fail-closed | C3 (`production_config_validation.py`, câblé au lifespan des 2 apps) — documenté PROD_CHECKLIST §4bis ce lot |
+| 5 | API mobile paginée et batchée | C4 (curseur opaque, 2 endpoints batch, idempotence migration 0023) — contrat 1.1.2 non modifié, preuve §13.3 |
+| 6 | Aucun problème Bandit moyen/élevé | `bandit -r app -c pyproject.toml -ll` : « No issues identified » (rejoué ce lot) |
+| 7 | Aucune vulnérabilité runtime connue | `pip-audit` (via `uv run --with pip-audit`, scope = dépendances RÉELLES du projet, pas un environnement éphémère isolé) : **No known vulnerabilities found** (seul `apsys-qr-intranet` lui-même skippé, package local non publié — normal) ; Security CI (Gitleaks/Trivy/Bandit) verte sur le dernier push (§13.4) |
+| 8 | Suite complète et migrations vertes | Suite complète AVEC Docker : voir §13.5 ; 4 chaînes de migrations vertes (principale 0021→head→0021 + mirror/portal/legacy upgrade head), détail §13.2 |
+
+### 13.2 Test de migration depuis un état représentatif
+
+**Chaîne principale** (`test_recette_migration_0021_vers_head_puis_retour_avec_donnees_representatives`,
+`tests/test_recette_migration_c8.py`) : upgrade jusqu'à `0021` (état
+main/NAS post missions A+B) → peuplement GÉNÉRÉ représentatif (**111
+lignes** : 60 produits, 27 bons de livraison sur 30 créés — 3 supprimés dont
+le DERNIER —, 18 fiches de fabrication sur 20 — 2 supprimées dont la
+DERNIÈRE —, 14 bundles sur 15 — 1 supprimé) → `alembic upgrade head` (0022
+puis 0023, un seul saut, comme en prod) → **vérifications** :
+- `document_counters` seedé exactement au MAX des serials SURVIVANTS + 1 par
+  type (`delivery_note: 28`, `manufacturing_sheet: 19`, `bundle: 15`) —
+  jamais au total créé, ce qui aurait autorisé une collision future si le
+  dernier numéro d'un type avait été supprimé (cas couvert délibérément) ;
+- `idempotency_keys` (0023) créée ;
+- **zéro perte ni duplication** de donnée métier pendant l'upgrade (comptage
+  exact des 4 tables avant/après) ;
+- `alembic downgrade` complet → `0021` : `document_counters` et
+  `idempotency_keys` disparaissent, **les données métier survivent
+  intactes** (comptages identiques, premier BL toujours `BL000001`) — preuve
+  que seule la mission C est réversible, jamais les données antérieures.
+
+**Chaînes mirror/portal/legacy** — écart de méthodologie DÉCOUVERT en
+préparant ce lot (le brief C8 supposait les 3 « déjà couvertes par les tests
+existants » ; vérifié plutôt que supposé, conformément à la discipline de
+toute la mission) :
+- **legacy** et **portal** : RÉELLEMENT couvertes par
+  `test_legacy_migrations.py::test_legacy_migrations_full_lifecycle` et
+  `test_portal_migrations.py::test_portal_migrations_full_lifecycle`
+  (`alembic upgrade head` exécuté pour de vrai contre un conteneur MariaDB
+  vierge) — rejouées ce lot, vertes (§13.5).
+- **mirror** : **PAS réellement couverte** — les 2 tests qui touchent son
+  schéma (`test_mirror_sync_run_integration.py`, `test_public_assets.py`)
+  reproduisent le DDL attendu À LA MAIN dans une fixture (leurs propres
+  commentaires le disent : « le manager ne crée plus la table, la fixture
+  reproduit ce DDL ») — **aucun test n'exécutait jamais réellement**
+  `alembic/mirror/versions/000{1,2,3}`. Une régression dans ces 3 fichiers de
+  migration (ex. syntaxe invalide sur une version MariaDB donnée) serait
+  passée inaperçue indéfiniment. **Comblé dans ce lot** :
+  `test_recette_mirror_chain_upgrade_head_matches_tests_hardcoded_schema`
+  exécute réellement les 3 migrations mirror depuis une base vierge et
+  compare le résultat au schéma que les 2 fixtures existantes supposent —
+  **aucune divergence trouvée** (mêmes tables, mêmes colonnes, `public_token`
+  bien ajouté par la 0002/0003) : le gap était méthodologique (test non
+  représentatif du mécanisme réel), pas un bug de schéma. Aucun correctif de
+  code nécessaire — seul un test manquant comblé, cohérent avec le bump
+  patch de ce lot.
+
+### 13.3 Vérification contrat mobile 1.1.2 avant déploiement
+
+Fichiers contrat (liste exacte, fiche §C8) : `test_api_auth.py`,
+`test_api_mobile_split.py`, `test_api_product.py`, `test_mobile_logistique.py`,
+`test_mobile_logistique_specific.py` (les 2 fichiers réels derrière le
+glob `test_mobile_logistique*.py`), `test_mobile_references_contract.py`,
+`test_mobile_resolve_token.py`, `test_mobile_workflows.py`.
+
+- `git diff 00a6bf8..HEAD -- <ces 8 fichiers>` : **vide** (0 ligne, tous
+  fichiers confirmés existants avant diff — pas un faux zéro sur un chemin
+  inexistant).
+- Rejoués : **55 passed** (13,02 s, aucun Docker requis pour ces 8 fichiers).
+- Contrat 1.2 (`docs/api/MOBILE_API_1_2.md`) : additif uniquement, consommé
+  par Codex pour la future mission D5 Android — non touché par C0→C8.
+
+### 13.4 Outils et CI/Security (constat, sans relance)
+
+- `ruff check app scripts tests` : propre.
+- `bandit -r app -c pyproject.toml -ll` : « No issues identified ».
+- `mypy --strict --follow-imports=silent` (6 fichiers ciblés C7) : 0 erreur.
+- `pip-audit` (`uv run --with pip-audit -- pip-audit`, scope = environnement
+  RÉEL du projet) : **No known vulnerabilities found**.
+- `gh run list --branch hardening/backend-post-rbac` : CI et Security
+  **verts** sur le dernier push (`19b4d7b`, brief C8) — **constaté, pas
+  relancé** (conforme au mandat). Détail par job (`gh run view --json jobs`) :
+  `lint-and-test` ✅, `mypy-new-layers` ✅ (CI) ; Security ✅.
+- CHANGELOG relu sur toute l'échelle v1.18.1 → v1.23.0 : chaîne de versions
+  **complète et cohérente**, aucun saut, aucune entrée manquante (10
+  entrées : 1.18.1, 1.19.0/C1, 1.20.0+1.20.1/C2, 1.21.0/C3, 1.22.0/C4,
+  1.22.1/C5, 1.22.2/C6, 1.23.0/C7).
+
+### 13.5 Suite complète — chiffres finaux
+
+**1061 passed / 0 failed / 0 skipped en 49 min 42** (1059 baseline C7 + 2
+tests de recette C8 : migration représentative + chaîne mirror). Zéro flaky,
+zéro skip, run unique et propre. Migrations vertes sur les 4 chaînes :
+principale (0021→head→0021, §13.2), mirror (upgrade head réel, gap comblé),
+portal (`test_portal_migrations_full_lifecycle`, 95,06 s), legacy
+(`test_legacy_migrations_full_lifecycle`, 86,36 s) — les deux dernières
+REJOUÉES telles quelles (aucune modification), confirmant que « déjà
+couvertes par les tests existants » était exact pour elles (contrairement à
+mirror, §13.2). Concurrence portail : incluse dans ce run complet (pas
+rejouée séparément ce lot, déjà stabilisée et prouvée 3× au Lot C7) — aucun
+deadlock 1213 rencontré. Reproduit sur pytest 9.1.1.
+
+### 13.6 Synthèse de mission (C0 → C8, v1.18.0 → v1.23.1)
+
+**Ce que la mission a changé** (résumé exécutif pour la description de PR,
+détail complet §6-§13 de ce document) :
+- **C1** — numéros métier (BL/fiches/bundles) : `COUNT(*)+1` → compteur
+  persistant verrouillé (`FOR UPDATE`), migration 0022, aucune réutilisation
+  ni collision concurrente possible.
+- **C2** — plafond global de corps HTTP (middleware dédié intranet/public),
+  borne dédiée basse sur le login mobile anonyme, bornes upload (photos,
+  Excel anti zip-bomb, magic bytes images/PDF).
+- **C3** — configuration de production fail-closed (les 2 apps refusent de
+  démarrer si la config est dangereuse), supply-chain CI durcie (actions
+  épinglées SHA, Trivy vérifié, image Python par digest, SBOM).
+- **C4** — contrat API mobile 1.2 additif (pagination curseur, 2 endpoints
+  batch, idempotence migration 0023, N+1 éliminés) — zéro régression APK 1.1.2.
+- **C5** — audit complet du portail client (10 surfaces, conformité intégrale).
+- **C6** — audit complet Legacy DB (8 surfaces, conformité intégrale, test
+  de charge 40 000 lignes).
+- **C7** — qualité/observabilité : RBAC bouton catalogue, rate-limit fiche
+  portail, testcontainers stabilisés, couverture mesurée, typage progressif,
+  métriques 413, tests de charge.
+- **C8** — recette globale, gap de test mirror comblé, doc de rollback,
+  PROD_CHECKLIST à jour, brouillon de PR.
+
+**Dettes assumées** (décisions actées, PAS des oublis) :
+- Couverture API mobile **72 %** (`serial.py`/`settings.py`/`users.py` peu
+  exercés) — mesuré C7, aucun gate posé, seuil à décider par le PO.
+- FULLTEXT Legacy — non posé (changement de schéma hors mandat d'audit),
+  seuil de déclenchement consigné §11.3 (C6).
+- `-m unit` ne tient pas le <2 min visé par la fiche C7 (24-27 min réel,
+  coût Argon2id délibéré sur les tests d'authentification — choix de
+  sécurité assumé, pas un bug).
+- 3 observations non bloquantes du portail (C5 §10.3) et 2 du Legacy (C6
+  §11.3) restent en l'état, actées par le coordinateur.
+
+**Backlog pour missions futures** (hors mandat C0→C8) :
+1. Décider un seuil de couverture CI (aujourd'hui mesuré, non bloquant).
+2. FULLTEXT Legacy si le volume cumulé dépasse largement ~40 000 lignes.
+3. Couverture API mobile ciblée sur `serial.py`/`settings.py`/`users.py`.
+4. Mission E (Legacy → portail, cadrage déjà fait, backlog PO).
+5. Mission D mobile Android (Codex, consomme le contrat 1.2 additif).
+
 ## Journal
+
+- **2026-07-19 — C8 (exécuteur, Sonnet 5) — DERNIER LOT** : recette et
+  livraison. **Version 1.23.0 → 1.23.1** (patch — recette/doc/tests
+  uniquement, AUCUN code de production modifié). Aucune migration. 6 travaux
+  (fiche §C8) : suite + outils rejoués (ruff/bandit/mypy/pip-audit propres,
+  CI+Security constatées vertes sur le dernier push sans relance) ; test de
+  migration représentatif 0021→head→0021 (111 lignes générées, trous de
+  numérotation volontaires, compteurs 0022 vérifiés au MAX survivant + 1,
+  0023 vérifiée, zéro perte de donnée métier au round-trip) ; **gap de
+  méthodologie découvert et comblé sur la chaîne mirror** (aucun test
+  n'exécutait RÉELLEMENT ses 3 migrations avant ce lot — 2 fixtures
+  reproduisaient le schéma à la main ; comblé, zéro divergence trouvée,
+  aucun correctif de code nécessaire) ; rollback documenté (nouvelle section
+  PROD_CHECKLIST §15bis, ordre exact downgrade→image→restauration, pièges
+  connus rappelés) ; PROD_CHECKLIST à jour (§4bis nouvelles variables C0-C7,
+  §16 job mypy ajouté) ; contrat mobile 1.1.2 reconfirmé (diff vide sur les
+  8 fichiers réels, 55/55 rejoués verts) ; CHANGELOG relu (chaîne complète
+  v1.18.1→v1.23.0) ; STATUS §13 = rapport de recette DoD→preuve + synthèse
+  de mission complète + brouillon de PR déposé
+  (`docs/ai/PR_DESCRIPTION_DURCISSEMENT.md`). **Suite complète AVEC Docker :
+  1061 passed / 0 failed / 0 skipped en 49 min 42** (1059 + 2 tests C8),
+  zéro flaky, migrations des 4 chaînes vertes. **Prochaine étape : revue
+  coordinateur, puis PR unique vers `main` (coordinateur) — DERNIER LOT de
+  la mission.**
 
 - **2026-07-19 — Revue coordinateur C7 (Fable 5) : APPROUVÉE, 2 correctifs
   coordinateur.** Rejeux empiriques : suite complète AVEC Docker rejouée par le

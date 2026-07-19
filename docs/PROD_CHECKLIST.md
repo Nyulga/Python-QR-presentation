@@ -160,6 +160,43 @@ docker compose run --rm migrate seed-reference-data  # données de référence (
       Après déploiement, le superadmin gère les rôles depuis `/admin/roles`
       (aucune commande CLI dédiée pour cette mission).
 
+## 4bis. Nouvelles variables — mission durcissement backend (C0→C7)
+
+Toutes optionnelles (valeurs par défaut sûres, `.env` inchangé = comportement
+identique à avant la mission) — à connaître pour ajuster si besoin, PAS un
+prérequis de déploiement.
+
+- [ ] **`APSYS_MOBILE_PRODUCTS_PAGE_SIZE`** (défaut `50`) : taille de page de
+      la pagination curseur `GET /api/mobile/products` (durcissement C4,
+      additif — sans paramètre de pagination côté client, réponse legacy
+      inchangée, compat APK 1.1.2 garantie).
+- [ ] **`APSYS_IDEMPOTENCY_RETENTION_DAYS`** (défaut `7`) : durée de vie d'une
+      clé d'idempotence (`idempotency_keys`, migration `0023`) avant purge —
+      rejeu d'une requête mobile batch au-delà de cette fenêtre = traitée
+      comme une NOUVELLE requête, pas une relecture de la réponse d'origine.
+- [ ] **`APSYS_MAX_REQUEST_BODY_BYTES`** / **`APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES`**
+      (défauts 100 Mo / 1 Mo, durcissement C2) : détail complet + réglage du
+      reverse proxy DSM en cohérence → **§10.1**.
+- [ ] **`APSYS_PORTAL_ASSET_VIEW_SESSION_ATTEMPTS`** / **`_WINDOW_SECONDS`**
+      (défauts `60` / `600`, durcissement C7) : limiteur PAR SESSION sur
+      l'affichage de fiche portail (`GET /client/assets/{id}`), même patron
+      que le limiteur de recherche existant — borne volontairement généreuse,
+      une navigation cliente légitime ne doit jamais l'atteindre.
+- [ ] **Validateur de configuration prod fail-closed** (durcissement C3,
+      `app/core/production_config_validation.py`) : en mode production
+      (`APSYS_ENV=production`), **les deux applications refusent de
+      démarrer** si la configuration est dangereuse (clé secrète faible/
+      exemple, mot de passe SQL d'exemple, authentification désactivée,
+      partie publique en HTTP, cookies non sécurisés, réseau intranet ouvert
+      à tout, bases miroir/portail partageant des identifiants avec la
+      principale, surface publique activée sans miroir configuré). **Avant
+      de déployer** : vérifier que TOUS les mots de passe/secrets `.env` sont
+      RÉELS (pas des valeurs d'exemple type `change-me`/`your-...`) — sinon
+      le conteneur ne devient jamais `healthy` et les logs (`docker compose
+      logs apsys-qr`) affichent la liste précise des erreurs bloquantes
+      (jamais la valeur du secret lui-même, seulement le nom de la variable
+      en cause).
+
 ## 5. Premier superadmin
 
 ```bash
@@ -451,14 +488,92 @@ docker compose exec db mariadb -u root -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABAS
       (détails : `docs/database/ARCHIVE_BACKUP.md`). La promotion d'une base restaurée
       est toujours **manuelle**.
 
+## 15bis. Rollback (mise en production échouée — mission durcissement C0→C8)
+
+Ordre EXACT si la mise à jour vers cette version échoue et qu'il faut revenir
+à l'état précédent. À dérouler dans CET ordre (arrêter avant de migrer en
+arrière — jamais l'inverse) :
+
+1. **Arrêter les applications** (jamais la base pendant qu'une app tourne
+   dessus) :
+
+   ```bash
+   docker compose stop apsys-qr apsys-qr-public
+   ```
+
+2. **Downgrade Alembic — chaîne principale, dans l'ordre inverse d'upgrade**
+   (retire `0023` puis `0022` ; la table `document_counters` disparaît, les
+   documents déjà émis — BL/fiches/bundles — restent INTACTS, seul le
+   compteur mission C est retiré) :
+
+   ```bash
+   docker compose run --rm migrate downgrade 0021_roles_permissions
+   docker compose run --rm migrate current      # confirmer 0021
+   ```
+
+   ⚠️ Si la version précédente est ANTÉRIEURE à la mission RBAC (avant
+   `0021`), continuer le downgrade vers la révision cible exacte de cette
+   version-là — ne jamais deviner, se référer au CHANGELOG de la version
+   restaurée pour la révision Alembic attendue à cette date.
+
+3. **Chaînes mirror/portal/legacy : AUCUNE migration n'a été ajoutée par
+   cette mission (C0→C8)** — rien à downgrader sur ces 3 chaînes
+   spécifiquement pour CE rollback. Ne les toucher que si la version
+   restaurée est antérieure à leur propre dernière migration (cas rare, se
+   référer à leur historique respectif : `docs/database/LEGACY_DB_OPERATIONS.md`,
+   `docs/database/PORTAL_CLIENT_OPERATIONS.md`).
+
+4. **Retour à l'image Docker précédente** (tag de la version restaurée — le
+   registre/build local doit avoir conservé l'image ou son Dockerfile à ce tag) :
+
+   ```bash
+   git checkout <tag-version-precedente>    # ex. v1.18.0, AVANT la mission
+   docker compose build                     # ⚠️ TOUTES les images — piège connu
+                                             # (une dépendance/un modèle Python
+                                             # non repris par une image non
+                                             # reconstruite fait échouer la
+                                             # migration ou, pire, la valide
+                                             # silencieusement en retard —
+                                             # cf. §4 et recette 1.0.0)
+   ```
+
+5. **Si le downgrade Alembic seul ne suffit pas** (corruption, données
+   incohérentes) : restaurer depuis un dump AVANT la mise à jour — dérouler
+   la procédure **§15** (« Test de restauration ») avec le dump le plus
+   récent antérieur au déploiement, PUIS reprendre à l'étape 4 ci-dessus.
+   Ne JAMAIS promouvoir une base restaurée sans vérification manuelle des
+   comptes de lignes clés (produits, BL, fiches, bundles, comptes portail).
+
+6. **Redémarrer** :
+
+   ```bash
+   docker compose up -d apsys-qr apsys-backup
+   docker compose -f docker-compose.yml -f docker-compose.public.yml up -d apsys-qr-public
+   docker compose ps                         # tous "running (healthy)"
+   curl -fsS http://127.0.0.1:8000/health    # {"status":"ok","database":"ok"}
+   ```
+
+- [ ] Piège connu (répété du §4/§7ter, RE-confirmé ici car c'est la cause la
+      plus fréquente d'un rollback qui échoue à son tour) :
+      **`docker compose build` reconstruit TOUTES les images AVANT toute
+      commande `migrate`** — sauter cette étape après un `git checkout` en
+      arrière laisse tourner du code NEUF sur une image ANCIENNE (ou
+      l'inverse), symptôme typique : le conteneur ne devient jamais
+      `healthy`, ou pire, démarre en silence sur un schéma désynchronisé.
+- [ ] Le validateur de configuration fail-closed (§4bis) s'applique aussi au
+      ROLLBACK : si la version restaurée est antérieure à sa mise en place
+      (avant C3, `<v1.21.0`), il est absent — le démarrage ne le vérifiera
+      pas, revenir aux vérifications manuelles de cette version-là.
+
 ## 16. CI et vérifications locales
 
 Workflows GitHub Actions en place (aucune action requise, vérifiés le 2026-07-09) :
 
-| Workflow | Contrôles |
-|---|---|
-| `.github/workflows/ci.yml` | Ruff, `compileall`, pytest (Testcontainers MariaDB) |
-| `.github/workflows/security.yml` | gitleaks, pip-audit, Trivy (binaire direct, bloquant sur CRITICAL, exceptions `.trivyignore`), Bandit (MEDIUM+) |
+| Workflow | Job | Contrôles |
+|---|---|---|
+| `.github/workflows/ci.yml` | `lint-and-test` | Ruff, `compileall`, pytest (Testcontainers MariaDB), couverture (`pytest-cov`, artefact `coverage-report`, pas de seuil bloquant — durcissement C7) |
+| `.github/workflows/ci.yml` | `mypy-new-layers` | `mypy --strict` ciblé sur les nouvelles couches C1/C4 (idempotence, batchs mobile, curseur pagination, compteurs, validateur config prod) — durcissement C7, indépendant du job principal |
+| `.github/workflows/security.yml` | — | gitleaks, pip-audit, Trivy (binaire direct, bloquant sur CRITICAL, exceptions `.trivyignore`), Bandit (MEDIUM+) |
 
 Vérification locale minimale avant tout déploiement :
 

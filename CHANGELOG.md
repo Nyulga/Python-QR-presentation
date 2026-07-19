@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.23.1
+
+**chore(recette) : recette globale et livraison — mission C, Lot C8 (DERNIER lot).**
+
+Recette de la branche `hardening/backend-post-rbac` (C0→C7, v1.18.0 →
+v1.23.0) et préparation de la livraison. **Bump patch** : ce lot ne modifie
+AUCUN code de production — recette, tests et documentation uniquement.
+Aucune migration.
+
+- **Test de migration représentatif** (`tests/test_recette_migration_c8.py`) :
+  upgrade `0021` → `head` → `downgrade` `0021` sur un jeu de données GÉNÉRÉES
+  représentatif (111 lignes : produits, bons de livraison, fiches de fin de
+  fabrication, bundles — avec des trous de numérotation volontaires,
+  y compris le DERNIER numéro de chaque type supprimé). Compteurs (migration
+  0022) vérifiés seedés exactement au MAX des serials survivants + 1 ;
+  `idempotency_keys` (0023) vérifiée ; zéro perte ni duplication de donnée
+  métier au round-trip complet.
+- **Gap de méthodologie de test trouvé et comblé (chaîne mirror)** : aucun
+  test n'exécutait RÉELLEMENT les 3 migrations `alembic/mirror/versions/`
+  avant ce lot (2 fixtures existantes reproduisaient le schéma attendu à la
+  main, sans jamais lancer `alembic upgrade head` pour de vrai). Un nouveau
+  test comble ce trou — **aucune divergence de schéma trouvée**, le gap
+  était méthodologique, pas un bug.
+- **Rollback documenté** (`docs/PROD_CHECKLIST.md` §15bis) : ordre exact
+  downgrade Alembic → retour d'image Docker → restauration depuis backup si
+  nécessaire, pièges connus rappelés.
+- **PROD_CHECKLIST à jour** : nouvelles variables optionnelles de la mission
+  C0→C7 (§4bis), job CI `mypy-new-layers` ajouté au tableau (§16).
+- **Contrat mobile 1.1.2 reconfirmé** : `git diff` vide sur les 8 fichiers
+  de test contrat sur toute la branche, 55/55 rejoués verts.
+- **Outils** : `ruff`/`bandit`/`mypy`/`pip-audit` propres ; CI et Security
+  constatées vertes sur le dernier push (sans relance).
+- **STATUS §13** : rapport de recette complet (DoD backend → preuve) +
+  synthèse de mission C0→C8 (dettes assumées, backlog futur) ; brouillon de
+  PR déposé dans `docs/ai/PR_DESCRIPTION_DURCISSEMENT.md` pour le
+  coordinateur.
+
+Détail complet, chiffres et preuves : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §13.
+
 ## 1.23.0
 
 **feat(qualité) : couverture, typage, séparation des suites et observabilité — mission C, Lot C7.**
