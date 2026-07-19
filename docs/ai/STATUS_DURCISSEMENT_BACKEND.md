@@ -22,7 +22,7 @@ après revue.
 | C2 | Limites requêtes et uploads | Opus 4.8 | ✅ livré 2026-07-17 | 1.20.0 | ✅ approuvé 2026-07-17 (2 correctifs coordinateur, v1.20.1) |
 | C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | ✅ approuvé 2026-07-18 (sans correctif) |
 | C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | ✅ approuvé 2026-07-18 (1 correctif documentaire coordinateur) |
-| C5 | Audit complet portail client | Opus 4.8 | à venir | — | — |
+| C5 | Audit complet portail client | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.1 | ✅ approuvé 2026-07-19 (2 correctifs documentaires coordinateur) |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
 | C8 | Recette et livraison | Sonnet 5 | à venir | — | — |
@@ -618,6 +618,22 @@ concurrence MariaDB a été **rejoué SEUL** (consigne §1.2) : **1 passed (90 s
 
 ## Journal
 
+- **2026-07-19 — Revue coordinateur C5 (Fable 5) : APPROUVÉE, 2 correctifs
+  documentaires.** Rejeux empiriques : suite complète AVEC Docker rejouée par
+  le coordinateur → **1043 passed / 0 failed / 0 skipped en 40 min 08**
+  (identique à la livraison) ; 3 tests de verrouillage rejoués (3/3, 2,9 s) ;
+  test de concurrence portail rejoué SEUL sur MariaDB (1 passed, 1 min 46) ;
+  `ruff` propre, `bandit` « No issues identified ». Nature du lot vérifiée par
+  `git diff` : **zéro code de production modifié** (seul `app/__init__.py` pour
+  le bump) — bump patch 1.22.1 justifié, aucune migration. Affirmations
+  file:ligne de la grille §10 spot-checkées, toutes exactes (FOR UPDATE,
+  revoke WHERE org, cookies `__Host-`, revérification de session à chaque
+  requête, placement des limiteurs, sanitisation tokens, no-store/noindex,
+  absence de limiteur sur le GET fiche). Correctifs coordinateur : (1) ligne
+  C5 du tableau des lots mise à jour (restée « à venir ») ; (2) arbitrage de
+  la question §10.3-1 → **point 5 ajouté au backlog C7** (limiteur session sur
+  `GET /client/assets/{id}`). Push coordinateur + surveillance CI.
+
 - **2026-07-18 — C5 (exécuteur, Opus 4.8)** : audit complet du portail client
   livré. **Version 1.22.0 → 1.22.1** (patch — audit sans changement de code de
   production). **Aucune migration.** Les 8 correctifs PR #41 confirmés non
@@ -873,3 +889,11 @@ concurrence MariaDB a été **rejoué SEUL** (consigne §1.2) : **1 passed (90 s
    `user_can("produits.importer")` pour qu'un rôle personnalisé doté de la
    permission voie le bouton (même arbitrage que le bouton « Gérer les imports
    Legacy », revue R4 mission B).
+5. **Rate-limit de `GET /client/assets/{portal_asset_id}`** (observation C5
+   §10.3-1, arbitrage coordinateur 2026-07-19 : à traiter en C7) : seul le POST
+   de recherche est limité (20/session, 40/IP) ; le GET de fiche ne l'est pas
+   (`app/portal_web/routes.py:328`). Risque d'accès quasi nul (UUID4 non
+   devinable, réponse générique, session requise) mais chaque refus écrit une
+   ligne d'audit `asset_view` DENIED → croissance non bornée du journal sous
+   abus. Poser un limiteur par session sur l'affichage de fiche, cohérent avec
+   le limiteur de recherche existant.
