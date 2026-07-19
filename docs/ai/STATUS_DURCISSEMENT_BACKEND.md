@@ -25,7 +25,7 @@ après revue.
 | C5 | Audit complet portail client | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.1 | ✅ approuvé 2026-07-19 (2 correctifs documentaires coordinateur) |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | ✅ livré 2026-07-19 | 1.22.2 | ✅ approuvé 2026-07-19 (1 correctif documentaire coordinateur) |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | ✅ livré 2026-07-19 | 1.23.0 | ✅ approuvé 2026-07-19 (2 correctifs coordinateur : borne de charge flaky + chiffres partition) |
-| C8 | Recette et livraison | Sonnet 5 | à venir | — | — |
+| C8 | Recette et livraison | Sonnet 5 | ✅ livré 2026-07-19 | 1.23.1 | ✅ approuvé 2026-07-20 (2 correctifs mineurs coordinateur) — **MISSION TERMINÉE, PR unique ouverte par le coordinateur** |
 
 ## 1. Baseline outillée (2026-07-17, worktree `D:/hardening-backend` @ `00a6bf8`)
 
@@ -974,6 +974,26 @@ détail complet §6-§13 de ce document) :
 5. Mission D mobile Android (Codex, consomme le contrat 1.2 additif).
 
 ## Journal
+
+- **2026-07-20 — Revue coordinateur C8 (Fable 5) : APPROUVÉE, 2 correctifs
+  mineurs — MISSION C TERMINÉE.** Rejeux empiriques : suite complète AVEC
+  Docker rejouée par le coordinateur → **1061 passed / 0 failed / 0 skipped
+  en 55 min 05** (identique à la livraison) ; les 8 fichiers contrat 1.1.2 rejoués
+  **55/55** ET `git diff 00a6bf8..HEAD` re-vérifié VIDE par le coordinateur
+  lui-même ; les 2 tests de recette rejoués **2/2 (4 min 32)** ;
+  `ruff`/`bandit`/`mypy` (6 fichiers)/`pip-audit` (« No known vulnerabilities
+  found ») rejoués propres ; échelle CHANGELOG 1.18.1 → 1.23.1 vérifiée sans
+  saut ; ajouts PROD_CHECKLIST scannés : aucun secret, aucune IP réelle ;
+  §15bis rollback relu (ordre stop → downgrade → rebuild TOUTES images →
+  restore §15 si besoin : correct). Correctif 1 : `get_settings.cache_clear()`
+  ajouté au teardown du test de migration principal (cache lru pollué pour la
+  suite du run si le test tournait isolé — même hygiène que le test mirror).
+  Correctif 2 : ligne C8 du tableau des lots (restée « à venir », 3e
+  occurrence de cet oubli). Salué : le gap de méthodologie mirror découvert
+  en vérifiant plutôt qu'en supposant (le brief affirmait les 3 chaînes déjà
+  couvertes — c'était faux pour mirror). Push coordinateur + CI, puis **PR
+  unique vers `main`** sur la base du brouillon
+  `docs/ai/PR_DESCRIPTION_DURCISSEMENT.md`.
 
 - **2026-07-19 — C8 (exécuteur, Sonnet 5) — DERNIER LOT** : recette et
   livraison. **Version 1.23.0 → 1.23.1** (patch — recette/doc/tests

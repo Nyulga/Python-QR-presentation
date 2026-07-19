@@ -733,6 +733,8 @@ branche, pas de push.
 
 ## Brief Lot C8 — Recette et livraison — **Sonnet 5 · medium** (+ PR coordinateur)
 
+> ✅ C8 livré (`bfd6767`, v1.23.1 — recette pure, zéro code de production) et revu/approuvé le 2026-07-20 (2 correctifs mineurs coordinateur : cache_clear teardown du test de migration + tableau des lots). **MISSION C TERMINÉE — PR unique vers main ouverte par le coordinateur.**
+
 **Baseline de départ** : v1.23.0, suite **1059/0/0** avec Docker (STATUS §12.6,
 confirmée revue coordinateur 46:26). **Bump : patch → 1.23.1** si le lot ne
 produit que de la recette/documentation (attendu) ; **minor → 1.24.0** si un

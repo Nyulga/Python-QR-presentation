@@ -215,6 +215,11 @@ def test_recette_migration_0021_vers_head_puis_retour_avec_donnees_representativ
             engine.dispose()
     finally:
         container.stop()
+        # Revue C8 : sans ce clear, le cache lru de get_settings garderait
+        # l'URL du conteneur arrêté pour les tests suivants du même run
+        # (le monkeypatch rend les env vars, pas le cache) — même hygiène
+        # que le test mirror ci-dessous.
+        get_settings.cache_clear()
 
 
 @pytest.mark.integration
