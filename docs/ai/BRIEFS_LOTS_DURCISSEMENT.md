@@ -628,6 +628,8 @@ CHANGELOG ; commit(s) sur la branche, pas de push.
 
 ## Brief Lot C7 — Qualité, couverture et observabilité — **Sonnet 5 · medium**
 
+> ✅ C7 livré (`89b74d9`, v1.23.0) et revu/approuvé le 2026-07-19 (2 correctifs coordinateur : borne du test de charge import 30→120 s — flaky réel attrapé en revue sous contention CPU — et chiffres de partition §12.1). Backlog C7 intégralement soldé.
+
 **Baseline de départ** : v1.22.2, suite **1050/0/0** avec Docker (STATUS §11.5).
 **Bump : minor → 1.23.0** (ce lot MODIFIE du code, contrairement à C5/C6).
 **Migration : AUCUNE prévue** sur les 4 chaînes — toute migration nécessaire =
@@ -726,4 +728,87 @@ STOP) ; tests contrat mobiles 1.1.2 verts SANS modification ; suite complète
 AVEC Docker **0 failed / 0 skipped** ; flaky portail rejoué 3× consigné ;
 `ruff` et `bandit` propres ; bump 1.23.0 + CHANGELOG ; commit(s) sur la
 branche, pas de push.
+
+---
+
+## Brief Lot C8 — Recette et livraison — **Sonnet 5 · medium** (+ PR coordinateur)
+
+**Baseline de départ** : v1.23.0, suite **1059/0/0** avec Docker (STATUS §12.6,
+confirmée revue coordinateur 46:26). **Bump : patch → 1.23.1** si le lot ne
+produit que de la recette/documentation (attendu) ; **minor → 1.24.0** si un
+correctif de code de production s'avère nécessaire (le signaler). **Migration :
+AUCUNE prévue** — toute migration nécessaire = STOP + question au coordinateur.
+
+### Mandat
+
+DERNIER lot de la mission : recette globale de la branche
+`hardening/backend-post-rbac` (C0→C7, v1.18.0 → v1.23.0) et préparation de la
+livraison. Le lot NE MERGE PAS : la PR unique vers `main` est ouverte par le
+coordinateur APRÈS revue de ce lot. Un écart découvert en recette = correctif
+dans CE lot (ou STOP si structurel) — c'est la dernière occasion avant PR.
+
+### Travaux (fiche mère §C8)
+
+1. **Recette de la suite et des outils** : suite complète AVEC Docker
+   0 failed / 0 skipped (consignée) ; `ruff`, `bandit -ll`, `mypy` (6 fichiers
+   C7), `pip-audit` (local : `uv run pip-audit` ou équivalent uv — consigner
+   les avis et leur traitement ; un avis runtime sans correctif possible =
+   question au coordinateur) ; vérifier que les workflows CI + Security
+   (Gitleaks/Trivy/SBOM) sont VERTS sur le dernier push de la branche
+   (`gh run list`) — ne pas les relancer localement, constater.
+2. **Test de migration depuis un état représentatif** : sur MariaDB
+   testcontainers, partir d'un schéma à l'état PRÉ-mission C (chaîne
+   principale à 0021 = état de main/NAS après missions A+B) avec des données
+   GÉNÉRÉES représentatives (produits, BL, fiches de fab, bundles avec serials
+   existants), puis `alembic upgrade head` → vérifier 0022 (compteurs seedés
+   au MAX des serials existants + 1, pas de collision future) et 0023
+   (idempotency_keys) ; puis `downgrade` complet → état 0021 restauré. Les 3
+   autres chaînes (mirror/portal/legacy) : upgrade head depuis zéro, déjà
+   couvert par les tests existants — les rejouer et consigner.
+3. **Rollback documenté** : section dédiée dans la doc d'exploitation — ordre
+   exact des commandes pour revenir en arrière sur le NAS si la mise en prod
+   échoue (downgrade alembic par chaîne + retour d'image Docker + restauration
+   depuis backup), avec les pièges connus (⚠️ `docker compose build` de TOUTES
+   les images AVANT `migrate upgrade`, cf. recette 1.0.0).
+4. **Recette Docker NAS sur documents** : PROD_CHECKLIST.md mis à jour pour la
+   mission C (nouvelles variables : `mobile_products_page_size`,
+   `idempotency_retention_days`, limiteur fiche portail, limites de corps C2,
+   validateur fail-closed C3 — rappeler qu'il REFUSE de démarrer si la config
+   prod est invalide et ce qu'il faut vérifier avant) ; reverse proxy HTTPS
+   DSM §10.1 relu et toujours exact ; AUCUNE IP réelle ni secret (placeholders
+   uniquement).
+5. **Vérification mobile 1.1.2 avant déploiement** : rejouer les fichiers de
+   tests contrat 1.1.2 (liste exacte à consigner — `test_api_auth.py`,
+   `test_api_mobile_split.py`, `test_api_product.py`, `test_mobile_logistique*.py`,
+   `test_mobile_references_contract.py`, `test_mobile_resolve_token.py`,
+   `test_mobile_workflows.py`) et confirmer ZÉRO modification de ces fichiers
+   sur toute la branche (`git diff 00a6bf8..HEAD -- <fichiers>` vide) ;
+   consigner la preuve. Rappel contrat 1.2 : additif uniquement
+   (`docs/api/MOBILE_API_1_2.md`, consommé par Codex D5).
+6. **Documentation de livraison** : CHANGELOG relu sur toute l'échelle
+   v1.18.1 → v1.23.x (cohérent, rien d'oublié) ; STATUS §13 = rapport de
+   recette (tableau critère → preuve) + synthèse de mission (ce que C0→C8 ont
+   changé, dettes assumées, backlog restant pour missions futures — ex.
+   couverture API mobile 72 %, FULLTEXT Legacy, seuil de couverture à décider
+   PO) ; brouillon de description de PR (sections : objectif, lots, migrations
+   0022/0023, impacts déploiement, preuves) déposé dans
+   `docs/ai/PR_DESCRIPTION_DURCISSEMENT.md` pour le coordinateur.
+
+### Contraintes
+
+- Worktree `D:\hardening-backend` UNIQUEMENT ; règles communes (pas de push,
+  commit(s) du lot, JAMAIS d'amend, pas de secret, pas d'IP réelle, aucune
+  donnée client réelle).
+- Iso-comportement : ce lot ne change PAS le comportement de production
+  (hors correctif d'écart découvert en recette, justifié et testé).
+- Jamais 2 suites testcontainers en parallèle ; concurrence rejouée SEULE.
+- STATUS : section §13 + entrée de journal.
+
+### Critère de sortie
+
+Rapport de recette §13 complet (chaque critère de la DoD backend de la fiche
+mère → preuve) ; test de migration 0021→head→0021 consigné ; PROD_CHECKLIST et
+doc de rollback à jour ; brouillon de PR prêt ; suite complète AVEC Docker
+**0 failed / 0 skipped** ; bump + CHANGELOG ; commit(s) sur la branche, pas de
+push. Ensuite : revue coordinateur, puis PR unique vers `main` (coordinateur).
 
