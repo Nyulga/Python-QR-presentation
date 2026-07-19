@@ -24,7 +24,7 @@ après revue.
 | C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | ✅ approuvé 2026-07-18 (1 correctif documentaire coordinateur) |
 | C5 | Audit complet portail client | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.1 | ✅ approuvé 2026-07-19 (2 correctifs documentaires coordinateur) |
 | C6 | Legacy DB, imports et charge | Sonnet 5 | ✅ livré 2026-07-19 | 1.22.2 | ✅ approuvé 2026-07-19 (1 correctif documentaire coordinateur) |
-| C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
+| C7 | Qualité, couverture, observabilité | Sonnet 5 | ✅ livré 2026-07-19 | 1.23.0 | ✅ approuvé 2026-07-19 (2 correctifs coordinateur : borne de charge flaky + chiffres partition) |
 | C8 | Recette et livraison | Sonnet 5 | à venir | — | — |
 
 ## 1. Baseline outillée (2026-07-17, worktree `D:/hardening-backend` @ `00a6bf8`)
@@ -737,7 +737,7 @@ Aucune migration.
 | 4 | Flaky portail stabilisé (deadlock 1213) | `tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant` : retry BORNÉ (4 tentatives) sur `OperationalError` MySQL 1213 DANS le test, invariant inchangé (1 gagnant, N-1 conflits propres) ; **code de production `grant()` NON modifié** (consigne du brief) | Rejoué SEUL **3 fois de suite** : 99,23 s / 145,00 s / 144,50 s — 3/3 passed (§12.4) |
 | 5 | Avertissements dépréciation | 2 avertissements UPSTREAM connus, non actionnables sans dépendance majeure : Starlette recommande `httpx2` (paquet à part, vérifié installable mais non adopté automatiquement par `TestClient` — migrer ~43 fichiers = changement d'infra de test majeur, hors périmètre) ; passlib 1.7.4 (**dernière version publiée**, vérifié via `uv pip install --dry-run`) accède en interne à `argon2.__version__` deprecated côté argon2-cffi (bug upstream non maintenu). Filtrés PRÉCISÉMENT par message dans `pyproject.toml` (jamais en bloc) | Run ciblé confirmé : aucune section « warnings summary » sur un run qui les affichait avant (STATUS §12.1 note empirique) |
 | 6 | Note FULLTEXT Legacy (aucun code) | Seuil de déclenchement consigné : volume Legacy cumulé dépassant NETTEMENT ~40 000 lignes ET recherche libre ressentie lente. Marche à suivre : index `FULLTEXT` MariaDB sur `serial`/`reference`/`designation`/`client` — **changement de schéma** (migration legacy 0002), à cadrer HORS mission C si le besoin se confirme | Backlog C7 point 6 (STATUS, historique) — aucun code, conforme au mandat |
-| 7 | Marqueurs pytest unit/integration/concurrency | Câblés dans `pyproject.toml` (`markers = [...]`) ; détection AUTOMATIQUE par `pytest_collection_modifyitems` (`tests/conftest.py`) sur la clôture transitive des fixtures MariaDB (`mariadb_engine`/`mariadb_session`/`legacy_url`/`portal_url`/`portal_engine`) — AUCUN test individuel à modifier pour en hériter (sauf 6 tests qui démarrent un conteneur DIRECTEMENT dans leur corps, décorés explicitement). AUCUN test supprimé ni affaibli ; CI (sans filtre) continue de tout lancer | `-m integration` : 101/1053 ; `-m concurrency` : 5/1053 (sous-ensemble de integration) ; `-m unit` : 952/1053 — partition exacte (952+101=1053) |
+| 7 | Marqueurs pytest unit/integration/concurrency | Câblés dans `pyproject.toml` (`markers = [...]`) ; détection AUTOMATIQUE par `pytest_collection_modifyitems` (`tests/conftest.py`) sur la clôture transitive des fixtures MariaDB (`mariadb_engine`/`mariadb_session`/`legacy_url`/`portal_url`/`portal_engine`) — AUCUN test individuel à modifier pour en hériter (sauf 6 tests qui démarrent un conteneur DIRECTEMENT dans leur corps, décorés explicitement). AUCUN test supprimé ni affaibli ; CI (sans filtre) continue de tout lancer | `-m integration` : 101/1059 ; `-m concurrency` : 5/1059 (sous-ensemble de integration) ; `-m unit` : 958/1059 — partition exacte (958+101=1059 ; chiffres corrigés en revue coordinateur : la grille initiale citait une mesure intermédiaire 952+101=1053, prise avant l'ajout des 6 derniers tests du lot) |
 | 8 | Couverture mesurée en CI | `pytest-cov` ajouté (`uv add --dev`) ; CI (`ci.yml`) : `--cov=app --cov-report=xml --cov-report=html --cov-report=term-missing`, artefact `coverage-report` uploadé (30 j) — **PAS de `--cov-fail-under`** (mesure d'abord, seuil PO à venir) | Rapport complet joint §12.2 (run avec Docker, chiffres réels) |
 | 9 | Typage progressif (mypy strict) | 6 fichiers ciblés (nouvelles couches C1/C4) : `app/application/idempotence/__init__.py`, `app/application/mobile_batch/__init__.py`, `app/domain/services/mobile_cursor.py`, `app/domain/repositories/idempotency.py`, `app/core/production_config_validation.py`, `app/domain/repositories/document_counter.py`. **7 erreurs corrigées** (annotations `Settings`, `InstrumentedAttribute[str]`, `CursorResult[Any]`, retour `Iterator[...]`) → **zéro erreur**. Job CI DÉDIÉ (`mypy-new-layers`), INDÉPENDANT du job principal (`--follow-imports=silent` : le reste du code, non typé, n'est jamais vérifié) | `mypy --strict --follow-imports=silent` sur les 6 fichiers : `Success: no issues found in 6 source files` (rejoué en local avant commit) |
 | 10 | Métriques 413/429 (`record_system_event`) | **413** (`BodyLimitMiddleware`) : paramètre `log_events` (défaut `False`) — `app.main` l'active explicitement (`log_events=True`), `app.public_main` reste à `False` PAR DÉFAUT (isolation F3, décision C3, commentaire explicite au call-site). Catégorie `security`, route+méthode en message, regroupement NATIF du mini-Sentry par catégorie (empreinte = catégorie seule) → **zéro spam** même sous martèlement. **429** : audit du code existant révèle que les 3 sources intranet/API (`/login` web, `/api/mobile/login`, `/sav`) sont **déjà** instrumentées via `record_security_event` (table `security_events`, avec route auto-extraite) depuis les missions B/RBAC — AUCUN gap réel, aucun doublon ajouté (`record_system_event` aurait été redondant) | `test_413_with_log_events_true_logs_a_security_event_with_route` (1 ligne, `occurrence_count` ≥ 3 sous martèlement), `test_413_with_log_events_false_never_logs` (isolation F3) |
@@ -817,6 +817,30 @@ sont TOUS traités par ce lot (grille §12.1, points 1-6). Aucun report.
   modification** de ces fichiers dans ce lot.
 
 ## Journal
+
+- **2026-07-19 — Revue coordinateur C7 (Fable 5) : APPROUVÉE, 2 correctifs
+  coordinateur.** Rejeux empiriques : suite complète AVEC Docker rejouée par le
+  coordinateur → **1059 passed / 0 failed / 0 skipped en 46 min 26** ; suite
+  `-m unit` seule → **958 passed sans Docker (27 min, tests de charge
+  inclus)** ; concurrence portail rejouée SEULE (1 passed, 2 min 09, retry C7
+  en place) ; `ruff`/`bandit` propres ; `mypy --strict` sur les 6 fichiers
+  ciblés : 0 erreur ; partition des marqueurs vérifiée par collecte. Critère
+  n°1 vérifié : fichiers contrat APK 1.1.2 **sans aucune diff** (seul
+  `test_mobile_batch_mariadb.py`, créé au C4, migre au helper conteneur).
+  Code de production relu en entier : limiteur fiche portail placé AVANT
+  `authorize_view` (les refus n'écrivent plus d'audit — objectif atteint),
+  refus générique conforme ; 413 → `record_system_event` catégorie `security`
+  (valide dans `CATEGORY_CHOICES`, aucune collision d'appelant, best-effort
+  interne), isolation F3 préservée (`log_events` omis côté public) ; 7
+  corrections mypy = annotations pures ; teardown conteneur garanti
+  (`finally: container.stop()`) ; retry flaky borné conforme au brief,
+  `grant()` intouché. **Correctif 1 (vrai flaky attrapé en revue)** :
+  `test_charge_import_catalogue` a échoué en run combiné (borne 30 s dépassée
+  sous contention CPU, 8 s nominal) → borne portée à 120 s (anti-dérive
+  toujours discriminant, une O(n²) se chiffrerait en minutes). **Correctif 2**
+  : chiffres de partition §12.1 corrigés (952+101=1053 = mesure intermédiaire
+  → réel livré 958+101=1059 ; idem la mention « 952 passed » de §12.6, lue
+  comme historique du run exécuteur). Push coordinateur + surveillance CI.
 
 - **2026-07-19 — C7 (exécuteur, Sonnet 5)** : qualité, couverture et
   observabilité livrées. **Version 1.22.2 → 1.23.0** (minor — ce lot MODIFIE

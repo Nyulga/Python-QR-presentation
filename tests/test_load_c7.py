@@ -243,6 +243,10 @@ def test_charge_import_catalogue(sqlite_factory):
 
         assert len(summary["created"]) == 5_000
         assert summary["rejected"] == []
-        assert duration < 30, f"import catalogue 5000 références trop lent : {duration:.1f}s"
+        # Borne anti-dérive UNIQUEMENT (revue C7) : nominal ~8 s, mais observé
+        # > 30 s sous contention CPU (exécution combinée avec le test de login
+        # Argon2id) — une dérive réelle (boucle O(n²), requête par ligne) se
+        # chiffrerait en minutes, 120 s reste discriminant sans flaker.
+        assert duration < 120, f"import catalogue 5000 références trop lent : {duration:.1f}s"
     finally:
         db.close()
