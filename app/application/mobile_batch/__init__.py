@@ -25,6 +25,7 @@ peut être ``null``), ``serial``, ``status`` (``ok`` / ``error`` / ``not_applied
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -66,7 +67,7 @@ def _result(
     }
 
 
-def _iter_items(items: list[Any]):
+def _iter_items(items: list[Any]) -> Iterator[tuple[Any, str, Any]]:
     """Itère les éléments d'un lot en préservant l'ordre et l'écho ``client_item_id``.
 
     Rend ``(client_item_id, serial, raw_item)``. Un élément non-``dict`` est

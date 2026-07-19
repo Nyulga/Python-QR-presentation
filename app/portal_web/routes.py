@@ -346,6 +346,18 @@ async def portal_asset_view(request: Request, portal_asset_id: str) -> Response:
     if context_session.account.force_password_change:
         return RedirectResponse("/client/password", status_code=303)
 
+    # Limiteur PAR SESSION (durcissement C7 point 2, arbitrage coordinateur
+    # post-C5) : borne la croissance du journal d'audit sous martèlement d'un
+    # compte authentifié. Refus = MÊME redirection générique que « introuvable »
+    # (anti-énumération, pas un statut distinctif côté client) — AVANT tout
+    # accès aux droits/miroir, même patron que la recherche.
+    if not services.asset_view_session_limiter.allow(context_session.session.token_hash):
+        logger.info(
+            "Affichage de fiche portail rate-limité (compte id=%s).",
+            context_session.account.id,
+        )
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
     ip_hash, user_agent_hash = client_fingerprints(request, settings)
     access = services.assets.authorize_view(
         context_session.account.organization_id,

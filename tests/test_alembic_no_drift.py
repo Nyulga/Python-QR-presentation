@@ -22,14 +22,15 @@ from app.core.config import get_settings
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
+@pytest.mark.integration
 def test_alembic_check_no_drift_vs_models(monkeypatch):
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (dev local / CI sans Docker)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

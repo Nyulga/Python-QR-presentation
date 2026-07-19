@@ -62,11 +62,21 @@ class BodyLimitMiddleware:
 
     ``max_bytes`` : plafond en octets. Les requêtes sans corps (GET, HEAD…) ne
     sont pas affectées (aucun octet compté).
+
+    ``log_events`` (durcissement C7 point 10) : journalise chaque 413 dans le
+    mini-Sentry existant (``record_system_event``, table ``error_logs``,
+    catégorie ``security``) avec méthode + route — regroupé par catégorie
+    (empreinte du mini-Sentry), donc AUCUN spam même sous martèlement (une
+    seule ligne, compteur d'occurrences incrémenté). ``False`` par défaut :
+    l'app PUBLIQUE (``app.public_main``) ne doit JAMAIS écrire dans la base
+    principale (isolation F3, décision C3) — seul ``app.main`` (intranet)
+    active explicitement ce paramètre.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, *, max_bytes: int, log_events: bool = False) -> None:
         self.app = app
         self.max_bytes = int(max_bytes)
+        self.log_events = log_events
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -106,8 +116,23 @@ class BodyLimitMiddleware:
                 raise
             await self._reject(scope, send)
 
+    @staticmethod
+    def _log_413(scope: Scope) -> None:
+        """Journalise le dépassement (best-effort, ne lève jamais)."""
+        from app.core.logging import record_system_event
+
+        method = str(scope.get("method", "") or "")[:10]
+        path = str(scope.get("path", "") or "")[:255]
+        record_system_event(
+            "security",
+            f"Corps de requête trop volumineux ({method} {path}).",
+            metadata={"route": path, "method": method},
+        )
+
     async def _reject(self, scope: Scope, send: Send) -> None:
         """Émet une réponse 413 propre (JSON pour l'API, texte pour le web)."""
+        if self.log_events:
+            self._log_413(scope)
         if _wants_json(scope):
             body = json.dumps(
                 {"ok": False, "error": "Requête trop volumineuse."}

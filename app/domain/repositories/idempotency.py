@@ -14,8 +14,10 @@ pas du tout). Effets de bord : ecritures BD via ``flush`` uniquement.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any, cast
 
 from sqlalchemy import delete, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.domain.models import IdempotencyKey
@@ -74,7 +76,8 @@ class IdempotencyRepository:
         Renvoie le nombre de lignes supprimees. N'emet pas de ``commit`` : la
         purge est declenchee par un appelant qui possede la transaction.
         """
-        result = self.db.execute(
-            delete(IdempotencyKey).where(IdempotencyKey.expires_at <= now)
+        result = cast(
+            "CursorResult[Any]",
+            self.db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at <= now)),
         )
         return int(result.rowcount or 0)

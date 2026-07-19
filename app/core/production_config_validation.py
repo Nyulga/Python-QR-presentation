@@ -17,6 +17,11 @@ Aucun secret n'est jamais affiché ni journalisé ; seuls des constats
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
+
 _EXAMPLE_MARKERS = ("change-me", "change-me-", "example", "test-local", "votre", "your-")
 
 
@@ -29,7 +34,7 @@ class ConfigValidationError(RuntimeError):
     """Configuration de production invalide : démarrage refusé (fail-closed)."""
 
 
-def check(settings) -> tuple[list[str], list[str]]:
+def check(settings: "Settings") -> tuple[list[str], list[str]]:
     """Retourne (erreurs bloquantes, avertissements) pour ``settings``.
 
     Contrôles (durs = bloquants, doux = avertissements) : secret key
@@ -99,7 +104,7 @@ def check(settings) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
-def validate_production_config(settings) -> list[str]:
+def validate_production_config(settings: "Settings") -> list[str]:
     """Lève ``ConfigValidationError`` si la config de prod est invalide.
 
     À appeler au lifespan, UNIQUEMENT si ``settings.is_production`` (mode dev

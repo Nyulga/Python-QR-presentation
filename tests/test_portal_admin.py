@@ -33,6 +33,7 @@ from app.domain.portal_db import portal_engine
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -41,8 +42,7 @@ _ROOT = pathlib.Path(__file__).resolve().parent.parent
 def portal_url():
     """URL de connexion vers une base portail MariaDB migrée à head (partagée)."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

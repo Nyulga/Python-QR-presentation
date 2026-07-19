@@ -30,6 +30,7 @@ pytest_plugins = ["conftest_mariadb"]
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _KEY = "22222222-2222-4222-8222-222222222222"
 
@@ -287,11 +288,11 @@ def test_quality_save_partial_between_products(mariadb_mobile_client):
         db.close()
 
 
+@pytest.mark.integration
 def test_migration_0023_creates_and_reverts():
     """Migration 0023 : table + unicité + index créés à l'upgrade, retirés au downgrade."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

@@ -35,4 +35,54 @@ jobs:
         run: uv run python -m compileall -q app scripts
 
       - name: Pytest (unit + integration MariaDB via testcontainers)
-        run: uv run pytest -q
+        # Couverture mesurée (durcissement C7 point 8) : rapport complet en
+        # ARTEFACT CI, seuil INDICATIF consigné dans STATUS §12 — PAS de gate
+        # bloquant à ce stade (--cov-fail-under volontairement absent), on
+        # mesure d'abord, le PO décidera d'un seuil.
+        run: uv run pytest -q --cov=app --cov-report=xml --cov-report=html --cov-report=term-missing
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report
+          path: |
+            coverage.xml
+            htmlcov/
+          retention-days: 30
+
+  mypy-new-layers:
+    # Job DÉDIÉ et INDÉPENDANT (durcissement C7 point 9) : typage progressif en
+    # mode strict, ciblé UNIQUEMENT sur les nouvelles couches de la mission C
+    # (idempotence C4, batchs mobile C4, curseur de pagination C4, compteurs
+    # C1, validateur config prod C3) — zéro erreur exigée sur ce périmètre.
+    # `--follow-imports=silent` : les types des modules importés (non
+    # annotés) sont utilisés sans faire remonter LEURS propres erreurs — le
+    # reste du code, non typé, n'est jamais vérifié ici (job séparé du
+    # `lint-and-test` principal : un échec ici ne bloque pas les tests).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.5.9"
+
+      - name: Install project (frozen — échoue si uv.lock désynchronisé)
+        run: uv sync --frozen --extra dev
+
+      - name: mypy --strict (nouvelles couches mission C uniquement)
+        run: >
+          uv run mypy --strict --ignore-missing-imports --follow-imports=silent
+          app/application/idempotence/__init__.py
+          app/application/mobile_batch/__init__.py
+          app/domain/services/mobile_cursor.py
+          app/domain/repositories/idempotency.py
+          app/core/production_config_validation.py
+          app/domain/repositories/document_counter.py

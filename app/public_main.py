@@ -164,6 +164,8 @@ async def portal_cache_headers_middleware(request: Request, call_next):
 # Durcissement C2 : plafond global de corps HTTP, EN DERNIER (middleware le plus
 # externe). L'app publique n'a AUCUN upload (QR, formulaire SAV, portail) → un
 # plafond bas suffit et coupe tôt tout corps anormalement gros.
+# `log_events` explicitement OMIS (défaut False, durcissement C7 point 10) :
+# l'app publique ne doit JAMAIS écrire dans la base principale (isolation F3).
 app.add_middleware(BodyLimitMiddleware, max_bytes=settings.public_max_request_body_bytes)
 
 

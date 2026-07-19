@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.23.0
+
+**feat(qualité) : couverture, typage, séparation des suites et observabilité — mission C, Lot C7.**
+
+Lot d'exécution (11 points, fiche mère §C7) : solde le backlog accumulé
+pendant la mission (6 points) + le volet qualité/couverture/observabilité.
+**Bump minor** (et non patch) : ce lot MODIFIE du code de production,
+contrairement aux lots d'audit C5/C6. Aucune migration.
+
+- **RBAC** : le bouton « Importer un catalogue » suit désormais la permission
+  réelle (`user_can("produits.importer")`) au lieu de `user.role ==
+  "superadmin"` en dur — un rôle personnalisé doté de la permission le voit
+  désormais, même arbitrage que le bouton Legacy (revue R4 mission B).
+- **Portail** : limiteur PAR SESSION posé sur `GET /client/assets/{id}`
+  (même patron que la recherche existante), refus = même redirection
+  générique anti-énumération, jamais un 429 distinctif.
+- **Tests** : timeouts testcontainers explicites et documentés par conteneur
+  (remplace le filet global `TC_MAX_TRIES` gonflé) ; flaky portail stabilisé
+  par un retry borné sur deadlock MySQL 1213 dans le test uniquement (le
+  code de production `grant()` n'est pas modifié) ; marqueurs pytest
+  `unit`/`integration`/`concurrency` (détection automatique, aucun test
+  individuel modifié) ; couverture mesurée en CI (`pytest-cov`, artefact,
+  sans seuil bloquant) ; `mypy --strict` sur les nouvelles couches C1/C4
+  (job CI dédié, indépendant, zéro erreur) ; 4 tests de charge ciblés (login,
+  recherche produits, pagination mobile profonde, import catalogue).
+- **Observabilité** : les 413 (corps trop volumineux) sont désormais
+  journalisés dans le mini-Sentry existant côté intranet/API mobile (jamais
+  côté portail public, isolation F3 préservée) ; audit des 429 : déjà
+  entièrement instrumentés depuis les missions B/RBAC, aucun gap réel trouvé.
+- **Dépréciations** : 2 avertissements upstream connus (Starlette/httpx2,
+  passlib/argon2-cffi) filtrés précisément, non actionnables sans dépendance
+  majeure hors périmètre.
+
+Détail complet, chiffres et preuves : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §12.
+
 ## 1.22.2
 
 **audit(legacy) : audit Legacy DB, imports et charge avec preuves — mission C, Lot C6.**

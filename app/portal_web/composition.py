@@ -55,6 +55,7 @@ class PortalWebServices:
     password_limiter: RateLimiter
     search_session_limiter: RateLimiter
     search_ip_limiter: RateLimiter
+    asset_view_session_limiter: RateLimiter
     # Lecteurs de fiches MIROIR (Lot 4) : la fiche portail réutilise les données
     # de la fiche QR publique. Injectables (tests / évolutions) ; par défaut,
     # les lecteurs réels de app/domain/public_mirror.py. La résolution se fait
@@ -105,6 +106,10 @@ def build_portal_web_services(engine: Engine, settings: Settings) -> PortalWebSe
         ),
         search_ip_limiter=RateLimiter(
             settings.portal_search_ip_attempts, settings.portal_search_ip_window_seconds
+        ),
+        asset_view_session_limiter=RateLimiter(
+            settings.portal_asset_view_session_attempts,
+            settings.portal_asset_view_session_window_seconds,
         ),
     )
 

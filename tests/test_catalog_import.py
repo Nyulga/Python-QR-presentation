@@ -296,6 +296,21 @@ def _seed_user(factory, username, role, password="Sup3r-Secret-Pwd!"):
         db.close()
 
 
+def _seed_role(factory, name, permissions):
+    from app.domain.models import Role, RolePermission
+
+    db = factory()
+    try:
+        role = Role(name=name, is_system=False)
+        db.add(role)
+        db.flush()
+        for permission in permissions:
+            db.add(RolePermission(role_id=role.id, permission=permission))
+        db.commit()
+    finally:
+        db.close()
+
+
 def _seed_category(factory, name="Tete"):
     from app.domain.models import Category, ProductFamily
 
@@ -355,6 +370,37 @@ def test_import_link_hidden_for_admin_visible_for_superadmin(client, factory):
     super_page = client.get("/products/attributes")
     assert super_page.status_code == 200
     assert "/products/references/import" in super_page.text
+
+
+def test_import_link_follows_permission_for_custom_roles(client, factory):
+    """Backlog C7 point 1 : le bouton suit désormais la permission RÉELLE
+    (``user_can("produits.importer")``), pas ``user.role == "superadmin"`` en
+    dur (même arbitrage que le bouton « Gérer les imports Legacy », revue R4
+    mission B) — un rôle personnalisé doté de la permission voit le bouton,
+    un rôle personnalisé sans la permission ne le voit pas, même s'il peut
+    consulter le référentiel par ailleurs."""
+    _seed_category(factory, "Tete")
+    # produits.modifier requis pour ATTEINDRE /products/attributes elle-même
+    # (garde de la page, product.py:407) ; mobile.acces requis pour
+    # /api/mobile/login (qui pose aussi le cookie de session web utilisé ici,
+    # fix critique mission RBAC).
+    _seed_role(factory, "importeur", ("produits.modifier", "produits.importer", "mobile.acces"))
+    _seed_role(factory, "lecteur_sans_import", ("produits.modifier", "mobile.acces"))
+
+    imp_user, imp_pwd = _seed_user(factory, "imp1", role="importeur")
+    _login(client, imp_user, imp_pwd)
+    imp_page = client.get("/products/attributes")
+    assert imp_page.status_code == 200
+    assert "/products/references/import" in imp_page.text
+    # La route elle-même reste accessible (même permission), cohérence bouton/garde.
+    assert client.get("/products/references/import").status_code == 200
+
+    lec_user, lec_pwd = _seed_user(factory, "lec1", role="lecteur_sans_import")
+    _login(client, lec_user, lec_pwd)
+    lec_page = client.get("/products/attributes")
+    assert lec_page.status_code == 200
+    assert "/products/references/import" not in lec_page.text
+    assert client.get("/products/references/import").status_code == 403
 
 
 def _csrf(client):

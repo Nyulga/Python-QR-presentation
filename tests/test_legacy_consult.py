@@ -28,6 +28,7 @@ _LEGACY_SCRIPTS = _ROOT / "alembic" / "legacy"
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ENV_KEYS = (
     "APSYS_LEGACY_DB_HOST", "APSYS_LEGACY_DB_PORT", "APSYS_LEGACY_DB_NAME",
@@ -52,8 +53,7 @@ def _wb_bytes(sheets: dict[str, list[list[object]]]) -> bytes:
 @pytest.fixture(scope="module")
 def legacy_url():
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

@@ -40,7 +40,7 @@ from app.domain.models import Bundle, DeliveryNote, DocumentCounter, Manufacturi
 # (modele, colonne serial, prefixe). Le ``counter_key`` est la cle stable
 # stockee en base (independante du prefixe d'affichage), ce qui permet de faire
 # evoluer un prefixe sans casser la continuite du compteur.
-_DOCUMENT_TYPES: dict[str, tuple[type, InstrumentedAttribute, str]] = {
+_DOCUMENT_TYPES: dict[str, tuple[type, InstrumentedAttribute[str], str]] = {
     "delivery_note": (DeliveryNote, DeliveryNote.serial, DELIVERY_NOTE_SERIAL_PREFIX),
     "manufacturing_sheet": (
         ManufacturingSheet,
@@ -95,7 +95,7 @@ class DocumentCounterRepository:
         self,
         counter_key: str,
         model: type,
-        serial_column: InstrumentedAttribute,
+        serial_column: InstrumentedAttribute[str],
         prefix: str,
     ) -> DocumentCounter:
         """Cree la ligne compteur initialisee au max existant + 1, puis la relit
@@ -116,7 +116,7 @@ class DocumentCounterRepository:
         ).scalar_one()
 
     def _max_existing_number(
-        self, model: type, serial_column: InstrumentedAttribute, prefix: str
+        self, model: type, serial_column: InstrumentedAttribute[str], prefix: str
     ) -> int:
         """Plus grand suffixe numerique des serials ``{prefix}NNNNNN`` existants.
 

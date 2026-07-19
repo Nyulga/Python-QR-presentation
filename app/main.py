@@ -172,7 +172,9 @@ async def request_context_middleware(request: Request, call_next):
 # middleware le PLUS EXTERNE — il rejette (413) un corps trop gros avant tout
 # autre traitement, et son exception interne de dépassement ne traverse jamais le
 # ``BaseHTTPMiddleware`` de request_context (qui l'envelopperait).
-app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+app.add_middleware(
+    BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes, log_events=True
+)
 
 
 def _run_mirror_sync_once() -> None:

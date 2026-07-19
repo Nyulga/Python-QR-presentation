@@ -361,6 +361,7 @@ def test_public_main_never_reaches_legacy_database_or_routes():
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ENV_KEYS = (
     "APSYS_LEGACY_DB_HOST",
@@ -375,8 +376,7 @@ _ENV_KEYS = (
 def legacy_url():
     """Base Legacy MariaDB migrée à head (chaîne legacy) — partagée par le module."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

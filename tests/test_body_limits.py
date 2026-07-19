@@ -138,6 +138,81 @@ def test_login_normal_body_not_blocked(main_client):
     assert resp.status_code == 401
 
 
+def _limited_app_with_logging(max_bytes: int, *, log_events: bool) -> Starlette:
+    """Même app minimale que ``_limited_app``, avec ``log_events`` explicite
+    (durcissement C7 point 10)."""
+    app = Starlette(routes=[Route("/echo", _echo, methods=["POST"])])
+    app.add_middleware(BodyLimitMiddleware, max_bytes=max_bytes, log_events=log_events)
+    return app
+
+
+@pytest.fixture()
+def sqlite_session_local(monkeypatch):
+    """Branche ``app.core.database.SessionLocal`` sur une base SQLite jetable —
+    ``record_system_event`` (mini-Sentry) ouvre sa PROPRE session via ce nom,
+    hors du cycle ``get_db`` (durcissement C7 point 10)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.domain.models import Base
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("APSYS_SECRET_KEY", "temporary-test-secret-key-that-is-long-enough")
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    monkeypatch.setattr("app.core.database.SessionLocal", factory)
+    yield factory
+    engine.dispose()
+    get_settings.cache_clear()
+
+
+def test_413_with_log_events_true_logs_a_security_event_with_route(sqlite_session_local):
+    """Durcissement C7 point 10 : ``log_events=True`` (posture ``app.main``,
+    intranet/API mobile) journalise le 413 dans le mini-Sentry existant
+    (``error_logs``, catégorie ``security``), route incluse — sans spam
+    (regroupement par catégorie du mini-Sentry : un martèlement produit UNE
+    ligne, pas une par requête)."""
+    from app.domain.repositories import ErrorLogRepository
+
+    client = TestClient(_limited_app_with_logging(1000, log_events=True))
+    for _ in range(3):
+        assert client.post("/echo", content=b"x" * 2000).status_code == 413
+
+    db = sqlite_session_local()
+    try:
+        rows = ErrorLogRepository(db).list_recent(limit=50)
+        security_413_rows = [
+            r for r in rows
+            if r["category"] == "security" and "trop volumineux" in r["message"]
+        ]
+        assert len(security_413_rows) == 1, security_413_rows
+        assert security_413_rows[0]["occurrence_count"] >= 3
+        assert "/echo" in security_413_rows[0]["message"]
+    finally:
+        db.close()
+
+
+def test_413_with_log_events_false_never_logs(sqlite_session_local):
+    """Isolation F3 : ``log_events=False`` (défaut, posture ``app.public_main``)
+    ne journalise JAMAIS dans la base principale, même sous martèlement — le
+    même dépassement de corps que le test précédent, mais aucune écriture."""
+    from app.domain.repositories import ErrorLogRepository
+
+    client = TestClient(_limited_app_with_logging(1000, log_events=False))
+    for _ in range(3):
+        assert client.post("/echo", content=b"x" * 2000).status_code == 413
+
+    db = sqlite_session_local()
+    try:
+        assert ErrorLogRepository(db).list_recent(limit=50) == []
+    finally:
+        db.close()
+
+
 # --------------------------------------------------------------------------
 # Photos de bon de livraison — borne de taille + signature réelle (magic bytes).
 # --------------------------------------------------------------------------

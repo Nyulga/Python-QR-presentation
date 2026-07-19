@@ -22,6 +22,7 @@ from app.domain.permissions import ALL_PERMISSIONS
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -70,10 +71,10 @@ def _permissions_of(conn, role_name: str) -> frozenset[str]:
     return frozenset(rows)
 
 
+@pytest.mark.integration
 def test_roles_migration_seed_and_reversibility(monkeypatch):
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

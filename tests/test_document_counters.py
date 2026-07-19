@@ -43,6 +43,7 @@ pytest_plugins = ["conftest_mariadb"]
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -149,6 +150,7 @@ def test_serial_not_reused_after_deleting_last(sqlite_factory, counter_key):
 # --------------------------------------------------------------------------
 # 2) Concurrence reelle sur MariaDB : verrou FOR UPDATE = unicite + monotonie.
 # --------------------------------------------------------------------------
+@pytest.mark.concurrency
 @pytest.mark.parametrize("counter_key", list(_TYPES))
 def test_concurrent_reservations_are_unique_and_monotonic(mariadb_engine, counter_key):
     create, prefix, _ = _TYPES[counter_key]
@@ -231,10 +233,10 @@ def test_concurrent_reservations_are_unique_and_monotonic(mariadb_engine, counte
 # --------------------------------------------------------------------------
 # 3) Migration 0022 : seed au MAX+1 sur base peuplee, downgrade, re-upgrade.
 # --------------------------------------------------------------------------
+@pytest.mark.integration
 def test_migration_0022_seeds_from_max_and_is_reversible(monkeypatch):
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

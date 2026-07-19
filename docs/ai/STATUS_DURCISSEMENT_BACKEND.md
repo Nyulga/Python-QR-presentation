@@ -718,7 +718,131 @@ surface 1). Testcontainers MariaDB pour tout ce qui touche la sémantique SQL
   1213) ; run 2 (Docker au calme) = **1050/0/0 propre**, reproduit sur pytest
   9.1.1.
 
+## 12. Lot C7 — Qualité, couverture et observabilité (livré 2026-07-19, v1.23.0)
+
+**Mandat** : lot d'EXÉCUTION (pas d'audit) — solder le backlog C7 (6 points)
+accumulé pendant la mission + le volet qualité/couverture/observabilité de la
+fiche mère §C7 (5 points). **Bump minor** (1.23.0) : contrairement à C5/C6, ce
+lot MODIFIE du code de production (points 1, 2, 10). Iso-comportement partout
+ailleurs ; tests contrat mobiles 1.1.2 verts SANS modification (§12.6).
+Aucune migration.
+
+### 12.1 Grille — 11 points traités
+
+| # | Point | Livré | Preuve |
+|---|---|---|---|
+| 1 | Bouton catalogue suit `produits.importer` | `app/templates/product/attributes.html:285` : `user.role == "superadmin"` → `user_can("produits.importer")` (même arbitrage que le bouton Legacy, revue R4 mission B) | `test_import_link_follows_permission_for_custom_roles` (rôle perso avec/sans permission ; superadmin/admin non-régressés) |
+| 2 | Rate-limit `GET /client/assets/{id}` | Limiteur PAR SESSION (`app/portal_web/composition.py` : `asset_view_session_limiter`, mêmes réglages génériques que la recherche — 60/10 min) câblé dans `app/portal_web/routes.py:349-355` AVANT `authorize_view` ; refus = MÊME redirection générique `notfound` (jamais un 429 distinctif) | `test_fiche_rate_limit_reponse_generique_meme_pour_un_droit_valide`, `test_fiche_usage_normal_reste_intact_sous_la_borne` ; suite portail Docker rejouée (36 passed, concurrence incluse) |
+| 3 | Timeouts testcontainers explicites | `tests/conftest_mariadb.py::start_mariadb_container` : timeout EXPLICITE et documenté par conteneur (200 s, `LogMessageWaitStrategy` sur le message de log réel « ready for connections », pas le seul statut Docker) — remplace le filet global gonflé ; `TC_MAX_TRIES` réduit à 60 s (filet résiduel pour Ryuk/pull d'image). Piège empirique corrigé en vol : le motif intégré `MySqlContainer.wait_strategy_check_string` (double occurrence) NE MATCHE PAS sur `mariadb:11.4.12-ubu2404` — remplacé par un motif simple à une occurrence, conforme au message réel émis | Smoke `tests/test_roles_migration.py` rejoué 2× (échec avec l'ancien motif documenté puis succès, 176,68 s) ; 10 fichiers migrés au helper centralisé, un seul point de vérité |
+| 4 | Flaky portail stabilisé (deadlock 1213) | `tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant` : retry BORNÉ (4 tentatives) sur `OperationalError` MySQL 1213 DANS le test, invariant inchangé (1 gagnant, N-1 conflits propres) ; **code de production `grant()` NON modifié** (consigne du brief) | Rejoué SEUL **3 fois de suite** : 99,23 s / 145,00 s / 144,50 s — 3/3 passed (§12.4) |
+| 5 | Avertissements dépréciation | 2 avertissements UPSTREAM connus, non actionnables sans dépendance majeure : Starlette recommande `httpx2` (paquet à part, vérifié installable mais non adopté automatiquement par `TestClient` — migrer ~43 fichiers = changement d'infra de test majeur, hors périmètre) ; passlib 1.7.4 (**dernière version publiée**, vérifié via `uv pip install --dry-run`) accède en interne à `argon2.__version__` deprecated côté argon2-cffi (bug upstream non maintenu). Filtrés PRÉCISÉMENT par message dans `pyproject.toml` (jamais en bloc) | Run ciblé confirmé : aucune section « warnings summary » sur un run qui les affichait avant (STATUS §12.1 note empirique) |
+| 6 | Note FULLTEXT Legacy (aucun code) | Seuil de déclenchement consigné : volume Legacy cumulé dépassant NETTEMENT ~40 000 lignes ET recherche libre ressentie lente. Marche à suivre : index `FULLTEXT` MariaDB sur `serial`/`reference`/`designation`/`client` — **changement de schéma** (migration legacy 0002), à cadrer HORS mission C si le besoin se confirme | Backlog C7 point 6 (STATUS, historique) — aucun code, conforme au mandat |
+| 7 | Marqueurs pytest unit/integration/concurrency | Câblés dans `pyproject.toml` (`markers = [...]`) ; détection AUTOMATIQUE par `pytest_collection_modifyitems` (`tests/conftest.py`) sur la clôture transitive des fixtures MariaDB (`mariadb_engine`/`mariadb_session`/`legacy_url`/`portal_url`/`portal_engine`) — AUCUN test individuel à modifier pour en hériter (sauf 6 tests qui démarrent un conteneur DIRECTEMENT dans leur corps, décorés explicitement). AUCUN test supprimé ni affaibli ; CI (sans filtre) continue de tout lancer | `-m integration` : 101/1053 ; `-m concurrency` : 5/1053 (sous-ensemble de integration) ; `-m unit` : 952/1053 — partition exacte (952+101=1053) |
+| 8 | Couverture mesurée en CI | `pytest-cov` ajouté (`uv add --dev`) ; CI (`ci.yml`) : `--cov=app --cov-report=xml --cov-report=html --cov-report=term-missing`, artefact `coverage-report` uploadé (30 j) — **PAS de `--cov-fail-under`** (mesure d'abord, seuil PO à venir) | Rapport complet joint §12.2 (run avec Docker, chiffres réels) |
+| 9 | Typage progressif (mypy strict) | 6 fichiers ciblés (nouvelles couches C1/C4) : `app/application/idempotence/__init__.py`, `app/application/mobile_batch/__init__.py`, `app/domain/services/mobile_cursor.py`, `app/domain/repositories/idempotency.py`, `app/core/production_config_validation.py`, `app/domain/repositories/document_counter.py`. **7 erreurs corrigées** (annotations `Settings`, `InstrumentedAttribute[str]`, `CursorResult[Any]`, retour `Iterator[...]`) → **zéro erreur**. Job CI DÉDIÉ (`mypy-new-layers`), INDÉPENDANT du job principal (`--follow-imports=silent` : le reste du code, non typé, n'est jamais vérifié) | `mypy --strict --follow-imports=silent` sur les 6 fichiers : `Success: no issues found in 6 source files` (rejoué en local avant commit) |
+| 10 | Métriques 413/429 (`record_system_event`) | **413** (`BodyLimitMiddleware`) : paramètre `log_events` (défaut `False`) — `app.main` l'active explicitement (`log_events=True`), `app.public_main` reste à `False` PAR DÉFAUT (isolation F3, décision C3, commentaire explicite au call-site). Catégorie `security`, route+méthode en message, regroupement NATIF du mini-Sentry par catégorie (empreinte = catégorie seule) → **zéro spam** même sous martèlement. **429** : audit du code existant révèle que les 3 sources intranet/API (`/login` web, `/api/mobile/login`, `/sav`) sont **déjà** instrumentées via `record_security_event` (table `security_events`, avec route auto-extraite) depuis les missions B/RBAC — AUCUN gap réel, aucun doublon ajouté (`record_system_event` aurait été redondant) | `test_413_with_log_events_true_logs_a_security_event_with_route` (1 ligne, `occurrence_count` ≥ 3 sous martèlement), `test_413_with_log_events_false_never_logs` (isolation F3) |
+| 11 | Tests de charge ciblés | 4 nouveaux tests (`tests/test_load_c7.py`, SQLite en mémoire, patron C6 — bornes généreuses anti-dérive) : login intranet répété, recherche produits web (~10k), pagination mobile page ~50 (~10k), import catalogue (5 000 réf.) | Chiffres exacts §12.3 |
+
+### 12.2 Couverture — chiffres (run complet AVEC Docker)
+
+**Globale : 77 %** (13 978 lignes instruments, 3 197 non couvertes — `app/`
+entier, `pytest --cov=app`).
+
+| Surface prioritaire | Fichiers | Lignes | Couverture |
+|---|---|---|---|
+| **Sécurité/auth** | `core/security.py`, `core/login_rate_guard.py`, `core/rate_limit.py`, `core/body_limit.py`, `web/routes/auth.py`, `api/routes/auth.py` | 325 | **87 %** |
+| **Transactions/compteurs C1** | `domain/repositories/{document_counter,delivery_note,manufacturing_sheet,bundle}.py` | 265 | **92 %** |
+| **Portail** | `portal_web/*`, `domain/portal/*`, `domain/portal_repositories/*`, `application/portal/*`, `web/routes/portal_admin.py`, `domain/portal_db.py` | 1 189 | **95 %** |
+| **API mobile** | `api/*` | 994 | **72 %** |
+| **Legacy** | `domain/legacy*`, `domain/legacy_repositories/*`, `application/legacy/*`, `web/routes/legacy_{admin,consult}.py` | 443 | **87 %** |
+
+Point faible identifié (API mobile, 72 %) : `api/routes/serial.py` (34 %),
+`api/routes/settings.py` (30 %), `api/routes/users.py` (34 %) — routes
+d'administration API peu exercées par les tests contrat existants (surface
+candidate C8/backlog, hors mandat C7 qui mesure sans corriger).
+
+**Seuil indicatif proposé au PO** : 80 % sur les surfaces prioritaires (déjà
+atteint pour transactions/portail/legacy/sécurité, à rattraper côté API
+mobile), 70 % global — **aucun gate bloquant posé à ce stade** (mesure
+d'abord, conformément au mandat).
+
+### 12.3 Tests de charge — chiffres exacts
+
+- **Login intranet répété** (10 cycles complets : rendu page + connexion
+  Argon2id + rendu `/admin` + déconnexion) : **200,14 s** (~20 s/cycle — coût
+  Argon2id délibéré, spec sécurité, pas une régression). Borné à 600 s (60
+  s/cycle en moyenne).
+- **Recherche produits web** (~10 000 lignes, filtre substring) : **11,18 s**.
+- **Pagination mobile `GET /api/mobile/products`** (page ~50, volume ~10 000,
+  `limit=200`) : **2,29 s** au total pour 50 sauts de curseur ; dernier saut
+  (profondeur 50) : bien en-deçà de 2 s — aucune dérive avec la profondeur.
+- **Import catalogue** (5 000 références, service applicatif direct) :
+  **8,24 s**.
+
+Aucune donnée client réelle ; tout généré. Harnais SQLite (pas de sémantique
+SQL spécifique MariaDB sur ces 4 surfaces, contrairement au test de charge
+C6).
+
+### 12.4 Flaky portail — 3 replays consignés (point 4)
+
+| Tentative | Résultat | Durée |
+|---|---|---|
+| 1 (isolée) | passed | 99,23 s |
+| 2 (isolée) | passed | 145,00 s |
+| 3 (isolée) | passed | 144,50 s |
+
+Rejoué SEUL à chaque fois (consigne §1.2). Retry borné sur deadlock 1213
+DANS le test uniquement ; `grant()` (production) inchangé.
+
+### 12.5 Backlog C7 — soldé
+
+Les 6 points du backlog accumulé pendant la mission (§ »Backlog C7« ci-dessous)
+sont TOUS traités par ce lot (grille §12.1, points 1-6). Aucun report.
+
+### 12.6 Validation empirique
+
+- `ruff check app scripts tests` propre, `bandit -r app -c pyproject.toml -ll`
+  « No issues identified ».
+- `mypy --strict` (6 fichiers ciblés) : 0 erreur (§12.1 point 9).
+- Marqueurs : `-m unit` 952 passed (aucun Docker) ; `-m integration` +
+  `-m concurrency` couverts par la suite complète ci-dessous.
+- **Suite complète AVEC Docker (+ couverture) : 1059 passed / 0 failed / 0
+  skipped en 47 min 19** (1050 baseline C6 + 9 tests C7 : 1 RBAC bouton
+  catalogue, 2 rate-limit portail, 2 journalisation 413, 4 charge) — DoD
+  tenue, aucun skip, aucun flaky sur ce run (concurrence incluse dans la
+  suite, pas de deadlock 1213 rencontré). Couverture globale **77 %**
+  (détail §12.2). Reproduit sur pytest 9.1.1.
+- Tests contrat mobiles 1.1.2 (`test_mobile_batch.py`, `test_mobile_idempotency.py`,
+  `test_mobile_products_pagination.py`, `test_services.py`) : verts, **aucune
+  modification** de ces fichiers dans ce lot.
+
 ## Journal
+
+- **2026-07-19 — C7 (exécuteur, Sonnet 5)** : qualité, couverture et
+  observabilité livrées. **Version 1.22.2 → 1.23.0** (minor — ce lot MODIFIE
+  du code de production, contrairement à C5/C6). **Aucune migration.** 11
+  points traités (grille §12.1) : bouton catalogue aligné sur la permission
+  réelle ; rate-limit par session posé sur `GET /client/assets/{id}` (portail
+  rejoué avec Docker, concurrence incluse, 36/36) ; timeouts testcontainers
+  explicites par conteneur (piège empirique corrigé : le motif intégré de la
+  librairie ne matchait pas l'image MariaDB réelle) ; flaky portail stabilisé
+  par retry borné sur deadlock 1213 DANS le test (production `grant()`
+  inchangée), rejoué SEUL 3× (99/145/145 s) ; 2 avertissements de dépréciation
+  filtrés précisément (upstream non actionnables, passlib déjà à sa dernière
+  version) ; note FULLTEXT Legacy consignée sans code ; marqueurs
+  unit/integration/concurrency câblés par détection AUTOMATIQUE (clôture
+  transitive des fixtures, aucun test individuel touché) ; couverture mesurée
+  en CI (artefact, sans gate) ; mypy strict sur 6 fichiers des nouvelles
+  couches C1/C4 (7 erreurs corrigées → 0), job CI dédié indépendant ; 413
+  journalisés dans le mini-Sentry existant côté intranet (isolation F3
+  préservée côté public) — audit du 429 : déjà entièrement instrumenté par
+  les missions B/RBAC, aucun gap réel, aucun doublon ajouté ; 4 tests de
+  charge ciblés (login, recherche, pagination mobile profonde, import
+  catalogue). `ruff`/`bandit`/`mypy` propres. **Suite complète AVEC Docker +
+  couverture : 1059 passed / 0 failed / 0 skipped en 47 min 19** (1050 + 9
+  tests C7), **couverture globale 77 %** (détail par surface prioritaire
+  §12.2 : sécurité/auth 87 %, transactions/compteurs C1 92 %, portail 95 %,
+  API mobile 72 %, Legacy 87 %).
 
 - **2026-07-19 — Revue coordinateur C6 (Fable 5) : APPROUVÉE, 1 correctif
   documentaire.** Rejeux empiriques : suite complète AVEC Docker rejouée par le
@@ -1022,6 +1146,9 @@ surface 1). Testcontainers MariaDB pour tout ce qui touche la sémantique SQL
   bloquante.
 
 ## Backlog C7 — points collectés en cours de mission (à intégrer au brief C7)
+
+**✅ SOLDÉ par le Lot C7 (2026-07-19, v1.23.0) — les 6 points ci-dessous sont
+TOUS traités, détail §12.1 points 1-6. Conservé pour historique.**
 
 1. **Timeouts testcontainers explicites par conteneur** (le `TC_MAX_TRIES=300`
    global de `tests/conftest.py` est un filet ; C7 pose les timeouts propres).

@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     portal_search_session_window_seconds: int = 10 * 60
     portal_search_ip_attempts: int = 40
     portal_search_ip_window_seconds: int = 10 * 60
+    # Affichage de fiche (GET /client/assets/{id}, durcissement C7 point 2) :
+    # borne PAR SESSION, généreuse (chaque recherche légitime débouche sur UNE
+    # vue, mais navigation arrière/rechargement doivent rester libres) — sert
+    # uniquement à borner la croissance du journal d'audit sous martèlement,
+    # pas à gêner un usage normal.
+    portal_asset_view_session_attempts: int = 60
+    portal_asset_view_session_window_seconds: int = 10 * 60
     portal_session_inactivity_seconds: int = 30 * 60
     portal_session_absolute_seconds: int = 8 * 60 * 60
     # ------------------------------------------------------------------

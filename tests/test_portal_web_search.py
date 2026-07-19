@@ -200,6 +200,38 @@ def test_fiche_produit_autorisee_rendue_sans_aucun_token():
         assert "services.example" not in page.text
 
 
+def test_fiche_usage_normal_reste_intact_sous_la_borne():
+    """Durcissement C7 point 2 : plusieurs affichages consécutifs LÉGITIMES
+    (navigation normale : rechargement, retour arrière) restent tous servis
+    tant que la borne par session n'est pas atteinte — le limiteur ne doit
+    JAMAIS gêner un usage normal."""
+    with portal_app(asset_view_session_attempts=3, **readers()) as (env, client):
+        access = grant_product(env)
+        do_login(client)
+        url = f"/client/assets/{access.portal_asset_id}"
+        assert client.get(url).status_code == 200
+        assert client.get(url).status_code == 200
+        assert client.get(url).status_code == 200
+
+
+def test_fiche_rate_limit_reponse_generique_meme_pour_un_droit_valide():
+    """Durcissement C7 point 2 (arbitrage coordinateur post-C5, backlog point 5) :
+    au-delà de la borne PAR SESSION, l'affichage de fiche répond par la MÊME
+    redirection générique que « introuvable » — jamais un 429 distinctif côté
+    client (anti-énumération, même patron que la recherche), alors que le
+    droit est parfaitement valide."""
+    with portal_app(asset_view_session_attempts=2, **readers()) as (env, client):
+        access = grant_product(env)
+        do_login(client)
+        url = f"/client/assets/{access.portal_asset_id}"
+        assert client.get(url).status_code == 200
+        assert client.get(url).status_code == 200
+        # 3e affichage : refus de débit -> MÊME redirection que « introuvable ».
+        blocked = client.get(url)
+        assert blocked.status_code == 303
+        assert blocked.headers["location"] == "/client?result=notfound"
+
+
 def test_fiche_refus_uniforme_inconnu_autre_entreprise_revoque():
     with portal_app(**readers()) as (env, client):
         other = env.organizations.create(

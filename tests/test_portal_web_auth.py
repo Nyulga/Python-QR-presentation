@@ -54,6 +54,7 @@ def make_web_env(
     password_attempts: int = 5,
     search_session_attempts: int = 20,
     search_ip_attempts: int = 40,
+    asset_view_session_attempts: int = 60,
     inactivity_seconds: int = 1800,
     absolute_seconds: int = 28800,
     force_change: bool = False,
@@ -112,6 +113,7 @@ def make_web_env(
         password_limiter=RateLimiter(password_attempts, 3600),
         search_session_limiter=RateLimiter(search_session_attempts, 600),
         search_ip_limiter=RateLimiter(search_ip_attempts, 600),
+        asset_view_session_limiter=RateLimiter(asset_view_session_attempts, 600),
         # Lecteurs miroir factices : aucune fiche par défaut (les tests du Lot 4
         # injectent les leurs) — le miroir réel n'est jamais touché ici.
         read_product=read_product or (lambda serial: None),

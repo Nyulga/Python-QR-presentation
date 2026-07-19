@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine, make_url, text
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import get_settings
 from app.domain.portal.entities import PortalAuditEvent
@@ -27,6 +28,7 @@ from app.domain.portal.errors import AssetAlreadyGrantedError, UsernameAlreadyEx
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _ENV_KEYS = (
@@ -43,8 +45,7 @@ NOW = datetime(2026, 7, 10, 12, 0, 0)  # secondes rondes : DATETIME MariaDB
 def portal_engine():
     """Conteneur MariaDB migré à head (chaîne portail) — partagé par le module."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 
@@ -395,6 +396,7 @@ def test_grant_refuse_si_deja_actif_chez_une_autre_organisation(repos):
     assert repos.access.find_active_for_org_by_serial(org_b.id, "MUZA-CONFLIT") is None
 
 
+@pytest.mark.concurrency
 def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
     """Preuve par threads RÉELS contre MariaDB (même recette que
     test_error_log_grouping.py) : N organisations tentent d'attribuer la MÊME
@@ -403,8 +405,21 @@ def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
     critère d'acceptation #4 : jamais de fuite d'existence inter-clients).
     Sans le correctif Lot 6, cette assertion échouait aléatoirement (les deux
     lectures pré-verrou passaient avant l'une ou l'autre écriture).
+
+    Durcissement C7 point 4 (flaky vu aux runs C4 et C6) : sous forte
+    contention (8 threads, 1 seule ligne visée), InnoDB peut choisir une
+    transaction VICTIME et la faire échouer avec un deadlock (MySQL 1213) —
+    comportement NORMAL du moteur (pas un bug applicatif ni une régression du
+    verrou ``FOR UPDATE``), qui annule la transaction elle-même. ``grant()``
+    ouvre sa PROPRE transaction à chaque appel (``self._engine.begin()``,
+    atomique) : retenter l'appel intégral depuis zéro est donc sûr et ne
+    change RIEN à l'invariant testé (1 gagnant, N-1 conflits PROPRES) — on ne
+    fait que redonner sa chance à une transaction que MariaDB elle-même a
+    annulée avant toute décision applicative. Code de production ``grant()``
+    INCHANGÉ (consigne du brief C7 : STOP avant d'y toucher).
     """
     import threading
+    import time
 
     from app.domain.portal_repositories.portal_asset_access import (
         SqlPortalAssetAccessRepository,
@@ -412,6 +427,14 @@ def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
     from app.domain.portal_repositories.portal_organizations import (
         SqlPortalOrganizationRepository,
     )
+
+    _DEADLOCK_MYSQL_CODE = 1213
+    _MAX_DEADLOCK_RETRIES = 4
+
+    def _is_deadlock(exc: OperationalError) -> bool:
+        orig = getattr(exc, "orig", None)
+        code = orig.args[0] if orig is not None and orig.args else None
+        return code == _DEADLOCK_MYSQL_CODE
 
     orgs_repo = SqlPortalOrganizationRepository(portal_engine)
     n_threads = 8
@@ -434,20 +457,27 @@ def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
         try:
             barrier.wait()
             repo = SqlPortalAssetAccessRepository(portal_engine)
-            try:
-                repo.grant(
-                    organization_id=organization_id,
-                    asset_type="product",
-                    normalized_serial="MUZA-COURSE",
-                    portal_asset_id=f"99999999-9999-4999-8999-99999999{organization_id:04d}",
-                    source_asset_reference=None,
-                    granted_at=NOW,
-                )
-                with lock:
-                    successes.append(organization_id)
-            except AssetAlreadyGrantedError:
-                with lock:
-                    conflicts.append(organization_id)
+            for attempt in range(1, _MAX_DEADLOCK_RETRIES + 1):
+                try:
+                    repo.grant(
+                        organization_id=organization_id,
+                        asset_type="product",
+                        normalized_serial="MUZA-COURSE",
+                        portal_asset_id=f"99999999-9999-4999-8999-99999999{organization_id:04d}",
+                        source_asset_reference=None,
+                        granted_at=NOW,
+                    )
+                    with lock:
+                        successes.append(organization_id)
+                    break
+                except AssetAlreadyGrantedError:
+                    with lock:
+                        conflicts.append(organization_id)
+                    break
+                except OperationalError as exc:
+                    if not _is_deadlock(exc) or attempt == _MAX_DEADLOCK_RETRIES:
+                        raise
+                    time.sleep(0.05 * attempt)
         except BaseException as exc:  # noqa: BLE001 - remonté pour l'assertion
             with lock:
                 unexpected.append(exc)
