@@ -616,7 +616,137 @@ concurrence MariaDB a été **rejoué SEUL** (consigne §1.2) : **1 passed (90 s
   17** (1040 baseline C4 + 3 tests de verrouillage C5) — DoD tenue, aucun skip,
   aucun flaky (Docker au calme). Reproduit sur pytest 9.1.1.
 
+## 11. Lot C6 — Legacy DB, imports et charge (livré 2026-07-19, v1.22.2)
+
+**Mandat** : audit AVEC PREUVES des 8 surfaces de la fiche mère §C6 (base
+`apsys_qr_legacy`, mission A). **Résultat : conformité intégrale, AUCUN écart
+de comportement de production trouvé.** Bump **patch** (1.22.2) et non minor :
+l'audit ne modifie aucun code de production — seuls sont ajoutés 8 tests de
+verrouillage (invariants réels non couverts jusqu'ici, dont un défaut de
+méthodologie de test corrigé en cours de route, cf. §11.3) et cette grille.
+Aucune migration (les 4 chaînes restent inchangées).
+
+### 11.1 Grille d'audit surface par surface (fiche §C6)
+
+| # | Surface | Constat (fichier:ligne) | Verdict | Preuve (test) |
+|---|---|---|---|---|
+| 1 | **Isolation `apsys_qr_legacy`** | `legacy_db.py:18` « ne lit ni n'écrit JAMAIS la base principale, le miroir ou le portail » ; moteur dédié (`legacy_engine()`, `legacy_db.py:31-50`) ; routes Legacy montées UNIQUEMENT dans `app.web.routes` (`web/routes/__init__.py:16-17,55-56`), jamais dans `app.public_main` (qui n'inclut que `portal_router`) ; repository SQL n'ouvre que `self._engine` (le moteur Legacy), `db` (session principale) sert uniquement à l'auth/CSRF/signalement dans les routes | **CONFORME** | `test_public_main_never_imports_main_database_or_intranet_routes` (générique, `app.web.routes` entier interdit) + **NOUVEAU** `test_public_main_never_reaches_legacy_database_or_routes` (nommé, cible directement `app.domain.legacy_db` + les 2 routeurs Legacy) |
+| 2 | **Cycle import / remplacement / suppression** | `replace_import` ne touche QUE le jeu visé (`legacy_imports.py:148-191`, `DELETE ... WHERE import_id = :id` puis ré-insertion, dans UNE transaction) ; `delete_import` cascade FK (`fk_legacy_rows_import ... ON DELETE CASCADE`, migration 0001:100-102) ; compteurs (`row_count`) mis à jour dans la même transaction | **CONFORME** | `test_replace_touches_only_target` (B intact après remplacement de A), `test_delete_cascades_rows` (lignes à 0 après suppression), `test_two_imports_coexist_independently` |
+| 3 | **Bornes import XLSX/CSV** | Anti zip-bomb AVANT tout parsing openpyxl (`excel_guard.py:50-77`, volume décompressé plafonné à 1 Go OU taux de compression > 200 → refus propre) câblé dans `ExcelParser.read_sheet`/`sheet_names` (`excel_parser.py:74,101,133`), donc dans `analyze_workbook`/`_build_payload` (`imports.py:139,169`) ; `max_rows` (`legacy_max_rows_per_sheet`, 200 000 par défaut) tronque SANS erreur et signale la coupure à l'écran de sélection AVANT confirmation (`analyze.html:54,66-68`) ; champs indexés tronqués sans erreur (`_SERIAL_MAX`/`_REFERENCE_MAX`/`_DESIGNATION_MAX`/`_CLIENT_MAX`, `imports.py:45-49,108-124`) | **CONFORME** | `test_zip_bomb_rejected_before_expansion` + **NOUVEAU** `test_analyze_rejects_zip_bomb_through_the_real_route` (bout en bout, vraie route HTTP, pas seulement le parseur nu) ; `test_parser_caps_rows_and_flags_truncation` + **NOUVEAU** `test_analyze_surfaces_row_truncation_through_the_real_route` (avertissement visible à l'écran, pas un 500) ; `test_prepare_sheet_rows_extracts_indexed_and_keeps_full_data` (troncature champs) |
+| 4 | **Pagination de la consultation** | `_PER_PAGE = 100` codé en dur, **aucun** paramètre `page_size` exposé (`legacy_consult.py:34`, signature de route) ; borne serveur `current_page = min(max(int(page or 1), 1), total_pages)` (`legacy_consult.py:88`) ; `page` typé `int` FastAPI (rejet propre 422 si non numérique) | **CONFORME** | `test_pagination_on_large_dataset` (cas nominal) + **NOUVEAU** `test_pagination_hostile_page_values_never_yield_unpaginated_response` (page=0 → page 1, page=-5 → page 1, page=999999 → dernière page réelle, page="abc" → 422, jamais 500 ni réponse non paginée) |
+| 5 | **Requêtes non indexées (EXPLAIN)** | Recherche libre (`q`) : `LIKE '%...%'` OR-combiné sur 4 colonnes — **structurellement** non indexable par un B-tree (joker en tête), quel que soit l'index posé ; ce n'est PAS un index manquant. EXPLAIN réel (40 020 lignes, 2 jeux) : `type=ALL, possible_keys=NULL` pour la recherche libre — attendu, mesuré ACCEPTABLE (0,36 s pour ~8 900 résultats, cf. §11.2). Filtre exact (`import_id` + `sheet`, chemin réel de navigation « un jeu parmi plusieurs ») : EXPLAIN `type=index_merge`, `key=ix_legacy_rows_import_id,ix_legacy_rows_sheet` (`Using intersect ... Using index`), 0,013 s — les 2 index posés à la migration 0001 (`ix_legacy_rows_import_id`, `ix_legacy_rows_sheet`, `ix_legacy_rows_serial`, `ix_legacy_rows_reference`, `ix_legacy_rows_client`) sont exploités quand la requête s'y prête. **Aucun index manquant → pas de STOP.** | **CONFORME** | **NOUVEAU** `test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente` (EXPLAIN réel capturé sur les 2 requêtes, cf. §11.2 pour le texte exact des plans) |
+| 6 | **Test de charge (dizaines de milliers de lignes)** | Import direct par le repository (paquets de 500, `_ROWS_CHUNK`, `legacy_imports.py:26,108-111`) de 40 000 lignes générées : **32,3 s**, pic mémoire Python **0,7 Mo** (mesure `tracemalloc`, `resource`/`psutil` indisponibles sous Windows — preuve indirecte mais réelle que le chunking ne duplique pas le jeu en mémoire) ; recherche libre ensuite : **0,36 s** (8 880 résultats) ; filtre exact : **0,013 s** (20 résultats) — consultation/recherche restent fluides à ce volume (ordre de grandeur de la recette réelle mission A, ~37 400 lignes) | **CONFORME** | `test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente` — chiffres exacts consignés §11.2 |
+| 7 | **Bouton de signalement (`POST /legacy/report-error`)** | Le contexte du rapport (n° de série, référence, jeu, feuille) est **relu en base par `row_id`** (`legacy_consult.py:179-193`) — les champs `serial`/`reference`/`dataset_name`/`sheet` postés par le client ne sont **jamais lus** par la route ; écrit dans `user_bug_reports` (base PRINCIPALE, système existant, PAS la base Legacy) via `signaler_bug` ; aucun `\| safe` dans les templates admin (auto-échappement Jinja par défaut) ; `verify_csrf` + `require_web_user(permission="legacy.consulter")` avant tout traitement | **CONFORME** | `test_operator_can_report_error_creates_bug_report` (cas nominal) + **NOUVEAU** `test_report_error_ignores_forged_context_reads_it_from_db` (des valeurs FORGÉES dans le formulaire — serial/référence/jeu/feuille inventés — n'apparaissent JAMAIS dans le rapport enregistré ; seules les valeurs réelles relues en base y figurent) |
+| 8 | **RBAC `legacy.consulter` vs `legacy.administrer`** | Permissions distinctes déclarées (`permissions.py:93-96`) ; `legacy.consulter` par défaut aux 3 rôles système (`_OPERATEUR_DEFAULT_PERMISSIONS`, `permissions.py:125-134`, hérité par admin) ; `legacy.administrer` — **aucun rôle système** (D5, superadmin par code uniquement) ; gardes réels vérifiés sur `/legacy` (consult), `/legacy/rows/{id}` (détail), `/legacy/report-error` (signalement), `/legacy/imports` + `/analyze` + `/confirm` + `/{id}/delete` (admin) | **CONFORME** | `test_d5_legacy_administrer_refused_for_all_seeded_roles`, `test_admin_cannot_analyze`/`_confirm_import`/`_delete_import`, `ROUTE_MATRIX` (ids `legacy_imports`/`legacy_consult`) + **NOUVEAU** `test_custom_role_without_legacy_permission_denied_everywhere` (rôle personnalisé SANS AUCUNE permission Legacy → 403 sur les 4 routes ; invariant jamais exercé côté refus jusqu'ici car les 3 rôles système ont TOUS `legacy.consulter` par défaut) |
+
+### 11.2 Test de charge — chiffres exacts (sonde isolée, 2026-07-19)
+
+Mesurés sur un run dédié (MariaDB 11.4.12 testcontainers, hors suite pytest,
+même code que `test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente`) :
+
+- **Import 40 000 lignes** (1 sheet, paquets de 500) : **32,28 s**, pic mémoire
+  Python (`tracemalloc`) **0,7 Mo**.
+- **Recherche libre** (`q="REF1"`, sur 40 020 lignes au total, 2 jeux) : **8 880**
+  résultats, **0,362 s**. Plan EXPLAIN :
+  `type=ALL, possible_keys=NULL, rows≈39936, Extra="Using where"` — scan complet
+  attendu (LIKE à joker en tête sur 4 colonnes OR-combinées), mesuré rapide.
+- **Filtre exact** (`import_id` + `sheet`, jeu de 20 lignes isolé parmi les
+  40 020) : **20** résultats, **0,013 s**. Plan EXPLAIN :
+  `type=index_merge, key=ix_legacy_rows_import_id,ix_legacy_rows_sheet, rows≈1,
+  Extra="Using intersect(...); Using where; Using index"` — les 2 index sont
+  bien exploités par intersection quand la requête s'y prête (chemin réel de
+  navigation « un jeu parmi plusieurs »).
+
+**Piège de méthodologie corrigé en cours de rédaction du test** : un premier
+jet filtrait sur l'UNIQUE import de la table (le gros lui-même) — `import_id`
+n'y réduisait alors RIEN (sélectivité 0 %, 100 % des lignes matchent), et
+l'optimiseur choisissait à raison un scan complet (`type=ALL`) plutôt que
+l'index, ce qui aurait été rapporté à tort comme un index manquant. Corrigé en
+semant un second jeu, petit, à côté du gros — scénario honnête (plusieurs
+imports coexistent toujours en usage réel, cf. `test_two_imports_coexist_independently`).
+
+### 11.3 Observations non bloquantes (candidates C7, hors mandat C6)
+
+Aucune ne justifie un changement de code dans un lot d'audit à iso-comportement
+(règle commune §8) — signalées pour transparence :
+
+1. **Pas de FULLTEXT sur la recherche libre** : le scan complet (`type=ALL`)
+   de la recherche `q` reste rapide au volume actuel (0,36 s / 40 000 lignes)
+   mais dégradera linéairement avec le volume Legacy cumulé (plusieurs
+   classeurs importés au fil du temps). Piste C7 si le volume dépasse
+   nettement l'ordre de grandeur validé ici : index `FULLTEXT` MariaDB sur
+   `serial`/`reference`/`designation`/`client` — **changement de schéma**,
+   donc hors mandat d'un lot d'audit (migration legacy 0002, à cadrer si
+   besoin réel constaté).
+2. **`designation` sans index dédié** (`legacy_rows`, migration 0001) —
+   sans conséquence pratique : `designation` n'apparaît que dans la recherche
+   libre à joker en tête (surface 5), jamais dans un filtre exact ; un index
+   n'y changerait rien tant que le motif reste `LIKE '%...%'`.
+
+### 11.4 Tests ajoutés (verrouillage d'invariants — aucune modif de production)
+
+- `tests/test_legacy_import.py` (+3) : `test_public_main_never_reaches_legacy_database_or_routes`,
+  `test_analyze_rejects_zip_bomb_through_the_real_route`,
+  `test_analyze_surfaces_row_truncation_through_the_real_route`.
+- `tests/test_legacy_consult.py` (+3) : `test_pagination_hostile_page_values_never_yield_unpaginated_response`,
+  `test_report_error_ignores_forged_context_reads_it_from_db`,
+  `test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente`.
+- `tests/test_rbac_permissions_routes.py` (+1) : `test_custom_role_without_legacy_permission_denied_everywhere`.
+
+Soit **+7 tests** (pas +8 : la table ci-dessus liste `test_public_main_never_...`
+une fois par surface qu'elle appuie, mais un seul test a été écrit pour la
+surface 1). Testcontainers MariaDB pour tout ce qui touche la sémantique SQL
+(6 des 7), un seul test pur (isolation d'imports, sans base).
+
+### 11.5 Validation empirique
+
+- `ruff check app scripts tests` propre, `bandit -r app -c pyproject.toml -ll`
+  « No issues identified » (aucun code `app/` touché par ce lot).
+- `tests/test_legacy_import.py` : **29 passed** (Docker, 227 s).
+- `tests/test_legacy_consult.py` : **15 passed** (Docker, ~5 min ; le test de
+  charge a nécessité un correctif de méthodologie en cours de route, cf. §11.2
+  — première version rejouée et corrigée AVANT tout commit).
+- `tests/test_rbac_permissions_routes.py` : **9 passed** (SQLite, 7,7 s).
+- **Suite complète AVEC Docker : 1050 passed / 0 failed / 0 skipped en 52 min
+  34** (1043 baseline C5 + 7 tests C6) — DoD tenue, aucun skip. Historique des
+  runs, en toute transparence : run 1 = 1 échec =
+  `test_grant_concurrence_reelle_un_seul_gagnant` (portail), **deadlock
+  MariaDB 1213 sous contention** — le flaky déjà documenté au C0 §1.2 et déjà
+  rencontré identiquement au C4 (journal 2026-07-18), **hors périmètre C6**
+  (aucun code portail touché par ce lot) ; rejoué SEUL 2 fois pour confirmer
+  la nature flaky avant de conclure (1 échec puis 1 succès, mêmes symptômes
+  1213) ; run 2 (Docker au calme) = **1050/0/0 propre**, reproduit sur pytest
+  9.1.1.
+
 ## Journal
+
+- **2026-07-19 — C6 (exécuteur, Sonnet 5)** : audit Legacy DB, imports et
+  charge livré. **Version 1.22.1 → 1.22.2** (patch — audit sans changement de
+  code de production). **Aucune migration.** 8 surfaces auditées (fiche §C6),
+  TOUTES conformes, chacune adossée à un test (§11.1). Isolation `apsys_qr_legacy`
+  reconfirmée (routes Legacy exclusivement dans `app.web.routes`, jamais
+  atteignables depuis `app.public_main`) ; bornes XLSX (anti zip-bomb, `max_rows`)
+  prouvées de bout en bout via la vraie route HTTP, pas seulement le parseur nu ;
+  pagination prouvée résistante aux valeurs hostiles (0, négatif, énorme, non
+  numérique) ; EXPLAIN réel sur 40 020 lignes : recherche libre en scan complet
+  (attendu — LIKE à joker en tête, pas un index manquant) mais rapide (0,36 s),
+  filtre exact (jeu+feuille) en `index_merge` sur les 2 index posés (0,013 s) —
+  aucun index manquant, pas de STOP ; test de charge 40 000 lignes : 32,3 s,
+  pic mémoire Python 0,7 Mo (`tracemalloc`, `resource`/`psutil` indisponibles
+  sous Windows) ; signalement d'erreur prouvé résistant à l'injection de
+  contexte (valeurs forgées du formulaire jamais reprises, contexte relu en
+  base par `row_id`) ; RBAC Legacy prouvé sur un rôle réellement personnalisé
+  sans aucune permission Legacy (invariant jamais exercé jusqu'ici — les 3
+  rôles système ont tous `legacy.consulter` par défaut). Piège de méthodologie
+  de test corrigé en cours de rédaction (§11.2 : filtre EXPLAIN d'abord testé
+  sur l'unique import de la table, sélectivité nulle, corrigé en semant un
+  second jeu de données). 2 observations non bloquantes transmises à C7
+  (§11.3, backlog mis à jour). `ruff`/`bandit` propres. **Suite complète AVEC
+  Docker : 1050 passed / 0 failed / 0 skipped en 52 min 34** (1043 baseline C5
+  + 7 tests C6) ; 1 échec flaky pré-existant hors périmètre
+  (`test_grant_concurrence_reelle_un_seul_gagnant`, portail, deadlock MariaDB
+  1213 — déjà vu identiquement au C4) confirmé flaky par rejeu isolé puis
+  résolu par un second run complet propre (détail §11.5).
 
 - **2026-07-19 — Revue coordinateur C5 (Fable 5) : APPROUVÉE, 2 correctifs
   documentaires.** Rejeux empiriques : suite complète AVEC Docker rejouée par
@@ -897,3 +1027,11 @@ concurrence MariaDB a été **rejoué SEUL** (consigne §1.2) : **1 passed (90 s
    ligne d'audit `asset_view` DENIED → croissance non bornée du journal sous
    abus. Poser un limiteur par session sur l'affichage de fiche, cohérent avec
    le limiteur de recherche existant.
+6. **FULLTEXT sur la recherche libre Legacy** (observation C6 §11.3-1) : la
+   recherche `q` (`legacy_consult.py`, `LIKE '%...%'` OR-combiné sur 4
+   colonnes) reste rapide au volume actuel mesuré (0,36 s / 40 000 lignes,
+   scan complet) mais dégradera linéairement si le volume Legacy cumulé
+   dépasse nettement cet ordre de grandeur. Piste : index `FULLTEXT` MariaDB
+   sur `serial`/`reference`/`designation`/`client` — **changement de schéma**
+   (migration legacy 0002), à ne poser que si un besoin réel est constaté
+   (pas de STOP aujourd'hui, cf. grille §11.1 surface 5).

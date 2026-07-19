@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.22.2
+
+**audit(legacy) : audit Legacy DB, imports et charge avec preuves — mission C, Lot C6.**
+
+Audit de sécurité exhaustif de la base Legacy (`apsys_qr_legacy`, mission A)
+sur les 8 surfaces de la fiche mère §C6. **Résultat : conformité intégrale,
+aucun écart de comportement de production.** Le bump est un **patch** (et non
+un minor) : l'audit n'a produit AUCUN changement de code de production — seuls
+sont ajoutés des tests de verrouillage et la grille d'audit `STATUS §11`.
+Aucune migration (les 4 chaînes restent inchangées).
+
+Sept invariants réels étaient vrais dans le code mais n'étaient couverts par
+aucun test dédié (ou pas de bout en bout) ; ils sont désormais verrouillés :
+
+- **Isolation Legacy nommée** (`test_public_main_never_reaches_legacy_database_or_routes`) :
+  vérification directe que `app.public_main` ne dépend jamais, même
+  transitivement, du moteur Legacy ni des routes qui l'exposent.
+- **Anti zip-bomb de bout en bout** (`test_analyze_rejects_zip_bomb_through_the_real_route`) :
+  une archive `.xlsx` dont le volume décompressé explose est refusée
+  proprement par la vraie route d'analyse (pas seulement par le parseur testé
+  en isolation).
+- **Troncature de lignes de bout en bout** (`test_analyze_surfaces_row_truncation_through_the_real_route`) :
+  au-delà de `max_rows`, la coupure est signalée à l'écran de sélection avant
+  toute confirmation, jamais une erreur.
+- **Pagination face à des valeurs hostiles** (`test_pagination_hostile_page_values_never_yield_unpaginated_response`) :
+  `page` à 0, négatif, énorme ou non numérique ne produit jamais une réponse
+  non paginée ni une 500.
+- **Test de charge + EXPLAIN** (`test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente`) :
+  40 000 lignes importées en 32,3 s (pic mémoire Python 0,7 Mo) ; recherche
+  libre 0,36 s (scan complet attendu — `LIKE` à joker en tête, pas un index
+  manquant) ; filtre exact (jeu + feuille) 0,013 s via `index_merge` sur les
+  index existants. Aucun index manquant, aucun STOP.
+- **Résistance à l'injection de contexte** (`test_report_error_ignores_forged_context_reads_it_from_db`) :
+  le signalement d'erreur relit toujours son contexte en base par `row_id` ;
+  des valeurs forgées dans le formulaire (n° de série, référence, jeu,
+  feuille) n'apparaissent jamais dans le rapport enregistré.
+- **RBAC Legacy sur un rôle réellement personnalisé** (`test_custom_role_without_legacy_permission_denied_everywhere`) :
+  un rôle sans AUCUNE permission Legacy est refusé sur les 4 routes
+  concernées — invariant jamais exercé côté refus jusqu'ici (les 3 rôles
+  système ont tous `legacy.consulter` par défaut).
+
+Aucune migration, aucun changement de schéma, aucun changement de route ou de
+contrat. Détail complet : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §11 (grille
+d'audit surface par surface, chiffres du test de charge, plans EXPLAIN).
+
 ## 1.22.1
 
 **audit(portail) : audit complet de l'espace client avec preuves — mission C, Lot C5.**

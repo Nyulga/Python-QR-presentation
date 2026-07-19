@@ -52,7 +52,7 @@ wheels = [
 
 [[package]]
 name = "apsys-qr-intranet"
-version = "1.22.0"
+version = "1.22.2"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
