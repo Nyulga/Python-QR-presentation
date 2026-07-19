@@ -23,7 +23,7 @@ après revue.
 | C3 | Configuration prod et supply-chain | Sonnet 5 | ✅ livré 2026-07-18 | 1.21.0 | ✅ approuvé 2026-07-18 (sans correctif) |
 | C4 | Contrats API mobile et performances | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.0 | ✅ approuvé 2026-07-18 (1 correctif documentaire coordinateur) |
 | C5 | Audit complet portail client | Opus 4.8 | ✅ livré 2026-07-18 | 1.22.1 | ✅ approuvé 2026-07-19 (2 correctifs documentaires coordinateur) |
-| C6 | Legacy DB, imports et charge | Sonnet 5 | à venir | — | — |
+| C6 | Legacy DB, imports et charge | Sonnet 5 | ✅ livré 2026-07-19 | 1.22.2 | ✅ approuvé 2026-07-19 (1 correctif documentaire coordinateur) |
 | C7 | Qualité, couverture, observabilité | Sonnet 5 | à venir | — | — |
 | C8 | Recette et livraison | Sonnet 5 | à venir | — | — |
 
@@ -719,6 +719,24 @@ surface 1). Testcontainers MariaDB pour tout ce qui touche la sémantique SQL
   9.1.1.
 
 ## Journal
+
+- **2026-07-19 — Revue coordinateur C6 (Fable 5) : APPROUVÉE, 1 correctif
+  documentaire.** Rejeux empiriques : suite complète AVEC Docker rejouée par le
+  coordinateur → **1050 passed / 0 failed / 0 skipped en 42 min 22** (identique
+  à la livraison, aucun flaky sur ce run) ; les 3 fichiers de tests touchés
+  rejoués → **53/53 en 8 min 48** (dont le test de charge 40 000 lignes
+  MariaDB) ; `ruff` propre, `bandit` « No issues identified ». Nature du lot
+  vérifiée par `git diff` : **zéro code de production modifié** (bump seul ;
+  `uv.lock` = simple rattrapage de la version projet restée à 1.22.0) — bump
+  patch 1.22.2 justifié, aucune migration. Spot-checks fichier:ligne de la
+  grille §11, tous exacts (public_main ne monte que `portal_router`,
+  `assert_safe_xlsx_archive` aux 3 entrées du parseur, borne de pagination,
+  contexte de signalement relu en base, `replace_import` atomique borné au jeu
+  visé). Verdict EXPLAIN validé : scan complet de la recherche libre = propriété
+  du motif LIKE à joker en tête, PAS un index manquant — pas de STOP ; piège de
+  sélectivité corrigé par l'exécuteur avant commit salué. Correctif
+  coordinateur : ligne C6 du tableau des lots (restée « à venir »). Push
+  coordinateur + surveillance CI.
 
 - **2026-07-19 — C6 (exécuteur, Sonnet 5)** : audit Legacy DB, imports et
   charge livré. **Version 1.22.1 → 1.22.2** (patch — audit sans changement de
