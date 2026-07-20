@@ -26,6 +26,7 @@ _LEGACY_SCRIPTS = _ROOT / "alembic" / "legacy"
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 
 def test_legacy_chain_head_is_readable():
@@ -61,11 +62,11 @@ def test_legacy_database_url_built_and_quoted_when_configured():
     )
 
 
+@pytest.mark.integration
 def test_legacy_migrations_full_lifecycle(monkeypatch):
     """Cycle réel sur MariaDB : refus → upgrade → validation → downgrade."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

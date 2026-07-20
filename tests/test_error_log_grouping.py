@@ -267,6 +267,7 @@ def test_persist_error_groups_end_to_end(monkeypatch, sqlite_session_factory):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.concurrency
 def test_concurrent_increments_single_group(mariadb_engine):
     """N incréments concurrents de la même empreinte ⇒ 1 groupe, compteur exact.
 

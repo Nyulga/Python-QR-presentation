@@ -229,6 +229,75 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
             for product, updated_by_username, category_id, category_name, family_name, family_id in rows
         ]
 
+    def active_page(
+        self,
+        *,
+        after_id: int = 0,
+        limit: int = 50,
+        search: str = "",
+        product_type: str | int = "",
+        product_family_id: int = 0,
+        reference_id: int = 0,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Page de produits actifs par CURSEUR (keyset ``id DESC``, C4).
+
+        Pagination sans dérive : le tri ``id DESC`` est stable et la page suivante
+        applique ``id < after_id`` (le pivot du dernier élément renvoyé), ce qui —
+        contrairement à ``offset`` — ne saute ni ne duplique de ligne quand des
+        produits sont créés pendant le défilement. ``after_id`` = 0 → première page.
+
+        Renvoie ``(rows, has_more)`` : on lit ``limit + 1`` lignes ; la présence
+        d'une ligne surnuméraire indique qu'une page suivante existe (elle n'est
+        pas renvoyée). Même forme de dict que ``active_list``. Page bornée serveur.
+        """
+        updated_user = aliased(User)
+        safe_limit = max(1, min(int(limit or 50), 50))
+        criteria = list(
+            self._active_search_criteria(search, product_type, product_family_id, reference_id)
+        )
+        if after_id:
+            criteria.append(Product.id < int(after_id))
+        rows = self.db.execute(
+            select(
+                Product,
+                updated_user.username.label("updated_by_username"),
+                Category.id.label("category_id"),
+                Category.nom.label("category_name"),
+                ProductFamily.name.label("family_name"),
+                ProductFamily.id.label("family_id"),
+            )
+            .outerjoin(updated_user, Product.updated_by_user_id == updated_user.id)
+            .outerjoin(Category, Product.sous_ensemble_id == Category.id)
+            .outerjoin(ProductFamily, Product.product_family_id == ProductFamily.id)
+            .where(*criteria)
+            .order_by(Product.id.desc())
+            .limit(safe_limit + 1)
+        ).all()
+        has_more = len(rows) > safe_limit
+        page = rows[:safe_limit]
+        products = [
+            {
+                "id": product.id,
+                "serial": product.serial,
+                "product_family": family_name or "",
+                "product_family_id": family_id,
+                "sous_ensemble_id": category_id,
+                "reference_id": product.reference_id,
+                "produit": category_name or product.produit,
+                "statut": product.statut,
+                "emplacement": product.emplacement,
+                "client": product.client,
+                "date_fab": product.date_fab,
+                "ordre_fabrication": product.ordre_fabrication,
+                "order_number": product.order_number,
+                "facture": bool(product.facture),
+                "updated_by": updated_by_username or product.updated_by,
+                "updated_at": product.updated_at,
+            }
+            for product, updated_by_username, category_id, category_name, family_name, family_id in page
+        ]
+        return products, has_more
+
     def count_stock(
         self,
         search: str = "",

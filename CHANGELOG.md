@@ -1,5 +1,343 @@
 # Changelog
 
+## 1.23.1
+
+**chore(recette) : recette globale et livraison — mission C, Lot C8 (DERNIER lot).**
+
+Recette de la branche `hardening/backend-post-rbac` (C0→C7, v1.18.0 →
+v1.23.0) et préparation de la livraison. **Bump patch** : ce lot ne modifie
+AUCUN code de production — recette, tests et documentation uniquement.
+Aucune migration.
+
+- **Test de migration représentatif** (`tests/test_recette_migration_c8.py`) :
+  upgrade `0021` → `head` → `downgrade` `0021` sur un jeu de données GÉNÉRÉES
+  représentatif (111 lignes : produits, bons de livraison, fiches de fin de
+  fabrication, bundles — avec des trous de numérotation volontaires,
+  y compris le DERNIER numéro de chaque type supprimé). Compteurs (migration
+  0022) vérifiés seedés exactement au MAX des serials survivants + 1 ;
+  `idempotency_keys` (0023) vérifiée ; zéro perte ni duplication de donnée
+  métier au round-trip complet.
+- **Gap de méthodologie de test trouvé et comblé (chaîne mirror)** : aucun
+  test n'exécutait RÉELLEMENT les 3 migrations `alembic/mirror/versions/`
+  avant ce lot (2 fixtures existantes reproduisaient le schéma attendu à la
+  main, sans jamais lancer `alembic upgrade head` pour de vrai). Un nouveau
+  test comble ce trou — **aucune divergence de schéma trouvée**, le gap
+  était méthodologique, pas un bug.
+- **Rollback documenté** (`docs/PROD_CHECKLIST.md` §15bis) : ordre exact
+  downgrade Alembic → retour d'image Docker → restauration depuis backup si
+  nécessaire, pièges connus rappelés.
+- **PROD_CHECKLIST à jour** : nouvelles variables optionnelles de la mission
+  C0→C7 (§4bis), job CI `mypy-new-layers` ajouté au tableau (§16).
+- **Contrat mobile 1.1.2 reconfirmé** : `git diff` vide sur les 8 fichiers
+  de test contrat sur toute la branche, 55/55 rejoués verts.
+- **Outils** : `ruff`/`bandit`/`mypy`/`pip-audit` propres ; CI et Security
+  constatées vertes sur le dernier push (sans relance).
+- **STATUS §13** : rapport de recette complet (DoD backend → preuve) +
+  synthèse de mission C0→C8 (dettes assumées, backlog futur) ; brouillon de
+  PR déposé dans `docs/ai/PR_DESCRIPTION_DURCISSEMENT.md` pour le
+  coordinateur.
+
+Détail complet, chiffres et preuves : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §13.
+
+## 1.23.0
+
+**feat(qualité) : couverture, typage, séparation des suites et observabilité — mission C, Lot C7.**
+
+Lot d'exécution (11 points, fiche mère §C7) : solde le backlog accumulé
+pendant la mission (6 points) + le volet qualité/couverture/observabilité.
+**Bump minor** (et non patch) : ce lot MODIFIE du code de production,
+contrairement aux lots d'audit C5/C6. Aucune migration.
+
+- **RBAC** : le bouton « Importer un catalogue » suit désormais la permission
+  réelle (`user_can("produits.importer")`) au lieu de `user.role ==
+  "superadmin"` en dur — un rôle personnalisé doté de la permission le voit
+  désormais, même arbitrage que le bouton Legacy (revue R4 mission B).
+- **Portail** : limiteur PAR SESSION posé sur `GET /client/assets/{id}`
+  (même patron que la recherche existante), refus = même redirection
+  générique anti-énumération, jamais un 429 distinctif.
+- **Tests** : timeouts testcontainers explicites et documentés par conteneur
+  (remplace le filet global `TC_MAX_TRIES` gonflé) ; flaky portail stabilisé
+  par un retry borné sur deadlock MySQL 1213 dans le test uniquement (le
+  code de production `grant()` n'est pas modifié) ; marqueurs pytest
+  `unit`/`integration`/`concurrency` (détection automatique, aucun test
+  individuel modifié) ; couverture mesurée en CI (`pytest-cov`, artefact,
+  sans seuil bloquant) ; `mypy --strict` sur les nouvelles couches C1/C4
+  (job CI dédié, indépendant, zéro erreur) ; 4 tests de charge ciblés (login,
+  recherche produits, pagination mobile profonde, import catalogue).
+- **Observabilité** : les 413 (corps trop volumineux) sont désormais
+  journalisés dans le mini-Sentry existant côté intranet/API mobile (jamais
+  côté portail public, isolation F3 préservée) ; audit des 429 : déjà
+  entièrement instrumentés depuis les missions B/RBAC, aucun gap réel trouvé.
+- **Dépréciations** : 2 avertissements upstream connus (Starlette/httpx2,
+  passlib/argon2-cffi) filtrés précisément, non actionnables sans dépendance
+  majeure hors périmètre.
+
+Détail complet, chiffres et preuves : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §12.
+
+## 1.22.2
+
+**audit(legacy) : audit Legacy DB, imports et charge avec preuves — mission C, Lot C6.**
+
+Audit de sécurité exhaustif de la base Legacy (`apsys_qr_legacy`, mission A)
+sur les 8 surfaces de la fiche mère §C6. **Résultat : conformité intégrale,
+aucun écart de comportement de production.** Le bump est un **patch** (et non
+un minor) : l'audit n'a produit AUCUN changement de code de production — seuls
+sont ajoutés des tests de verrouillage et la grille d'audit `STATUS §11`.
+Aucune migration (les 4 chaînes restent inchangées).
+
+Sept invariants réels étaient vrais dans le code mais n'étaient couverts par
+aucun test dédié (ou pas de bout en bout) ; ils sont désormais verrouillés :
+
+- **Isolation Legacy nommée** (`test_public_main_never_reaches_legacy_database_or_routes`) :
+  vérification directe que `app.public_main` ne dépend jamais, même
+  transitivement, du moteur Legacy ni des routes qui l'exposent.
+- **Anti zip-bomb de bout en bout** (`test_analyze_rejects_zip_bomb_through_the_real_route`) :
+  une archive `.xlsx` dont le volume décompressé explose est refusée
+  proprement par la vraie route d'analyse (pas seulement par le parseur testé
+  en isolation).
+- **Troncature de lignes de bout en bout** (`test_analyze_surfaces_row_truncation_through_the_real_route`) :
+  au-delà de `max_rows`, la coupure est signalée à l'écran de sélection avant
+  toute confirmation, jamais une erreur.
+- **Pagination face à des valeurs hostiles** (`test_pagination_hostile_page_values_never_yield_unpaginated_response`) :
+  `page` à 0, négatif, énorme ou non numérique ne produit jamais une réponse
+  non paginée ni une 500.
+- **Test de charge + EXPLAIN** (`test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente`) :
+  40 000 lignes importées en 32,3 s (pic mémoire Python 0,7 Mo) ; recherche
+  libre 0,36 s (scan complet attendu — `LIKE` à joker en tête, pas un index
+  manquant) ; filtre exact (jeu + feuille) 0,013 s via `index_merge` sur les
+  index existants. Aucun index manquant, aucun STOP.
+- **Résistance à l'injection de contexte** (`test_report_error_ignores_forged_context_reads_it_from_db`) :
+  le signalement d'erreur relit toujours son contexte en base par `row_id` ;
+  des valeurs forgées dans le formulaire (n° de série, référence, jeu,
+  feuille) n'apparaissent jamais dans le rapport enregistré.
+- **RBAC Legacy sur un rôle réellement personnalisé** (`test_custom_role_without_legacy_permission_denied_everywhere`) :
+  un rôle sans AUCUNE permission Legacy est refusé sur les 4 routes
+  concernées — invariant jamais exercé côté refus jusqu'ici (les 3 rôles
+  système ont tous `legacy.consulter` par défaut).
+
+Aucune migration, aucun changement de schéma, aucun changement de route ou de
+contrat. Détail complet : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §11 (grille
+d'audit surface par surface, chiffres du test de charge, plans EXPLAIN).
+
+## 1.22.1
+
+**audit(portail) : audit complet de l'espace client avec preuves — mission C, Lot C5.**
+
+Audit de sécurité exhaustif du portail client (`apsys_qr_portal`) sur les 10
+surfaces de la fiche mère §C5, en partant de la revue multi-agents de la PR #41
+(v1.6.1). **Résultat : conformité intégrale, aucun écart de comportement de
+production.** Les 8 correctifs de la PR #41 sont tous présents et non régressés
+par les missions A/B/C1-C4 (grep + lecture directe + rejeu du test de
+concurrence). Le bump est un **patch** (et non un minor) : l'audit n'a produit
+AUCUN changement de code de production — seuls sont ajoutés des tests de
+verrouillage (« regression locks ») et la grille d'audit `STATUS §10`.
+
+Trois invariants réels étaient vrais dans le code mais n'étaient couverts par
+aucun test dédié ; ils sont désormais verrouillés (un test échouerait si
+l'invariant devenait faux) :
+
+- **Fixation de session** (`test_session_fixation_cookie_arbitraire_non_honore`) :
+  un cookie de session inventé n'ouvre aucune session ; la connexion émet via
+  `Set-Cookie` un token aléatoire choisi par le serveur, jamais celui présenté
+  par le client.
+- **Rejeu d'un cookie révoqué** (`test_rejeu_cookie_revoque_apres_logout_refuse`) :
+  rejouer le cookie d'une session déconnectée ne rouvre jamais l'accès (la
+  révocation est revérifiée à chaque requête, pas seulement effacée du
+  navigateur).
+- **Révocation immédiate mid-session**
+  (`test_revocation_immediate_mid_session_tombe_a_la_requete_suivante`) : un
+  droit révoqué pendant une session active rend la fiche générique dès la
+  requête suivante, sans casser la session (spec §8, revérification du droit à
+  chaque affichage). Les tests existants ne couvraient que la révocation
+  AVANT connexion.
+
+Aucune migration, aucun changement de schéma, aucun changement de route ou de
+contrat. Détail complet : `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §10 (grille
+d'audit surface par surface).
+
+## 1.22.0
+
+**feat(mobile) : contrat API mobile 1.2 — pagination, batchs idempotents, N+1 — mission C, Lot C4.**
+
+Contrat complet : `docs/api/MOBILE_API_1_2.md` (consommé par le futur Lot D5
+Android). **Zéro régression APK 1.1.2** (tests contrat existants verts sans
+modification). Migration `0023` (idempotence) ; aucun index `0024` (les requêtes
+chaudes utilisent déjà PRIMARY / l'index `serial`, cf. EXPLAIN au STATUS §C4).
+
+- **Pagination curseur de `/api/mobile/products`** (capacité
+  `products.cursor_pagination`) : **réponse legacy par défaut** (compat 1.1.2) ;
+  pagination OPT-IN (`?cursor=`/`?paginated=1`/`?limit=`) renvoyant une page de
+  50 max + `next_cursor` opaque signé + `has_more`. Un changement de filtre
+  invalide le curseur → 400 `cursor_invalid`. Keyset `id DESC` (sans dérive).
+- **Endpoints batch** (format de réponse unique `{status, results[]}`, atomicité
+  PAR INVARIANT MÉTIER) :
+  - `POST /api/mobile/batch/scan/check` (capacité `batch.scan_check`) : lecture,
+    succès **partiel**, un résultat par élément ;
+  - `POST /api/mobile/batch/status` (capacité `batch.status_transition`) :
+    transition d'un lot homogène **tout-ou-rien** (cible `stock` en 1.2), un
+    élément invalide ⇒ aucune écriture. Nouveau routeur `mobile_batch.py`
+    DISTINCT du sous-paquet `mobile` (contrat de routes figé intact).
+- **Idempotence** (capacité `idempotency.v1`) : en-tête `Idempotency-Key` (UUID),
+  scope (utilisateur, endpoint), rétention 7 jours. Rejeu → réponse d'origine à
+  l'identique ; même clé + corps différent → 409 `idempotency_payload_mismatch` ;
+  clé expirée → 409 `idempotency_key_expired`. Table `idempotency_keys`
+  (migration 0023) ; écriture dans la même transaction que l'opération.
+- **`api_capabilities`** : ajout de `products.cursor_pagination`,
+  `batch.scan_check`, `batch.status_transition`, `idempotency.v1` (login ET
+  `/me`, additif, distinct des permissions RBAC).
+- **N+1 éliminés** (preuve par comptage de requêtes) : construction du bon de
+  livraison (`/mobile/ship`) et de la fiche de fin de fabrication
+  (`/mobile/manufacturing/save`) — une requête de lot (`values_for_products`) au
+  lieu d'une par produit.
+- **`ApiError`** gagne un `error_code` machine STABLE (additif au message) exposé
+  dans la réponse JSON quand fourni ; erreurs historiques inchangées.
+- **Retour SAV au scan (addendum C4, décision PO 2026-07-18, additif)** : la
+  réponse de scan d'un produit **expédié** ajoute `secondary_actions:
+  ["return_sav"]` (`next_action` inchangé = `view_product`, compat 1.1.2) ; le
+  batch de transition de statut accepte `target="return_sav"` (Expédié → SAV,
+  `motif` optionnel journalisé) ; capacité `scan.return_sav` ; table de routage
+  `next_action` → écran documentée au contrat §9.
+- Tests : `tests/test_mobile_products_pagination.py`,
+  `tests/test_mobile_idempotency.py`, `tests/test_mobile_batch.py`,
+  `tests/test_mobile_n1_queries.py`, `tests/test_mobile_batch_mariadb.py`
+  (atomicité prouvée en base + migration 0023 up/down).
+
+## 1.21.0
+
+**feat(hardening) : configuration de production fail-closed et supply-chain — mission C, Lot C3.**
+
+L'application refuse désormais de démarrer en production sur une configuration
+dangereuse. Aucune migration, aucun changement de schéma.
+
+- **Validateur de configuration fail-closed au lifespan** : la logique de
+  `scripts/validate_production_config.py` (secrets faibles/exemple, mots de
+  passe SQL d'exemple, HTTPS/cookies sécurisés incohérents avec la prod,
+  réseau intranet ouvert, bases miroir/portail partageant des identifiants…)
+  est déplacée dans `app/core/production_config_validation.py` (source unique)
+  et appelée automatiquement au démarrage des DEUX applications
+  (`app.main`/`app.public_main`) quand `APSYS_ENV=production` — démarrage
+  REFUSÉ avec message actionnable si invalide. **Mode dev strictement
+  inchangé** (le contrôle ne s'exécute que si `is_production`). Le script CLI
+  reste disponible pour une vérification manuelle avant déploiement.
+- **README** : exemples `.env` HTTP contradictoires en contexte de production
+  corrigés — deux profils dev/prod clairement séparés, HTTPS/cookies
+  sécurisés obligatoires en production.
+- **Supply-chain** :
+  - `uv sync --frozen` en CI (`ci.yml`) et dans le `Dockerfile` (échoue si
+    `uv.lock` désynchronisé de `pyproject.toml`) ;
+  - `pytest` mis à jour à `9.1.1` (purge l'avis `PYSEC-2026-1845`, pip-audit
+    ne signale plus aucune vulnérabilité) ;
+  - toutes les GitHub Actions épinglées par **SHA de commit** (commentaire
+    `# vX.Y.Z` à côté) ;
+  - Trivy (CI) : remplace le `curl | sh` non épinglé par un téléchargement de
+    la release exacte (v0.72.0) avec **vérification sha256 avant extraction** ;
+  - image Docker de base épinglée par **digest**
+    (`python:3.12-slim@sha256:57cd7c3a…`) ;
+  - **SBOM** (CycloneDX, via Trivy) généré pour les images intranet et
+    publique, attaché comme artefact de build CI.
+- Tests : `tests/test_production_config_lifespan.py` (refus de démarrage prod
+  invalide avec message actionnable, config valide non bloquée, mode dev
+  inchangé — intranet ET app publique).
+
+## 1.20.1
+
+**chore(tests) : timeout de demarrage des conteneurs testcontainers porte a 300 s (revue C2).**
+
+Correctif coordinateur : sous charge (suite complete ~45 min), le demarrage d'un
+conteneur MariaDB pouvait depasser les 120 s par defaut de testcontainers et
+faire auto-skipper a tort des tests d'integration (3 runs : 66/34/13 skips,
+zero echec). `TC_MAX_TRIES=300` pose dans `tests/conftest.py` (lu a l'import,
+couvre tous les points de creation). Preuve DoD C2 : suite complete
+**1001 passed / 0 failed / 0 skipped** (43 min 46). Les timeouts explicites par
+conteneur restent au Lot C7.
+
+## 1.20.0
+
+**feat(hardening) : limites des requêtes et uploads — mission C, Lot C2.**
+
+Aucun corps HTTP n'est plus chargé sans borne. Aucune migration, aucun
+changement de schéma, aucune nouvelle permission ; APK 1.1.2 intact.
+
+- **Plafond global de corps HTTP** : nouveau middleware ASGI
+  `BodyLimitMiddleware` (`app/core/body_limit.py`), le plus externe, sur l'app
+  intranet (`APSYS_MAX_REQUEST_BODY_BYTES` = 100 Mo) et l'app publique
+  (`APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES` = 1 Mo). Vérifie le `Content-Length`
+  ET compte le flux réel (corps *chunked* / `Content-Length` mensonger) sans
+  jamais consommer le corps → **413 propre** (JSON pour l'API, texte pour le web).
+- **`/api/mobile/login`** (anonyme, avant authentification) : lecture bornée
+  dédiée (`APSYS_LOGIN_MAX_BODY_BYTES` = 64 Ko) — un gros corps est coupé sans
+  être chargé.
+- **4 surfaces d'upload** (photos BL web/mobile, assets publics de famille, PDF
+  procédure QC) passées en lecture bornée `max+1` en amont du contrôle de taille.
+- **Excel** : garde anti zip-bomb (`app/domain/services/excel_guard.py`) —
+  inspection du répertoire central du ZIP (volume décompressé + taux de
+  compression) avant openpyxl ; faux `.xlsx` rejeté proprement ; bornes de
+  colonnes (1024) et de taille de cellule (32767). Les bornes de lignes
+  existaient déjà.
+- **Signatures réelles (magic bytes)** : photos de bon de livraison validées par
+  leurs octets réels (`app/core/file_signatures.py`, JPEG/PNG/WEBP/GIF/HEIC) —
+  les assets publics et le PDF QC l'étaient déjà.
+- **Ops** : `docs/PROD_CHECKLIST.md` §10.1 — `client_max_body_size` du reverse
+  proxy NAS aligné sur le plafond applicatif.
+- Tests : `tests/test_body_limits.py`, `tests/test_excel_guard.py`.
+
+## 1.19.0
+
+**feat(hardening) : numéros de documents transactionnels — mission C, Lot C1.**
+
+Remplace les 3 générateurs de numéros métier `COUNT(*)+1` (bons de livraison,
+fiches de fin de fabrication, bundles) par un compteur monotone verrouillé.
+Corrige deux défauts : (a) réutilisation d'un numéro après suppression du
+dernier document (le COUNT redescendait) ; (b) doublon/500 en création
+concurrente (deux transactions lisaient le même COUNT).
+
+- **Migration 0022** (chaîne principale) : table `document_counters`
+  (`counter_key` PK, `next_value` BIGINT), une ligne par type de document,
+  **initialisée au plus grand numéro existant + 1** (pas un COUNT — pas de
+  réutilisation sur base déjà exploitée). Downgrade propre.
+- **Service commun `DocumentCounterRepository`**
+  (`app/domain/repositories/document_counter.py`) : réservation par
+  `SELECT ... FOR UPDATE` sur la ligne du compteur, incrément **dans la
+  transaction de la couche application** (aucun commit dans le repository) → deux
+  créations concurrentes sérialisées, jamais de numéro réutilisé (un trou après
+  rollback est acceptable, une réutilisation ne l'est jamais).
+- Format de serial (`BL`/`FAB`/`BDL` + 6 chiffres) et contrats **inchangés**
+  (routes web/mobile intactes, APK 1.1.2 non impacté). `BUNDLE_SERIAL_PREFIX`
+  sorti en constante.
+- Tests : non-réutilisation après suppression (3 types) ; **concurrence réelle
+  15 threads sur MariaDB** (unicité + suite contiguë + zéro exception, 3 types) ;
+  migration montante/descendante/restauration au MAX+1. `alembic check` sans
+  dérive modèle↔migration.
+- Étude **soft-delete** des documents de traçabilité (demandée par la fiche) :
+  recommandation motivée de **ne pas l'implémenter dans cette mission** (le
+  compteur corrige déjà la réutilisation ; le soft-delete répond à un besoin de
+  rétention distinct à fort impact transverse) — décision laissée au PO
+  (cf. `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` §6.3).
+
+## 1.18.1
+
+**chore(hardening) : baseline C0 — mission C durcissement backend.**
+
+Lot d'ouverture de la mission C (durcissement backend post-RBAC) : baseline
+outillée reproductible, inventaire des surfaces (routes/permissions, routes à
+corps et leurs bornes, 4 bases et leurs chaînes de migrations), audit
+différentiel de chaque affirmation de la fiche mission. **Aucune correction
+applicative** — ce lot mesure et cartographie, il ne répare rien (interdiction
+explicite du brief C0).
+
+- Ruff propre, Bandit « No issues identified », pip-audit = 1 CVE dev-only
+  déjà connue (`pytest`, `PYSEC-2026-1845`), compileall propre.
+- Suite pytest complète relancée avec Docker (résultat détaillé dans
+  `docs/ai/STATUS_DURCISSEMENT_BACKEND.md`).
+- Annexe route→permission du Lot R2 (mission B) revérifiée exhaustivement :
+  toujours exacte sur l'état v1.18.0.
+- 4 bases/chaînes de migrations cartographiées (principale → 0021, mirror →
+  0003, portal → 0001, legacy → 0001 ; durcissement démarre à 0022/0004/0002/0002).
+- Nouveau `docs/ai/STATUS_DURCISSEMENT_BACKEND.md` (suivi de mission).
+- Test flaky `tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant`
+  rejoué 4× isolément : skip observé imputé à une contention Docker (2 suites
+  testcontainers concurrentes), pas à la logique testée.
+
 ## 1.18.0
 
 **feat(RBAC) : matrice de non-régression + finitions — clôture de la mission « rôles personnalisables » (Lot R5).**

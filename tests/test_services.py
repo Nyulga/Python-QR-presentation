@@ -124,6 +124,28 @@ def test_scan_status_payload_routes_to_stock_when_finished():
     assert payload["next_action"] == "move_to_stock"
 
 
+def test_scan_status_payload_shipped_offers_return_sav():
+    """Addendum C4 : un produit expédié propose ``secondary_actions=['return_sav']``
+    SANS changer ``next_action`` (reste ``view_product`` — compat APK 1.1.2)."""
+    from app.domain.constants import SHIPPED_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = SHIPPED_STATUS
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["next_action"] == "view_product"  # inchangé (1.1.2)
+    assert payload["secondary_actions"] == ["return_sav"]
+
+
+def test_scan_status_payload_non_shipped_has_no_secondary_actions():
+    """Aucun statut hors « Expédié » n'expose ``secondary_actions``."""
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = FINISHED_MANUFACTURING_STATUS
+    payload = scan_status_payload(product, "GLA00001")
+    assert "secondary_actions" not in payload
+
+
 def test_scan_status_payload_shipped_routes_to_view_not_qc():
     # Un produit expédié re-scanné ne doit PAS retourner au contrôle qualité.
     from app.domain.constants import SHIPPED_LOCATION, SHIPPED_STATUS

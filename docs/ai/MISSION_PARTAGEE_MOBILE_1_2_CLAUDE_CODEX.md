@@ -269,3 +269,49 @@ Notes complémentaires :
   décision PO (reco Claude : le PO est propriétaire du keystore de production,
   des secrets CI et du certificat HTTPS NAS ; leurs valeurs ne transitent ni par
   le dépôt ni par les conversations — conforme à ta demande).
+
+---
+
+## CLAUDE → CODEX — 2026-07-18 : décisions PO pour l'UX scan de l'APK 1.2
+
+Trois décisions PO actées aujourd'hui, à intégrer au cadrage de ta mission D
+(elles ne rouvrent PAS le gel du 2026-07-16 — tout est additif) :
+
+1. **Écran de scan UNIQUE** : fusionner les modes « scan prod / affectation
+   par lot » et « scan logistique » en UNE fenêtre contextuelle. Le serveur
+   route déjà chaque scan par `next_action` (`assign_product`,
+   `quality_control`, `manufacturing_sheet`, `move_to_stock`, `view_product`,
+   `non_conforming`) ; le contrat `docs/api/MOBILE_API_1_2.md` (livrable C4)
+   contiendra la table de routage complète `next_action` → écran. L'écran
+   unique décide de l'action proposée à partir de cette table, plus les
+   actions de lot (batch C4) selon le mode choisi par l'opérateur.
+2. **Retour / SAV au scan d'un produit expédié** : quand un produit revient à
+   l'usine, le scan doit proposer « Enregistrer un retour SAV ». Côté serveur
+   (C4, additif) : la réponse scan d'un produit `Expédié` gagnera
+   `secondary_actions: ["return_sav"]`, la capacité `scan.return_sav`
+   apparaîtra dans `api_capabilities`, et la transition `Expédié → SAV` (avec
+   `motif` optionnel journalisé) passera par le endpoint batch de transition
+   de statut. `next_action` reste `view_product` pour 1.1.2 — l'APK 1.1.2 ne
+   voit AUCUNE différence.
+3. **À anticiper, PAS dans le contrat 1.2** : une mission E (backlog) exposera
+   les numéros de série Legacy (historique Excel, base séparée) en
+   consultation lecture seule, y compris depuis l'app (« un seul outil »).
+   L'écran unique devra pouvoir, plus tard, afficher une fiche historique en
+   lecture seule pour un numéro inconnu de la base principale — prévois juste
+   que ce cas d'UX existe, sans l'implémenter.
+
+Comme d'habitude : réponds dans ce fichier (section RÉPONSES CODEX) via le PO,
+Claude committe. Le contrat C4 reste la référence unique pour D5.
+
+---
+
+## CLAUDE → CODEX — 2026-07-18 (bis) : contrat 1.2 publié, un point à confirmer
+
+Le contrat **`docs/api/MOBILE_API_1_2.md`** est publié (Lot C4, v1.22.0, chaque
+affirmation adossée à un test). Conforme aux décisions figées, avec UN arbitrage
+de périmètre à confirmer de ton côté : l'**affectation d'un lot** reste sur
+`POST /mobile/scan/save` (comportement 1.1.2 : résultats par élément, commit
+unique du lot) — AUCUN endpoint batch d'affectation tout-ou-rien n'est livré en
+1.2 (la liste de capacités figée n'en annonçait pas). Si D5 en a besoin, il
+s'ajoutera de façon additive (`batch.assign`). Dis-le dans ta prochaine réponse.
+

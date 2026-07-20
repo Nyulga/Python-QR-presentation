@@ -247,6 +247,12 @@ def scan_status_payload(product: Product | None, serial: str, user: User | None 
         "product": payload,
         "next_action": next_action,
     }
+    # Addendum C4 (décision PO 2026-07-18) : un produit EXPÉDIÉ peut être retourné
+    # en SAV depuis l'écran de scan unique. Champ ADDITIF, ignoré par l'APK 1.1.2 ;
+    # ``next_action`` reste ``view_product`` (aucune valeur existante ne change).
+    # La transition Expédié → SAV passe par le batch de statut (target=return_sav).
+    if statut == SHIPPED_STATUS:
+        response["secondary_actions"] = ["return_sav"]
     if user:
         response["user"] = user.username
     return response

@@ -8,6 +8,7 @@ Ce paquet re-exporte toutes les classes publiques pour preserver les imports
 historiques ``from app.domain.repositories import ...``.
 """
 
+from app.domain.repositories.document_counter import DocumentCounterRepository
 from app.domain.repositories.bundle import BundleRepository
 from app.domain.repositories.base import (
     AbstractCategoryRepository,
@@ -25,6 +26,7 @@ from app.domain.repositories.nameplate import NameplateRepository
 from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.role import RoleRepository
 from app.domain.repositories.error_log import ErrorLogRepository
+from app.domain.repositories.idempotency import IdempotencyRepository
 from app.domain.repositories.security_event import SecurityEventRepository
 from app.domain.repositories.user_bug_report import UserBugReportRepository
 from app.domain.repositories.layout import (
@@ -63,7 +65,9 @@ __all__ = [
     "CategoryRepository",
     "ClientRepository",
     "DeliveryNoteRepository",
+    "DocumentCounterRepository",
     "ErrorLogRepository",
+    "IdempotencyRepository",
     "ManufacturingSheetRepository",
     "PageModuleLayoutRepository",
     "ProductAlertRepository",

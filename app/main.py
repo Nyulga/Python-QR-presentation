@@ -28,6 +28,10 @@ from app.core.schema_validation import (
     validate_legacy_schema,
     validate_main_schema,
 )
+from app.core.production_config_validation import (
+    ConfigValidationError,
+    validate_production_config,
+)
 from app.core.logging import (
     build_error_record,
     configure_logging,
@@ -38,6 +42,7 @@ from app.core.logging import (
     redact_query_string,
     redact_request_body,
 )
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.middleware import PrivateNetworkMiddleware, SecurityHeadersMiddleware
 from app.core.security import ApiError
 from app.domain.mirror_sync import MirrorSyncService
@@ -58,14 +63,26 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Cycle de vie applicatif (remplace ``@app.on_event`` deprecie).
 
-    Valide le schema en LECTURE SEULE (jamais de DDL au demarrage : les
-    migrations sont une etape d'exploitation explicite, service ``migrate``).
-    Si le schema n'est pas a l'etat attendu, l'application refuse de demarrer.
-    Demarre ensuite la boucle de synchronisation miroir, puis annule proprement
-    la tache de fond a l'arret.
+    Durcissement C3 : en production, refuse de demarrer si la CONFIGURATION
+    est dangereuse (secrets faibles, HTTPS/cookies incoherents, reseau
+    intranet ouvert...) AVANT meme de valider le schema — un secret invalide
+    n'a pas besoin d'une connexion BD pour etre detecte. Valide ensuite le
+    schema en LECTURE SEULE (jamais de DDL au demarrage : les migrations sont
+    une etape d'exploitation explicite, service ``migrate``). Si le schema
+    n'est pas a l'etat attendu, l'application refuse de demarrer. Demarre
+    ensuite la boucle de synchronisation miroir, puis annule proprement la
+    tache de fond a l'arret.
     """
 
     if settings.is_production:
+        try:
+            warnings = validate_production_config(settings)
+            for warning in warnings:
+                logger.warning("Configuration de production : %s", warning)
+        except ConfigValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            record_system_event("system", f"Configuration de production invalide : {exc}")
+            raise
         try:
             validate_main_schema()
             # Base Legacy (mission import/export, Lot 4B) : validee UNIQUEMENT si
@@ -151,6 +168,15 @@ async def request_context_middleware(request: Request, call_next):
     return response
 
 
+# Durcissement C2 : plafond global de corps HTTP. Ajouté EN DERNIER pour être le
+# middleware le PLUS EXTERNE — il rejette (413) un corps trop gros avant tout
+# autre traitement, et son exception interne de dépassement ne traverse jamais le
+# ``BaseHTTPMiddleware`` de request_context (qui l'envelopperait).
+app.add_middleware(
+    BodyLimitMiddleware, max_bytes=settings.max_request_body_bytes, log_events=True
+)
+
+
 def _run_mirror_sync_once() -> None:
     db = SessionLocal()
     try:
@@ -210,7 +236,13 @@ async def service_worker():
 @app.exception_handler(ApiError)
 async def api_error_handler(request: Request, exc: ApiError):
     if request.url.path.startswith("/api/"):
-        return JSONResponse({"error": exc.message}, status_code=exc.status_code)
+        body: dict[str, str] = {"error": exc.message}
+        # Durcissement C4 : code machine stable additif (cursor_invalid, 409
+        # idempotence…) exposé UNIQUEMENT quand la route en fournit un. Les erreurs
+        # historiques (error_code None) gardent leur payload {"error": ...} exact.
+        if exc.error_code:
+            body["error_code"] = exc.error_code
+        return JSONResponse(body, status_code=exc.status_code)
     return PlainTextResponse(exc.message, status_code=exc.status_code)
 
 

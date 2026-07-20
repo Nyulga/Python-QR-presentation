@@ -16,6 +16,10 @@ NON_CONFORMING_STATUS = "Non conforme"
 # est expedie (logistique / bundle). Avant v2.23.x l'expedition ne touchait que
 # l'emplacement (ancienne valeur "Expedie"), pas le statut.
 SHIPPED_STATUS = "Expédié"
+# Statut SAV (service après-vente) : cible du retour/SAV depuis l'écran de scan
+# (addendum C4). Déjà présent dans ADMIN_STATUSES/OPERATOR_STATUSES ci-dessous ;
+# nommé ici pour éviter le littéral dans le batch de transition de statut.
+SAV_STATUS = "SAV"
 # --- Emplacements (axe distinct du statut) ---
 # "Stock" : produit fini entre en stock (apres validation de la fiche de fin de
 # fab). "Client" : produit expedie (anciennement emplacement "Expedie").
@@ -33,6 +37,9 @@ MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
 
 # Prefixe du numero d'un bon de livraison persiste (expedition logistique).
 DELIVERY_NOTE_SERIAL_PREFIX = "BL"
+
+# Prefixe du numero de serie d'un bundle logistique (regroupement de produits).
+BUNDLE_SERIAL_PREFIX = "BDL"
 
 # RBAC (mission « rôles personnalisables ») : les GUARDS de routes ne comparent
 # plus ces tuples — ils sont passés aux permissions (Lot R2), et l'affichage web

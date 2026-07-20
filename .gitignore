@@ -32,6 +32,11 @@ dist/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+# Couverture pytest (durcissement C7 point 8) : générée en local/CI, jamais versionnée.
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 db-data/
 backups/
 *.log

@@ -28,6 +28,7 @@ _PORTAL_SCRIPTS = _ROOT / "alembic" / "portal"
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 
 def test_portal_chain_head_is_readable():
@@ -70,6 +71,7 @@ def test_portal_database_url_built_and_quoted_when_configured():
     )
 
 
+@pytest.mark.integration
 def test_portal_migrations_full_lifecycle(monkeypatch):
     """Cycle réel sur MariaDB : refus → upgrade → validation → downgrade.
 
@@ -81,8 +83,7 @@ def test_portal_migrations_full_lifecycle(monkeypatch):
     4. ``downgrade base`` supprime les 5 tables (réversibilité A11).
     """
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (dev local / CI sans Docker)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 

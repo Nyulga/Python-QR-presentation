@@ -54,6 +54,7 @@ def make_web_env(
     password_attempts: int = 5,
     search_session_attempts: int = 20,
     search_ip_attempts: int = 40,
+    asset_view_session_attempts: int = 60,
     inactivity_seconds: int = 1800,
     absolute_seconds: int = 28800,
     force_change: bool = False,
@@ -112,6 +113,7 @@ def make_web_env(
         password_limiter=RateLimiter(password_attempts, 3600),
         search_session_limiter=RateLimiter(search_session_attempts, 600),
         search_ip_limiter=RateLimiter(search_ip_attempts, 600),
+        asset_view_session_limiter=RateLimiter(asset_view_session_attempts, 600),
         # Lecteurs miroir factices : aucune fiche par défaut (les tests du Lot 4
         # injectent les leurs) — le miroir réel n'est jamais touché ici.
         read_product=read_product or (lambda serial: None),
@@ -352,6 +354,39 @@ def test_logout_sans_session_reste_idempotent():
         response = client.post("/client/logout", data={"csrf_token": ""})
         assert response.status_code == 303
         assert response.headers["location"] == "/client/login"
+
+
+def test_session_fixation_cookie_arbitraire_non_honore():
+    """Résistance à la fixation (audit C5, surface 3) : un cookie de session
+    INVENTÉ n'ouvre aucune session, et la connexion émet via ``Set-Cookie`` un
+    token NEUF choisi par le serveur — jamais celui présenté par le client."""
+    with portal_app() as (_env, client):
+        forged = "valeur-de-session-inventee-par-un-attaquant"
+        client.cookies.set(SESSION_COOKIE, forged)
+        # Avant toute connexion : le cookie forgé ne vaut rien (303 login).
+        assert client.get("/client").status_code == 303
+        # Connexion réelle : le serveur pose un token ALÉATOIRE via Set-Cookie ;
+        # la valeur forgée ne devient JAMAIS l'identifiant de session.
+        login = do_login(client)
+        set_cookie = login.headers["set-cookie"]
+        assert f"{SESSION_COOKIE}=" in set_cookie
+        assert forged not in set_cookie
+
+
+def test_rejeu_cookie_revoque_apres_logout_refuse():
+    """Rejeu d'un cookie révoqué (audit C5, surface 3) : rejouer le cookie
+    d'une session déconnectée ne rouvre jamais l'accès — la révocation est
+    revérifiée à CHAQUE requête, pas seulement effacée côté navigateur."""
+    with portal_app() as (_env, client):
+        do_login(client)
+        token = client.cookies.get(SESSION_COOKIE)
+        assert client.get("/client").status_code == 200
+        csrf = session_form_csrf(client)
+        assert client.post("/client/logout", data={"csrf_token": csrf}).status_code == 303
+        # Un attaquant qui aurait capturé le cookie le rejoue : refus (session
+        # bien révoquée en base, pas seulement oubliée du navigateur).
+        client.cookies.set(SESSION_COOKIE, token)
+        assert client.get("/client").status_code == 303
 
 
 # ---------------------------------------------------------------------------

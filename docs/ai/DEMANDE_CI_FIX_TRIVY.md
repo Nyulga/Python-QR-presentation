@@ -1,5 +1,12 @@
 # Demande socle — CI Trivy cassée (setup-trivy@v0.2.1 introuvable)
 
+> **RÉSOLUE (2026-07-17, mission C durcissement backend, Lot C3).** Le symptôme
+> original (action `setup-trivy@v0.2.1` introuvable) était déjà contourné par
+> l'installation directe du binaire (cf. commentaire `security.yml`). L'écart
+> résiduel signalé à l'audit C0 (`curl | sh` non épinglé, sans vérification) est
+> désormais corrigé : téléchargement de la release EXACTE (tag figé) + vérification
+> `sha256sum -c` du binaire AVANT extraction. Document conservé pour l'historique.
+
 Date : 2026-07-04
 Émetteur : instance **« APK / mobile »** (signale ; ne committe pas l'infra CI).
 Destinataire : instance **« socle »** (backend / CI / `main`).

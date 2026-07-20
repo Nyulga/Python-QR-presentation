@@ -20,6 +20,44 @@ from app.core.config import get_settings
 from app.domain.models import Base
 from app.domain.permissions import SYSTEM_ROLE_DEFAULT_PERMISSIONS
 
+# Testcontainers : chaque conteneur MariaDB pose désormais son PROPRE timeout
+# de démarrage EXPLICITE et documenté (durcissement C7 point 3 —
+# ``tests/conftest_mariadb.py::start_mariadb_container``, 200 s, attend le
+# message de log réel « ready for connections » plutôt que le seul statut
+# Docker). ``TC_MAX_TRIES`` reste ici comme filet de sécurité GLOBAL réduit
+# pour les mécanismes internes non couverts par cette stratégie explicite
+# (pull d'image, reaper Ryuk...) — 60 s est très généreux pour ces cas, très
+# en-deçà des >120 s de démarrage MariaDB sous charge constatés au C2 (d'où
+# le passage à un timeout dédié plutôt qu'un filet global gonflé à 300 s).
+os.environ.setdefault("TC_MAX_TRIES", "60")
+
+
+# Durcissement C7 point 7 : séparation nette unit / integration / concurrency
+# (marqueurs déclarés dans pyproject.toml). Détection AUTOMATIQUE par clôture
+# transitive des fixtures : pytest calcule ``item.fixturenames`` en incluant
+# TOUTES les fixtures dont dépend, même indirectement, un test — marquer les
+# fixtures RACINE qui démarrent réellement un conteneur MariaDB suffit donc :
+# un test qui les utilise via un fixture intermédiaire au nom différent
+# (``client``, ``repo``, ``admin_client``, ``legacy_repo``...) hérite du
+# marqueur sans qu'aucun fichier de test n'ait besoin d'être touché.
+#
+# Exception : quelques tests démarrent un conteneur DIRECTEMENT dans leur
+# corps (pas via une fixture — migrations Alembic isolées) ; ceux-là portent
+# leur ``@pytest.mark.integration`` explicite dans le fichier source, détecté
+# ici via ``get_closest_marker`` pour ne pas leur appliquer ``unit`` en plus.
+_INTEGRATION_ROOT_FIXTURES = frozenset(
+    {"mariadb_engine", "mariadb_session", "legacy_url", "portal_url", "portal_engine"}
+)
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
+    for item in items:
+        fixture_names = set(getattr(item, "fixturenames", ()))
+        is_integration = bool(_INTEGRATION_ROOT_FIXTURES & fixture_names) or (
+            item.get_closest_marker("integration") is not None
+        )
+        item.add_marker(pytest.mark.integration if is_integration else pytest.mark.unit)
+
 
 @event.listens_for(Base.metadata, "after_create")
 def _seed_system_roles_after_create(target, connection, **kw):

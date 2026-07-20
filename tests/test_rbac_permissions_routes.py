@@ -124,6 +124,37 @@ def test_custom_role_web_access_follows_permissions(rbac_client):
     assert client.get("/products/export", follow_redirects=False).status_code == 403
 
 
+def test_custom_role_without_legacy_permission_denied_everywhere(rbac_client):
+    """RBAC Legacy (audit C6, surface 8) : un rôle personnalisé qui ne détient
+    NI ``legacy.consulter`` NI ``legacy.administrer`` ne voit ni n'atteint rien
+    sur le périmètre Legacy — consultation, détail de ligne, signalement,
+    administration.
+
+    Invariant jusqu'ici jamais exercé côté refus pour ``legacy.consulter`` : les
+    3 rôles système (superadmin/admin/opérateur) ont TOUS cette permission par
+    défaut (cf. ``_OPERATEUR_DEFAULT_PERMISSIONS``), donc la matrice de
+    non-régression RBAC (``test_rbac_non_regression_matrix.py``, qui ne teste
+    que les 3 rôles système) ne pouvait jamais faire échouer cette garde
+    précise — seul un rôle réellement personnalisé, sans AUCUNE permission
+    Legacy, le peut."""
+    client, factory = rbac_client
+    _seed_role(factory, "sans_legacy", ("produits.consulter",))
+    _seed_user(factory, "sl1", "Sup3r-Secret-Pwd!", "sans_legacy")
+    assert _login_web(client, "sl1", "Sup3r-Secret-Pwd!")
+
+    assert client.get("/legacy", follow_redirects=False).status_code == 403
+    assert client.get("/legacy/imports", follow_redirects=False).status_code == 403
+    assert client.get("/legacy/rows/1", follow_redirects=False).status_code == 403
+
+    csrf = _extract_csrf(client.get("/products").text)
+    resp = client.post(
+        "/legacy/report-error",
+        data={"csrf_token": csrf, "row_id": "1", "description": "test"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 403
+
+
 def test_permission_denied_is_logged(rbac_client):
     """Le refus de permission est journalisé en ``access_denied_permission``."""
     from app.domain.repositories import SecurityEventRepository

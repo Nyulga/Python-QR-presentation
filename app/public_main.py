@@ -29,12 +29,17 @@ from app.core.logging import (
     get_request_id,
     new_request_id,
 )
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter
 from app.core.schema_validation import (
     SchemaValidationError,
     validate_mirror_schema,
     validate_portal_schema,
+)
+from app.core.production_config_validation import (
+    ConfigValidationError,
+    validate_production_config,
 )
 from app.core.security import normalize_serial
 from app.core.templating import route_path, templates
@@ -65,9 +70,23 @@ async def lifespan(app: FastAPI):
     """F6 — refuse de demarrer si le schema MIROIR n'est pas pret (revision a head,
     tables miroir presentes). Meme regle pour la base PORTAIL client si elle est
     configuree (portail desactive sinon). Validation en LECTURE SEULE ; ne touche
-    JAMAIS la base principale (le service public n'y a aucun acces)."""
+    JAMAIS la base principale (le service public n'y a aucun acces).
+
+    Durcissement C3 : refuse aussi de demarrer sur une CONFIGURATION dangereuse
+    (secrets faibles, HTTPS/cookies incoherents...) — memes controles que
+    l'intranet (``app.core.production_config_validation``, source unique).
+    Aucun ``record_system_event`` ici (ecrirait dans la base PRINCIPALE via
+    ``SessionLocal`` : interdit par l'isolation F3) — log seul.
+    """
 
     if settings.is_production:
+        try:
+            warnings = validate_production_config(settings)
+            for warning in warnings:
+                logger.warning("Configuration de production : %s", warning)
+        except ConfigValidationError as exc:
+            logger.error("Demarrage refuse : %s", exc)
+            raise
         engine = mirror_public_engine()
         if engine is None:
             logger.error("Demarrage refuse : base miroir non configuree (APSYS_MIRROR_DB_*).")
@@ -140,6 +159,14 @@ async def portal_cache_headers_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
+
+
+# Durcissement C2 : plafond global de corps HTTP, EN DERNIER (middleware le plus
+# externe). L'app publique n'a AUCUN upload (QR, formulaire SAV, portail) → un
+# plafond bas suffit et coupe tôt tout corps anormalement gros.
+# `log_events` explicitement OMIS (défaut False, durcissement C7 point 10) :
+# l'app publique ne doit JAMAIS écrire dans la base principale (isolation F3).
+app.add_middleware(BodyLimitMiddleware, max_bytes=settings.public_max_request_body_bytes)
 
 
 @app.exception_handler(Exception)

@@ -36,12 +36,28 @@ from app.domain.repositories import (
 from app.domain.services import RolePolicy
 from app.domain.services.permission_resolver import SUPERADMIN_ROLE
 
-# RBAC (Lot R4) : capacité annoncée dans le payload de session — décision figée
-# avec Codex (MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md, §5) : liste stable de
-# noms, indépendante des permissions elles-mêmes (« fonction techniquement
-# disponible » vs « utilisateur autorisé »). Un ancien APK 1.1.2 l'ignore
-# (champ additif, jamais lu).
-MOBILE_API_CAPABILITIES: tuple[str, ...] = ("rbac.permissions",)
+# RBAC (Lot R4) puis contrat mobile 1.2 (Lot C4) : capacités annoncées dans le
+# payload de session (login ET /me) — décisions figées avec Codex
+# (MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md, §5). Liste stable de noms,
+# INDÉPENDANTE des permissions RBAC (« fonction techniquement disponible côté
+# serveur » vs « utilisateur autorisé »). Champ ADDITIF : un APK 1.1.2 l'ignore
+# (jamais lu). Absent = non supporté (règle de fallback côté APK). Le C4 ajoute :
+#   - products.cursor_pagination : /api/mobile/products accepte ?cursor=…&limit=…
+#     et renvoie {products, next_cursor, has_more} (réponse legacy par défaut) ;
+#   - batch.scan_check           : POST /api/mobile/batch/scan/check (partiel) ;
+#   - batch.status_transition    : POST /api/mobile/batch/status (tout-ou-rien) ;
+#   - idempotency.v1             : en-tête Idempotency-Key sur les batchs mutants ;
+#   - scan.return_sav            : retour SAV au scan d'un produit expédié
+#                                  (addendum C4, décision PO 2026-07-18).
+# Contrat complet : docs/api/MOBILE_API_1_2.md.
+MOBILE_API_CAPABILITIES: tuple[str, ...] = (
+    "rbac.permissions",
+    "products.cursor_pagination",
+    "batch.scan_check",
+    "batch.status_transition",
+    "idempotency.v1",
+    "scan.return_sav",
+)
 
 
 def mobile_session_payload(request: Request, user: User, categories: CategoryRepository) -> dict[str, Any]:

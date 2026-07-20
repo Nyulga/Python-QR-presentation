@@ -166,12 +166,17 @@ def valider_fiches_fabrication_mobile(
             [row.get("reference_id") for row in enriched.values()]
         )
         field_ids = [int(field_def["id"]) for field_def in production_fields]
+        # Durcissement C4 (N+1) : toutes les valeurs de champs du lot en une requête
+        # (au lieu d'un ``values_for_product`` par produit validé dans la boucle).
+        values_by_product = fields.values_for_products(
+            [int(row["id"]) for row in enriched.values() if row.get("id")]
+        )
         entries: list[dict] = []
         for serial, item_date_fab, item_ordre in validated:
             row = enriched.get(serial)
             if not row:
                 continue
-            final_values = fields.values_for_product(int(row["id"]))
+            final_values = values_by_product.get(int(row["id"]), {})
             ref_info = ref_map.get(row.get("reference_id")) or {}
             entries.append(
                 {

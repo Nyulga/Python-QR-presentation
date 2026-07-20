@@ -36,7 +36,10 @@ _login_guard = LoginRateGuard(
 
 @router.post("/mobile/login", name="api_mobile_login")
 async def mobile_login(request: Request, db: Session = Depends(get_db)):
-    data = await request_data(request)
+    # Durcissement C2 : borne dédiée basse (route anonyme, AVANT authentification).
+    # Un login n'a besoin que de quelques Ko ; le corps est lu de façon bornée pour
+    # ne jamais charger un gros corps envoyé par un client non authentifié.
+    data = await request_data(request, max_bytes=settings.login_max_body_bytes)
     username = str(data.get("username", "")).strip()
     password = str(data.get("password", ""))
     if not username or not password:

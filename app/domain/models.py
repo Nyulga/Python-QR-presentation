@@ -7,6 +7,7 @@ mais le referentiel des sous-ensembles porte maintenant son nom metier.
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     Enum,
@@ -596,6 +597,69 @@ class SerialGenerationItem(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
     )
+
+
+class DocumentCounter(Base):
+    """Compteur monotone par type de document metier (numeros BL / FAB / BDL).
+
+    Durcissement C1 : remplace la generation ``COUNT(*)+1`` des trois
+    repositories de documents (bons de livraison, fiches de fin de fabrication,
+    bundles), qui reutilisait un numero apres suppression du dernier document et
+    ne resistait pas a la concurrence. Une ligne par type de document
+    (``counter_key``) ; ``next_value`` = prochain entier a attribuer. La
+    reservation se fait par ``SELECT ... FOR UPDATE`` sur la ligne du compteur,
+    dans la transaction de la couche application (cf.
+    ``DocumentCounterRepository``) : deux creations concurrentes sont serialisees,
+    aucun numero n'est jamais reutilise (un trou apres rollback est acceptable,
+    une reutilisation ne l'est jamais).
+    """
+
+    __tablename__ = "document_counters"
+
+    counter_key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    next_value: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class IdempotencyKey(Base):
+    """Clé d'idempotence des endpoints batch mutants de l'API mobile 1.2 (C4).
+
+    Décision figée avec Codex (MISSION_PARTAGEE_MOBILE_1_2_CLAUDE_CODEX.md) :
+    en-tête ``Idempotency-Key`` (UUID v4), **scope (utilisateur, endpoint)**,
+    rétention 7 jours. Une même clé rejouée avec le MÊME corps renvoie la réponse
+    d'origine (``response_json`` + ``status_code`` stockés, pas re-calculés) ; un
+    corps DIFFÉRENT → 409 ``idempotency_payload_mismatch`` ; une clé expirée →
+    409 ``idempotency_key_expired`` (jamais de ré-exécution silencieuse). La ligne
+    d'idempotence est écrite dans la MÊME transaction que l'opération (atomicité :
+    soit les deux persistent, soit aucun). L'unicité ``(scope_user_id, endpoint,
+    idempotency_key)`` sérialise deux rejeux concurrents (le perdant relit et
+    rejoue la réponse du gagnant). Purge best-effort des lignes ``expires_at`` <
+    maintenant (cf. ``IdempotencyRepository.purge_expired``).
+    """
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint(
+            "scope_user_id", "endpoint", "idempotency_key", name="uq_idempotency_scope_key"
+        ),
+        Index("ix_idempotency_expires_at", "expires_at"),
+    )
+
+    # BIGINT sur MariaDB (volume potentiel), INTEGER sur SQLite : seul un INTEGER
+    # PRIMARY KEY est auto-incrémenté par SQLite (les fixtures de test créent le
+    # schéma via ``create_all``, pas via la migration 0023).
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True
+    )
+    scope_user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(100), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    response_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class Bundle(Base):

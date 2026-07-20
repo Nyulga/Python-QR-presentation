@@ -46,6 +46,7 @@ from app.domain.repositories import (
 )
 from app.domain.quality_details import quality_overwrite_reason
 from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
+from app.domain.services.mobile_cursor import decode_products_cursor, encode_products_cursor
 
 from app.application.product import (
     enregistrer_produit,
@@ -397,11 +398,66 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/mobile/products", name="api_mobile_products")
-async def mobile_products(request: Request, db: Session = Depends(get_db)):
+async def mobile_products(
+    request: Request,
+    db: Session = Depends(get_db),
+    cursor: str = "",
+    limit: int = 0,
+    paginated: int = 0,
+    search: str = "",
+    product_type: str = "",
+    product_family_id: int = 0,
+    reference_id: int = 0,
+):
+    """Liste des produits pour l'APK (capacité ``products.cursor_pagination``, C4).
+
+    **Compat APK 1.1.2** : réponse LEGACY par défaut — sans paramètre de
+    pagination, la charge est identique à avant (``products`` = liste complète
+    bornée, ``stats``). La pagination par curseur est OPT-IN : dès que le client
+    passe ``?cursor=…``, ``?paginated=1`` ou ``?limit=…``, la réponse renvoie une
+    page de ``mobile_products_page_size`` (=50) éléments + ``next_cursor`` (opaque,
+    ``null`` sur la dernière page) + ``has_more``. Un changement de filtre invalide
+    le curseur → 400 ``cursor_invalid``. Cf. docs/api/MOBILE_API_1_2.md.
+    """
     user = require_api_user(request, db, permission="produits.consulter")
     products = ProductRepository(db)
     payload = mobile_base_payload(request, user, CategoryRepository(db))
-    payload.update({"products": products.active_list(), "stats": products.stats()})
+    payload["stats"] = products.stats()
+
+    wants_pagination = bool(cursor) or bool(paginated) or bool(limit)
+    if not wants_pagination:
+        # Chemin historique inchangé (l'APK 1.1.2 ne lit que ``products``).
+        payload["products"] = products.active_list()
+        return payload
+
+    # Empreinte des filtres actifs : un curseur émis sous d'autres filtres devient
+    # invalide (le serveur le détecte et renvoie 400 cursor_invalid).
+    filters = {
+        "search": str(search or "").strip(),
+        "product_type": str(product_type or "").strip(),
+        "product_family_id": int(product_family_id or 0),
+        "reference_id": int(reference_id or 0),
+    }
+    after_id = decode_products_cursor(cursor, filters) if cursor else 0
+    # Page bornée SERVEUR : défaut = mobile_products_page_size (50). Un `limit`
+    # client plus petit est honoré ; jamais au-dessus du plafond (décision figée).
+    page_size = settings.mobile_products_page_size
+    if int(limit or 0) > 0:
+        page_size = min(int(limit), settings.mobile_products_page_size)
+    rows, has_more = products.active_page(
+        after_id=after_id,
+        limit=page_size,
+        search=filters["search"],
+        product_type=filters["product_type"],
+        product_family_id=filters["product_family_id"],
+        reference_id=filters["reference_id"],
+    )
+    payload["products"] = rows
+    payload["has_more"] = has_more
+    payload["page_size"] = page_size
+    payload["next_cursor"] = (
+        encode_products_cursor(int(rows[-1]["id"]), filters) if has_more and rows else None
+    )
     return payload
 
 

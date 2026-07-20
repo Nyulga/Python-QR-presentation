@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from app.api.routes import (
     auth,
     mobile,
+    mobile_batch,
     product,
     quality,
     serial,
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/api")
 router.include_router(auth.router)
 router.include_router(product.router)
 router.include_router(mobile.router)
+router.include_router(mobile_batch.router)
 router.include_router(quality.router)
 router.include_router(serial.router)
 router.include_router(settings.router)

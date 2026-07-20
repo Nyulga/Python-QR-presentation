@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "1.18.0"
+version = "1.23.1"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -35,7 +35,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.2,<9",
+  "pytest>=9.0.3,<10",
   "httpx>=0.27,<1",
   "ruff>=0.5,<1",
   "testcontainers[mysql]>=4.7",
@@ -74,8 +74,43 @@ testpaths = ["tests"]
 # racine au sys.path pour que `import scripts` marche sous `pytest` (CI) comme
 # sous `python -m pytest` (local). Sinon ModuleNotFoundError en CI.
 pythonpath = ["."]
+# Durcissement C7 point 5 : 2 avertissements de dépréciation UPSTREAM connus,
+# non actionnables sans changement de dépendance MAJEUR (cf. STATUS §12 pour
+# l'analyse complète) — filtrés précisément par message, jamais en bloc.
+filterwarnings = [
+    # Starlette recommande `httpx2` (paquet distinct, tout nouveau — vérifié
+    # installable mais non adopté automatiquement par TestClient) à la place
+    # de `httpx` : migrer les ~43 fichiers de test qui construisent un
+    # TestClient serait un changement d'infrastructure de test majeur, hors
+    # périmètre d'un point de nettoyage (question au coordinateur si un jour
+    # souhaité).
+    "ignore::starlette.exceptions.StarletteDeprecationWarning",
+    # passlib 1.7.4 (DERNIÈRE version publiée sur PyPI — aucune mise à jour
+    # disponible) accède en interne à ``argon2.__version__``, deprecated côté
+    # argon2-cffi : bug upstream passlib non maintenu, pas notre code, aucun
+    # correctif possible sans migrer hors passlib (hors périmètre).
+    "ignore:Accessing argon2.__version__ is deprecated:DeprecationWarning",
+]
+# Durcissement C7 point 7 : séparation nette des suites. ``integration`` et
+# ``concurrency`` sont appliqués AUTOMATIQUEMENT par le hook
+# ``pytest_collection_modifyitems`` de ``tests/conftest.py`` (détection par
+# clôture transitive des fixtures MariaDB, cf. commentaire dans ce fichier) —
+# ``unit`` marque le complément (tout ce qui n'est ni l'un ni l'autre).
+# AUCUN test supprimé ni affaibli : la CI (sans filtre `-m`) continue de tout
+# lancer, ces marqueurs ne font qu'ajouter une sélection possible.
+#   - Suite rapide, sans Docker (< 2 min)  : uv run pytest -m unit
+#   - Intégration MariaDB (Docker requis)  : uv run pytest -m integration
+#   - Concurrence réelle (Docker, à lancer SEUL, jamais avec une autre suite
+#     testcontainers en parallèle, cf. §1.2) : uv run pytest -m concurrency
+markers = [
+    "unit: tests purs et rapides, sans Docker ni I/O externe (sélection par défaut).",
+    "integration: tests d'intégration MariaDB réelle (testcontainers) — Docker requis, auto-skip sinon.",
+    "concurrency: tests de concurrence multi-thread réelle contre MariaDB — à lancer SEUL (jamais 2 suites testcontainers en parallèle).",
+]
 
 [dependency-groups]
 dev = [
     "bandit[toml]>=1.7,<2",
+    "mypy>=2.3.0",
+    "pytest-cov>=7.1.0",
 ]

@@ -16,8 +16,10 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.file_signatures import sniff_image_type
 from app.domain.constants import DELIVERY_NOTE_SERIAL_PREFIX
 from app.domain.models import DeliveryNote, DeliveryNotePhoto, utc_now
+from app.domain.repositories.document_counter import DocumentCounterRepository
 
 
 class DeliveryNoteRepository:
@@ -27,15 +29,9 @@ class DeliveryNoteRepository:
         self.db = db
 
     def _next_serial(self) -> str:
-        count = int(self.db.scalar(select(func.count()).select_from(DeliveryNote)) or 0)
-        number = count + 1
-        serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        while self.db.scalar(
-            select(DeliveryNote.id).where(DeliveryNote.serial == serial).limit(1)
-        ):
-            number += 1
-            serial = f"{self.SERIAL_PREFIX}{number:06d}"
-        return serial
+        # Durcissement C1 : numero reserve par compteur monotone verrouille
+        # (``SELECT ... FOR UPDATE``), plus de ``COUNT(*)+1`` reutilisable.
+        return DocumentCounterRepository(self.db).reserve_next_serial("delivery_note")
 
     def create_from_entries(
         self,
@@ -161,6 +157,12 @@ class DeliveryNoteRepository:
             return False, "Photo vide.", None
         if len(image) > self.MAX_PHOTO_BYTES:
             return False, "Photo trop lourde (max 8 Mo).", None
+        # Durcissement C2 : le Content-Type déclaré est falsifiable. On vérifie les
+        # *magic bytes* réels — un fichier dont la signature n'est pas une image
+        # (ou ne correspond pas au type annoncé) est refusé avant stockage.
+        sniffed = sniff_image_type(bytes(image[:16]))
+        if sniffed is None or sniffed not in self._ALLOWED_PHOTO_TYPES:
+            return False, "Le fichier n'est pas une image valide (signature invalide).", None
         if self.count_photos(delivery_note_id) >= self.MAX_PHOTOS_PER_NOTE:
             return False, f"Maximum {self.MAX_PHOTOS_PER_NOTE} photos par bon de livraison.", None
         photo = DeliveryNotePhoto(

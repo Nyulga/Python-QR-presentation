@@ -29,21 +29,47 @@ Copy-Item .env.db.example .env.db
 Copy-Item .env.backup.example .env.backup
 ```
 
-Variables a verifier dans `.env` :
+Variables a verifier dans `.env` — deux profils **non interchangeables**,
+selon `APSYS_ENV` :
+
+**Developpement local** (`APSYS_ENV=development`, valeur par defaut) :
 
 ```env
 APSYS_SECRET_KEY=...
 APSYS_DB_USER=apsys_qr
 APSYS_DB_PASS=...
-APSYS_ALLOWED_HOSTS=192.168.X.X,Nas-Apsys2,nas-apsys2,localhost,127.0.0.1
-APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24,172.16.0.0/12,10.0.0.0/8
+APSYS_ALLOWED_HOSTS=localhost,127.0.0.1
+APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128
 APSYS_SECURE_COOKIES=false
 APSYS_ENABLE_HSTS=false
-APSYS_ENV=production
-APSYS_PUBLIC_BASE_URL=http://192.168.X.X:8000
+APSYS_APP_BASE_URL=http://127.0.0.1:8000
 ```
 
-Verifier une configuration de production avant tout demarrage :
+**Production** (`APSYS_ENV=production`) — HTTPS et cookies securises
+**obligatoires** (durcissement C3 : l'application **refuse de demarrer** en
+production si l'une de ces variables est incoherente, cf.
+`app/core/production_config_validation.py` et `docs/PROD_CHECKLIST.md`) :
+
+```env
+APSYS_SECRET_KEY=...
+APSYS_DB_USER=apsys_qr
+APSYS_DB_PASS=...
+APSYS_ALLOWED_HOSTS=intranet.<nom-nas>.synology.me,localhost,127.0.0.1
+APSYS_ALLOWED_NETWORKS=127.0.0.1/32,::1/128,192.168.1.0/24
+APSYS_SECURE_COOKIES=true
+APSYS_ENABLE_HSTS=true
+APSYS_ENV=production
+APSYS_APP_BASE_URL=https://intranet.<nom-nas>.synology.me
+APSYS_PUBLIC_BASE_URL=https://<domaine-public>
+```
+
+`192.168.1.0/24` et `<nom-nas>`/`<domaine-public>` sont des exemples —
+remplacer par le vrai reseau LAN et les vrais noms de domaine du deploiement.
+Ne jamais utiliser `0.0.0.0/0` ou `::/0` dans `APSYS_ALLOWED_NETWORKS`, en
+developpement comme en production.
+
+Verifier une configuration de production avant tout demarrage (verification
+manuelle, en plus du refus automatique au demarrage en production) :
 
 ```powershell
 python scripts/validate_production_config.py
@@ -54,10 +80,6 @@ Pour generer une cle secrete forte :
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-
-En intranet, remplacer `APSYS_ALLOWED_NETWORKS` par le vrai reseau autorise,
-par exemple `192.168.1.0/24`. Ne pas utiliser `0.0.0.0/0` ou `::/0` en
-production.
 
 ## Mode v1.0 authentifie
 

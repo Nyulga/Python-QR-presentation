@@ -17,6 +17,7 @@ import io
 import os
 import pathlib
 import re
+import zipfile
 
 import pytest
 from sqlalchemy import create_engine, make_url, text
@@ -331,11 +332,36 @@ def test_admin_role_forbidden_on_legacy_page(sqlite_factory):
         main.app.dependency_overrides.clear()
 
 
+def test_public_main_never_reaches_legacy_database_or_routes():
+    """Isolation apsys_qr_legacy (audit C6, surface 1) : aucun chemin d'import,
+    direct ou transitif, de ``app.public_main`` vers le moteur Legacy ou les
+    routes qui l'exposent — le conteneur public ne peut matériellement jamais
+    toucher la base Legacy, permissions ou pas. Réutilise le garde-fou générique
+    (``app.web.routes`` entier interdit, cf. ``test_portal_isolation.py`` — les
+    routes Legacy y vivent) et ajoute une vérification directe et nommée sur le
+    module Legacy lui-même, au plus près du libellé de la surface auditée."""
+    from test_portal_isolation import APP_DIR, _collect_transitive_app_imports
+
+    imported = _collect_transitive_app_imports(APP_DIR / "public_main.py")
+    offenders = {
+        m
+        for m in imported
+        if m == "app.domain.legacy_db"
+        or m.startswith("app.domain.legacy_db.")
+        or m in ("app.web.routes.legacy_admin", "app.web.routes.legacy_consult")
+    }
+    assert not offenders, (
+        f"app.public_main dépend de {offenders} : fuite du module Legacy vers "
+        "l'application publique."
+    )
+
+
 # ─────────────────────────── Intégration MariaDB (testcontainers) ───────────────
 
 MySqlContainer = pytest.importorskip(
     "testcontainers.mysql", reason="testcontainers[mysql] absent — pip install .[dev]"
 ).MySqlContainer
+from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ENV_KEYS = (
     "APSYS_LEGACY_DB_HOST",
@@ -350,8 +376,7 @@ _ENV_KEYS = (
 def legacy_url():
     """Base Legacy MariaDB migrée à head (chaîne legacy) — partagée par le module."""
     try:
-        container = MySqlContainer("mariadb:11.4.12")
-        container.start()
+        container = start_mariadb_container()
     except Exception as exc:  # noqa: BLE001 — Docker indisponible (auto-skip)
         pytest.skip(f"Docker/MariaDB indisponible : {exc}")
 
@@ -630,3 +655,62 @@ def test_analyze_rejects_corrupted_xlsx_content(legacy_client):
     )
     assert resp.status_code == 200
     assert "illisible" in resp.text.lower() or "corrompu" in resp.text.lower()
+
+
+def test_analyze_rejects_zip_bomb_through_the_real_route(legacy_client):
+    """Bornes import (audit C6, surface 3) : une archive ``.xlsx`` dont le volume
+    décompressé explose est refusée PROPREMENT par la vraie route d'analyse (pas
+    de 500) — preuve de bout en bout que le garde-fou C2 (``excel_guard``, déjà
+    testé en isolation sur le parseur nu dans ``test_excel_guard.py``) est bien
+    câblé sur le flux Legacy complet (upload HTTP -> staging -> analyse)."""
+    client, factory = legacy_client
+    _seed_user(factory, "sup", "superadmin")
+    _login(client, "sup")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', client.get("/legacy/imports").text
+    ).group(1)
+
+    bomb = io.BytesIO()
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as archive:
+        # 60 Mo de zéros -> quelques dizaines de Ko compressés (taux ~1000) :
+        # même patron que test_zip_bomb_rejected_before_expansion.
+        archive.writestr("[Content_Types].xml", b"0" * (60 * 1024 * 1024))
+
+    resp = client.post(
+        "/legacy/imports/analyze",
+        data={"csrf_token": token, "name": "Bombe"},
+        files={"legacy_file": ("bombe.xlsx", bomb.getvalue(),
+               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert "illisible" in resp.text.lower() or "corrompu" in resp.text.lower()
+
+
+def test_analyze_surfaces_row_truncation_through_the_real_route(legacy_client, monkeypatch):
+    """Bornes import (audit C6, surface 3) : au-delà de ``max_rows``, la lecture
+    est tronquée PROPREMENT (pas d'erreur) et le dépassement est SIGNALÉ à
+    l'écran de sélection AVANT toute confirmation — preuve de bout en bout, pas
+    seulement sur le parseur nu (cf. ``test_parser_caps_rows_and_flags_truncation``)."""
+    import app.web.routes.legacy_admin as legacy_admin_module
+
+    client, factory = legacy_client
+    _seed_user(factory, "sup", "superadmin")
+    _login(client, "sup")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', client.get("/legacy/imports").text
+    ).group(1)
+
+    monkeypatch.setattr(legacy_admin_module.settings, "legacy_max_rows_per_sheet", 3)
+
+    data = _wb_bytes({"S": [["Serial"]] + [[f"n{i}"] for i in range(10)]})
+    resp = client.post(
+        "/legacy/imports/analyze",
+        data={"csrf_token": token, "name": "Tronque"},
+        files={"legacy_file": ("tronque.xlsx", data,
+               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert resp.status_code == 200
+    # Avertissement visible sur l'écran de sélection (template legacy/analyze.html),
+    # AVANT toute confirmation d'import — jamais une erreur 500.
+    assert "coupée à la ligne" in resp.text

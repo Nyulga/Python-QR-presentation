@@ -92,6 +92,13 @@ class Settings(BaseSettings):
     portal_search_session_window_seconds: int = 10 * 60
     portal_search_ip_attempts: int = 40
     portal_search_ip_window_seconds: int = 10 * 60
+    # Affichage de fiche (GET /client/assets/{id}, durcissement C7 point 2) :
+    # borne PAR SESSION, généreuse (chaque recherche légitime débouche sur UNE
+    # vue, mais navigation arrière/rechargement doivent rester libres) — sert
+    # uniquement à borner la croissance du journal d'audit sous martèlement,
+    # pas à gêner un usage normal.
+    portal_asset_view_session_attempts: int = 60
+    portal_asset_view_session_window_seconds: int = 10 * 60
     portal_session_inactivity_seconds: int = 30 * 60
     portal_session_absolute_seconds: int = 8 * 60 * 60
     # ------------------------------------------------------------------
@@ -132,6 +139,27 @@ class Settings(BaseSettings):
     secure_cookies: bool = False
     enable_hsts: bool = False
     csv_max_bytes: int = 1_048_576
+    # Durcissement C2 — plafonds de corps HTTP (middleware ``BodyLimitMiddleware``).
+    # `max_request_body_bytes` : plafond GLOBAL de l'app intranet. Doit dépasser le
+    # plus gros upload légitime (vidéo de montage d'asset public = 80 Mo, cf.
+    # `PublicAssetManager.PUBLIC_ASSETS`) — 100 Mo laisse la marge du multipart.
+    # `public_max_request_body_bytes` : app publique (aucun upload : QR, formulaire
+    # SAV, portail) → plafond bas. `login_max_body_bytes` : borne dédiée basse pour
+    # `/api/mobile/login` (accessible AVANT authentification, corps JSON minuscule).
+    # Le reverse proxy NAS doit poser un `client_max_body_size` cohérent (cf.
+    # docs/PROD_CHECKLIST.md §10.1).
+    max_request_body_bytes: int = 100 * 1024 * 1024
+    public_max_request_body_bytes: int = 1 * 1024 * 1024
+    login_max_body_bytes: int = 64 * 1024
+    # Durcissement C4 — contrat API mobile 1.2.
+    # `mobile_products_page_size` : taille de page de la pagination curseur de
+    # `/api/mobile/products` (décision figée Codex = 50, bornée serveur).
+    # `idempotency_retention_days` : durée de vie d'une clé d'idempotence
+    # (décision figée = 7 jours ; au-delà → 409 `idempotency_key_expired`, jamais
+    # de ré-exécution silencieuse — une commande plus vieille passe en
+    # réconciliation manuelle). Cf. docs/api/MOBILE_API_1_2.md.
+    mobile_products_page_size: int = 50
+    idempotency_retention_days: int = 7
     session_max_age_seconds: int = 8 * 60 * 60
     login_attempts_per_window: int = 5
     login_window_seconds: int = 5 * 60

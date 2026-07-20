@@ -447,7 +447,10 @@ async def logistique_delivery_note_photo_add(
         return redirect_to(f"/logistique/delivery-note/{clean}", msg="Aucune photo fournie.")
     added, last_message = 0, ""
     for upload in uploads:
-        content = await upload.read()
+        # Durcissement C2 : lecture bornée EN AMONT (max+1) — le contrôle de taille
+        # en aval (``add_photo``) rejette proprement au-delà de MAX_PHOTO_BYTES sans
+        # qu'on ait chargé un fichier géant en mémoire.
+        content = await upload.read(DeliveryNoteRepository.MAX_PHOTO_BYTES + 1)
         ok, last_message, _ = ajouter_photo_bon_livraison(
             db,
             user,

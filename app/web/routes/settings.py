@@ -57,7 +57,11 @@ async def _public_asset_update_from_form(form: Any, key: str) -> dict[str, Any]:
     upload = form.get(f"asset_{key}_file")
     file_payload = None
     if upload is not None and getattr(upload, "filename", ""):
-        content = await upload.read()
+        # Durcissement C2 : lecture bornée EN AMONT (max+1 du type d'asset) ;
+        # ``_validate_file`` rejette proprement au-delà de la borne (et vérifie les
+        # magic bytes). Le type ``sav_contact`` n'a pas de fichier (max_bytes 0).
+        max_bytes = int(PublicAssetManager.PUBLIC_ASSETS[key]["max_bytes"])
+        content = await upload.read(max_bytes + 1)
         file_payload = {
             "filename": getattr(upload, "filename", ""),
             "content_type": getattr(upload, "content_type", ""),
@@ -544,7 +548,9 @@ async def settings_qc_procedure_upload(request: Request, db: Session = Depends(g
     upload = form.get("procedure_pdf")
     if upload is None or not hasattr(upload, "read"):
         return _redir_qc_scope(form, "Aucun fichier PDF fourni.")
-    content = await upload.read()
+    # Durcissement C2 : lecture bornée EN AMONT (max+1) ; ``set_procedure_pdf``
+    # rejette proprement au-delà de MAX_PROCEDURE_PDF_BYTES (et vérifie %PDF-).
+    content = await upload.read(QualityControlRuleRepository.MAX_PROCEDURE_PDF_BYTES + 1)
     _ok, message = definir_procedure_pdf(
         db, user, rule_id, getattr(upload, "filename", "procedure.pdf") or "procedure.pdf", content
     )

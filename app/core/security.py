@@ -29,11 +29,19 @@ password_context = CryptContext(
 
 
 class ApiError(Exception):
-    """Erreur controlee retournee en JSON par les routes API."""
+    """Erreur controlee retournee en JSON par les routes API.
 
-    def __init__(self, status_code: int, message: str) -> None:
+    ``error_code`` (durcissement C4) : code machine STABLE, additif au message
+    lisible (``cursor_invalid``, ``idempotency_payload_mismatch``…). Reste ``None``
+    pour toutes les erreurs historiques → la reponse JSON ne gagne le champ
+    ``error_code`` que lorsqu'un code est explicitement fourni (retro-compatible :
+    l'APK 1.1.2 ne lit que ``error``).
+    """
+
+    def __init__(self, status_code: int, message: str, error_code: str | None = None) -> None:
         self.status_code = status_code
         self.message = message
+        self.error_code = error_code
         super().__init__(message)
 
 

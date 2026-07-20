@@ -1,14 +1,16 @@
-"""Tests du validateur de configuration de production (scripts/validate_production_config).
+"""Tests du validateur de configuration de production (app.core.production_config_validation).
 
 Purs (aucune base) : ``check(settings)`` reçoit un stub de configuration et
-retourne (erreurs bloquantes, avertissements).
+retourne (erreurs bloquantes, avertissements). Logique partagée entre le CLI
+manuel (``scripts/validate_production_config.py``) et le lifespan applicatif
+(durcissement C3, ``tests/test_production_config_lifespan.py``).
 """
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
-from scripts.validate_production_config import check
+from app.core.production_config_validation import check
 
 
 def _prod_settings(**overrides):
