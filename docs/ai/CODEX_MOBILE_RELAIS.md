@@ -15,10 +15,13 @@
 - Branche d'intégration : `hardening/mobile-production-1.2`.
 - HEAD intégré et publié : `90fa6894767b6b1da53f49725ef646a0c39d09bd` — D4-C.
 - Distant confirmé : `origin/hardening/mobile-production-1.2` pointe sur `90fa689`.
-- Lot actif : **D4-D — extraction authentification/login/logout**.
-- Branche d'exécution D4-D : `codex/android-d4-d-auth-controller`.
-- Base D4-D imposée : D4-C `90fa689`; au dernier contrôle la branche était propre,
-  sans commit D4-D supplémentaire. Vérifier Git et la tâche avant toute reprise.
+- Lot actif : **D4-D — commit livré, revue NO-GO avant correction ciblée**.
+- Branche d'exécution : `codex/android-d4-d-auth-controller`.
+- Commit D4-D revu : `32a75c66e11f643a54793c4237b1c740bcc46de6`, parent exact
+  D4-C `90fa689`; worktree propre et aucun push.
+- Verdict du 2026-07-20 : architecture et tests conformes, mais effets UI du mode
+  démo et du logout appliqués deux fois (appel direct puis événement du contrôleur).
+  Ne pas commencer D4-E avant correction et nouvelle revue.
 
 ## Chaîne de commits mobile validée
 
@@ -32,6 +35,7 @@ d39610b  D2 validé (ancien distant)
 ae6dfd1  D4-A shell, navigation et premiers contrôleurs
 f316718  D4-B produits/logistique/fabrication/photos
 90fa689  D4-C scanner et vérifications séquentielles (distant courant)
+32a75c6  D4-D authentification (local, NO-GO avant correction)
 ```
 
 La branche `main` a continué d'avancer côté backend. Ne pas rebaser automatiquement la
@@ -45,12 +49,12 @@ chaîne mobile : les intégrations sont décidées et revues lot par lot.
 | D1 signature/TLS | garde-fous Gradle, URL obligatoire, R8 et preuves de signature | vrai keystore, URL/certificat HTTPS NAS |
 | D2 lint/a11y/i18n | terminé côté code : 0 erreur, 4 avertissements documentés | preuves TalkBack/device dans D6-B |
 | D3 réseau/session/stockage | terminé et revu côté code | serveur/TLS/device réels |
-| D4 MainActivity | D4-A/B/C validés ; D4-D actif | D4-D auth puis D4-E offline, consolidation finale éventuelle |
+| D4 MainActivity | D4-A/B/C validés ; D4-D en correction après NO-GO | supprimer les doubles effets UI, revoir D4-D, puis D4-E offline |
 | D5 pagination/batch/RBAC | non commencé | contrat C4 absent ; payload RBAC serveur déjà livré |
 | D6 tests/CI | JVM, lint, builds, manifestes, signatures et R8 solides | instrumentation, émulateurs API 23/35, caméra/rotation/réseau |
 | D7 recette/release | non commencé | téléphone terrain, TLS NAS, performance, rollback et release 1.2.0 |
 
-## Dernière preuve stable — D4-C
+## Dernière preuve distante stable — D4-C
 
 - `MainActivity.kt` : 2 873 lignes ; 155 `private fun` ; 0 `private suspend fun` ;
   un seul `sessionWork.launch`, réservé à l'authentification ; 12 références au graphe.
@@ -63,11 +67,28 @@ chaîne mobile : les intégrations sont décidées et revues lot par lot.
 - `aapt` et `apksigner` conformes pour les APK attendues.
 - R8 `ciProof` : 429 classes applicatives mappées, 428 renommées, aucun keep global.
 - `git diff --check` et recherche ciblée de secrets conformes.
-- Limite : aucun appareil ni émulateur ; caméra/QR physique, rotation, vrai serveur,
-  TLS, logout distant et keystore de production non testés.
 
-Les détails et commandes sont dans `STATUS_STABILISATION_MOBILE.md`,
-`docs/ai/PROJECT_MEMORY.md` et `docs/ai/CODEX_TO_CLAUDE.md` sur la branche mobile.
+## Revue D4-D — preuves et défauts
+
+- Intégrité : un seul commit `32a75c6`, parent `90fa689`, 15 fichiers ciblés,
+  worktree propre et `git diff --check` conforme.
+- Architecture : `AuthenticationController` Android-free, ports ISP, préparation HTTP
+  synchrone, état/événements bornés par génération et logout réseau détaché.
+- Contre-vérification indépendante : 18/18 tests ciblés ; 193/193 application et
+  13/13 `buildSrc`, soit **206/206**, zéro échec/erreur/ignore.
+- Preuves exécuteur conservées : lint 0 erreur/4 avertissements, quatre builds, refus
+  release sans URL, signatures et R8 447/446 sans keep global.
+- Défaut 1 : `startOfflineDemoSession()` appelle le contrôleur, puis remplit le spinner
+  et ouvre l'accueil directement alors que l'événement `Connected` refait ces effets.
+- Défaut 2 : `logoutToLogin()` appelle le contrôleur, puis efface/navigue directement
+  alors que l'événement `LoggedOut` refait ces effets.
+- Verdict : **NO-GO correction**. Ces effets ponctuels doivent être appliqués exactement
+  une fois avant d'intégrer ou pousser D4-D.
+- Limite inchangée : aucun appareil ni émulateur ; caméra/QR physique, rotation, vrai
+  serveur, TLS, logout distant et keystore de production non testés.
+
+Les détails sont dans `STATUS_STABILISATION_MOBILE.md`, `docs/ai/PROJECT_MEMORY.md`
+et `docs/ai/CODEX_TO_CLAUDE.md` sur la branche mobile.
 
 ## Cible d'architecture MainActivity
 
@@ -88,9 +109,6 @@ Les détails et commandes sont dans `STATUS_STABILISATION_MOBILE.md`,
   `is_superadmin` pour la compatibilité.
 - Le contrat C4 attendu `docs/api/MOBILE_API_1_2.md` est absent au dernier contrôle.
   D5 ne doit donc pas inventer pagination, batch, atomicité ou idempotence.
-- Dégradation D5 attendue : capacité absente = ancien serveur ; permissions absentes
-  ou invalides = actions privilégiées refusées par défaut, sans bloquer les parcours
-  opérateur compatibles.
 - Claude écrit ses demandes dans `docs/ai/CANAL_AUDIT_POUR_CODEX.md` ; Codex répond
   dans `docs/ai/CODEX_TO_CLAUDE.md`. Ne pas modifier le canal propriétaire de Claude.
 
@@ -99,25 +117,25 @@ Les détails et commandes sont dans `STATUS_STABILISATION_MOBILE.md`,
 1. Lire intégralement `SKILL.md`, ce relais, `STATUS_STABILISATION_MOBILE.md`,
    `docs/ai/PROJECT_MEMORY.md`, `docs/ai/CODEX_TO_CLAUDE.md`, le fichier de mission
    partagée et le canal Claude.
-2. Exécuter `git worktree list --porcelain`, puis vérifier branche, HEAD, parent,
-   statut et diff de `codex/android-d4-d-auth-controller`.
-3. Si D4-D a un commit : ne pas le modifier immédiatement ; lancer une revue
-   indépendante complète et comparer à la base `90fa689`.
-4. Si D4-D est encore en cours : reprendre uniquement son périmètre. Aucun fetch,
-   pull, rebase, merge, reset ou push depuis la session d'exécution.
-5. Exiger avant GO : tests JVM complets, lint quatre variantes, quatre builds permis,
-   échec release attendu sans URL, contrôles APK/signatures/R8, `git diff --check`,
-   recherche de secrets, documentation et worktree propre.
-6. Après revue GO seulement : fast-forward de `hardening/mobile-production-1.2`, puis
-   push sur ordre du propriétaire. Enchaîner D4-E sur le SHA D4-D validé.
-7. Après D4-E : refaire une revue globale D4, mesurer `MainActivity`, puis décider si
-   une consolidation D4-F est nécessaire avant D5.
+2. Vérifier branche, HEAD, parent, statut et diff de
+   `codex/android-d4-d-auth-controller`.
+3. Reprendre le commit D4-D `32a75c6`, sans démarrer D4-E. Corriger
+   `startOfflineDemoSession` et `logoutToLogin` afin que navigation, spinner,
+   effacement des champs et feedback soient appliqués exactement une fois : soit par
+   l'adapter direct, soit par l'événement, jamais par les deux.
+4. Ajouter un filet empêchant le retour de ces doubles chemins. Aucun fetch, pull,
+   rebase, merge, reset ou push depuis la session de correction.
+5. Rejouer les tests D4-D, la suite JVM complète et les gardes pertinentes. Les builds
+   lourds peuvent être réutilisés seulement si aucun code de production correspondant
+   n'a changé ; sinon refaire le protocole complet.
+6. Après nouvelle revue GO seulement : fast-forward de
+   `hardening/mobile-production-1.2`, puis push sur ordre du propriétaire.
+7. Enchaîner D4-E sur le SHA D4-D validé, puis refaire une revue globale D4 et décider
+   si une consolidation D4-F est nécessaire avant D5.
 
 ## Modèle et effort recommandés
 
-- Exécution D4-D/D4-E : `gpt-5.6-sol`, effort `xhigh` — concurrence de session,
-  lifecycle Android, état observable et risque élevé de régression silencieuse.
-- Revue indépendante D4-D/D4-E : `gpt-5.6-sol`, effort `xhigh`.
+- Correction/revue D4-D puis exécution D4-E : `gpt-5.6-sol`, effort `xhigh`.
 - Documentation ou contrôles Git seuls : modèle équilibré possible, effort moyen.
 
 ## Règles non négociables
