@@ -143,3 +143,60 @@ def test_non_production_relaxes_https_and_cookies():
     # Hors production, HTTPS/cookies sécurisés ne sont pas imposés.
     errors, _ = check(_prod_settings(is_production=False, is_https=False, secure_cookies=False))
     assert errors == []
+
+
+# ---------------------------------------------------------------------------
+# Surface "public" (hotfix post-C3, constaté au premier déploiement NAS) : le
+# conteneur public n'a JAMAIS les identifiants de la base principale
+# (`.env.public.production.example` : « laisser vide », isolation F3). Le
+# validateur ne doit donc pas exiger APSYS_DB_PASS côté public — mais doit y
+# exiger le MIROIR, vital pour cette application.
+# ---------------------------------------------------------------------------
+
+def _public_settings(**overrides):
+    """Configuration RÉELLE d'un `.env.public` de production sain : base
+    principale volontairement vide, miroir renseigné."""
+    base = dict(
+        db_user="",
+        db_pass="",
+        mirror_database_url="mysql+pymysql://apsys_qr_public_reader:p@db/apsys_qr_mirror",
+        mirror_db_user="apsys_qr_public_reader",
+        mirror_db_pass="un-mot-de-passe-solide-456",
+    )
+    base.update(overrides)
+    return _prod_settings(**base)
+
+
+def test_public_surface_empty_main_db_pass_is_not_an_error():
+    # Reproduction de la panne NAS du 2026-07-21 : avec le check intranet,
+    # l'app publique ne pouvait JAMAIS démarrer en production documentée.
+    errors, _ = check(_public_settings(), surface="public")
+    assert errors == []
+
+
+def test_intranet_surface_still_requires_main_db_pass():
+    # Non-régression : la surface par défaut (intranet + CLI) exige toujours
+    # la base principale.
+    errors, _ = check(_prod_settings(db_pass=""))
+    assert any("APSYS_DB_PASS" in e for e in errors)
+
+
+def test_public_surface_missing_mirror_credentials_is_error():
+    errors, _ = check(_public_settings(mirror_database_url="", mirror_db_pass=""), surface="public")
+    assert any("miroir" in e.lower() for e in errors)
+
+
+def test_public_surface_example_mirror_password_is_error():
+    errors, _ = check(
+        _public_settings(mirror_db_pass="change-me-mirror-password"), surface="public"
+    )
+    assert any("MIRROR_DB_PASS" in e for e in errors)
+
+
+def test_public_surface_main_db_pass_present_is_warning():
+    # Un APSYS_DB_PASS renseigné côté public n'empêche pas de démarrer, mais
+    # signale une entorse à l'isolation F3 (ou le bouchon posé en attendant ce
+    # hotfix) — à nettoyer.
+    errors, warnings = check(_public_settings(db_pass="bouchon-temporaire-123"), surface="public")
+    assert errors == []
+    assert any("APSYS_DB_PASS" in w for w in warnings)
