@@ -34,7 +34,7 @@ class ConfigValidationError(RuntimeError):
     """Configuration de production invalide : démarrage refusé (fail-closed)."""
 
 
-def check(settings: "Settings") -> tuple[list[str], list[str]]:
+def check(settings: "Settings", *, surface: str = "intranet") -> tuple[list[str], list[str]]:
     """Retourne (erreurs bloquantes, avertissements) pour ``settings``.
 
     Contrôles (durs = bloquants, doux = avertissements) : secret key
@@ -42,10 +42,20 @@ def check(settings: "Settings") -> tuple[list[str], list[str]]:
     production, partie publique en HTTP, cookies non sécurisés, réseau
     intranet ouvert à tout, bases miroir/portail partageant des identifiants
     avec la principale, surface publique activée sans miroir configuré.
+
+    ``surface`` distingue l'application appelante (hotfix post-C3, constaté au
+    premier déploiement NAS) :
+    - ``"intranet"`` (défaut, aussi utilisé par le CLI pré-déploiement) : la
+      base PRINCIPALE est obligatoire → ``APSYS_DB_PASS`` vide = erreur ;
+    - ``"public"`` : l'app publique n'a JAMAIS les identifiants de la base
+      principale (`.env.public` : « laisser vide », isolation F3) → exiger
+      ``APSYS_DB_PASS`` la rendait indémarrable en production. C'est le
+      MIROIR qui lui est vital : identifiants miroir absents = erreur.
     """
     errors: list[str] = []
     warnings: list[str] = []
     is_prod = settings.is_production
+    is_public_surface = surface == "public"
 
     # Secret key
     if len(settings.secret_key) < 32:
@@ -53,8 +63,22 @@ def check(settings: "Settings") -> tuple[list[str], list[str]]:
     if _looks_like_example(settings.secret_key):
         errors.append("APSYS_SECRET_KEY ressemble à une valeur d'exemple — générer une clé aléatoire.")
 
-    # Mots de passe SQL
-    if not settings.db_pass or _looks_like_example(settings.db_pass):
+    # Mots de passe SQL — selon la surface : la base principale n'existe pas
+    # côté public (isolation F3), le miroir n'est pas optionnel côté public.
+    if is_public_surface:
+        if not settings.mirror_database_url or not settings.mirror_db_pass:
+            errors.append(
+                "Identifiants de la base miroir absents (APSYS_MIRROR_DB_*) — "
+                "l'application publique ne peut pas fonctionner sans le miroir."
+            )
+        elif _looks_like_example(settings.mirror_db_pass):
+            errors.append("APSYS_MIRROR_DB_PASS ressemble à une valeur d'exemple.")
+        if settings.db_pass:
+            warnings.append(
+                "APSYS_DB_PASS renseigné côté application publique : à laisser vide "
+                "(l'app publique ne se connecte jamais à la base principale, F3)."
+            )
+    elif not settings.db_pass or _looks_like_example(settings.db_pass):
         errors.append("APSYS_DB_PASS vide ou valeur d'exemple (CHANGE-ME/test).")
 
     # Auth / surfaces publiques en prod
@@ -104,15 +128,16 @@ def check(settings: "Settings") -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
-def validate_production_config(settings: "Settings") -> list[str]:
+def validate_production_config(settings: "Settings", *, surface: str = "intranet") -> list[str]:
     """Lève ``ConfigValidationError`` si la config de prod est invalide.
 
     À appeler au lifespan, UNIQUEMENT si ``settings.is_production`` (mode dev
     strictement inchangé — cet appel n'existe pas hors production). Message
     actionnable : une ligne par erreur, jamais de valeur de secret. Renvoie la
     liste des avertissements (non bloquants) pour journalisation par l'appelant.
+    ``surface`` : cf. ``check`` (``app.public_main`` passe ``"public"``).
     """
-    errors, warnings = check(settings)
+    errors, warnings = check(settings, surface=surface)
     if errors:
         detail = "\n".join(f"  - {e}" for e in errors)
         raise ConfigValidationError(

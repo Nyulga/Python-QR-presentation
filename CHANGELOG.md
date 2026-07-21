@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.23.2
+
+**fix(config) : le validateur de production ne bloque plus l'application publique — hotfix post-C3.**
+
+Constaté au premier déploiement NAS de la mission C (2026-07-21) : le
+validateur fail-closed (C3) exigeait `APSYS_DB_PASS` non vide pour LES DEUX
+applications, alors que le modèle documenté `.env.public.production.example`
+impose de laisser les identifiants de la base principale VIDES côté public
+(isolation F3 — ce conteneur ne se connecte jamais à la base principale).
+Résultat : l'application publique ne pouvait pas démarrer en production avec
+la configuration documentée.
+
+Correctif : `check()`/`validate_production_config()` prennent une `surface`
+(`"intranet"` par défaut — comportement inchangé pour l'intranet et le CLI
+pré-déploiement ; `app.public_main` passe `"public"`). Côté public :
+- `APSYS_DB_PASS` vide n'est PLUS une erreur (c'est la configuration normale) ;
+  renseigné, il devient un AVERTISSEMENT (entorse à l'isolation, à nettoyer) ;
+- les identifiants du MIROIR deviennent BLOQUANTS (absents ou valeur
+  d'exemple = refus de démarrer) : c'est la base vitale de cette application.
+
+Tests : reproduction exacte de la panne au niveau `check()` ET au lifespan
+réel de `app.public_main` ; les 2 tests existants qui consacraient l'ancien
+comportement sont corrigés ; non-régression intranet (APSYS_DB_PASS toujours
+exigé). Déploiement : retirer la valeur bouchon posée dans `.env.public`
+pendant l'incident (un avertissement la signalera au démarrage sinon).
+
+
 ## 1.23.1
 
 **chore(recette) : recette globale et livraison — mission C, Lot C8 (DERNIER lot).**

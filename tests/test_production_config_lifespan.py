@@ -123,24 +123,69 @@ def test_main_lifespan_dev_mode_strictly_unaffected(monkeypatch):
 # app.public_main — même garde, mais AUCUNE écriture en base principale (F3).
 # --------------------------------------------------------------------------
 def test_public_lifespan_refuses_startup_with_invalid_prod_config(monkeypatch):
+    # Hotfix post-C3 : l'exemple « invalide » ne peut plus être db_pass vide
+    # (c'est la configuration NORMALE du conteneur public, cf. .env.public) —
+    # on prend une erreur indépendante de la surface (secret faible).
     import app.public_main as public_module
 
-    bad = _settings(is_production=True, db_pass="")
+    bad = _settings(is_production=True, secret_key="trop-court")
     monkeypatch.setattr(public_module, "settings", bad)
 
     with pytest.raises(ConfigValidationError) as exc_info:
         _run(lambda: public_module.lifespan(public_module.app))
-    assert "APSYS_DB_PASS" in str(exc_info.value)
+    assert "APSYS_SECRET_KEY" in str(exc_info.value)
+
+
+def _public_prod_settings(**overrides):
+    """`.env.public` de production RÉEL : base principale vide, miroir présent."""
+    base = dict(
+        is_production=True,
+        db_user="",
+        db_pass="",
+        mirror_database_url="mysql+pymysql://apsys_qr_public_reader:p@db/apsys_qr_mirror",
+        mirror_db_user="apsys_qr_public_reader",
+        mirror_db_pass="un-mot-de-passe-solide-456",
+    )
+    base.update(overrides)
+    return _settings(**base)
+
+
+def test_public_lifespan_accepts_empty_main_db_pass_with_mirror(monkeypatch):
+    """Reproduction de la panne NAS 2026-07-21 (hotfix post-C3) : `.env.public`
+    documenté (APSYS_DB_* vides, miroir renseigné) doit PASSER la garde de
+    configuration — avant le hotfix, ConfigValidationError « APSYS_DB_PASS »
+    rendait l'app publique indémarrable en production."""
+    import app.public_main as public_module
+
+    monkeypatch.setattr(public_module, "settings", _public_prod_settings())
+    # Le lifespan échoue ENSUITE (moteur miroir réel absent dans ce harness) —
+    # preuve que la garde de configuration, elle, est passée.
+    with pytest.raises(RuntimeError) as exc_info:
+        _run(lambda: public_module.lifespan(public_module.app))
+    assert not isinstance(exc_info.value, ConfigValidationError)
+
+
+def test_public_lifespan_refuses_when_mirror_credentials_missing(monkeypatch):
+    """Côté public, c'est le MIROIR qui est vital : absent = refus fail-closed
+    dès la garde de configuration (et non un crash plus tard)."""
+    import app.public_main as public_module
+
+    bad = _public_prod_settings(mirror_database_url="", mirror_db_pass="")
+    monkeypatch.setattr(public_module, "settings", bad)
+
+    with pytest.raises(ConfigValidationError) as exc_info:
+        _run(lambda: public_module.lifespan(public_module.app))
+    assert "miroir" in str(exc_info.value).lower()
 
 
 def test_public_lifespan_proceeds_past_config_gate_with_valid_config(monkeypatch):
     import app.public_main as public_module
 
-    good = _settings(is_production=True)
+    good = _public_prod_settings()
     monkeypatch.setattr(public_module, "settings", good)
-    # Base miroir non configurée hors périmètre de ce test → le lifespan refuse
-    # ENSUITE pour une raison différente (miroir absent), preuve suffisante que
-    # la garde de CONFIGURATION elle-même n'a pas bloqué avant.
+    # Moteur miroir réel absent dans ce harness → le lifespan refuse ENSUITE
+    # pour une raison différente, preuve suffisante que la garde de
+    # CONFIGURATION elle-même n'a pas bloqué avant.
     with pytest.raises(RuntimeError) as exc_info:
         _run(lambda: public_module.lifespan(public_module.app))
     assert "miroir" in str(exc_info.value).lower()

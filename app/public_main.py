@@ -81,7 +81,11 @@ async def lifespan(app: FastAPI):
 
     if settings.is_production:
         try:
-            warnings = validate_production_config(settings)
+            # surface="public" (hotfix post-C3, constaté au 1er déploiement
+            # NAS) : ce conteneur n'a JAMAIS les identifiants de la base
+            # principale (`.env.public` les laisse vides, isolation F3) — le
+            # contrôle bloquant porte sur le MIROIR, pas sur APSYS_DB_PASS.
+            warnings = validate_production_config(settings, surface="public")
             for warning in warnings:
                 logger.warning("Configuration de production : %s", warning)
         except ConfigValidationError as exc:
