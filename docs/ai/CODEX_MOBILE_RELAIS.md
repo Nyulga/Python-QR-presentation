@@ -39,10 +39,13 @@
   de processus qui bloque jonctions NTFS utilisateur (SDK) et AF_UNIX du
   sélecteur Gradle ; contournement validé = lancer Gradle/aapt/apksigner dans
   des processus détachés WMI (`Win32_Process.Create`), mêmes outils locaux.
-- Prochaine action : revue/consolidation globale D4, puis décision sur une
-  éventuelle D4-F uniquement d'après les responsabilités restantes de
-  `MainActivity`. Ne pas relancer la session Codex `adda` sur ce périmètre
-  sans arbitrage : le lot est livré et intégré.
+- **Revue/consolidation globale D4 : GO le 2026-07-21 — D4 est clôturé,
+  aucune D4-F n'est ouverte** (verdict détaillé plus bas).
+- Prochaine action : préparer la suite de mission — D6-B (instrumentation
+  API 23/35 et téléphone, dépend du matériel propriétaire) et D7 (recette
+  terrain, keystore, release 1.2.0). D5 reste bloqué tant que le contrat C4
+  `docs/api/MOBILE_API_1_2.md` n'existe pas. Ne pas relancer la session
+  Codex `adda` : son WIP est obsolète, conservé pour arbitrage.
 
 ## Chaîne mobile à préserver
 
@@ -69,7 +72,7 @@ backend ; toute intégration est décidée et vérifiée séparément.
 | D1 | gardes URL/TLS/signature/R8 prêtes | vrai keystore et HTTPS NAS |
 | D2 | code terminé : lint 0 erreur/4 avertissements | TalkBack/device D6-B |
 | D3 | réseau/session/stockage terminé et revu | serveur/TLS/device réels |
-| D4 | D4-A/B/C/D/E validés et poussés | revue/consolidation globale D4, éventuelle D4-F |
+| D4 | **terminé** : D4-A→E validés/poussés, consolidation revue, pas de D4-F | rien (runtime device = D6-B/D7) |
 | D5 | non commencé | contrat C4 absent ; payload RBAC livré |
 | D6 | JVM/CI/builds/signatures solides | instrumentation API 23/35 et téléphone |
 | D7 | non commencé | recette terrain et release 1.2.0 |
@@ -117,18 +120,49 @@ Les détails sont dans `STATUS_STABILISATION_MOBILE.md` (§22),
 mobile. La baseline D4-D (authentification, SHA refusé `32a75c6` remplacé
 par `7cbd1db`) reste documentée dans ces mêmes fichiers.
 
-## Étape active — revue/consolidation globale D4
+## Revue de consolidation globale D4 — verdict (2026-07-21)
 
-D4-A à D4-E sont validés et poussés. L'étape active est la revue de
-consolidation globale D4 :
+Revue menée par le coordinateur sur la tête `6255696` (inspection du code
+réel, comptages vérifiés). **D4 est clôturé ; aucune D4-F n'est ouverte.**
 
-- vérifier la cohérence d'ensemble des contrôleurs D4-A/B/C/D/E (frontières,
-  doublons résiduels, conventions generation-bound, ports ISP) ;
-- inventorier les responsabilités restantes de `MainActivity` (2 795 lignes :
-  bindings génériques, adaptation formulaires, primitives d'écran) ;
-- décider une éventuelle D4-F uniquement d'après cet inventaire, sinon
-  clôturer D4 et préparer la suite (D6-B/D7 ; D5 reste bloqué tant que le
-  contrat C4 `docs/api/MOBILE_API_1_2.md` n'existe pas).
+### Cohérence d'ensemble vérifiée
+
+- Six contrôleurs (scanner, produit, logistique, fabrication, qualité,
+  administration) étendent `SessionBoundController` : bail de session
+  capturé au lancement, résultat jeté (`onDiscard`) dès que la génération
+  change. `AuthenticationController` est la source des générations (à part,
+  par conception) ; `OfflineBatchController` est synchrone sans génération
+  (justifié : aucun effet asynchrone) ; `CameraController` est lié au device,
+  pas à la session. Aucune dérive de convention.
+- Frontières nettes, aucun doublon résiduel : `ScanBatchViewModel` porte les
+  étapes/produits restaurables, `OfflineBatchController` la file persistée
+  (port `OfflineBatchProgress`) ; les ports ISP auth restent séparés.
+- `MainActivity` : zéro accès réseau direct (aucun `ApiClient.create`,
+  `MobileApiResponseReader` ni appel Retrofit ; « Retrofit » n'apparaît que
+  dans le commentaire d'interdiction), 2 seuls `lifecycleScope.launch`
+  (collecteur maître + ouverture PDF), 9 références au graphe toutes dans la
+  racine de composition `onCreate`.
+- `ApsysApi.kt` (626 lignes) = 55 DTO + interface composée des contrats par
+  domaine `api/contracts/` : la concentration signalée en D0 est résorbée ;
+  un éventuel éclatement des DTO par domaine relève de D5 avec le contrat C4.
+
+### Reliquat `MainActivity` (2 795 lignes, 154 fonctions) — présentation pure
+
+Inventaire exhaustif par catégorie : lifecycle/vues/insets/retour ;
+adaptateurs état/événements des sept contrôleurs ; navigation et
+restauration d'écrans ; lecture de formulaires vers les builders de payloads
+testés ; ~40 primitives d'écran `NativeUiHost`/`DemoScreenHost` déléguant à
+`NativeScreenBuilder` ; caméra/QR ; démo ultraDebug ; messages localisés ;
+fichiers/partage/PDF. **Aucune règle métier, aucun HTTP, aucune persistance,
+aucune décision transactionnelle.** Un découpage supplémentaire serait
+mécanique (interdit par `SKILL.md` §14) sans gain de testabilité : les
+workflows sont déjà testés via contrôleurs/builders (230 tests JVM).
+
+### Suite de mission
+
+- D6-B : instrumentation API 23/35 et téléphone réel (dépend du matériel).
+- D7 : keystore propriétaire, recette terrain, release 1.2.0.
+- D5 : bloqué sans contrat C4 ; capacité absente = ancien serveur.
 
 ## Contrats Claude/backend
 
@@ -154,7 +188,8 @@ consolidation globale D4 :
 4. Ne pas relancer la session Codex `adda`
    (`019f816a-985a-7970-8fa3-ba8ce5efa17e`) : son WIP non committé est
    obsolète et reste intact pour arbitrage.
-5. Étape active : revue/consolidation globale D4, puis décision D4-F.
+5. D4 est clôturé (consolidation revue, pas de D4-F) ; étape suivante =
+   D6-B/D7 côté matériel propriétaire, D5 bloqué sans contrat C4.
 6. Ne jamais intégrer/pousser un lot avant revue indépendante GO.
 7. Pour toute revue, exiger les preuves complètes décrites ci-dessus et
    inspecter réellement le diff, pas seulement le compte rendu de
