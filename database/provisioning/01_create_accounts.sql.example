@@ -67,6 +67,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
   ON apsys_qr_portal.* TO 'apsys_portal_migrator'@'%';
 
 -- 7b) Application publique : moindre privilège STRICT par table.
+--     ⚠️ ORDRE D'EXÉCUTION : ces GRANT par table exigent que les tables
+--     EXISTENT déjà (MariaDB refuse un grant par table sur table inexistante,
+--     ERROR 1146). Contrairement au reste de ce script (grants par base,
+--     exécutables sur bases vides), le bloc 7b ne peut être joué qu'APRÈS
+--     `docker compose run --rm portal-migrate upgrade`. Le CREATE USER, lui,
+--     peut être exécuté à tout moment.
 --     Lecture des organisations/comptes/droits (authentification + contrôle
 --     d'accès) ; écriture limitée aux sessions (création/rotation/révocation +
 --     purge des expirées, d'où le DELETE), aux compteurs/verrouillage/hash du
@@ -80,6 +86,13 @@ GRANT SELECT, UPDATE ON apsys_qr_portal.portal_accounts TO 'apsys_portal_public'
 GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_portal.portal_sessions TO 'apsys_portal_public'@'%';
 GRANT SELECT ON apsys_qr_portal.portal_asset_access TO 'apsys_portal_public'@'%';
 GRANT INSERT ON apsys_qr_portal.portal_audit_logs TO 'apsys_portal_public'@'%';
+-- alembic_version : indispensable à la validation de schéma au démarrage
+-- (app/core/schema_validation.py lit information_schema.tables puis
+-- version_num). Sans ce grant, MariaDB masque la table dans
+-- information_schema pour un compte à droits par table, et l'application
+-- publique refuse de démarrer avec « [portail] Base non migrée : table
+-- 'alembic_version' absente » alors que la migration est appliquée.
+GRANT SELECT ON apsys_qr_portal.alembic_version TO 'apsys_portal_public'@'%';
 
 -- 7c) Intranet (administration des accès clients, superadmin) : DML complet sur
 --     la base portail, AUCUN DDL. Jamais utilisé par l'application publique.
