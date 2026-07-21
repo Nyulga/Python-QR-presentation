@@ -39,13 +39,18 @@
   de processus qui bloque jonctions NTFS utilisateur (SDK) et AF_UNIX du
   sélecteur Gradle ; contournement validé = lancer Gradle/aapt/apksigner dans
   des processus détachés WMI (`Win32_Process.Create`), mêmes outils locaux.
-- **Revue/consolidation globale D4 : GO le 2026-07-21 — D4 est clôturé,
-  aucune D4-F n'est ouverte** (verdict détaillé plus bas).
-- Prochaine action : préparer la suite de mission — D6-B (instrumentation
-  API 23/35 et téléphone, dépend du matériel propriétaire) et D7 (recette
-  terrain, keystore, release 1.2.0). D5 reste bloqué tant que le contrat C4
-  `docs/api/MOBILE_API_1_2.md` n'existe pas. Ne pas relancer la session
-  Codex `adda` : son WIP est obsolète, conservé pour arbitrage.
+- Revue/consolidation globale D4 : GO technique le 2026-07-21 (cohérence
+  contrôleurs, zéro métier/HTTP/persistance dans l'Activity).
+- **Décision PO du 2026-07-21 : D4 reste ouvert — lot final D4-F décidé.**
+  Cible finale `MainActivity` ~900–1 200 lignes (jalon réaliste 1 400–1 700
+  après D4-F1). Critère prioritaire : l'Activity ne conserve que navigation,
+  cycle de vie et branchement des écrans ; orchestration aux
+  ViewModels/contrôleurs, réseau/métier aux repositories/use cases,
+  affichage aux renderers. Pas de course artificielle aux 200 lignes.
+- Prochaine action : exécuter D4-F1 (voir « Lot actif — D4-F »), un commit,
+  revue indépendante avant tout push. D6-B/D7 suivent après clôture D4 ;
+  D5 reste bloqué sans contrat C4. Ne pas relancer la session Codex `adda` :
+  son WIP est obsolète, conservé pour arbitrage.
 
 ## Chaîne mobile à préserver
 
@@ -72,7 +77,7 @@ backend ; toute intégration est décidée et vérifiée séparément.
 | D1 | gardes URL/TLS/signature/R8 prêtes | vrai keystore et HTTPS NAS |
 | D2 | code terminé : lint 0 erreur/4 avertissements | TalkBack/device D6-B |
 | D3 | réseau/session/stockage terminé et revu | serveur/TLS/device réels |
-| D4 | **terminé** : D4-A→E validés/poussés, consolidation revue, pas de D4-F | rien (runtime device = D6-B/D7) |
+| D4 | D4-A→E validés/poussés ; consolidation revue ; D4-F décidé PO | D4-F1 puis D4-F2, cible finale ~900–1 200 lignes |
 | D5 | non commencé | contrat C4 absent ; payload RBAC livré |
 | D6 | JVM/CI/builds/signatures solides | instrumentation API 23/35 et téléphone |
 | D7 | non commencé | recette terrain et release 1.2.0 |
@@ -123,7 +128,8 @@ par `7cbd1db`) reste documentée dans ces mêmes fichiers.
 ## Revue de consolidation globale D4 — verdict (2026-07-21)
 
 Revue menée par le coordinateur sur la tête `6255696` (inspection du code
-réel, comptages vérifiés). **D4 est clôturé ; aucune D4-F n'est ouverte.**
+réel, comptages vérifiés). GO technique ; la décision de clôture proposée a
+été remplacée par la décision PO d'ouvrir D4-F (voir « Lot actif »).
 
 ### Cohérence d'ensemble vérifiée
 
@@ -154,11 +160,43 @@ restauration d'écrans ; lecture de formulaires vers les builders de payloads
 testés ; ~40 primitives d'écran `NativeUiHost`/`DemoScreenHost` déléguant à
 `NativeScreenBuilder` ; caméra/QR ; démo ultraDebug ; messages localisés ;
 fichiers/partage/PDF. **Aucune règle métier, aucun HTTP, aucune persistance,
-aucune décision transactionnelle.** Un découpage supplémentaire serait
-mécanique (interdit par `SKILL.md` §14) sans gain de testabilité : les
-workflows sont déjà testés via contrôleurs/builders (230 tests JVM).
+aucune décision transactionnelle.** La recommandation coordinateur de
+clôture a été remplacée par la décision PO du 2026-07-21 : viser
+~900–1 200 lignes via D4-F, l'inventaire ci-dessus devenant le plan
+d'extraction.
 
-### Suite de mission
+## Lot actif — D4-F (consolidation finale de MainActivity)
+
+D4-F part exclusivement du SHA validé et poussé `6255696`. Cible PO :
+`MainActivity` finale ~900–1 200 lignes ; jalon D4-F1 réaliste 1 400–1 700.
+L'UI reste Views/XML — aucune migration Compose. Gisement mesuré par le
+coordinateur (~1 300–1 500 lignes extractibles) :
+
+1. Adaptateurs état/événements des sept contrôleurs (~540 L) → classes de
+   liaison par domaine (binders d'écran) possédant renderers et vues ;
+   l'Activity ne fait plus que les instancier et les brancher.
+2. Lecture de formulaires → payloads (~400 L : produit, fabrication ×3,
+   expédition, qualité, champs personnalisés/spécifiques) → adaptateurs de
+   formulaire par domaine, réutilisant les builders testés.
+3. Primitives `NativeUiHost`/`DemoScreenHost` et helpers `add*` (~180 L) →
+   implémentation dédiée branchée par délégation Kotlin (`by`).
+4. Démo ultraDebug (~200 L) → extension de `DemoScreenPresenter`.
+5. Restauration navigation (~100 L) → compléter `RestoredNavigationResolver`.
+6. Messages localisés et partage fichiers/PDF (~120 L) → mappeurs injectés
+   de ressources + helper de partage.
+
+Découpage imposé : **D4-F1 = points 1–2** (le cœur du volume, un commit),
+puis **D4-F2 = points 3–6** (un commit). Contraintes identiques aux lots
+D4 : comportements, payloads, textes et ordre des effets strictement
+préservés ; conventions generation-bound et consommation unique des
+événements inchangées ; gardes statiques existantes maintenues ou réécrites
+à l'emplacement cible avec invariants identiques ; aucun changement backend,
+Retrofit/DTO/JSON, CI, version, signature ou configuration. Preuves exigées
+par sous-lot : tests ciblés et complets, `buildSrc`, lint 0/4, quatre
+variantes, refus release, `aapt`/`apksigner`/R8, diff-check, périmètre,
+secrets, métriques `MainActivity`. Revue indépendante et GO avant tout push.
+
+### Suite de mission (après clôture D4-F)
 
 - D6-B : instrumentation API 23/35 et téléphone réel (dépend du matériel).
 - D7 : keystore propriétaire, recette terrain, release 1.2.0.
@@ -188,8 +226,9 @@ workflows sont déjà testés via contrôleurs/builders (230 tests JVM).
 4. Ne pas relancer la session Codex `adda`
    (`019f816a-985a-7970-8fa3-ba8ce5efa17e`) : son WIP non committé est
    obsolète et reste intact pour arbitrage.
-5. D4 est clôturé (consolidation revue, pas de D4-F) ; étape suivante =
-   D6-B/D7 côté matériel propriétaire, D5 bloqué sans contrat C4.
+5. Lot actif : D4-F1 depuis `6255696` (cible PO ~900–1 200 lignes au terme
+   de D4-F) ; ensuite D4-F2, puis clôture D4 et D6-B/D7 ; D5 bloqué sans
+   contrat C4.
 6. Ne jamais intégrer/pousser un lot avant revue indépendante GO.
 7. Pour toute revue, exiger les preuves complètes décrites ci-dessus et
    inspecter réellement le diff, pas seulement le compte rendu de
