@@ -1,0 +1,98 @@
+# BRIEFS — Mission rattachement automatique portail ↔ fiches client
+
+Un brief par lot, émis par le coordinateur après revue du lot précédent.
+Lire d'abord `missions/MISSION_PORTAIL_RATTACHEMENT_CLIENTS.md` (fiche) et
+`STATUS_PORTAIL_RATTACHEMENT_CLIENTS.md` (règles + ancrages).
+
+---
+
+## BRIEF LOT 1 — Migration 0002 + auto-grant post-synchro (Opus 4.8 · high) — ÉMIS
+
+**Bump : 1.24.0** (MINOR : migration + comportement nouveau).
+
+### Objectif
+
+Tout produit du miroir public dont le `client` correspond à un nom rattaché à
+une entreprise portail active reçoit automatiquement son droit d'accès
+(`portal_asset_access`) au passage de la synchro miroir. Additive only.
+
+### Livrables
+
+1. **Migration portail 0002** (`alembic/portal/versions/0002_...`) : table
+   `portal_organization_clients` —
+   `id` PK · `organization_id` FK `portal_organizations.id` (CASCADE) ·
+   `client_name` (VARCHAR 150, saisie d'origine) ·
+   `client_name_normalized` (VARCHAR 150, indexée) ·
+   `is_active` BOOL défaut 1 · `created_at`/`updated_at` (convention portail).
+   Contrainte UNIQUE `(organization_id, client_name_normalized)`.
+   Downgrade propre. `REQUIRED_PORTAL_TABLES` mis à jour
+   (`app/core/schema_validation.py`) — ⚠️ le compte public ne lisant PAS cette
+   table, vérifier que la validation de schéma côté public N'EXIGE PAS de la
+   voir (sinon même angle mort que le grant `alembic_version`, leçon
+   2026-07-21 : soit la retirer du required côté public, soit documenter le
+   GRANT — préférence : ne pas l'exiger côté public).
+2. **Domaine** (`app/domain/portal/`) : entité `PortalOrganizationClient`
+   (frozen dataclass), port repository (liste par org, liste normalisée
+   active globale, add/deactivate), implémentation infrastructure.
+3. **Application** (`app/application/portal/`) : service d'auto-grant —
+   entrée = lignes miroir publiées `(normalized_serial, client)` du run de
+   synchro ; pour chaque correspondance mappage actif × organisation active :
+   UPSERT `portal_asset_access` clé `(organization_id, normalized_serial)` :
+   absente → créer (générateur d'`portal_asset_id` opaque EXISTANT des grants
+   manuels — réutiliser, ne pas dupliquer ; `source_sync_reference` = réf du
+   run) ; active → intoucher ; révoquée (`revoked_at`/`is_active=False`) →
+   NE JAMAIS réactiver. Transaction en couche application, jamais dans le repo.
+4. **Hook post-synchro** : appelé UNIQUEMENT après une synchro miroir RÉUSSIE
+   (échec synchro = aucun grant). Brancher au point de déclenchement intranet
+   existant de `mirror_sync` — ne PAS modifier la logique de publication du
+   miroir elle-même. Si le mappage est vide : no-op silencieux (coût nul).
+5. **Journalisation** : audit portail `portal_audit_logs` event
+   `asset_access.auto_granted` (metadata : org, compte de série MASQUÉ via
+   `rules.mask_serial`, run) + `record_system_event` intranet (catégorie
+   existante) avec le décompte de grants posés par run.
+
+### Tests exigés (suite complète AVEC Docker 0/0 à la fin)
+
+- Unitaires domaine : normalisation (casse/espaces type `'KAISER '`),
+  correspondance multi-noms, org inactive ignorée, mappage inactif ignoré.
+- Intégration (testcontainers) : parcours synchro → grants posés ; idempotence
+  (2 runs = zéro doublon) ; révocation manuelle respectée au run suivant ;
+  produit ré-expédié autre client = droit ajouté sans retrait de l'ancien ;
+  multi-tenant (produit visible chez E seule).
+- Concurrence : 2 auto-grants simultanés sur la même clé → 1 seule ligne
+  (contrainte UNIQUE + gestion du conflit ; cf. pattern deadlock 1213 C7 —
+  retry borné DANS le test seulement si flaky avéré).
+- Non-régression : tests portail existants (C5) inchangés et verts.
+
+### Interdits / pièges
+
+- JAMAIS de DELETE+INSERT sur `portal_asset_access` (URLs clientes = ids
+  stables). JAMAIS de série en clair dans URLs/logs/audit.
+- Aucun droit SQL nouveau pour `apsys_portal_public` (il ne lit pas la
+  nouvelle table). Aucun changement `.env*` requis (l'intranet a déjà
+  `apsys_portal_admin`).
+- Zéro modification de `mirror_sync.py` au-delà du point d'accroche post-succès.
+- Pas d'UI dans ce lot (Lot 2). Pas de Legacy (mission E).
+
+### Livraison
+
+Commit unique (pas d'amend), STATUS mis à jour (section Lot 1 : commit, durée
+suite, écarts éventuels), en attente de revue coordinateur.
+
+---
+
+## BRIEF LOT 2 — Écran rattachement intranet (Sonnet 5 · medium) — à émettre après revue Lot 1
+
+Esquisse (le brief définitif intégrera les constats de revue Lot 1) :
+page entreprise d'« Accès clients » : bloc « Fiches client rattachées »
+(multi-sélection depuis le registre `clients` actif, ajout/désactivation,
+normalisation affichée), colonne provenance des droits (manuel / synchro) dans
+la liste des produits, déclencheur de synchro existant réutilisé, audit des
+mutations de mappage, RBAC = guard superadmin existant de la page. Bump 1.24.1.
+
+## BRIEF LOT 3 — Recette + doc ops (Sonnet 5 · medium) — à émettre après revue Lot 2
+
+Esquisse : suite complète Docker, parcours d'acceptation §7 de la fiche rejoué
+via routes réelles, `PORTAL_CLIENT_OPERATIONS.md` (déploiement 0002 +
+exploitation du rattachement + dépannage), `PROD_CHECKLIST.md`, brouillon PR.
+Bump 1.24.2 si recette/doc seule.
