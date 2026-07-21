@@ -5,6 +5,15 @@
 
 {%- block head -%}
 <link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+<style>
+  /* Colonne des libellés : navy des fiches produit + texte blanc (demande PO
+     2026-07-21 — l'or/brun générique de .pg-table th était peu lisible ici). */
+  .legacy-detail-table th {
+    background: var(--navy-900);
+    color: var(--on-dark);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+</style>
 {%- endblock -%}
 
 {% block content %}
@@ -37,7 +46,7 @@
       </span>
     </div>
     <div class="pg-table-wrap">
-      <table class="pg-table">
+      <table class="pg-table legacy-detail-table">
         <tbody>
           {% for col in columns %}
             <tr>

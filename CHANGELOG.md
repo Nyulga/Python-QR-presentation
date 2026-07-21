@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.23.3
+
+**ui(legacy) : colonne des libellés de la fiche Legacy en navy / texte blanc.**
+
+Demande PO (2026-07-21, constatée au déploiement NAS) : sur le détail d'une
+ligne Legacy (`/legacy/rows/{id}`), la colonne de gauche héritait de l'or/brun
+générique de `.pg-table th`, peu lisible. Elle passe au navy des fiches
+produit (`--navy-900`) avec texte blanc (`--on-dark`) — style scoped
+`.legacy-detail-table`, aucune autre page touchée. Jetons du thème existant
+(valables clair/sombre), aucun changement de comportement.
+
+
 ## 1.23.2
 
 **fix(config) : le validateur de production ne bloque plus l'application publique — hotfix post-C3.**
