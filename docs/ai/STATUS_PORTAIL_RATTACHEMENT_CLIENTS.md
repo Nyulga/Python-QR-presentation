@@ -22,7 +22,9 @@ coordinateur (Fable 5) consigne les revues.
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **À LANCER** (brief prêt) | — | — |
 | 2 — écran rattachement intranet | Sonnet 5 · medium | en attente Lot 1 | — | — |
-| 3 — recette + doc ops | Sonnet 5 · medium | en attente Lot 2 | — | — |
+| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
+| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
+| 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
 ## Revues coordinateur
 
@@ -40,6 +42,13 @@ _(aucune encore)_
   migration portail = 0001 → cette mission = **0002**.
 - Intranet possède `apsys_portal_admin` (DML complet portail) via `.env` —
   l'auto-grant côté intranet ne requiert AUCUN privilège nouveau.
+- Bons de livraison : `DeliveryNote` = snapshot interne SANS page publique
+  (`app/domain/models.py:729-753`, `rows_json`) ; le miroir ne publie
+  aujourd'hui que les bundles (`_sync_public_bundles`, mirror_sync.py:377) →
+  la publication BL (Lot 3) est une EXTENSION de la chaîne `alembic/mirror`
+  (dernière révision miroir à vérifier au brief Lot 3). Le compte public lit
+  déjà tout le miroir (`GRANT SELECT ON apsys_qr_mirror.*`) : aucun grant
+  nouveau.
 
 ## Notes de calendrier
 

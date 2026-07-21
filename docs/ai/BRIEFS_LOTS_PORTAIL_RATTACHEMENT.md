@@ -88,11 +88,35 @@ page entreprise d'« Accès clients » : bloc « Fiches client rattachées »
 (multi-sélection depuis le registre `clients` actif, ajout/désactivation,
 normalisation affichée), colonne provenance des droits (manuel / synchro) dans
 la liste des produits, déclencheur de synchro existant réutilisé, audit des
-mutations de mappage, RBAC = guard superadmin existant de la page. Bump 1.24.1.
+mutations de mappage, RBAC = guard superadmin existant de la page. Bump 1.25.0.
 
-## BRIEF LOT 3 — Recette + doc ops (Sonnet 5 · medium) — à émettre après revue Lot 2
+## BRIEF LOT 3 — Publication des bons de livraison au miroir (Opus 4.8 · high) — à émettre après revue Lot 2
+
+Esquisse : migration `alembic/mirror` (tables `mirror_public_delivery_notes` +
+lignes, réf. bundles/produits par n° de série normalisé) ; liste blanche de
+colonnes BL côté intranet (réglage de publication, même principe/pattern que
+`PUBLIC_BUNDLE_FIELDS` / `clean_public_bundle_fields`) ; extension
+`_sync_public_delivery_notes` dans le run de synchro existant (DELETE+INSERT,
+compteur dans `counts`) ; JAMAIS `rows_json` brut ni `created_by_username`.
+Décision PO : BL des bundles ET BL de produits seuls. Multi-tenant à la
+lecture : BL visible si ≥1 produit accessible ; détail = lignes accessibles
+seulement. Bump 1.26.0.
+
+## BRIEF LOT 4 — Espace client : listes, tri, impression (Sonnet 5 · medium) — à émettre après revue Lot 3
+
+Esquisse : onglets Produits / Bons de livraison dans l'espace client
+(design public actuel) ; tri + filtre + recherche uniquement sur les colonnes
+PUBLIÉES ; pagination (page 50, pattern C4) ; vue imprimable de la liste
+filtrée (CSS print, PAS d'export Excel — décision PO) ; clic produit → fiche
+publique (route portail existante, id opaque) ; clic BL → détail (produits +
+bundles → fiches publiques) ; rate-limit session existant appliqué aux
+nouvelles routes ; tests verrous type C5 (multi-tenant, anti-énumération,
+aucune colonne non publiée dans le HTML — prouvé par test). Bump 1.27.0.
+
+## BRIEF LOT 5 — Recette + doc ops (Sonnet 5 · medium) — à émettre après revue Lot 4
 
 Esquisse : suite complète Docker, parcours d'acceptation §7 de la fiche rejoué
-via routes réelles, `PORTAL_CLIENT_OPERATIONS.md` (déploiement 0002 +
+via routes réelles (expédition → synchro → liste → impression → fiche),
+`PORTAL_CLIENT_OPERATIONS.md` (déploiement 0002 + mirror-migrate +
 exploitation du rattachement + dépannage), `PROD_CHECKLIST.md`, brouillon PR.
-Bump 1.24.2 si recette/doc seule.
+Bump patch si recette/doc seule.

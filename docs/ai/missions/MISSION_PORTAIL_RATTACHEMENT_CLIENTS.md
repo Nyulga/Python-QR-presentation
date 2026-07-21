@@ -34,6 +34,21 @@ porte déjà son client (`Serial_Number.client`, stampé à l'expédition).
    mission E (le mappage entreprise ↔ noms de client construit ici répond à sa
    question d'arbitrage A1 et sera RÉUTILISÉ tel quel).
 
+**Extension PO actée le 2026-07-21 (même jour) — UX de l'espace client :**
+
+5. Une fois connecté, le client a une interface **calquée sur l'onglet
+   Produits intranet** : liste triable/filtrable de SES produits, clic sur un
+   produit → sa fiche publique (design actuel).
+6. **Impression de la vue filtrée** (vue imprimable navigateur, PAS d'export
+   Excel — validé « sans modif » sur la reco).
+7. **Deuxième onglet « Bons de livraison »** : le client voit ses BL — autant
+   ceux qui contiennent des bundles que ceux avec des produits seuls ; le
+   détail d'un BL liste son contenu, chaque produit renvoyant à sa fiche
+   publique (et bundle → fiche publique bundle existante).
+8. **Règle transverse absolue : le client ne voit QUE ce qui est coché pour la
+   fiche publique** (listes blanches de publication existantes ; les BL
+   reçoivent leur propre liste blanche sur le même principe).
+
 ## 3. Arbitrage coordinateur — matérialisation par la synchro (et non « dynamique pur »)
 
 Deux variantes étudiées pour l'auto-visibilité :
@@ -90,21 +105,26 @@ portal_asset_access : UPSERT clé (organization_id, normalized_serial)
 ## 5. Hors périmètre (explicitement)
 
 - Legacy → mission E (réutilisera `portal_organization_clients`).
-- Toute modification du miroir public, de sa synchro de publication, de la
-  fiche publique QR, de l'API mobile.
+- La logique de publication PRODUITS du miroir et la fiche publique QR restent
+  intactes ; la seule extension miroir autorisée est la **publication des bons
+  de livraison** (Lot 3 — chaîne `alembic/mirror`, liste blanche dédiée).
+  L'API mobile n'est pas touchée.
 - Création automatique d'ENTREPRISES portail depuis le registre clients
   (l'entreprise et ses comptes restent créés à la main — c'est le rattachement
   et les droits produits qui deviennent automatiques).
 - Révocation automatique (produit qui change de client / quitte le miroir) :
   additive only, décision PO §2.3.
+- Export Excel côté client (impression navigateur seulement, décision PO §2.6).
 
 ## 6. Lots
 
 | Lot | Contenu | Modèle · effort | Bump |
 |---|---|---|---|
 | 1 | Migration portail **0002** (`portal_organization_clients`), entités/ports/repos domaine, service application d'auto-grant + hook post-synchro, tests (multi-tenant, idempotence, révocation respectée, collisions de noms) | Opus 4.8 · high | 1.24.0 |
-| 2 | Écran intranet « Accès clients » : rattacher des fiches client (multi-sélection depuis le registre actif), affichage des rattachements + provenance des droits (manuel/synchro), déclencheur de synchro, audit, RBAC superadmin existant | Sonnet 5 · medium | 1.24.1 |
-| 3 | Recette : suite complète Docker, doc ops (`PORTAL_CLIENT_OPERATIONS.md`, `PROD_CHECKLIST.md` : portal-migrate 0002), provisioning example si besoin, brouillon PR | Sonnet 5 · medium | 1.24.2 si doc seule |
+| 2 | Écran intranet « Accès clients » : rattacher des fiches client (multi-sélection depuis le registre actif), affichage des rattachements + provenance des droits (manuel/synchro), déclencheur de synchro, audit, RBAC superadmin existant | Sonnet 5 · medium | 1.25.0 |
+| 3 | Publication des **bons de livraison au miroir** : migration `alembic/mirror` (tables BL + lignes), liste blanche de colonnes BL (réglage intranet, même principe que bundles), extension `_sync_public_delivery_notes`, portée multi-tenant (un BL est visible si ≥1 de ses produits est accessible à l'entreprise ; le détail ne montre QUE les lignes accessibles) | Opus 4.8 · high | 1.26.0 |
+| 4 | Espace client — **UX listes** : onglets Produits / Bons de livraison, tri + filtre + recherche sur les colonnes PUBLIÉES, vue imprimable de la liste filtrée, clic produit → fiche publique, clic BL → détail BL (produits + bundles → fiches publiques), pagination, verrous type C5 (multi-tenant, anti-énumération, rate-limit existant) | Sonnet 5 · medium | 1.27.0 |
+| 5 | Recette : suite complète Docker, parcours d'acceptation §7 rejoué par routes réelles, doc ops (`PORTAL_CLIENT_OPERATIONS.md`, `PROD_CHECKLIST.md` : portal-migrate 0002 + mirror-migrate), brouillon PR | Sonnet 5 · medium | patch |
 
 ## 7. Critères d'acceptation de la mission
 
@@ -116,9 +136,16 @@ portal_asset_access : UPSERT clé (organization_id, normalized_serial)
 3. Révocation manuelle d'un droit → la synchro suivante ne le réactive PAS.
 4. Les affectations manuelles existantes continuent de fonctionner à
    l'identique (non-régression sur les tests portail C5).
-5. Suite complète AVEC Docker 0 échec / 0 skip ; ruff/bandit/mypy propres.
-6. Aucun nouveau privilège SQL pour `apsys_portal_public` ; aucune donnée
-   principale exposée côté public.
+5. Espace client : listes Produits et Bons de livraison triables/filtrables,
+   impression de la vue filtrée, navigation liste → fiche publique ; le BL de
+   l'expédition du critère 1 apparaît dans l'onglet BL avec son contenu.
+6. **Aucune colonne non cochée pour la fiche publique n'apparaît nulle part**
+   (listes, tris, filtres, impression, détail BL) — prouvé par test.
+7. Suite complète AVEC Docker 0 échec / 0 skip ; ruff/bandit/mypy propres.
+8. Aucun nouveau privilège SQL pour `apsys_portal_public` au-delà du SELECT
+   miroir existant (les nouvelles tables BL vivent dans le MIROIR, déjà
+   couvert par `GRANT SELECT ON apsys_qr_mirror.*`) ; aucune donnée principale
+   exposée côté public.
 
 ## 8. Pièges connus à transmettre aux exécuteurs
 
@@ -133,3 +160,14 @@ portal_asset_access : UPSERT clé (organization_id, normalized_serial)
   transactions par invariant ; `utc_now` naïf UTC (convention portail).
 - Tests concurrence : deux synchros simultanées ne doivent pas dupliquer un
   droit (contrainte d'unicité + gestion du conflit, cf. flaky 1213 vécu en C7).
+- Bons de livraison (Lots 3-4) : `DeliveryNote` est un SNAPSHOT interne
+  (`rows_json` = colonnes logistique + une ligne par produit, models.py:729) —
+  la publication au miroir passe par une liste blanche de colonnes DÉDIÉE
+  (jamais le `rows_json` brut), et le détail côté client ne montre que les
+  lignes de produits accessibles à l'entreprise. Le n° de BL (`serial`) figure
+  sur le document papier du client : publiable. `created_by_username` et toute
+  colonne interne : JAMAIS.
+- La synchro miroir BL suit le pattern DELETE+INSERT du miroir (c'est le
+  portail, pas le miroir, qui exige des ids stables) ; la visibilité BL est
+  dérivée à la lecture (≥1 produit accessible), PAS matérialisée dans
+  `portal_asset_access`.
