@@ -10,18 +10,26 @@
 - Mise à jour : 2026-07-21 (Europe/Paris).
 - Mission : stabilisation Android 1.2 et extraction progressive du god file
   `MainActivity.kt`, sans modifier les workflows terrain.
+- Coordination : reprise par Claude (Fable 5) en lieu et place de Codex,
+  mêmes règles et mêmes restrictions.
 - Estimation après D4-E : 80–85 % du chantier code Android ; 60–65 % de la
   mission complète jusqu'au livrable production signé et validé sur téléphone.
 - Branche d'intégration : `hardening/mobile-production-1.2`.
-- Distant mobile : D4-D
-  `7cbd1dbee2016a5b3cbb307b9a3b4fa287ffa300`.
-- **D4-E : LIVRÉ localement par Claude Fable 5** (reprise coordinateur — la
-  session Codex `019f816a-985a-7970-8fa3-ba8ce5efa17e`, worktree `adda`, n'a
-  pas livré ; ses modifications non committées ont été laissées intactes, ni
-  lues ni utilisées).
-- Commit D4-E local : `6255696`, parent exact `7cbd1db`, branche
+- Distant mobile : D4-E
+  `6255696f1e2e8a1a60fb1bf8b91ada05cedb2d68`.
+- **D4-E : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
+  Exécuté par Claude Fable 5 (reprise coordinateur — la session Codex
+  `019f816a-985a-7970-8fa3-ba8ce5efa17e`, worktree `adda`, n'a pas livré ;
+  ses modifications non committées ont été laissées intactes, ni lues ni
+  utilisées ; à arbitrer avant toute suppression).
+- Commit D4-E : `6255696`, parent exact `7cbd1db`, branche
   `claude/android-d4-e-offline-controller`, worktree
   `D:\New project\worktrees\claude-d4e`.
+- Revue indépendante : diff réel inspecté ligne à ligne ; contre-vérification
+  exécutée par le coordinateur en processus détachés WMI — 217/217 app
+  (43 suites) + 13/13 `buildSrc` = 230/230, lint 0 erreur/4 avertissements
+  nominatifs D2 ; gardes D3/D4-E, métriques `MainActivity` (2 795 lignes) et
+  périmètre revérifiés indépendamment.
 - Preuves D4-E : 34/34 ciblés, 217/217 app + 13/13 buildSrc = 230/230, lint
   0/4 nominatif, quatre variantes vertes, release refusée (0 APK),
   aapt/apksigner conformes, R8 450 classes dont 449 renommées sans keep
@@ -31,10 +39,10 @@
   de processus qui bloque jonctions NTFS utilisateur (SDK) et AF_UNIX du
   sélecteur Gradle ; contournement validé = lancer Gradle/aapt/apksigner dans
   des processus détachés WMI (`Win32_Process.Create`), mêmes outils locaux.
-- Prochaine action : revue indépendante du commit `6255696` (inspecter le
-  diff réel), puis revue/consolidation globale D4. Aucun push de D4-E avant
-  un GO de revue. Ne pas relancer la session Codex `adda` sur ce périmètre
-  sans arbitrage : le lot est livré.
+- Prochaine action : revue/consolidation globale D4, puis décision sur une
+  éventuelle D4-F uniquement d'après les responsabilités restantes de
+  `MainActivity`. Ne pas relancer la session Codex `adda` sur ce périmètre
+  sans arbitrage : le lot est livré et intégré.
 
 ## Chaîne mobile à préserver
 
@@ -47,6 +55,7 @@ ae6dfd1  D4-A shell/navigation/premiers contrôleurs
 f316718  D4-B produits/logistique/fabrication/photos
 90fa689  D4-C scanner et vérifications séquentielles
 7cbd1db  D4-D authentification corrigée, revue GO et poussée
+6255696  D4-E contrôleur offline synchrone, revue GO et poussée
 ```
 
 Ne pas rebaser, réécrire ou force-push cette chaîne. `main` a avancé côté
@@ -60,79 +69,66 @@ backend ; toute intégration est décidée et vérifiée séparément.
 | D1 | gardes URL/TLS/signature/R8 prêtes | vrai keystore et HTTPS NAS |
 | D2 | code terminé : lint 0 erreur/4 avertissements | TalkBack/device D6-B |
 | D3 | réseau/session/stockage terminé et revu | serveur/TLS/device réels |
-| D4 | D4-A/B/C/D validés et poussés ; D4-E en cours | revue D4-E puis consolidation globale |
+| D4 | D4-A/B/C/D/E validés et poussés | revue/consolidation globale D4, éventuelle D4-F |
 | D5 | non commencé | contrat C4 absent ; payload RBAC livré |
 | D6 | JVM/CI/builds/signatures solides | instrumentation API 23/35 et téléphone |
 | D7 | non commencé | recette terrain et release 1.2.0 |
 
-## Dernière baseline validée — D4-D
+## Dernière baseline validée — D4-E
 
 ### Architecture
 
-- `AuthenticationController` Android-free, observable et borné par génération.
-- Ports ISP : `SessionAuthenticationRepository`, `PasswordRepository` et
-  `LoginIdentityStore`.
-- Préparation HTTP synchrone avant IO ; ancienne génération/opération/instance
-  HTTP neutralisée après logout ou reconnexion.
-- Logout local synchrone, session réseau détachée puis appel serveur best-effort.
-- `MainActivity` conserve champs, ressources, navigation et adaptation UI.
+- `offline/OfflineBatchController` Android-free possède la file de scans et
+  orchestre `OfflineScanStore` D3 strictement inchangé (AES-GCM `v1`, clés
+  Keystore, migration atomique, verrou d'écriture).
+- Le magasin étant synchrone, chaque commande retourne une issue scellée
+  (`Added`/`Duplicate`/`BatchAlreadyVerified`/`NotPersisted`/`WriteBlocked`)
+  consommée au point d'appel unique — aucun canal ajouté, donc aucun effet à
+  tamponner entre STOPPED/STARTED ; les déclencheurs asynchrones restent les
+  événements scanner D4-C, generation-bound et à consommation unique.
+- Port ISP `OfflineBatchProgress` (mode/étape/index restaurables) implémenté
+  par `ScanBatchViewModel` ; clés `SavedStateHandle` et transitions D4-C
+  inchangées.
+- Rollback mémoire/index sur échec d'écriture, bip/flash exclusivement dans
+  la branche `Added` (garde exécutable) ; `store.clear()` et la levée de
+  `isWriteBlocked` uniquement via l'effacement confirmé.
+- `MainActivity` perd la file, `currentIndex`, `offlineScanStore` et toute
+  orchestration ; elle n'adapte que les issues en rendu/messages/toasts/son.
 
-### Correction retenue
+### Preuves (revues et contre-vérifiées)
 
-Le SHA refusé `32a75c6` appliquait deux fois les effets UI démo/logout. Dans
-`7cbd1db` :
-
-- `startOfflineDemoSession()` délègue seulement à `startDemo()` ;
-  `Connected` remplit le spinner et ouvre l'accueil exactement une fois ;
-- `logoutToLogin()` délègue seulement à `logout()` ;
-  `LoggedOut` efface l'utilisateur et ouvre le login exactement une fois ;
-- une garde statique impose ces chemins uniques.
-
-### Preuves
-
-- Commit unique, parent D4-C exact, 15 fichiers ciblés, worktree propre et
-  `git diff --check` conforme.
-- Contre-vérification : 19/19 ciblés ; 194/194 application ; 13/13
-  `buildSrc`, soit 207/207, zéro échec/erreur/ignore.
-- Lint : 0 erreur, 4 avertissements.
-- Quatre variantes autorisées assemblées ; versionCode 103, minSdk 23,
-  targetSdk 35 ; signatures v1/v2 ; refus release sans URL et zéro APK release.
-- R8 : 447 classes applicatives, 446 renommées, sans keep global.
-- `MainActivity` : 2 847 lignes, 155 `private fun`, 0
+- Commit unique `6255696`, parent D4-D exact, 7 fichiers code mobile +
+  3 docs de continuité, worktree propre, `git diff --check` conforme.
+- Contre-vérification coordinateur (exécution indépendante) : 217/217 app
+  (43 suites) + 13/13 `buildSrc` = 230/230, zéro échec/erreur/ignoré ;
+  lint 0 erreur, 4 avertissements nominatifs D2.
+- Tests ciblés : 34/34 (18 contrôleur + 5 gardes D4-E + 6 gardes D3 +
+  5 `ScanBatchViewModel`).
+- Quatre variantes assemblées ; versionCode 103, minSdk 23, targetSdk 35 ;
+  signatures v1/v2 ; refus release sans URL et zéro APK release.
+- R8 : 450 classes applicatives, 449 renommées, sans keep global.
+- `MainActivity` : 2 795 lignes, 154 `private fun`, 0
   `private suspend fun`, 0 `sessionWork.launch`, 9 références au graphe.
-- Aucun appareil/émulateur : rendu, rotation, vrai serveur/TLS/logout,
-  caméra/QR, keystore et offline terrain restent non exécutés.
+- Aucun appareil/émulateur : offline terrain, rotation, caméra/QR, Keystore
+  réel et TLS restent non exécutés (D6-B).
 
-Les détails sont dans `STATUS_STABILISATION_MOBILE.md`,
+Les détails sont dans `STATUS_STABILISATION_MOBILE.md` (§22),
 `docs/ai/PROJECT_MEMORY.md` et `docs/ai/CODEX_TO_CLAUDE.md` sur la branche
-mobile.
+mobile. La baseline D4-D (authentification, SHA refusé `32a75c6` remplacé
+par `7cbd1db`) reste documentée dans ces mêmes fichiers.
 
-## Lot actif — D4-E
+## Étape active — revue/consolidation globale D4
 
-D4-E part exclusivement du SHA validé et poussé `7cbd1db`. Le périmètre est
-la persistance et les workflows offline encore présents dans
-`MainActivity` :
+D4-A à D4-E sont validés et poussés. L'étape active est la revue de
+consolidation globale D4 :
 
-- file de scans, chargement, déduplication, sauvegarde, effacement et erreurs ;
-- ordre, index, mode scanner et étapes batch restaurables ;
-- succès UI uniquement après succès du stockage, avec rollback mémoire/index
-  et aucun bip/flash de succès en cas d'échec ;
-- comportement `isWriteBlocked`, données malformées et migrations préservés ;
-- effets observables consommés exactement une fois après STOPPED/STARTED ;
-- chiffrement, format, clés et garanties de `OfflineScanStore` D3 préservés ;
-- UI Android limitée au rendu, ressources, navigation, caméra, son et flash ;
-- aucun changement backend, Retrofit/DTO/JSON, CI, version, signature, secret
-  ou configuration de production.
-
-L'exécuteur doit caractériser le comportement avant déplacement, livrer un
-seul commit local, mettre à jour les trois documents de continuité de la
-branche mobile et ne pas commencer D5. Les preuves exigées sont : tests
-ciblés et complets, `buildSrc`, lint, quatre variantes, refus release,
-`aapt`/`apksigner`/R8, diff-check, périmètre, secrets et métriques
-`MainActivity`.
-
-Après D4-E : revue indépendante, puis revue/consolidation globale D4. Une
-éventuelle D4-F sera décidée uniquement d'après les responsabilités restantes.
+- vérifier la cohérence d'ensemble des contrôleurs D4-A/B/C/D/E (frontières,
+  doublons résiduels, conventions generation-bound, ports ISP) ;
+- inventorier les responsabilités restantes de `MainActivity` (2 795 lignes :
+  bindings génériques, adaptation formulaires, primitives d'écran) ;
+- décider une éventuelle D4-F uniquement d'après cet inventaire, sinon
+  clôturer D4 et préparer la suite (D6-B/D7 ; D5 reste bloqué tant que le
+  contrat C4 `docs/api/MOBILE_API_1_2.md` n'existe pas).
 
 ## Contrats Claude/backend
 
@@ -153,15 +149,16 @@ Après D4-E : revue indépendante, puis revue/consolidation globale D4. Une
    continuité, la mission partagée et le canal Claude.
 2. Vérifier tous les worktrees, branche, HEAD, parent, statut et diff avant
    toute action.
-3. Ne jamais reprendre le SHA refusé `32a75c6` ; D4-D valide est
-   `7cbd1db`, déjà intégré et poussé.
-4. Suivre D4-E dans la session
-   `019f816a-985a-7970-8fa3-ba8ce5efa17e`, worktree `adda`.
-5. Vérifier que sa branche est `codex/android-d4-e-offline-controller` et que
-   son parent exact est `7cbd1db`.
-6. Ne pas intégrer/pousser D4-E avant revue indépendante GO.
-7. Pour la revue, exiger les preuves complètes décrites ci-dessus et inspecter
-   réellement le diff, pas seulement le compte rendu de l'exécuteur.
+3. Ne jamais reprendre le SHA refusé `32a75c6` ; la tête validée et poussée
+   est D4-E `6255696` (D4-D valide = `7cbd1db`).
+4. Ne pas relancer la session Codex `adda`
+   (`019f816a-985a-7970-8fa3-ba8ce5efa17e`) : son WIP non committé est
+   obsolète et reste intact pour arbitrage.
+5. Étape active : revue/consolidation globale D4, puis décision D4-F.
+6. Ne jamais intégrer/pousser un lot avant revue indépendante GO.
+7. Pour toute revue, exiger les preuves complètes décrites ci-dessus et
+   inspecter réellement le diff, pas seulement le compte rendu de
+   l'exécuteur.
 
 ## Règles non négociables
 
