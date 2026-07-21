@@ -20,8 +20,8 @@ coordinateur (Fable 5) consigne les revues.
 
 | Lot | Exécuteur | Statut | Commit | Suite complète |
 |---|---|---|---|---|
-| 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **LIVRÉ — en attente de revue** | (ce commit, v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
-| 2 — écran rattachement intranet | Sonnet 5 · medium | en attente revue Lot 1 | — | — |
+| 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
+| 2 — écran rattachement intranet | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
@@ -74,7 +74,47 @@ Aucun autre écart. Suite complète AVEC Docker : **1090 / 0 / 0** en 1 h 05.
 
 ## Revues coordinateur
 
-_(aucune encore — Lot 1 en attente de revue)_
+### Revue Lot 1 — VALIDÉ (Fable 5, 2026-07-22)
+
+Vérification empirique sur `4e3207a` (v1.24.0) :
+- `ruff check app scripts tests` : propre. Bandit reproduit à l'identique de la
+  CI (`bandit -r app -c pyproject.toml -ll`) : exit 0 ; seuls des B101 `assert`
+  LOW conformes à l'idiome existant des repos portail. mypy : zéro erreur sur
+  les fichiers du lot (les 179 du dépôt = baseline pré-existante hors périmètre ;
+  le job CI `mypy-new-layers` ne cible que les 6 fichiers mission C).
+- Tests unitaires re-exécutés localement : `test_portal_auto_grant.py` +
+  `test_portal_architecture.py` → 14/14 en 2 s. Intégration/concurrence relus
+  ligne à ligne (8 threads réels + Barrier, migration 0002 head, hook miroir
+  exposant le client réel même non public) — cohérents avec le 1090/0/0 déclaré.
+- Spot-checks code : migration 0002 (UNIQUE + FK CASCADE + downgrade OK),
+  `grant_from_sync` (FOR UPDATE + UNIQUE en filet, `IntegrityError` → `None`),
+  service pur (normaliseur injecté, dédup (org, série) par run, audit série
+  masquée), câblage best-effort aux DEUX déclencheurs, bump 1.24.0 × 3 fichiers.
+
+Réponses aux 4 points soulevés par l'exécuteur :
+1. **Table 0002 hors `REQUIRED_PORTAL_TABLES` : VALIDÉ.** Documenter un GRANT
+   public serait PIRE (le public n'a pas à lire cette table — moindre
+   privilège) ; le contrôle `alembic_version` suffit à prouver 0002 appliquée.
+   Choix documenté à 3 endroits + prouvé par test : parfait.
+2. **Sémantique `grant_from_sync` (additif, sans A8, révoqué jamais réactivé) :
+   c'est bien l'intention.** La divergence vs `grant()` manuel est la décision
+   PO §2.3 + §4 (ré-expédition additive) — le test
+   `test_grant_from_sync_additif_entre_entreprises` la fige, et le public lit
+   par `portal_asset_id` opaque scopé org, donc aucun invariant public cassé.
+3. **Événement système `system`/info : VALIDÉ.** Confirmé dans
+   `app/core/logging.py` : empreinte par catégorie SEULE → publier en `mirror`
+   aurait fusionné le décompte info avec le groupe d'échec miroir.
+4. **Bug `id` ambigu au JOIN : bon correctif** (colonnes qualifiées `poc.*`),
+   exactement le rôle attendu des tests d'intégration.
+
+Note (aucune correction demandée) : `SELECT ... FOR UPDATE` sur ligne absente
+pose des gap-locks MariaDB — un deadlock 1213 reste théoriquement possible
+entre deux synchros simultanées. Sans gravité ici : le câblage est best-effort
+(warning + passage ignoré) et la synchro suivante répare seule (idempotence).
+À garder en tête si un warning « Auto-grant portail post-synchro indisponible »
+apparaissait de façon répétée dans les logs.
+
+**Poussé sur `origin/feat/portail-rattachement-clients`. Lot 2 : brief émis.**
 
 ## Ancrages vérifiés au lancement (coordinateur, 2026-07-21, sur a15e830 v1.23.3)
 

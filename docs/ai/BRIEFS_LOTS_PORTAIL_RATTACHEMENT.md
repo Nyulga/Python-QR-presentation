@@ -81,14 +81,80 @@ suite, écarts éventuels), en attente de revue coordinateur.
 
 ---
 
-## BRIEF LOT 2 — Écran rattachement intranet (Sonnet 5 · medium) — à émettre après revue Lot 1
+## BRIEF LOT 2 — Écran rattachement intranet (Sonnet 5 · medium) — ÉMIS (2026-07-22)
 
-Esquisse (le brief définitif intégrera les constats de revue Lot 1) :
-page entreprise d'« Accès clients » : bloc « Fiches client rattachées »
-(multi-sélection depuis le registre `clients` actif, ajout/désactivation,
-normalisation affichée), colonne provenance des droits (manuel / synchro) dans
-la liste des produits, déclencheur de synchro existant réutilisé, audit des
-mutations de mappage, RBAC = guard superadmin existant de la page. Bump 1.25.0.
+**Bump : 1.25.0** (MINOR : fonctionnalité nouvelle, aucune migration).
+
+### Objectif
+
+Le superadmin rattache des fiches client du registre intranet à une entreprise
+portail, depuis la page de détail entreprise existante — l'auto-grant du Lot 1
+(déjà livré, VALIDÉ) fait le reste à la synchro suivante. Aucune migration :
+la table `portal_organization_clients` (0002) et TOUT le repository
+(`add` / `deactivate` / `list_for_organization`, idempotence ON DUPLICATE KEY)
+existent déjà — ce lot est de la présentation + un mince service application.
+
+### Ancrages (vérifiés en revue Lot 1)
+
+- Page cible : `admin_portal_organization_detail`
+  (`app/web/routes/portal_admin.py:246`, GET
+  `/admin/portal/organizations/{organization_id}`).
+- RBAC : `_guard` existant de la page (`portal_admin.py:94`,
+  `require_web_user(..., permission="portail.administrer")`) — le réutiliser
+  tel quel, aucune permission nouvelle.
+- Repo prêt : `SqlPortalOrganizationClientRepository`
+  (`app/domain/portal_repositories/portal_organization_clients.py`) —
+  `add` réactive un rattachement retiré (ON DUPLICATE KEY), `deactivate`
+  vérifie l'appartenance org dans le WHERE.
+- Normalisation : `ClientRepository.normalize` appelée en couche
+  application/présentation INTRANET (jamais importée dans
+  `app/application/portal/*` — garde-fou `test_portal_architecture.py`).
+- Registre : table `clients` (base principale) — sélection parmi les fiches
+  ACTIVES ; le nom stocké = saisie d'origine (`client_name`) + normalisé.
+- Provenance d'un droit : `source_sync_reference` (synchro, préfixe
+  `mirror-sync `) vs `source_asset_reference` (manuel) sur
+  `PortalAssetAccess` — déjà en base, il n'y a qu'à l'AFFICHER.
+
+### Livrables
+
+1. **Bloc « Fiches client rattachées »** sur la page détail entreprise :
+   liste des rattachements (nom d'origine + forme normalisée + état), ajout
+   par sélection dans le registre `clients` actif (select ou datalist —
+   réutiliser le pattern de formulaire existant de la page), retrait
+   (= `deactivate`, PAS de suppression). Messages via le paramètre `msg`
+   existant. POST → redirect (pattern des autres actions de la page).
+2. **Routes** : `POST /admin/portal/organizations/{id}/clients` (ajout) et
+   `POST /admin/portal/clients/{mapping_id}/deactivate` (retrait, org vérifiée).
+   Guard + rate-limit/CSRF au même niveau que les routes voisines.
+3. **Provenance visible** : dans la liste des produits accessibles de la page,
+   colonne/badge « manuel / synchro » dérivé des deux champs source.
+4. **Audit** : événements portail pour ajout/retrait de rattachement
+   (nouvelles constantes `rules.py`, pattern `EVENT_ASSET_AUTO_GRANTED`) —
+   metadata SANS donnée sensible (nom de client OK : c'est une donnée
+   d'administration intranet, pas une série).
+5. Rappel sur la page : « les droits se posent à la prochaine synchro miroir »
+   + lien/bouton vers le déclencheur de synchro EXISTANT (ne pas en créer).
+
+### Tests exigés (suite complète AVEC Docker 0/0 à la fin)
+
+- Routes : ajout (normalisation appliquée, doublon idempotent → réactivation),
+  retrait, appartenance org (retrait d'un mapping d'une AUTRE org → refus),
+  RBAC (sans permission → refus), rendu de la provenance manuel/synchro.
+- Non-régression : tests portal_admin existants inchangés et verts.
+
+### Interdits / pièges
+
+- AUCUNE migration, AUCUN droit SQL nouveau, AUCUN changement `.env*`.
+- Ne PAS importer `ClientRepository` dans `app/application/portal/*`.
+- Ne PAS toucher au service auto-grant ni à `grant_from_sync` (Lot 1 validé).
+- Retrait d'un rattachement ≠ révocation des droits déjà posés (décision PO
+  §2.3 — le docstring de `deactivate` le rappelle).
+- Jamais de série en clair dans l'audit (les rattachements n'en portent pas).
+
+### Livraison
+
+Commit unique (pas d'amend, pas de push), STATUS section Lot 2 remplie
+(commit, durée suite, écarts), en attente de revue coordinateur.
 
 ## BRIEF LOT 3 — Publication des bons de livraison au miroir (Opus 4.8 · high) — à émettre après revue Lot 2
 
