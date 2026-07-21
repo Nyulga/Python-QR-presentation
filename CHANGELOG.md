@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.23.3
+
+**fix(provisioning) : le compte portail public doit voir `alembic_version` — hotfix activation portail NAS.**
+
+Constaté à l'activation du portail client sur le NAS (2026-07-21) :
+`app.public_main` refusait de démarrer avec « [portail] Base non migrée :
+table 'alembic_version' absente » alors que la migration portail 0001 était
+bien appliquée. Cause : le compte `apsys_portal_public` n'a que des droits
+PAR TABLE sur les 5 tables `portal_*` (§7b du provisionnement) ; MariaDB
+masque alors `alembic_version` dans `information_schema.tables`, et le
+validateur de schéma au boot (`app/core/schema_validation.py`,
+`_db_revision`) concluait à tort que la base n'était pas migrée.
+Contournement déjà appliqué en production : `GRANT SELECT` manuel.
+
+Correctif (aucun code modifié — provisionnement et documentation seuls) :
+- `database/provisioning/01_create_accounts.sql.example` §7b : ajout de
+  `GRANT SELECT ON apsys_qr_portal.alembic_version TO 'apsys_portal_public'@'%';`
+  avec commentaire expliquant le pourquoi (validation de schéma au boot) ;
+- même fichier : commentaire d'ORDRE D'EXÉCUTION — les grants par table du
+  §7b exigent des tables existantes (ERROR 1146) et ne peuvent être joués
+  qu'APRÈS `portal-migrate upgrade`, contrairement au reste du script ;
+- vérification des autres comptes : seul `apsys_portal_public` utilise des
+  grants par table ; tous les autres (app, migrators, miroir, archive,
+  backup, portal_admin, legacy) ont des grants par base (`db.*`), non
+  concernés par cet angle mort ;
+- `docs/database/PORTAL_CLIENT_OPERATIONS.md` : symptôme exact + remède
+  ajoutés au tableau de dépannage (§6) et avertissement d'ordre dans la
+  séquence de déploiement (§2) ;
+- `docs/database/SQL_PRIVILEGES_MODEL.md` : ligne `apsys_portal_public` mise
+  à jour + nouvelle règle 7 (angle mort des grants par table, à appliquer à
+  tout futur compte de ce type).
+
+Déploiement : la prod NAS a déjà le grant (contournement du 2026-07-21) —
+rien à rejouer ; ce correctif aligne le modèle de provisionnement pour les
+installations futures.
+
+
 ## 1.23.2
 
 **fix(config) : le validateur de production ne bloque plus l'application publique — hotfix post-C3.**
