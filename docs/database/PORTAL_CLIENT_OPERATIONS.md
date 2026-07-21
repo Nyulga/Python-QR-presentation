@@ -43,6 +43,10 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
    (`database/provisioning/01_create_accounts.sql.example` §7 — DÉJÀ inclus
    dans le modèle : `apsys_portal_public`, `apsys_portal_admin`,
    `apsys_portal_migrator`, extension du compte `apsys_qr_backup`).
+   ⚠️ Les GRANT **par table** du §7b (`apsys_portal_public`) ne peuvent être
+   exécutés qu'APRÈS l'étape 3 (MariaDB refuse un grant par table sur une
+   table inexistante, ERROR 1146) : jouer le `CREATE USER` et les grants par
+   base maintenant, puis rejouer le bloc §7b une fois la migration passée.
 3. **Migrer** la base portail :
    ```bash
    docker compose run --rm portal-migrate upgrade
@@ -130,6 +134,7 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
 | Symptôme | Cause probable | Action |
 |---|---|---|
 | L'app publique refuse de démarrer, log « Révision en base différente du head attendu » (label `[portail]`) | Base portail configurée (`APSYS_PORTAL_DB_*` présent) mais migration non lancée | `docker compose run --rm portal-migrate upgrade` avant de redémarrer le service public |
+| L'app publique refuse de démarrer, log « [portail] Base non migrée : table 'alembic_version' absente » **alors que `portal-migrate upgrade` est bien passé** | Le compte `apsys_portal_public` n'a que des droits par table : sans `GRANT SELECT` sur `alembic_version`, MariaDB masque cette table dans `information_schema` et la validation de schéma au boot conclut à tort que la base n'est pas migrée (constaté au premier déploiement NAS, 2026-07-21) | `GRANT SELECT ON apsys_qr_portal.alembic_version TO 'apsys_portal_public'@'%';` (inclus au §7b du modèle de provisionnement depuis la v1.23.3) puis redémarrer le service public |
 | Section « Accès clients » affiche « Base portail non configurée » | `APSYS_PORTAL_DB_*` absent du `.env` intranet | Vérifier `.env` (compte `apsys_portal_admin`) ; fonctionnement dégradé attendu tant que non configuré, pas une erreur |
 | Attribution refusée « Produit introuvable » alors que le produit existe | Numéro de série mal normalisé (espaces, casse) ou produit soft-supprimé (`deleted_at` non nul) | Vérifier le numéro exact dans l'intranet (fiche produit) ; un produit dans la corbeille n'est pas attribuable |
 | Client bloqué après plusieurs échecs de connexion | Verrouillage anti-bruteforce (5 échecs / 15 min, en mémoire) | Attendre l'expiration du verrou, ou superadmin → réinitialiser le mot de passe (lève aussi le verrou) |
