@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.application.settings.portal_auto_grant import apply_auto_grant_after_mirror_sync
 from app.core.config import get_settings
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.public_assets import PublicAssetManager
@@ -53,6 +54,10 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
             result.get("counts") if isinstance(result.get("counts"), dict) else {},
             user,
         )
+        # Rattachement portail (mission « rattachement ») : pose les droits
+        # d'accès portail manquants après une synchro RÉUSSIE. Best-effort —
+        # ne modifie ni le message ni le flux de synchro.
+        apply_auto_grant_after_mirror_sync(result)
         message = str(result["message"])
     ProductLogger(db).log(
         user,

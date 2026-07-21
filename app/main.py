@@ -45,6 +45,7 @@ from app.core.logging import (
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.middleware import PrivateNetworkMiddleware, SecurityHeadersMiddleware
 from app.core.security import ApiError
+from app.application.settings.portal_auto_grant import apply_auto_grant_after_mirror_sync
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.repositories import AppSettingRepository
 from app.web.routes import router as web_router
@@ -190,6 +191,10 @@ def _run_mirror_sync_once() -> None:
                 None,
             )
             db.commit()
+            # Rattachement portail (mission « rattachement ») : pose les droits
+            # d'accès portail manquants après une synchro RÉUSSIE. Best-effort
+            # (jamais bloquant) ; no-op si le portail n'est pas configuré.
+            apply_auto_grant_after_mirror_sync(result)
     except Exception as exc:  # pragma: no cover - le job ne doit pas couper l'app
         db.rollback()
         logger.warning("Synchronisation SQL miroir ignoree: %s", exc.__class__.__name__)

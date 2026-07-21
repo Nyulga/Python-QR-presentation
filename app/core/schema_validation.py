@@ -78,6 +78,15 @@ REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
 
 # Tables que le schéma PORTAIL client DOIT contenir (base apsys_qr_portal,
 # chaîne alembic/portal — mission « espace client »).
+#
+# ⚠️ ``portal_organization_clients`` (migration 0002, mission « rattachement »)
+# est VOLONTAIREMENT absente : cette table est lue/écrite par le SEUL intranet
+# (apsys_portal_admin) ; le compte PUBLIC apsys_portal_public n'a aucun droit
+# dessus. L'exiger ici recréerait l'angle mort de la leçon 2026-07-21 — une
+# table sans GRANT public est masquée dans information_schema, ce qui ferait
+# échouer à tort la validation de schéma au démarrage de l'app publique. Le
+# contrôle de révision (alembic_version, désormais SELECT-able par le public)
+# suffit à garantir que la migration 0002 est bien appliquée.
 REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
     {
         "portal_organizations",

@@ -53,6 +53,10 @@ EVENT_ORGANIZATION_CREATED = "organization_created"
 EVENT_ORGANIZATION_STATUS = "organization_status"
 EVENT_ASSET_GRANTED = "asset_granted"
 EVENT_ASSET_REVOKED = "asset_revoked"
+# Droit posé AUTOMATIQUEMENT par la synchro miroir (rattachement entreprise ↔
+# nom de fiche client, mission « rattachement portail »). Distinct de
+# ``asset_granted`` (attribution MANUELLE intranet) pour tracer la provenance.
+EVENT_ASSET_AUTO_GRANTED = "asset_access.auto_granted"
 
 OUTCOME_SUCCESS = "success"
 OUTCOME_DENIED = "denied"

@@ -100,6 +100,29 @@ class PortalAssetAccess:
 
 
 @dataclass(frozen=True, slots=True)
+class PortalOrganizationClient:
+    """Rattachement d'une entreprise portail à un nom de fiche client intranet.
+
+    Table ``portal_organization_clients`` (migration 0002). Le lien est fait par
+    NOM (aucune FK inter-bases : le registre ``clients`` vit dans la base
+    principale, cette table dans ``apsys_qr_portal``). ``client_name`` conserve
+    la saisie d'origine (affichage) ; ``client_name_normalized`` (casse/espaces
+    normalisés par le MÊME normaliseur que le registre intranet) porte l'index
+    et la contrainte d'unicité par entreprise, et sert la correspondance de
+    l'auto-grant post-synchro. Plusieurs noms par entreprise (orthographes
+    multiples des classeurs Legacy).
+    """
+
+    id: int
+    organization_id: int
+    client_name: str
+    client_name_normalized: str
+    is_active: bool
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class PortalAuditEvent:
     """Événement d'audit portail (table ``portal_audit_logs``).
 

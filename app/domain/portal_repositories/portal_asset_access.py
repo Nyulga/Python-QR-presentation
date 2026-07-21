@@ -30,6 +30,7 @@ from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from app.domain.portal.entities import PortalAssetAccess
 from app.domain.portal.errors import AssetAlreadyGrantedError
@@ -204,6 +205,73 @@ class SqlPortalAssetAccessRepository:
                 row_id = int(result.lastrowid)
             row = conn.execute(
                 text(_SELECT + " WHERE id = :id"), {"id": row_id}
+            ).mappings().first()
+        assert row is not None
+        return _map(row)
+
+    def grant_from_sync(
+        self,
+        *,
+        organization_id: int,
+        asset_type: str,
+        normalized_serial: str,
+        portal_asset_id: str,
+        source_sync_reference: str,
+        granted_at: datetime,
+    ) -> PortalAssetAccess | None:
+        """UPSERT additif de la synchro miroir — ne réactive JAMAIS un révoqué.
+
+        Contrairement à ``grant`` : aucun contrôle d'unicité globale A8 (la
+        synchro est additive, cf. port) et une ligne révoquée de CETTE
+        entreprise reste révoquée (respect de la révocation manuelle). On
+        verrouille la clé ``(organization_id, asset_type, normalized_serial)``
+        de cette entreprise (``FOR UPDATE``) pour sérialiser deux synchros
+        concurrentes ; la contrainte UNIQUE reste le filet ultime, traduit en
+        ``None`` (création concurrente perdue) plutôt qu'en ``IntegrityError``.
+        """
+        with self._engine.begin() as conn:
+            existing = conn.execute(
+                text(
+                    _SELECT
+                    + """
+                    WHERE organization_id = :org
+                      AND asset_type = :type
+                      AND normalized_serial = :serial
+                    FOR UPDATE
+                    """
+                ),
+                {"org": organization_id, "type": asset_type, "serial": normalized_serial},
+            ).mappings().first()
+            if existing is not None:
+                # Déjà active → intouchée ; révoquée → JAMAIS réactivée. Dans les
+                # deux cas, rien de neuf : None (l'appelant ne compte ni n'audite).
+                return None
+            try:
+                result = conn.execute(
+                    text(
+                        """
+                        INSERT INTO portal_asset_access
+                          (portal_asset_id, organization_id, asset_type,
+                           normalized_serial, granted_at, source_sync_reference)
+                        VALUES (:pid, :org, :type, :serial, :at, :ref)
+                        """
+                    ),
+                    {
+                        "pid": portal_asset_id,
+                        "org": organization_id,
+                        "type": asset_type,
+                        "serial": normalized_serial,
+                        "at": granted_at,
+                        "ref": source_sync_reference,
+                    },
+                )
+            except IntegrityError:
+                # Une synchro concurrente a posé la ligne entre le SELECT ... FOR
+                # UPDATE (aucune ligne à verrouiller) et cet INSERT : la
+                # contrainte UNIQUE tranche, un seul gagnant. Rien de neuf ici.
+                return None
+            row = conn.execute(
+                text(_SELECT + " WHERE id = :id"), {"id": int(result.lastrowid)}
             ).mappings().first()
         assert row is not None
         return _map(row)

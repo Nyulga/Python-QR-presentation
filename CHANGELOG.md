@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.24.0
+
+**feat(portail) : rattachement automatique portail ↔ fiches client — auto-grant post-synchro (mission « rattachement », Lot 1).**
+
+Un produit expédié porte déjà son client (`Serial_Number.client`, stampé à
+l'expédition). Jusqu'ici, rendre ce produit visible dans le portail d'une
+entreprise cliente exigeait une affectation MANUELLE, série par série, dans
+« Accès clients ». Ce lot rend la visibilité AUTOMATIQUE : au passage de la
+synchro miroir, tout produit publié dont le nom de client correspond à un
+rattachement actif d'une entreprise active reçoit son droit d'accès portail.
+
+Périmètre du Lot 1 (socle + comportement, sans UI — l'écran de rattachement
+arrive au Lot 2) :
+- **Migration portail 0002** : table `portal_organization_clients` (rattachement
+  entreprise ↔ noms de fiches client, par nom normalisé, aucune FK inter-bases ;
+  UNIQUE `(organization_id, client_name_normalized)`). Volontairement ABSENTE de
+  `REQUIRED_PORTAL_TABLES` : lue par le seul intranet, jamais par le compte
+  public (évite l'angle mort `information_schema` de la leçon 2026-07-21).
+- **Domaine** : entité `PortalOrganizationClient`, port
+  `PortalOrganizationClientRepositoryPort`, méthode de port `grant_from_sync`
+  (UPSERT ADDITIF : ne réactive jamais un droit révoqué, aucun contrôle
+  d'unicité globale — un produit ré-expédié crée le droit chez le nouveau
+  client sans retirer l'ancien).
+- **Application** : `PortalAutoGrantService` (pur — normaliseur de noms client
+  INJECTÉ, jamais importé, pour respecter le garde-fou d'architecture), audit
+  portail `asset_access.auto_granted` (série masquée), idempotent.
+- **Câblage intranet** (`app/application/settings/portal_auto_grant.py`) branché
+  aux deux déclencheurs de synchro existants (boucle de fond + bouton
+  « synchroniser maintenant ») : best-effort, no-op si portail non configuré ou
+  synchro échouée, événement système `system`/info avec le décompte par run.
+- **Miroir** : `MirrorSyncService.run` expose les couples (série, client) réels
+  publiés (`published_products`) — seul point d'accroche, publication inchangée.
+
+Additif : les affectations manuelles existantes fonctionnent à l'identique, les
+révocations manuelles sont toujours respectées (jamais réactivées par la
+synchro). Aucun nouveau privilège SQL pour `apsys_portal_public`.
+
 ## 1.23.3
 
 **fix(provisioning) : le compte portail public doit voir `alembic_version` — hotfix activation portail NAS.**

@@ -160,6 +160,9 @@ class MirrorSyncService:
     def __init__(self, source_db: Session, settings: Settings) -> None:
         self.source_db = source_db
         self.settings = settings
+        # Couples (série, client) réels des produits publiés au dernier ``run``
+        # réussi — consommés par l'auto-grant portail (mission « rattachement »).
+        self._published_products: list[dict[str, str]] = []
 
     @classmethod
     def clean_datasets(cls, datasets: list[str]) -> list[str]:
@@ -252,6 +255,14 @@ class MirrorSyncService:
 
         engine = self._target_engine()
         counts: dict[str, int] = {}
+        # Point d'accroche post-succès (mission « rattachement portail ») : les
+        # couples (série, client) RÉELS des produits publiés, pour que l'auto-
+        # grant portail pose les droits manquants. Le client est celui du
+        # produit (Serial_Number.client), pas la valeur d'affichage masquée du
+        # miroir — l'auto-grant doit rattacher même si « client » n'est pas un
+        # champ public. Vide si la synchro échoue (grant conditionné au succès).
+        # (Annotation portée par ``__init__`` ; simple réinitialisation ici.)
+        self._published_products = []
         try:
             with engine.begin() as target:
                 self._clear_legacy_tables(target)
@@ -278,6 +289,7 @@ class MirrorSyncService:
             "status": "ok",
             "message": "Synchronisation miroir terminee.",
             "counts": counts,
+            "published_products": self._published_products,
         }
 
     def _target_engine(self):
@@ -510,6 +522,13 @@ class MirrorSyncService:
             ORDER BY p.id
             """
         )
+        # Point d'accroche post-succès (auto-grant portail) : série + client
+        # RÉELS de chaque produit publié, indépendamment des champs choisis pour
+        # l'affichage public. Capturé ici, exposé par ``run`` en cas de succès.
+        self._published_products = [
+            {"serial": str(row.get("serial") or ""), "client": str(row.get("client") or "")}
+            for row in rows
+        ]
         custom_values = self._custom_values_for_public_sheet(selected_custom_ids)
         # Distributeur SAV du client (v2.60.0) : index chargé une fois. Résolu par
         # produit pour router le bouton SAV public sans jamais exposer le client.

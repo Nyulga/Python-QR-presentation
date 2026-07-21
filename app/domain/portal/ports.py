@@ -29,6 +29,7 @@ from app.domain.portal.entities import (
     PortalAssetAccess,
     PortalAuditEvent,
     PortalOrganization,
+    PortalOrganizationClient,
     PortalSession,
 )
 
@@ -185,6 +186,39 @@ class PortalAssetAccessRepositoryPort(Protocol):
         """
         ...
 
+    def grant_from_sync(
+        self,
+        *,
+        organization_id: int,
+        asset_type: str,
+        normalized_serial: str,
+        portal_asset_id: str,
+        source_sync_reference: str,
+        granted_at: datetime,
+    ) -> PortalAssetAccess | None:
+        """UPSERT ADDITIF issu de la synchro miroir (rattachement automatique).
+
+        Sémantique DIFFÉRENTE de ``grant`` (attribution manuelle) sur deux
+        points VOULUS (mission « rattachement portail », §4) :
+
+        - une ligne RÉVOQUÉE de cette entreprise n'est JAMAIS réactivée (une
+          révocation manuelle est définitive du point de vue de la synchro) —
+          là où ``grant`` la réactive ;
+        - AUCUN contrôle d'unicité globale A8 : la synchro est purement
+          additive (un produit ré-expédié à un autre client crée le droit chez
+          la nouvelle entreprise SANS retirer l'ancien ; le retrait reste une
+          décision manuelle, §2.3).
+
+        Clé d'idempotence : ``(organization_id, asset_type, normalized_serial)``
+        (contrainte UNIQUE de la table). Renvoie la ligne CRÉÉE, ou ``None`` si
+        rien de neuf n'a été posé : droit déjà ACTIF, ligne RÉVOQUÉE laissée en
+        l'état, ou création concurrente perdue (le gagnant a déjà posé la
+        ligne). L'implémentation gère le conflit d'unicité de façon ATOMIQUE
+        (verrou + transaction propre) : deux synchros simultanées ne créent
+        jamais qu'une seule ligne.
+        """
+        ...
+
     def revoke(self, access_id: int, *, organization_id: int, at: datetime) -> bool:
         """Désactive le droit ; False si inconnu, déjà inactif, OU appartenant
         à une AUTRE organisation que ``organization_id`` (l'appartenance doit
@@ -196,6 +230,51 @@ class PortalAssetAccessRepositoryPort(Protocol):
     ) -> list[PortalAssetAccess]: ...
 
     def count_active_for_organization(self, organization_id: int) -> int: ...
+
+
+class PortalOrganizationClientRepositoryPort(Protocol):
+    """Persistance des rattachements entreprise ↔ noms de fiches client.
+
+    Table ``portal_organization_clients`` (base portail, migration 0002).
+    Écrite par l'écran intranet « Accès clients » (Lot 2) ; lue par
+    l'auto-grant post-synchro (``list_active_normalized``).
+    """
+
+    def list_for_organization(
+        self, organization_id: int, *, active_only: bool
+    ) -> list[PortalOrganizationClient]:
+        """Rattachements d'une entreprise (écran intranet)."""
+        ...
+
+    def list_active_normalized(self) -> list[PortalOrganizationClient]:
+        """Rattachements ACTIFS d'entreprises ACTIVES (JOIN sur le statut).
+
+        C'est l'index de correspondance de l'auto-grant : une entreprise
+        désactivée ou un rattachement désactivé n'ouvre AUCUN droit.
+        """
+        ...
+
+    def add(
+        self,
+        *,
+        organization_id: int,
+        client_name: str,
+        client_name_normalized: str,
+    ) -> PortalOrganizationClient:
+        """Rattache un nom de fiche client à une entreprise.
+
+        Idempotent sur ``(organization_id, client_name_normalized)`` : si le
+        rattachement existe déjà, il est RÉACTIVÉ (``is_active`` remis à 1) et
+        son libellé d'origine rafraîchi, plutôt que de lever sur la contrainte
+        UNIQUE — l'appelant (Lot 2) réajoute un nom précédemment retiré sans
+        erreur.
+        """
+        ...
+
+    def deactivate(self, mapping_id: int, *, organization_id: int) -> bool:
+        """Désactive un rattachement ; False si inconnu, déjà inactif, ou
+        appartenant à une AUTRE entreprise (appartenance vérifiée en base)."""
+        ...
 
 
 class PortalAuditRepositoryPort(Protocol):

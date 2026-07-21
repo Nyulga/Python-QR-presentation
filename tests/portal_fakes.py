@@ -22,6 +22,7 @@ from app.domain.portal.entities import (
     PortalAssetAccess,
     PortalAuditEvent,
     PortalOrganization,
+    PortalOrganizationClient,
     PortalSession,
 )
 
@@ -333,6 +334,35 @@ class FakeAssetAccessRepository:
         self.rows[self._seq] = row
         return self._entity(row)
 
+    def grant_from_sync(self, *, organization_id, asset_type, normalized_serial,
+                        portal_asset_id, source_sync_reference, granted_at):
+        # Miroir de la sémantique SQL (mission « rattachement ») : additif pur,
+        # ne réactive JAMAIS un révoqué, aucun contrôle d'unicité globale. Toute
+        # ligne préexistante de cette entreprise (active OU révoquée) → None
+        # (rien de neuf) ; sinon insertion. La preuve concurrence vit côté SQL.
+        for row in self.rows.values():
+            if (
+                row["organization_id"] == organization_id
+                and row["asset_type"] == asset_type
+                and row["normalized_serial"] == normalized_serial
+            ):
+                return None
+        self._seq += 1
+        row = {
+            "id": self._seq,
+            "portal_asset_id": portal_asset_id,
+            "organization_id": organization_id,
+            "asset_type": asset_type,
+            "normalized_serial": normalized_serial,
+            "is_active": True,
+            "source_asset_reference": None,
+            "granted_at": granted_at,
+            "revoked_at": None,
+            "source_sync_reference": source_sync_reference,
+        }
+        self.rows[self._seq] = row
+        return self._entity(row)
+
     def revoke(self, access_id, *, organization_id, at):
         row = self.rows.get(access_id)
         if row is None or not row["is_active"] or row["organization_id"] != organization_id:
@@ -351,6 +381,72 @@ class FakeAssetAccessRepository:
 
     def count_active_for_organization(self, organization_id):
         return len(self.list_for_organization(organization_id, active_only=True))
+
+
+class FakeOrganizationClientRepository:
+    """Rattachements en mémoire — reflète le JOIN de statut d'entreprise du SQL.
+
+    ``list_active_normalized`` filtre sur le statut d'entreprise via le dépôt
+    d'organisations fourni (comme le JOIN ``portal_organizations`` réel) : une
+    entreprise désactivée n'ouvre aucun droit.
+    """
+
+    def __init__(self, organizations: FakeOrganizationRepository | None = None) -> None:
+        self._organizations = organizations
+        self.rows: dict[int, dict] = {}
+        self._seq = 0
+
+    def _entity(self, row: dict) -> PortalOrganizationClient:
+        return PortalOrganizationClient(**row)
+
+    def list_for_organization(self, organization_id, *, active_only):
+        return [
+            self._entity(row)
+            for row in self.rows.values()
+            if row["organization_id"] == organization_id
+            and (not active_only or row["is_active"])
+        ]
+
+    def list_active_normalized(self):
+        result = []
+        for row in self.rows.values():
+            if not row["is_active"]:
+                continue
+            if self._organizations is not None:
+                org = self._organizations.rows.get(row["organization_id"])
+                if org is None or org["status"] != "active":
+                    continue
+            result.append(self._entity(row))
+        return result
+
+    def add(self, *, organization_id, client_name, client_name_normalized):
+        for row in self.rows.values():
+            if (
+                row["organization_id"] == organization_id
+                and row["client_name_normalized"] == client_name_normalized
+            ):
+                row["is_active"] = True  # réactivation idempotente (ON DUPLICATE KEY)
+                row["client_name"] = client_name
+                return self._entity(row)
+        self._seq += 1
+        row = {
+            "id": self._seq,
+            "organization_id": organization_id,
+            "client_name": client_name,
+            "client_name_normalized": client_name_normalized,
+            "is_active": True,
+            "created_at": None,
+            "updated_at": None,
+        }
+        self.rows[self._seq] = row
+        return self._entity(row)
+
+    def deactivate(self, mapping_id, *, organization_id):
+        row = self.rows.get(mapping_id)
+        if row is None or not row["is_active"] or row["organization_id"] != organization_id:
+            return False
+        row["is_active"] = False
+        return True
 
 
 class FakeAuditRepository:

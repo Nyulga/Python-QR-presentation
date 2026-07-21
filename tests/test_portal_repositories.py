@@ -89,6 +89,9 @@ def repos(portal_engine):
     from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepository
     from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
     from app.domain.portal_repositories.portal_audit import SqlPortalAuditRepository
+    from app.domain.portal_repositories.portal_organization_clients import (
+        SqlPortalOrganizationClientRepository,
+    )
     from app.domain.portal_repositories.portal_organizations import SqlPortalOrganizationRepository
     from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 
@@ -97,6 +100,7 @@ def repos(portal_engine):
             "portal_audit_logs",
             "portal_sessions",
             "portal_asset_access",
+            "portal_organization_clients",
             "portal_accounts",
             "portal_organizations",
         ):
@@ -106,6 +110,7 @@ def repos(portal_engine):
         accounts=SqlPortalAccountRepository(portal_engine),
         sessions=SqlPortalSessionRepository(portal_engine),
         access=SqlPortalAssetAccessRepository(portal_engine),
+        organization_clients=SqlPortalOrganizationClientRepository(portal_engine),
         audit=SqlPortalAuditRepository(portal_engine),
     )
 
@@ -329,6 +334,120 @@ def test_asset_access_attribution_recherche_revocation_reactivation(repos):
     assert len(repos.access.list_for_organization(org_a.id, active_only=False)) == 2
 
 
+def _mapping(repos, org_id, name, normalized=None):
+    return repos.organization_clients.add(
+        organization_id=org_id,
+        client_name=name,
+        client_name_normalized=normalized if normalized is not None else name.strip().lower(),
+    )
+
+
+def test_organization_clients_roundtrip_reactivation_et_join_statut(repos):
+    org_a = _org(repos)
+    org_b = _org(repos, name="AUTRE", key="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+
+    mapping = _mapping(repos, org_a.id, "Kaiser", normalized="kaiser")
+    assert mapping.is_active and mapping.client_name == "Kaiser"
+
+    # add idempotent : réactive + rafraîchit le libellé, même id (ON DUPLICATE KEY).
+    again = _mapping(repos, org_a.id, "KAISER SA", normalized="kaiser")
+    assert again.id == mapping.id and again.client_name == "KAISER SA" and again.is_active
+
+    # list_active_normalized ignore l'entreprise désactivée (JOIN de statut).
+    _mapping(repos, org_b.id, "Bosch", normalized="bosch")
+    assert {m.client_name_normalized for m in repos.organization_clients.list_active_normalized()} == {
+        "kaiser",
+        "bosch",
+    }
+    repos.organizations.set_status(org_b.id, "disabled")
+    assert {m.client_name_normalized for m in repos.organization_clients.list_active_normalized()} == {
+        "kaiser"
+    }
+
+    # deactivate : appartenance vérifiée en base ; le rattachement désactivé sort
+    # de l'index actif mais reste lisible en historique.
+    assert repos.organization_clients.deactivate(mapping.id, organization_id=org_b.id) is False
+    assert repos.organization_clients.deactivate(mapping.id, organization_id=org_a.id) is True
+    assert repos.organization_clients.deactivate(mapping.id, organization_id=org_a.id) is False
+    assert repos.organization_clients.list_active_normalized() == []
+    assert len(repos.organization_clients.list_for_organization(org_a.id, active_only=False)) == 1
+    assert repos.organization_clients.list_for_organization(org_a.id, active_only=True) == []
+
+
+def test_grant_from_sync_cree_idempotent_et_ne_reactive_pas_un_revoque(repos):
+    org = _org(repos)
+
+    created = repos.access.grant_from_sync(
+        organization_id=org.id,
+        asset_type="product",
+        normalized_serial="MUZA-000189",
+        portal_asset_id="10101010-1010-4010-8010-101010101010",
+        source_sync_reference="run-1",
+        granted_at=NOW,
+    )
+    assert created is not None and created.is_active
+    assert created.source_sync_reference == "run-1"
+
+    # Idempotence : un droit déjà actif → None, aucune écriture, ref inchangée.
+    assert (
+        repos.access.grant_from_sync(
+            organization_id=org.id,
+            asset_type="product",
+            normalized_serial="MUZA-000189",
+            portal_asset_id="20202020-2020-4020-8020-202020202020",
+            source_sync_reference="run-2",
+            granted_at=NOW + timedelta(minutes=1),
+        )
+        is None
+    )
+    assert repos.access.count_active_for_organization(org.id) == 1
+    assert repos.access.get_by_portal_asset_id(created.portal_asset_id).source_sync_reference == "run-1"
+
+    # Révocation MANUELLE puis synchro suivante : JAMAIS réactivée (≠ grant()).
+    assert repos.access.revoke(created.id, organization_id=org.id, at=NOW) is True
+    assert (
+        repos.access.grant_from_sync(
+            organization_id=org.id,
+            asset_type="product",
+            normalized_serial="MUZA-000189",
+            portal_asset_id="30303030-3030-4030-8030-303030303030",
+            source_sync_reference="run-3",
+            granted_at=NOW + timedelta(minutes=2),
+        )
+        is None
+    )
+    assert repos.access.find_active_for_org_by_serial(org.id, "MUZA-000189") is None
+    assert repos.access.count_active_for_organization(org.id) == 0
+
+
+def test_grant_from_sync_additif_entre_entreprises_sans_controle_unicite(repos):
+    """Ré-expédition à un autre client : droit posé chez la nouvelle entreprise
+    SANS retrait de l'ancien (additif, aucun contrôle d'unicité globale A8)."""
+    org_a = _org(repos)
+    org_b = _org(repos, name="AUTRE", key="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+
+    a = repos.access.grant_from_sync(
+        organization_id=org_a.id,
+        asset_type="product",
+        normalized_serial="SHARED-1",
+        portal_asset_id="40404040-4040-4040-8040-404040404040",
+        source_sync_reference="run-1",
+        granted_at=NOW,
+    )
+    b = repos.access.grant_from_sync(
+        organization_id=org_b.id,
+        asset_type="product",
+        normalized_serial="SHARED-1",
+        portal_asset_id="50505050-5050-4050-8050-505050505050",
+        source_sync_reference="run-2",
+        granted_at=NOW,
+    )
+    assert a is not None and b is not None and a.id != b.id
+    # Les deux entreprises voient le produit (multi-tenant additif).
+    assert repos.access.find_active_for_org_by_serial(org_a.id, "SHARED-1") is not None
+    assert repos.access.find_active_for_org_by_serial(org_b.id, "SHARED-1") is not None
+
+
 def test_audit_roundtrip_filtres_et_metadata(repos):
     org_a = _org(repos)
     org_b = _org(repos, name="AUTRE", key="66666666-6666-4666-8666-666666666666")
@@ -501,3 +620,90 @@ def test_grant_concurrence_reelle_un_seul_gagnant(portal_engine):
             )
         ).scalars().all()
     assert list(active_orgs) == successes
+
+
+@pytest.mark.concurrency
+def test_grant_from_sync_concurrence_meme_cle_une_seule_ligne(portal_engine):
+    """Deux synchros simultanées sur la MÊME clé (org, série) → 1 SEULE ligne.
+
+    ``grant_from_sync`` verrouille la clé de l'entreprise (``FOR UPDATE``) et la
+    contrainte UNIQUE ``(organization_id, asset_type, normalized_serial)`` sert
+    de filet ultime : un seul thread crée la ligne (non-None), les autres
+    reçoivent ``None`` (rien de neuf) — jamais un doublon ni une IntegrityError
+    non gérée. Même recette threads réels que le test d'unicité globale
+    ci-dessus (pattern deadlock 1213 C7 : retry borné DANS le test seulement).
+    """
+    import threading
+    import time
+
+    from app.domain.portal_repositories.portal_asset_access import (
+        SqlPortalAssetAccessRepository,
+    )
+    from app.domain.portal_repositories.portal_organizations import (
+        SqlPortalOrganizationRepository,
+    )
+
+    _DEADLOCK_MYSQL_CODE = 1213
+    _MAX_RETRIES = 4
+
+    def _is_deadlock(exc: OperationalError) -> bool:
+        orig = getattr(exc, "orig", None)
+        code = orig.args[0] if orig is not None and orig.args else None
+        return code == _DEADLOCK_MYSQL_CODE
+
+    org = SqlPortalOrganizationRepository(portal_engine).create(
+        public_key="cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        display_name="Sync-Course",
+        created_by_user_id=None,
+    )
+    n_threads = 8
+    barrier = threading.Barrier(n_threads)
+    created: list[str] = []
+    nothing_new: list[int] = []
+    unexpected: list[BaseException] = []
+    lock = threading.Lock()
+
+    def worker(index: int) -> None:
+        try:
+            barrier.wait()
+            repo = SqlPortalAssetAccessRepository(portal_engine)
+            for attempt in range(1, _MAX_RETRIES + 1):
+                try:
+                    row = repo.grant_from_sync(
+                        organization_id=org.id,
+                        asset_type="product",
+                        normalized_serial="MUZA-SYNC",
+                        portal_asset_id=f"77777777-7777-4777-8777-0000000000{index:02d}",
+                        source_sync_reference=f"run-{index}",
+                        granted_at=NOW,
+                    )
+                    with lock:
+                        (created if row is not None else nothing_new).append(index)
+                    break
+                except OperationalError as exc:
+                    if not _is_deadlock(exc) or attempt == _MAX_RETRIES:
+                        raise
+                    time.sleep(0.05 * attempt)
+        except BaseException as exc:  # noqa: BLE001 - remonté pour l'assertion
+            with lock:
+                unexpected.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(n_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not unexpected, f"Exceptions inattendues : {unexpected}"
+    assert len(created) == 1, f"Un SEUL créateur attendu, obtenu : {created}"
+    assert len(nothing_new) == n_threads - 1
+
+    with portal_engine.connect() as conn:
+        count = conn.execute(
+            text(
+                "SELECT COUNT(*) FROM portal_asset_access "
+                "WHERE organization_id = :org AND normalized_serial = 'MUZA-SYNC'"
+            ),
+            {"org": org.id},
+        ).scalar()
+    assert count == 1

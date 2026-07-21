@@ -167,6 +167,9 @@ def test_run_syncs_active_product_sheet(sync_env):
 
     assert result["status"] == "ok", result
     assert result["counts"]["mirror_public_product_sheets"] == 1
+    # Point d'accroche auto-grant portail (mission « rattachement ») : le run
+    # expose la série + le client RÉELS des produits publiés (ici client vide).
+    assert result["published_products"] == [{"serial": "AA0001", "client": ""}]
 
     with engine.connect() as conn:
         row = conn.execute(
@@ -186,6 +189,21 @@ def test_run_syncs_active_product_sheet(sync_env):
     assert "/p/" in row["qr_url"]
     assert "AA0001" not in row["qr_url"]
     assert "Muza" in row["payload_json"]
+
+
+def test_published_products_exposent_le_client_reel_meme_non_public(sync_env):
+    """L'auto-grant doit rattacher sur le client RÉEL du produit, indépendamment
+    des champs choisis pour l'affichage public (aucun champ public sélectionné
+    ici) — sinon un client jamais publié en clair ne serait jamais rattaché."""
+    service, session, engine = sync_env
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    product.client = "Kaiser"
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+
+    assert result["status"] == "ok", result
+    assert result["published_products"] == [{"serial": "AA0001", "client": "Kaiser"}]
 
 
 def test_run_excludes_soft_deleted_products(sync_env):

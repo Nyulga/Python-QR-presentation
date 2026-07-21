@@ -20,15 +20,61 @@ coordinateur (Fable 5) consigne les revues.
 
 | Lot | Exécuteur | Statut | Commit | Suite complète |
 |---|---|---|---|---|
-| 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **À LANCER** (brief prêt) | — | — |
-| 2 — écran rattachement intranet | Sonnet 5 · medium | en attente Lot 1 | — | — |
+| 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **LIVRÉ — en attente de revue** | (ce commit, v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
+| 2 — écran rattachement intranet | Sonnet 5 · medium | en attente revue Lot 1 | — | — |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
+## Livraison Lot 1 (Opus 4.8 · high)
+
+**Bump 1.24.0** (pyproject + `app/__init__.py` + CHANGELOG + `uv.lock`).
+
+Livrables conformes au brief :
+- Migration portail **0002** `portal_organization_clients` (UNIQUE
+  `(organization_id, client_name_normalized)`, FK CASCADE, downgrade propre).
+  **Hors `REQUIRED_PORTAL_TABLES`** (préférence du brief) : table lue par le seul
+  intranet, exigence public retirée + commentaire expliquant l'angle mort
+  `information_schema` de la leçon 2026-07-21.
+- Domaine : entité `PortalOrganizationClient`, port
+  `PortalOrganizationClientRepositoryPort` (list / add / deactivate +
+  `list_active_normalized`, JOIN de statut d'entreprise), méthode de port
+  `grant_from_sync`.
+- Repos SQL : `SqlPortalOrganizationClientRepository` + `grant_from_sync`
+  (additif : jamais de réactivation d'un révoqué, aucun contrôle A8 ; verrou +
+  contrainte UNIQUE comme filet, `IntegrityError` → `None`).
+- Application : `PortalAutoGrantService` **pur** (normaliseur client INJECTÉ —
+  garde-fou d'architecture respecté), audit `asset_access.auto_granted` (série
+  masquée), idempotent, `AutoGrantSummary` (décompte par entreprise).
+- Câblage intranet `app/application/settings/portal_auto_grant.py` branché aux
+  **deux** déclencheurs existants (boucle de fond `main.py` + bouton
+  « synchroniser maintenant ») : best-effort, no-op si portail non configuré /
+  synchro échouée / mappage vide ; `record_system_event` (`system` / info) avec
+  le décompte par run.
+- Miroir : `MirrorSyncService.run` expose `published_products` (série + client
+  RÉELS, pas la valeur d'affichage masquée) — seul point d'accroche, logique de
+  publication INCHANGÉE.
+
+Réutilisation du générateur d'`portal_asset_id` opaque existant et de
+`source_sync_reference` (provenance « synchro » vs `source_asset_reference`
+« manuel » — prêt pour la colonne provenance du Lot 2).
+
+Tests : unitaires service sur fakes (normalisation `'KAISER '`, multi-noms,
+multi-org, org / mappage inactifs, idempotence, gardes du câblage) ; intégration
+MariaDB (parcours → grants, idempotence, révocation respectée, ré-expédition
+additive, multi-tenant, audit série masquée) ; repo (roundtrip mappage +
+réactivation `ON DUPLICATE KEY` + JOIN statut, `grant_from_sync` sémantique) ;
+concurrence réelle (2+ synchros même clé → 1 seule ligne) ; migration 0002
+(head, table créée / supprimée, hors required).
+
+**Écart signalé** : un vrai bug SQL a été attrapé par l'intégration —
+`list_active_normalized` réutilisait le `SELECT` non qualifié, rendant `id`
+ambigu au JOIN (`ERROR 1052`) ; corrigé en qualifiant les colonnes (`poc.*`).
+Aucun autre écart. Suite complète AVEC Docker : **1090 / 0 / 0** en 1 h 05.
+
 ## Revues coordinateur
 
-_(aucune encore)_
+_(aucune encore — Lot 1 en attente de revue)_
 
 ## Ancrages vérifiés au lancement (coordinateur, 2026-07-21, sur a15e830 v1.23.3)
 
