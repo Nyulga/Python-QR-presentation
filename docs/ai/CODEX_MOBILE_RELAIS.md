@@ -15,8 +15,19 @@
 - Estimation après D4-E : 80–85 % du chantier code Android ; 60–65 % de la
   mission complète jusqu'au livrable production signé et validé sur téléphone.
 - Branche d'intégration : `hardening/mobile-production-1.2`.
-- Distant mobile : D4-E
-  `6255696f1e2e8a1a60fb1bf8b91ada05cedb2d68`.
+- Distant mobile : D4-F1
+  `c7339bcf1ce5cef0e5958d65eef60175d38e91cc`.
+- **D4-F1 : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
+  Exécuteur Claude Fable 5 (même session que D4-E), worktree
+  `D:\New project\worktrees\claude-d4f1`, branche
+  `claude/android-d4-f1-screen-binders`, parent exact `6255696`. Revue :
+  diff réel inspecté (gardes D4/D4-B/C/D re-pointées sans affaiblissement,
+  nouvelle garde D4-F1, binders auth/scanner/qualité lus intégralement) ;
+  contre-vérification coordinateur exécutée — 222/222 app (44 suites) +
+  13/13 `buildSrc` = 235/235, lint 0 erreur/4 avertissements nominatifs D2.
+  `MainActivity` 2 795 → 1 962 lignes, 104 `private fun` (jalon 1 400–1 700
+  non entièrement atteint : la composition/branchement des 12 classes reste
+  volontairement dans l'Activity ; D4-F2 ramène la cible PO à portée).
 - **D4-E : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
   Exécuté par Claude Fable 5 (reprise coordinateur — la session Codex
   `019f816a-985a-7970-8fa3-ba8ce5efa17e`, worktree `adda`, n'a pas livré ;
@@ -47,10 +58,11 @@
   cycle de vie et branchement des écrans ; orchestration aux
   ViewModels/contrôleurs, réseau/métier aux repositories/use cases,
   affichage aux renderers. Pas de course artificielle aux 200 lignes.
-- Prochaine action : exécuter D4-F1 (voir « Lot actif — D4-F »), un commit,
-  revue indépendante avant tout push. D6-B/D7 suivent après clôture D4 ;
-  D5 reste bloqué sans contrat C4. Ne pas relancer la session Codex `adda` :
-  son WIP est obsolète, conservé pour arbitrage.
+- Prochaine action : exécuter D4-F2 (points 3–6 du « Lot actif — D4-F »),
+  un commit depuis `c7339bc`, revue indépendante avant tout push. D6-B/D7
+  suivent après clôture D4 ; D5 reste bloqué sans contrat C4. Ne pas
+  relancer la session Codex `adda` : son WIP est obsolète, conservé pour
+  arbitrage.
 
 ## Chaîne mobile à préserver
 
@@ -64,6 +76,7 @@ f316718  D4-B produits/logistique/fabrication/photos
 90fa689  D4-C scanner et vérifications séquentielles
 7cbd1db  D4-D authentification corrigée, revue GO et poussée
 6255696  D4-E contrôleur offline synchrone, revue GO et poussée
+c7339bc  D4-F1 binders d'écran + adaptateurs de formulaires, revue GO et poussée
 ```
 
 Ne pas rebaser, réécrire ou force-push cette chaîne. `main` a avancé côté
@@ -77,7 +90,7 @@ backend ; toute intégration est décidée et vérifiée séparément.
 | D1 | gardes URL/TLS/signature/R8 prêtes | vrai keystore et HTTPS NAS |
 | D2 | code terminé : lint 0 erreur/4 avertissements | TalkBack/device D6-B |
 | D3 | réseau/session/stockage terminé et revu | serveur/TLS/device réels |
-| D4 | D4-A→E validés/poussés ; consolidation revue ; D4-F décidé PO | D4-F1 puis D4-F2, cible finale ~900–1 200 lignes |
+| D4 | D4-A→E + D4-F1 validés/poussés (MainActivity 1 962 L) | D4-F2 (points 3–6), cible finale ~900–1 200 lignes |
 | D5 | non commencé | contrat C4 absent ; payload RBAC livré |
 | D6 | JVM/CI/builds/signatures solides | instrumentation API 23/35 et téléphone |
 | D7 | non commencé | recette terrain et release 1.2.0 |
@@ -167,17 +180,12 @@ d'extraction.
 
 ## Lot actif — D4-F (consolidation finale de MainActivity)
 
-D4-F part exclusivement du SHA validé et poussé `6255696`. Cible PO :
-`MainActivity` finale ~900–1 200 lignes ; jalon D4-F1 réaliste 1 400–1 700.
-L'UI reste Views/XML — aucune migration Compose. Gisement mesuré par le
-coordinateur (~1 300–1 500 lignes extractibles) :
+Cible PO : `MainActivity` finale ~900–1 200 lignes. L'UI reste Views/XML —
+aucune migration Compose. **Points 1–2 livrés et validés par D4-F1
+(`c7339bc`, package `binding` : 7 binders d'écran + 5 adaptateurs de
+formulaires, Activity à 1 962 lignes).** Reste D4-F2, qui part
+exclusivement du SHA validé et poussé `c7339bc` :
 
-1. Adaptateurs état/événements des sept contrôleurs (~540 L) → classes de
-   liaison par domaine (binders d'écran) possédant renderers et vues ;
-   l'Activity ne fait plus que les instancier et les brancher.
-2. Lecture de formulaires → payloads (~400 L : produit, fabrication ×3,
-   expédition, qualité, champs personnalisés/spécifiques) → adaptateurs de
-   formulaire par domaine, réutilisant les builders testés.
 3. Primitives `NativeUiHost`/`DemoScreenHost` et helpers `add*` (~180 L) →
    implémentation dédiée branchée par délégation Kotlin (`by`).
 4. Démo ultraDebug (~200 L) → extension de `DemoScreenPresenter`.
@@ -185,8 +193,10 @@ coordinateur (~1 300–1 500 lignes extractibles) :
 6. Messages localisés et partage fichiers/PDF (~120 L) → mappeurs injectés
    de ressources + helper de partage.
 
-Découpage imposé : **D4-F1 = points 1–2** (le cœur du volume, un commit),
-puis **D4-F2 = points 3–6** (un commit). Contraintes identiques aux lots
+Découpage : D4-F1 = points 1–2 (fait) ; **D4-F2 = points 3–6, un commit**.
+En D4-F2, viser aussi la compaction de la composition/branchement restée
+dans l'Activity si un gain simple existe, sans sur-ingénierie : le critère
+final PO prime sur le compte de lignes. Contraintes identiques aux lots
 D4 : comportements, payloads, textes et ordre des effets strictement
 préservés ; conventions generation-bound et consommation unique des
 événements inchangées ; gardes statiques existantes maintenues ou réécrites
@@ -226,9 +236,8 @@ secrets, métriques `MainActivity`. Revue indépendante et GO avant tout push.
 4. Ne pas relancer la session Codex `adda`
    (`019f816a-985a-7970-8fa3-ba8ce5efa17e`) : son WIP non committé est
    obsolète et reste intact pour arbitrage.
-5. Lot actif : D4-F1 depuis `6255696` (cible PO ~900–1 200 lignes au terme
-   de D4-F) ; ensuite D4-F2, puis clôture D4 et D6-B/D7 ; D5 bloqué sans
-   contrat C4.
+5. Lot actif : D4-F2 depuis `c7339bc` (cible PO ~900–1 200 lignes au terme
+   de D4-F) ; ensuite clôture D4 et D6-B/D7 ; D5 bloqué sans contrat C4.
 6. Ne jamais intégrer/pousser un lot avant revue indépendante GO.
 7. Pour toute revue, exiger les preuves complètes décrites ci-dessus et
    inspecter réellement le diff, pas seulement le compte rendu de
