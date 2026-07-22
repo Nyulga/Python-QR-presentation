@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.27.2
+
+**fix(portail) : listes espace client illisibles sur fond blanc + fiche publique desktop (brief PRIORITAIRE, retour PO post-déploiement v1.27.1).**
+
+Correctif UI/CSS pur (aucun changement fonctionnel : routes, services,
+permissions, contenus publiés intouchés) sur retour PO après recette terrain
+sur écran PC : les listes Produits/Bons de livraison de l'espace client
+apparaissaient sans tableau visible (en-têtes/bordures invisibles, champ de
+recherche tronqué), et la fiche publique s'étirait mal sur grand écran.
+
+- **Cause racine (confirmée par introspection DOM sur rendu réel)** :
+  `app/static/css/pages/portal-catalog.css` stylait le tableau avec des
+  surcouches translucides **blanches** (`rgba(255,255,255,…)`) pensées pour un
+  fond sombre, alors que le tableau est rendu dans `.product-sheet-body`
+  (fond **blanc**, `--innled-cream-2` = `var(--card)` via
+  `legacy/compatibility.css`) — d'où en-têtes/bordures/pagination
+  quasi invisibles.
+- **Listes espace client** (`portal/products.html`, `delivery_notes.html`,
+  `delivery_note_detail.html`) : le tableau adopte désormais le rendu de la
+  liste produit intranet — classes `pg-table`/`pg-table-wrap` (déjà chargées
+  par `base.html` via `components.css`, aucune nouvelle dépendance),
+  complétées dans `portal-catalog.css` par les mêmes jetons de couleur
+  (`--ink`, `--field-border`, `--gold`, `--info`…) posés sur fond blanc pour
+  le tri, le lien de ligne, l'état vide et la pagination. Un override `th`
+  explicite compense l'absence, côté portail, de la neutralisation du style
+  `th` legacy que l'intranet obtient via un sélecteur scopé
+  `body:not(.public-product-page)`.
+- **Largeur des pages listes** : conteneur élargi (`~1480px`, comme
+  l'intranet) au lieu de la carte étroite de fiche (`~1120px`) ; correction
+  au passage d'un « grid blowout » (`justify-items:center` + piste `auto`
+  hérités de `.public-home-shell`) qui aurait fait déborder le tableau élargi
+  de la carte sur mobile — piste remise en `minmax(0,1fr)` + étirement
+  scopé aux pages listes uniquement. Champ de recherche : largeur minimale
+  garantie à partir de 480px (placeholder entier visible), sans regression
+  sur petit écran.
+- **Fiche publique desktop (additif, `@media (min-width: 992px)`)** :
+  padding hero/corps et grille d'infos 2 colonnes affinés sur écran ≥ 992px
+  pour l'accueil « Consultation QR » et la fiche bundle — **aucune règle en
+  dessous de 992px** : le rendu mobile (scan QR, usage principal) reste
+  strictement inchangé.
+- **Impression préservée** : `@media print` de `portal-catalog.css` retesté
+  (recette d'acceptation §7, `test_recette_acceptance_portail_rattachement.py`)
+  — toujours vert.
+- Cache-busting des feuilles de style modifiées (`public.css` 2.0.1→2.0.2,
+  `portal-catalog.css` 1.0.0→1.1.0) dans tous les gabarits qui les chargent.
+
 ## 1.27.1
 
 **test/docs(portail) : recette d'acceptation par routes réelles + doc ops (mission « rattachement », Lot 5 — dernier lot).**

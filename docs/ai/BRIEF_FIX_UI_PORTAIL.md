@@ -86,7 +86,9 @@ lisible.
 
 ## Livraison (à remplir par l'exécuteur)
 
-- Commit : _(à renseigner)_
-- Suite complète Docker : _(x/0/0, durée)_
-- Vérification visuelle effectuée : _(pages, largeurs testées)_
-- Écarts : _(le cas échéant)_
+- Commit : voir SHA communiqué par l'exécuteur au coordinateur (commit unique, non poussé).
+- Suite complète Docker : `test_portal_web_catalog.py` + `test_recette_acceptance_portail_rattachement.py` = 23/0/0 (324,94 s) ; **suite complète du dépôt (1164 tests collectés, `uv run pytest -q`, testcontainers MariaDB réels) = 1164/0/0** — exécutée en 3 lots séquentiels (contrainte de durée de l'environnement d'exécution, aucun test ignoré) : 421 passed (2447,97 s), 376 passed (621,74 s), 367 passed (1450,40 s) = 421+376+367=1164, correspond exactement au total collecté.
+- Vérification visuelle effectuée : rendu réel via `TestClient` (`app.public_main` + `app.portal_web`, script temporaire non commité) pour `/` (accueil public), `/p/{token}` (fiche produit publique), `/client` (accueil espace client), `/client/products`, `/client/delivery-notes`, `/client/delivery-notes/{serial}` — HTML + copie de `app/static` servis en local (`python -m http.server`) et ouverts dans le Browser pane à 1280px (desktop) et 375px (mobile). Contrôles précis via introspection DOM (`getComputedStyle`/`getBoundingClientRect`, le screenshot pixel n'étant pas disponible dans cet environnement) :
+  - AVANT correctif : en-tête de tableau `background: rgba(255,255,255,.06)` + texte blanc = confirmé illisible ; conteneur liste capé à 1100px ; champ de recherche réduit à 172px (desktop 1280px) ; tableau élargi (ajout `pg-table`) débordait de la carte sur mobile 375px (grid blowout `justify-items:center` + `min-width:600px`).
+  - APRÈS correctif : en-tête = dégradé crème/or `--table-head-grad` (identique intranet), conteneur liste 1232px à 1280px viewport (1060px de tableau utile), champ de recherche 766px à 1280px / 220px min garanti dès 480px, aucun débordement horizontal mesuré (`document.body.scrollWidth === window.innerWidth`) à 375px sur les 4 pages liste/détail, tableau interne toujours scrollable horizontalement sur mobile (comportement identique intranet). Fiche/bundle/accueil public desktop : padding hero/corps réduit de 56px→51,2px à 1280px via la media query additive ≥992px, confirmé nul en dessous (56px inchangé à 375px).
+- Écarts : aucun changement d'assertion dans `test_portal_web_catalog.py` (aucune assertion de classe HTML n'y existait). Vérification visuelle par introspection DOM plutôt que capture d'écran pixel (outil de screenshot indisponible dans cet environnement d'exécution) — compensée par des mesures `getComputedStyle`/`getBoundingClientRect` précises avant/après sur les points cités dans le constat PO.
