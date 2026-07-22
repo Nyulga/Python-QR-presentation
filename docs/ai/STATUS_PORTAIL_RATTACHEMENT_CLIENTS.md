@@ -21,7 +21,7 @@ coordinateur (Fable 5) consigne les revues.
 | Lot | Exécuteur | Statut | Commit | Suite complète |
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
-| 2 — écran rattachement intranet | Sonnet 5 · medium | **livré, en attente de revue coordinateur** | à renseigner après commit | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
+| 2 — écran rattachement intranet | Sonnet 5 · medium | **livré, en attente de revue coordinateur** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
