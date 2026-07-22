@@ -1,7 +1,20 @@
 /* =============================================================================
    Portail client — catalogue (Lot 4) : navigation d'onglets, listes Produits /
    Bons de livraison (tri, filtre, pagination) et détail BL. Étend le design
-   public existant (public.css : palette, hero, boutons) — aucune refonte.
+   public existant (public.css : palette, hero, boutons).
+
+   Correctif UI (2026-07-22, brief BRIEF_FIX_UI_PORTAIL.md) : le corps de ces
+   pages (.product-sheet-body) est rendu sur fond BLANC (--innled-cream-2 =
+   var(--card) via legacy/compatibility.css), alors que ce fichier stylait le
+   tableau et ses à-côtés avec des surcouches translucides BLANCHES
+   (rgba(255,255,255,…)) pensées pour un fond SOMBRE — d'où en-têtes/bordures
+   invisibles en prod. On adopte ici le rendu de la liste produit intranet
+   (« pg-table », app/templates/product/list.html:63) : le gabarit ajoute les
+   classes `pg-table-wrap`/`pg-table` sur le tableau (déjà chargées par
+   base.html via components.css, aucune nouvelle dépendance) et ce fichier ne
+   garde que le complément propre au portail (tri, lien de ligne, vide,
+   pagination, largeur de conteneur), avec les MÊMES jetons de couleur
+   (--ink/--border-strong/--field-border/--gold…) posés sur fond blanc.
    ============================================================================= */
 
 .portal-nav {
@@ -9,7 +22,7 @@
   gap: 8px;
   flex-wrap: wrap;
   margin: 18px 0 8px;
-  border-bottom: 1px solid #2a3242;
+  border-bottom: 1px solid var(--border-strong);
   padding-bottom: 4px;
 }
 
@@ -26,16 +39,44 @@
 
 .portal-nav-link:hover {
   opacity: 1;
+  background: rgba(7, 27, 59, 0.05);
 }
 
 .portal-nav-link.active {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(7, 27, 59, 0.06);
   border-bottom: 2px solid currentColor;
 }
 
+/* Conteneur des pages LISTES (Produits / Bons de livraison / détail BL) :
+   la carte étroite de la fiche publique (~1120px, cf. public-product-shell)
+   n'est pas adaptée à un tableau multi-colonnes — on l'élargit ici, à la
+   manière du conteneur intranet (large, marges raisonnables). Spécificité
+   égale à la règle qui fixe `.public-product-shell` (body.public-product-page
+   + 1 classe) et chargée APRÈS app.css : elle l'emporte donc pour ces pages
+   uniquement, sans toucher fiche produit / bundle / accueil / connexion. */
+body.public-product-page .portal-catalog-shell {
+  width: min(1480px, calc(100vw - 48px));
+}
+
 .portal-catalog-shell {
-  max-width: 1100px;
+  max-width: none;
+}
+
+/* `.public-home-shell .product-sheet-body { justify-items: center }` (app.css)
+   centre chaque enfant de la grille à sa largeur de CONTENU (pensé pour la
+   petite carte compte/recherche) — appliqué tel quel à une page LISTE, la
+   toolbar et le tableau se retrouvaient centrés et rétrécis au lieu de remplir
+   le large conteneur ci-dessus (et, pire, un `.pg-table` (min-width 600px) non
+   étiré débordait de la carte sur mobile, cf. `.product-sheet{overflow:hidden}`).
+   On restaure l'étirement normal pour les pages listes uniquement. */
+.portal-catalog-shell .product-sheet-body {
+  /* `minmax(0, 1fr)` (et non `1fr`/`auto` seuls) : autorise la piste à
+     descendre sous le min-content de ses enfants (recherche + bouton) sur
+     petit écran — sinon la grille « blowout » (piste dimensionnée au
+     contenu) déborde de la carte au lieu de rester dans le viewport mobile. */
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
 }
 
 .portal-catalog-toolbar {
@@ -43,6 +84,7 @@
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
+  min-width: 0;
   margin: 12px 0 16px;
 }
 
@@ -50,41 +92,66 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  flex: 1 1 260px;
+  flex: 2 1 320px;
+  min-width: 0;
 }
 
 .portal-catalog-search input[type="search"] {
   flex: 1 1 auto;
   min-width: 0;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--field-border);
+  border-radius: 10px;
+  background: var(--field-bg);
+  color: var(--text);
+}
+
+/* Largeur confortable (placeholder entier visible) réservée aux écrans où
+   elle ne force plus le débordement du panneau mobile (cf. commentaire
+   ci-dessus) — additif, ne change rien en dessous de 480px. */
+@media (min-width: 480px) {
+  .portal-catalog-search input[type="search"] {
+    min-width: 220px;
+  }
+}
+
+.portal-catalog-search input[type="search"]:focus {
+  outline: none;
+  border-color: var(--info);
 }
 
 .portal-catalog-count {
   font-size: 13px;
-  opacity: 0.8;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
+/* Le tableau lui-même reprend `.pg-table`/`.pg-table-wrap` (composants
+   intranet, déjà chargés par base.html) : en-têtes contrastés, lignes
+   bordées — ne rien redéfinir ici pour rester fidèle au design de référence.
+   On complète seulement ce que `.pg-table` ne couvre pas : lien de tri dans
+   l'en-tête, lien de ligne, état vide. */
 .portal-catalog-table-wrap {
   overflow-x: auto;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-table.portal-catalog-table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 13px;
-}
-
+/* Sur l'intranet, un override scopé (`body:not(.public-product-page) th`,
+   app.css) neutralise le style `th` legacy (fond kaki `--th-legacy-bg`) au
+   profit du dégradé `.pg-table thead tr`. Cette exclusion ne s'applique pas
+   au portail (body.public-product-page) : sans ce complément, le `th` legacy
+   regagnait la main sur `background` (kaki + libellé or peu contrasté). On
+   fixe donc ici, explicitement, le même dégradé que l'intranet sur le `th`
+   lui-même. */
 .portal-catalog-table thead th {
-  text-align: left;
-  padding: 8px 10px;
-  white-space: nowrap;
-  background: rgba(255, 255, 255, 0.06);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--table-head-grad);
 }
 
 .portal-catalog-table thead th a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: inherit;
   text-decoration: none;
 }
@@ -93,19 +160,9 @@ table.portal-catalog-table {
   text-decoration: underline;
 }
 
-.portal-catalog-table tbody td {
-  padding: 7px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  vertical-align: top;
-}
-
-.portal-catalog-table tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.04);
-}
-
 .portal-catalog-table a.portal-catalog-row-link {
-  color: inherit;
-  font-weight: 600;
+  color: var(--info);
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -116,7 +173,7 @@ table.portal-catalog-table {
 .portal-catalog-empty {
   padding: 28px 10px;
   text-align: center;
-  opacity: 0.8;
+  color: var(--text-muted);
 }
 
 .portal-catalog-pagination {
@@ -132,13 +189,17 @@ table.portal-catalog-table {
 .portal-catalog-pagination span.disabled {
   padding: 6px 12px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--field-border);
   text-decoration: none;
-  color: inherit;
+  color: var(--ink);
+}
+
+.portal-catalog-pagination a:hover {
+  border-color: var(--gold);
 }
 
 .portal-catalog-pagination span.disabled {
-  opacity: 0.4;
+  color: var(--text-faint);
 }
 
 .portal-catalog-detail-block {
@@ -159,7 +220,7 @@ dl.portal-catalog-header-fields {
 }
 
 dl.portal-catalog-header-fields dt {
-  opacity: 0.75;
+  color: var(--text-muted);
 }
 
 dl.portal-catalog-header-fields dd {
@@ -179,10 +240,15 @@ dl.portal-catalog-header-fields dd {
 .portal-catalog-bundle-list a {
   padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--field-border);
   font-size: 12.5px;
   text-decoration: none;
-  color: inherit;
+  color: var(--info);
+}
+
+.portal-catalog-bundle-list a:hover {
+  border-color: var(--gold);
+  text-decoration: underline;
 }
 
 /* ---------------------------------------------------------------------------
