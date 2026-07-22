@@ -20,7 +20,9 @@ def _prod_settings(**overrides):
         secret_key="x" * 48,  # longue, non-exemple
         db_pass="un-mot-de-passe-solide-123",
         require_authentication=True,
-        is_https=True,
+        app_is_https=True,
+        public_is_https=True,
+        public_base_url="https://exemple.tld",
         secure_cookies=True,
         enable_hsts=True,
         allowed_networks=["127.0.0.1/32", "192.168.1.0/24"],
@@ -67,7 +69,8 @@ def test_auth_disabled_in_production_is_error():
 
 
 def test_http_in_production_is_error():
-    errors, _ = check(_prod_settings(is_https=False))
+    # Surface intranet (défaut) : APSYS_APP_BASE_URL non HTTPS.
+    errors, _ = check(_prod_settings(app_is_https=False))
     assert any("HTTPS" in e for e in errors)
 
 
@@ -141,8 +144,60 @@ def test_portal_example_password_is_warning():
 
 def test_non_production_relaxes_https_and_cookies():
     # Hors production, HTTPS/cookies sécurisés ne sont pas imposés.
-    errors, _ = check(_prod_settings(is_production=False, is_https=False, secure_cookies=False))
+    errors, _ = check(
+        _prod_settings(is_production=False, app_is_https=False, secure_cookies=False)
+    )
     assert errors == []
+
+
+# ---------------------------------------------------------------------------
+# P1-1 (durcissement post-audit externe 2026-07-22) : HTTPS PAR SURFACE.
+# Constat confirmé : `Settings.base_url`/`is_https` combinaient intranet et
+# public, si bien qu'un intranet HTTP passait le validateur dès que le public
+# était HTTPS (et inversement). `check()` doit désormais consulter
+# `app_is_https` en surface intranet et `public_is_https` en surface publique,
+# indépendamment l'un de l'autre.
+# ---------------------------------------------------------------------------
+
+
+def test_matrix_intranet_https_public_https_passes():
+    errors, _ = check(_prod_settings(app_is_https=True, public_is_https=True))
+    assert errors == []
+    errors, _ = check(
+        _public_settings(app_is_https=True, public_is_https=True), surface="public"
+    )
+    assert errors == []
+
+
+def test_matrix_intranet_http_public_https_intranet_validator_refuses():
+    # Le cas du constat : APSYS_APP_BASE_URL=http://… + APSYS_PUBLIC_BASE_URL=
+    # https://… ne doit plus tromper le validateur INTRANET.
+    errors, _ = check(_prod_settings(app_is_https=False, public_is_https=True))
+    assert any("APP_BASE_URL" in e and "HTTPS" in e for e in errors)
+
+
+def test_matrix_intranet_https_public_http_public_validator_refuses():
+    errors, _ = check(
+        _public_settings(app_is_https=True, public_is_https=False, public_base_url="http://exemple.tld"),
+        surface="public",
+    )
+    assert any("PUBLIC_BASE_URL" in e and "HTTPS" in e for e in errors)
+
+
+def test_matrix_public_base_url_absent_intranet_ok():
+    # Intranet seul configuré (public_base_url absente) : la surface intranet
+    # ne doit rien exiger côté public.
+    errors, _ = check(_prod_settings(app_is_https=True, public_is_https=False, public_base_url=None))
+    assert errors == []
+
+
+def test_matrix_public_base_url_absent_public_surface_errors():
+    # La même absence, mais évaluée en surface publique en prod : erreur
+    # explicite (pas un simple HTTPS manquant silencieux).
+    errors, _ = check(
+        _public_settings(public_is_https=False, public_base_url=None), surface="public"
+    )
+    assert any("PUBLIC_BASE_URL" in e and "absente" in e for e in errors)
 
 
 # ---------------------------------------------------------------------------

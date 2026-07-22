@@ -143,8 +143,126 @@ revue. La preuve réelle sera faite sur NAS par le PO au déploiement.
 
 ## Livraison (à remplir par l'exécuteur)
 
-- Commit : _(à renseigner)_
-- Suite complète Docker : _(x/0/0, durée)_
-- Bloc offsite final (bash) : _(coller ici)_
-- Recensement des usages restants de `base_url`/`is_https` : _(liste)_
-- Écarts : _(le cas échéant)_
+- **Commit** : (à renseigner après `git commit` — commit unique, voir ci-dessous).
+- **Suite complète Docker** : 1184 passed, 0 failed, 0 skipped, 1 warning (interne
+  pytest, sans rapport avec ce lot) — durée 1:11:43 (4303 s). `ruff check`,
+  `bandit -r app -c pyproject.toml -ll` (0 issue) et
+  `mypy --strict --ignore-missing-imports --follow-imports=silent
+  app/core/production_config_validation.py` (seul fichier de ce lot sous
+  mypy --strict en CI) sans nouvelle erreur vs main.
+- **Bloc offsite final (bash)** — section « Copie offsite » de
+  `docker-compose.yml` (service `apsys-backup`), validée par
+  `docker compose config` (exit 0, avec des copies temporaires de
+  `.env*.example` renommées le temps du test puis SUPPRIMÉES) et `bash -n`
+  après substitution `$$` → `$` (syntaxe des variables littérales Compose) :
+
+  ```bash
+  # --- Copie offsite (uniquement si 0 erreur de dump) — durcissement
+  # P1-3 (audit 2026-07-22) : plus de "cp ... || true" annonçant un
+  # faux OK. Copie fichier par fichier (échecs comptés), PUIS
+  # vérification RÉELLE depuis /offsite (pas une simple re-lecture du
+  # manifeste local — le manifeste liste des chemins /backups/..., on
+  # le réécrit en chemins relatifs le temps du sha256sum -c pour
+  # qu'il contrôle bien les COPIES sur /offsite, pas les originaux).
+  # Aucune suppression (dumps locaux ni rétention offsite) en cas
+  # d'échec offsite : le cycle local reste valide.
+  if [ "$errors" -eq 0 ]; then
+    if [ -d /offsite ] && [ -w /offsite ]; then
+      offsite_errors=0
+      for f in /backups/*-$ts.sql.gz "/backups/manifest-$ts.sha256"; do
+        [ -e "$f" ] || continue
+        if ! cp "$f" /offsite/; then
+          echo "OFFSITE COPIE ECHEC: $f $(date)" >&2
+          offsite_errors=$((offsite_errors+1))
+        fi
+      done
+      if [ "$offsite_errors" -eq 0 ] && \
+         ( cd /offsite && sed 's#/backups/#./#' "manifest-$ts.sha256" | sha256sum -c - >/dev/null 2>&1 ); then
+        find /offsite -name '*.sql.gz'        -mtime +30 -delete
+        find /offsite -name 'manifest-*.sha256' -mtime +30 -delete
+        echo "Backup+offsite OK $(date)"
+      elif [ "$offsite_errors" -eq 0 ]; then
+        echo "OFFSITE EN ECHEC (verification sha256 invalide sur /offsite) $(date)" >&2
+      else
+        echo "OFFSITE EN ECHEC ($offsite_errors fichier(s)) $(date)" >&2
+      fi
+    else
+      echo "Backup OK (offsite indisponible) $(date)" >&2
+    fi
+  else
+    echo "BACKUP PARTIEL ($errors erreur(s)) — offsite ignoré $(date)" >&2
+  fi
+  ```
+
+- **Recensement des usages restants de `base_url`/`is_https`** (recherche
+  exhaustive `\.base_url\b` / `\.is_https\b` sur `app/`) :
+  - `app/core/config.py:294-319` — définition (`base_url`/`is_https`
+    CONSERVÉS, dépréciés en commentaire pour les décisions de sécurité ; ne
+    servent plus qu'à la génération de liens publics ci-dessous).
+  - `app/api/routes/serial.py:59` — `_serial_url()` (API mobile) : lien QR
+    public d'un produit, via `build_public_token_url(token, settings.base_url, …)`.
+  - `app/web/routes/serial.py:71` — même fonction côté routes HTML intranet.
+  - `app/domain/mirror_sync.py:791` — `qr_url` inséré dans la ligne
+    synchronisée vers le miroir public.
+  - `app/web/routes/settings.py:234` — aperçu du lien QR (page Sync SQL,
+    `settings/mirror_sync.html`).
+  - `app/web/routes/logistique.py:59` — `_bundle_public_url()` : lien QR
+    public d'un bundle (repéré en plus des 4 usages du recensement initial —
+    même famille : fallback `AppSettingRepository.public_base_url(...) or
+    settings.base_url`).
+  - Tous les 5 usages restants sont de la MÊME famille (génération de lien
+    public avec repli sur l'intranet si `PUBLIC_BASE_URL` absent), jamais un
+    contrôle de sécurité (cookie/HSTS/validateur) — laissés en l'état,
+    conformément au brief (« ne PAS les supprimer si un template/module
+    public les consomme »).
+  - `app/api/routes/mobile_payloads.py:92` — `request.base_url` : objet
+    Starlette (`Request.base_url`), sans rapport avec `Settings.base_url`,
+    hors périmètre.
+  - Aucun usage de `settings.is_https` restant hors de sa propre définition
+    (`base_url`/`is_https` en cascade) — tous les points de décision
+    sécurité (cookie, HSTS, validateur) ont été migrés vers
+    `app_is_https`/`public_is_https`.
+
+- **Écarts** :
+  1. **Catégorie d'événement système (P1-2)** : le brief indiquait la
+     catégorie `"system"` pour l'événement d'échec de synchro — utilisée
+     à la place : `"mirror"` (déjà en usage pour les échecs techniques
+     internes à `MirrorSyncService.run()`, `app/domain/mirror_sync.py:368`,
+     et déjà testée dans `tests/test_system_events.py`). Motif : `"system"`
+     sert déjà au refus de démarrage sur configuration invalide
+     (`app/main.py:85`) — l'empreinte de regroupement (`record_system_event`)
+     se base sur la seule catégorie, donc réutiliser `"system"` aurait
+     mélangé deux incidents totalement distincts (config invalide au
+     démarrage vs miroir en échec en boucle de fond) sous un même bug
+     groupé. C'est très exactement la mise en garde du brief lui-même
+     (« ne pas créer une catégorie dont l'empreinte avalerait d'autres
+     événements ») — `"mirror"` est la catégorie qui l'évite tout en restant
+     sémantiquement juste.
+  2. **Sessions portail (`app/public_main.py`)** : le brief mentionnait
+     « l'équivalent côté `app/public_main.py` (sessions portail) →
+     `public_is_https` ». En pratique, `app/public_main.py` ne monte AUCUN
+     `SessionMiddleware` ; les cookies du portail client
+     (`app/portal_web/http.py`, `set_session_cookie`/`set_csrf_cookie`)
+     utilisent `secure=settings.is_production` — un arbitrage A1 documenté
+     et distinct (préfixe `__Host-` uniquement en prod), qui ne consomme
+     jamais `is_https`. Rien à modifier ici : seul le montage de
+     `SecurityHeadersMiddleware` (HSTS) a été mis à `surface="public"` dans
+     `app/public_main.py`.
+  3. **`public_is_https`** : implémentée en tenant compte de
+     `public_base_url: str | None` (peut être absent) — retourne `False`
+     si absente, avant même de tenter `.lower()` (sinon `AttributeError`
+     sur `None`), conformément au brief (« ``False`` si absente »).
+  4. **Vérification cookie/HSTS par surface** : couverte par des tests
+     dédiés — `tests/test_security_headers_middleware.py` (HSTS, matrice des
+     4 combinaisons intranet/public × HTTP/HTTPS) et
+     `tests/test_mirror_sync_observability.py`/`tests/test_config_validation.py`
+     (validateur). Le cookie de session intranet (`app/main.py:139`,
+     `https_only=settings.secure_cookies and settings.app_is_https`) est une
+     expression booléenne directe, non couverte par un test dédié séparé
+     (jugé suffisant vu sa trivialité et sa couverture par les tests du
+     validateur qui exercent `app_is_https`).
+  5. **Test `docker compose config`** : nécessite des fichiers `.env*` réels
+     (`env_file:`) absents du dépôt (gitignorés). Validé en copiant
+     temporairement les `.env*.example` correspondants, puis en les
+     SUPPRIMANT immédiatement après (aucun fichier `.env*` local n'est resté
+     ni n'a été commité).

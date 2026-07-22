@@ -30,7 +30,9 @@ def _settings(*, is_production: bool, **overrides) -> SimpleNamespace:
         secret_key="x" * 48,
         db_pass="un-mot-de-passe-solide-123",
         require_authentication=True,
-        is_https=True,
+        app_is_https=True,
+        public_is_https=True,
+        public_base_url="https://exemple.tld",
         secure_cookies=True,
         enable_hsts=True,
         allowed_networks=["127.0.0.1/32", "192.168.1.0/24"],
@@ -81,7 +83,7 @@ def test_main_lifespan_error_message_lists_every_bad_variable(monkeypatch):
     """Plusieurs erreurs simultanées → message actionnable listant CHAQUE variable."""
     import app.main as main_module
 
-    bad = _settings(is_production=True, secure_cookies=False, is_https=False)
+    bad = _settings(is_production=True, secure_cookies=False, app_is_https=False)
     monkeypatch.setattr(main_module, "settings", bad)
 
     with pytest.raises(ConfigValidationError) as exc_info:
@@ -110,7 +112,7 @@ def test_main_lifespan_dev_mode_strictly_unaffected(monkeypatch):
     import app.main as main_module
 
     dev_with_bad_secret = _settings(
-        is_production=False, secret_key="trop-court", secure_cookies=False, is_https=False
+        is_production=False, secret_key="trop-court", secure_cookies=False, app_is_https=False
     )
     monkeypatch.setattr(main_module, "settings", dev_with_bad_secret)
     monkeypatch.setattr(main_module, "validate_main_schema", lambda: None)

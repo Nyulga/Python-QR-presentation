@@ -5,9 +5,12 @@ d'erreurs. Le serveur expose une application intranet unique.
 """
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 import asyncio
 import logging
+import re
+import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -125,7 +128,7 @@ app = FastAPI(
     redoc_url="/redoc" if not settings.is_production else None,
 )
 
-app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+app.add_middleware(SecurityHeadersMiddleware, settings=settings, surface="intranet")
 app.add_middleware(PrivateNetworkMiddleware, settings=settings)
 app.add_middleware(
     SessionMiddleware,
@@ -133,7 +136,7 @@ app.add_middleware(
     session_cookie="innled_session",
     max_age=settings.session_max_age_seconds,
     same_site="lax",
-    https_only=settings.secure_cookies and settings.is_https,
+    https_only=settings.secure_cookies and settings.app_is_https,
 )
 
 if settings.allowed_hosts:
@@ -178,8 +181,24 @@ app.add_middleware(
 )
 
 
+# Durcissement P1-2 (observabilite synchro miroir) : redaction minimale d'un
+# message d'exception avant persistance/journalisation — jamais de DSN
+# (mysql+pymysql://user:pass@host/db) ni de "cle=valeur" sensible.
+_DSN_CREDENTIALS_RE = re.compile(r"://[^\s/@]+:[^\s/@]+@")
+_MIRROR_SECRET_KV_RE = re.compile(
+    r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key)\b\s*[:=]\s*[^\s,;&]+"
+)
+
+
+def _redact_sync_failure_message(message: str) -> str:
+    text = _DSN_CREDENTIALS_RE.sub("://***redacted***@", str(message or ""))
+    text = _MIRROR_SECRET_KV_RE.sub(lambda m: f"{m.group(1)}=***redacted***", text)
+    return text[:500]
+
+
 def _run_mirror_sync_once() -> None:
     db = SessionLocal()
+    started_at = time.monotonic()
     try:
         settings_repo = AppSettingRepository(db)
         result = MirrorSyncService(db, settings).run_configured()
@@ -197,7 +216,40 @@ def _run_mirror_sync_once() -> None:
             apply_auto_grant_after_mirror_sync(result)
     except Exception as exc:  # pragma: no cover - le job ne doit pas couper l'app
         db.rollback()
-        logger.warning("Synchronisation SQL miroir ignoree: %s", exc.__class__.__name__)
+        duration_seconds = round(time.monotonic() - started_at, 3)
+        message_redacted = _redact_sync_failure_message(str(exc))
+        logger.exception("Synchronisation SQL miroir en echec: %s", exc.__class__.__name__)
+        # Categorie "mirror" (pas "system") : "system" sert deja au refus de
+        # demarrage sur config invalide (leçon mission rattachement — deux
+        # incidents distincts sous la meme empreinte de categorie se
+        # regrouperaient a tort, cf. record_system_event).
+        record_system_event(
+            "mirror",
+            f"Synchronisation miroir en echec (boucle de fond) : {exc.__class__.__name__}",
+            severity="warning",
+            metadata={
+                "classe": exc.__class__.__name__,
+                "message": message_redacted,
+                "duree_s": duration_seconds,
+            },
+        )
+        # Persistance best-effort de l'echec dans app_settings, dans une
+        # SESSION NEUVE (la session courante `db` vient d'echouer/rollback) —
+        # un echec de CETTE ecriture ne doit jamais faire tomber la boucle.
+        try:
+            failure_db = SessionLocal()
+            try:
+                AppSettingRepository(failure_db).set_mirror_sync_result(
+                    "error",
+                    f"{exc.__class__.__name__}: {message_redacted}",
+                    {},
+                    None,
+                )
+                failure_db.commit()
+            finally:
+                failure_db.close()
+        except Exception:  # pragma: no cover - persistance best-effort
+            logger.exception("Persistance de l'echec de synchro miroir impossible.")
     finally:
         db.close()
 
@@ -226,6 +278,61 @@ async def health():
             status_code=503,
         )
     return {"status": "ok", "database": "ok"}
+
+
+@app.get("/health/ready", include_in_schema=False)
+async def health_ready():
+    """Readiness (P1-2) : base principale joignable ET, si la synchro miroir
+    est activee, dernier succes plus recent que 2x l'intervalle configure.
+    ``/health`` (sonde Docker/compose) reste INCHANGE — cette route est
+    additive, jamais consommee par le healthcheck existant.
+    """
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return JSONResponse(
+            {"status": "degraded", "database": "unreachable"},
+            status_code=503,
+        )
+
+    db = SessionLocal()
+    try:
+        sync_settings = AppSettingRepository(db).mirror_sync_settings()
+    finally:
+        db.close()
+
+    if not sync_settings.get("enabled"):
+        return {"status": "ok", "database": "ok", "mirror": "not_configured"}
+
+    threshold_seconds = max(60, int(settings.mirror_sync_interval_hours * 3600)) * 2
+    last_success_at = str(sync_settings.get("last_success_at") or "")
+    age_seconds: float | None = None
+    if last_success_at:
+        try:
+            last_success = datetime.fromisoformat(last_success_at)
+            if last_success.tzinfo is None:
+                last_success = last_success.replace(tzinfo=timezone.utc)
+            age_seconds = (datetime.now(timezone.utc) - last_success).total_seconds()
+        except ValueError:
+            age_seconds = None
+
+    if age_seconds is None or age_seconds > threshold_seconds:
+        return JSONResponse(
+            {
+                "status": "degraded",
+                "database": "ok",
+                "mirror": "stale",
+                "mirror_age_seconds": (round(age_seconds) if age_seconds is not None else None),
+            },
+            status_code=503,
+        )
+    return {
+        "status": "ok",
+        "database": "ok",
+        "mirror": "ok",
+        "mirror_age_seconds": round(age_seconds),
+    }
 
 
 @app.get("/manifest.json", include_in_schema=False)

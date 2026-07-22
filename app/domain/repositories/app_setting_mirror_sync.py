@@ -24,6 +24,10 @@ class MirrorSyncSettingsMixin:
         "last_status": "",
         "last_message": "",
         "last_counts": {},
+        # Durcissement P1-2 : horodatage du DERNIER SUCCÈS uniquement (distinct
+        # de last_run_at, posé à chaque tentative) — sert de base au calcul de
+        # fraîcheur de `/health/ready`.
+        "last_success_at": "",
     }
 
     def mirror_sync_settings(self) -> dict[str, Any]:
@@ -65,8 +69,11 @@ class MirrorSyncSettingsMixin:
         user: User | None = None,
     ) -> None:
         current = self.mirror_sync_settings()
-        current["last_run_at"] = utc_now().isoformat()
+        now = utc_now().isoformat()
+        current["last_run_at"] = now
         current["last_status"] = status[:40]
         current["last_message"] = message[:500]
         current["last_counts"] = counts or {}
+        if status == "ok":
+            current["last_success_at"] = now
         self.set(self.MIRROR_SYNC_SETTINGS, json.dumps(current, ensure_ascii=False), user)
