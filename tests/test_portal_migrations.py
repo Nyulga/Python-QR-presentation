@@ -32,8 +32,27 @@ from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 
 def test_portal_chain_head_is_readable():
-    """La chaîne portail est lisible et son head est la révision initiale."""
-    assert sv._script_head(_PORTAL_SCRIPTS) == "0001_portal_initial_schema"
+    """La chaîne portail est lisible et son head est la dernière révision."""
+    assert sv._script_head(_PORTAL_SCRIPTS) == "0002_portal_organization_clients"
+
+
+def test_migration_0002_cree_la_table_de_rattachement():
+    """La table de rattachement est créée par la révision 0002 (garde-fou statique)."""
+    source = (
+        _PORTAL_SCRIPTS / "versions" / "0002_portal_organization_clients.py"
+    ).read_text(encoding="utf-8")
+    assert "CREATE TABLE portal_organization_clients" in source
+    assert 'down_revision: str | None = "0001_portal_initial_schema"' in source
+
+
+def test_table_de_rattachement_hors_required_portal_tables():
+    """``portal_organization_clients`` est VOLONTAIREMENT hors du required public.
+
+    Elle n'est lue que par l'intranet (apsys_portal_admin) : l'exiger côté public
+    recréerait l'angle mort information_schema de la leçon 2026-07-21 (table sans
+    GRANT public masquée → validation de schéma au boot public en échec à tort).
+    """
+    assert "portal_organization_clients" not in sv.REQUIRED_PORTAL_TABLES
 
 
 def test_required_portal_tables_covered_by_initial_revision():
@@ -124,6 +143,9 @@ def test_portal_migrations_full_lifecycle(monkeypatch):
                     ).scalars()
                 )
             assert sv.REQUIRED_PORTAL_TABLES <= tables
+            # Migration 0002 : la table de rattachement est bien créée à head,
+            # même si elle reste hors du required public (lue par le seul intranet).
+            assert "portal_organization_clients" in tables
             assert "users" not in tables, "la chaîne portail ne doit rien créer d'intranet"
             assert "mirror_public_product_sheets" not in tables, (
                 "la chaîne portail ne doit rien créer du miroir"
@@ -146,6 +168,7 @@ def test_portal_migrations_full_lifecycle(monkeypatch):
                     ).scalars()
                 )
             assert not (sv.REQUIRED_PORTAL_TABLES & remaining)
+            assert "portal_organization_clients" not in remaining
         finally:
             engine.dispose()
     finally:

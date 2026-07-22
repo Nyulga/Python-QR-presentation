@@ -8,6 +8,7 @@ mots de passe, ni sessions, ni logs internes complets.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import text
@@ -141,6 +142,56 @@ class MirrorSyncService:
             "sensitive": True,
         },
     }
+    # Liste blanche des colonnes de bon de livraison publiées au miroir (Lot 3).
+    # ``scope`` = « header » (en-tête du bon) ou « line » (colonne par produit).
+    # Le n° de BL (``serial``) est TOUJOURS publié (identité du document, figure
+    # sur le papier du client) : structurel, il n'est pas une colonne cochable.
+    # Les colonnes logistiques DYNAMIQUES du snapshot sont gérées à part (par id
+    # de champ, cf. ``delivery_note_custom_field_ids``). OPT-IN : liste blanche
+    # entièrement vide (aucune de ces colonnes + aucun champ logistique) = aucune
+    # publication BL (cf. ``_sync_public_delivery_notes``).
+    PUBLIC_DELIVERY_NOTE_FIELDS: dict[str, dict[str, Any]] = {
+        "order_number": {
+            "label": "Numero de commande",
+            "source": "delivery_notes.order_number",
+            "scope": "header",
+        },
+        "date": {
+            "label": "Date du bon",
+            "source": "delivery_notes.created_at",
+            "scope": "header",
+        },
+        "product_count": {
+            "label": "Nombre de produits",
+            "source": "delivery_notes.product_count",
+            "scope": "header",
+        },
+        "bundle_count": {
+            "label": "Nombre de bundles",
+            "source": "delivery_notes.bundle_count",
+            "scope": "header",
+        },
+        "product_family": {
+            "label": "Produit",
+            "source": "snapshot.rows[].product_family",
+            "scope": "line",
+        },
+        "sous_ensemble": {
+            "label": "Sous-ensemble",
+            "source": "snapshot.rows[].sous_ensemble",
+            "scope": "line",
+        },
+        "reference_code": {
+            "label": "Reference",
+            "source": "snapshot.rows[].reference_code",
+            "scope": "line",
+        },
+        "reference_designation": {
+            "label": "Designation",
+            "source": "snapshot.rows[].reference_designation",
+            "scope": "line",
+        },
+    }
 
     LEGACY_MIRROR_TABLES = (
         "mirror_product_custom_field_values",
@@ -160,6 +211,9 @@ class MirrorSyncService:
     def __init__(self, source_db: Session, settings: Settings) -> None:
         self.source_db = source_db
         self.settings = settings
+        # Couples (série, client) réels des produits publiés au dernier ``run``
+        # réussi — consommés par l'auto-grant portail (mission « rattachement »).
+        self._published_products: list[dict[str, str]] = []
 
     @classmethod
     def clean_datasets(cls, datasets: list[str]) -> list[str]:
@@ -212,7 +266,47 @@ class MirrorSyncService:
             clean.insert(0, "product_serial")
         return clean
 
-    def clean_custom_field_ids(self, custom_field_ids: list[int]) -> list[int]:
+    @classmethod
+    def clean_public_delivery_note_fields(cls, fields: list[str]) -> list[str]:
+        """Filtre les colonnes de bon de livraison à publier (Lot 3).
+
+        OPT-IN strict : contrairement aux fiches/bundles, AUCUNE clé n'est
+        forcée — une liste vide reste vide (le n° de BL est publié
+        structurellement par la synchro, pas via cette liste blanche). Un champ
+        ``sensitive`` (aucun aujourd'hui) resterait exclu côté serveur, comme
+        pour ``clean_public_fields``.
+        """
+        clean: list[str] = []
+        for value in fields:
+            field = str(value or "").strip()
+            if (
+                field in cls.PUBLIC_DELIVERY_NOTE_FIELDS
+                and not cls.PUBLIC_DELIVERY_NOTE_FIELDS[field].get("sensitive")
+                and field not in clean
+            ):
+                clean.append(field)
+        return clean
+
+    @staticmethod
+    def _parse_delivery_note_snapshot(rows_json: Any) -> dict[str, list[Any]]:
+        """Parse défensif du snapshot ``rows_json`` d'un bon de livraison.
+
+        Retourne toujours ``{"fields", "rows", "bundles"}`` (listes), même sur un
+        JSON corrompu — la synchro ne doit jamais planter sur une donnée source.
+        """
+        try:
+            data = json.loads(str(rows_json or "{}"))
+        except (ValueError, TypeError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        return {
+            "fields": data["fields"] if isinstance(data.get("fields"), list) else [],
+            "rows": data["rows"] if isinstance(data.get("rows"), list) else [],
+            "bundles": data["bundles"] if isinstance(data.get("bundles"), list) else [],
+        }
+
+    def clean_custom_field_ids(self, custom_field_ids: Sequence[str | int]) -> list[int]:
         allowed = {
             int(row["id"])
             for row in self._rows(
@@ -252,12 +346,21 @@ class MirrorSyncService:
 
         engine = self._target_engine()
         counts: dict[str, int] = {}
+        # Point d'accroche post-succès (mission « rattachement portail ») : les
+        # couples (série, client) RÉELS des produits publiés, pour que l'auto-
+        # grant portail pose les droits manquants. Le client est celui du
+        # produit (Serial_Number.client), pas la valeur d'affichage masquée du
+        # miroir — l'auto-grant doit rattacher même si « client » n'est pas un
+        # champ public. Vide si la synchro échoue (grant conditionné au succès).
+        # (Annotation portée par ``__init__`` ; simple réinitialisation ici.)
+        self._published_products = []
         try:
             with engine.begin() as target:
                 self._clear_legacy_tables(target)
                 if "public_product_sheet" in selected:
                     counts["mirror_public_product_sheets"] = self._sync_public_product_sheets(target)
                     counts["mirror_public_bundles"] = self._sync_public_bundles(target)
+                    counts["mirror_public_delivery_notes"] = self._sync_public_delivery_notes(target)
         except SQLAlchemyError as exc:
             # Evenement systeme (Lot 7) : echec technique reel (pas un simple defaut
             # de configuration, deja gere plus haut) -> visible dans le journal des bugs.
@@ -278,6 +381,7 @@ class MirrorSyncService:
             "status": "ok",
             "message": "Synchronisation miroir terminee.",
             "counts": counts,
+            "published_products": self._published_products,
         }
 
     def _target_engine(self):
@@ -469,6 +573,143 @@ class MirrorSyncService:
             rows,
         )
 
+    def _sync_public_delivery_notes(self, target) -> int:
+        """Publie les bons de livraison au miroir selon la liste blanche BL (Lot 3).
+
+        DELETE+INSERT comme les autres tables miroir (le miroir n'exige pas d'ids
+        stables — c'est le PORTAIL qui en dépend, via ``portal_asset_access``).
+        La visibilité multi-tenant est DÉRIVÉE à la lecture (``public_mirror``),
+        jamais matérialisée : ici on publie TOUS les bons ; chaque ligne porte le
+        n° de série produit NORMALISÉ (clé de jointure, jamais affichée).
+
+        OPT-IN : si la liste blanche est entièrement vide (aucune colonne d'en-
+        tête/ligne + aucun champ logistique), les deux tables sont vidées et le
+        compteur vaut 0 — rien ne fuit sans décision explicite du superadmin.
+        """
+        app_settings = AppSettingRepository(self.source_db)
+        public_settings = app_settings.public_product_sheet_settings()
+        note_fields = self.clean_public_delivery_note_fields(
+            public_settings.get("delivery_note_fields", [])
+        )
+        custom_ids = self.clean_custom_field_ids(
+            public_settings.get("delivery_note_custom_field_ids", [])
+        )
+        line_columns_sql = ["delivery_note_id", "normalized_serial", "bundle_serial", "payload_json"]
+        header_columns_sql = ["id", "serial", "payload_json"]
+        if not note_fields and not custom_ids:
+            # Liste blanche vide → publication BL désactivée (tables vidées).
+            self._replace_rows(target, "mirror_public_delivery_note_lines", line_columns_sql, [])
+            return self._replace_rows(target, "mirror_public_delivery_notes", header_columns_sql, [])
+
+        header_keys = [k for k in note_fields if self.PUBLIC_DELIVERY_NOTE_FIELDS[k]["scope"] == "header"]
+        line_keys = [k for k in note_fields if self.PUBLIC_DELIVERY_NOTE_FIELDS[k]["scope"] == "line"]
+
+        # Libellés des champs logistique cochés (colonnes de ligne dynamiques) —
+        # requête directe sur la source (jamais le rows_json brut). Un champ
+        # devenu inactif n'a pas de libellé ici : il est ignoré (non publié).
+        custom_labels: dict[int, str] = {}
+        if custom_ids:
+            for row in self._rows(
+                "SELECT id, label FROM product_custom_fields WHERE is_active = 1"
+            ):
+                field_id = int(row["id"])
+                if field_id in custom_ids:
+                    custom_labels[field_id] = str(row.get("label") or "")
+        custom_columns = [(fid, custom_labels[fid]) for fid in custom_ids if fid in custom_labels]
+
+        # Descripteurs de colonnes de ligne (ordre + libellés) : publiés dans
+        # l'en-tête pour que le Lot 4 rende les colonnes sans deviner les libellés.
+        line_columns = [
+            {"key": key, "label": self.PUBLIC_DELIVERY_NOTE_FIELDS[key]["label"]}
+            for key in line_keys
+        ] + [{"key": f"custom_{fid}", "label": label} for fid, label in custom_columns]
+
+        notes = self._rows(
+            """
+            SELECT id, serial, order_number, product_count, bundle_count,
+                   created_at, rows_json
+            FROM delivery_notes
+            ORDER BY id
+            """
+        )
+        header_rows: list[dict[str, Any]] = []
+        line_rows: list[dict[str, Any]] = []
+        for note in notes:
+            snapshot = self._parse_delivery_note_snapshot(note.get("rows_json"))
+            header_value_by_key = {
+                "order_number": str(note.get("order_number") or ""),
+                "date": str(note.get("created_at") or ""),
+                "product_count": str(int(note.get("product_count") or 0)),
+                "bundle_count": str(int(note.get("bundle_count") or 0)),
+            }
+            header_payload = {
+                "header_fields": [
+                    {
+                        "key": key,
+                        "label": self.PUBLIC_DELIVERY_NOTE_FIELDS[key]["label"],
+                        "value": header_value_by_key.get(key, ""),
+                    }
+                    for key in header_keys
+                ],
+                "line_columns": line_columns,
+                # Métadonnées des bundles du bon : le Lot 4 filtre à la lecture les
+                # bundles dont ≥1 produit est accessible (dérivé de bundle_serial
+                # côté lignes). On ne publie QUE le n° de bundle (lien vers la
+                # fiche bundle) + le nombre de produits ; PAS le label (= n° de
+                # commande), dont l'exposition reste gouvernée par la fiche bundle
+                # elle-même (réglage `bundle_show_order_number`) — sinon on
+                # contournerait ce réglage ici.
+                "bundles": [
+                    {
+                        "serial": str(bundle.get("serial") or ""),
+                        "count": int(bundle.get("count") or 0),
+                    }
+                    for bundle in snapshot["bundles"]
+                    if isinstance(bundle, dict) and str(bundle.get("serial") or "")
+                ],
+            }
+            header_rows.append(
+                {
+                    "id": int(note["id"]),
+                    "serial": str(note.get("serial") or ""),
+                    "payload_json": json.dumps(header_payload, ensure_ascii=False),
+                }
+            )
+            for line in snapshot["rows"]:
+                if not isinstance(line, dict):
+                    continue
+                raw_serial = str(line.get("serial") or "").strip()
+                if not raw_serial:
+                    continue
+                raw_values = line.get("values")
+                values = raw_values if isinstance(raw_values, dict) else {}
+                line_value_by_key = {
+                    "product_family": str(line.get("product_family") or ""),
+                    "sous_ensemble": str(line.get("sous_ensemble") or ""),
+                    "reference_code": str(line.get("reference_code") or ""),
+                    "reference_designation": str(line.get("reference_designation") or ""),
+                }
+                payload_values: dict[str, str] = {
+                    key: line_value_by_key.get(key, "") for key in line_keys
+                }
+                for fid, _label in custom_columns:
+                    payload_values[f"custom_{fid}"] = str(values.get(str(fid), "") or "")
+                bundle_serial = str(line.get("bundle_serial") or "").strip()
+                line_rows.append(
+                    {
+                        "delivery_note_id": int(note["id"]),
+                        # Clé de jointure multi-tenant : NORMALISÉE, jamais affichée.
+                        "normalized_serial": self._serial_key(raw_serial),
+                        "bundle_serial": bundle_serial or None,
+                        "payload_json": json.dumps({"values": payload_values}, ensure_ascii=False),
+                    }
+                )
+
+        # Lignes d'abord (aucune FK inter-tables au miroir), puis en-têtes : le
+        # compteur exposé = nombre de bons publiés.
+        self._replace_rows(target, "mirror_public_delivery_note_lines", line_columns_sql, line_rows)
+        return self._replace_rows(target, "mirror_public_delivery_notes", header_columns_sql, header_rows)
+
     def _sync_public_product_sheets(self, target) -> int:
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
@@ -510,6 +751,13 @@ class MirrorSyncService:
             ORDER BY p.id
             """
         )
+        # Point d'accroche post-succès (auto-grant portail) : série + client
+        # RÉELS de chaque produit publié, indépendamment des champs choisis pour
+        # l'affichage public. Capturé ici, exposé par ``run`` en cas de succès.
+        self._published_products = [
+            {"serial": str(row.get("serial") or ""), "client": str(row.get("client") or "")}
+            for row in rows
+        ]
         custom_values = self._custom_values_for_public_sheet(selected_custom_ids)
         # Distributeur SAV du client (v2.60.0) : index chargé une fois. Résolu par
         # produit pour router le bouton SAV public sans jamais exposer le client.

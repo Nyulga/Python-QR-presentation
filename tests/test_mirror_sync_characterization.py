@@ -56,6 +56,50 @@ def test_clean_public_bundle_fields_forces_product_serial_first():
 
 
 # ---------------------------------------------------------------------------
+# Liste blanche des bons de livraison (Lot 3) — opt-in strict
+# ---------------------------------------------------------------------------
+
+
+def test_clean_delivery_note_fields_empty_stays_empty():
+    """Opt-in : aucune clé forcée (contrairement aux fiches/bundles)."""
+    assert MirrorSyncService.clean_public_delivery_note_fields([]) == []
+
+
+def test_clean_delivery_note_fields_keeps_known_dedups_drops_unknown():
+    result = MirrorSyncService.clean_public_delivery_note_fields(
+        ["order_number", "bidon", "order_number", "product_family", "", None]  # type: ignore[list-item]
+    )
+    assert result == ["order_number", "product_family"]
+
+
+def test_clean_delivery_note_fields_preserves_selection_order():
+    result = MirrorSyncService.clean_public_delivery_note_fields(
+        ["reference_code", "date", "order_number"]
+    )
+    assert result == ["reference_code", "date", "order_number"]
+
+
+def test_parse_delivery_note_snapshot_defensive_on_garbage():
+    """Un JSON corrompu ne fait jamais planter la synchro : listes vides."""
+    parsed = MirrorSyncService._parse_delivery_note_snapshot("{ not json")
+    assert parsed == {"fields": [], "rows": [], "bundles": []}
+    parsed_none = MirrorSyncService._parse_delivery_note_snapshot(None)
+    assert parsed_none == {"fields": [], "rows": [], "bundles": []}
+
+
+def test_parse_delivery_note_snapshot_extracts_lists():
+    raw = (
+        '{"fields": [{"id": 1, "label": "Lot"}], '
+        '"rows": [{"serial": "AA0001"}], '
+        '"bundles": [{"serial": "BND-1", "count": 2}], "junk": 5}'
+    )
+    parsed = MirrorSyncService._parse_delivery_note_snapshot(raw)
+    assert parsed["fields"] == [{"id": 1, "label": "Lot"}]
+    assert parsed["rows"] == [{"serial": "AA0001"}]
+    assert parsed["bundles"] == [{"serial": "BND-1", "count": 2}]
+
+
+# ---------------------------------------------------------------------------
 # Helpers de formatage (purs)
 # ---------------------------------------------------------------------------
 

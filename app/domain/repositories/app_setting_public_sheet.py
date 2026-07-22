@@ -29,6 +29,12 @@ class PublicSheetSettingsMixin:
             "date_fab",
         ],
         "bundle_show_order_number": True,
+        # Bons de livraison publiés au miroir (Lot 3) : OPT-IN explicite — vide
+        # par défaut, rien ne fuit sans décision du superadmin. Liste blanche vide
+        # (aucune colonne d'en-tête/ligne + aucun champ logistique) = tables
+        # miroir BL vides (cf. ``MirrorSyncService._sync_public_delivery_notes``).
+        "delivery_note_fields": [],
+        "delivery_note_custom_field_ids": [],
     }
 
     def public_product_sheet_settings(self) -> dict[str, Any]:
@@ -77,6 +83,26 @@ class PublicSheetSettingsMixin:
         settings["bundle_show_order_number"] = bool(
             settings.get("bundle_show_order_number", True)
         )
+        delivery_note_fields = settings.get("delivery_note_fields", [])
+        if isinstance(delivery_note_fields, list):
+            settings["delivery_note_fields"] = [
+                str(value or "").strip()[:80]
+                for value in delivery_note_fields
+                if str(value or "").strip()
+            ]
+        else:
+            settings["delivery_note_fields"] = []
+        dn_custom_ids = settings.get("delivery_note_custom_field_ids", [])
+        clean_dn_custom_ids: list[int] = []
+        if isinstance(dn_custom_ids, list):
+            for value in dn_custom_ids:
+                try:
+                    field_id = int(str(value or "0").strip() or "0")
+                except ValueError:
+                    field_id = 0
+                if field_id > 0 and field_id not in clean_dn_custom_ids:
+                    clean_dn_custom_ids.append(field_id)
+        settings["delivery_note_custom_field_ids"] = clean_dn_custom_ids
         return settings
 
     def set_public_product_sheet_settings(
@@ -86,15 +112,11 @@ class PublicSheetSettingsMixin:
         bundle_fields: list[str],
         user: User,
         bundle_show_order_number: bool = True,
+        delivery_note_fields: list[str] | None = None,
+        delivery_note_custom_field_ids: list[int] | None = None,
     ) -> None:
-        clean_custom_ids: list[int] = []
-        for value in custom_field_ids:
-            try:
-                field_id = int(str(value or "0").strip() or "0")
-            except ValueError:
-                field_id = 0
-            if field_id > 0 and field_id not in clean_custom_ids:
-                clean_custom_ids.append(field_id)
+        clean_custom_ids = self._clean_field_ids(custom_field_ids)
+        clean_dn_custom_ids = self._clean_field_ids(delivery_note_custom_field_ids or [])
         clean = {
             "fields": [
                 str(value or "").strip()[:80]
@@ -108,5 +130,23 @@ class PublicSheetSettingsMixin:
                 if str(value or "").strip()
             ],
             "bundle_show_order_number": bool(bundle_show_order_number),
+            "delivery_note_fields": [
+                str(value or "").strip()[:80]
+                for value in (delivery_note_fields or [])
+                if str(value or "").strip()
+            ],
+            "delivery_note_custom_field_ids": clean_dn_custom_ids,
         }
         self.set(self.PUBLIC_PRODUCT_SHEET_SETTINGS, json.dumps(clean, ensure_ascii=False), user)
+
+    @staticmethod
+    def _clean_field_ids(field_ids: list[int]) -> list[int]:
+        clean: list[int] = []
+        for value in field_ids:
+            try:
+                field_id = int(str(value or "0").strip() or "0")
+            except ValueError:
+                field_id = 0
+            if field_id > 0 and field_id not in clean:
+                clean.append(field_id)
+        return clean

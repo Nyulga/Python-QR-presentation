@@ -7,6 +7,13 @@
 >
 > Fiche mission complète (arbitrages, plan de lots) :
 > `docs/ai/missions/MISSION_ESPACE_CLIENT_PORTAIL.md`.
+>
+> **Étendu par la mission « rattachement automatique portail ↔ fiches
+> client »** (2026-07-22, migration portail 0002 + migration miroir 0004) :
+> §2/§7bis (séquence de déploiement à 2 migrations), §3bis (rattachement des
+> fiches client), §3ter (réglage de publication des bons de livraison), §6
+> (dépannage étendu). Fiche mission complète : voir
+> `docs/ai/missions/MISSION_PORTAIL_RATTACHEMENT_CLIENTS.md`.
 
 ## 1. Résumé architecture
 
@@ -39,34 +46,56 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
 1. **Sauvegarde** complète des bases existantes (principale + miroir) avant
    toute opération — la base portail est neuve, rien à sauvegarder pour elle
    la première fois.
-2. **Provisionner** les comptes SQL portail et la base `apsys_qr_portal`
+2. **Construire TOUTES les images** AVANT toute migration :
+   ```bash
+   docker compose build
+   ```
+   ⚠️ Piège connu (mémoire PO, constaté sur d'autres migrations) : un
+   `docker compose run --rm portal-migrate upgrade` sur une image `migrate`
+   PAS reconstruite rejoue l'ancien code de migration — invisible tant que la
+   révision cible n'est pas dans l'image. Reconstruire systématiquement avant
+   tout `upgrade`, même quand seule une migration a changé.
+3. **Provisionner** les comptes SQL portail et la base `apsys_qr_portal`
    (`database/provisioning/01_create_accounts.sql.example` §7 — DÉJÀ inclus
    dans le modèle : `apsys_portal_public`, `apsys_portal_admin`,
    `apsys_portal_migrator`, extension du compte `apsys_qr_backup`).
    ⚠️ Les GRANT **par table** du §7b (`apsys_portal_public`) ne peuvent être
-   exécutés qu'APRÈS l'étape 3 (MariaDB refuse un grant par table sur une
+   exécutés qu'APRÈS l'étape 4 (MariaDB refuse un grant par table sur une
    table inexistante, ERROR 1146) : jouer le `CREATE USER` et les grants par
    base maintenant, puis rejouer le bloc §7b une fois la migration passée.
-3. **Migrer** la base portail :
+4. **Migrer les DEUX chaînes concernées, dans cet ordre** (mission
+   « rattachement », 2026-07-22 — la migration portail 0002 pose la table de
+   rattachement, la migration miroir 0004 pose les tables BL ; aucune
+   dépendance entre les deux, mais l'ordre ci-dessous correspond à celui
+   validé en recette) :
    ```bash
-   docker compose run --rm portal-migrate upgrade
+   docker compose run --rm portal-migrate upgrade          # → 0002 (portal_organization_clients)
    docker compose run --rm portal-migrate validate-schema
+   docker compose run --rm mirror-migrate upgrade           # → 0004 (mirror_public_delivery_notes(_lines))
+   docker compose run --rm mirror-migrate validate-schema
    ```
-4. **Configurer** les variables `APSYS_PORTAL_DB_*` dans `.env` (compte
+   Un déploiement qui n'active QUE le portail (première mise en service, sans
+   cette mission) s'arrête à la migration `portal-migrate` seule — la
+   migration miroir 0004 est déjà comprise dans la chaîne `alembic/mirror`
+   habituelle (§7 de `docs/PROD_CHECKLIST.md`), rien de spécifique à activer.
+5. **Configurer** les variables `APSYS_PORTAL_DB_*` dans `.env` (compte
    `apsys_portal_admin`, lu par l'intranet) et `.env.public` (compte
    `apsys_portal_public`, lu par l'app publique) — voir modèles
    `.env.production.example` / `.env.public.production.example`.
-5. **Redéployer** l'application publique (`apsys-qr-public`) — au démarrage,
+6. **Redéployer** l'application publique (`apsys-qr-public`) — au démarrage,
    si `APSYS_PORTAL_DB_*` est configuré, elle **refuse de démarrer** tant que
    la base portail n'est pas migrée à `head` (règle F6 étendue, même logique
    que pour le miroir). Redéployer aussi l'intranet (`apsys-qr`) pour activer
-   la section Administration → Accès clients.
-6. **Vérifier les QR existants** (`/p/{token}`, `/b/{token}`) — non-régression
+   la section Administration → Accès clients (dont le rattachement de fiches
+   client, §3bis) et l'écran « Sync SQL » (réglage BL, §3ter).
+7. **Vérifier les QR existants** (`/p/{token}`, `/b/{token}`) — non-régression
    critique : cette mission n'y touche pas, mais la vérifier reste la première
    preuve qu'un déploiement n'a rien cassé.
-7. **Créer une entreprise de test**, un compte de test, attribuer un produit de
-   test (Administration → Accès clients) et **valider le scénario terrain**
-   complet ci-dessous avant d'ouvrir à un vrai client.
+8. **Créer une entreprise de test**, rattacher une fiche client de test
+   (§3bis), attribuer/laisser l'auto-grant poser un produit de test à la
+   prochaine synchro miroir, cocher a minima une colonne dans le réglage BL
+   (§3ter) et **valider le scénario terrain** complet ci-dessous avant
+   d'ouvrir à un vrai client.
 
 ## 3. Scénario de validation terrain (bout en bout)
 
@@ -95,6 +124,75 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
       client (revérification à chaque affichage, pas de cache).
 - [ ] Superadmin : désactiver l'entreprise → le client ne peut plus se
       connecter (message générique, identique à un identifiant inconnu).
+- [ ] Rattacher une fiche client (§3bis) → à la synchro miroir suivante, le
+      produit expédié à ce nom de client apparaît **automatiquement** dans
+      l'onglet Produits de l'espace client, **sans passer par « Accès
+      clients »** (critère d'acceptation §1 de la fiche mission).
+- [ ] Cocher au moins une colonne du réglage BL (§3ter) → le bon de livraison
+      de l'expédition ci-dessus apparaît dans l'onglet Bons de livraison, avec
+      son détail (lignes accessibles, lien vers la fiche produit).
+- [ ] Trier/filtrer une liste (Produits ou BL), imprimer la vue filtrée
+      (aperçu avant impression navigateur) → seules les lignes filtrées sont
+      imprimées, sans les éléments de navigation.
+
+## 3bis. Rattachement des fiches client (mission « rattachement »)
+
+Depuis la fiche entreprise (Administration → Accès clients → une entreprise),
+bloc « Fiches client rattachées » :
+
+- **Rattacher** : sélectionner une fiche du registre `clients` **actif**
+  (aucune saisie libre — évite les fautes de frappe qui casseraient le
+  rapprochement). Plusieurs fiches peuvent être rattachées à la même
+  entreprise (utile pour les variantes d'orthographe d'un même client dans
+  l'historique des expéditions).
+- **Retirer** : désactive le rattachement (`is_active = 0`), ne supprime rien.
+  ⚠️ **Retirer un rattachement ne révoque PAS les droits produits déjà posés**
+  par les synchros précédentes (décision PO §2.3 de la fiche mission) — pour
+  couper l'accès à des produits déjà visibles, révoquer chaque accès
+  individuellement (comme aujourd'hui) ou désactiver l'entreprise entière.
+- **Provenance** (colonne badge sur le tableau des produits/bundles
+  attribués) : « Synchro » = posé automatiquement par une synchro miroir
+  réussie (`source_sync_reference` renseigné) ; « Manuel » = attribué à la
+  main (comme avant cette mission). Les deux se cumulent normalement — un
+  produit manuel n'est jamais touché par l'auto-grant, une révocation
+  manuelle n'est jamais réactivée par la synchro suivante.
+- **Effet différé** : un rattachement ne pose aucun droit tout seul — il ne
+  produit d'effet qu'à la **prochaine synchro miroir réussie** (automatique,
+  ou déclenchée manuellement depuis Réglages → Sync SQL → « Enregistrer et
+  synchroniser maintenant », lien présent sur la fiche entreprise). Un échec
+  de synchro ne pose aucun droit (pas de synchro partielle).
+- **Événement système** : chaque synchro qui pose au moins un droit produit
+  un événement `system` (catégorie, niveau info) avec le décompte de droits
+  posés — visible dans Administration → Journal des bugs/événements. Un
+  décompte à 0 après un rattachement fraîchement créé signifie qu'aucun
+  produit du miroir ne porte encore ce nom de client exact (attendre la
+  prochaine expédition, ou vérifier l'orthographe exacte dans la fiche
+  produit).
+
+## 3ter. Réglage de publication des bons de livraison (BL)
+
+Réglages → Sync SQL, bloc dédié aux bons de livraison (même principe que la
+fiche publique produit/bundle) :
+
+- **Opt-in strict, défaut = rien de coché** : tant qu'aucune case n'est
+  cochée (ni colonne fixe, ni champ logistique dynamique), **aucun BL n'est
+  publié au miroir** — les tables miroir BL restent vides et l'onglet Bons de
+  livraison de l'espace client est vide pour tout le monde, sans erreur.
+- **Colonnes fixes cochables** : n° de commande, date du bon, nombre de
+  produits, nombre de bundles (en-tête) ; produit, sous-ensemble, référence,
+  désignation (par ligne de produit expédié).
+- **Champs logistique dynamiques** : les mêmes champs que ceux capturés à
+  l'expédition (« Logistique » affichés), cochables un par un — un champ
+  logistique désactivé depuis sa création n'est plus publié même s'il reste
+  coché ici (ignoré silencieusement).
+- **N° de BL toujours publié** : structurel, pas une case à cocher — c'est
+  l'identifiant du document qui figure déjà sur le papier remis au client.
+- **Filtrage multi-tenant à la LECTURE, pas à la publication** : la synchro
+  publie tous les BL selon la liste blanche choisie ; c'est la lecture côté
+  espace client qui ne montre que les BL dont au moins un produit est
+  accessible à l'entreprise connectée (et, dans le détail d'un BL, seulement
+  les lignes accessibles). Aucune donnée supplémentaire n'est donc exposée en
+  cochant une case ici — seule la liste des colonnes POSSIBLES change.
 
 ## 4. Sécurité — points non négociables (rappel)
 
@@ -139,6 +237,11 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
 | Attribution refusée « Produit introuvable » alors que le produit existe | Numéro de série mal normalisé (espaces, casse) ou produit soft-supprimé (`deleted_at` non nul) | Vérifier le numéro exact dans l'intranet (fiche produit) ; un produit dans la corbeille n'est pas attribuable |
 | Client bloqué après plusieurs échecs de connexion | Verrouillage anti-bruteforce (5 échecs / 15 min, en mémoire) | Attendre l'expiration du verrou, ou superadmin → réinitialiser le mot de passe (lève aussi le verrou) |
 | Recherche client toujours « introuvable » après une attribution fraîche | Cache navigateur/proxy improbable (en-têtes `no-store` déjà posés) ; plus probable : série mal saisie à l'attribution, ou fiche miroir pas encore synchronisée pour un produit tout juste créé | Vérifier la synchro miroir (Réglages intranet → « Synchroniser maintenant ») puis retester |
+| Un produit rattaché par son client n'apparaît **toujours pas** côté client après une synchro réussie | (a) Orthographe du nom de client en base ≠ orthographe rattachée (la normalisation gère casse/espaces, pas les fautes de frappe/abréviations différentes) ; (b) le rattachement vient d'être créé mais aucune synchro n'a encore tourné depuis ; (c) le droit a été révoqué manuellement (la synchro ne le réactive JAMAIS, décision PO §2.3) | Vérifier le nom exact du client sur la fiche produit vs. le(s) nom(s) rattachés (§3bis) ; relancer une synchro manuelle ; si révoqué intentionnellement, le re-poser à la main (Accès clients) plutôt que via un nouveau rattachement |
+| Onglet Bons de livraison vide pour TOUS les clients | Liste blanche BL entièrement vide (§3ter) — comportement attendu, opt-in strict | Cocher au moins une colonne dans Réglages → Sync SQL, section BL, puis synchroniser |
+| Onglet Bons de livraison vide pour UN client en particulier (d'autres clients voient les leurs) | Aucun produit de ce client n'apparaît encore dans un BL publié (le BL n'est visible que si ≥1 de ses lignes porte un produit accessible à l'entreprise) — pas un bug, c'est le filtrage multi-tenant attendu | Vérifier qu'un produit du client a bien été expédié dans un BL ET que ce client a bien un droit actif sur au moins un produit de ce BL |
+| Log « Auto-grant portail post-synchro indisponible : passage ignoré » | Best-effort STRICT (la synchro miroir ne doit jamais échouer à cause du portail) — cause possible : base portail temporairement injoignable, ou conflit de verrou (gap-lock MariaDB théorique entre deux synchros simultanées, cf. revue Lot 1) | Isolé et rare : la synchro suivante répare seule (idempotence), aucune action requise. **Si ce warning apparaît de façon RÉPÉTÉE** (plusieurs synchros de suite), vérifier la connectivité/l'état de la base portail — signal d'un problème sous-jacent, pas un bruit normal |
+| `docker compose run --rm mirror-migrate upgrade` échoue sur la révision 0004 alors que 0001-0003 sont déjà passées | Image `mirror-migrate` non reconstruite après avoir tiré le code de cette mission (piège §2 étape 2 ci-dessus) | `docker compose build` (toutes les images) puis relancer `mirror-migrate upgrade` |
 
 ## 7. Dette opérationnelle connue
 

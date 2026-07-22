@@ -124,6 +124,74 @@
     {% endif %}
   </div>
 
+  {# ═══ Fiches client rattachées (Lot 2) ═══ #}
+  <div class="ds-panel">
+    <h2 class="pf-card__title">Fiches client rattachées</h2>
+    <p class="ds-muted-sm">
+      Les droits d'accès se posent automatiquement à la prochaine synchro
+      miroir pour les produits déjà expédiés à ces fiches client —
+      <a href="/settings/mirror-sync">déclencher la synchronisation</a>.
+    </p>
+
+    <form method="post" action="/admin/portal/organizations/{{ organization.id }}/clients" class="ds-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <select name="client_name" required>
+        <option value="" disabled selected>Choisir une fiche client…</option>
+        {% for client in available_clients %}
+          <option value="{{ client.nom }}">{{ client.nom }}</option>
+        {% endfor %}
+      </select>
+      <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">link</span>
+        Rattacher
+      </button>
+    </form>
+
+    {% if not client_mappings %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">info</span>
+        Aucune fiche client rattachée.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>Fiche client</th>
+              <th>Forme normalisée</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mapping in client_mappings %}
+              <tr>
+                <td>{{ mapping.client_name }}</td>
+                <td class="ds-muted-sm"><code>{{ mapping.client_name_normalized }}</code></td>
+                <td>
+                  {% if mapping.is_active %}
+                    <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Actif</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>Retiré</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if mapping.is_active %}
+                    <form method="post" action="/admin/portal/clients/{{ mapping.id }}/deactivate" data-confirm="Retirer le rattachement à « {{ mapping.client_name }} » ? Les droits déjà posés ne sont pas révoqués.">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="organization_id" value="{{ organization.id }}">
+                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Retirer</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
   {# ═══ Produits et bundles attribués ═══ #}
   <div class="ds-panel">
     <h2 class="pf-card__title">Produits et bundles attribués</h2>
@@ -155,6 +223,7 @@
               <th>Type</th>
               <th>Numéro de série</th>
               <th>Statut</th>
+              <th>Provenance</th>
               <th>Attribué le</th>
               <th></th>
             </tr>
@@ -169,6 +238,13 @@
                     <span class="pg-chip pg-chip-ok"><span class="pg-chip-dot"></span>Actif</span>
                   {% else %}
                     <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>Révoqué</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if access.source_sync_reference %}
+                    <span class="pg-chip pg-chip-gray" title="{{ access.source_sync_reference }}">Synchro</span>
+                  {% else %}
+                    <span class="pg-chip pg-chip-gray">Manuel</span>
                   {% endif %}
                 </td>
                 <td class="ds-muted-sm">{% if access.granted_at %}{{ access.granted_at | local_datetime }}{% else %}—{% endif %}</td>

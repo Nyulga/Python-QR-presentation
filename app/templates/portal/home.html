@@ -7,8 +7,10 @@
    (spec §9.4) remplace le contenu principal au Lot 4.
    ========================================================================= #}
 {% extends "base.html" %}
+{% import "portal/_nav.html" as nav %}
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/portal-catalog.css?v=1.0.0">
 {% endblock %}
 
 {% block content %}
@@ -24,6 +26,8 @@
         <h1>{{ organization_name or "Espace client" }}</h1>
         <p class="product-hero-subtitle">Connect&eacute; en tant que <strong>{{ account_username }}</strong></p>
       </header>
+
+      {{ nav.portal_nav("home") }}
 
       <div class="product-sheet-body">
         {% if password_changed %}

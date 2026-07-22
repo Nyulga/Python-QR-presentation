@@ -101,6 +101,7 @@ def portal_engine_for_test(portal_url, monkeypatch):
             "portal_sessions",
             "portal_asset_access",
             "portal_accounts",
+            "portal_organization_clients",
             "portal_organizations",
         ):
             conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608 — nom de table constant
@@ -192,6 +193,17 @@ def _seed_bundle(factory, serial: str) -> None:
     db = factory()
     try:
         db.add(Bundle(serial=serial))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _seed_client(factory, nom: str) -> None:
+    from app.domain.models import Client
+
+    db = factory()
+    try:
+        db.add(Client(nom=nom, actif=True))
         db.commit()
     finally:
         db.close()
@@ -656,3 +668,150 @@ def test_deux_creations_sans_recharger_aucun_mot_de_passe_perdu(admin_client):
     shown = first_view + "\n" + second_view
     assert "premier" in shown and "second" in shown
     assert "Mot de passe temporaire pour" not in third_view  # les deux consommés
+
+
+# ---------------------------------------------------------------------------
+# Rattachement de fiches client (Lot 2)
+# ---------------------------------------------------------------------------
+
+
+def test_rattachement_fiche_client_reussit(admin_client):
+    client, factory = _as_superadmin(admin_client)
+    _seed_client(factory, "KAISER")
+    org_id = _setup_org(client)
+
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    resp = client.post(
+        f"/admin/portal/organizations/{org_id}/clients",
+        data={"client_name": "KAISER", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    detail = client.get(resp.headers["location"])
+    assert "rattachée" in detail.text
+    assert "KAISER" in detail.text
+    assert "kaiser" in detail.text  # forme normalisée affichée
+
+
+def test_rattachement_fiche_client_inconnue_refusee(admin_client):
+    client, _factory = _as_superadmin(admin_client)
+    org_id = _setup_org(client)
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    resp = client.post(
+        f"/admin/portal/organizations/{org_id}/clients",
+        data={"client_name": "INCONNU", "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    detail = client.get(resp.headers["location"])
+    assert "introuvable" in detail.text
+    assert "Aucune fiche client rattachée" in detail.text
+
+
+def test_rattachement_reajout_idempotent_reactive(admin_client):
+    """Retirer puis rattacher à nouveau le MÊME nom réactive (ON DUPLICATE KEY)."""
+    client, factory = _as_superadmin(admin_client)
+    _seed_client(factory, "KAISER")
+    org_id = _setup_org(client)
+
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    client.post(
+        f"/admin/portal/organizations/{org_id}/clients",
+        data={"client_name": "KAISER", "csrf_token": csrf},
+    )
+    detail = client.get(f"/admin/portal/organizations/{org_id}")
+    mapping_id_match = re.search(r"/admin/portal/clients/(\d+)/deactivate", detail.text)
+    assert mapping_id_match
+    mapping_id = mapping_id_match.group(1)
+
+    csrf = _extract_csrf(detail.text)
+    resp = client.post(
+        f"/admin/portal/clients/{mapping_id}/deactivate",
+        data={"organization_id": str(org_id), "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    after_removal = client.get(resp.headers["location"])
+    assert "Retiré</span>" in after_removal.text
+
+    csrf = _extract_csrf(after_removal.text)
+    client.post(
+        f"/admin/portal/organizations/{org_id}/clients",
+        data={"client_name": "KAISER", "csrf_token": csrf},
+    )
+    reactivated = client.get(f"/admin/portal/organizations/{org_id}")
+    assert "Actif</span>" in reactivated.text
+
+
+def test_retrait_rattachement_dune_autre_entreprise_refuse(admin_client):
+    client, factory = _as_superadmin(admin_client)
+    _seed_client(factory, "KAISER")
+    _create_organization(client, "USAP")
+    _create_organization(client, "AUTRE")
+    index = client.get("/admin/portal").text
+    org_a = _extract_org_id(index, "USAP")
+    org_b = _extract_org_id(index, "AUTRE")
+
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_a}")
+    client.post(
+        f"/admin/portal/organizations/{org_a}/clients",
+        data={"client_name": "KAISER", "csrf_token": csrf},
+    )
+    detail_a = client.get(f"/admin/portal/organizations/{org_a}")
+    mapping_id_match = re.search(r"/admin/portal/clients/(\d+)/deactivate", detail_a.text)
+    assert mapping_id_match
+    mapping_id = mapping_id_match.group(1)
+
+    # Tentative de retrait depuis le contexte de l'AUTRE entreprise : refusée.
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_b}")
+    resp = client.post(
+        f"/admin/portal/clients/{mapping_id}/deactivate",
+        data={"organization_id": str(org_b), "csrf_token": csrf},
+        follow_redirects=False,
+    )
+    detail_b = client.get(resp.headers["location"])
+    assert "introuvable ou déjà retiré" in detail_b.text
+
+    # Toujours actif côté A.
+    still_active = client.get(f"/admin/portal/organizations/{org_a}")
+    assert "Actif</span>" in still_active.text
+
+
+def test_rattachement_rbac_operateur_refuse(admin_client):
+    client, factory = admin_client
+    _seed_user(factory, "op_mapping_test", "Sup3r-Secret-Pwd!", "operateur")
+    if not _login(client, "op_mapping_test", "Sup3r-Secret-Pwd!"):
+        pytest.skip("CSRF token introuvable dans le HTML de la page d'accueil")
+    resp = client.post(
+        "/admin/portal/organizations/1/clients",
+        data={"client_name": "KAISER", "csrf_token": "invalide"},
+        follow_redirects=False,
+    )
+    assert resp.status_code in (403, 419)
+
+
+def test_provenance_manuel_vs_synchro_affichee(admin_client, portal_url):
+    client, factory = _as_superadmin(admin_client)
+    _seed_product(factory, "MUZA-000189")
+    org_id = _setup_org(client)
+    csrf = _csrf_from_page(client, f"/admin/portal/organizations/{org_id}")
+    client.post(
+        f"/admin/portal/organizations/{org_id}/assets",
+        data={"asset_type": "product", "serial": "MUZA-000189", "csrf_token": csrf},
+    )
+    detail = client.get(f"/admin/portal/organizations/{org_id}")
+    assert ">Manuel<" in detail.text
+    assert ">Synchro<" not in detail.text
+
+    from sqlalchemy import text as sql_text
+
+    engine = create_engine(portal_url, pool_pre_ping=True)
+    with engine.begin() as conn:
+        conn.execute(
+            sql_text(
+                "UPDATE portal_asset_access SET source_sync_reference = 'mirror-sync test' "
+                "WHERE organization_id = :org"
+            ),
+            {"org": org_id},
+        )
+    engine.dispose()
+
+    after = client.get(f"/admin/portal/organizations/{org_id}")
+    assert ">Synchro<" in after.text

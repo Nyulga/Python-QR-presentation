@@ -24,6 +24,7 @@ from sqlalchemy.engine import Engine
 from app.application.portal.asset_access import PortalAssetAccessService
 from app.application.portal.audit import PortalAuditService
 from app.application.portal.authentication import PortalAuthenticationService
+from app.application.portal.catalog import PortalCatalogService
 from app.application.portal.sessions import PortalSessionService
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimiter
@@ -32,7 +33,10 @@ from app.domain.portal_db import portal_engine
 from app.domain.public_mirror import (
     read_public_assets,
     read_public_bundle,
+    read_public_delivery_note_detail,
+    read_public_delivery_notes_for_serials,
     read_public_product,
+    read_public_products_for_serials,
 )
 from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepository
 from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
@@ -56,6 +60,18 @@ class PortalWebServices:
     search_session_limiter: RateLimiter
     search_ip_limiter: RateLimiter
     asset_view_session_limiter: RateLimiter
+    # Listes catalogue (Lot 4) : limiteurs DÉDIÉS par route (budgets
+    # indépendants), même patron défensif que les limiteurs ci-dessus —
+    # refus AVANT tout accès base, réponses génériques.
+    products_list_session_limiter: RateLimiter
+    products_list_ip_limiter: RateLimiter
+    delivery_notes_list_session_limiter: RateLimiter
+    delivery_notes_list_ip_limiter: RateLimiter
+    delivery_note_detail_session_limiter: RateLimiter
+    delivery_note_detail_ip_limiter: RateLimiter
+    # Catalogue Produits / BL (Lot 4) : agrège les droits d'accès + les
+    # lecteurs miroir ci-dessous (tri/filtre/pagination serveur).
+    catalog: PortalCatalogService
     # Lecteurs de fiches MIROIR (Lot 4) : la fiche portail réutilise les données
     # de la fiche QR publique. Injectables (tests / évolutions) ; par défaut,
     # les lecteurs réels de app/domain/public_mirror.py. La résolution se fait
@@ -73,6 +89,12 @@ def build_portal_web_services(engine: Engine, settings: Settings) -> PortalWebSe
     access_repo = SqlPortalAssetAccessRepository(engine)
     organizations = SqlPortalOrganizationRepository(engine)
     audit = PortalAuditService(SqlPortalAuditRepository(engine))
+    catalog = PortalCatalogService(
+        access_repo,
+        read_products=read_public_products_for_serials,
+        read_delivery_notes=read_public_delivery_notes_for_serials,
+        read_delivery_note_detail=read_public_delivery_note_detail,
+    )
     return PortalWebServices(
         authentication=PortalAuthenticationService(
             accounts,
@@ -111,6 +133,31 @@ def build_portal_web_services(engine: Engine, settings: Settings) -> PortalWebSe
             settings.portal_asset_view_session_attempts,
             settings.portal_asset_view_session_window_seconds,
         ),
+        products_list_session_limiter=RateLimiter(
+            settings.portal_catalog_list_session_attempts,
+            settings.portal_catalog_list_session_window_seconds,
+        ),
+        products_list_ip_limiter=RateLimiter(
+            settings.portal_catalog_list_ip_attempts,
+            settings.portal_catalog_list_ip_window_seconds,
+        ),
+        delivery_notes_list_session_limiter=RateLimiter(
+            settings.portal_catalog_list_session_attempts,
+            settings.portal_catalog_list_session_window_seconds,
+        ),
+        delivery_notes_list_ip_limiter=RateLimiter(
+            settings.portal_catalog_list_ip_attempts,
+            settings.portal_catalog_list_ip_window_seconds,
+        ),
+        delivery_note_detail_session_limiter=RateLimiter(
+            settings.portal_delivery_note_detail_session_attempts,
+            settings.portal_delivery_note_detail_session_window_seconds,
+        ),
+        delivery_note_detail_ip_limiter=RateLimiter(
+            settings.portal_delivery_note_detail_ip_attempts,
+            settings.portal_delivery_note_detail_ip_window_seconds,
+        ),
+        catalog=catalog,
     )
 
 

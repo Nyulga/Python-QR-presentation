@@ -1,5 +1,183 @@
 # Changelog
 
+## 1.27.1
+
+**test/docs(portail) : recette d'acceptation par routes réelles + doc ops (mission « rattachement », Lot 5 — dernier lot).**
+
+Clôture la mission « rattachement automatique portail ↔ fiches client » :
+aucune nouvelle fonctionnalité, uniquement la preuve du parcours d'acceptation
+et la documentation d'exploitation NAS.
+
+- **Recette d'acceptation** (`tests/test_recette_acceptance_portail_rattachement.py`) :
+  rejoue le §7 de la fiche mission PAR ROUTES HTTP RÉELLES — deux `TestClient`
+  réels (`app.main` intranet + `app.public_main` portail client) sur TROIS
+  bases MariaDB réelles (principale, portail migrée à head 0002, miroir migrée
+  à head 0004, testcontainers). Parcours complet : création entreprise +
+  rattachement fiche client par POST réel (Lot 2) → synchro miroir RÉELLE via
+  `POST /settings/mirror-sync` (produits + BL, liste blanche opt-in cochée,
+  auto-grant Lot 1 déclenché) → connexion espace client (mot de passe
+  temporaire → changement forcé) → liste Produits (tri/filtre/pagination) →
+  liste Bons de livraison → détail BL → fiche produit par id opaque → révocation
+  manuelle par route réelle puis re-synchro (preuve que l'auto-grant ne
+  réactive jamais un droit révoqué). Vérifie aussi : colonne sensible
+  (`commentaire`) rejetée même soumise (F7), colonnes BL non cochées absentes
+  du HTML, produit d'un client non rattaché invisible (multi-tenant),
+  anti-énumération sur un BL inexistant, présence de la feuille de style
+  `@media print`.
+- **`docs/database/PORTAL_CLIENT_OPERATIONS.md` étendu** : §2 (séquence de
+  déploiement à 2 migrations, portail 0002 + miroir 0004, rappel
+  `docker compose build` avant toute migration), §3bis (exploitation du
+  rattachement de fiches client — rattacher/retirer, badge provenance,
+  sémantique additive), §3ter (réglage de publication des BL — opt-in, défaut
+  rien de coché), §6 (dépannage étendu : produit non rattaché malgré synchro,
+  BL absents, warning auto-grant post-synchro répété).
+- **`docs/PROD_CHECKLIST.md` §7bis** : renvoi vers la doc ops pour le détail
+  des étapes ajoutées par cette mission (aucune commande nouvelle — la
+  migration miroir 0004 est déjà comprise dans `mirror-migrate upgrade`
+  existant du §7, la migration portail 0002 dans `portal-migrate upgrade`
+  existant du §7bis).
+- **Brouillon de PR** (`docs/ai/PR_DRAFT_PORTAIL_RATTACHEMENT.md`) : titre,
+  résumé des 5 lots avec SHAs, impacts déploiement, plan de test — le PO ouvre
+  la PR une fois le quota GitHub Actions réinitialisé (2026-08-01).
+- Aucun changement de comportement applicatif. Aucun nouveau privilège SQL.
+
+## 1.27.0
+
+**feat(portail) : espace client — listes Produits / Bons de livraison, tri, impression (mission « rattachement », Lot 4).**
+
+L'espace client (`/client`) gagne deux nouveaux onglets consommant les
+données publiées par les Lots 1-3 : le client authentifié peut désormais
+parcourir TOUS ses produits accessibles et TOUS ses bons de livraison
+(bundles et produits seuls), avec tri/filtre/recherche serveur limités aux
+colonnes publiées et une vue imprimable de la liste filtrée courante.
+
+- **Onglet Produits** (`GET /client/products`) : tableau des produits
+  accessibles à l'entreprise (`portal_asset_access.list_for_organization`),
+  colonnes = liste blanche publiée au miroir (`mirror_public_product_sheets`,
+  nouveau lecteur `read_public_products_for_serials`) ; tri par colonne,
+  recherche plein-texte sur les colonnes affichées, pagination 50 ; lien fiche
+  par `portal_asset_id` opaque (jamais la série en URL).
+- **Onglet Bons de livraison** (`GET /client/delivery-notes`) : tableau des BL
+  visibles (`read_public_delivery_notes_for_serials`, Lot 3), mêmes règles
+  tri/filtre/pagination, colonne « produits accessibles ».
+- **Détail BL** (`GET /client/delivery-notes/{serial}`) : le n° de BL est
+  PUBLIABLE en URL (contrairement à une série produit) ; lignes accessibles
+  seules, liens produits/bundles par id opaque, redirection générique si
+  inaccessible/inexistant. Extension mineure du lecteur Lot 3
+  (`read_public_delivery_note_detail`) : chaque ligne porte désormais
+  `normalized_serial` en interne — résolu en `portal_asset_id` puis RETIRÉ
+  avant tout rendu (le Lot 3 lui-même est inchangé au niveau filtrage/sécurité).
+- **Impression** : CSS `@media print` sur la même page (liste filtrée
+  courante, pas de PDF serveur, pas d'export Excel).
+- **Sécurité** : nouveaux `RateLimiter` session+IP dédiés aux listes et au
+  détail (mêmes réglages `§11` que les routes existantes), GET/query params
+  sans CSRF, aucune série produit en clair en URL/HTML (seuls les
+  `portal_asset_id` opaques sortent).
+- Nouveau service applicatif `PortalCatalogService`
+  (`app/application/portal/catalog.py`) : agrège droits + lecteurs miroir,
+  tri/filtre/pagination en mémoire — aucune écriture, domaine/ports respectés.
+
+## 1.26.0
+
+**feat(portail) : publication des bons de livraison au miroir public (mission « rattachement », Lot 3).**
+
+Les bons de livraison peuvent désormais être publiés au miroir public derrière
+une liste blanche de colonnes DÉDIÉE (même philosophie que la fiche publique :
+le client ne verra QUE ce qui est coché), pour alimenter l'espace client
+(onglet « Bons de livraison », Lot 4). Ce lot livre la DONNÉE + les fonctions de
+lecture multi-tenant ; l'UI client est le Lot 4.
+
+- **Migration miroir 0004** : `mirror_public_delivery_notes` (en-tête : n° BL +
+  colonnes d'en-tête cochées) et `mirror_public_delivery_note_lines` (une ligne
+  par produit, portant le n° de série NORMALISÉ — clé de jointure de visibilité
+  avec `portal_asset_access`, jamais affichée — le `bundle_serial` éventuel et
+  les colonnes de ligne cochées). Ces tables SONT exigées par le validateur
+  (`REQUIRED_MIRROR_TABLES`) : le compte public a déjà `GRANT SELECT` au niveau
+  base miroir (aucun grant nouveau, pas d'angle mort `information_schema`).
+- **Liste blanche BL** : `MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS`
+  (colonnes d'en-tête n° commande / date / compteurs + colonnes de ligne
+  produit / sous-ensemble / référence / désignation) + sélection des colonnes
+  logistiques dynamiques du snapshot (par id de champ). Réglage dans l'écran
+  « Sync SQL » existant, même UX cases à cocher. **Défaut = rien de coché
+  (opt-in explicite)** : liste blanche vide = tables miroir BL vides.
+- **Extension synchro** : `_sync_public_delivery_notes` (DELETE+INSERT comme les
+  autres tables miroir) publie TOUS les bons selon la liste blanche ; le
+  filtrage par entreprise est DÉRIVÉ à la lecture, jamais matérialisé.
+  `rows_json` n'est jamais recopié brut ; `created_by_username` jamais publié.
+- **Lecture multi-tenant** (`app/domain/public_mirror.py`, consommée par le
+  Lot 4) : `read_public_delivery_notes_for_serials` (bons visibles si ≥1 produit
+  accessible) et `read_public_delivery_note_detail` (détail restreint aux lignes
+  accessibles + bundles dont ≥1 produit accessible ; `None` générique
+  anti-énumération pour un bon inaccessible ou inexistant).
+
+Déploiement NAS : ajoute `mirror-migrate upgrade` (0004). Aucun droit SQL
+nouveau, aucune migration portail, aucun changement `.env*`.
+
+## 1.25.0
+
+**feat(portail) : écran de rattachement de fiches client — « Accès clients » (mission « rattachement », Lot 2).**
+
+Le superadmin rattache désormais des fiches client du registre intranet à une
+entreprise portail depuis la page de détail entreprise existante. Aucune
+migration : la table `portal_organization_clients` et son repository (Lot 1)
+existaient déjà — ce lot ajoute la présentation et un mince service
+application.
+
+- **Bloc « Fiches client rattachées »** sur `admin_portal_organization_detail` :
+  liste (nom d'origine + forme normalisée + statut), ajout par sélection dans
+  le registre `clients` ACTIF, retrait (= désactivation du rattachement, pas
+  de suppression — les droits déjà posés ne sont pas révoqués, décision PO §2.3).
+- **Routes** `POST /admin/portal/organizations/{id}/clients` et
+  `POST /admin/portal/clients/{mapping_id}/deactivate` (appartenance
+  organisation vérifiée en base, même garde que les routes voisines).
+- **Provenance visible** : badge « Synchro » / « Manuel » sur chaque produit/
+  bundle attribué, dérivé de `source_sync_reference` / `source_asset_reference`
+  (déjà en base depuis le Lot 1).
+- **Service applicatif** `PortalOrganizationClientService`
+  (`app/application/portal/organization_clients.py`) : normaliseur de nom
+  client INJECTÉ (garde-fou d'architecture respecté, comme l'auto-grant du
+  Lot 1) ; audit `client_mapping.added` / `client_mapping.removed`.
+- Rappel sur la page : les droits se posent à la prochaine synchro miroir, lien
+  vers le déclencheur existant (`/settings/mirror-sync`).
+
+Aucune migration, aucun droit SQL nouveau, aucun changement `.env*`.
+
+## 1.24.0
+
+**feat(portail) : rattachement automatique portail ↔ fiches client — auto-grant post-synchro (mission « rattachement », Lot 1).**
+
+Un produit expédié porte déjà son client (`Serial_Number.client`, stampé à
+l'expédition). Jusqu'ici, rendre ce produit visible dans le portail d'une
+entreprise cliente exigeait une affectation MANUELLE, série par série, dans
+« Accès clients ». Ce lot rend la visibilité AUTOMATIQUE : au passage de la
+synchro miroir, tout produit publié dont le nom de client correspond à un
+rattachement actif d'une entreprise active reçoit son droit d'accès portail.
+
+Périmètre du Lot 1 (socle + comportement, sans UI — l'écran de rattachement
+arrive au Lot 2) :
+- **Migration portail 0002** : table `portal_organization_clients` (rattachement
+  entreprise ↔ noms de fiches client, par nom normalisé, aucune FK inter-bases ;
+  UNIQUE `(organization_id, client_name_normalized)`). Volontairement ABSENTE de
+  `REQUIRED_PORTAL_TABLES` : lue par le seul intranet, jamais par le compte
+  public (évite l'angle mort `information_schema` de la leçon 2026-07-21).
+- **Domaine** : entité `PortalOrganizationClient`, port
+  `PortalOrganizationClientRepositoryPort`, méthode de port `grant_from_sync`
+  (UPSERT ADDITIF : ne réactive jamais un droit révoqué, aucun contrôle
+  d'unicité globale — un produit ré-expédié crée le droit chez le nouveau
+  client sans retirer l'ancien).
+- **Application** : `PortalAutoGrantService` (pur — normaliseur de noms client
+  INJECTÉ, jamais importé, pour respecter le garde-fou d'architecture), audit
+  portail `asset_access.auto_granted` (série masquée), idempotent.
+- **Câblage intranet** (`app/application/settings/portal_auto_grant.py`) branché
+  aux deux déclencheurs de synchro existants (boucle de fond + bouton
+  « synchroniser maintenant ») : best-effort, no-op si portail non configuré ou
+  synchro échouée, événement système `system`/info avec le décompte par run.
+- **Miroir** : `MirrorSyncService.run` expose les couples (série, client) réels
+  publiés (`published_products`) — seul point d'accroche, publication inchangée.
+
+Additif : les affectations manuelles existantes fonctionnent à l'identique, les
+révocations manuelles sont toujours respectées (jamais réactivées par la
+synchro). Aucun nouveau privilège SQL pour `apsys_portal_public`.
 ## 1.23.4
 
 **ui(legacy) : colonne des libellés de la fiche Legacy en navy / texte blanc.**

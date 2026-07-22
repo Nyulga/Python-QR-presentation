@@ -40,6 +40,7 @@ from starlette.responses import RedirectResponse
 from app.application.portal.administration import PortalAccountAdministrationService
 from app.application.portal.asset_access import PortalAssetAccessService
 from app.application.portal.audit import PortalAuditService
+from app.application.portal.organization_clients import PortalOrganizationClientService
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
@@ -47,6 +48,7 @@ from app.domain.portal.errors import (
     AccessNotFoundError,
     AccountNotFoundError,
     AssetAlreadyGrantedError,
+    ClientMappingNotFoundError,
     OrganizationNotFoundError,
     UsernameAlreadyExistsError,
     UsernameInvalidError,
@@ -54,9 +56,13 @@ from app.domain.portal.errors import (
 from app.domain.portal.rules import ASSET_TYPE_PRODUCT, ASSET_TYPES
 from app.domain.portal_db import portal_engine
 from app.domain.repositories.bundle import BundleRepository
+from app.domain.repositories.client import ClientRepository
 from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepository
 from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
 from app.domain.portal_repositories.portal_audit import SqlPortalAuditRepository
+from app.domain.portal_repositories.portal_organization_clients import (
+    SqlPortalOrganizationClientRepository,
+)
 from app.domain.portal_repositories.portal_organizations import SqlPortalOrganizationRepository
 from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 from app.domain.repositories.product import ProductRepository
@@ -81,6 +87,7 @@ def _portal_services():
     access = SqlPortalAssetAccessRepository(engine)
     audit_repo = SqlPortalAuditRepository(engine)
     audit = PortalAuditService(audit_repo)
+    client_mappings = SqlPortalOrganizationClientRepository(engine)
     return {
         "organizations": organizations,
         "accounts": accounts,
@@ -88,6 +95,11 @@ def _portal_services():
         "audit_repo": audit_repo,
         "admin": PortalAccountAdministrationService(organizations, accounts, sessions, audit),
         "assets": PortalAssetAccessService(access, audit),
+        # Normaliseur INJECTÉ (registre intranet) — jamais importé côté application/portal
+        # (garde-fou test_portal_architecture.py) ; cf. docstring organization_clients.py.
+        "client_mappings": PortalOrganizationClientService(
+            client_mappings, audit, normalize_client=ClientRepository.normalize
+        ),
     }
 
 
@@ -275,6 +287,11 @@ async def admin_portal_organization_detail(
             "audit_entries": services["audit_repo"].list_recent(
                 organization_id=organization_id, account_id=None, limit=50
             ),
+            "client_mappings": services["client_mappings"].list_for_organization(
+                organization_id, active_only=False
+            ),
+            # Registre intranet ACTIF (spec Lot 2) : sélection fermée, pas de saisie libre.
+            "available_clients": ClientRepository(db).active(),
             "asset_types": ASSET_TYPES,
             # Affichage UNIQUE (spec §10.1/§13) : lu puis effacé de la session,
             # UNIQUEMENT pour un compte de CETTE page (correctif Lot 6 — keyage
@@ -463,3 +480,81 @@ async def admin_portal_asset_revoke(request: Request, access_id: int, db: Sessio
         user.username, organization_id, access_id,
     )
     return redirect_to(detail_url, msg="Accès révoqué.")
+
+
+# ---------------------------------------------------------------------------
+# Rattachement de fiches client (Lot 2 — l'auto-grant du Lot 1 pose les droits
+# à la synchro miroir suivante ; cette section ne fait QUE la relation).
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/admin/portal/organizations/{organization_id}/clients",
+    name="admin_portal_client_mapping_create",
+)
+async def admin_portal_client_mapping_create(
+    request: Request, organization_id: int, db: Session = Depends(get_db)
+):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = _guard(request, db)
+    if isinstance(user, RedirectResponse):
+        return user
+    services = _portal_services()
+    if services is None:
+        return redirect_to("/admin/portal", msg="Base portail non configurée.")
+
+    detail_url = f"/admin/portal/organizations/{organization_id}"
+    organization = services["organizations"].get_by_id(organization_id)
+    if organization is None:
+        return redirect_to("/admin/portal", msg="Entreprise introuvable.")
+
+    client_name = str(form.get("client_name", "")).strip()
+    if not client_name:
+        return redirect_to(detail_url, msg="Fiche client requise.")
+    # Sélection dans le registre ACTIF uniquement (spec Lot 2 — pas de saisie libre).
+    if ClientRepository(db).by_name(client_name) is None:
+        return redirect_to(detail_url, msg=f"Fiche client « {client_name} » introuvable.")
+
+    try:
+        mapping = services["client_mappings"].attach(
+            organization_id, client_name, acting_user_id=user.id
+        )
+    except ValueError as exc:
+        return redirect_to(detail_url, msg=str(exc))
+    _logger.warning(
+        "portal_client_mapping_created actor=%s organization_id=%s client=%s",
+        user.username, organization_id, mapping.client_name,
+    )
+    return redirect_to(detail_url, msg=f"Fiche « {mapping.client_name} » rattachée.")
+
+
+@router.post(
+    "/admin/portal/clients/{mapping_id}/deactivate",
+    name="admin_portal_client_mapping_deactivate",
+)
+async def admin_portal_client_mapping_deactivate(
+    request: Request, mapping_id: int, db: Session = Depends(get_db)
+):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = _guard(request, db)
+    if isinstance(user, RedirectResponse):
+        return user
+    services = _portal_services()
+    if services is None:
+        return redirect_to("/admin/portal", msg="Base portail non configurée.")
+
+    organization_id = filter_int(form.get("organization_id"))
+    detail_url = f"/admin/portal/organizations/{organization_id}"
+    try:
+        services["client_mappings"].detach(
+            mapping_id, organization_id, acting_user_id=user.id
+        )
+    except ClientMappingNotFoundError:
+        return redirect_to(detail_url, msg="Rattachement introuvable ou déjà retiré.")
+    _logger.warning(
+        "portal_client_mapping_removed actor=%s organization_id=%s mapping_id=%s",
+        user.username, organization_id, mapping_id,
+    )
+    return redirect_to(detail_url, msg="Rattachement retiré.")

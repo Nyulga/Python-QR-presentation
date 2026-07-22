@@ -232,8 +232,8 @@ def test_recette_mirror_chain_upgrade_head_matches_tests_hardcoded_schema(monkey
     2 fixtures de test (``test_mirror_sync_run_integration.py``,
     ``test_public_assets.py`` — leurs commentaires le disent explicitement :
     « le manager ne crée plus la table, la fixture reproduit ce DDL »).
-    Aucun test n'exécutait jamais RÉELLEMENT les 3 migrations
-    ``alembic/mirror/versions/000{1,2,3}`` : une régression dans ces fichiers
+    Aucun test n'exécutait jamais RÉELLEMENT les migrations
+    ``alembic/mirror/versions/000{1,2,3,4}`` : une régression dans ces fichiers
     (ex. syntaxe ``ADD COLUMN IF NOT EXISTS`` invalide sur une version MariaDB
     donnée) serait passée inaperçue indéfiniment, le DDL recopié restant
     fixe. Comblé ici : upgrade réel depuis une base VIERGE, résultat comparé
@@ -294,9 +294,12 @@ def test_recette_mirror_chain_upgrade_head_matches_tests_hardcoded_schema(monkey
                 "mirror_public_product_sheets",
                 "mirror_public_bundles",
                 "mirror_public_family_assets",
+                # Migration 0004 (mission « rattachement », Lot 3) : publication BL.
+                "mirror_public_delivery_notes",
+                "mirror_public_delivery_note_lines",
                 "alembic_version",
             }, tables
-            # public_token (migration 0002) bien présent : preuve que les 3
+            # public_token (migration 0002) bien présent : preuve que les
             # migrations (pas seulement la 0001) s'appliquent proprement en séquence.
             assert "public_token" in sheets_columns
             assert "public_token" in bundles_columns

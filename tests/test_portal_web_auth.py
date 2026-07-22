@@ -25,6 +25,7 @@ from starlette.testclient import TestClient
 from app.application.portal.asset_access import PortalAssetAccessService
 from app.application.portal.audit import PortalAuditService
 from app.application.portal.authentication import PortalAuthenticationService
+from app.application.portal.catalog import PortalCatalogService
 from app.application.portal.sessions import PortalSessionService
 from app.core.rate_limit import RateLimiter
 from app.portal_web import composition
@@ -55,12 +56,21 @@ def make_web_env(
     search_session_attempts: int = 20,
     search_ip_attempts: int = 40,
     asset_view_session_attempts: int = 60,
+    products_list_session_attempts: int = 60,
+    products_list_ip_attempts: int = 120,
+    delivery_notes_list_session_attempts: int = 60,
+    delivery_notes_list_ip_attempts: int = 120,
+    delivery_note_detail_session_attempts: int = 60,
+    delivery_note_detail_ip_attempts: int = 120,
     inactivity_seconds: int = 1800,
     absolute_seconds: int = 28800,
     force_change: bool = False,
     read_product=None,
     read_bundle=None,
     read_assets=None,
+    read_products=None,
+    read_delivery_notes=None,
+    read_delivery_note_detail=None,
 ):
     """Environnement portail en mémoire : 1 entreprise, 2 comptes, limiteurs neufs."""
     clock = MutableClock(datetime(2026, 7, 11, 9, 0, 0))
@@ -89,6 +99,13 @@ def make_web_env(
         password_hash=fake_hash(PASSWORD),
         force_password_change=False,
     )
+    access_repo = FakeAssetAccessRepository()
+    catalog = PortalCatalogService(
+        access_repo,
+        read_products=read_products or (lambda serials: []),
+        read_delivery_notes=read_delivery_notes or (lambda serials: []),
+        read_delivery_note_detail=read_delivery_note_detail or (lambda serial, serials: None),
+    )
     services = PortalWebServices(
         authentication=PortalAuthenticationService(
             accounts,
@@ -105,7 +122,7 @@ def make_web_env(
             absolute_seconds=absolute_seconds,
             clock=clock.now,
         ),
-        assets=PortalAssetAccessService(FakeAssetAccessRepository(), audit, clock=clock.now),
+        assets=PortalAssetAccessService(access_repo, audit, clock=clock.now),
         audit=audit,
         organizations=organizations,
         login_ip_limiter=RateLimiter(login_ip_attempts, 900),
@@ -114,6 +131,13 @@ def make_web_env(
         search_session_limiter=RateLimiter(search_session_attempts, 600),
         search_ip_limiter=RateLimiter(search_ip_attempts, 600),
         asset_view_session_limiter=RateLimiter(asset_view_session_attempts, 600),
+        products_list_session_limiter=RateLimiter(products_list_session_attempts, 600),
+        products_list_ip_limiter=RateLimiter(products_list_ip_attempts, 600),
+        delivery_notes_list_session_limiter=RateLimiter(delivery_notes_list_session_attempts, 600),
+        delivery_notes_list_ip_limiter=RateLimiter(delivery_notes_list_ip_attempts, 600),
+        delivery_note_detail_session_limiter=RateLimiter(delivery_note_detail_session_attempts, 600),
+        delivery_note_detail_ip_limiter=RateLimiter(delivery_note_detail_ip_attempts, 600),
+        catalog=catalog,
         # Lecteurs miroir factices : aucune fiche par défaut (les tests du Lot 4
         # injectent les leurs) — le miroir réel n'est jamais touché ici.
         read_product=read_product or (lambda serial: None),

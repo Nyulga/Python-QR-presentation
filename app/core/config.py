@@ -99,6 +99,20 @@ class Settings(BaseSettings):
     # pas à gêner un usage normal.
     portal_asset_view_session_attempts: int = 60
     portal_asset_view_session_window_seconds: int = 10 * 60
+    # Listes catalogue (GET /client/products, GET /client/delivery-notes,
+    # Lot 4) : pagination/tri/filtre en GET — refus AVANT tout accès base,
+    # même redirection générique que les autres refus de débit (§11).
+    portal_catalog_list_session_attempts: int = 60
+    portal_catalog_list_session_window_seconds: int = 10 * 60
+    portal_catalog_list_ip_attempts: int = 120
+    portal_catalog_list_ip_window_seconds: int = 10 * 60
+    # Détail d'un bon de livraison (GET /client/delivery-notes/{serial}) : le
+    # n° de BL est PUBLIABLE en URL (contrairement à une série produit) mais
+    # le droit est REVÉRIFIÉ à chaque affichage, même patron que la fiche.
+    portal_delivery_note_detail_session_attempts: int = 60
+    portal_delivery_note_detail_session_window_seconds: int = 10 * 60
+    portal_delivery_note_detail_ip_attempts: int = 120
+    portal_delivery_note_detail_ip_window_seconds: int = 10 * 60
     portal_session_inactivity_seconds: int = 30 * 60
     portal_session_absolute_seconds: int = 8 * 60 * 60
     # ------------------------------------------------------------------
