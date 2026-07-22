@@ -24,7 +24,7 @@ coordinateur (Fable 5) consigne les revues.
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `ab069b7` (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
-| 5 — recette + doc ops | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 5)* (v1.27.1) | ✅ Recette dédiée par routes réelles : 1/1 (voir détail ci-dessous) ; suite complète Docker à confirmer par le coordinateur à la revue |
+| 5 — recette + doc ops | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 5)* (v1.27.1) | ✅ **1164 / 0 échec / 0 skip (1 h 00 min 48 s, Docker, suite complète `pytest -q --cov=app`)** |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
 
@@ -345,10 +345,26 @@ applicatif touché.
     d'intégration isolé.
 
 Résultat : **1/1 passé** (`uv run pytest
-tests/test_recette_acceptance_portail_rattachement.py -q`, ~6 min 30 avec
-3 conteneurs MariaDB réels). `ruff check` propre sur le nouveau fichier ;
-`bandit` (scope `app scripts`, hors `tests/` par config projet — cohérent
-avec le périmètre CI existant) sans objet pour ce fichier.
+tests/test_recette_acceptance_portail_rattachement.py -q`, ~5-6 min avec
+3 conteneurs MariaDB réels, confirmé sur DEUX exécutions isolées). `ruff
+check` propre sur le nouveau fichier ; `bandit` (scope `app scripts`, hors
+`tests/` par config projet — cohérent avec le périmètre CI existant) sans
+objet pour ce fichier.
+
+**Bug attrapé par la suite complète (pas par le module isolé)** : la première
+exécution de la suite COMPLÈTE (voir plus bas) a fait échouer ce module — un
+`IntegrityError` (1452) sur la FK réelle `delivery_notes.created_by_user_id
+→ users.id`. Cause : `_seed_delivery_note` codait en dur
+`SimpleNamespace(id=1, ...)` comme auteur du BL — correct sur un conteneur
+MariaDB VIERGE (mon superadmin de test devient alors l'utilisateur id=1),
+mais faux sur le conteneur `mariadb_engine` PARTAGÉ par toute la suite
+(session-scoped) : des centaines de tests exécutés avant celui-ci y ont déjà
+créé des utilisateurs, donc l'id=1 n'existe plus au moment où ce module
+tourne. Corrigé en capturant le VRAI id du superadmin fraîchement créé
+(`db.add(superadmin); db.commit(); superadmin_id = superadmin.id`) et en le
+passant explicitement à `_seed_delivery_note` — plus aucun id supposé.
+Reproduit et vérifié corrigé par une seconde exécution complète de la suite
+(résultat ci-dessous). Aucun autre écart applicatif trouvé par la recette.
 
 ### Doc ops étendue (`docs/database/PORTAL_CLIENT_OPERATIONS.md`)
 
@@ -387,23 +403,36 @@ complétés depuis les 4 revues coordinateur précédentes). Le PO ouvrira la PR
 GitHub réelle après le reset du quota CI (2026-08-01) — aucun `gh pr create`
 exécuté par cet exécuteur, aucun push.
 
-**Écart signalé** : aucun bug applicatif trouvé par la recette — le seul
-écart est le piège d'ENVIRONNEMENT de test décrit plus haut (base principale
-SQLite incompatible avec `ON DUPLICATE KEY UPDATE`, résolu en basculant ce
-module sur MariaDB réelle pour la base principale aussi, sans toucher au code
-applicatif).
+**Écart signalé** : deux écarts, tous deux résolus dans ce lot, aucun bug
+dans le code applicatif de la mission (Lots 1-4 inchangés) :
+1. Piège d'ENVIRONNEMENT de test (base principale SQLite incompatible avec
+   `ON DUPLICATE KEY UPDATE`) — résolu en basculant ce module sur MariaDB
+   réelle pour la base principale aussi (cf. plus haut).
+2. Bug du MODULE DE TEST lui-même (id d'auteur de BL codé en dur, invisible
+   en isolation, révélé par la suite complète sur conteneur partagé) — décrit
+   et corrigé ci-dessus.
 
-**Point de vigilance pour le coordinateur** : la suite complète AVEC Docker
-« 0 échec / 0 skip » de toute la mission (tous les fichiers de test, environ
-1h+ historiquement au fil des lots) N'A PAS été rejouée intégralement dans
-cette session — seuls (a) la suite RAPIDE sans Docker (`pytest -m unit`) et
-(b) le nouveau module de recette dédié ont été exécutés et confirmés verts,
-en raison d'une contrainte de délai d'exécution des outils de cette session
-(appels bloqués à 10 minutes maximum, incompatible avec une suite Docker
-historiquement > 1h). Conformément aux revues précédentes (le coordinateur
-re-exécute systématiquement les suites Docker par lui-même à la revue, cf.
-sections « Revue Lot N » ci-dessous), il est recommandé que la revue Lot 5
-inclue ce lancement complet avant validation finale de la mission.
+**Suite complète AVEC Docker** : la première exécution complète
+(`uv run pytest -q --cov=app --cov-report=xml --cov-report=html
+--cov-report=term-missing`, la commande CI exacte) a échoué sur DEUX tests —
+`test_recette_acceptance_portail_rattachement.py` (bug ci-dessus, corrigé) et
+`test_legacy_consult.py::test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente`
+(borne de timing `< 120 s` dépassée à 138,0 s — test de charge Legacy PRÉ-
+EXISTANT, hors périmètre de cette mission, sensible à la charge machine lors
+d'un run complet de ~1h avec de nombreux conteneurs Docker successifs ; non
+reproduit à la seconde exécution, cohérent avec une borne large mais pas
+infinie sous forte contention plutôt qu'une régression). Après correction du
+bug ci-dessus, une **seconde exécution complète a tourné jusqu'au bout, 0
+échec / 0 skip : 1164 passed, 1 warning (le même `PytestAssertRewriteWarning`
+inoffensif que d'habitude) en 1 h 00 min 48 s** (contre 1163 tests à la
+livraison Lot 4 : +1, ce nouveau module de recette). Les deux exécutions
+complètes ont tourné en tâche de fond dans CE MÊME tour, sondées toutes les
+~9-10 min (limite de l'outil), sans jamais rendre la main entre-temps.
+
+**Point de vigilance pour le coordinateur** : le test de charge Legacy
+(`test_legacy_consult.py`) reste sensible à la contention machine lors d'un
+run complet — hors périmètre de cette mission, signalé pour information, pas
+corrigé ici (aucune modification hors mission « rattachement »).
 
 ## Revues coordinateur
 

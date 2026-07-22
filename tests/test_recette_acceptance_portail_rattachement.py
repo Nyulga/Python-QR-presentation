@@ -329,13 +329,23 @@ def _seed_product_full(factory, *, serial: str, family: str, client: str, commen
         db.close()
 
 
-def _seed_delivery_note(factory, *, product_serial: str, order_number: str) -> str:
-    """Crée un BL réaliste (snapshot Lot 3) pour ``product_serial`` ; renvoie son n°."""
+def _seed_delivery_note(
+    factory,
+    *,
+    product_serial: str,
+    order_number: str,
+    created_by_user_id: int,
+    created_by_username: str,
+) -> str:
+    """Crée un BL réaliste (snapshot Lot 3) pour ``product_serial`` ; renvoie son n°.
+
+    ``created_by_user_id`` DOIT référencer une ligne ``users`` existante (FK
+    réelle ``delivery_notes.created_by_user_id``) — jamais un id fixe supposé."""
     from app.domain.repositories.delivery_note import DeliveryNoteRepository
 
     db = factory()
     try:
-        user = SimpleNamespace(id=1, username="recette-lot5")
+        user = SimpleNamespace(id=created_by_user_id, username=created_by_username)
         note = DeliveryNoteRepository(db).create_from_entries(
             fields=[{"id": 1, "label": "Ref logistique"}],
             entries=[
@@ -404,8 +414,14 @@ def test_parcours_acceptation_complet_par_routes_reelles(admin_client, public_cl
 
     db = factory()
     try:
-        db.add(User(username="sa_recette_lot5", password_hash=hash_password("Sup3r-Secret-Pwd!"), role="superadmin"))
+        superadmin = User(
+            username="sa_recette_lot5",
+            password_hash=hash_password("Sup3r-Secret-Pwd!"),
+            role="superadmin",
+        )
+        db.add(superadmin)
         db.commit()
+        superadmin_id = superadmin.id
     finally:
         db.close()
 
@@ -424,7 +440,19 @@ def test_parcours_acceptation_complet_par_routes_reelles(admin_client, public_cl
         client="Bosch (non rattaché)",
         commentaire="SECRET-BOSCH-COMMENT",
     )
-    bl_serial = _seed_delivery_note(factory, product_serial="MUZA-000900", order_number="CMD-777")
+    # FK réelle ``delivery_notes.created_by_user_id -> users.id`` : sur le
+    # conteneur MariaDB PARTAGÉ de la suite complète (``mariadb_engine``,
+    # session-scoped), l'id auto-incrémenté du superadmin fraîchement créé
+    # n'est PAS forcément 1 (d'autres tests l'ont déjà utilisé avant) — capturé
+    # ci-dessus plutôt que codé en dur (bug attrapé par la suite complète Docker,
+    # invisible en exécutant ce module seul sur un conteneur vierge).
+    bl_serial = _seed_delivery_note(
+        factory,
+        product_serial="MUZA-000900",
+        order_number="CMD-777",
+        created_by_user_id=superadmin_id,
+        created_by_username="sa_recette_lot5",
+    )
 
     assert _login(client, "sa_recette_lot5", "Sup3r-Secret-Pwd!")
 
