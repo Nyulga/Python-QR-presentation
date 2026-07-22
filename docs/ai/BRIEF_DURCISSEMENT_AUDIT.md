@@ -135,6 +135,11 @@ revue. La preuve réelle sera faite sur NAS par le PO au déploiement.
   0 échec / 0 skip ; ruff + bandit + mypy sans nouvelle erreur vs main.
 - Commit unique sans push, pas d'amend ; tout écart au brief → section
   livraison.
+- **Hygiène Docker (incident lot précédent)** : ne JAMAIS `docker stop`/`rm`
+  par filtre global ou pattern (« tout sauf X ») — d'autres sessions
+  partagent le démon. Les conteneurs de test sont nettoyés automatiquement
+  par Ryuk (testcontainers) ; ne toucher qu'aux conteneurs dont tu as
+  l'identifiant exact parce que TU les as créés.
 
 ## Livraison (à remplir par l'exécuteur)
 
