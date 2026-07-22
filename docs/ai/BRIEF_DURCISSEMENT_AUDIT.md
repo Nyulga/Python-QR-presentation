@@ -143,7 +143,10 @@ revue. La preuve réelle sera faite sur NAS par le PO au déploiement.
 
 ## Livraison (à remplir par l'exécuteur)
 
-- **Commit** : (à renseigner après `git commit` — commit unique, voir ci-dessous).
+- **Commit** : `f0ae908` (HEAD de `hardening/audit-p1`, commit unique, sans
+  push ni amend — antérieur à cette modification de doc, qui n'est donc pas
+  incluse dedans ; laissée non commitée volontairement pour respecter la
+  contrainte « commit unique »).
 - **Suite complète Docker** : 1184 passed, 0 failed, 0 skipped, 1 warning (interne
   pytest, sans rapport avec ce lot) — durée 1:11:43 (4303 s). `ruff check`,
   `bandit -r app -c pyproject.toml -ll` (0 issue) et
@@ -266,3 +269,26 @@ revue. La preuve réelle sera faite sur NAS par le PO au déploiement.
      temporairement les `.env*.example` correspondants, puis en les
      SUPPRIMANT immédiatement après (aucun fichier `.env*` local n'est resté
      ni n'a été commité).
+
+## Revue coordinateur (Fable 5, 2026-07-22) — ✅ VALIDÉE
+
+- Diff intégralement lu (`f0ae908`, 16 fichiers) : conforme au brief, zéro
+  règle métier touchée, zéro migration, `MirrorSyncService` intouché.
+- Rejoué indépendamment : les 4 fichiers de tests du lot +
+  `test_system_events.py` = **61/61 en 4 min 49** ; ruff périmètre CI OK ;
+  bandit 0 issue ; mypy `--strict` validateur OK ; `docker compose config`
+  exit 0 (même méthode `.env*.example`, 11 copies supprimées derrière).
+- Les 5 écarts vérifiés sur pièces et TOUS approuvés — l'écart n°1
+  (catégorie `mirror` au lieu de `system`) est un meilleur choix que le
+  brief : empreinte par catégorie seule (`app/core/logging.py:589`),
+  `system` déjà consommée par le refus de démarrage (`app/main.py:88`),
+  `mirror` déjà native de `MirrorSyncService` (`mirror_sync.py:367`).
+  Écart n°2 confirmé : aucun `SessionMiddleware` public, cookies portail
+  sur `secure=is_production` (arbitrage A1) — rien à migrer.
+- Comportement neuf assumé : `/health/ready` répond `degraded` tant que la
+  synchro activée n'a JAMAIS réussi (fresh deploy) — honnête, consacré par
+  `test_health_ready_mirror_never_succeeded_is_degraded` ; la sonde compose
+  reste sur `/health`, inchangé.
+- Suite complète 1184/0/0 (1:11:43) exécutée par l'exécuteur — non rejouée
+  intégralement (couverte par le ciblé + statique ; le coût de la suite est
+  précisément l'objet de la mission perf tests T0 en cours).
