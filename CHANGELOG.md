@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.27.4
+
+**fix(securite) : mini-lot durcissement post-audit externe — HTTPS par surface, observabilité de la synchro miroir, copie offsite vérifiée.**
+
+Trois constats confirmés d'un audit externe (2026-07-22), aucun ne change une
+règle métier. Note versions : deux lots livrent avant celui-ci (fix UI portail
+1.27.2, hotfix backup permissions+watchdog 1.27.3) — bump direct à 1.27.4.
+
+- **P1-1 — HTTPS par surface (intranet vs public)** : `Settings.base_url`/
+  `is_https` combinaient `app_base_url` (intranet) et `public_base_url`
+  (public) — un intranet HTTP passait le validateur de production dès que le
+  public était HTTPS (et inversement), et le cookie de session intranet ainsi
+  que HSTS suivaient le mauvais critère. Ajout de `app_is_https`/
+  `public_is_https` (`app/core/config.py`) ; `production_config_validation.check()`
+  contrôle désormais PAR SURFACE (`app_is_https` en intranet, `public_is_https`
+  — avec erreur explicite si absente en prod — côté public) ; le cookie de
+  session (`app/main.py`) et `SecurityHeadersMiddleware` (nouveau paramètre
+  `surface`, `app/core/middleware.py`, monté avec `surface="intranet"` /
+  `surface="public"` dans `app/main.py`/`app/public_main.py`) suivent chacun
+  leur propre surface. `base_url`/`is_https` sont conservés (dépréciés en
+  commentaire) : consommés pour la génération de liens QR publics
+  (`serial.py`, `mirror_sync.py`, `settings.py`), usage légitime distinct
+  d'un contrôle de sécurité.
+- **P1-2 — Observabilité de la synchro miroir** : la boucle de fond
+  (`_run_mirror_sync_once`, `app/main.py`) avalait toute exception avec un
+  simple `logger.warning` — aucun échec n'était persisté, `/health` ne
+  regardait que la base principale. Un échec persiste désormais un résultat
+  `error` (message expurgé de tout DSN/secret) dans une SESSION NEUVE
+  (best-effort), journalise via `logger.exception` + un événement système
+  catégorie `mirror` (pas `system`, déjà utilisé pour le refus de démarrage
+  sur config invalide — éviter la collision d'empreinte). `last_success_at`
+  (`app/domain/repositories/app_setting_mirror_sync.py`) marque le dernier
+  succès, distinct de `last_run_at`. Nouvel endpoint intranet
+  `/health/ready` (hors schéma) : dégradé (503) si la synchro miroir est
+  activée mais périmée (> 2x l'intervalle configuré) ou jamais réussie ;
+  `/health` existant INCHANGÉ (sonde Docker/compose).
+- **P1-3 — Copie offsite vérifiée** : le bloc backup (`docker-compose.yml`,
+  service `apsys-backup`) annonçait « Backup+offsite OK » inconditionnellement
+  après un `cp ... || true` — une copie offsite échouée (disque plein, droit
+  retiré…) passait pour réussie. Copie désormais fichier par fichier (échecs
+  comptés), puis vérification RÉELLE des copies depuis `/offsite` (le
+  manifeste local liste des chemins `/backups/...` : réécrit en chemins
+  relatifs le temps du `sha256sum -c` pour contrôler les copies, pas les
+  originaux). « Backup+offsite OK » seulement si copies + vérification
+  passent ; sinon `OFFSITE EN ECHEC (...)` sur stderr, sans rien supprimer
+  (le cycle local `/backups` reste valide). Comportements existants
+  inchangés : offsite absent/non inscriptible → « Backup OK (offsite
+  indisponible) », rétentions 7 j / 30 j, `set -u`-safe.
 ## 1.27.3
 
 **fix(backup) : le service `apsys-backup` doit pouvoir écrire ses dumps dès le

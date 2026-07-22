@@ -302,11 +302,31 @@ class Settings(BaseSettings):
         return self.env.lower() == "production"
 
     @property
+    def app_is_https(self) -> bool:
+        """HTTPS de la surface INTRANET (``APSYS_APP_BASE_URL``) — indépendant du public."""
+        return self.app_base_url.lower().startswith("https://")
+
+    @property
+    def public_is_https(self) -> bool:
+        """HTTPS de la surface PUBLIQUE (``APSYS_PUBLIC_BASE_URL``) ; ``False`` si absente."""
+        public_url = self.public_base_url
+        return public_url is not None and public_url.lower().startswith("https://")
+
+    @property
     def base_url(self) -> str:
+        """URL de base pour la GÉNÉRATION DE LIENS PUBLICS (QR/jetons), pas pour un
+        contrôle de sécurité — usages légitimes recensés (audit durcissement
+        P1-1) : ``serial.py`` (API + web), ``mirror_sync.py`` (qr_url miroir),
+        ``settings.py`` (aperçu Sync SQL). Ne PAS l'utiliser pour un choix
+        cookie/HSTS/validateur : préférer ``app_is_https``/``public_is_https``.
+        """
         return self.public_base_url or self.app_base_url
 
     @property
     def is_https(self) -> bool:
+        """Déprécié pour les décisions de sécurité (ambigu intranet/public) — ne
+        subsiste que pour cohérence avec ``base_url`` ci-dessus. Utiliser
+        ``app_is_https``/``public_is_https`` pour cookies/HSTS/validation."""
         return self.base_url.lower().startswith("https://")
 
 

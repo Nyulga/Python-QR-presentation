@@ -66,9 +66,20 @@ class PrivateNetworkMiddleware(BaseHTTPMiddleware):
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, settings: Settings) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self, app, settings: Settings, surface: str = "intranet"
+    ) -> None:  # type: ignore[no-untyped-def]
+        """``surface`` (durcissement P1-1) : ``"intranet"`` (défaut, app.main) ou
+        ``"public"`` (app.public_main) — détermine QUELLE URL de base sert au
+        contrôle HSTS (``app_is_https``/``public_is_https``), jamais le
+        ``is_https`` global ambigu."""
         super().__init__(app)
         self.settings = settings
+        self.surface = surface
+
+    @property
+    def _is_https(self) -> bool:
+        return self.settings.public_is_https if self.surface == "public" else self.settings.app_is_https
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         response = await call_next(request)
@@ -92,7 +103,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "base-uri 'self'; "
             "frame-ancestors 'none'",
         )
-        if self.settings.enable_hsts and self.settings.is_production and self.settings.is_https:
+        if self.settings.enable_hsts and self.settings.is_production and self._is_https:
             response.headers.setdefault(
                 "Strict-Transport-Security",
                 "max-age=31536000; includeSubDomains",

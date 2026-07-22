@@ -127,7 +127,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+app.add_middleware(SecurityHeadersMiddleware, settings=settings, surface="public")
 if settings.allowed_hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 

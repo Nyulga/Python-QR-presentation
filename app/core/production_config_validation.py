@@ -85,9 +85,19 @@ def check(settings: "Settings", *, surface: str = "intranet") -> tuple[list[str]
     if is_prod and not settings.require_authentication:
         errors.append("APSYS_REQUIRE_AUTHENTICATION=false en production (login désactivé).")
 
-    # HTTPS / cookies en prod
-    if is_prod and not settings.is_https:
-        errors.append("URL de base non HTTPS en production (APSYS_APP_BASE_URL / PUBLIC_BASE_URL).")
+    # HTTPS / cookies en prod — contrôle PAR SURFACE (durcissement P1-1) : une
+    # surface publique HTTPS ne doit pas masquer un intranet HTTP, et
+    # inversement (cf. app.core.config.app_is_https / public_is_https).
+    if is_prod:
+        if is_public_surface:
+            if not settings.public_base_url:
+                errors.append(
+                    "APSYS_PUBLIC_BASE_URL absente en production sur la surface publique."
+                )
+            elif not settings.public_is_https:
+                errors.append("APSYS_PUBLIC_BASE_URL non HTTPS en production (surface publique).")
+        elif not settings.app_is_https:
+            errors.append("APSYS_APP_BASE_URL non HTTPS en production (surface intranet).")
     if is_prod and not settings.secure_cookies:
         errors.append("APSYS_SECURE_COOKIES=false en production.")
     if is_prod and not settings.enable_hsts:
