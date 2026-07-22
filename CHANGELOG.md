@@ -178,6 +178,22 @@ arrive au Lot 2) :
 Additif : les affectations manuelles existantes fonctionnent à l'identique, les
 révocations manuelles sont toujours respectées (jamais réactivées par la
 synchro). Aucun nouveau privilège SQL pour `apsys_portal_public`.
+## 1.23.4
+
+**ui(legacy) : colonne des libellés de la fiche Legacy en navy / texte blanc.**
+
+Demande PO (2026-07-21, constatée au déploiement NAS) : sur le détail d'une
+ligne Legacy (`/legacy/rows/{id}`), la colonne de gauche héritait de l'or/brun
+générique de `.pg-table th`, peu lisible. Elle passe au navy des fiches
+produit (`--navy-900`) avec texte blanc (`--on-dark`) — style scoped
+`.legacy-detail-table`, aucune autre page touchée. Jetons du thème existant
+(valables clair/sombre), aucun changement de comportement.
+
+Note versionnage : cette entrée portait initialement le numéro 1.23.3,
+attribué entre-temps au hotfix provisionnement portail (PR #52) — re-bump
+en 1.23.4 à la résolution du conflit, contenu inchangé. La prod NAS du
+2026-07-21 (badge « v1.23.3 » côté branche UI) correspond fonctionnellement
+à ce 1.23.4.
 
 ## 1.23.3
 

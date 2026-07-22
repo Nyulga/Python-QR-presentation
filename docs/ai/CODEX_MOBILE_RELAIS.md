@@ -15,19 +15,27 @@
 - Estimation après D4-E : 80–85 % du chantier code Android ; 60–65 % de la
   mission complète jusqu'au livrable production signé et validé sur téléphone.
 - Branche d'intégration : `hardening/mobile-production-1.2`.
-- Distant mobile : D4-F1
-  `c7339bcf1ce5cef0e5958d65eef60175d38e91cc`.
-- **D4-F1 : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
-  Exécuteur Claude Fable 5 (même session que D4-E), worktree
-  `D:\New project\worktrees\claude-d4f1`, branche
-  `claude/android-d4-f1-screen-binders`, parent exact `6255696`. Revue :
-  diff réel inspecté (gardes D4/D4-B/C/D re-pointées sans affaiblissement,
-  nouvelle garde D4-F1, binders auth/scanner/qualité lus intégralement) ;
-  contre-vérification coordinateur exécutée — 222/222 app (44 suites) +
-  13/13 `buildSrc` = 235/235, lint 0 erreur/4 avertissements nominatifs D2.
-  `MainActivity` 2 795 → 1 962 lignes, 104 `private fun` (jalon 1 400–1 700
-  non entièrement atteint : la composition/branchement des 12 classes reste
-  volontairement dans l'Activity ; D4-F2 ramène la cible PO à portée).
+- Distant mobile : D4-F2
+  `7798cb81b667cd43998817f40d89014af9105a75`.
+- **D4-F2 : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
+  Exécuteur Claude Fable 5, worktree `D:\New project\worktrees\claude-d4f2`,
+  branche `claude/android-d4-f2-ui-primitives`, parent exact `c7339bc`.
+  Revue : diff réel inspecté (délégation `by` des contrats UI/démo, codec de
+  restauration déplacé à l'identique dans `RestoredNavigationResolver` pur,
+  mappeurs de messages et partage fichiers injectés, workflow démo dans
+  `DemoScreenPresenter` avec graine offline D4-E restée au point unique de
+  l'Activity ; garde D4-F2 de 5 tests) ; contre-vérification coordinateur —
+  227/227 app (45 suites) + 13/13 `buildSrc` = 240/240, lint 0 erreur/4
+  avertissements nominatifs D2. `MainActivity` 1 962 → 1 619 lignes,
+  76 `private fun`.
+- D4-F1 (`c7339bc`) : revue GO, intégré et poussé le même jour — package
+  `binding` (7 binders + 5 adaptateurs de formulaires), 235/235.
+- **Écart cible : 1 619 lignes vs cible PO ~900–1 200.** Le critère
+  responsabilités est atteint (zéro métier/réseau/session/stockage) ; le
+  reliquat = composition/branchement, navigation/routage, lifecycle/vues,
+  caméra, adapters offline D4-E et collecteurs. Décision PO en attente :
+  clore D4 à 1 619, ou ouvrir D4-F3 (extraction du routage de navigation et
+  compaction de la composition).
 - **D4-E : revue GO le 2026-07-21, intégré par fast-forward et poussé.**
   Exécuté par Claude Fable 5 (reprise coordinateur — la session Codex
   `019f816a-985a-7970-8fa3-ba8ce5efa17e`, worktree `adda`, n'a pas livré ;
@@ -58,11 +66,12 @@
   cycle de vie et branchement des écrans ; orchestration aux
   ViewModels/contrôleurs, réseau/métier aux repositories/use cases,
   affichage aux renderers. Pas de course artificielle aux 200 lignes.
-- Prochaine action : exécuter D4-F2 (points 3–6 du « Lot actif — D4-F »),
-  un commit depuis `c7339bc`, revue indépendante avant tout push. D6-B/D7
-  suivent après clôture D4 ; D5 reste bloqué sans contrat C4. Ne pas
-  relancer la session Codex `adda` : son WIP est obsolète, conservé pour
-  arbitrage.
+- **Décision PO du 2026-07-21 : D4-F3 ouvert** (routage de navigation +
+  compaction de composition, dernier lot avant clôture D4).
+- Prochaine action : exécuter D4-F3 depuis `7798cb8`, un commit, revue
+  indépendante avant tout push. D6-B/D7 suivent après clôture ; D5 reste
+  bloqué sans contrat C4. Ne pas relancer la session Codex `adda` : son WIP
+  est obsolète, conservé pour arbitrage.
 
 ## Chaîne mobile à préserver
 
@@ -77,6 +86,7 @@ f316718  D4-B produits/logistique/fabrication/photos
 7cbd1db  D4-D authentification corrigée, revue GO et poussée
 6255696  D4-E contrôleur offline synchrone, revue GO et poussée
 c7339bc  D4-F1 binders d'écran + adaptateurs de formulaires, revue GO et poussée
+7798cb8  D4-F2 délégation UI/démo, messages, restauration, revue GO et poussée
 ```
 
 Ne pas rebaser, réécrire ou force-push cette chaîne. `main` a avancé côté
@@ -90,7 +100,7 @@ backend ; toute intégration est décidée et vérifiée séparément.
 | D1 | gardes URL/TLS/signature/R8 prêtes | vrai keystore et HTTPS NAS |
 | D2 | code terminé : lint 0 erreur/4 avertissements | TalkBack/device D6-B |
 | D3 | réseau/session/stockage terminé et revu | serveur/TLS/device réels |
-| D4 | D4-A→E + D4-F1 validés/poussés (MainActivity 1 962 L) | D4-F2 (points 3–6), cible finale ~900–1 200 lignes |
+| D4 | D4-A→E + D4-F1/F2 validés/poussés (MainActivity 1 619 L) | D4-F3 (routage navigation + composition) puis clôture |
 | D5 | non commencé | contrat C4 absent ; payload RBAC livré |
 | D6 | JVM/CI/builds/signatures solides | instrumentation API 23/35 et téléphone |
 | D7 | non commencé | recette terrain et release 1.2.0 |
@@ -181,22 +191,25 @@ d'extraction.
 ## Lot actif — D4-F (consolidation finale de MainActivity)
 
 Cible PO : `MainActivity` finale ~900–1 200 lignes. L'UI reste Views/XML —
-aucune migration Compose. **Points 1–2 livrés et validés par D4-F1
-(`c7339bc`, package `binding` : 7 binders d'écran + 5 adaptateurs de
-formulaires, Activity à 1 962 lignes).** Reste D4-F2, qui part
-exclusivement du SHA validé et poussé `c7339bc` :
+aucune migration Compose. Points 1–2 livrés par D4-F1 (`c7339bc`, package
+`binding`) ; points 3–6 livrés par D4-F2 (`7798cb8`, délégation UI/démo,
+mappeurs, restauration — Activity à 1 619 lignes).
 
-3. Primitives `NativeUiHost`/`DemoScreenHost` et helpers `add*` (~180 L) →
-   implémentation dédiée branchée par délégation Kotlin (`by`).
-4. Démo ultraDebug (~200 L) → extension de `DemoScreenPresenter`.
-5. Restauration navigation (~100 L) → compléter `RestoredNavigationResolver`.
-6. Messages localisés et partage fichiers/PDF (~120 L) → mappeurs injectés
-   de ressources + helper de partage.
+**Décision PO du 2026-07-21 : D4-F3 ouvert** (dernier lot), à partir
+exclusivement du SHA validé et poussé `7798cb8`. Branche demandée :
+`claude/android-d4-f3-navigation-routing`. Périmètre :
 
-Découpage : D4-F1 = points 1–2 (fait) ; **D4-F2 = points 3–6, un commit**.
-En D4-F2, viser aussi la compaction de la composition/branchement restée
-dans l'Activity si un gain simple existe, sans sur-ingénierie : le critère
-final PO prime sur le compte de lignes. Contraintes identiques aux lots
+7. Routage de navigation (~350 L : corps des `show*Screen`/`open*Screen`,
+   chargements natifs et branchements de renderers restants) → routeur ou
+   présentateurs d'écran par domaine, l'Activity ne gardant que le point
+   d'entrée par route ;
+8. Compaction de la composition/branchement (`onCreate`, `bindViews`,
+   `setupActions`, collecteurs) si un gain simple existe, par exemple une
+   racine de composition dédiée — sans sur-ingénierie ni indirection
+   gratuite.
+
+Atterrissage projeté ~1 100–1 300 lignes ; le critère responsabilités
+prime sur le compte exact de lignes. Contraintes identiques aux lots
 D4 : comportements, payloads, textes et ordre des effets strictement
 préservés ; conventions generation-bound et consommation unique des
 événements inchangées ; gardes statiques existantes maintenues ou réécrites
