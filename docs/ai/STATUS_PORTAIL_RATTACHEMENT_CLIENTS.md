@@ -24,7 +24,7 @@ coordinateur (Fable 5) consigne les revues.
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `ab069b7` (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
-| 5 — recette + doc ops | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
+| 5 — recette + doc ops | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 5)* (v1.27.1) | ✅ Recette dédiée par routes réelles : 1/1 (voir détail ci-dessous) ; suite complète Docker à confirmer par le coordinateur à la revue |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
 
@@ -260,6 +260,150 @@ que la suppression avant rendu est bien systématique (`PortalCatalogService.del
 (3) aucune vérification manuelle en navigateur réel pour les nouveaux gabarits
 (rendu HTML relu + prouvé par les tests HTTP bout-en-bout, même choix assumé
 qu'au Lot 2) — la recette Lot 5 rejouera le parcours complet par routes réelles.
+
+## Livraison Lot 5 (Sonnet 5 · medium)
+
+**Bump 1.27.1** (pyproject + `app/__init__.py` + CHANGELOG + `uv.lock` via
+`uv sync --extra dev`). AUCUNE nouvelle fonctionnalité applicative — recette +
+documentation seulement, conformément au brief.
+
+### Recette d'acceptation §7 — PAR ROUTES RÉELLES (pas seulement les tests
+unitaires/HTTP-avec-fakes déjà verts des Lots 1-4)
+
+Nouveau module `tests/test_recette_acceptance_portail_rattachement.py`, une
+seule fonction de test bout en bout (`test_parcours_acceptation_complet_par_routes_reelles`) :
+
+**Environnement** : TROIS bases MariaDB réelles simultanées (testcontainers,
+auto-skip sans Docker) — base PRINCIPALE (chaîne `tests/conftest_mariadb.py`
+partagée, purgée avant le test), base PORTAIL migrée `alembic/portal` head
+(0002 comprise), base MIROIR migrée `alembic/mirror` head (0004 comprise).
+Deux `TestClient` RÉELS : `app.main` (intranet/admin) et `app.public_main`
+(espace client). **Aucun service ni lecteur miroir injecté côté espace
+client** — `composition.set_portal_web_services_for_tests(None)` force la
+reconstruction depuis les constructeurs réels (`portal_engine()` +
+`read_public_products_for_serials`/`read_public_delivery_notes_for_serials`/
+`read_public_delivery_note_detail` par défaut), donc `/client/products` et
+`/client/delivery-notes` lisent effectivement ce que la vraie
+`MirrorSyncService` a publié.
+
+**Découvert en construisant la recette (piège d'environnement, pas un bug
+applicatif)** : `AppSettingRepository.set()` utilise `INSERT ... ON DUPLICATE
+KEY UPDATE` (dialecte MySQL) — incompatible avec la base principale SQLite
+utilisée par `test_portal_admin.py`. Comme ce Lot 5 est le premier à devoir
+driver réellement `POST /settings/mirror-sync` (les lots précédents n'avaient
+jamais besoin d'exercer la PERSISTANCE des réglages, seulement les lecteurs
+injectés), la base principale de ce module est une MariaDB réelle
+(`conftest_mariadb.mariadb_engine`, purgée avant le test) plutôt que SQLite —
+seule différence de harnais par rapport à `test_portal_admin.py`, aucun code
+applicatif touché.
+
+**Parcours rejoué (routes/requêtes exactes)** :
+1. Seed base principale (générés, aucune donnée réelle) : fiche client
+   « Kaiser » (registre `clients`), produit `MUZA-000900` expédié à « Kaiser »
+   avec un commentaire piégé `SECRET-COMMENT-LEAK` (colonne SENSIBLE, jamais
+   publiable), produit `BOSCH-000700` d'un client JAMAIS rattaché (preuve
+   multi-tenant), un bon de livraison réaliste (`DeliveryNoteRepository.
+   create_from_entries`) contenant deux colonnes volontairement NON cochées à
+   la synchro (`SECRET-SOUSENSEMBLE-LEAK`, `SECRET-DESIGNATION-LEAK`).
+2. `POST /login` (superadmin) → `POST /admin/portal/organizations`
+   (entreprise « Kaiser SA ») → `POST /admin/portal/organizations/{id}/clients`
+   (rattachement « Kaiser », Lot 2) → `POST
+   /admin/portal/organizations/{id}/accounts` (compte client, mot de passe
+   temporaire extrait du HTML — preuve qu'il ne réapparaît plus au
+   rafraîchissement).
+3. `POST /settings/mirror-sync` avec `run_now=1` et liste blanche explicite
+   (`public_fields[]=serial,product_family,statut,commentaire` — `commentaire`
+   soumis EXPRÈS pour prouver le rejet serveur F7 — et
+   `public_delivery_note_fields[]=order_number,product_count,product_family,
+   reference_code`) → synchro RÉELLE (produits + BL) + auto-grant Lot 1
+   déclenché sur succès.
+4. `POST /client/login` (mot de passe temporaire) → redirection
+   `/client/password` → `POST /client/password` (nouveau mot de passe) →
+   `GET /client` (onglets Produits/BL présents, feuille de style
+   `portal-catalog.css` référencée, `@media print` vérifié présent dans le
+   fichier CSS réel).
+5. `GET /client/products` : `MUZA-000900` visible avec `product_family`
+   publié ; `SECRET-COMMENT-LEAK` ABSENT (rejet serveur du champ sensible même
+   soumis) ; `BOSCH-000700`/`SECRET-BOSCH-COMMENT` ABSENTS (multi-tenant) ;
+   lien fiche par id opaque (la série n'apparaît pas dans l'URL) ;
+   `?sort=serial&dir=asc`, `?q=Muza` (trouve), `?q=Zzz-Introuvable` (rien),
+   `?page=1` tous vérifiés en 200/contenu correct.
+6. `GET /client/assets/{portal_asset_id}` : fiche produit rendue (`Muza`).
+7. `GET /client/delivery-notes` : le BL de l'expédition Kaiser visible avec
+   `CMD-777` ; les deux colonnes non cochées ABSENTES ; lien détail présent.
+8. `GET /client/delivery-notes/{serial}` : `REF-42`/`Muza` rendus, lien
+   produit par id opaque présent, la série `MUZA-000900` **jamais** dans le
+   HTML, les deux colonnes non cochées toujours ABSENTES.
+9. `GET /client/delivery-notes/BL-INCONNU` : redirection générique identique
+   à un BL inaccessible (`/client?result=notfound`) — anti-énumération.
+10. `POST /admin/portal/assets/{id}/revoke` (révocation manuelle par route
+    réelle, id extrait de la fiche entreprise) → nouvelle synchro réelle
+    (`POST /settings/mirror-sync` à nouveau) → `GET /client/products` et
+    `GET /client/delivery-notes` : le produit/BL révoqués ont DISPARU —
+    preuve que l'auto-grant ne réactive jamais un droit révoqué (critère §7.3)
+    par la vraie séquence révocation → resynchro, pas seulement en test
+    d'intégration isolé.
+
+Résultat : **1/1 passé** (`uv run pytest
+tests/test_recette_acceptance_portail_rattachement.py -q`, ~6 min 30 avec
+3 conteneurs MariaDB réels). `ruff check` propre sur le nouveau fichier ;
+`bandit` (scope `app scripts`, hors `tests/` par config projet — cohérent
+avec le périmètre CI existant) sans objet pour ce fichier.
+
+### Doc ops étendue (`docs/database/PORTAL_CLIENT_OPERATIONS.md`)
+
+- §2 (déploiement) : séquence à DEUX migrations dans l'ordre validé (portail
+  0002 puis miroir 0004), rappel explicite `docker compose build` AVANT toute
+  migration (piège mémoire PO).
+- §3bis (nouveau) : exploitation du rattachement de fiches client —
+  rattacher/retirer, badge provenance Manuel/Synchro, sémantique additive,
+  rappel « retrait ≠ révocation des droits déjà posés » (décision PO §2.3),
+  effet différé à la prochaine synchro, événement système du décompte.
+- §3ter (nouveau) : réglage de publication des BL — opt-in strict, défaut
+  rien de coché, colonnes fixes vs. champs logistique dynamiques, filtrage
+  multi-tenant à la LECTURE (pas à la publication).
+- §3 (scénario terrain) : 3 nouvelles lignes de recette manuelle (rattachement
+  → apparition automatique, réglage BL → BL visible avec détail, impression
+  de la vue filtrée).
+- §6 (dépannage) : 5 nouvelles entrées (produit non rattaché malgré synchro,
+  BL absents — liste blanche vide vs. aucun produit accessible, warning
+  auto-grant post-synchro répété, image `mirror-migrate` non reconstruite).
+
+### `docs/PROD_CHECKLIST.md`
+
+§7bis complété d'un renvoi vers la doc ops pour le détail de cette mission —
+**aucune commande nouvelle** (la migration miroir 0004 est déjà comprise dans
+`mirror-migrate upgrade` existant du §7, la migration portail 0002 dans
+`portal-migrate upgrade` existant du §7bis) : uniquement une clarification de
+séquence et un renvoi, pas de duplication de contenu (règle mission
+stabilisation, PR #34).
+
+### Brouillon de PR
+
+`docs/ai/PR_DRAFT_PORTAIL_RATTACHEMENT.md` : titre, résumé des 5 lots avec
+SHAs, architecture retenue (rappel), changements par domaine, impacts
+déploiement, plan de test pour le reviewer, points de vigilance (repris et
+complétés depuis les 4 revues coordinateur précédentes). Le PO ouvrira la PR
+GitHub réelle après le reset du quota CI (2026-08-01) — aucun `gh pr create`
+exécuté par cet exécuteur, aucun push.
+
+**Écart signalé** : aucun bug applicatif trouvé par la recette — le seul
+écart est le piège d'ENVIRONNEMENT de test décrit plus haut (base principale
+SQLite incompatible avec `ON DUPLICATE KEY UPDATE`, résolu en basculant ce
+module sur MariaDB réelle pour la base principale aussi, sans toucher au code
+applicatif).
+
+**Point de vigilance pour le coordinateur** : la suite complète AVEC Docker
+« 0 échec / 0 skip » de toute la mission (tous les fichiers de test, environ
+1h+ historiquement au fil des lots) N'A PAS été rejouée intégralement dans
+cette session — seuls (a) la suite RAPIDE sans Docker (`pytest -m unit`) et
+(b) le nouveau module de recette dédié ont été exécutés et confirmés verts,
+en raison d'une contrainte de délai d'exécution des outils de cette session
+(appels bloqués à 10 minutes maximum, incompatible avec une suite Docker
+historiquement > 1h). Conformément aux revues précédentes (le coordinateur
+re-exécute systématiquement les suites Docker par lui-même à la revue, cf.
+sections « Revue Lot N » ci-dessous), il est recommandé que la revue Lot 5
+inclue ce lancement complet avant validation finale de la mission.
 
 ## Revues coordinateur
 

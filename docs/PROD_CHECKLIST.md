@@ -248,6 +248,17 @@ docker compose run --rm portal-migrate validate-schema
 - [ ] Créer une entreprise + un compte de test + attribuer un produit de test,
       puis dérouler le scénario terrain complet avant d'ouvrir à un vrai client.
 
+**Mission « rattachement automatique portail ↔ fiches client »** (migration
+portail **0002**, incluse dans le `portal-migrate upgrade` ci-dessus dès que
+le code de la mission est déployé) : ajoute le rattachement de fiches client
+et l'auto-grant post-synchro (aucune étape de déploiement supplémentaire —
+même commande `portal-migrate upgrade`, même compte SQL). Elle ajoute aussi la
+publication des **bons de livraison au miroir** (migration **miroir 0004** —
+voir §7 ci-dessus, `mirror-migrate upgrade` couvre déjà cette révision) et un
+réglage opt-in (Sync SQL) sans lequel rien n'est publié. Détail complet
+(exploitation du rattachement, réglage BL, dépannage dédié) :
+**`docs/database/PORTAL_CLIENT_OPERATIONS.md`** §3bis/§3ter/§6.
+
 ## 7ter. Base Legacy (historique numéros de série) — optionnel
 
 Uniquement si `APSYS_LEGACY_DB_*` est renseigné (import/consultation Legacy

@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.27.1
+
+**test/docs(portail) : recette d'acceptation par routes réelles + doc ops (mission « rattachement », Lot 5 — dernier lot).**
+
+Clôture la mission « rattachement automatique portail ↔ fiches client » :
+aucune nouvelle fonctionnalité, uniquement la preuve du parcours d'acceptation
+et la documentation d'exploitation NAS.
+
+- **Recette d'acceptation** (`tests/test_recette_acceptance_portail_rattachement.py`) :
+  rejoue le §7 de la fiche mission PAR ROUTES HTTP RÉELLES — deux `TestClient`
+  réels (`app.main` intranet + `app.public_main` portail client) sur TROIS
+  bases MariaDB réelles (principale, portail migrée à head 0002, miroir migrée
+  à head 0004, testcontainers). Parcours complet : création entreprise +
+  rattachement fiche client par POST réel (Lot 2) → synchro miroir RÉELLE via
+  `POST /settings/mirror-sync` (produits + BL, liste blanche opt-in cochée,
+  auto-grant Lot 1 déclenché) → connexion espace client (mot de passe
+  temporaire → changement forcé) → liste Produits (tri/filtre/pagination) →
+  liste Bons de livraison → détail BL → fiche produit par id opaque → révocation
+  manuelle par route réelle puis re-synchro (preuve que l'auto-grant ne
+  réactive jamais un droit révoqué). Vérifie aussi : colonne sensible
+  (`commentaire`) rejetée même soumise (F7), colonnes BL non cochées absentes
+  du HTML, produit d'un client non rattaché invisible (multi-tenant),
+  anti-énumération sur un BL inexistant, présence de la feuille de style
+  `@media print`.
+- **`docs/database/PORTAL_CLIENT_OPERATIONS.md` étendu** : §2 (séquence de
+  déploiement à 2 migrations, portail 0002 + miroir 0004, rappel
+  `docker compose build` avant toute migration), §3bis (exploitation du
+  rattachement de fiches client — rattacher/retirer, badge provenance,
+  sémantique additive), §3ter (réglage de publication des BL — opt-in, défaut
+  rien de coché), §6 (dépannage étendu : produit non rattaché malgré synchro,
+  BL absents, warning auto-grant post-synchro répété).
+- **`docs/PROD_CHECKLIST.md` §7bis** : renvoi vers la doc ops pour le détail
+  des étapes ajoutées par cette mission (aucune commande nouvelle — la
+  migration miroir 0004 est déjà comprise dans `mirror-migrate upgrade`
+  existant du §7, la migration portail 0002 dans `portal-migrate upgrade`
+  existant du §7bis).
+- **Brouillon de PR** (`docs/ai/PR_DRAFT_PORTAIL_RATTACHEMENT.md`) : titre,
+  résumé des 5 lots avec SHAs, impacts déploiement, plan de test — le PO ouvre
+  la PR une fois le quota GitHub Actions réinitialisé (2026-08-01).
+- Aucun changement de comportement applicatif. Aucun nouveau privilège SQL.
+
 ## 1.27.0
 
 **feat(portail) : espace client — listes Produits / Bons de livraison, tri, impression (mission « rattachement », Lot 4).**
