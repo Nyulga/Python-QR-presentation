@@ -79,6 +79,7 @@ dev = [
     { name = "bandit" },
     { name = "httpx" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "testcontainers", extra = ["mysql"] },
 ]
@@ -106,6 +107,7 @@ requires-dist = [
     { name = "pymysql", specifier = ">=1.1,<2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.3,<10" },
     { name = "python-multipart", specifier = ">=0.0.9,<1" },
+    { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6.0,<7" },
     { name = "qrcode", specifier = ">=7.4,<9" },
     { name = "reportlab", specifier = ">=4.0,<5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5,<1" },

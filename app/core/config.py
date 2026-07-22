@@ -61,6 +61,17 @@ class Settings(BaseSettings):
     mirror_public_base_url: str = ""
     # A24 : intervalle de la synchronisation miroir automatique (heures). Défaut 24h.
     mirror_sync_interval_hours: float = 24.0
+    # Watchdog sauvegardes (incident NAS 2026-07-22 : dumps du service
+    # apsys-backup en « Permission denied » silencieux depuis l'activation).
+    # L'intranet monte le volume `app-backups` sur /app/backups : si le dump
+    # principal le plus récent (main-*.sql.gz) y dépasse cet âge, un événement
+    # système catégorie `backup` est journalisé (Journal des bugs). 26 h =
+    # cycle quotidien + marge. 0 (ou négatif) = watchdog désactivé.
+    backup_watchdog_max_age_hours: float = 26.0
+    # Répertoire des dumps vu par l'app. Relatif au répertoire de travail
+    # (/app dans le conteneur → /app/backups, mountpoint du volume). Hors
+    # conteneur (dev/tests), le répertoire est absent → watchdog silencieux.
+    backup_dir: str = "backups"
     # ------------------------------------------------------------------
     # Portail client (mission « espace client ») : base MariaDB DÉDIÉE
     # apsys_qr_portal (comptes, sessions, droits d'accès, audit portail),

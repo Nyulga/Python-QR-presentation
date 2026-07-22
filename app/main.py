@@ -111,13 +111,17 @@ async def lifespan(app: FastAPI):
             "Validation du schema au demarrage ignoree (env=%s, hors production).",
             settings.env,
         )
-    task = asyncio.create_task(_mirror_sync_loop())
+    tasks = [asyncio.create_task(_mirror_sync_loop())]
+    if settings.backup_watchdog_max_age_hours > 0:
+        tasks.append(asyncio.create_task(_backup_watchdog_loop()))
     yield
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
@@ -262,6 +266,73 @@ async def _mirror_sync_loop() -> None:
     while True:
         await asyncio.to_thread(_run_mirror_sync_once)
         await asyncio.sleep(interval_seconds)
+
+
+def _check_backup_freshness() -> bool:
+    """Verifie la fraicheur du dernier dump principal du service apsys-backup.
+
+    Incident NAS 2026-07-22 : les dumps quotidiens echouaient en « Permission
+    denied » sans qu'aucun signal ne remonte (le backup n'etait pas
+    instrumente). L'intranet monte le meme volume `app-backups` sur
+    /app/backups : ce watchdog verifie que le dump principal le plus recent
+    (main-*.sql.gz, present quelle que soit la configuration des bases
+    optionnelles) a moins de ``backup_watchdog_max_age_hours`` heures, et
+    journalise sinon un evenement systeme categorie ``backup`` (Journal des
+    bugs). Retourne True si un evenement a ete journalise (facilite les tests).
+    """
+
+    max_age_hours = settings.backup_watchdog_max_age_hours
+    if max_age_hours <= 0:
+        return False
+    backup_dir = Path(settings.backup_dir)
+    if not backup_dir.is_dir():
+        # Hors conteneur (dev, tests, CI) le volume n'est pas monte : silence.
+        return False
+    newest: float | None = None
+    for dump in backup_dir.glob("main-*.sql.gz"):
+        try:
+            mtime = dump.stat().st_mtime
+        except OSError:  # pragma: no cover - fichier supprime entre glob et stat
+            continue
+        newest = mtime if newest is None else max(newest, mtime)
+    if newest is None:
+        record_system_event(
+            "backup",
+            "Aucun dump principal (main-*.sql.gz) dans le volume app-backups : "
+            "le service apsys-backup n'a jamais reussi a ecrire "
+            "(docker compose ps + docker compose logs apsys-backup).",
+            metadata={
+                "backup_dir": str(backup_dir),
+                "max_age_hours": max_age_hours,
+            },
+        )
+        return True
+    age_hours = (time.time() - newest) / 3600
+    if age_hours <= max_age_hours:
+        return False
+    record_system_event(
+        "backup",
+        f"Dernier dump principal vieux de {age_hours:.1f} h "
+        f"(seuil {max_age_hours:g} h) : le service apsys-backup est "
+        "probablement en echec (docker compose logs apsys-backup).",
+        metadata={
+            "backup_dir": str(backup_dir),
+            "age_hours": round(age_hours, 1),
+            "max_age_hours": max_age_hours,
+        },
+    )
+    return True
+
+
+async def _backup_watchdog_loop() -> None:
+    # Premier controle 15 min apres le demarrage (laisse au premier dump d'une
+    # installation neuve le temps de s'ecrire), puis toutes les heures. Pas de
+    # spam : record_system_event groupe par empreinte (categorie seule), les
+    # controles suivants incrementent le compteur du meme bug groupe.
+    await asyncio.sleep(900)
+    while True:
+        await asyncio.to_thread(_check_backup_freshness)
+        await asyncio.sleep(3600)
 
 
 @app.get("/health", include_in_schema=False)

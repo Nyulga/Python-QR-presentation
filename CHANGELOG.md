@@ -48,6 +48,101 @@ règle métier. Note versions : deux lots livrent avant celui-ci (fix UI portail
   (le cycle local `/backups` reste valide). Comportements existants
   inchangés : offsite absent/non inscriptible → « Backup OK (offsite
   indisponible) », rétentions 7 j / 30 j, `set -u`-safe.
+## 1.27.3
+
+**fix(backup) : le service `apsys-backup` doit pouvoir écrire ses dumps dès le
+premier démarrage + watchdog applicatif (fin de la dette « backup non
+instrumenté »).**
+
+*(Correctif développé en parallèle de la mission rattachement sous le numéro
+provisoire 1.24.0 — renuméroté 1.27.3 à l'intégration sur main, contenu
+inchangé.)*
+
+Incident constaté en production NAS le 2026-07-22 : depuis le durcissement
+(mission C), `apsys-backup` tourne avec `read_only: true` + `cap_drop: ALL`.
+Il tourne en root, mais sans `CAP_DAC_OVERRIDE` root ne peut écrire ni dans
+`/backups` (mountpoint du volume `app-backups`, initialisé 100:101/755 par
+l'image intranet qui monte le même volume) ni dans `/offsite` (bind mount créé
+sans bit d'écriture). Les 5 dumps quotidiens (principale/archive/miroir/
+portail/legacy) échouaient en « Permission denied » **silencieusement** — le
+backup n'était pas instrumenté (dette assumée de la mission mini-Sentry).
+Réparé côté hôte par chown/chmod, mais une installation neuve retombait dans
+le piège.
+
+Correctifs :
+
+- `docker-compose.yml` (`apsys-backup`) : réintroduction ciblée de la SEULE
+  capability `DAC_OVERRIDE` via `cap_add` (le durcissement reste entier :
+  `read_only`, `no-new-privileges`, `cap_drop: ALL`, aucun port). Portée
+  contenue : seuls `/backups`, `/offsite` et `/tmp` sont inscriptibles.
+  Alternatives écartées (documentées dans le compose) : `user:` + chown, et
+  service d'init one-shot.
+- `docker-compose.yml` : sonde d'écriture **fail-fast** en tête de script —
+  si `/backups` n'est pas inscriptible, le conteneur sort en erreur et passe
+  en « Restarting » dans `docker compose ps` au lieu de boucler en silence.
+- **Watchdog applicatif** (`app/main.py`) : nouvelle boucle de fond côté
+  intranet (qui monte déjà `app-backups` sur `/app/backups`) — premier
+  contrôle à +15 min puis toutes les heures ; si le dump principal le plus
+  récent (`main-*.sql.gz`) manque ou dépasse
+  `APSYS_BACKUP_WATCHDOG_MAX_AGE_HOURS` (défaut 26 h, 0 = désactivé), un
+  événement système catégorie `backup` est journalisé via
+  `record_system_event` → visible dans le Journal des bugs, groupé par
+  empreinte (pas de spam d'occurrences).
+- `app/core/config.py` : `backup_watchdog_max_age_hours` (26.0) et
+  `backup_dir` ("backups") ; `.env.example` documenté.
+- Tests : `tests/test_backup_compose.py` (non-régression sur le durcissement
+  du compose : `cap_add` limité à `DAC_OVERRIDE` sur le seul service backup,
+  sonde présente) et `tests/test_backup_watchdog.py` (dossier absent,
+  watchdog désactivé, dump frais, dump périmé, aucun dump).
+- Docs : `docs/PROD_CHECKLIST.md` §14 (5 dumps — et non 3 —, vérification
+  `docker compose ps`, watchdog) ; `docs/OPS_DEPLOY.md` troubleshooting
+  backup (cas « Permission denied » / conteneur en Restarting).
+
+## 1.27.2
+
+**fix(portail) : listes espace client illisibles sur fond blanc + fiche publique desktop (brief PRIORITAIRE, retour PO post-déploiement v1.27.1).**
+
+Correctif UI/CSS pur (aucun changement fonctionnel : routes, services,
+permissions, contenus publiés intouchés) sur retour PO après recette terrain
+sur écran PC : les listes Produits/Bons de livraison de l'espace client
+apparaissaient sans tableau visible (en-têtes/bordures invisibles, champ de
+recherche tronqué), et la fiche publique s'étirait mal sur grand écran.
+
+- **Cause racine (confirmée par introspection DOM sur rendu réel)** :
+  `app/static/css/pages/portal-catalog.css` stylait le tableau avec des
+  surcouches translucides **blanches** (`rgba(255,255,255,…)`) pensées pour un
+  fond sombre, alors que le tableau est rendu dans `.product-sheet-body`
+  (fond **blanc**, `--innled-cream-2` = `var(--card)` via
+  `legacy/compatibility.css`) — d'où en-têtes/bordures/pagination
+  quasi invisibles.
+- **Listes espace client** (`portal/products.html`, `delivery_notes.html`,
+  `delivery_note_detail.html`) : le tableau adopte désormais le rendu de la
+  liste produit intranet — classes `pg-table`/`pg-table-wrap` (déjà chargées
+  par `base.html` via `components.css`, aucune nouvelle dépendance),
+  complétées dans `portal-catalog.css` par les mêmes jetons de couleur
+  (`--ink`, `--field-border`, `--gold`, `--info`…) posés sur fond blanc pour
+  le tri, le lien de ligne, l'état vide et la pagination. Un override `th`
+  explicite compense l'absence, côté portail, de la neutralisation du style
+  `th` legacy que l'intranet obtient via un sélecteur scopé
+  `body:not(.public-product-page)`.
+- **Largeur des pages listes** : conteneur élargi (`~1480px`, comme
+  l'intranet) au lieu de la carte étroite de fiche (`~1120px`) ; correction
+  au passage d'un « grid blowout » (`justify-items:center` + piste `auto`
+  hérités de `.public-home-shell`) qui aurait fait déborder le tableau élargi
+  de la carte sur mobile — piste remise en `minmax(0,1fr)` + étirement
+  scopé aux pages listes uniquement. Champ de recherche : largeur minimale
+  garantie à partir de 480px (placeholder entier visible), sans regression
+  sur petit écran.
+- **Fiche publique desktop (additif, `@media (min-width: 992px)`)** :
+  padding hero/corps et grille d'infos 2 colonnes affinés sur écran ≥ 992px
+  pour l'accueil « Consultation QR » et la fiche bundle — **aucune règle en
+  dessous de 992px** : le rendu mobile (scan QR, usage principal) reste
+  strictement inchangé.
+- **Impression préservée** : `@media print` de `portal-catalog.css` retesté
+  (recette d'acceptation §7, `test_recette_acceptance_portail_rattachement.py`)
+  — toujours vert.
+- Cache-busting des feuilles de style modifiées (`public.css` 2.0.1→2.0.2,
+  `portal-catalog.css` 1.0.0→1.1.0) dans tous les gabarits qui les chargent.
 
 ## 1.27.1
 

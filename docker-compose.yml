@@ -305,6 +305,20 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    # Incident NAS 2026-07-22 : avec `cap_drop: ALL`, root perd CAP_DAC_OVERRIDE
+    # et ne peut plus écrire ni dans /backups (mountpoint du volume initialisé
+    # 100:101/755 par l'image intranet, qui monte le même volume sur
+    # /app/backups) ni dans /offsite (bind mount créé par Docker sans bit
+    # d'écriture sur le NAS) → les 5 dumps quotidiens échouaient en
+    # « Permission denied » dès le premier démarrage. On réintroduit UNIQUEMENT
+    # cette capability (pas CHOWN, FOWNER, SETUID...) : la portée reste contenue
+    # par `read_only: true` (seuls /backups, /offsite et /tmp sont
+    # inscriptibles), `no-new-privileges` et l'absence de port publié.
+    # Alternatives écartées : `user:` + chown des cibles (le bind mount /offsite
+    # dépendrait toujours de l'hôte) et un service d'init one-shot (plus de
+    # pièces mobiles pour le même résultat).
+    cap_add:
+      - DAC_OVERRIDE
     volumes:
       - app-backups:/backups
       - ${APSYS_BACKUP_OFFSITE_PATH:-./backups-offsite}:/offsite
@@ -318,6 +332,15 @@ services:
         # --single-transaction : InnoDB cohérent sans LOCK TABLES.
         # --skip-triggers : compte backup (SELECT seul) n'a ni TRIGGER ni LOCK TABLES.
         set -o pipefail
+        # Incident NAS 2026-07-22 : /backups non inscriptible = échec silencieux
+        # (stderr que personne ne lit). Sonde fail-fast : si l'écriture est
+        # impossible, on SORT en erreur → le conteneur passe en « Restarting »
+        # dans `docker compose ps`, symptôme visible dès le déploiement.
+        if ! touch /backups/.rw-probe 2>/dev/null; then
+          echo "BACKUP FATAL: /backups non inscriptible — voir docs/PROD_CHECKLIST.md §14 $$(date)" >&2
+          exit 1
+        fi
+        rm -f /backups/.rw-probe
         while true; do
           ts=$$(date +%Y%m%d-%H%M)
           errors=0

@@ -49,6 +49,9 @@ def _settings(*, is_production: bool, **overrides) -> SimpleNamespace:
         # de fond miroir) — valeur réelle pour que la coroutine créée puis
         # annulée immédiatement ne lève pas avant le premier ``await``.
         mirror_sync_interval_hours=24.0,
+        # Watchdog sauvegardes (v1.24.0) : 0 = désactivé — hors périmètre de
+        # ces tests (couvert par test_backup_watchdog.py), aucune tâche créée.
+        backup_watchdog_max_age_hours=0.0,
     )
     base.update(overrides)
     return SimpleNamespace(**base)
