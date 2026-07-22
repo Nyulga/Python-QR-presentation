@@ -22,8 +22,8 @@ coordinateur (Fable 5) consigne les revues.
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
-| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **LIVRÉ — en attente de revue** | (ce commit, v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
-| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
+| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
+| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
@@ -167,6 +167,58 @@ supprime un mypy résiduel du dépôt sur `fiche_publique.py`). ruff / bandit
 Docker : 1119 / 0 / 0** en 1 h 08.
 
 ## Revues coordinateur
+
+### Revue Lot 3 — VALIDÉ (Fable 5, 2026-07-22)
+
+Vérification empirique sur `bd02248` (v1.26.0) :
+- Outils re-exécutés : `ruff check app scripts tests` propre ; bandit commande
+  CI exacte (`-c pyproject.toml -ll`) : **0 Medium / 0 High** (le `nosec B608`
+  de `public_mirror.py` est justifié : le fragment f-string ne contient que des
+  noms de placeholders `:sN` générés, toutes les VALEURS passent en paramètres
+  liés SQLAlchemy) ; mypy : **178 erreurs contre 179 en baseline** — le
+  widening `clean_custom_field_ids` → `Sequence[str | int]` supprime bien une
+  erreur résiduelle du dépôt et n'en ajoute aucune (les erreurs restantes sur
+  `app_setting_public_sheet.py` / `settings.py` sont le motif mixin
+  pré-existant, lignes hors périmètre du lot).
+- Tests re-exécutés localement par le coordinateur :
+  `test_mirror_sync_characterization.py` 17/17 en 2 s ; les 4 fichiers Docker
+  du lot (`test_mirror_migrations.py`, `test_mirror_sync_run_integration.py`,
+  `test_public_mirror_delivery_notes.py`, `test_recette_migration_c8.py`)
+  **25/25 en 10 min 12 sur MariaDB réelle** — dont les preuves par requête :
+  colonne non cochée ABSENTE (`SECRET-FAMILY`/`LEAK-ME` introuvables dans les
+  payloads), `created_by_username` jamais recopié, liste blanche vide →
+  COUNT(*) = 0 sur les 2 tables, idempotence DELETE+INSERT.
+- Relecture code : clé de jointure **cohérente bout en bout** — la synchro
+  écrit `normalized_serial` via `_serial_key` = `normalize_serial`
+  (`app/core/security.py`), exactement la primitive utilisée par l'auto-grant
+  et `portal_asset_access` ; extraction colonne par colonne du snapshot
+  (`_parse_delivery_note_snapshot` défensif, jamais de recopie de `rows_json`) ;
+  lecteurs multi-tenant avec paramètres liés, `GROUP BY` pour le « ≥1 ligne
+  accessible », `None` générique indistinguable (bon absent = bon inaccessible
+  = ensemble vide) ; offre de cases logistiques =
+  `logistique_displayed_custom_fields` (colle aux données réelles du snapshot) ;
+  écran « Sync SQL » sur le pattern existant, n° de BL affiché verrouillé
+  (structurel) ; bump 1.26.0 × 3 fichiers + CHANGELOG avec la consigne NAS
+  `mirror-migrate upgrade` (0004).
+
+Réponses aux 4 points soulevés par l'exécuteur :
+1. **Label de bundle non publié dans le BL : BON ARBITRAGE.** Vérifié dans
+   `_sync_public_bundles` : l'exposition du n° de commande du bundle est
+   gouvernée par `bundle_show_order_number` — le publier dans le payload BL
+   aurait contourné ce réglage. Nuance sans ambiguïté : le n° de commande du
+   BON lui-même reste une case cochable distincte (`order_number` d'en-tête),
+   décision explicite et séparée du superadmin.
+2. **Id de révision raccourci (33 → 26 car. ≤ VARCHAR(32)) : correct** —
+   exactement le rôle des tests d'intégration sur base réelle ; la limite est
+   consignée dans le docstring de la migration pour les suivantes.
+3. **Non-régression `test_recette_migration_c8` étendue aux 2 tables BL :
+   conforme** — le schéma attendu en dur reste exhaustif, la chaîne miroir
+   0001→0004 est rejouée depuis une base vierge.
+4. **Widening `clean_custom_field_ids` : accepté** — prouvé par le décompte
+   mypy (179 → 178), sans changement de comportement (les tests de
+   caractérisation passent).
+
+**Poussé sur `origin/feat/portail-rattachement-clients`. Lot 4 : brief émis.**
 
 ### Revue Lot 2 — VALIDÉ (Fable 5, 2026-07-22)
 

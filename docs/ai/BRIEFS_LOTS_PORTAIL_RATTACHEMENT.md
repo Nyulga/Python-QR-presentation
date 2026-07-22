@@ -249,16 +249,105 @@ DONNÉE + les fonctions de lecture multi-tenant ; l'UI est le Lot 4.
 Commit unique (pas d'amend, pas de push), STATUS section Lot 3 remplie
 (commit, durée suite, écarts), en attente de revue coordinateur.
 
-## BRIEF LOT 4 — Espace client : listes, tri, impression (Sonnet 5 · medium) — à émettre après revue Lot 3
+## BRIEF LOT 4 — Espace client : listes, tri, impression (Sonnet 5 · medium) — ÉMIS (2026-07-22)
 
-Esquisse : onglets Produits / Bons de livraison dans l'espace client
-(design public actuel) ; tri + filtre + recherche uniquement sur les colonnes
-PUBLIÉES ; pagination (page 50, pattern C4) ; vue imprimable de la liste
-filtrée (CSS print, PAS d'export Excel — décision PO) ; clic produit → fiche
-publique (route portail existante, id opaque) ; clic BL → détail (produits +
-bundles → fiches publiques) ; rate-limit session existant appliqué aux
-nouvelles routes ; tests verrous type C5 (multi-tenant, anti-énumération,
-aucune colonne non publiée dans le HTML — prouvé par test). Bump 1.27.0.
+**Bump : 1.27.0** (MINOR : nouvelles routes espace client).
+
+### Objectif
+
+Donner à l'espace client (`/client`) les deux listes décidées par le PO :
+onglet **Produits** (tous les produits accessibles de l'entreprise) et onglet
+**Bons de livraison** (BL contenant ≥1 produit accessible — bundles ET
+produits seuls), avec tri + filtre + recherche **uniquement sur les colonnes
+PUBLIÉES**, et une **vue imprimable de la liste filtrée** (CSS print — PAS
+d'export Excel, décision PO). Clic produit → fiche publique existante (id
+opaque) ; clic BL → page détail (lignes accessibles seules, liens vers fiches
+produit/bundle). Règle absolue inchangée : le client ne voit QUE ce qui est
+coché pour la fiche publique / la liste blanche BL.
+
+### Ancrages (vérifiés en revue Lot 3)
+
+- Routes espace client : `app/portal_web/routes.py` — `GET /client` (:233,
+  session + `force_password_change` + `_base_context`), `POST /client/search`
+  (:272, limiteurs AVANT base + CSRF session), `GET
+  /client/assets/{portal_asset_id}` (:328, REVÉRIFIE le droit à chaque
+  affichage). Templates : `app/templates/portal/` (home.html, login.html,
+  password.html) — MÊME design public. Composition :
+  `app/portal_web/composition.py` (`PortalWebServices`, limiteurs
+  `RateLimiter` :53-58 — en ajouter pour les nouvelles routes de liste sur le
+  même pattern que `asset_view_session_limiter`).
+- Droits de l'entreprise : `portal_asset_access.list_for_organization`
+  (`app/domain/portal_repositories/portal_asset_access.py:299`) — source de
+  l'ensemble des séries normalisées accessibles ET du mapping série →
+  `portal_asset_id` opaque (les liens produit n'exposent JAMAIS la série en
+  URL).
+- Lecteurs BL livrés au Lot 3 (`app/domain/public_mirror.py`) :
+  `read_public_delivery_notes_for_serials(normalized_serials)` (en-têtes +
+  `accessible_line_count`, payload = `header_fields` + `line_columns` +
+  `bundles`) et `read_public_delivery_note_detail(serial, normalized_serials)`
+  (lignes accessibles seules, bundles filtrés, `None` générique). Les
+  descripteurs `line_columns` du payload donnent l'ordre et les libellés des
+  colonnes — NE PAS deviner les libellés côté template.
+- Liste produits : réutiliser la lecture miroir des fiches publiques
+  existante (`public_mirror.py`, colonnes = liste blanche produits) jointe
+  aux droits `list_for_organization` — aucune colonne hors liste blanche.
+- Fiche produit/bundle : routes portail existantes par id opaque ; pour un
+  bundle du BL, même mécanique d'accès que depuis la fiche produit
+  (réutiliser `sanitize_public_bundle` / `bundle_assets_by_family` de
+  `app/portal_web/fiche.py` si besoin).
+- Anti-énumération : mêmes constantes génériques
+  (`GENERIC_NOT_FOUND_MESSAGE`, `GENERIC_NOT_FOUND_REDIRECT`) — un BL
+  inexistant, révoqué ou d'une autre entreprise = MÊME réponse.
+
+### Livrables
+
+1. **Onglet Produits** : tableau des produits accessibles, colonnes = liste
+   blanche produits publiée au miroir ; tri par colonne, filtre/recherche
+   côté serveur SUR CES COLONNES SEULEMENT ; pagination page 50 ; liens fiche
+   par `portal_asset_id`.
+2. **Onglet Bons de livraison** : tableau des BL visibles
+   (`read_public_delivery_notes_for_serials`), colonnes d'en-tête publiées +
+   nombre de produits accessibles ; tri/filtre/recherche mêmes règles ;
+   pagination page 50 ; clic → détail.
+3. **Détail BL** (`GET /client/delivery-notes/{serial}` — le n° de BL figure
+   sur le papier du client : PUBLIABLE en URL, contrairement aux séries
+   produit) : en-tête publié, lignes accessibles rendues avec les
+   `line_columns` du payload, liens produits par id opaque, bundles filtrés
+   avec lien fiche bundle ; `None` du lecteur → redirection générique.
+4. **Impression** : vue imprimable de la LISTE FILTRÉE COURANTE (CSS
+   `@media print` sur la même page — pas de PDF serveur, pas d'export Excel) ;
+   l'impression reflète exactement tri + filtres appliqués.
+5. **Sécurité** : session obligatoire + `force_password_change` + limiteurs
+   (nouveaux `RateLimiter` session/IP sur listes et détail, valeurs alignées
+   sur l'existant §11) ; tri/filtre/pagination en GET + query params (pas
+   d'état, pas de CSRF nécessaire) ; aucune série produit en URL ni dans le
+   HTML hors colonnes publiées.
+6. **Tests** (suite complète AVEC Docker 0/0) : multi-tenant (entreprise A ne
+   voit ni les produits ni les BL de B — liste ET détail) ; anti-énumération
+   (BL inexistant = BL inaccessible = même réponse) ; **aucune colonne non
+   publiée dans le HTML rendu (prouvé par test sur le contenu de la réponse,
+   type `SECRET-FAMILY`)** ; tri/filtre/pagination ; rate-limit ; parcours
+   liste → détail → fiche produit par id opaque ; non-régression
+   recherche/fiche existantes.
+
+### Interdits / pièges
+
+- AUCUNE requête vers la base source intranet : l'espace client ne lit QUE le
+  miroir + la base portail (comptes/droits) — comme aujourd'hui.
+- Pas de série produit brute en URL ni dans le HTML (les `normalized_serial`
+  des lignes BL ne sont JAMAIS rendus — seuls les `portal_asset_id` opaques
+  sortent).
+- Ne pas toucher la synchro, les lecteurs Lot 3, ni l'auto-grant (validés) ;
+  si un manque apparaît dans un lecteur, le signaler en écart plutôt que le
+  modifier silencieusement.
+- Pas d'export Excel (décision PO) ; impression = CSS print de la vue.
+- Design = design public ACTUEL (pas de refonte) ; zéro mention Legacy.
+- Rate-limiters AVANT tout accès base, réponses génériques (pattern §11).
+
+### Livraison
+
+Commit unique (pas d'amend, pas de push), STATUS section Lot 4 remplie
+(commit, durée suite, écarts), en attente de revue coordinateur.
 
 ## BRIEF LOT 5 — Recette + doc ops (Sonnet 5 · medium) — à émettre après revue Lot 4
 
