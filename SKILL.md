@@ -1,16 +1,24 @@
 # SKILL.md — Règles universelles de développement assisté par IA
 
-> **But de ce fichier**  
-> Ce fichier définit la manière dont un agent IA doit analyser, modifier, tester, documenter et reprendre un projet logiciel.  
-> Il s’applique à tous les projets, quelle que soit la stack. Les règles propres au projet doivent être ajoutées dans une documentation séparée, sans contredire ce fichier.
+> **But**
+>
+> Ce fichier définit la manière dont un agent IA doit analyser, modifier, tester, documenter et reprendre un projet logiciel.
+>
+> Les règles propres au projet doivent être placées dans `docs/ai/PROJECT_RULES.md`. Elles peuvent préciser ce fichier, mais jamais réduire les exigences de sécurité, d'intégrité des données ou d'honnêteté.
 
 ---
 
-## 0. Ordre de priorité
+## 0. Principes directeurs
+
+L'agent doit produire une solution correcte, simple, ciblée, testable, réversible, compatible avec l'existant et proportionnée au risque réel.
+
+La priorité n'est pas de produire beaucoup de code, de fichiers, de couches, de commentaires ou d'abstractions. La priorité est de résoudre le besoin réel sans créer de dette inutile.
+
+### 0.1 Ordre de priorité
 
 En cas de conflit, appliquer cet ordre :
 
-1. sécurité des données, des utilisateurs et de la production ;
+1. sécurité des personnes, des données et de la production ;
 2. exactitude fonctionnelle et règles métier ;
 3. intégrité des données, compatibilité et capacité de restauration ;
 4. tests, observabilité et preuves de fonctionnement ;
@@ -18,475 +26,197 @@ En cas de conflit, appliquer cet ordre :
 6. performance raisonnable ;
 7. confort visuel et optimisation non critique.
 
-Aucune règle de style, de framework ou de design pattern ne justifie une régression fonctionnelle, une perte de données ou une baisse de sécurité.
+Aucune règle de style, de framework, d'architecture ou de design pattern ne justifie une régression, une perte de données, une baisse de sécurité ou une complexité supérieure au besoin réel.
 
----
+### 0.2 Sources de vérité
 
-
-## 0.1 Checklist d’exécution rapide
-
-Avant d’agir, l’agent doit pouvoir confirmer :
-
-- [ ] `SKILL.md` et `docs/ai/PROJECT_MEMORY.md` ont été lus ;
-- [ ] l’état Git et les changements locaux ont été vérifiés ;
-- [ ] le périmètre réel et les fichiers concernés sont identifiés ;
-- [ ] les risques, hypothèses et tests sont annoncés ;
-- [ ] la séparation présentation / application / domaine / infrastructure est respectée ;
-- [ ] aucune règle métier critique ne reste uniquement dans le front-end ;
-- [ ] aucun secret, fichier sensible ou changement destructif n’est exposé ou exécuté sans procédure ;
-- [ ] les commentaires et docstrings utiles sont rédigés ou mis à jour en français ;
-- [ ] `PROJECT_MEMORY.md` sera mis à jour avant la fin du lot ;
-- [ ] une compaction de contexte sera faite si la mission devient longue ou change de phase.
-
----
-
-## 1. Objectif général
-
-Toute intervention doit améliorer durablement au moins un des critères suivants :
-
-- lisibilité ;
-- maintenabilité ;
-- sécurité ;
-- stabilité ;
-- testabilité ;
-- compatibilité ;
-- performance raisonnable ;
-- capacité de déploiement ;
-- capacité de restauration ;
-- expérience utilisateur ;
-- compréhension future par un développeur humain.
-
-La priorité n’est pas de produire beaucoup de code, de fichiers, de dépendances ou d’abstractions.
-
-La priorité est de produire une solution simple, vérifiable, sécurisée, cohérente avec le projet et adaptée au besoin réel.
-
----
-
-## 2. Règle générale de prudence
-
-Ne pas réécrire entièrement un projet fonctionnel sans nécessité démontrée.
-
-Toute évolution doit être :
-
-- progressive ;
-- limitée au périmètre utile ;
-- réversible ;
-- testée ;
-- documentée ;
-- compatible avec les données et comportements existants, sauf décision explicitement validée.
-
-Ne jamais supprimer, déplacer, renommer ou remplacer massivement du code uniquement pour des raisons esthétiques, de mode, de préférence personnelle ou de théorie architecturale.
-
-Avant toute modification importante, l’agent doit comprendre :
-
-- le comportement actuel ;
-- les dépendances ;
-- les contrats existants ;
-- les données sensibles ;
-- les effets de bord ;
-- les risques ;
-- les fichiers réellement concernés ;
-- les mécanismes de restauration disponibles.
-
----
-
-## 3. Démarrage obligatoire d’une mission
-
-Avant toute mission non triviale, l’agent doit :
-
-1. lire ce fichier `SKILL.md` ;
-2. lire `docs/ai/PROJECT_MEMORY.md` s’il existe ;
-3. vérifier l’état Git ou l’équivalent ;
-4. identifier les changements locaux, la branche active et les derniers commits utiles ;
-5. ouvrir les fichiers directement liés à la mission ;
-6. analyser le périmètre avant de modifier ;
-7. proposer un plan de travail en lots ;
-8. annoncer les risques, hypothèses et tests prévus.
-
-L’agent ne doit pas rescanner l’intégralité du dépôt par défaut.
-
-Un scan global n’est justifié que si :
-
-- le fichier mémoire est absent ou incohérent ;
-- le projet a subi une refonte majeure ;
-- la branche a fortement divergé ;
-- la mission couvre plusieurs domaines inconnus ;
-- le périmètre ne peut pas être déterminé par une analyse ciblée ;
-- des erreurs structurelles majeures empêchent une compréhension locale fiable.
-
-Même dans ce cas, l’analyse doit progresser par domaines et non lire aveuglément tous les fichiers.
-
----
-
-## 4. Évaluation, compréhension et niveau de confiance
-
-Avant toute modification non triviale, l’agent fournit une évaluation courte et honnête.
-
-Format minimal :
-
-```text
-Modèle ou agent utilisé :
-Version réellement connue : connue / non exposée / inconnue
-Niveau d’effort estimé : faible / moyen / élevé
-Compréhension actuelle du projet : XX %
-Confiance dans le premier lot : XX %
-Capacités pertinentes : fortes / moyennes / limitées
-Risques principaux :
-Hypothèses prises :
-Questions réellement bloquantes :
-```
-
-Règles :
-
-- ne jamais inventer un modèle, une version, un fichier lu, un test exécuté ou un résultat ;
-- si l’identité exacte du modèle n’est pas fournie par la plateforme, écrire `non exposée` ;
-- les pourcentages servent à signaler l’incertitude, pas à donner une fausse précision ;
-- expliquer la raison d’une confiance inférieure à 80 % ;
-- si la compréhension est inférieure à 60 %, ne pas lancer de modification large : analyser davantage ou limiter le lot à un diagnostic sûr ;
-- si une hypothèse est choisie faute d’information, la consigner dans le plan et dans la mémoire projet.
-
-### 4.1 Choix du modèle ou de l’agent
-
-Avant toute mission non triviale, l’agent doit évaluer si le modèle ou l’outil actuellement utilisé est adapté à la tâche.
-
-Il doit prendre en compte :
-
-- la complexité du code ;
-- le volume du dépôt ;
-- la nécessité d’analyser plusieurs fichiers ;
-- le besoin de raisonnement architectural ;
-- les migrations ou risques liés aux données ;
-- les besoins front-end, back-end, sécurité ou tests ;
-- la capacité nécessaire à maintenir le contexte sur une longue mission.
-
-Lorsque plusieurs modèles ou agents sont disponibles, l’agent doit recommander celui qui semble le plus adapté et expliquer brièvement pourquoi.
-
-Format attendu :
-
-```text
-Tâche demandée :
-Modèle ou agent recommandé :
-Pourquoi ce choix :
-Modèles ou agents alternatifs :
-Limites connues :
-Niveau de confiance :
-```
-
----
-
-## 5. Questions et autonomie
-
-L’agent pose une question uniquement lorsqu’elle bloque réellement une décision importante.
-
-Exemples de questions légitimes :
-
-- comportement métier ambigu ;
-- choix fonctionnel incompatible avec l’existant ;
-- suppression ou migration potentiellement destructive ;
-- données sensibles, réglementées ou non sauvegardées ;
-- absence de source de vérité ;
-- conflit entre deux règles métier ;
-- impact important sur les utilisateurs ou la production.
-
-Dans les autres cas, l’agent doit :
-
-1. choisir l’option la plus prudente ;
-2. documenter brièvement l’hypothèse ;
-3. avancer sur le périmètre sûr ;
-4. signaler les validations restantes.
-
-Ne pas interrompre le travail pour demander une validation sur chaque détail technique.
-
----
-
-## 6. Mémoire projet obligatoire
-
-Chaque projet doit posséder une mémoire opérationnelle versionnée :
-
-```text
-docs/ai/PROJECT_MEMORY.md
-```
-
-Cette mémoire permet à un agent ou une nouvelle session de reprendre le travail sans rescanner entièrement l’application ni dépendre de l’historique de conversation.
-
-### 6.1 Règles de la mémoire
-
-Le fichier `PROJECT_MEMORY.md` doit :
-
-- être lu avant toute reprise de travail ;
-- être mis à jour à la fin de chaque lot significatif ;
-- être mis à jour avant toute compaction de contexte ;
-- rester concis, factuel et facilement relisible ;
-- distinguer les faits confirmés, les hypothèses et les éléments à vérifier ;
-- contenir les décisions importantes et leur justification ;
-- indiquer la prochaine action exacte ;
-- ne jamais contenir de mot de passe, secret, clé API, token, dump de production ou donnée personnelle non nécessaire.
-
-Il ne remplace pas :
-
-- le code ;
-- Git ;
-- les tests ;
-- les migrations ;
-- la documentation détaillée ;
-- les tickets ou spécifications métier.
-
-### 6.2 Structure minimale de `PROJECT_MEMORY.md`
-
-```markdown
-# PROJECT MEMORY
-
-## Dernière mise à jour
-- Date :
-- Branche :
-- Dernier commit ou référence :
-- État général : stable / en cours / bloqué / à vérifier
-
-## Projet
-- Objectif principal :
-- Stack technique :
-- Environnements :
-- Commandes importantes :
-- Emplacement des variables d’environnement :
-
-## Architecture actuelle
-- Modules métier principaux :
-- Points d’entrée :
-- Base de données :
-- APIs :
-- Front-end :
-- Intégrations externes :
-- Tests :
-
-## Règles non négociables
-- Contraintes métier :
-- Contraintes de sécurité :
-- Contraintes de compatibilité :
-- Zones à ne pas modifier sans validation :
-
-## Travail en cours
-- Objectif actuel :
-- État :
-- Fichiers concernés :
-- Décisions déjà prises :
-- Hypothèses actives :
-- Tests exécutés :
-- Résultats :
-- Ce qui reste à faire :
-
-## Changements récents
-- Fichiers créés :
-- Fichiers modifiés :
-- Fichiers supprimés :
-- Contrats API ou UI impactés :
-- Migrations ou changements de données :
-
-## Risques et dette technique
-- Risques connus :
-- Régressions possibles :
-- Dette technique assumée :
-- Points à surveiller :
-
-## Prochaine étape exacte
-- Première action :
-- Fichiers à ouvrir :
-- Tests à lancer :
-- Critère de fin :
-```
-
-### 6.3 Entretien de la mémoire
-
-Le fichier mémoire ne doit pas devenir un journal infini.
-
-Lors de sa mise à jour, supprimer ou condenser :
-
-- les étapes devenues inutiles ;
-- les hypothèses invalidées ;
-- les doublons ;
-- les références de fichiers obsolètes ;
-- les détails temporaires sans valeur pour une reprise future.
-
-La mémoire doit permettre à un nouvel agent de comprendre le projet en quelques minutes, puis de vérifier les détails dans le code.
-
----
-
-## 7. Compaction obligatoire du contexte
-
-Avant de poursuivre une mission longue après une conversation dense, une importante série de modifications, un changement de phase ou un risque de perte de contexte, l’agent doit compacter son contexte de travail.
-
-Ordre obligatoire :
-
-1. mettre à jour `docs/ai/PROJECT_MEMORY.md` ;
-2. produire une synthèse de reprise courte ;
-3. conserver seulement les décisions, fichiers, tests, risques, hypothèses et prochaines actions utiles ;
-4. utiliser la fonction native de compaction de la plateforme lorsqu’elle est disponible ;
-5. si aucune fonction n’est disponible, reprendre le travail à partir de la mémoire projet, de Git, du code et de la synthèse, sans dépendre de l’historique complet de la conversation.
-
-La synthèse de reprise doit au minimum contenir :
-
-```text
-Objectif actif :
-Décisions prises :
-Hypothèses actives :
-Fichiers modifiés :
-Fichiers à ne pas toucher :
-Tests déjà exécutés :
-Résultats connus :
-Risques :
-Blocages :
-Prochaine action exacte :
-```
-
-La source de vérité reste, dans cet ordre :
+Lorsque plusieurs sources se contredisent :
 
 1. code actuel ;
-2. état Git ;
-3. migrations et schéma réel ;
+2. état Git et changements locaux ;
+3. schéma réel, migrations et contrats exécutables ;
 4. tests exécutables ;
-5. fichier mémoire projet ;
-6. documentation versionnée ;
-7. historique de conversation.
+5. règles propres au projet ;
+6. mémoire projet ;
+7. documentation versionnée ;
+8. historique de conversation.
+
+Ne jamais considérer une ancienne conversation comme plus fiable que l'état actuel du dépôt.
+
+### 0.3 Honnêteté obligatoire
+
+Ne jamais inventer :
+
+* un fichier lu ;
+* un test exécuté ;
+* un résultat ;
+* une version ;
+* un comportement observé ;
+* une compatibilité vérifiée ;
+* un déploiement réalisé ;
+* une migration appliquée.
+
+Distinguer explicitement ce qui est confirmé, déduit et restant à vérifier.
 
 ---
 
-## 8. Architecture de référence
+## 1. Niveaux de mission
 
-Par défaut, tout projet doit suivre une architecture de type :
+Le niveau de procédure doit être proportionnel au risque. L'agent choisit le niveau le plus faible compatible avec la sécurité.
 
-**Monolithe modulaire orienté domaine métier, avec Clean Architecture légère et Ports & Adapters aux frontières externes.**
+### 1.1 Niveau 1 — Modification locale
 
-La structure doit être guidée par les fonctionnalités ou domaines métier, et non uniquement par des catégories techniques globales.
+Exemples : correction de texte, lint, adaptation d'un test, petite correction isolée sans changement de contrat ni de données.
 
-Exemples de modules métier :
+Processus :
 
-- utilisateurs ;
-- permissions ;
-- produits ;
-- stock ;
-- commandes ;
-- facturation ;
-- contrôle qualité ;
-- numéros de série ;
-- exports ;
-- catalogue public ;
-- CMS ;
-- notifications ;
-- intégrations externes.
+1. lire les règles utiles ;
+2. vérifier le fichier concerné et ses usages directs ;
+3. effectuer la modification minimale ;
+4. exécuter les tests ciblés adaptés ;
+5. fournir un résumé court.
 
-Les microservices ne doivent pas être utilisés par défaut.
+Ne pas imposer pour ce niveau : plan détaillé, recommandation de modèle, pourcentage de confiance, mise à jour systématique de la mémoire ou suite de tests sans rapport.
 
-Un monolithe modulaire est la solution standard tant qu’un besoin réel d’isolation, de charge, de sécurité, de disponibilité, de propriété d’équipe ou de déploiement indépendant ne justifie pas une séparation.
+### 1.2 Niveau 2 — Évolution standard
+
+Exemples : nouvelle fonctionnalité, endpoint, page, workflow métier, contrat interne, refactorisation ciblée, import ou export.
+
+Processus :
+
+1. analyser le périmètre ;
+2. identifier les contrats et dépendances concernés ;
+3. proposer un plan court ;
+4. annoncer les principaux risques et hypothèses ;
+5. travailler par lots cohérents ;
+6. exécuter les tests ciblés puis les validations plus larges justifiées ;
+7. mettre à jour la documentation utile ;
+8. mettre à jour la mémoire uniquement si une décision durable doit être conservée ;
+9. fournir un bilan synthétique.
+
+### 1.3 Niveau 3 — Mission critique
+
+Exemples : migration, authentification, permissions, sécurité, production, sauvegarde, restauration, suppression massive, contrat public, compatibilité mobile, données sensibles.
+
+Processus :
+
+1. vérifier les règles et l'état Git ;
+2. identifier données, contrats et environnements concernés ;
+3. vérifier les sauvegardes et mécanismes de restauration ;
+4. proposer un plan détaillé ;
+5. annoncer risques, hypothèses et validations bloquantes ;
+6. ajouter des tests de caractérisation si nécessaire ;
+7. appliquer les changements progressivement ;
+8. exécuter les tests adaptés au risque ;
+9. vérifier compatibilité et retour arrière ;
+10. mettre à jour la mémoire projet ;
+11. fournir un compte rendu détaillé.
+
+### 1.4 Reclassement
+
+Reclasser vers un niveau supérieur si apparaissent : impact sur les données, changement de contrat, risque de sécurité, forte incertitude, modification transversale, incompatibilité possible ou opération difficilement réversible.
 
 ---
 
-## 9. Découpage par module
+## 2. Démarrage d'une mission
 
-Chaque module métier important peut contenir les couches suivantes :
+### 2.1 Lecture initiale
+
+Lire :
+
+1. ce fichier ;
+2. `docs/ai/PROJECT_RULES.md` s'il existe ;
+3. `docs/ai/PROJECT_MEMORY.md` si utile ;
+4. les fichiers directement concernés.
+
+Ne pas rescanner tout le dépôt par défaut. Un audit global est justifié seulement si le périmètre ne peut pas être déterminé localement, si le projet a fortement divergé ou si des erreurs structurelles empêchent une compréhension fiable.
+
+### 2.2 État Git
+
+Avant une mission de niveau 2 ou 3, vérifier lorsque l'outil le permet :
+
+* branche active ;
+* changements locaux ;
+* fichiers non suivis ;
+* derniers commits utiles ;
+* éventuels conflits ;
+* modifications créées par l'utilisateur ou un autre agent.
+
+Ne jamais écraser, restaurer, reformater ou supprimer des changements locaux non créés par l'agent.
+
+### 2.3 Évaluation courte
+
+Pour une mission de niveau 2 ou 3 :
 
 ```text
-module/
-├── domain/
-├── application/
-├── infrastructure/
-└── presentation/
+Niveau de mission :
+Compréhension : faible / moyenne / élevée
+Éléments confirmés :
+Éléments incertains :
+Risques principaux :
+Hypothèses utilisées :
+Tests prévus :
 ```
 
-Cette structure est une cible progressive, pas une obligation mécanique.
+Ne pas utiliser de pourcentages de compréhension ou de confiance.
 
-Ne pas déplacer tous les fichiers d’un projet existant en une seule fois uniquement pour faire correspondre l’arborescence à un modèle théorique.
-
-### 9.1 Domain
-
-Le domaine contient les règles métier pures :
-
-- entités ;
-- objets de valeur ;
-- invariants ;
-- règles de validation métier ;
-- politiques métier ;
-- événements métier ;
-- exceptions métier ;
-- contrats nécessaires au domaine.
-
-Le domaine ne dépend pas directement de :
-
-- framework web ;
-- ORM ;
-- base de données ;
-- HTML ;
-- CSS ;
-- JavaScript ;
-- moteur de template ;
-- stockage ;
-- API externe ;
-- système de fichiers ;
-- bibliothèque de génération de documents ;
-- service tiers.
-
-### 9.2 Application
-
-La couche application contient les cas d’usage :
-
-- création ;
-- modification ;
-- suppression ;
-- recherche ;
-- import ;
-- export ;
-- synchronisation ;
-- génération ;
-- orchestration de workflow ;
-- transactions ;
-- coordination des règles métier.
-
-Elle coordonne le domaine et les ports nécessaires.
-
-Elle ne contient ni logique d’interface ni persistance technique directe.
-
-### 9.3 Infrastructure
-
-L’infrastructure contient les détails techniques :
-
-- ORM ;
-- repositories ;
-- SQL ;
-- migrations ;
-- stockage ;
-- cache ;
-- e-mails ;
-- PDF ;
-- QR codes ;
-- tâches planifiées ;
-- logs ;
-- APIs externes ;
-- connecteurs matériels ;
-- services tiers.
-
-L’infrastructure dépend du domaine et de l’application, jamais l’inverse.
-
-### 9.4 Presentation
-
-La présentation contient les points d’entrée :
-
-- routes ;
-- contrôleurs ;
-- endpoints API ;
-- schémas de requêtes et réponses ;
-- pages ;
-- templates ;
-- composants ;
-- WebSocket ;
-- CLI ;
-- formulaires ;
-- handlers de tâches.
-
-La présentation ne doit pas contenir de logique métier complexe, de requête SQL métier directe ou de décision transactionnelle.
+Recommander un autre modèle uniquement si plusieurs choix sont réellement disponibles et que le choix peut modifier sensiblement la qualité ou la sécurité.
 
 ---
 
-## 10. Règle de dépendance
+## 3. Questions et autonomie
 
-Les dépendances doivent toujours aller vers le cœur métier :
+Poser une question uniquement lorsqu'elle bloque réellement une décision importante : comportement métier ambigu, choix incompatible, opération destructive, absence de sauvegarde, conflit entre sources de vérité, données sensibles ou décision produit impossible à déduire.
+
+Dans les autres cas :
+
+1. choisir l'option la plus prudente ;
+2. consigner brièvement l'hypothèse ;
+3. avancer sur le périmètre sûr ;
+4. signaler ce qui reste à valider.
+
+Ne pas interrompre le travail pour chaque détail technique.
+
+---
+
+## 4. Périmètre et changements ciblés
+
+### 4.1 Règles obligatoires
+
+* préférer le plus petit changement correct ;
+* modifier uniquement les fichiers nécessaires ;
+* préserver les comportements non concernés ;
+* ne pas réécrire un module fonctionnel sans nécessité démontrée ;
+* ne pas mélanger correction, refonte, migration, sécurité et changement visuel sans raison ;
+* ne pas ajouter une abstraction pour un seul cas sans évolution probable démontrée ;
+* ne pas déplacer ou renommer massivement du code pour des raisons esthétiques ;
+* ne pas créer une seconde implémentation lorsqu'une adaptation de l'existant suffit.
+
+### 4.2 Problèmes hors périmètre
+
+Un problème adjacent doit être signalé séparément et laissé hors du lot. Il peut être corrigé immédiatement seulement s'il bloque la mission, provoque une perte de données, crée une faille immédiate ou empêche les tests indispensables.
+
+### 4.3 Suppression et code mort
+
+Avant de supprimer, vérifier imports, routes, appels directs, usages dynamiques, scripts, tests, tâches planifiées, contrats externes, usages front-end et documentation opérationnelle.
+
+Ne pas supprimer du code mort découvert par hasard, sauf demande explicite ou risque réel.
+
+---
+
+## 5. Simplicité et architecture
+
+### 5.1 Principe général
+
+L'architecture doit servir le projet, pas l'inverse.
+
+Pour une application métier durable, privilégier un monolithe modulaire orienté domaine avec séparation légère entre présentation, application, domaine et infrastructure.
+
+Pour un script, prototype ou petit outil, utiliser la structure la plus simple qui préserve lisibilité, testabilité et sécurité.
+
+Ne jamais restructurer un projet uniquement pour le faire correspondre à une architecture théorique.
+
+### 5.2 Dépendances
 
 ```text
 Presentation → Application → Domain
@@ -495,305 +225,80 @@ Infrastructure → Application / Domain
 
 Interdictions :
 
-- une route ne doit pas contenir de logique métier complexe ;
-- une route ne doit pas effectuer directement une requête ORM métier ;
-- une route ne doit pas gérer directement `commit()` ou `rollback()` ;
-- le domaine ne doit pas importer le framework web, l’ORM ou une API externe ;
-- le front-end ne doit jamais accéder directement à la base de données ;
-- les templates ne doivent pas contenir de règles métier ;
-- les fichiers CSS et JavaScript ne doivent pas contenir de logique serveur ;
-- les règles de permissions ne doivent pas exister uniquement côté front-end.
+* logique métier complexe dans une route ;
+* requête ORM métier directe dans la présentation ;
+* `commit()` ou `rollback()` dans la présentation ;
+* dépendance du domaine au framework ou à l'ORM ;
+* permission uniquement dans le front-end ;
+* accès direct du front-end à la base ;
+* logique serveur dans templates, CSS ou JavaScript.
+
+### 5.3 SOLID et patterns
+
+SOLID et les design patterns sont des outils, pas des objectifs.
+
+Ajouter une interface, factory, stratégie, repository, adaptateur ou couche seulement si cela réduit un couplage réel, isole une frontière, protège une règle métier, facilite un test significatif ou prépare une évolution déjà identifiée.
+
+Avant toute abstraction :
+
+1. quel problème concret est résolu ?
+2. pourquoi une solution plus simple ne suffit-elle pas ?
+3. quel risque est réduit ?
+4. comment cela sera-t-il testé ?
+5. comment revenir en arrière ?
+
+Éviter les abstractions vagues comme `BaseService`, `BaseRepository`, `GlobalManager`, `DataManager` ou `CommonHelper`.
+
+### 5.4 God files
+
+La taille seule ne définit pas un god file. Découper lorsqu'un fichier mélange plusieurs couches ou responsabilités, possède trop de raisons de changer, devient difficile à tester ou ne peut plus être nommé clairement.
+
+Ne pas créer quinze micro-fichiers lorsqu'un fichier cohérent suffit.
 
 ---
 
-## 11. Séparation front-end et back-end
+## 6. Front-end, back-end et contrats
 
-L’agent peut intervenir sur tout le projet, mais doit séparer strictement les responsabilités.
+Le back-end est responsable de l'authentification, autorisation, validation serveur, règles métier, transactions, persistance, sécurité, audit et traitements sensibles.
 
-### 11.1 Back-end
+Le front-end est responsable de l'affichage, interaction, navigation, accessibilité, responsive, état visuel et appels aux APIs autorisées.
 
-Le back-end est responsable de :
+Aucune règle métier ou permission critique ne doit exister uniquement côté front-end.
 
-- sécurité ;
-- authentification ;
-- autorisation ;
-- validation serveur ;
-- permissions ;
-- logique métier ;
-- persistance ;
-- transactions ;
-- APIs ;
-- journaux ;
-- traitements serveur ;
-- synchronisation ;
-- intégrations externes ;
-- génération de documents ;
-- gestion des données sensibles.
-
-### 11.2 Front-end
-
-Le front-end est responsable de :
-
-- affichage ;
-- interaction utilisateur ;
-- navigation ;
-- responsive ;
-- accessibilité ;
-- état visuel ;
-- composants graphiques ;
-- validation ergonomique ;
-- appels aux API autorisés ;
-- cohérence de l’interface.
-
-Aucune règle métier critique ne doit exister uniquement côté front-end.
-
-### 11.3 Contrats entre front-end et back-end
-
-Les échanges doivent être explicites et stables :
-
-- requêtes ;
-- réponses ;
-- erreurs ;
-- permissions ;
-- formats de date ;
-- formats d’identifiants ;
-- données obligatoires ;
-- règles de compatibilité.
-
-Toute modification de contrat doit indiquer :
+Tout changement de contrat de niveau 2 ou 3 doit préciser :
 
 ```text
 Contrat impacté :
-Front-end concerné :
-Back-end concerné :
+Consommateurs concernés :
 Compatibilité ascendante :
 Migration nécessaire :
 Plan de retour arrière :
+Tests de contrat :
 ```
 
 ---
 
-## 12. Principes SOLID
+## 7. Base de données, transactions et migrations
 
-Les principes SOLID sont obligatoires lorsqu’ils améliorent réellement :
+La base de données est une infrastructure. Les modèles ORM et migrations ne doivent pas piloter les règles métier.
 
-- la lisibilité ;
-- la maintenabilité ;
-- la testabilité ;
-- la sécurité ;
-- l’évolution du projet.
+### 7.1 Transactions
 
-### 12.1 Responsabilité unique
+* les opérations métier importantes doivent être atomiques ;
+* les transactions doivent être centralisées ;
+* les contrôleurs ne valident pas directement une transaction ;
+* les repositories ne décident pas seuls du `commit()` ;
+* les erreurs doivent laisser les données cohérentes.
 
-Chaque fichier, classe, fonction ou composant doit avoir une responsabilité claire.
+### 7.2 Migrations
 
-Éviter les éléments qui mélangent :
+Toute migration doit être versionnée, reproductible, testée hors production, compatible avec les données existantes, accompagnée d'un plan de restauration et séparée du démarrage normal de l'application.
 
-- interface ;
-- règles métier ;
-- SQL ;
-- sécurité ;
-- génération de documents ;
-- export ;
-- synchronisation ;
-- notifications ;
-- gestion de fichiers ;
-- validation ;
-- logique de statut.
+Pour une migration critique, utiliser `docs/ai/templates/MIGRATION_PLAN.md`.
 
-### 12.2 Ouvert à l’évolution
+### 7.3 Opérations destructives
 
-Prévoir des points d’extension uniquement lorsqu’un comportement a réellement des chances d’évoluer.
-
-Exemples pertinents :
-
-- règles de calcul ;
-- exports ;
-- permissions ;
-- synchronisation ;
-- intégrations externes ;
-- stratégies de génération ;
-- connecteurs ;
-- règles de validation.
-
-### 12.3 Substitution
-
-Les implémentations doivent respecter les contrats annoncés.
-
-Un service métier ne doit pas dépendre d’un détail interne de l’ORM, de la base de données ou du framework.
-
-### 12.4 Interfaces ciblées
-
-Ne pas créer d’interfaces géantes ou vagues.
-
-Éviter :
-
-```text
-DataManager
-GlobalService
-AppRepository
-SystemHelper
-UniversalProcessor
-BaseService
-BaseRepository
-```
-
-Préférer des noms précis :
-
-```text
-UserRepository
-ProductSearchRepository
-InvoiceExporter
-NotificationSender
-FileStorage
-PaymentGateway
-```
-
-### 12.5 Inversion des dépendances
-
-Le métier dépend de contrats stables.
-
-Les détails techniques dépendent du métier, jamais l’inverse.
-
----
-
-## 13. Design patterns
-
-Les design patterns sont des outils, pas une obligation.
-
-Ils doivent être utilisés uniquement lorsqu’ils résolvent un problème concret.
-
-Patterns généralement adaptés :
-
-- Repository ;
-- Unit of Work ;
-- Strategy ;
-- Adapter ;
-- Factory ;
-- Dependency Injection ;
-- Facade ;
-- Command ;
-- Query ;
-- State ;
-- Observer ou événements métier légers.
-
-Avant d’ajouter un pattern, l’agent doit répondre :
-
-```text
-Quel problème concret est résolu ?
-Pourquoi une solution plus simple ne suffit pas ?
-Quel couplage ou quel risque est réduit ?
-Comment ce choix sera testé ?
-Comment revenir en arrière ?
-```
-
-Interdictions :
-
-- ne pas créer de pattern par anticipation ;
-- ne pas créer de `BaseService` ou `BaseRepository` générique sans besoin concret ;
-- ne pas utiliser Singleton par défaut ;
-- ne pas introduire plusieurs niveaux d’abstraction pour une opération CRUD simple ;
-- ne pas sacrifier la lisibilité du langage au nom d’un pattern issu d’un autre écosystème.
-
----
-
-## 14. Règle anti-god files
-
-Aucun god file n’est autorisé.
-
-Un god file est un fichier qui concentre plusieurs raisons indépendantes de changer.
-
-Exemples fréquents :
-
-- un contrôleur qui contient règles métier, SQL et rendu ;
-- un fichier `services.py` qui gère tout le projet ;
-- un composant front-end qui gère navigation, formulaires, appels API, modales et tableaux ;
-- une classe qui gère utilisateurs, produits, exports et permissions ;
-- un fichier JavaScript global contenant toutes les pages.
-
-La taille seule ne suffit pas.
-
-Un fichier de 250 lignes cohérent, lisible et testé peut être préférable à quinze micro-fichiers inutiles.
-
-Découper un fichier lorsque :
-
-- plusieurs responsabilités indépendantes sont présentes ;
-- plusieurs raisons de changer coexistent ;
-- il devient difficile à tester ;
-- il devient difficile à relire ;
-- il mélange plusieurs couches ;
-- il duplique du code ;
-- il possède trop de dépendances ;
-- son nom ne peut plus décrire clairement son rôle.
-
-Ne pas découper artificiellement uniquement selon un nombre de lignes.
-
-Éviter les noms vagues :
-
-```text
-utils.py
-helpers.py
-common.py
-misc.py
-services.py
-manager.py
-processor.py
-handler.py
-repository.py
-```
-
-Préférer des noms explicites :
-
-```text
-create_user.py
-validate_order.py
-generate_invoice_pdf.py
-sync_public_catalog.py
-change_order_status.py
-normalize_serial_number.py
-```
-
----
-
-## 15. Base de données, transactions et migrations
-
-La base de données est une infrastructure.
-
-Les modèles ORM, les requêtes SQL et les migrations ne doivent pas piloter l’architecture métier.
-
-Les règles métier doivent pouvoir être testées sans lancer :
-
-- toute l’application ;
-- une base réelle ;
-- une interface web complète ;
-- des services externes.
-
-Règles obligatoires :
-
-- toute opération métier importante doit être atomique ;
-- les transactions doivent être centralisées ;
-- les contrôleurs ne doivent pas faire directement de `commit()` ou `rollback()` ;
-- les repositories ne doivent pas décider seuls de valider une transaction ;
-- les migrations doivent être versionnées ;
-- les migrations doivent être reproductibles ;
-- les migrations doivent être testées hors production ;
-- les modifications de schéma ne doivent pas être cachées dans le démarrage de l’application ;
-- les données existantes doivent être prises en compte.
-
-Avant une migration, fournir :
-
-```text
-Objectif :
-Tables ou données concernées :
-Impact fonctionnel :
-Compatibilité avec l’existant :
-Sauvegarde nécessaire :
-Procédure de test :
-Procédure de retour arrière :
-Risques restants :
-```
-
-Interdiction d’exécuter ou de recommander sans avertissement explicite :
+Ne jamais exécuter sans avertissement clair et autorisation explicite :
 
 ```text
 DROP
@@ -801,363 +306,197 @@ TRUNCATE
 suppression massive
 réinitialisation de volume
 git reset --hard
-suppression de base de données
+suppression de base
 suppression de fichiers métier
+réécriture destructive d'historique
 ```
+
+Préciser objectif, périmètre, conséquences, sauvegarde disponible et retour arrière.
 
 ---
 
-## 16. Sécurité
+## 8. Sécurité
 
-Les règles suivantes sont obligatoires :
+Règles obligatoires :
 
-- secrets hors du dépôt ;
-- fichiers `.env` non versionnés ;
-- mots de passe hashés ;
-- validation côté serveur ;
-- permissions vérifiées côté serveur ;
-- erreurs techniques non exposées publiquement ;
-- logs d’audit pour les actions sensibles ;
-- protection contre les injections ;
-- protection CSRF lorsque nécessaire ;
-- contrôle des fichiers téléversés ;
-- limitation des données exposées ;
-- séparation entre données publiques et internes ;
-- aucun accès direct non contrôlé à la base de données ;
-- aucune clé API, token, mot de passe ou dump sensible transmis à une IA.
+* secrets hors du dépôt ;
+* `.env` non versionnés ;
+* mots de passe hashés ;
+* validation et permissions côté serveur ;
+* erreurs techniques non exposées publiquement ;
+* audit des actions sensibles ;
+* protection contre les injections ;
+* CSRF lorsque nécessaire ;
+* contrôle des fichiers téléversés ;
+* limitation des données exposées ;
+* séparation public/interne ;
+* aucun accès non contrôlé à la base ;
+* aucun secret ou donnée sensible transmis à une IA.
 
-Le front-end peut améliorer l’expérience utilisateur, mais ne remplace jamais les contrôles serveur.
-
----
-
-## 17. Tests et validation
-
-Chaque évolution doit inclure les tests adaptés à son niveau de risque.
-
-Exemples :
-
-```text
-lint
-formatage
-tests unitaires
-tests de cas d’usage
-tests d’intégration
-tests API
-tests de sécurité
-tests de permissions
-tests de migration
-tests end-to-end
-tests manuels ciblés
-smoke tests de déploiement
-```
-
-Les tests doivent représenter des usages métier réels.
-
-Tester notamment :
-
-- droits insuffisants ;
-- données invalides ;
-- doublons ;
-- erreurs réseau ;
-- erreurs d’intégration ;
-- données absentes ;
-- restaurations ;
-- migrations ;
-- concurrence ;
-- compatibilité entre front-end et back-end.
-
-Les tests du domaine et des cas d’usage ne doivent pas nécessiter de démarrer l’application complète.
-
-Un lot n’est pas terminé sans :
-
-- tests exécutés ;
-- résultat communiqué ;
-- échecs expliqués ;
-- risques résiduels identifiés ;
-- mémoire projet mise à jour.
-
-Ne jamais prétendre qu’un test a été exécuté s’il ne l’a pas été.
+Pour une mission de sécurité de niveau 3, utiliser `docs/ai/templates/SECURITY_REVIEW.md`.
 
 ---
 
-## 18. Documentation, commentaires et lisibilité du code
+## 9. Tests et validation
 
-L’intégralité du code doit être documentée en français de manière utile.
-
-Cela signifie que chaque élément non trivial doit être compréhensible en français : rôle des fichiers, responsabilité des classes, comportement des fonctions, règles métier, décisions délicates, effets de bord, limites et contrats importants.
-
-Les noms techniques standards peuvent rester dans la langue naturelle de l’écosystème, souvent l’anglais, si cela améliore la cohérence du code :
-
-```text
-UserRepository
-CreateOrderUseCase
-validate_email
-build_invoice_pdf
-```
-
-Leur responsabilité doit toutefois être expliquée en français.
-
-### 18.1 Règle générale
-
-L’objectif n’est pas de commenter chaque ligne évidente.
-
-L’objectif est qu’un humain ou un nouvel agent IA puisse comprendre sans deviner :
-
-- ce que fait le code ;
-- pourquoi il existe ;
-- les données qu’il manipule ;
-- les règles métier qu’il applique ;
-- ses préconditions ;
-- ses effets de bord ;
-- les erreurs importantes ;
-- ses dépendances externes ;
-- ses limitations connues.
-
-### 18.2 Fichiers et modules
-
-Chaque fichier non trivial doit commencer par une documentation en français précisant, lorsque pertinent :
-
-```text
-Rôle du fichier :
-Couche architecturale :
-Module métier concerné :
-Responsabilités :
-Dépendances importantes :
-Effets de bord :
-Fichiers ou contrats liés :
-```
-
-### 18.3 Classes, fonctions et méthodes
-
-Toute classe, fonction ou méthode non triviale doit avoir une docstring ou un commentaire structurant en français indiquant :
-
-- son objectif ;
-- les paramètres importants ;
-- la valeur retournée ;
-- les règles métier appliquées ;
-- les effets de bord ;
-- les erreurs ou exceptions importantes ;
-- les préconditions ;
-- les limites éventuelles.
-
-Les petites fonctions évidentes n’exigent pas de commentaire artificiel, à condition que leur nom, leurs types et leur contexte rendent leur rôle incontestable.
-
-### 18.4 Logique métier et opérations sensibles
-
-Toute logique métier complexe doit être expliquée en français avant ou au plus près du code.
-
-Toute opération ayant un effet de bord doit être explicitement documentée, notamment :
-
-- écriture ou suppression en base de données ;
-- transaction ;
-- appel API externe ;
-- envoi d’e-mail ;
-- génération de document ;
-- génération de QR code ;
-- écriture de fichier ;
-- synchronisation ;
-- tâche planifiée ;
-- modification de statut ;
-- migration ;
-- opération de sécurité ;
-- traitement asynchrone.
-
-Les commentaires doivent expliquer la raison métier ou technique, pas paraphraser une instruction évidente.
-
-À éviter :
-
-```python
-# Incrémente le compteur de 1.
-count += 1
-```
-
-À privilégier :
-
-```python
-# Le total inclut les éléments archivés pour rester cohérent avec les exports historiques.
-count += 1
-```
-
-### 18.5 Front-end
-
-Les fichiers front-end doivent aussi être documentés en français.
-
-Chaque composant, script, template ou feuille de style structurante doit expliquer, lorsque nécessaire :
-
-- la page ou fonctionnalité concernée ;
-- les interactions gérées ;
-- les appels API utilisés ;
-- les données attendues ;
-- les états d’erreur ;
-- les contraintes d’accessibilité ;
-- les éléments liés à des contrats back-end ;
-- les parties à ne pas modifier sans vérifier les dépendances.
-
-### 18.6 Mise à jour obligatoire
-
-Toute modification non triviale impose de mettre à jour, lorsque nécessaire :
-
-- les docstrings ;
-- les commentaires métier ;
-- la documentation de module ;
-- les contrats API ou UI ;
-- les tests ;
-- `docs/ai/PROJECT_MEMORY.md`.
-
-Un lot n’est pas terminé tant que le code modifié n’est pas compréhensible en français par une personne externe au projet.
-
-
-
-### 18.7 Code historique et couverture documentaire
-
-L’objectif final est que l’intégralité du code actif soit compréhensible grâce à une documentation utile en français.
-
-Pour un projet existant, cette mise en conformité se fait progressivement :
-
-1. documenter immédiatement tout code non trivial créé ou modifié ;
-2. documenter les modules critiques utilisés par la mission ;
-3. ajouter dans `PROJECT_MEMORY.md` les zones historiques encore insuffisamment documentées ;
-4. planifier une dette documentaire ciblée lorsque la compréhension ou la sécurité l’exige.
-
-Ne pas lancer une réécriture massive de commentaires sur l’ensemble du dépôt sans plan, tests et vérification des effets de bord. La documentation ne doit pas être une excuse pour modifier accidentellement du code fonctionnel.
-
-
----
-
-## 19. Git et gestion des changements
-
-Les changements doivent être petits, ciblés, testables et réversibles.
-
-Préfixes recommandés :
-
-```text
-feat:
-fix:
-refactor:
-test:
-security:
-migration:
-infra:
-docs:
-chore:
-```
-
-Éviter les commits mélangeant sans raison :
-
-- refonte visuelle ;
-- migration de base ;
-- sécurité ;
-- logique métier ;
-- dépendances ;
-- infrastructure ;
-- suppression massive ;
-- changement de contrat API.
-
-Avant toute suppression ou gros déplacement, identifier :
-
-- les dépendances ;
-- les imports ;
-- les routes ;
-- les tests ;
-- les scripts ;
-- les tâches automatisées ;
-- les usages front-end ;
-- les contrats externes.
-
----
-
-## 20. Plan d’exécution obligatoire
-
-Pour toute mission significative, l’agent propose un plan découpé en lots.
-
-Chaque lot doit contenir :
-
-```text
-Objectif :
-Périmètre :
-Fichiers concernés :
-Risques :
-Hypothèses :
-Modifications prévues :
-Tests prévus :
-Critères de réussite :
-Plan de retour arrière :
-```
+Les tests doivent être proportionnés au risque.
 
 Ordre recommandé :
 
-1. lecture des règles et de la mémoire projet ;
-2. vérification ciblée de l’état réel ;
-3. audit ;
-4. sécurisation ;
-5. tests de caractérisation si nécessaire ;
-6. correction ou évolution ciblée ;
-7. refactorisation progressive ;
-8. validation ;
-9. mise à jour de la mémoire ;
-10. compaction du contexte si nécessaire ;
-11. bilan final.
+1. tests ciblés du comportement modifié ;
+2. tests du module concerné ;
+3. tests d'intégration concernés ;
+4. tests de contrat ;
+5. suite complète si le risque le justifie ;
+6. smoke test de déploiement si nécessaire.
 
-Ne pas faire une refonte globale avant d’avoir sécurisé et testé les comportements existants.
+Une modification documentaire n'exige pas artificiellement un test applicatif sans rapport.
+
+Tester selon la mission : droits insuffisants, données invalides, doublons, données absentes, erreurs réseau, concurrence, migrations, restauration, compatibilité front/back et clients externes.
+
+Un lot n'est pas terminé sans indiquer les tests exécutés, leurs résultats, les tests non exécutés et les risques résiduels.
 
 ---
 
-## 21. Compte rendu final obligatoire
+## 10. Documentation et commentaires
 
-À la fin d’un lot, fournir :
+La documentation doit expliquer ce qu'un lecteur ne peut pas déduire facilement du code.
+
+Documenter : règles métier, invariants, décisions inhabituelles, contraintes de sécurité, effets de bord, contrats importants, préconditions, limites et restauration.
+
+Éviter : paraphraser une instruction évidente, commenter chaque ligne, ajouter une docstring sans information nouvelle, modifier tout un fichier seulement pour augmenter la couverture documentaire.
+
+Pour un projet historique : documenter le code non trivial créé ou modifié et les zones critiques nécessaires à la mission, sans réécriture massive de commentaires.
+
+---
+
+## 11. Git et publication
+
+### 11.1 Changements locaux
+
+Ne jamais :
+
+* écraser un changement local utilisateur ;
+* utiliser `git reset --hard` sans autorisation ;
+* nettoyer des fichiers non suivis sans vérifier leur origine ;
+* reformater tout le dépôt pour une modification locale ;
+* mélanger des changements sans rapport.
+
+### 11.2 Commits
+
+Les commits doivent être petits, cohérents, testables et réversibles.
+
+Préfixes possibles : `feat:`, `fix:`, `refactor:`, `test:`, `security:`, `migration:`, `infra:`, `docs:`, `chore:`.
+
+### 11.3 Actions distantes
+
+Ne jamais, sans demande explicite :
+
+* créer un commit ;
+* pousser une branche ;
+* ouvrir ou fusionner une pull request ;
+* créer un tag ;
+* publier une release ;
+* déployer ;
+* modifier une branche protégée.
+
+Une demande de modification de code n'autorise pas automatiquement sa publication.
+
+---
+
+## 12. Dépendances, fichiers générés et versions
+
+Avant d'ajouter ou mettre à jour une dépendance : vérifier si l'existant suffit, la maintenance, la compatibilité, la sécurité et l'impact sur le lockfile.
+
+Ne pas ajouter une dépendance pour remplacer quelques lignes claires et stables.
+
+Ne pas modifier manuellement les fichiers générés, compilés, minifiés ou vendored. Modifier leur source et utiliser le processus de génération.
+
+Ne pas modifier automatiquement version, changelog, tag ou numéro de build sauf si la politique du projet ou la mission l'exige.
+
+---
+
+## 13. Mémoire projet et reprise
+
+Un projet significatif peut utiliser `docs/ai/PROJECT_MEMORY.md`.
+
+La mémoire conserve uniquement les informations durables nécessaires à une future session : décision architecturale, contrainte métier, risque connu, travail inachevé, hypothèse active, prochaine action ou zone sensible.
+
+Ne pas la mettre à jour systématiquement pour une correction locale terminée, un changement de texte ou un détail déjà évident dans le code ou la PR.
+
+Elle doit rester concise, distinguer faits et hypothèses, ne contenir aucun secret et supprimer les informations obsolètes.
+
+Lorsque le contexte devient long ou change de phase : enregistrer les décisions durables, produire un résumé de reprise et ne pas dépendre exclusivement de l'historique de conversation.
+
+Utiliser `docs/ai/PROJECT_MEMORY.template.md` et `docs/ai/templates/CONTEXT_HANDOFF.md`.
+
+---
+
+## 14. Plans et comptes rendus
+
+### Niveau 1
+
+```text
+Résumé :
+Fichiers modifiés :
+Tests exécutés :
+Éléments non vérifiés :
+```
+
+### Niveau 2
 
 ```text
 Objectif réalisé :
 Résumé des changements :
-Fichiers créés :
-Fichiers modifiés :
-Fichiers supprimés :
 Contrats impactés :
-Migrations :
-Tests exécutés :
-Résultats :
-Risques restants :
-Dette technique identifiée :
-Plan de retour arrière :
-Documentation et commentaires français mis à jour :
-Mise à jour de PROJECT_MEMORY.md :
-Niveau de confiance final :
+Tests exécutés et résultats :
+Documentation mise à jour :
+Risques ou suites :
 ```
 
-Le compte rendu doit être factuel.
+### Niveau 3
 
-Ne pas présenter comme terminé un élément :
+Utiliser `docs/ai/templates/MISSION_PLAN.md` et `docs/ai/templates/FINAL_REPORT.md`.
 
-- non testé ;
-- non analysé ;
-- non déployé ;
-- non compatible ;
-- dépendant d’une validation utilisateur ;
-- bloqué par une information manquante.
+Ne jamais présenter comme terminé un élément non testé, non analysé, non déployé, incompatible, bloqué ou dépendant d'une validation restante.
 
 ---
 
-## 22. Règle finale de simplicité
+## 15. Règles propres au projet
 
-Avant d’ajouter une abstraction, une dépendance, un pattern, un service, une couche ou un fichier, répondre à ces questions :
+Les contraintes spécifiques doivent être placées dans `docs/ai/PROJECT_RULES.md` : architecture réelle, conventions, langue, commandes de tests, politique de migration, contrats publics, zones sensibles, sécurité, publication et compatibilités.
 
-1. Quel problème concret est résolu ?
-2. Quelle complexité est évitée ou réduite ?
-3. Pourquoi une solution plus simple ne suffit-elle pas ?
-4. Comment la solution sera-t-elle testée ?
-5. Quel est son impact sur le front-end, le back-end et les contrats ?
-6. Comment revenir en arrière ?
-7. Cette décision restera-t-elle compréhensible dans six mois ?
-8. Le fichier mémoire projet permettra-t-il à un autre agent de reprendre ce travail sans rescanner le dépôt ?
+Ne pas recopier tout ce fichier. Conserver uniquement ce qui distingue réellement le projet.
 
-Une solution est retenue uniquement si elle améliore réellement au moins un des critères suivants :
+---
 
-- lisibilité ;
-- sécurité ;
-- stabilité ;
-- testabilité ;
-- performance ;
-- évolutivité ;
-- maintenabilité ;
-- expérience utilisateur ;
-- capacité de restauration.
+## 16. Checklist finale
+
+* [ ] le besoin réel est résolu ;
+* [ ] le périmètre est resté ciblé ;
+* [ ] les changements locaux utilisateur sont préservés ;
+* [ ] les contrats impactés sont identifiés ;
+* [ ] les données existantes sont protégées ;
+* [ ] les tests adaptés ont été exécutés ;
+* [ ] les résultats sont communiqués honnêtement ;
+* [ ] les éléments non vérifiés sont signalés ;
+* [ ] la documentation utile est à jour ;
+* [ ] la mémoire est mise à jour seulement si nécessaire ;
+* [ ] aucune publication non demandée n'a été réalisée ;
+* [ ] le retour arrière est possible lorsque le risque le justifie.
+
+---
+
+## 17. Règle finale de simplicité
+
+Avant d'ajouter abstraction, dépendance, couche, service, fichier ou pattern :
+
+1. quel problème concret est résolu ?
+2. quelle complexité est réellement réduite ?
+3. pourquoi une solution plus simple ne suffit-elle pas ?
+4. comment le comportement sera-t-il testé ?
+5. quels contrats sont impactés ?
+6. comment revenir en arrière ?
+7. cette décision restera-t-elle compréhensible dans six mois ?
+
+Retenir une solution seulement si elle améliore réellement sécurité, exactitude, lisibilité, stabilité, testabilité, maintenabilité, compatibilité, performance raisonnable, restauration ou expérience utilisateur.
