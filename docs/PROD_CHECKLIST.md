@@ -455,15 +455,37 @@ Depuis l'**extérieur** du LAN (smartphone en 4G/5G, pas en Wi-Fi) :
 
 Le service `apsys-backup` tourne en continu (dump quotidien) :
 
-- 3 dumps compressés : principale + archive + miroir, `--single-transaction` ;
+- jusqu'à 5 dumps compressés selon la configuration : principale + archive +
+  miroir + portail + legacy, `--single-transaction` ;
 - manifeste SHA-256 par session de dump ;
 - rétention locale 7 j (volume `app-backups`), copie « offsite » 30 j vers
-  `APSYS_BACKUP_OFFSITE_PATH` **uniquement si les 3 dumps sont OK** ;
-- tout échec est visible en stderr (logs du conteneur).
+  `APSYS_BACKUP_OFFSITE_PATH` **uniquement si tous les dumps actifs sont OK** ;
+- tout échec est visible en stderr (logs du conteneur) **et** dans le Journal
+  des bugs (watchdog, ci-dessous).
+
+**Écriture des dumps — incident NAS 2026-07-22.** Le durcissement
+(`cap_drop: ALL`) privait root de `CAP_DAC_OVERRIDE` : impossible d'écrire
+dans `/backups` (mountpoint du volume possédé 100:101) et `/offsite` (bind
+mount créé sans bit d'écriture) → dumps en « Permission denied » silencieux
+depuis l'activation. Depuis v1.24.0 :
+
+- le compose réintroduit la **seule** capability `DAC_OVERRIDE` sur ce seul
+  service (justification en commentaire du compose ; le reste du durcissement
+  est inchangé) : **aucun chown/chmod manuel** n'est requis sur une
+  installation neuve ;
+- une sonde d'écriture fail-fast fait sortir le conteneur si `/backups` n'est
+  pas inscriptible : un service en boucle **« Restarting »** dans
+  `docker compose ps` signifie `/backups` non inscriptible (voir ses logs) ;
+- watchdog applicatif : l'intranet contrôle toutes les heures (premier
+  contrôle à +15 min) l'âge du dernier `main-*.sql.gz` du volume ; au-delà de
+  `APSYS_BACKUP_WATCHDOG_MAX_AGE_HOURS` (défaut 26 h, 0 = désactivé), un
+  événement système **catégorie `backup`** apparaît dans le Journal des bugs,
+  groupé par empreinte (une entrée, compteur d'occurrences).
 
 - [ ] Vérifier le premier cycle :
 
 ```bash
+docker compose ps apsys-backup                  # attendu : Up — PAS « Restarting »
 docker compose logs --tail 20 apsys-backup      # attendu : "Backup+offsite OK ..."
 docker compose exec apsys-backup ls -lh /backups /offsite
 ```
