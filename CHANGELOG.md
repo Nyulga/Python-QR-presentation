@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.27.0
+
+**feat(portail) : espace client — listes Produits / Bons de livraison, tri, impression (mission « rattachement », Lot 4).**
+
+L'espace client (`/client`) gagne deux nouveaux onglets consommant les
+données publiées par les Lots 1-3 : le client authentifié peut désormais
+parcourir TOUS ses produits accessibles et TOUS ses bons de livraison
+(bundles et produits seuls), avec tri/filtre/recherche serveur limités aux
+colonnes publiées et une vue imprimable de la liste filtrée courante.
+
+- **Onglet Produits** (`GET /client/products`) : tableau des produits
+  accessibles à l'entreprise (`portal_asset_access.list_for_organization`),
+  colonnes = liste blanche publiée au miroir (`mirror_public_product_sheets`,
+  nouveau lecteur `read_public_products_for_serials`) ; tri par colonne,
+  recherche plein-texte sur les colonnes affichées, pagination 50 ; lien fiche
+  par `portal_asset_id` opaque (jamais la série en URL).
+- **Onglet Bons de livraison** (`GET /client/delivery-notes`) : tableau des BL
+  visibles (`read_public_delivery_notes_for_serials`, Lot 3), mêmes règles
+  tri/filtre/pagination, colonne « produits accessibles ».
+- **Détail BL** (`GET /client/delivery-notes/{serial}`) : le n° de BL est
+  PUBLIABLE en URL (contrairement à une série produit) ; lignes accessibles
+  seules, liens produits/bundles par id opaque, redirection générique si
+  inaccessible/inexistant. Extension mineure du lecteur Lot 3
+  (`read_public_delivery_note_detail`) : chaque ligne porte désormais
+  `normalized_serial` en interne — résolu en `portal_asset_id` puis RETIRÉ
+  avant tout rendu (le Lot 3 lui-même est inchangé au niveau filtrage/sécurité).
+- **Impression** : CSS `@media print` sur la même page (liste filtrée
+  courante, pas de PDF serveur, pas d'export Excel).
+- **Sécurité** : nouveaux `RateLimiter` session+IP dédiés aux listes et au
+  détail (mêmes réglages `§11` que les routes existantes), GET/query params
+  sans CSRF, aucune série produit en clair en URL/HTML (seuls les
+  `portal_asset_id` opaques sortent).
+- Nouveau service applicatif `PortalCatalogService`
+  (`app/application/portal/catalog.py`) : agrège droits + lecteurs miroir,
+  tri/filtre/pagination en mémoire — aucune écriture, domaine/ports respectés.
+
 ## 1.26.0
 
 **feat(portail) : publication des bons de livraison au miroir public (mission « rattachement », Lot 3).**

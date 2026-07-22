@@ -1,0 +1,117 @@
+{# =========================================================================
+   Portail client — ONGLET BONS DE LIVRAISON (/client/delivery-notes), Lot 4.
+   Contexte : result (DeliveryNoteListResult : columns, rows, total, page,
+   total_pages, sort, direction, search), query_builder.
+   Colonnes = en-tête publié au miroir (Lot 3) + nombre de produits
+   accessibles ; chaque ligne pointe vers /client/delivery-notes/{serial}
+   (le n° de BL est PUBLIABLE en URL, contrairement à une série produit).
+   ========================================================================= #}
+{% extends "base.html" %}
+{% import "portal/_nav.html" as nav %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/portal-catalog.css?v=1.0.0">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell portal-catalog-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">ESPACE CLIENT</p>
+        <h1>Bons de livraison</h1>
+      </header>
+
+      {{ nav.portal_nav("delivery_notes") }}
+
+      <div class="product-sheet-body">
+        <form class="portal-catalog-toolbar" method="get" action="/client/delivery-notes">
+          <div class="portal-catalog-search">
+            <label for="portal-bl-q" class="sr-only">Rechercher</label>
+            <input
+              id="portal-bl-q"
+              type="search"
+              name="q"
+              value="{{ result.search }}"
+              placeholder="Rechercher dans les colonnes affich&eacute;es"
+              maxlength="150"
+            >
+            <button class="btn" type="submit">Rechercher</button>
+          </div>
+          <span class="portal-catalog-count">{{ result.total }} bon{{ 's' if result.total != 1 else '' }} de livraison</span>
+          <button class="btn portal-catalog-print-only-hide" type="button" onclick="window.print()">Imprimer</button>
+        </form>
+
+        {% if result.total == 0 and not result.search %}
+          <div class="portal-catalog-empty">Aucun bon de livraison accessible pour le moment.</div>
+        {% else %}
+          <div class="portal-catalog-table-wrap">
+            <table class="portal-catalog-table">
+              <thead>
+                <tr>
+                  {% for column in result.columns %}
+                    {% set next_dir = 'desc' if result.sort == column.key and result.direction == 'asc' else 'asc' %}
+                    <th>
+                      <a href="{{ query_builder(sort=column.key, dir=next_dir, page=1) }}">
+                        {{ column.label }}
+                        {% if result.sort == column.key %}{{ '&#9660;' | safe if result.direction == 'desc' else '&#9650;' | safe }}{% endif %}
+                      </a>
+                    </th>
+                  {% endfor %}
+                  {% set next_dir = 'desc' if result.sort == 'accessible_line_count' and result.direction == 'asc' else 'asc' %}
+                  <th>
+                    <a href="{{ query_builder(sort='accessible_line_count', dir=next_dir, page=1) }}">
+                      Produits accessibles
+                      {% if result.sort == 'accessible_line_count' %}{{ '&#9660;' | safe if result.direction == 'desc' else '&#9650;' | safe }}{% endif %}
+                    </a>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in result.rows %}
+                  <tr>
+                    {% for column in result.columns %}
+                      <td>
+                        {% if loop.first %}
+                          <a class="portal-catalog-row-link" href="/client/delivery-notes/{{ row.serial }}">{{ row.header.get(column.key, "") }}</a>
+                        {% else %}
+                          {{ row.header.get(column.key, "") }}
+                        {% endif %}
+                      </td>
+                    {% endfor %}
+                    <td>{{ row.accessible_line_count }}</td>
+                  </tr>
+                {% else %}
+                  <tr><td class="portal-catalog-empty" colspan="{{ (result.columns | length) + 1 }}">Aucun bon ne correspond &agrave; cette recherche.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          {% if result.total_pages > 1 %}
+            <nav class="portal-catalog-pagination" aria-label="Pagination">
+              {% if result.page > 1 %}
+                <a href="{{ query_builder(page=result.page - 1) }}">&larr; Pr&eacute;c&eacute;dent</a>
+              {% else %}
+                <span class="disabled">&larr; Pr&eacute;c&eacute;dent</span>
+              {% endif %}
+              <span>Page {{ result.page }} / {{ result.total_pages }}</span>
+              {% if result.page < result.total_pages %}
+                <a href="{{ query_builder(page=result.page + 1) }}">Suivant &rarr;</a>
+              {% else %}
+                <span class="disabled">Suivant &rarr;</span>
+              {% endif %}
+            </nav>
+          {% endif %}
+        {% endif %}
+
+        <p class="muted public-search-help"><a href="/client">Retour &agrave; l'espace client</a></p>
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

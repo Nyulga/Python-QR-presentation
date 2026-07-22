@@ -1,0 +1,107 @@
+{# =========================================================================
+   Portail client — DÉTAIL D'UN BON DE LIVRAISON (/client/delivery-notes/{serial}),
+   Lot 4. Contexte : note (dict du lecteur read_public_delivery_note_detail,
+   enrichi par PortalCatalogService.delivery_note_detail) —
+   serial, header_fields ([{key,label,value}]), line_columns ([{key,label}]),
+   lines ([{values, bundle_serial, product_portal_asset_id}]),
+   bundles ([{serial, count, portal_asset_id}]).
+   Le n° de BL est PUBLIABLE en URL (contrairement à une série produit) ; les
+   liens produits/bundles utilisent TOUJOURS l'identifiant OPAQUE, jamais la
+   série produit (absente du contexte : ``normalized_serial`` a été retiré par
+   le service applicatif avant le rendu).
+   ========================================================================= #}
+{% extends "base.html" %}
+{% import "portal/_nav.html" as nav %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/portal-catalog.css?v=1.0.0">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell portal-catalog-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">ESPACE CLIENT</p>
+        <h1>Bon de livraison {{ note.serial }}</h1>
+      </header>
+
+      {{ nav.portal_nav("delivery_notes") }}
+
+      <div class="product-sheet-body">
+        <div class="portal-catalog-toolbar">
+          <button class="btn portal-catalog-print-only-hide" type="button" onclick="window.print()">Imprimer</button>
+        </div>
+
+        {% if note.header_fields %}
+          <section class="portal-catalog-detail-block">
+            <dl class="portal-catalog-header-fields">
+              {% for field in note.header_fields %}
+                <dt>{{ field.label }}</dt>
+                <dd>{{ field.value }}</dd>
+              {% endfor %}
+            </dl>
+          </section>
+        {% endif %}
+
+        {% if note.bundles %}
+          <section class="portal-catalog-detail-block">
+            <h2>Bundles de ce bon</h2>
+            <ul class="portal-catalog-bundle-list">
+              {% for bundle in note.bundles %}
+                <li>
+                  {% if bundle.portal_asset_id %}
+                    <a href="/client/assets/{{ bundle.portal_asset_id }}">{{ bundle.serial }} ({{ bundle.count }} produit{{ 's' if bundle.count != 1 else '' }})</a>
+                  {% else %}
+                    {{ bundle.serial }} ({{ bundle.count }} produit{{ 's' if bundle.count != 1 else '' }})
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
+
+        <section class="portal-catalog-detail-block">
+          <h2>Lignes accessibles</h2>
+          {% if note.lines %}
+            <div class="portal-catalog-table-wrap">
+              <table class="portal-catalog-table">
+                <thead>
+                  <tr>
+                    {% for column in note.line_columns %}
+                      <th>{{ column.label }}</th>
+                    {% endfor %}
+                    <th>Fiche</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for line in note.lines %}
+                    <tr>
+                      {% for column in note.line_columns %}
+                        <td>{{ line['values'].get(column.key, "") }}</td>
+                      {% endfor %}
+                      <td>
+                        {% if line.product_portal_asset_id %}
+                          <a class="portal-catalog-row-link" href="/client/assets/{{ line.product_portal_asset_id }}">Voir</a>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="portal-catalog-empty">Aucune ligne accessible.</div>
+          {% endif %}
+        </section>
+
+        <p class="muted public-search-help"><a href="/client/delivery-notes">Retour &agrave; la liste des bons de livraison</a></p>
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

@@ -1,0 +1,11 @@
+{# =========================================================================
+   Portail client — navigation d'onglets partagée (home / products /
+   delivery_notes). Lot 4. ``active`` = "home" | "products" | "delivery_notes".
+   ========================================================================= #}
+{% macro portal_nav(active) %}
+<nav class="portal-nav" aria-label="Espace client">
+  <a href="/client" class="portal-nav-link{{ ' active' if active == 'home' else '' }}">Accueil</a>
+  <a href="/client/products" class="portal-nav-link{{ ' active' if active == 'products' else '' }}">Produits</a>
+  <a href="/client/delivery-notes" class="portal-nav-link{{ ' active' if active == 'delivery_notes' else '' }}">Bons de livraison</a>
+</nav>
+{% endmacro %}

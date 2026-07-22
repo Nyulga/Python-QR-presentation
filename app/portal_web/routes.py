@@ -23,6 +23,7 @@ Portail non configuré (``APSYS_PORTAL_DB_*`` absent) : 404 uniforme.
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
@@ -402,6 +403,172 @@ async def portal_asset_view(request: Request, portal_asset_id: str) -> Response:
     )
     return templates.TemplateResponse(
         name="product/show.html", request=request, context=context
+    )
+
+
+# ---------------------------------------------------------------------------
+# Catalogue client : listes Produits / Bons de livraison (Lot 4)
+# ---------------------------------------------------------------------------
+
+
+def _parse_page(request: Request) -> int:
+    """Numéro de page depuis la query string : défensif (jamais < 1, jamais d'exception)."""
+
+    try:
+        return max(1, int(request.query_params.get("page", "1")))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _query_builder(request: Request):
+    """Fabrique une fonction Jinja ``query_builder(sort=..., dir=..., page=...)``.
+
+    Reconstruit la query string COURANTE avec les overrides fournis (valeur
+    vide/``None`` = suppression du paramètre) — sert les liens de tri/pagination
+    sans jamais perdre la recherche/le tri en cours.
+    """
+
+    base = dict(request.query_params)
+
+    def build(**overrides: object) -> str:
+        params = dict(base)
+        for key, value in overrides.items():
+            if value in (None, ""):
+                params.pop(key, None)
+            else:
+                params[key] = str(value)
+        return "?" + urlencode(params) if params else ""
+
+    return build
+
+
+@router.get("/client/products")
+async def portal_products(request: Request) -> Response:
+    """Onglet Produits : produits accessibles, tri/filtre/pagination en GET.
+
+    Colonnes = UNIQUEMENT la liste blanche publiée au miroir (spec §9.5) ;
+    tri/recherche portent exclusivement sur ces colonnes (``PortalCatalogService``).
+    """
+
+    services = get_portal_web_services()
+    if services is None:
+        return _unavailable()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    # Limiteurs AVANT tout accès base (spec §11), même refus générique que la
+    # recherche/fiche — pas de statut distinctif côté client.
+    if not (
+        services.products_list_session_limiter.allow(context_session.session.token_hash)
+        and services.products_list_ip_limiter.allow(client_ip(request))
+    ):
+        logger.info(
+            "Liste produits portail rate-limitée (compte id=%s).",
+            context_session.account.id,
+        )
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    result = services.catalog.list_products(
+        context_session.account.organization_id,
+        search=request.query_params.get("q", ""),
+        sort=request.query_params.get("sort", ""),
+        direction=request.query_params.get("dir", "asc"),
+        page=_parse_page(request),
+    )
+    context = _base_context(request, "Espace client - Produits")
+    context.update(
+        active_tab="products",
+        result=result,
+        query_builder=_query_builder(request),
+    )
+    return templates.TemplateResponse(
+        name="portal/products.html", request=request, context=context
+    )
+
+
+@router.get("/client/delivery-notes")
+async def portal_delivery_notes(request: Request) -> Response:
+    """Onglet Bons de livraison : BL visibles (≥1 ligne accessible), même patron que Produits."""
+
+    services = get_portal_web_services()
+    if services is None:
+        return _unavailable()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    if not (
+        services.delivery_notes_list_session_limiter.allow(context_session.session.token_hash)
+        and services.delivery_notes_list_ip_limiter.allow(client_ip(request))
+    ):
+        logger.info(
+            "Liste BL portail rate-limitée (compte id=%s).", context_session.account.id
+        )
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    result = services.catalog.list_delivery_notes(
+        context_session.account.organization_id,
+        search=request.query_params.get("q", ""),
+        sort=request.query_params.get("sort", ""),
+        direction=request.query_params.get("dir", "asc"),
+        page=_parse_page(request),
+    )
+    context = _base_context(request, "Espace client - Bons de livraison")
+    context.update(
+        active_tab="delivery_notes",
+        result=result,
+        query_builder=_query_builder(request),
+    )
+    return templates.TemplateResponse(
+        name="portal/delivery_notes.html", request=request, context=context
+    )
+
+
+@router.get("/client/delivery-notes/{serial}")
+async def portal_delivery_note_detail_view(request: Request, serial: str) -> Response:
+    """Détail d'un BL — REVÉRIFIE les lignes accessibles à chaque affichage.
+
+    Le n° de BL est PUBLIABLE en URL (il figure sur le papier remis au client,
+    contrairement à une série produit) : la protection vient de la
+    revérification systématique côté service (``read_public_delivery_note_detail``,
+    Lot 3), pas de l'opacité de l'identifiant. ``None`` → MÊME redirection
+    générique que « introuvable » (bon inexistant, révoqué, ou d'une autre
+    entreprise : indistinguables).
+    """
+
+    services = get_portal_web_services()
+    if services is None:
+        return _unavailable()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    if not (
+        services.delivery_note_detail_session_limiter.allow(context_session.session.token_hash)
+        and services.delivery_note_detail_ip_limiter.allow(client_ip(request))
+    ):
+        logger.info(
+            "Détail BL portail rate-limité (compte id=%s).", context_session.account.id
+        )
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    note = services.catalog.delivery_note_detail(
+        context_session.account.organization_id, serial
+    )
+    if note is None:
+        return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
+
+    context = _base_context(request, f"Espace client - Bon de livraison {note.get('serial', '')}")
+    context.update(active_tab="delivery_notes", note=note)
+    return templates.TemplateResponse(
+        name="portal/delivery_note_detail.html", request=request, context=context
     )
 
 

@@ -35,6 +35,14 @@ def sanitize_public_product(fiche: dict[str, Any]) -> dict[str, Any]:
         for item in (clean.get("payload") or [])
         if str(item.get("key") or "") not in _SENSITIVE_KEYS
     ]
+    # Descripteurs de colonnes (Lot 4, catalogue) : même ceinture que le
+    # payload — une colonne pointant sur une clé sensible ne doit même pas
+    # apparaître dans la liste.
+    clean["visible_fields"] = [
+        field
+        for field in (clean.get("visible_fields") or [])
+        if str(field.get("key") or "") not in _SENSITIVE_KEYS
+    ]
     return clean
 
 

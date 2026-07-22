@@ -23,7 +23,7 @@ coordinateur (Fable 5) consigne les revues.
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
-| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
+| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 4)* (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
@@ -165,6 +165,101 @@ de type inclus (widening `clean_custom_field_ids` → `Sequence[str | int]`,
 supprime un mypy résiduel du dépôt sur `fiche_publique.py`). ruff / bandit
 (Medium+High = 0) / mypy (fichiers touchés = 0) propres. **Suite complète AVEC
 Docker : 1119 / 0 / 0** en 1 h 08.
+
+## Livraison Lot 4 (Sonnet 5 · medium)
+
+**Bump 1.27.0** (pyproject + `app/__init__.py` + CHANGELOG + `uv.lock` via
+`uv sync --extra dev`).
+
+Livrables conformes au brief (tous les ancrages de la revue Lot 3 étaient
+exacts — aucune migration nécessaire, lecteurs Lot 3 utilisables tels quels
+hormis l'écart signalé ci-dessous) :
+- Nouveau service applicatif `PortalCatalogService`
+  (`app/application/portal/catalog.py`) : agrège `portal_asset_access.list_for_organization`
+  (source UNIQUE des séries accessibles) avec les lecteurs miroir injectés ;
+  tri/filtre/recherche/pagination (page 50) appliqués EN MÉMOIRE, exclusivement
+  sur les colonnes déjà publiées (`visible_fields`/`header_fields`) — aucune
+  colonne hors liste blanche ne transite jamais par ce service. Domaine pur
+  respecté (`test_portal_architecture.py` inchangé, 4/4).
+- **Onglet Produits** (`GET /client/products`, `app/portal_web/routes.py`) :
+  nouveau lecteur `read_public_products_for_serials`
+  (`app/domain/public_mirror.py`, jointure par ensemble de séries sur
+  `mirror_public_product_sheets`) ; `_map_public_product_row` étendu pour
+  exposer `visible_fields` (déjà publié par la synchro Lot 1/pré-existant,
+  simple lecture de `visible_fields_json`) ; tri par colonne, recherche
+  plein-texte sur les colonnes affichées, pagination 50, lien fiche par
+  `portal_asset_id` opaque.
+- **Onglet Bons de livraison** (`GET /client/delivery-notes`) : consomme
+  `read_public_delivery_notes_for_serials` (Lot 3) tel quel ; mêmes règles
+  tri/filtre/pagination + colonne « produits accessibles » (triable).
+- **Détail BL** (`GET /client/delivery-notes/{serial}`) : n° de BL PUBLIABLE
+  en URL (contrairement à une série produit) ; lignes accessibles seules,
+  liens produits/bundles par id opaque, `None` du lecteur → redirection
+  générique `/client?result=notfound` (même message que « introuvable »).
+- **Impression** : CSS `@media print` (`app/static/css/pages/portal-catalog.css`)
+  sur la MÊME page que la liste rendue (pas de route dédiée, pas de PDF
+  serveur, pas d'export Excel) — masque nav/formulaires/pagination, imprime
+  le tableau tel qu'affiché (donc la page COURANTE de la liste filtrée/triée).
+- **Sécurité** : 6 nouveaux `RateLimiter` dédiés (session+IP × 3 routes :
+  produits, BL liste, BL détail — réglages `portal_catalog_list_*` /
+  `portal_delivery_note_detail_*` dans `app/core/config.py`, valeurs alignées
+  sur l'existant §11), AVANT tout accès catalogue ; refus = MÊME redirection
+  générique que les autres refus de débit. GET/query params (`q`/`sort`/`dir`/`page`)
+  sans CSRF. `sanitize_public_product` (`app/portal_web/fiche.py`) étendu pour
+  expurger aussi `visible_fields` des clés sensibles A9 (ceinture, cohérent
+  avec `sanitize_public_bundle`).
+
+Tests : unitaires service sur fakes (17, `tests/test_portal_catalog_service.py` —
+multi-tenant produits/BL, colonnes limitées à la liste blanche, recherche/tri/
+pagination, résolution des liens produit/bundle du détail par id opaque, page
+hors bornes) ; HTTP bout-en-bout (22, `tests/test_portal_web_catalog.py` —
+session/`force_password_change`, multi-tenant liste ET détail, anti-énumération
+(BL inexistant = sans droit = autre entreprise → même réponse), colonne non
+publiée absente du HTML rendu (`SECRET-FAMILY-LEAK`), tri/filtre/pagination,
+rate-limit des 3 routes, parcours liste → détail → fiche par id opaque,
+non-régression recherche/accueil) ; intégration MariaDB réelle (5,
+`tests/test_public_mirror_products.py` — jointure par séries accessibles,
+ensemble vide, colonnes `visible_fields` toujours présentes, plusieurs séries).
+`tests/test_portal_web_auth.py` (harnais partagé `make_web_env`/`portal_app`)
+étendu avec les lecteurs/limiteurs catalogue injectables — non-régression des
+suites existantes qui le consomment (`test_portal_web_search.py` inchangé, vert).
+
+**Écart signalé** : le lecteur Lot 3 `read_public_delivery_note_detail`
+(`app/domain/public_mirror.py`) ne renvoyait, par ligne, que `values` et
+`bundle_serial` — aucune clé permettant de retrouver la fiche produit d'une
+ligne (la liste blanche BL ne garantit pas qu'une colonne publiée suffise à
+identifier le produit). Plutôt que de deviner un lien depuis les valeurs
+publiées, j'ai étendu ce lecteur pour que chaque ligne porte en plus
+`normalized_serial` — clé strictement INTERNE, documentée comme telle dans le
+docstring, résolue en `portal_asset_id` par `PortalCatalogService.delivery_note_detail`
+puis SUPPRIMÉE avant tout passage au gabarit (jamais rendue). Le filtrage/la
+sécurité du Lot 3 (lignes accessibles uniquement, `None` générique) sont
+INCHANGÉS — c'est une extension additive du CONTENU renvoyé, pas une
+modification de la logique d'autorisation. Test `test_detail_bl_resout_lien_produit_par_id_opaque_et_retire_la_serie`
+(`tests/test_portal_catalog_service.py`) et `test_detail_bl_rendu_avec_lien_produit_par_id_opaque`
+(`tests/test_portal_web_catalog.py`) prouvent que la série produit
+n'apparaît JAMAIS dans le résultat final ni le HTML. Aucun autre écart —
+en particulier, la pagination/le tri/la recherche des onglets Lot 4
+volontairement implémentés EN MÉMOIRE côté service applicatif (pas en SQL) :
+le volume par entreprise cliente reste modeste, et cela évite de dupliquer la
+logique de filtrage de liste blanche côté requête SQL — à revisiter si un
+client dépasse plusieurs milliers de produits/BL accessibles.
+
+Suite complète AVEC Docker : **1163 / 0 échec / 0 skip** en 58 min 31 s
+(+44 tests vs. Lot 3 : 17 service + 22 HTTP + 5 intégration miroir). `ruff
+check app scripts tests` propre ; `bandit -r app scripts -c pyproject.toml -ll` :
+0 Medium / 0 High ; `mypy` sur les fichiers touchés (`app/portal_web/routes.py`,
+`app/portal_web/composition.py`, `app/portal_web/fiche.py`,
+`app/application/portal/catalog.py`) : 0 erreur attribuée (baseline dépôt
+inchangée, 122 erreurs pré-existantes hors périmètre).
+
+**Points à vérifier en revue** : (1) le choix pagination/tri/recherche EN
+MÉMOIRE (pas SQL) documenté ci-dessus comme limite assumée ; (2) l'extension
+du lecteur Lot 3 (`normalized_serial` ajouté aux lignes détail BL) — vérifier
+que la suppression avant rendu est bien systématique (`PortalCatalogService.delivery_note_detail`) ;
+(3) aucune vérification manuelle en navigateur réel pour les nouveaux gabarits
+(rendu HTML relu + prouvé par les tests HTTP bout-en-bout, même choix assumé
+qu'au Lot 2) — la recette Lot 5 rejouera le parcours complet par routes réelles.
 
 ## Revues coordinateur
 

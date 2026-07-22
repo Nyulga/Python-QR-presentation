@@ -77,11 +77,24 @@ def _map_public_product_row(row: Any, serial_fallback: str = "") -> dict[str, An
                 nameplate = parsed
         except (json.JSONDecodeError, TypeError):
             nameplate = None
+    # Descripteurs de colonnes de la liste blanche produits (Lot 4, même patron
+    # que les ``line_columns`` des bons de livraison) : ordre + libellés des
+    # champs choisis en réglage — le "serial" y figure toujours (forcé côté
+    # synchro par ``clean_public_fields``). Absent d'une ligne miroir antérieure
+    # au Lot 4 (colonne non encore synchronisée) : liste vide, défensif.
+    try:
+        raw_visible_fields = json.loads(str(row.get("visible_fields_json") or "[]"))
+    except (json.JSONDecodeError, TypeError):
+        raw_visible_fields = []
+    if not isinstance(raw_visible_fields, list):
+        raw_visible_fields = []
+    visible_fields = [item for item in raw_visible_fields if isinstance(item, dict)]
     return {
         "serial": row.get("serial") or serial_fallback,
         "product_family_id": int(row.get("product_family_id") or 0),
         "values": values,
         "payload": visible_payload,
+        "visible_fields": visible_fields,
         "nameplate": nameplate,
         "synced_at": row.get("synced_at"),
     }
@@ -291,15 +304,52 @@ def _parse_delivery_note_header(row: Any) -> dict[str, Any]:
     }
 
 
-def _delivery_serial_bindings(normalized_serials: set[str]) -> tuple[str, dict[str, str]]:
+def _serial_in_bindings(normalized_serials: set[str]) -> tuple[str, dict[str, str]]:
     """Construit le fragment ``IN (:s0, :s1, ...)`` + les paramètres liés.
 
     Paramètres SQLAlchemy liés (jamais d'interpolation de valeur) : les séries
     accessibles proviennent de ``portal_asset_access`` (côté appelant portail).
+    Partagé par les lecteurs multi-tenant produits (Lot 4) et bons de
+    livraison (Lot 3).
     """
     params = {f"s{i}": serial for i, serial in enumerate(sorted(normalized_serials))}
     placeholders = ", ".join(f":{name}" for name in params)
     return placeholders, params
+
+
+def read_public_products_for_serials(normalized_serials: set[str]) -> list[dict[str, Any]]:
+    """Fiches produit miroir accessibles pour un ensemble de séries (Lot 4).
+
+    Multi-tenant DÉRIVÉ à la lecture, même patron que
+    ``read_public_delivery_notes_for_serials`` : les séries proviennent de
+    ``portal_asset_access.list_for_organization`` (droits ACTIFS de type
+    ``product`` de l'entreprise) — aucune série n'est devinée ici. Ensemble
+    vide → liste vide (refus par défaut, anti-énumération). Colonnes déjà
+    limitées à la liste blanche publiée (``payload``/``values``, dérivées de
+    ``visible_fields_json`` côté appelant) : ce lecteur ne fait QUE joindre la
+    fiche déjà expurgée à la synchro, jamais de colonne hors liste blanche.
+    """
+    engine = mirror_public_engine()
+    if engine is None or not normalized_serials:
+        return []
+    placeholders, params = _serial_in_bindings(normalized_serials)
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    f"""
+                    SELECT serial, product_family_id, product_family, sous_ensemble,
+                           date_fab, quality_updated_at, payload_json,
+                           visible_fields_json, synced_at
+                    FROM mirror_public_product_sheets
+                    WHERE serial IN ({placeholders})
+                    """  # nosec B608 — placeholders = ":sN" (paramètres SQLAlchemy liés)
+                ),
+                params,
+            ).mappings().all()
+    except SQLAlchemyError:
+        return []
+    return [_map_public_product_row(row) for row in rows]
 
 
 def read_public_delivery_notes_for_serials(
@@ -316,7 +366,7 @@ def read_public_delivery_notes_for_serials(
     engine = mirror_public_engine()
     if engine is None or not normalized_serials:
         return []
-    placeholders, params = _delivery_serial_bindings(normalized_serials)
+    placeholders, params = _serial_in_bindings(normalized_serials)
     try:
         with engine.connect() as connection:
             rows = connection.execute(
@@ -353,12 +403,20 @@ def read_public_delivery_note_detail(
     lignes n'est accessible à l'entreprise (réponse générique, indistinguable
     d'un bon inexistant). Ne renvoie QUE les lignes dont la série normalisée est
     accessible, et QUE les bundles dont ≥1 produit accessible figure dans le bon.
+
+    Extension Lot 4 (écart signalé — pas de modification du filtrage Lot 3) :
+    chaque ligne porte désormais ``normalized_serial`` — nécessaire au Lot 4
+    pour lier une ligne à sa fiche produit (id opaque), la liste blanche BL ne
+    publiant pas forcément un champ suffisant pour cela. Clé strictement
+    INTERNE : ``PortalCatalogService.delivery_note_detail`` la résout en
+    ``portal_asset_id`` puis la retire avant tout passage au gabarit — elle ne
+    doit JAMAIS atteindre le HTML rendu.
     """
     engine = mirror_public_engine()
     clean_serial = str(serial or "").strip()
     if engine is None or not clean_serial or not normalized_serials:
         return None
-    placeholders, params = _delivery_serial_bindings(normalized_serials)
+    placeholders, params = _serial_in_bindings(normalized_serials)
     try:
         with engine.connect() as connection:
             header_row = connection.execute(
@@ -378,7 +436,7 @@ def read_public_delivery_note_detail(
             line_rows = connection.execute(
                 text(
                     f"""
-                    SELECT bundle_serial, payload_json
+                    SELECT normalized_serial, bundle_serial, payload_json
                     FROM mirror_public_delivery_note_lines
                     WHERE delivery_note_id = :note_id
                       AND normalized_serial IN ({placeholders})
@@ -408,6 +466,13 @@ def read_public_delivery_note_detail(
             {
                 "values": values if isinstance(values, dict) else {},
                 "bundle_serial": bundle_serial,
+                # Clé INTERNE, jamais destinée au rendu (le Lot 4 la résout en
+                # ``portal_asset_id`` opaque puis la retire avant tout gabarit —
+                # cf. ``PortalCatalogService.delivery_note_detail``). Nécessaire
+                # pour lier chaque ligne à sa fiche produit sans deviner la
+                # série depuis les valeurs publiées (souvent absente d'entre
+                # elles selon la liste blanche choisie).
+                "normalized_serial": str(row.get("normalized_serial") or ""),
             }
         )
     header["lines"] = lines

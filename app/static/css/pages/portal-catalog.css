@@ -1,0 +1,234 @@
+/* =============================================================================
+   Portail client — catalogue (Lot 4) : navigation d'onglets, listes Produits /
+   Bons de livraison (tri, filtre, pagination) et détail BL. Étend le design
+   public existant (public.css : palette, hero, boutons) — aucune refonte.
+   ============================================================================= */
+
+.portal-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px 0 8px;
+  border-bottom: 1px solid #2a3242;
+  padding-bottom: 4px;
+}
+
+.portal-nav-link {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.portal-nav-link:hover {
+  opacity: 1;
+}
+
+.portal-nav-link.active {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 2px solid currentColor;
+}
+
+.portal-catalog-shell {
+  max-width: 1100px;
+}
+
+.portal-catalog-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0 16px;
+}
+
+.portal-catalog-search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1 1 260px;
+}
+
+.portal-catalog-search input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.portal-catalog-count {
+  font-size: 13px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.portal-catalog-table-wrap {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+table.portal-catalog-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+
+.portal-catalog-table thead th {
+  text-align: left;
+  padding: 8px 10px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.portal-catalog-table thead th a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.portal-catalog-table thead th a:hover {
+  text-decoration: underline;
+}
+
+.portal-catalog-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  vertical-align: top;
+}
+
+.portal-catalog-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.portal-catalog-table a.portal-catalog-row-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.portal-catalog-table a.portal-catalog-row-link:hover {
+  text-decoration: underline;
+}
+
+.portal-catalog-empty {
+  padding: 28px 10px;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.portal-catalog-pagination {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.portal-catalog-pagination a,
+.portal-catalog-pagination span.disabled {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  text-decoration: none;
+  color: inherit;
+}
+
+.portal-catalog-pagination span.disabled {
+  opacity: 0.4;
+}
+
+.portal-catalog-detail-block {
+  margin-bottom: 18px;
+}
+
+.portal-catalog-detail-block h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+dl.portal-catalog-header-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+dl.portal-catalog-header-fields dt {
+  opacity: 0.75;
+}
+
+dl.portal-catalog-header-fields dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.portal-catalog-bundle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-catalog-bundle-list a {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 12.5px;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+   Impression (Lot 4, livrable 4) : vue imprimable de la LISTE FILTRÉE
+   COURANTE, sur la MÊME page (pas de PDF serveur, pas d'export). Le tableau
+   déjà rendu reflète exactement le tri/filtre/pagination appliqués — on masque
+   simplement le chrome interactif au print.
+   ------------------------------------------------------------------------- */
+
+@media print {
+  .portal-nav,
+  .portal-catalog-toolbar,
+  .portal-catalog-pagination,
+  .public-search-form,
+  .public-search-help,
+  .portal-account-actions,
+  .portal-catalog-print-only-hide,
+  .product-hero-top,
+  a.btn {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #16181d;
+  }
+
+  .portal-catalog-table-wrap {
+    border: none;
+  }
+
+  table.portal-catalog-table {
+    color: #16181d;
+  }
+
+  .portal-catalog-table thead th {
+    background: #eef1f5;
+    color: #16181d;
+    border-bottom: 1px solid #c7ced7;
+  }
+
+  .portal-catalog-table tbody td {
+    border-bottom: 1px solid #d5dbe3;
+  }
+
+  .portal-catalog-table tbody tr {
+    break-inside: avoid;
+  }
+}
