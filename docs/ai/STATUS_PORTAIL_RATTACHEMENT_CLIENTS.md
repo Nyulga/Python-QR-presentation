@@ -21,8 +21,8 @@ coordinateur (Fable 5) consigne les revues.
 | Lot | Exécuteur | Statut | Commit | Suite complète |
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
-| 2 — écran rattachement intranet | Sonnet 5 · medium | **livré, en attente de revue coordinateur** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
-| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
+| 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
+| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **À LANCER — brief émis** | — | — |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
@@ -114,6 +114,38 @@ HTML relu, pas cliqué en conditions réelles) — jugé suffisant vu la couvert
 des tests HTTP bout-en-bout du Lot 2.
 
 ## Revues coordinateur
+
+### Revue Lot 2 — VALIDÉ (Fable 5, 2026-07-22)
+
+Vérification empirique sur `1277f87` (v1.25.0) :
+- Outils re-exécutés : `ruff check app scripts tests` propre ; bandit commande
+  CI exacte (`-c pyproject.toml -ll`) exit 0 ; mypy zéro erreur sur les
+  fichiers du lot (baseline inchangée).
+- Tests re-exécutés localement : `test_portal_auto_grant.py` +
+  `test_portal_architecture.py` 14/14 (non-régression Lot 1) ;
+  `tests/test_portal_admin.py` **26/26 en 3 min 12 sur MariaDB réelle
+  (Docker)** — les 6 nouveaux tests HTTP bout-en-bout passent chez le
+  coordinateur aussi.
+- Relecture code : service mince avec normaliseur INJECTÉ (garde-fou archi
+  respecté, composition dans `portal_admin.py`) ; sélection FERMÉE dans le
+  registre actif vérifiée côté route (`ClientRepository(db).by_name`) ;
+  appartenance org du retrait vérifiée en base (WHERE du repo, pas seulement
+  l'appelant) ; CSRF + `_guard` au même niveau que les routes voisines ;
+  template sur les classes design existantes, `data-confirm` avant retrait
+  (avec rappel « droits déjà posés non révoqués »), badge provenance
+  Manuel/Synchro dérivé de `source_sync_reference` (jamais posé par un grant
+  manuel — dérivation correcte) ; audit `client_mapping.added/removed` sans
+  donnée sensible ; bump 1.25.0 × 3 fichiers.
+
+Deux observations SANS correction demandée :
+1. `organization_id` du retrait vient du formulaire (pas du chemin) — sans
+   risque : la permission `portail.administrer` est globale (pas de scoping
+   par org côté admin) et le repo re-vérifie l'appartenance en base.
+2. L'exécuteur n'a pas cliqué en navigateur réel (rendu relu + tests HTTP
+   bout-en-bout) — accepté ; la recette Lot 5 rejouera le parcours complet
+   par routes réelles.
+
+**Poussé sur `origin/feat/portail-rattachement-clients`. Lot 3 : brief émis.**
 
 ### Revue Lot 1 — VALIDÉ (Fable 5, 2026-07-22)
 

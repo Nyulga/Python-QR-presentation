@@ -156,17 +156,98 @@ existent déjà — ce lot est de la présentation + un mince service applicatio
 Commit unique (pas d'amend, pas de push), STATUS section Lot 2 remplie
 (commit, durée suite, écarts), en attente de revue coordinateur.
 
-## BRIEF LOT 3 — Publication des bons de livraison au miroir (Opus 4.8 · high) — à émettre après revue Lot 2
+## BRIEF LOT 3 — Publication des bons de livraison au miroir (Opus 4.8 · high) — ÉMIS (2026-07-22)
 
-Esquisse : migration `alembic/mirror` (tables `mirror_public_delivery_notes` +
-lignes, réf. bundles/produits par n° de série normalisé) ; liste blanche de
-colonnes BL côté intranet (réglage de publication, même principe/pattern que
-`PUBLIC_BUNDLE_FIELDS` / `clean_public_bundle_fields`) ; extension
-`_sync_public_delivery_notes` dans le run de synchro existant (DELETE+INSERT,
-compteur dans `counts`) ; JAMAIS `rows_json` brut ni `created_by_username`.
-Décision PO : BL des bundles ET BL de produits seuls. Multi-tenant à la
-lecture : BL visible si ≥1 produit accessible ; détail = lignes accessibles
-seulement. Bump 1.26.0.
+**Bump : 1.26.0** (MINOR : migration miroir + réglage + extension synchro).
+
+### Objectif
+
+Publier les bons de livraison au miroir public derrière une liste blanche de
+colonnes DÉDIÉE (même philosophie que la fiche publique : le client ne verra
+QUE ce qui est coché), pour que l'espace client (Lot 4) puisse lister les BL —
+ceux des bundles ET ceux de produits seuls (décision PO §2.7). Ce lot livre la
+DONNÉE + les fonctions de lecture multi-tenant ; l'UI est le Lot 4.
+
+### Ancrages (vérifiés en revue Lot 2)
+
+- Chaîne miroir : `alembic/mirror`, dernière révision
+  `0003_mirror_bundle_public_token` → ce lot = **0004**. Contrairement à la
+  base portail, les nouvelles tables MIROIR doivent être AJOUTÉES à
+  `REQUIRED_MIRROR_TABLES` (`app/core/schema_validation.py:74`) : le compte
+  public a un `GRANT SELECT ON apsys_qr_mirror.*` au niveau BASE → pas
+  d'angle mort `information_schema`, aucun grant nouveau.
+- Pattern liste blanche : `MirrorSyncService.PUBLIC_BUNDLE_FIELDS`
+  (`app/domain/mirror_sync.py:92`), `clean_public_bundle_fields` (:199),
+  écran réglages `app/web/routes/settings.py:193/215` + traitement du POST
+  `app/application/settings/fiche_publique.py:35`
+  (`form.getlist("public_bundle_fields[]")`) — dupliquer la MÉCANIQUE pour
+  les BL (`PUBLIC_DELIVERY_NOTE_FIELDS` + `clean_public_delivery_note_fields`
+  + clé de réglage dédiée + bloc de cases dans le template réglages).
+- Source : `DeliveryNote` (`app/domain/models.py:729`) — en-tête `serial`
+  (BL-xxxxxx, figure sur le papier du client : PUBLIABLE), `order_number`,
+  `product_count`, `bundle_count`, `created_at` ; snapshot `rows_json`
+  (structure exacte : `app/domain/repositories/delivery_note.py:36-71`) =
+  `{"fields": [{id,label}], "rows": [{serial, product_family, sous_ensemble,
+  reference_code, reference_designation, bundle_serial, values: {field_id:
+  valeur}}], "bundles": [{serial,label,count}]}`.
+  `created_by_user_id`/`created_by_username` : JAMAIS publiés.
+- Synchro : nouvelle `_sync_public_delivery_notes(target)` appelée dans le
+  `run` existant, pattern `_sync_public_bundles` (`mirror_sync.py:389`) —
+  DELETE+INSERT (pattern miroir OK : c'est le PORTAIL qui exige des ids
+  stables, pas le miroir), compteur `counts["mirror_public_delivery_notes"]`.
+- Lecture publique existante : `app/domain/public_mirror.py` (pattern
+  `read_public_bundle_by_token` etc.) — y loger les nouveaux lecteurs.
+
+### Livrables
+
+1. **Migration miroir 0004** : `mirror_public_delivery_notes` (en-tête —
+   `serial` UNIQUE + colonnes/payload publiés selon la liste blanche) +
+   `mirror_public_delivery_note_lines` (lignes — CHAQUE ligne porte le
+   **n° de série produit NORMALISÉ** pour la jointure de visibilité avec
+   `portal_asset_access` à la lecture, `bundle_serial` éventuel pour le lien
+   fiche bundle, et les valeurs publiées de la ligne). Downgrade propre.
+   `REQUIRED_MIRROR_TABLES` mis à jour (ici il le FAUT, cf. ancrages).
+2. **Liste blanche BL** : `PUBLIC_DELIVERY_NOTE_FIELDS` (champs d'en-tête
+   fixes : n° BL, n° commande, date, compteurs…) + sélection des colonnes
+   logistiques dynamiques du snapshot (par id de champ, libellés du
+   snapshot) ; nettoyage strict façon `clean_public_bundle_fields` ; réglage
+   dans l'écran fiche publique existant, même UX cases à cocher ; **défaut =
+   rien de coché** (opt-in explicite, rien ne fuit sans décision PO).
+3. **Extension synchro** : publication de TOUS les BL selon la liste blanche
+   (le filtrage par entreprise est fait À LA LECTURE, pas à la publication) ;
+   liste blanche vide = tables miroir BL vides (+ compteur à 0). Aucune
+   modification de la publication produits/bundles existante.
+4. **Lecture multi-tenant (consommée par le Lot 4)** — fonctions domaine à
+   côté des lecteurs publics existants : lister les BL dont ≥1 ligne
+   correspond à un ensemble de séries normalisées accessibles (celles de
+   l'entreprise via `portal_asset_access`) ; détail d'un BL ne renvoyant QUE
+   les lignes accessibles (et les bundles dont ≥1 produit accessible).
+   Réponses génériques (None) pour un BL inaccessible — anti-énumération.
+5. **Tests** (suite complète AVEC Docker 0/0) : colonne non cochée ABSENTE
+   des tables miroir (prouvé par requête) ; `created_by_username` jamais
+   publié quel que soit le réglage ; idempotence DELETE+INSERT ; compteur ;
+   lecture multi-tenant (BL visible si ≥1 produit accessible, détail filtré,
+   BL 100 % inaccessible invisible, BL mixte bundle+solo) ; liste blanche
+   vide = zéro publication ; non-régression synchro produits/bundles et
+   auto-grant Lot 1.
+
+### Interdits / pièges
+
+- JAMAIS `rows_json` recopié brut au miroir — uniquement les valeurs des
+  colonnes cochées, extraites champ par champ.
+- JAMAIS `created_by_username` / `created_by_user_id` côté miroir.
+- Aucun droit SQL nouveau, aucun changement `.env*`, aucune migration portail.
+- Ne pas toucher `portal_asset_access` ni l'auto-grant (Lots 1-2 validés) ;
+  la visibilité BL est DÉRIVÉE à la lecture, jamais matérialisée.
+- Pas d'UI espace client dans ce lot (Lot 4) ; le réglage intranet des cases
+  à cocher, lui, en fait partie.
+- Le déploiement NAS ajoutera `mirror-migrate upgrade` (0004) — à noter dans
+  le CHANGELOG (la doc ops complète est le Lot 5).
+
+### Livraison
+
+Commit unique (pas d'amend, pas de push), STATUS section Lot 3 remplie
+(commit, durée suite, écarts), en attente de revue coordinateur.
 
 ## BRIEF LOT 4 — Espace client : listes, tri, impression (Sonnet 5 · medium) — à émettre après revue Lot 3
 
