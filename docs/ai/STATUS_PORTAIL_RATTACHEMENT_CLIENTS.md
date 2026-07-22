@@ -23,8 +23,8 @@ coordinateur (Fable 5) consigne les revues.
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
-| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 4)* (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
-| 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
+| 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `ab069b7` (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
+| 5 — recette + doc ops | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
 
@@ -262,6 +262,53 @@ que la suppression avant rendu est bien systématique (`PortalCatalogService.del
 qu'au Lot 2) — la recette Lot 5 rejouera le parcours complet par routes réelles.
 
 ## Revues coordinateur
+
+### Revue Lot 4 — VALIDÉ (Fable 5, 2026-07-22)
+
+Vérification empirique sur `ab069b7` (v1.27.0) :
+- Outils re-exécutés : `ruff check app scripts tests` propre ; bandit commande
+  CI exacte (`-c pyproject.toml -ll`) : 0 Medium / 0 High ; mypy : **178
+  erreurs = baseline Lot 3 INCHANGÉE, zéro erreur sur les fichiers du lot**
+  (le « 122 pré-existantes » du rapport exécuteur était un décompte erroné —
+  sans conséquence, la conclusion « aucune erreur nouvelle » est confirmée
+  par le run coordinateur).
+- Tests re-exécutés localement par le coordinateur : 21/21 rapides
+  (`test_portal_catalog_service.py` + `test_portal_architecture.py` — le
+  garde-fou archi passe avec le nouveau service applicatif) ; **55/55 en
+  2 min 55 sur Docker** (`test_portal_web_catalog.py` e2e HTTP,
+  `test_public_mirror_products.py` lecteur réel MariaDB,
+  `test_public_mirror_delivery_notes.py` + `test_portal_web_search.py`
+  non-régression Lot 3 et harnais partagé).
+- Relecture code : `PortalCatalogService` pur (port injecté + lecteurs
+  callables — pas d'import de repo dans `app/application/portal/*`) ; la
+  SEULE source d'assets est `list_for_organization` (aucune requête ne part
+  d'une saisie client) ; colonnes dérivées des `visible_fields`/`header_fields`
+  publiés et valeurs FILTRÉES sur ces clés (les entrées méta `_sav_email`/
+  `_nameplate` du payload ne peuvent pas atteindre les listes) ; routes sur le
+  patron existant (session → `force_password_change` → limiteurs AVANT base →
+  redirection générique) ; templates : liens produits/bundles par id opaque
+  uniquement, aucune série produit hors colonnes publiées ; harnais
+  `test_portal_web_auth.py` étendu de façon ADDITIVE (défauts neutres — les
+  suites existantes ne changent pas) ; bump 1.27.0 × 3 fichiers + CHANGELOG.
+
+Réponses aux 3 points soulevés par l'exécuteur :
+1. **Tri/filtre/pagination EN MÉMOIRE : accepté comme limite assumée.** Le
+   volume par entreprise cliente est modeste, la logique de liste blanche
+   reste en un seul endroit, et le seuil de revisite (plusieurs milliers
+   d'assets par client) est documenté. Pas de travail supplémentaire demandé.
+2. **Extension du lecteur Lot 3 (`normalized_serial` par ligne du détail) :
+   RATIFIÉE.** Vérifiée strictement additive — les clauses WHERE
+   d'autorisation sont inchangées, seul le SELECT gagne la colonne ; la clé
+   est retirée par `pop` dans `PortalCatalogService.delivery_note_detail`
+   avant tout gabarit, et deux tests (service + HTML rendu) prouvent qu'elle
+   ne sort jamais. L'alternative (deviner la série depuis les valeurs
+   publiées) aurait été fragile ET dépendante de la liste blanche choisie —
+   c'était la bonne décision, correctement signalée en écart au lieu d'être
+   silencieuse.
+3. **Pas de navigateur réel : accepté** (même position qu'aux Lots 2-3) — la
+   recette Lot 5 rejouera le parcours complet par routes réelles.
+
+**Poussé sur `origin/feat/portail-rattachement-clients`. Lot 5 : brief émis.**
 
 ### Revue Lot 3 — VALIDÉ (Fable 5, 2026-07-22)
 

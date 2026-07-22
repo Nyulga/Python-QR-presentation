@@ -349,10 +349,78 @@ coché pour la fiche publique / la liste blanche BL.
 Commit unique (pas d'amend, pas de push), STATUS section Lot 4 remplie
 (commit, durée suite, écarts), en attente de revue coordinateur.
 
-## BRIEF LOT 5 — Recette + doc ops (Sonnet 5 · medium) — à émettre après revue Lot 4
+## BRIEF LOT 5 — Recette + doc ops (Sonnet 5 · medium) — ÉMIS (2026-07-22)
 
-Esquisse : suite complète Docker, parcours d'acceptation §7 de la fiche rejoué
-via routes réelles (expédition → synchro → liste → impression → fiche),
-`PORTAL_CLIENT_OPERATIONS.md` (déploiement 0002 + mirror-migrate +
-exploitation du rattachement + dépannage), `PROD_CHECKLIST.md`, brouillon PR.
-Bump patch si recette/doc seule.
+**Bump : 1.27.1** (PATCH : recette + documentation, sauf si un correctif de
+code sort de la recette — alors MINOR et l'expliquer dans le STATUS).
+
+### Objectif
+
+Clore la mission : prouver le parcours d'acceptation de bout en bout par
+routes réelles, livrer la documentation d'exploitation pour le déploiement
+NAS, et préparer le brouillon de PR. AUCUNE nouvelle fonctionnalité.
+
+### Ancrages (vérifiés en revue Lot 4)
+
+- Critères d'acceptation : fiche
+  `docs/ai/missions/MISSION_PORTAIL_RATTACHEMENT_CLIENTS.md` **§7** (:129).
+- Doc ops existante à ÉTENDRE (pas de nouveau fichier) :
+  `docs/database/PORTAL_CLIENT_OPERATIONS.md` (créée à la mission espace
+  client, PR #41 — structure déploiement/exploitation/dépannage à respecter).
+- Checklist prod : `docs/PROD_CHECKLIST.md` = référence unique de déploiement
+  (règle mission stabilisation, PR #34) — y ajouter les étapes nouvelles,
+  ne pas dupliquer le contenu de PORTAL_CLIENT_OPERATIONS.md (renvoi).
+- Chaîne migrations à documenter : portail `alembic upgrade` → 0002
+  (`portal_organization_clients`) ; miroir `mirror-migrate upgrade` → 0004
+  (`mirror_public_delivery_notes` + lignes). ⚠️ Piège recette connu (mémoire
+  PO) : `docker compose build` de TOUTES les images (dont `migrate`) AVANT
+  tout `upgrade`.
+- Parcours complet livré aux Lots 1-4 : rattachement fiche client (écran
+  `admin_portal_organization_detail`, Lot 2) → synchro miroir (auto-grant
+  Lot 1 + publication BL Lot 3, réglage liste blanche BL écran Sync SQL) →
+  espace client `/client/products`, `/client/delivery-notes`,
+  `/client/delivery-notes/{serial}` (Lot 4).
+
+### Livrables
+
+1. **Recette d'acceptation automatisée** : un test (ou module de tests)
+   rejouant le §7 de la fiche PAR ROUTES RÉELLES sur Docker — création
+   entreprise + rattachement fiche client via l'écran admin (POST réels) →
+   synchro miroir réelle (produits + BL, liste blanche BL cochée) → connexion
+   espace client → liste produits (tri/filtre) → liste BL → détail BL → fiche
+   produit par id opaque → vérifs anti-fuite (colonne non cochée absente,
+   série produit absente du HTML, entreprise B ne voit rien). Réutiliser les
+   harnais existants ; si un point du §7 n'est pas automatisable, le
+   documenter comme étape de recette manuelle chiffrée dans la doc ops.
+2. **`docs/database/PORTAL_CLIENT_OPERATIONS.md` étendu** : déploiement
+   (ordre exact : build images → migration portail 0002 → mirror-migrate
+   0004 → restart), exploitation du rattachement (rattacher/retirer une
+   fiche client, lire le badge provenance Manuel/Synchro, sémantique
+   additive + « révoqué jamais réactivé », événement système `system`/info
+   du décompte auto-grant), réglage liste blanche BL (opt-in, défaut rien),
+   dépannage (BL absents côté client = liste blanche vide OU aucun produit
+   accessible ; warning « Auto-grant portail post-synchro indisponible » =
+   surveiller si répété, cf. note gap-lock revue Lot 1).
+3. **`docs/PROD_CHECKLIST.md`** : nouvelles étapes de déploiement de la
+   mission (renvoi vers la doc ops pour le détail).
+4. **Brouillon de PR** (fichier `docs/ai/PR_DRAFT_PORTAIL_RATTACHEMENT.md`) :
+   titre, résumé par lot (SHAs), impacts déploiement, plan de test — le PO
+   ouvrira la PR après le reset du quota CI (2026-08-01).
+5. **STATUS** : section Lot 5 + suite complète Docker 0/0.
+
+### Interdits / pièges
+
+- AUCUN changement de comportement applicatif (recette + doc seulement) ;
+  si la recette révèle un bug, LE SIGNALER en écart dans le STATUS avec le
+  correctif minimal proposé — le coordinateur arbitre avant tout correctif
+  non trivial.
+- Ne rien committer qui contienne l'IP réelle du NAS (placeholder
+  192.168.0.10) ni aucun secret — la doc ops référence les variables d'env
+  par NOM uniquement.
+- Pas de renumérotation de version des lots déjà validés ; CHANGELOG 1.27.1.
+
+### Livraison
+
+Commit unique (pas d'amend, pas de push), STATUS section Lot 5 remplie
+(commit, durée suite, écarts), en attente de revue coordinateur — dernière
+revue avant la PR unique de la mission.
