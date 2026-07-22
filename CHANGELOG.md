@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.25.0
+
+**feat(portail) : écran de rattachement de fiches client — « Accès clients » (mission « rattachement », Lot 2).**
+
+Le superadmin rattache désormais des fiches client du registre intranet à une
+entreprise portail depuis la page de détail entreprise existante. Aucune
+migration : la table `portal_organization_clients` et son repository (Lot 1)
+existaient déjà — ce lot ajoute la présentation et un mince service
+application.
+
+- **Bloc « Fiches client rattachées »** sur `admin_portal_organization_detail` :
+  liste (nom d'origine + forme normalisée + statut), ajout par sélection dans
+  le registre `clients` ACTIF, retrait (= désactivation du rattachement, pas
+  de suppression — les droits déjà posés ne sont pas révoqués, décision PO §2.3).
+- **Routes** `POST /admin/portal/organizations/{id}/clients` et
+  `POST /admin/portal/clients/{mapping_id}/deactivate` (appartenance
+  organisation vérifiée en base, même garde que les routes voisines).
+- **Provenance visible** : badge « Synchro » / « Manuel » sur chaque produit/
+  bundle attribué, dérivé de `source_sync_reference` / `source_asset_reference`
+  (déjà en base depuis le Lot 1).
+- **Service applicatif** `PortalOrganizationClientService`
+  (`app/application/portal/organization_clients.py`) : normaliseur de nom
+  client INJECTÉ (garde-fou d'architecture respecté, comme l'auto-grant du
+  Lot 1) ; audit `client_mapping.added` / `client_mapping.removed`.
+- Rappel sur la page : les droits se posent à la prochaine synchro miroir, lien
+  vers le déclencheur existant (`/settings/mirror-sync`).
+
+Aucune migration, aucun droit SQL nouveau, aucun changement `.env*`.
+
 ## 1.24.0
 
 **feat(portail) : rattachement automatique portail ↔ fiches client — auto-grant post-synchro (mission « rattachement », Lot 1).**

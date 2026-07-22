@@ -21,7 +21,7 @@ coordinateur (Fable 5) consigne les revues.
 | Lot | Exécuteur | Statut | Commit | Suite complète |
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
-| 2 — écran rattachement intranet | Sonnet 5 · medium | **À LANCER — brief émis** | — | — |
+| 2 — écran rattachement intranet | Sonnet 5 · medium | **livré, en attente de revue coordinateur** | à renseigner après commit | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | en attente Lot 2 | — | — |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
@@ -71,6 +71,47 @@ concurrence réelle (2+ synchros même clé → 1 seule ligne) ; migration 0002
 `list_active_normalized` réutilisait le `SELECT` non qualifié, rendant `id`
 ambigu au JOIN (`ERROR 1052`) ; corrigé en qualifiant les colonnes (`poc.*`).
 Aucun autre écart. Suite complète AVEC Docker : **1090 / 0 / 0** en 1 h 05.
+
+## Livraison Lot 2 (Sonnet 5 · medium)
+
+**Bump 1.25.0** (pyproject + `app/__init__.py` + CHANGELOG + `uv.lock` via
+`uv sync --extra dev`).
+
+Livrables conformes au brief (tous les ancrages de la revue Lot 1 étaient
+exacts — aucune migration nécessaire, port/repo/entité 100% prêts) :
+- Service `PortalOrganizationClientService`
+  (`app/application/portal/organization_clients.py`) : `attach`/`detach`/
+  `list_for_organization`, normaliseur client INJECTÉ (`ClientRepository.normalize`,
+  composé dans `portal_admin.py`, jamais importé côté `app/application/portal/*`).
+- Erreur domaine `ClientMappingNotFoundError`
+  (`app/domain/portal/errors.py`) ; constantes d'audit
+  `EVENT_CLIENT_MAPPING_ADDED` / `EVENT_CLIENT_MAPPING_REMOVED` (`rules.py`).
+- Routes `POST /admin/portal/organizations/{id}/clients` (rattacher, sélection
+  fermée dans le registre `clients` ACTIF via `ClientRepository(db).by_name`) et
+  `POST /admin/portal/clients/{mapping_id}/deactivate` (retrait, appartenance
+  organisation vérifiée par le repository — même garde que la révocation d'asset).
+- Template `admin/portal_organization_detail.html` : bloc « Fiches client
+  rattachées » (liste + formulaire d'ajout par `<select>` + retrait) ; colonne
+  « Provenance » (badge Manuel/Synchro, dérivé de `source_sync_reference` déjà
+  posé par le Lot 1) sur le tableau des produits/bundles attribués ; rappel +
+  lien vers `/settings/mirror-sync` (déclencheur EXISTANT, aucun nouveau créé).
+- Tests HTTP bout-en-bout ajoutés à `tests/test_portal_admin.py` (rattachement
+  réussi, fiche inconnue refusée, réajout idempotent réactive, retrait d'une
+  AUTRE entreprise refusé, RBAC opérateur refusé, provenance manuel vs synchro
+  affichée) + purge de `portal_organization_clients` ajoutée à la fixture de
+  nettoyage inter-tests.
+
+Tests : `ruff check app scripts tests` propre ; `bandit -r app scripts -c
+pyproject.toml -ll` 0 issue (identique CI) ; `mypy` zéro erreur attribuée aux
+4 fichiers touchés (le reste = baseline pré-existante hors périmètre, notée à
+la revue Lot 1) ; `test_portal_architecture.py` 4/4 ; `test_portal_auto_grant.py`
+10/10 (non-régression Lot 1) ; `test_portal_admin.py` (Docker/MariaDB réel)
+26/26 (6 nouveaux + non-régression Lot 5). **Suite complète AVEC Docker :
+1096 / 0 échec / 0 skip en 54 min.**
+
+**Écart signalé** : aucun. Pas de vérification manuelle en navigateur (rendu
+HTML relu, pas cliqué en conditions réelles) — jugé suffisant vu la couverture
+des tests HTTP bout-en-bout du Lot 2.
 
 ## Revues coordinateur
 

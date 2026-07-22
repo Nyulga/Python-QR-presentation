@@ -42,3 +42,8 @@ class AssetAlreadyGrantedError(PortalDomainError):
 
 class AccessNotFoundError(PortalDomainError):
     """Le droit d'accès visé n'existe pas (révocation d'un id inconnu)."""
+
+
+class ClientMappingNotFoundError(PortalDomainError):
+    """Le rattachement client visé n'existe pas, est déjà inactif, ou
+    appartient à une AUTRE entreprise (retrait d'un id inconnu)."""
