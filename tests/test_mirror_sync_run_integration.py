@@ -15,6 +15,7 @@ Auto-skip si Docker est absent (cf. conftest_mariadb.py).
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -37,6 +38,8 @@ _SOURCE_TABLES = (
     "bundle_items",
     "bundles",
     "controles_qualite",
+    "delivery_notes",
+    "product_custom_fields",
     "Serial_Number",
     "sous_ensemble_produit",
     "product_families",
@@ -45,6 +48,8 @@ _SOURCE_TABLES = (
 _MIRROR_TABLES = (
     "mirror_public_product_sheets",
     "mirror_public_bundles",
+    "mirror_public_delivery_note_lines",
+    "mirror_public_delivery_notes",
 )
 
 # Schéma miroir = baseline Alembic miroir (alembic/mirror/versions/0001). Depuis
@@ -88,6 +93,28 @@ _MIRROR_DDL = (
       synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       UNIQUE KEY uq_mirror_public_bundles_serial (serial),
       UNIQUE KEY uq_mirror_public_bundles_public_token (public_token)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    # Bons de livraison publics (migration miroir 0004, Lot 3).
+    """
+    CREATE TABLE mirror_public_delivery_notes (
+      id INT NOT NULL PRIMARY KEY,
+      serial VARCHAR(100) NOT NULL,
+      payload_json LONGTEXT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mirror_public_delivery_notes_serial (serial)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE mirror_public_delivery_note_lines (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      delivery_note_id INT NOT NULL,
+      normalized_serial VARCHAR(100) NOT NULL,
+      bundle_serial VARCHAR(100) NULL,
+      payload_json LONGTEXT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_mirror_public_delivery_note_lines_note (delivery_note_id),
+      KEY idx_mirror_public_delivery_note_lines_serial (normalized_serial)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )
@@ -281,3 +308,230 @@ def test_run_errors_without_mirror_database():
     service = MirrorSyncService(None, _settings(""))
     result = service.run(["public_product_sheet"])
     assert result["status"] == "error"
+
+
+# ---------------------------------------------------------------------------
+# Bons de livraison publics (Lot 3) — publication au miroir + liste blanche
+# ---------------------------------------------------------------------------
+
+
+def _set_delivery_note_whitelist(session, *, fields, custom_ids=None):
+    """Configure la liste blanche BL (opt-in). ``user=None`` accepté par set()."""
+    from app.domain.repositories import AppSettingRepository
+
+    AppSettingRepository(session).set_public_product_sheet_settings(
+        [],
+        [],
+        [],
+        None,
+        delivery_note_fields=fields,
+        delivery_note_custom_field_ids=custom_ids or [],
+    )
+
+
+def _seed_delivery_note(session, *, serial, order_number, rows, bundles=None, fields=None):
+    from app.domain.models import DeliveryNote
+
+    snapshot = {"fields": fields or [], "rows": rows, "bundles": bundles or []}
+    note = DeliveryNote(
+        serial=serial,
+        order_number=order_number or None,
+        product_count=len(rows),
+        bundle_count=len(bundles or []),
+        rows_json=json.dumps(snapshot, ensure_ascii=False),
+        created_by_user_id=None,
+        created_by_username="tester",
+    )
+    session.add(note)
+    session.flush()
+    return note
+
+
+def _line(serial, *, family="Muza", sous_ensemble="Caisson", ref_code="", ref_designation="",
+          bundle_serial="", values=None):
+    return {
+        "serial": serial,
+        "product_family": family,
+        "sous_ensemble": sous_ensemble,
+        "reference_code": ref_code,
+        "reference_designation": ref_designation,
+        "bundle_serial": bundle_serial,
+        "values": values or {},
+    }
+
+
+def test_run_publishes_delivery_notes_with_whitelist(sync_env):
+    service, session, engine = sync_env
+    _set_delivery_note_whitelist(
+        session, fields=["order_number", "date", "product_family", "reference_code"]
+    )
+    _seed_delivery_note(
+        session,
+        serial="BL-000001",
+        order_number="CMD-42",
+        rows=[
+            _line("AA0001", ref_code="REF-1", ref_designation="Designation 1"),
+            _line("aa0002", ref_code="REF-2", bundle_serial="BND-1"),
+        ],
+        bundles=[{"serial": "BND-1", "label": "CMD-42", "count": 1}],
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_delivery_notes"] == 1
+
+    with engine.connect() as conn:
+        header = conn.execute(
+            text("SELECT serial, payload_json FROM mirror_public_delivery_notes")
+        ).mappings().first()
+        lines = conn.execute(
+            text(
+                "SELECT normalized_serial, bundle_serial, payload_json "
+                "FROM mirror_public_delivery_note_lines ORDER BY normalized_serial"
+            )
+        ).mappings().all()
+
+    assert header["serial"] == "BL-000001"
+    payload = json.loads(header["payload_json"])
+    header_values = {f["key"]: f["value"] for f in payload["header_fields"]}
+    assert header_values["order_number"] == "CMD-42"
+    assert header_values["date"]  # date renseignée (created_at)
+    # Seules les colonnes de LIGNE cochées figurent dans les descripteurs.
+    assert {c["key"] for c in payload["line_columns"]} == {"product_family", "reference_code"}
+    # Bundle : n° + nombre publiés ; PAS le label (= n° commande, gouverné par la
+    # fiche bundle). "CMD-42" ici = order_number du BON (coché), pas celui du bundle.
+    assert payload["bundles"] == [{"serial": "BND-1", "count": 1}]
+    # 2 lignes ; série NORMALISÉE (aa0002 → AA0002), jamais la valeur brute.
+    assert [line["normalized_serial"] for line in lines] == ["AA0001", "AA0002"]
+    assert lines[0]["bundle_serial"] is None
+    assert lines[1]["bundle_serial"] == "BND-1"
+    values0 = json.loads(lines[0]["payload_json"])["values"]
+    assert values0 == {"product_family": "Muza", "reference_code": "REF-1"}
+
+
+def test_run_delivery_note_unchecked_column_and_author_absent(sync_env):
+    """Colonne non cochée ABSENTE des tables miroir ; auteur jamais publié."""
+    service, session, engine = sync_env
+    _set_delivery_note_whitelist(session, fields=["order_number"])  # aucun champ de ligne
+    _seed_delivery_note(
+        session,
+        serial="BL-000002",
+        order_number="CMD-9",
+        rows=[_line("AA0001", family="SECRET-FAMILY", ref_code="R", ref_designation="D")],
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    with engine.connect() as conn:
+        header = conn.execute(
+            text("SELECT payload_json FROM mirror_public_delivery_notes")
+        ).mappings().first()
+        line = conn.execute(
+            text("SELECT payload_json FROM mirror_public_delivery_note_lines")
+        ).mappings().first()
+
+    # product_family non coché : absent des colonnes ET des valeurs de ligne.
+    assert "SECRET-FAMILY" not in header["payload_json"]
+    assert "SECRET-FAMILY" not in line["payload_json"]
+    assert json.loads(header["payload_json"])["line_columns"] == []
+    assert json.loads(line["payload_json"])["values"] == {}
+    # created_by_username n'est JAMAIS recopié au miroir.
+    assert "tester" not in header["payload_json"]
+    assert "tester" not in line["payload_json"]
+
+
+def test_run_delivery_note_custom_logistic_column(sync_env):
+    """Colonne logistique dynamique : cochée publiée, non cochée jamais publiée."""
+    service, session, engine = sync_env
+    from app.domain.models import ProductCustomField
+
+    field = ProductCustomField(field_key="lot", label="Numero de lot")
+    other = ProductCustomField(field_key="interne", label="Champ interne")
+    session.add_all([field, other])
+    session.flush()
+    _set_delivery_note_whitelist(session, fields=[], custom_ids=[field.id])
+    _seed_delivery_note(
+        session,
+        serial="BL-000003",
+        order_number="",
+        rows=[
+            _line(
+                "AA0001",
+                values={str(field.id): "LOT-777", str(other.id): "LEAK-ME"},
+            )
+        ],
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_delivery_notes"] == 1
+    with engine.connect() as conn:
+        header = conn.execute(
+            text("SELECT payload_json FROM mirror_public_delivery_notes")
+        ).mappings().first()
+        line = conn.execute(
+            text("SELECT payload_json FROM mirror_public_delivery_note_lines")
+        ).mappings().first()
+
+    values = json.loads(line["payload_json"])["values"]
+    assert values[f"custom_{field.id}"] == "LOT-777"
+    # Le champ NON coché ne fuit pas, même présent dans le snapshot source.
+    assert "LEAK-ME" not in line["payload_json"]
+    assert f"custom_{other.id}" not in line["payload_json"]
+    line_columns = {c["key"]: c["label"] for c in json.loads(header["payload_json"])["line_columns"]}
+    assert line_columns[f"custom_{field.id}"] == "Numero de lot"
+
+
+def test_run_delivery_notes_empty_whitelist_publishes_nothing(sync_env):
+    """Liste blanche vide (défaut) → zéro publication BL (tables vides, compteur 0)."""
+    service, session, engine = sync_env
+    _seed_delivery_note(
+        session,
+        serial="BL-000004",
+        order_number="CMD",
+        rows=[_line("AA0001")],
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_delivery_notes"] == 0
+    with engine.connect() as conn:
+        n_headers = conn.execute(
+            text("SELECT COUNT(*) FROM mirror_public_delivery_notes")
+        ).scalar()
+        n_lines = conn.execute(
+            text("SELECT COUNT(*) FROM mirror_public_delivery_note_lines")
+        ).scalar()
+    assert n_headers == 0
+    assert n_lines == 0
+
+
+def test_run_delivery_notes_idempotent(sync_env):
+    """Deux synchros = aucun doublon (DELETE+INSERT)."""
+    service, session, engine = sync_env
+    _set_delivery_note_whitelist(session, fields=["order_number", "product_family"])
+    _seed_delivery_note(
+        session,
+        serial="BL-000005",
+        order_number="CMD",
+        rows=[_line("AA0001"), _line("AA0002")],
+    )
+    session.commit()
+
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    result2 = service.run(["public_product_sheet"])
+    assert result2["status"] == "ok"
+    assert result2["counts"]["mirror_public_delivery_notes"] == 1
+    with engine.connect() as conn:
+        n_headers = conn.execute(
+            text("SELECT COUNT(*) FROM mirror_public_delivery_notes")
+        ).scalar()
+        n_lines = conn.execute(
+            text("SELECT COUNT(*) FROM mirror_public_delivery_note_lines")
+        ).scalar()
+    assert n_headers == 1
+    assert n_lines == 2

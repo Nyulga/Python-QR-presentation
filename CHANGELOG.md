@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.26.0
+
+**feat(portail) : publication des bons de livraison au miroir public (mission « rattachement », Lot 3).**
+
+Les bons de livraison peuvent désormais être publiés au miroir public derrière
+une liste blanche de colonnes DÉDIÉE (même philosophie que la fiche publique :
+le client ne verra QUE ce qui est coché), pour alimenter l'espace client
+(onglet « Bons de livraison », Lot 4). Ce lot livre la DONNÉE + les fonctions de
+lecture multi-tenant ; l'UI client est le Lot 4.
+
+- **Migration miroir 0004** : `mirror_public_delivery_notes` (en-tête : n° BL +
+  colonnes d'en-tête cochées) et `mirror_public_delivery_note_lines` (une ligne
+  par produit, portant le n° de série NORMALISÉ — clé de jointure de visibilité
+  avec `portal_asset_access`, jamais affichée — le `bundle_serial` éventuel et
+  les colonnes de ligne cochées). Ces tables SONT exigées par le validateur
+  (`REQUIRED_MIRROR_TABLES`) : le compte public a déjà `GRANT SELECT` au niveau
+  base miroir (aucun grant nouveau, pas d'angle mort `information_schema`).
+- **Liste blanche BL** : `MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS`
+  (colonnes d'en-tête n° commande / date / compteurs + colonnes de ligne
+  produit / sous-ensemble / référence / désignation) + sélection des colonnes
+  logistiques dynamiques du snapshot (par id de champ). Réglage dans l'écran
+  « Sync SQL » existant, même UX cases à cocher. **Défaut = rien de coché
+  (opt-in explicite)** : liste blanche vide = tables miroir BL vides.
+- **Extension synchro** : `_sync_public_delivery_notes` (DELETE+INSERT comme les
+  autres tables miroir) publie TOUS les bons selon la liste blanche ; le
+  filtrage par entreprise est DÉRIVÉ à la lecture, jamais matérialisé.
+  `rows_json` n'est jamais recopié brut ; `created_by_username` jamais publié.
+- **Lecture multi-tenant** (`app/domain/public_mirror.py`, consommée par le
+  Lot 4) : `read_public_delivery_notes_for_serials` (bons visibles si ≥1 produit
+  accessible) et `read_public_delivery_note_detail` (détail restreint aux lignes
+  accessibles + bundles dont ≥1 produit accessible ; `None` générique
+  anti-énumération pour un bon inaccessible ou inexistant).
+
+Déploiement NAS : ajoute `mirror-migrate upgrade` (0004). Aucun droit SQL
+nouveau, aucune migration portail, aucun changement `.env*`.
+
 ## 1.25.0
 
 **feat(portail) : écran de rattachement de fiches client — « Accès clients » (mission « rattachement », Lot 2).**

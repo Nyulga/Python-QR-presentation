@@ -36,6 +36,14 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
         [str(value) for value in form.getlist("public_bundle_fields[]")]
     )
     bundle_show_order_number = str(form.get("bundle_show_order_number", "")).strip() == "1"
+    # Bons de livraison publiés au miroir (Lot 3) : colonnes d'en-tête/ligne +
+    # champs logistique cochés (opt-in, cf. _sync_public_delivery_notes).
+    selected_delivery_note_fields = service.clean_public_delivery_note_fields(
+        [str(value) for value in form.getlist("public_delivery_note_fields[]")]
+    )
+    selected_delivery_note_custom_ids = service.clean_custom_field_ids(
+        [str(value) for value in form.getlist("public_delivery_note_custom_field_ids[]")]
+    )
     datasets = ["public_product_sheet"]
     settings_repo.set_public_product_sheet_settings(
         selected_fields,
@@ -43,6 +51,8 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
         selected_bundle_fields,
         user,
         bundle_show_order_number=bundle_show_order_number,
+        delivery_note_fields=selected_delivery_note_fields,
+        delivery_note_custom_field_ids=selected_delivery_note_custom_ids,
     )
     settings_repo.set_mirror_sync_settings(enabled, datasets, user)
     message = "Configuration de synchronisation enregistree."
@@ -71,6 +81,8 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
             "public_custom_field_ids": selected_custom_ids,
             "public_bundle_fields": selected_bundle_fields,
             "bundle_show_order_number": bundle_show_order_number,
+            "public_delivery_note_fields": selected_delivery_note_fields,
+            "public_delivery_note_custom_field_ids": selected_delivery_note_custom_ids,
         },
     )
     db.commit()

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse, Response
 
+from app.application.logistique.champs_logistique import logistique_displayed_custom_fields
 from app.application.settings import (
     definir_procedure_pdf,
     enregistrer_assets_fiche_publique,
@@ -193,9 +194,13 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
     selected_bundle_fields = service.clean_public_bundle_fields(
         public_sheet_settings.get("bundle_fields", [])
     )
+    selected_delivery_note_fields = service.clean_public_delivery_note_fields(
+        public_sheet_settings.get("delivery_note_fields", [])
+    )
     public_sheet_settings["fields"] = selected_fields
     public_sheet_settings["custom_field_ids"] = selected_custom_ids
     public_sheet_settings["bundle_fields"] = selected_bundle_fields
+    public_sheet_settings["delivery_note_fields"] = selected_delivery_note_fields
     # v2.1.2 : la page Sync SQL est globale (pas de selecteur de famille). On resout
     # la famille par defaut pour l'apercu de la fiche publique. Sans ca, selected_family_id
     # n'etait pas defini -> NameError 500 sur GET /settings/mirror-sync (cf. journal des bugs).
@@ -213,7 +218,13 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             "sync_settings": sync_settings,
             "public_fields": MirrorSyncService.PUBLIC_FIELDS,
             "public_bundle_fields": MirrorSyncService.PUBLIC_BUNDLE_FIELDS,
+            "public_delivery_note_fields": MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS,
             "custom_fields": ProductFieldRepository(db).active_fields(),
+            # Colonnes logistiques dynamiques cochables pour les BL (Lot 3) :
+            # exactement les champs qui figurent dans le snapshot d'un bon
+            # (champs « logistique » affichés — mêmes que ceux capturés à
+            # l'expédition), pour que l'offre de cases colle aux données réelles.
+            "delivery_note_custom_fields": logistique_displayed_custom_fields(db),
             "public_sheet_settings": public_sheet_settings,
             "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
             # Aperçu du lien QR public : exemple de jeton opaque (LOT 4), le

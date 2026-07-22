@@ -271,6 +271,155 @@ def read_public_bundle(serial: str) -> dict[str, Any] | None:
     return _map_public_bundle_row(row, serial)
 
 
+def _parse_delivery_note_header(row: Any) -> dict[str, Any]:
+    """Décode le payload d'en-tête d'un bon de livraison miroir (Lot 3)."""
+    try:
+        payload = json.loads(str(row.get("payload_json") or "{}"))
+    except json.JSONDecodeError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    header_fields = [f for f in payload.get("header_fields", []) if isinstance(f, dict)]
+    line_columns = [c for c in payload.get("line_columns", []) if isinstance(c, dict)]
+    bundles = [b for b in payload.get("bundles", []) if isinstance(b, dict)]
+    return {
+        "serial": str(row.get("serial") or ""),
+        "header_fields": header_fields,
+        "line_columns": line_columns,
+        "bundles": bundles,
+        "synced_at": row.get("synced_at"),
+    }
+
+
+def _delivery_serial_bindings(normalized_serials: set[str]) -> tuple[str, dict[str, str]]:
+    """Construit le fragment ``IN (:s0, :s1, ...)`` + les paramètres liés.
+
+    Paramètres SQLAlchemy liés (jamais d'interpolation de valeur) : les séries
+    accessibles proviennent de ``portal_asset_access`` (côté appelant portail).
+    """
+    params = {f"s{i}": serial for i, serial in enumerate(sorted(normalized_serials))}
+    placeholders = ", ".join(f":{name}" for name in params)
+    return placeholders, params
+
+
+def read_public_delivery_notes_for_serials(
+    normalized_serials: set[str],
+) -> list[dict[str, Any]]:
+    """Bons de livraison miroir visibles pour un ensemble de séries accessibles.
+
+    Multi-tenant DÉRIVÉ à la lecture (Lot 3) : un bon est visible si ≥1 de ses
+    lignes porte une série NORMALISÉE présente dans ``normalized_serials`` (les
+    séries de l'entreprise via ``portal_asset_access``). Aucune série n'est
+    exposée — la jointure se fait sur la clé normalisée interne. Ensemble vide →
+    liste vide (refus par défaut, anti-énumération). Ordre : plus récent d'abord.
+    """
+    engine = mirror_public_engine()
+    if engine is None or not normalized_serials:
+        return []
+    placeholders, params = _delivery_serial_bindings(normalized_serials)
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    f"""
+                    SELECT n.id, n.serial, n.payload_json, n.synced_at,
+                           COUNT(*) AS accessible_line_count
+                    FROM mirror_public_delivery_notes n
+                    JOIN mirror_public_delivery_note_lines l
+                      ON l.delivery_note_id = n.id
+                    WHERE l.normalized_serial IN ({placeholders})
+                    GROUP BY n.id
+                    ORDER BY n.id DESC
+                    """  # nosec B608 — placeholders = ":sN" (paramètres SQLAlchemy liés)
+                ),
+                params,
+            ).mappings().all()
+    except SQLAlchemyError:
+        return []
+    result: list[dict[str, Any]] = []
+    for row in rows:
+        header = _parse_delivery_note_header(row)
+        header["accessible_line_count"] = int(row.get("accessible_line_count") or 0)
+        result.append(header)
+    return result
+
+
+def read_public_delivery_note_detail(
+    serial: str, normalized_serials: set[str]
+) -> dict[str, Any] | None:
+    """Détail d'un bon de livraison miroir, restreint aux lignes accessibles.
+
+    Anti-énumération : renvoie ``None`` si le bon n'existe pas OU si aucune de ses
+    lignes n'est accessible à l'entreprise (réponse générique, indistinguable
+    d'un bon inexistant). Ne renvoie QUE les lignes dont la série normalisée est
+    accessible, et QUE les bundles dont ≥1 produit accessible figure dans le bon.
+    """
+    engine = mirror_public_engine()
+    clean_serial = str(serial or "").strip()
+    if engine is None or not clean_serial or not normalized_serials:
+        return None
+    placeholders, params = _delivery_serial_bindings(normalized_serials)
+    try:
+        with engine.connect() as connection:
+            header_row = connection.execute(
+                text(
+                    """
+                    SELECT id, serial, payload_json, synced_at
+                    FROM mirror_public_delivery_notes
+                    WHERE serial = :serial
+                    LIMIT 1
+                    """
+                ),
+                {"serial": clean_serial},
+            ).mappings().first()
+            if header_row is None:
+                return None
+            line_params = {**params, "note_id": int(header_row["id"])}
+            line_rows = connection.execute(
+                text(
+                    f"""
+                    SELECT bundle_serial, payload_json
+                    FROM mirror_public_delivery_note_lines
+                    WHERE delivery_note_id = :note_id
+                      AND normalized_serial IN ({placeholders})
+                    ORDER BY id
+                    """  # nosec B608 — placeholders = ":sN" (paramètres SQLAlchemy liés)
+                ),
+                line_params,
+            ).mappings().all()
+    except SQLAlchemyError:
+        return None
+    if not line_rows:
+        # Bon existant mais aucune ligne accessible → réponse générique (None).
+        return None
+    header = _parse_delivery_note_header(header_row)
+    lines: list[dict[str, Any]] = []
+    accessible_bundle_serials: set[str] = set()
+    for row in line_rows:
+        try:
+            line_payload = json.loads(str(row.get("payload_json") or "{}"))
+        except json.JSONDecodeError:
+            line_payload = {}
+        values = line_payload.get("values") if isinstance(line_payload, dict) else {}
+        bundle_serial = str(row.get("bundle_serial") or "")
+        if bundle_serial:
+            accessible_bundle_serials.add(bundle_serial)
+        lines.append(
+            {
+                "values": values if isinstance(values, dict) else {},
+                "bundle_serial": bundle_serial,
+            }
+        )
+    header["lines"] = lines
+    # Bundles filtrés : uniquement ceux ayant ≥1 produit accessible dans ce bon.
+    header["bundles"] = [
+        bundle
+        for bundle in header["bundles"]
+        if str(bundle.get("serial") or "") in accessible_bundle_serials
+    ]
+    return header
+
+
 def _render_public_template(template: str, values: dict[str, str]) -> str:
     clean_template = str(template or "")
     try:

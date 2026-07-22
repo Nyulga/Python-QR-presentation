@@ -22,7 +22,7 @@ coordinateur (Fable 5) consigne les revues.
 |---|---|---|---|---|
 | 1 — migration 0002 + auto-grant post-synchro | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `4e3207a` (v1.24.0) | ✅ 1090 / 0 échec / 0 skip (1 h 05, Docker) |
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
-| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **À LANCER — brief émis** | — | — |
+| 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **LIVRÉ — en attente de revue** | (ce commit, v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | en attente Lot 3 | — | — |
 | 5 — recette + doc ops | Sonnet 5 · medium | en attente Lot 4 | — | — |
 
@@ -112,6 +112,59 @@ la revue Lot 1) ; `test_portal_architecture.py` 4/4 ; `test_portal_auto_grant.py
 **Écart signalé** : aucun. Pas de vérification manuelle en navigateur (rendu
 HTML relu, pas cliqué en conditions réelles) — jugé suffisant vu la couverture
 des tests HTTP bout-en-bout du Lot 2.
+
+## Livraison Lot 3 (Opus 4.8 · high)
+
+**Bump 1.26.0** (pyproject + `app/__init__.py` + CHANGELOG + `uv.lock`).
+
+Livrables conformes au brief :
+- **Migration miroir `0004_mirror_delivery_notes`** : `mirror_public_delivery_notes`
+  (en-tête : id + n° BL + `payload_json`) et `mirror_public_delivery_note_lines`
+  (une ligne par produit : `normalized_serial` — clé de jointure multi-tenant
+  avec `portal_asset_access`, jamais affichée — + `bundle_serial` + `payload_json`).
+  `IF NOT EXISTS`, downgrade propre (les 2 tables sont INTRODUITES par 0004 :
+  leur DROP réverse la migration ; la baseline 0001 reste, elle, non réversible).
+  Les 2 tables SONT ajoutées à `REQUIRED_MIRROR_TABLES` (le compte public a
+  `GRANT SELECT` au niveau base miroir — pas d'angle mort `information_schema`,
+  contrairement à la table portail 0002).
+- **Liste blanche BL** : `MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS` (en-tête
+  n° commande / date / compteurs ; ligne produit / sous-ensemble / référence /
+  désignation) + `clean_public_delivery_note_fields` (OPT-IN strict : aucune clé
+  forcée) + colonnes logistiques dynamiques par id de champ
+  (`delivery_note_custom_field_ids`, offre = `logistique_displayed_custom_fields`).
+  Réglage dans l'écran « Sync SQL » existant, même UX cases à cocher, **défaut =
+  rien de coché**.
+- **Extension synchro** : `_sync_public_delivery_notes` (DELETE+INSERT). Publie
+  TOUS les bons selon la liste blanche ; **liste blanche vide → tables vidées +
+  compteur 0**. `rows_json` jamais recopié brut (extraction colonne par colonne) ;
+  `created_by_username` jamais publié. Le **label de bundle (= n° commande) n'est
+  PAS publié** dans le BL — son exposition reste gouvernée par la fiche bundle
+  (`bundle_show_order_number`), pour ne pas contourner ce réglage.
+- **Lecture multi-tenant** (`app/domain/public_mirror.py`) :
+  `read_public_delivery_notes_for_serials` (bons avec ≥1 ligne accessible,
+  `GROUP BY n.id`) et `read_public_delivery_note_detail` (lignes accessibles
+  seules + bundles dont ≥1 produit accessible ; `None` générique pour un bon
+  inaccessible OU inexistant — anti-énumération). Les deux prennent l'ensemble
+  des séries normalisées accessibles (fourni par le portail au Lot 4).
+
+Tests : cleaner/parser purs (opt-in, ordre de sélection, JSON corrompu défensif) ;
+synchro Docker (publication selon liste blanche, colonne non cochée ABSENTE
+prouvée par requête, `created_by_username` jamais publié, colonne logistique
+cochée vs non cochée, liste blanche vide = 0, idempotence) ; lecture multi-tenant
+Docker (visible si ≥1 accessible, compteur des seules lignes accessibles, détail
+filtré, bon 100 % inaccessible → None, bon absent → None, ensemble vide → None,
+filtrage des bundles mixte bundle+solo) ; migration Docker (head 0004, refus →
+upgrade → validation → downgrade 0004 seule, autres tables préservées) ;
+non-régression recette C8 (schéma miroir attendu étendu aux 2 tables BL).
+
+**Écart signalé** : un vrai bug attrapé par l'intégration Docker —
+l'identifiant de révision `0004_mirror_public_delivery_notes` (33 car.) dépassait
+`alembic_version.version_num VARCHAR(32)` (`DataError` à l'UPDATE de version) ;
+corrigé en `0004_mirror_delivery_notes` (26 car.). Aucun autre écart. Nettoyage
+de type inclus (widening `clean_custom_field_ids` → `Sequence[str | int]`,
+supprime un mypy résiduel du dépôt sur `fiche_publique.py`). ruff / bandit
+(Medium+High = 0) / mypy (fichiers touchés = 0) propres. **Suite complète AVEC
+Docker : 1119 / 0 / 0** en 1 h 08.
 
 ## Revues coordinateur
 

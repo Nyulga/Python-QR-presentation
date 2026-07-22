@@ -68,11 +68,18 @@ REQUIRED_MAIN_TABLES: frozenset[str] = frozenset(
 FORBIDDEN_MAIN_TABLES: frozenset[str] = frozenset({"cms_contents", "cms_media"})
 
 # Tables que le schéma MIROIR public DOIT contenir.
+#
+# ``mirror_public_delivery_notes`` / ``mirror_public_delivery_note_lines``
+# (migration miroir 0004, mission « rattachement » Lot 3) SONT exigées : le
+# compte public a un ``GRANT SELECT ON apsys_qr_mirror.*`` au niveau BASE — pas
+# d'angle mort ``information_schema`` (contrairement à la table portail 0002).
 REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
     {
         "mirror_public_product_sheets",
         "mirror_public_bundles",
         "mirror_public_family_assets",
+        "mirror_public_delivery_notes",
+        "mirror_public_delivery_note_lines",
     }
 )
 
