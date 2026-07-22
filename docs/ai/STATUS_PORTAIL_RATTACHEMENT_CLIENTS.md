@@ -1,5 +1,14 @@
 # STATUS — Mission rattachement automatique portail ↔ fiches client
 
+> **✅ MISSION TERMINÉE (2026-07-22)** — les 5 lots sont VALIDÉS en revue
+> coordinateur. Développement local complet jusqu'à v1.27.1 ; le distant
+> GitHub s'arrête à `8c0e586` (plus de crédit distant — consigne PO
+> 2026-07-22 : plus aucun push jusqu'à nouvel ordre). Restent côté PO :
+> rétablir l'accès distant → pousser la branche → ouvrir la PR depuis
+> `docs/ai/PR_DRAFT_PORTAIL_RATTACHEMENT.md` (après reset quota CI
+> 2026-08-01) → recette fonctionnelle NAS (scénario terrain §3 de
+> `docs/database/PORTAL_CLIENT_OPERATIONS.md`).
+
 Suivi vivant de la mission (fiche : `missions/MISSION_PORTAIL_RATTACHEMENT_CLIENTS.md`).
 Chaque exécuteur met à jour SA section à la livraison de son lot ; le
 coordinateur (Fable 5) consigne les revues.
@@ -24,7 +33,7 @@ coordinateur (Fable 5) consigne les revues.
 | 2 — écran rattachement intranet | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `1277f87` (v1.25.0) | ✅ 1096 / 0 échec / 0 skip (54 min, Docker) |
 | 3 — publication BL au miroir (migration mirror + sync + liste blanche) | Opus 4.8 · high | **✅ VALIDÉ en revue (2026-07-22)** | `bd02248` (v1.26.0) | ✅ 1119 / 0 échec / 0 skip (1 h 08, Docker) |
 | 4 — espace client : listes Produits/BL, tri/filtre, impression | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22)** | `ab069b7` (v1.27.0) | ✅ 1163 / 0 échec / 0 skip (58 min 31 s, Docker) |
-| 5 — recette + doc ops | Sonnet 5 · medium | **Livré, en attente de revue coordinateur** | *(ce commit — voir rapport de livraison Lot 5)* (v1.27.1) | ✅ **1164 / 0 échec / 0 skip (1 h 00 min 48 s, Docker, suite complète `pytest -q --cov=app`)** |
+| 5 — recette + doc ops | Sonnet 5 · medium | **✅ VALIDÉ en revue (2026-07-22) — MISSION TERMINÉE** | `4803f0b` + fix `44f9c3e` (v1.27.1) | ✅ **1164 / 0 échec / 0 skip (1 h 00 min 48 s, Docker, suite complète `pytest -q --cov=app`)** |
 
 ## Livraison Lot 1 (Opus 4.8 · high)
 
@@ -435,6 +444,45 @@ run complet — hors périmètre de cette mission, signalé pour information, pa
 corrigé ici (aucune modification hors mission « rattachement »).
 
 ## Revues coordinateur
+
+### Revue Lot 5 — VALIDÉ, MISSION TERMINÉE (Fable 5, 2026-07-22)
+
+Vérification empirique sur `4803f0b` + `44f9c3e` (v1.27.1) :
+- Outils re-exécutés : `ruff check app scripts tests` propre ; bandit CI
+  exacte : 0 Medium / 0 High ; mypy : 178 = baseline inchangée (attendu, le
+  lot ne touche que tests + docs).
+- **Recette re-exécutée par le coordinateur : 1/1 en 6 min 26** sur les
+  3 conteneurs MariaDB réels (principale + portail head 0002 + miroir head
+  0004) — le parcours §7 complet passe aussi chez moi, y compris les pièges
+  anti-fuite (`SECRET-COMMENT-LEAK` rejeté serveur même soumis dans la liste
+  blanche, colonnes BL non cochées absentes de liste ET détail, série produit
+  jamais en URL, multi-tenant BOSCH invisible) et le critère §7.3 par vraies
+  routes (révocation manuelle → resynchro → le droit ne se réactive pas).
+- Anti-fuite documentaire vérifié : aucune IP réelle (seul le placeholder
+  générique pré-existant de PROD_CHECKLIST), aucun secret, variables d'env
+  citées par NOM seulement ; brouillon de PR cohérent (SHAs des 4 lots
+  exacts, versions alignées, aucune commande `gh` exécutée).
+- Relecture : doc ops étendue au bon endroit (pas de nouveau fichier),
+  PROD_CHECKLIST = renvoi sans duplication (règle PR #34), correctif
+  `44f9c3e` conforme à sa description (id superadmin capturé au lieu de
+  supposé — FK réelle respectée sur conteneur partagé).
+
+Arbitrages :
+1. **Deux commits au lieu d'un : accepté.** Le second est un correctif du
+   module de recette lui-même, découvert par la suite complète sur conteneur
+   partagé, correctement séparé et documenté — préférable à un amend (règle
+   de mission n°4).
+2. **Bascule du harnais sur MariaDB pour la base principale : accepté** —
+   nécessité technique (`ON DUPLICATE KEY UPDATE` incompatible SQLite),
+   c'est même un PLUS pour une recette « routes réelles ».
+3. **Flake pré-existant `test_legacy_consult` (138 s > borne 120 s sous
+   contention, non reproduit) : consigné, hors périmètre.** À garder en tête
+   si la CI le voit après le 2026-08-01 — candidat à un ajustement de borne
+   dans une mission ultérieure, PAS dans celle-ci.
+
+**Conformément à la consigne PO du 2026-07-22 (plus de crédit distant) : les
+commits du Lot 5 et cette revue restent LOCAUX — aucun push. Le distant
+s'arrête à `8c0e586`.**
 
 ### Revue Lot 4 — VALIDÉ (Fable 5, 2026-07-22)
 
