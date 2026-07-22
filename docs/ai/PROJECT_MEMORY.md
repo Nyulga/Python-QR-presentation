@@ -1,3 +1,41 @@
+## Mise a jour Claude Opus 4.8 - 2026-07-22 - cloture D6-B physique (correctifs Android 16), commit local
+
+- **Etape 0 de la mission D5 executee** (`MISSION_ANDROID_D5_SCANNER_UNIVERSEL.md`) : isoler et
+  livrer localement les quatre correctifs Android 16 avant D5. **D5-A non entame.**
+- Branche `codex/android-d6b-physical-crash` (worktree `D:/New project/worktrees/codex-d6b-physical-crash`) ;
+  nouveau HEAD **`03934e8`**, parent **`f30c2fb`**. **Aucun push** (4 commits en avance sur `origin`).
+- Les quatre correctifs (etaient non committes, desormais dans un commit dedie, 5 fichiers) :
+  `ApiClient.kt` (Session.close() idempotent + purge physique du ConnectionPool sur thread daemon
+  dedie `ConnectionPoolCleaner` -> corrige `NetworkOnMainThreadException` a la fermeture de socket
+  TLS apres login) ; `storage/OfflineScanCipher.kt` (le Keystore genere l'IV AES-GCM, relu via
+  `cipher.iv`, au lieu d'un IV appelant refuse par `setRandomizedEncryptionRequired` ; SecureRandom
+  retire, format inchange) ; `ApiClientTest.kt` (nouveau test JVM ConnectionPoolCleaner) ;
+  `D3InfrastructureContractTest.kt` (contrat d'inspection source realigne) ; + note de cloture dans
+  `mobile-android/docs/D6B_RUNTIME_MATRIX.md`.
+- **Preuves rejouees reellement** (Claude Opus 4.8, build via processus detache WMI, JDK17, offline,
+  Kotlin in-process) : JVM **1053/1053** (4 variantes non-production x 260 en `--rerun-tasks` +
+  `buildSrc` 13/13, 0 echec/0 erreur) ; `lintDebug` 0 erreur / 4 avertissements D2 inchanges ;
+  `assembleDebug` OK signe (cle debug Android, v1/v2) ; SHA-256 `app-debug.apk` =
+  `3890bfc165af97d879b1cd0be9ef1df5c55704c612ce52f0e821b73328846aff` (**identique** a l'APK terrain
+  valide par le PO) ; `assembleRelease` refuse (URL prod absente) ; `git diff --check` vert ;
+  aucun secret dans le diff.
+- **Limite honnete** : le PO confirme le parcours globalement OK sur telephone reel ; **pas de
+  preuve ADB formalisee** de la lecture de la preference chiffree (round-trip prouve en JVM via
+  `OfflineScanStoreTest`, pas capture sur device). Recette physique complete (camera, galerie,
+  refus de permission, reseau degrade, expiration de session, TalkBack) toujours **NON EXECUTEE**.
+- Prochaine action : **revue de cloture D6-B** (Codex), puis lot **D5-A** dans une session distincte.
+
+## Mise a jour Codex - 2026-07-22 - cadrage Android D5 scanner universel
+
+- C4 est deja livre dans `docs/api/MOBILE_API_1_2.md` (backend 1.22.0) : D5 n'est plus bloque.
+- Decision PO : un seul ecran scanner, sans choix Production/Logistique avant lecture. Le serveur
+  pilote `next_action`/`secondary_actions`, capacites et permissions ; le scan seul ne mute rien.
+- Mission Claude : `docs/ai/missions/MISSION_ANDROID_D5_SCANNER_UNIVERSEL.md`. Ordre : cloture
+  des correctifs Android 16 D6-B, D5-A, D5-B, D5-C, puis D7. Revue Codex entre chaque lot et
+  aucun push sans GO PO.
+- L'affectation de lot reste partielle via `/api/mobile/scan/save`. Une version tout-ou-rien
+  demanderait un futur `batch.assign`; le mobile ne doit pas la simuler.
+
 ## Mise a jour Claude Sonnet 5 - 2026-07-17 - RBAC Lot R5 : matrice de non-régression + clôture mission (v1.18.0, branche feat/roles-personnalisables)
 
 - **Mission B « rôles personnalisables », Lot R5 — DERNIER LOT**. `tests/test_rbac_non_regression_matrix.py` (101 tests) : matrice paramétrée (31 gardes distinctes de `ANNEXE_ROUTE_PERMISSION_R2.md` × 3 rôles système = 93 cas, verdict `403` vs `!= 403` comparé au tier d'origine) + cas dynamique `/products/create` + consigne D5 (`produits.importer`/`legacy.administrer`) + rôle personnalisé de bout en bout **via les vraies routes HTTP** (`/admin/roles/save` → `/users/save` → login web+mobile) + anti-lockout rejoué + `access_denied_permission` journalisé et visible.

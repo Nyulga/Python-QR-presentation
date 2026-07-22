@@ -5,6 +5,252 @@
 > détaillés de la branche mobile. Aucun secret, certificat, URL privée ou chemin
 > de keystore ne doit apparaître ici : le dépôt `origin` est public.
 
+## Etat canonique de reprise - scanner universel D5 (2026-07-22)
+
+Cette section remplace toute mention historique plus bas indiquant que C4 est absent ou que D5
+est bloque par C4. Plan executable :
+`docs/ai/missions/MISSION_ANDROID_D5_SCANNER_UNIVERSEL.md`.
+
+- C4 est livre dans `docs/api/MOBILE_API_1_2.md` (backend 1.22.0) : actions, capacites/RBAC,
+  batch, idempotence et retour SAV. D5 le consomme sans modifier le backend.
+- L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
+  absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
+- Ordre restant : cloture D6-B physique, D5-A contrat, D5-B scanner individuel,
+  D5-C lots/robustesse, puis D7 release.
+- Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
+  priment en cas de contradiction.
+
+### Cloture D6-B physique — FAITE en local, en attente de revue (2026-07-22, Claude Opus 4.8)
+
+- Les quatre correctifs Android 16 (crash `NetworkOnMainThreadException` apres login + echec
+  AES-GCM/Keystore a la sauvegarde des scans hors ligne) sont **livres en un commit local dedie**.
+- Branche `codex/android-d6b-physical-crash` ; nouveau HEAD `03934e8`, parent `f30c2fb`.
+  **Aucun push.**
+- Fichiers du lot (5) : `ApiClient.kt`, `storage/OfflineScanCipher.kt`, `ApiClientTest.kt`,
+  `D3InfrastructureContractTest.kt` + note de cloture dans `mobile-android/docs/D6B_RUNTIME_MATRIX.md`.
+- Solution : `ApiClient.Session.close()` idempotent + purge physique du `ConnectionPool` deportee
+  sur un thread daemon dedie (`ConnectionPoolCleaner`) ; le cipher laisse le Keystore generer l'IV
+  AES-GCM (relu via `cipher.iv`) au lieu d'un IV appelant refuse par `setRandomizedEncryptionRequired`.
+- Preuves rejouees (Claude Opus 4.8, JDK17, offline, Kotlin in-process) : JVM **1053/1053**
+  (4 variantes non-production x 260 en `--rerun-tasks` + `buildSrc` 13) ; `lintDebug` 0 erreur /
+  4 avertissements D2 inchanges ; `assembleDebug` signe (cle debug, v1/v2) ; SHA-256 de
+  `app-debug.apk` = `3890bfc1...846aff`, **identique** a l'APK terrain valide par le PO ;
+  `assembleRelease` refuse (URL prod absente) ; `git diff --check` vert ; aucun secret dans le diff.
+- Limite honnete : le PO confirme le parcours globalement OK sur telephone reel, mais **aucune
+  preuve ADB formalisee** de la lecture de la preference chiffree ; la recette physique complete
+  (camera, galerie, refus de permission, reseau degrade, expiration de session, TalkBack) reste
+  non executee.
+- Prochaine action : **revue de cloture D6-B** par Codex, puis lot **D5-A** (fondations du
+  contrat 1.2) dans une session distincte. D5 non entame ici.
+
+### Revue de cloture D6-B — GO (2026-07-22, coordinateur Claude Fable 5)
+
+- Diff reel de `03934e8` inspecte ligne a ligne : perimetre = exactement les 5 fichiers annonces.
+- Code : `ConnectionPoolCleaner` a usage unique par client (CAS + `shutdown()` en `finally`,
+  thread daemon), `close()` idempotent appele sous lock — la purge physique sort de la section
+  critique ; cipher : chemin `decrypt` inchange (GCMParameterSpec + IV stocke), `encrypt` valide
+  IV non nul de 12 octets, AAD avant `doFinal` conserve, format payload identique ; contrat D3
+  realigne sans affaiblissement (interdit `GCMParameterSpec` dans `encrypt` seulement).
+- Contre-verification executee (WMI detache, JDK17, offline, Kotlin in-process, `--rerun-tasks`) :
+  4 variantes x 260 = 1040/1040 + `buildSrc` 13/13 rejoue a neuf = **1053/1053, 0 echec** ;
+  `lintDebug` 0 erreur / 4 avertissements D2 identiques ; `git diff --check` exit 0 ;
+  SHA-256 de `artifacts/Innled-QR-debug-D6B-physical-fixes-local.apk` recalcule =
+  `3890bfc1...846aff`, conforme au commit ; scan de secrets sans resultat.
+- **Verdict : GO de revue.** Push/integration (fast-forward `hardening/mobile-production-1.2`
+  vers `03934e8`) en attente du GO explicite du PO, conformement a la regle « aucun push sans GO
+  du PO ». Reliquat inchange : recette physique device complete.
+
+## Decision PO - scanner universel pilote par l'etat (2026-07-22)
+
+> Cette decision remplace le choix prealable Production/Logistique dans l'UX. Les domaines metier
+> restent distincts dans le code et sur le serveur, mais l'operateur ne choisit plus un mode avant
+> de connaitre l'etat du produit.
+
+- Un seul ecran scanner est la porte d'entree de tous les produits et de tous les parcours.
+- Le scan identifie le serial puis charge le contexte serveur : produit, etat courant, emplacement,
+  historique utile, permissions et actions autorisees.
+- La consultation de la fiche et de l'historique reste toujours possible. Les actions contextuelles
+  couvrent l'affectation, la production, le controle qualite, la mise en stock, la logistique et,
+  plus tard, le SAV/reparation.
+- Lire un QR ne declenche jamais seul une mutation irreversible. L'ecran propose uniquement les
+  actions autorisees et l'operateur confirme celle qu'il veut executer.
+- Le lot reste sur ce meme ecran. Une action de lot n'est proposee que si elle est compatible avec
+  tous les produits selectionnes ; le serveur reste l'autorite finale.
+- `SCANNER_MODE_PICKER` doit disparaitre de l'UX. Les controleurs Production/Qualite/Logistique/SAV
+  restent separes et sont appeles comme destinations contextuelles du scanner universel.
+- Le contrat C4 doit fournir des codes d'action stables et les capacites/RBAC associees. Le mobile
+  ne doit ni inventer une transition de statut ni deduire seul une operation destructrice.
+- Ne pas melanger ce futur lot fonctionnel avec la correction physique Android 16 actuellement
+  locale. D'abord valider, revoir et livrer cette correction ; ensuite cadrer le scanner universel
+  comme lot dedie mobile + contrat backend.
+
+## Mise a jour critique - recette physique D6-B en correction locale (2026-07-22)
+
+> **Etat a reprendre avant toute autre action mobile** : la recette sur le telephone reel a
+> revele deux defauts Android 16 absents des preuves JVM/emulateur. Les corrections sont locales,
+> non committes et non poussees. Ne pas annoncer la cloture avant le rescan final ci-dessous.
+
+- **Appareil et APK** : Samsung `SM-S721B`, Android 16 / API 36, package debug
+  `com.apsystech.qrscanner`. L'APK debug a ete reconstruit, installe par-dessus l'application et
+  relance sans effacer les donnees. Permission camera accordee ; CameraX ouvre bien la camera.
+- **Worktree de correction** : `D:\New project\worktrees\codex-d6b-physical-crash`, branche
+  `codex/android-d6b-physical-crash`, base exacte D6-B
+  `f30c2fb3ec0cf97ca9fd93d9968c2b64085980a3`. Quatre fichiers modifies, aucun commit/push :
+  `ApiClient.kt`, `OfflineScanCipher.kt`, `ApiClientTest.kt` et
+  `D3InfrastructureContractTest.kt`.
+- **Defaut 1 - crash apres authentification** : preuve logcat exacte
+  `NetworkOnMainThreadException` dans `ConnectionPool.evictAll()`, appele par
+  `ApiClient.ActiveClient.close()` depuis le nettoyage de session sur le dispatcher UI.
+  Correction : annulation des appels/cookies/dispatcher immediate et idempotente, eviction du
+  pool sur un executeur daemon unique hors UI. Regression JVM ajoutee (hors-thread et une seule
+  execution). L'application atteint ensuite l'ecran scanner sans nouveau crash.
+- **Defaut 2 - QR lu mais scan non ajoute** : la capture terrain prouve que ML Kit decode le QR,
+  puis `OfflineScanStore` refuse la sauvegarde chiffree. Cause dans le code : chiffrement AES-GCM
+  avec IV impose par l'application alors que la cle Android Keystore exige
+  `setRandomizedEncryptionRequired(true)`. Correction : le fournisseur crypto genere l'IV, puis
+  l'application recupere `cipher.iv` et conserve l'enveloppe compatible `v1`; le dechiffrement,
+  l'AAD, le tag GCM, la migration et le verrou d'ecriture restent inchanges.
+- **Preuves locales apres les deux corrections** : 18/18 tests cibles ; quatre variantes a
+  260/260 chacune + `buildSrc` 13/13 = **1053/1053**, 0 echec/erreur/ignore. Lint : 0 erreur sur
+  les quatre variantes non-production, 3 a 4 avertissements connus selon la variante. Debug
+  assemble avec succes. La tache agregee `test --continue` finit rouge uniquement sur le refus
+  production attendu (`URL HTTPS de production absente`) apres avoir produit les cinq rapports
+  de tests verts. `git diff --check` conforme.
+- **Derniere preuve physique encore requise** : rescanner un QR avec le nouvel APK et confirmer
+  compteur `1 scan`, absence des deux messages d'echec, puis verifier uniquement la presence de
+  `scans_encrypted_v1` sans afficher sa valeur. Lors de la derniere verification, aucun nouveau
+  scan n'avait ete effectue apres reinstallation (cle absente, preference inchangee) : la
+  correction Keystore n'est donc pas encore revendiquee comme validee sur appareil.
+- **Git** : conserver localement, ne pas pousser ni integrer sans revue/GO proprietaire. Aucun
+  secret, contenu QR, URL privee, backend ou Python n'a ete modifie ou consigne.
+
+## Mise a jour critique - revue correction D6-B runtime (2026-07-22)
+
+> **Revue finale de la correction documentaire** : nouveau SHA local
+> `f30c2fb3ec0cf97ca9fd93d9968c2b64085980a3`. Le seul ecart depuis
+> `430edea8c220421f91633660772ff31aae32e073` est
+> `mobile-android/docs/D6B_RUNTIME_MATRIX.md`. La matrice indique maintenant
+> correctement INST-23/35 vert, balise les preuves de fondation et le plan de
+> provisionnement comme historiques, et conserve explicitement la recette
+> physique comme seul critere restant. Diff-check et worktree Claude propres,
+> aucun remote ne contient le SHA. **Aucun finding code ou documentaire restant ;
+> GO technique D6-B, cloture globale toujours suspendue a la recette physique.**
+
+- **Commit Claude revu** : `430edea8c220421f91633660772ff31aae32e073`, parent
+  fondation D6-B exact `a365704aff5bd95588fc0194a40fe66e017bbac9`, branche locale
+  `claude/android-d6-b-runtime`, worktree
+  `D:\New project\worktrees\claude-d6b-runtime`. Worktree propre, diff-check
+  conforme, aucun remote ne contient ce SHA et aucun push n'a ete effectue.
+- **Correction API 23 validee independamment** : l'AVD
+  `dev23_google_apis_x86_Pixel_2` a demarre avec
+  `ANDROID_AVD_HOME=D:\android-sdk-data\avd\gradle-managed`; ADB a confirme
+  `SDK=23`, Android `6.0`, boot complet. Les APK du SHA courant ont ete verifies
+  par Gradle, installes, puis le runner natif a retourne `OK (3 tests)` : lancement
+  offline, recreation du selecteur scanner et accessibilite de la navigation.
+  Le crash `InflateException/StringBlock` n'est plus reproductible apres le
+  remplacement de `android:fontFamily="sans"` par la reference
+  `@string/theme_font_family`; `minSdk` reste 23.
+- **API 35** : le rapport runtime produit apres le correctif contient bien 3/3,
+  0 echec/erreur/ignore. La tentative de contre-rejeu Codex a laisse le nouvel AVD
+  `offline` malgre un redemarrage propre d'ADB ; aucun echec applicatif API 35
+  n'est donc revendique par cette tentative, et le processus lance a ete arrete.
+- **Preuves complementaires relues** : quatre rapports JVM a 259/259 chacun plus
+  buildSrc 13/13 = 1049/1049 ; lint 0 erreur/4 avertissements D2 ; assemblage
+  ultraDebug + androidTest vert depuis le SHA courant ; diff Git cible limite a
+  `MainActivity`, deux ressources et quatre documents. Le routage
+  `SCANNER_MODE_PICKER` restaure le meme ecran reel en demo et hors demo et reste
+  couvert par le scenario de recreation.
+- **Verdict** : **GO technique pour les deux correctifs, NOGO de cloture D6-B**.
+  Finding P2 documentaire : `mobile-android/docs/D6B_RUNTIME_MATRIX.md` conserve
+  encore `INST BLOQUE` dans la matrice (rotation), puis un bloc
+  `Provisionnement requis, non execute` affirmant qu'aucune installation n'a eu
+  lieu, alors que le meme document prouve les deux API. Transformer ces blocs en
+  historique explicitement date ou les mettre a jour ; ne pas modifier le code.
+- **Reste bloquant avant cloture complete du lot** : recette physique sur telephone
+  reel (camera, galerie, refus de permission, reseau degrade/indisponible,
+  expiration de session et TalkBack), conformement au critere de sortie de la
+  matrice. D5 reste bloque C4/RBAC. Aucun push sans nouveau GO proprietaire.
+
+## Mise a jour critique - contre-revue D6-B runtime (2026-07-22)
+
+- **Commit Claude revu** : `bcad7c8c4593b0c2f72301cafa71ccc7625aebc9`, parent
+  fondation D6-B exact `a365704aff5bd95588fc0194a40fe66e017bbac9`, branche locale
+  `claude/android-d6-b-runtime`, worktree
+  `D:\New project\worktrees\claude-d6b-runtime`. Aucun remote ne contient ce SHA.
+- **API 35 confirmee** : rapport runtime reel 3/3 vert. Le correctif cible de
+  `restoreNativeScreen` pour `SCANNER_MODE_PICKER` en ultraDebug est coherent et les
+  preuves JVM 259/259 + buildSrc 13/13, lint 0/4 et builds sont presentes.
+- **Verdict global : NOGO CORRECTION, finding P1 API 23.** La contre-revue Codex a
+  relance directement l'AVD `dev23_google_apis_x86_Pixel_2` avec le bon
+  `ANDROID_AVD_HOME`. Contrairement au diagnostic Claude, l'emulateur demarre,
+  `adb` le voit en etat `device`, et `getprop` confirme API **23** / Android **6.0**.
+- Les deux APK D6-B s'installent avec succes, mais le premier scenario instrumente
+  provoque un crash de l'application au demarrage : `InflateException` sur
+  `activity_main.xml` ligne 561, cause interne
+  `ArrayIndexOutOfBoundsException: length=69; index=1330` dans
+  `android.content.res.StringBlock`, pendant l'inflation du premier
+  `MaterialButton`. Aucun test API 23 ne passe.
+- Le diagnostic documente dans `mobile-android/docs/D6B_RUNTIME_MATRIX.md` selon
+  lequel QEMU x86/API 23 serait incompatible avec emulator 36.5.11/WHPX est donc
+  invalide ou au minimum non reproductible. Les affirmations disant que `getprop`
+  etait impossible et que le provisionnement restait non execute sont aussi a corriger.
+- **Action exacte** : ne pas integrer/pousser `bcad7c8`. Faire caracteriser puis corriger
+  la compatibilite des ressources/layout sur API 23 sans relever minSdk, relancer les
+  trois tests instrumentes sur API 23 et API 35, puis les preuves JVM/lint/builds.
+  Mettre a jour la matrice, STATUS, PROJECT_MEMORY et CODEX_TO_CLAUDE avec les faits
+  reels avant une nouvelle revue ? correction D6-B ?.
+- Recette physique camera/galerie/permissions/reseau/session/TalkBack toujours non
+  executee. D5 reste bloque C4/RBAC. Aucun push autorise.
+
+## Mise a jour prioritaire - revue D6-B (2026-07-22)
+
+> Cette section remplace l'etat courant historique plus bas pour toute reprise.
+> Les sections anciennes restent conservees comme journal des decisions D4.
+
+- **Dernier lot distant mobile** : D4-F3
+  `5f3d845c901037b8c37cdfa64191b682913cb183` sur
+  `origin/hardening/mobile-production-1.2`.
+- **D4-G valide localement** :
+  `7e8beadd3409b081ac29638e6d07d612a4c71cae`, parent D4-F3 exact.
+  MainActivity est ramenee a 1 284 lignes et le routeur a 79 lignes ; la revue
+  independante a valide le correctif P2 supprimant les selections de series
+  dupliquees du ViewModel. D4-G n'est pas pousse.
+- **D6-B, fondation revue GO** : commit local
+  `a365704aff5bd95588fc0194a40fe66e017bbac9`, parent D4-G exact, worktree
+  `C:\Users\ApsysTech\.codex\worktrees\140c\New project`, tache Codex
+  `019f87a1-d319-7c11-b2df-6cd1ffcee0df`. Aucun remote ne contient ce commit.
+- **Verdict de revue D6-B** : aucun finding P0/P1/P2/P3 sur les neuf fichiers
+  du lot. Le diff reel, le runner natif, la suite instrumentee, le manifeste,
+  les deux appareils Gradle geres et les documents ont ete inspectes.
+  Contre-verification coordinateur : contrat D6-B 4/4 disponible, compilation
+  `assembleUltraDebugAndroidTest` verte, taches
+  `pixel2Api23UltraDebugAndroidTest` et
+  `pixel2Api35UltraDebugAndroidTest` exposees, APK de tests minSdk 23 / target
+  35 avec runner et target package attendus, signature locale v1/v2 et un
+  signataire. `git diff --check` est conforme et le worktree est propre.
+- **Preuves de l'executeur** : application 259/259 + buildSrc 13/13 =
+  272/272 tests JVM ; lint 0 erreur/4 avertissements D2 inchanges ; debug,
+  ultraDebug, intranetRelease, ciProof et APK androidTest assembles ; release
+  refusee sans URL de production et zero APK release.
+- **Limite imperative** : ce GO porte seulement sur la fondation. D6-B runtime
+  reste **NON CLOS** : aucun device ADB, aucun AVD et aucune image systeme ;
+  aucun test API 23/API 35, camera, galerie, refus de permission, reseau
+  degrade, expiration de session ou TalkBack n'a ete execute sur Android reel.
+- **Provisionnement restant, apres GO proprietaire seulement** : installer
+  `cmdline-tools;latest`,
+  `system-images;android-23;google_apis;x86_64` et
+  `system-images;android-35;google_apis;x86_64`, en placant SDK/AVD sur D:.
+  Budget estime : environ 3 Gio telecharges et 10-16 Gio installes. Executer
+  ensuite les deux taches Gradle sequentiellement et terminer par la recette
+  physique decrite dans `mobile-android/docs/D6B_RUNTIME_MATRIX.md`.
+- **Vigilance Git** : D6-B est actuellement en HEAD detachee. Ne pas supprimer
+  le worktree `140c` avant d'avoir cree une branche locale de conservation ou
+  recu une decision explicite d'integration. Aucun push ne doit etre effectue
+  sans nouveau GO.
+- **D5 reste interdit** tant que le contrat backend C4 et le payload RBAC ne
+  sont pas stabilises. D7 reste posterieur aux preuves runtime D6-B et a la
+  recette terrain.
+
 ## État courant
 
 - Mise à jour : 2026-07-21 (Europe/Paris).

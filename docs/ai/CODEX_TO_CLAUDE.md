@@ -6,6 +6,50 @@
 
 ---
 
+## Relais canonique 2026-07-22 - D5 scanner universel pret pour Claude
+
+Le contrat C4 n'est plus a concevoir : il est livre dans `docs/api/MOBILE_API_1_2.md`
+(backend 1.22.0, tests de contrat associes). La mission executable est :
+
+- `docs/ai/missions/MISSION_ANDROID_D5_SCANNER_UNIVERSEL.md`.
+
+Decision PO : un seul ecran scanner, aucun choix Production/Logistique avant le scan,
+consultation sure et actions pilotees par `next_action`, `secondary_actions`, capacites et RBAC.
+Le retour SAV est deja couvert par C4. Ne pas inventer de transition cote mobile.
+
+Ordre : cloture des quatre correctifs Android 16 locaux D6-B, puis D5-A, D5-B, D5-C et D7,
+avec revue Codex entre chaque lot. Aucun push sans GO du PO. L'affectation de lot reste partielle
+via `/api/mobile/scan/save`; une exigence tout-ou-rien necessiterait un futur `batch.assign`.
+
+La section C4 qui suit est conservee comme historique et ne doit plus etre lue comme une demande
+de conception backend.
+
+---
+
+## Decision PO 2026-07-22 - contrat C4 pour scanner universel
+
+Le PO confirme que le mobile ne doit plus demander Production ou Logistique avant le scan.
+L'ecran scanner unique devient la porte d'entree universelle : il resout le serial, charge l'etat
+serveur et presente la fiche, l'historique utile et les actions autorisees. La consultation est
+possible sans mutation. Une lecture QR ne doit jamais provoquer seule une operation irreversible.
+
+Attendu cote conception backend/C4, sans figer ici un nom de route :
+
+- contexte produit canonique apres resolution d'un QR opaque ou d'une ancienne etiquette ;
+- etat/emplacement courants et donnees minimales de consultation ;
+- liste de codes d'action stables autorises par etat et RBAC ;
+- actions actuelles : affectation, production, QC, stock, logistique ; extension future SAV ;
+- contexte batch permettant au mobile de ne proposer que les actions communes, avec validation
+  serveur finale, gestion explicite des conflits/version et idempotence selon l'action ;
+- compatibilite ancien serveur/capacite absente definie explicitement, refus par defaut pour toute
+  mutation non comprise.
+
+Cette decision remplace uniquement le picker UX Production/Logistique. Les regles et controleurs
+metier restent separes. Ne rien implementer dans la correction Android 16 locale : produire d'abord
+le contrat C4, puis un lot mobile dedie apres revue/livraison de la correction physique.
+
+---
+
 ## Travail mobile / audit en cours (Codex)
 
 ### Endpoints mobiles actifs (v2.11.x)
