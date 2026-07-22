@@ -255,12 +255,24 @@ Si conflit de révision : vérifier que le repo est sur la bonne branche/tag.
 ### Backup ne génère pas de fichiers
 
 ```bash
+docker compose ps apsys-backup
+# « Restarting » en boucle = /backups non inscriptible (sonde fail-fast) :
+# le conteneur refuse de tourner pour rien au lieu d'échouer en silence.
 docker compose logs apsys-backup
 # Vérifier MYSQL_USER / MYSQL_PASSWORD dans .env.backup
 # Vérifier que le compte apsys_qr_backup existe dans MariaDB :
 docker compose exec db mariadb -u root -p"$MYSQL_ROOT_PASSWORD" \
   -e "SELECT User, Host FROM mysql.user WHERE User='apsys_qr_backup';"
 ```
+
+Cas « Permission denied » (incident NAS 2026-07-22) : corrigé en v1.24.0 par
+`cap_add: [DAC_OVERRIDE]` sur le seul service `apsys-backup` (voir le
+commentaire du compose). Si le symptôme réapparaît sur une version ≥ 1.24.0,
+vérifier que le `docker-compose.yml` déployé contient bien ce `cap_add` et
+que `APSYS_BACKUP_OFFSITE_PATH` pointe vers un chemin réellement monté. Un
+dump principal absent ou plus vieux que 26 h remonte aussi automatiquement
+dans le Journal des bugs de l'intranet (événement système catégorie
+`backup`).
 
 ### Commandes Docker hardening (LOT 7)
 

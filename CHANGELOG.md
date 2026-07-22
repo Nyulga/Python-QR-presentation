@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.27.3
+
+**fix(backup) : le service `apsys-backup` doit pouvoir écrire ses dumps dès le
+premier démarrage + watchdog applicatif (fin de la dette « backup non
+instrumenté »).**
+
+*(Correctif développé en parallèle de la mission rattachement sous le numéro
+provisoire 1.24.0 — renuméroté 1.27.3 à l'intégration sur main, contenu
+inchangé.)*
+
+Incident constaté en production NAS le 2026-07-22 : depuis le durcissement
+(mission C), `apsys-backup` tourne avec `read_only: true` + `cap_drop: ALL`.
+Il tourne en root, mais sans `CAP_DAC_OVERRIDE` root ne peut écrire ni dans
+`/backups` (mountpoint du volume `app-backups`, initialisé 100:101/755 par
+l'image intranet qui monte le même volume) ni dans `/offsite` (bind mount créé
+sans bit d'écriture). Les 5 dumps quotidiens (principale/archive/miroir/
+portail/legacy) échouaient en « Permission denied » **silencieusement** — le
+backup n'était pas instrumenté (dette assumée de la mission mini-Sentry).
+Réparé côté hôte par chown/chmod, mais une installation neuve retombait dans
+le piège.
+
+Correctifs :
+
+- `docker-compose.yml` (`apsys-backup`) : réintroduction ciblée de la SEULE
+  capability `DAC_OVERRIDE` via `cap_add` (le durcissement reste entier :
+  `read_only`, `no-new-privileges`, `cap_drop: ALL`, aucun port). Portée
+  contenue : seuls `/backups`, `/offsite` et `/tmp` sont inscriptibles.
+  Alternatives écartées (documentées dans le compose) : `user:` + chown, et
+  service d'init one-shot.
+- `docker-compose.yml` : sonde d'écriture **fail-fast** en tête de script —
+  si `/backups` n'est pas inscriptible, le conteneur sort en erreur et passe
+  en « Restarting » dans `docker compose ps` au lieu de boucler en silence.
+- **Watchdog applicatif** (`app/main.py`) : nouvelle boucle de fond côté
+  intranet (qui monte déjà `app-backups` sur `/app/backups`) — premier
+  contrôle à +15 min puis toutes les heures ; si le dump principal le plus
+  récent (`main-*.sql.gz`) manque ou dépasse
+  `APSYS_BACKUP_WATCHDOG_MAX_AGE_HOURS` (défaut 26 h, 0 = désactivé), un
+  événement système catégorie `backup` est journalisé via
+  `record_system_event` → visible dans le Journal des bugs, groupé par
+  empreinte (pas de spam d'occurrences).
+- `app/core/config.py` : `backup_watchdog_max_age_hours` (26.0) et
+  `backup_dir` ("backups") ; `.env.example` documenté.
+- Tests : `tests/test_backup_compose.py` (non-régression sur le durcissement
+  du compose : `cap_add` limité à `DAC_OVERRIDE` sur le seul service backup,
+  sonde présente) et `tests/test_backup_watchdog.py` (dossier absent,
+  watchdog désactivé, dump frais, dump périmé, aucun dump).
+- Docs : `docs/PROD_CHECKLIST.md` §14 (5 dumps — et non 3 —, vérification
+  `docker compose ps`, watchdog) ; `docs/OPS_DEPLOY.md` troubleshooting
+  backup (cas « Permission denied » / conteneur en Restarting).
+
 ## 1.27.2
 
 **fix(portail) : listes espace client illisibles sur fond blanc + fiche publique desktop (brief PRIORITAIRE, retour PO post-déploiement v1.27.1).**

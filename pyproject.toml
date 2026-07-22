@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "1.27.2"
+version = "1.27.3"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,6 +40,10 @@ dev = [
   "ruff>=0.5,<1",
   "testcontainers[mysql]>=4.7",
   "bandit[toml]>=1.7,<2",
+  # Déjà présent transitivement (uvicorn[standard]) mais requis en propre par
+  # tests/test_backup_compose.py (parse de docker-compose.yml) : déclaré pour
+  # ne pas dépendre d'un extra tiers.
+  "pyyaml>=6.0,<7",
 ]
 
 [build-system]
