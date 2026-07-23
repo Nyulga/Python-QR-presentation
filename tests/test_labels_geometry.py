@@ -350,6 +350,76 @@ def test_sheet_renders_without_code_when_pepper_missing():
     assert len(without_code) < len(with_code)
 
 
+def test_rendered_text_stays_left_of_the_qr_box(monkeypatch):
+    """Preuve au niveau du RENDU (pas seulement du helper) : rien ne mord le QR.
+
+    On espionne ``drawString`` pendant la generation d'une planche et on verifie,
+    pour CHAQUE texte horizontal dessine, que son bord droit reste avant la boite
+    QR de la meme cellule — y compris apres l'offset de calage imprimante. On
+    verifie aussi que la serie est bien sur la ligne HAUTE et le code sur la
+    ligne BASSE.
+    """
+    pytest.importorskip("reportlab")
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfgen import canvas
+
+    from app.domain.labels.renderer import serial_labels_pdf
+
+    traces: list[tuple[float, float, str, str, float]] = []
+    vrai_draw_string = canvas.Canvas.drawString
+    vrai_set_font = canvas.Canvas.setFont
+    police_courante: dict[str, tuple[str, float]] = {}
+
+    def espion_set_font(self, psfontname, size, *args, **kwargs):
+        police_courante["actuelle"] = (psfontname, size)
+        return vrai_set_font(self, psfontname, size, *args, **kwargs)
+
+    def espion_draw_string(self, x, y, text, *args, **kwargs):
+        font, size = police_courante.get("actuelle", ("Helvetica", 0.0))
+        traces.append((x, y, text, font, size))
+        return vrai_draw_string(self, x, y, text, *args, **kwargs)
+
+    monkeypatch.setattr(canvas.Canvas, "setFont", espion_set_font)
+    monkeypatch.setattr(canvas.Canvas, "drawString", espion_draw_string)
+
+    serials = ["1", "0000001", "PRE0000001", "LEGACY-PREFIXE-0000000123456"]
+    code = "K7QM4X"
+    serial_labels_pdf(serials, lambda s: f"https://m.example/p/{s}", lambda s: code)
+
+    # "innled.fr" vertical est dessine dans un repere tourne : on ne juge que les
+    # textes horizontaux (serie et code), reperes par leur contenu.
+    par_serial = {t[2]: t for t in traces if t[2] in serials}
+    codes = [t for t in traces if t[2] == code]
+    assert set(par_serial) == set(serials)
+    assert len(codes) == len(serials)
+
+    for index, serial in enumerate(serials):
+        col, grid_row = g.col_row_for_slot(g.slot_for_index(index))
+        cell_left, cell_bottom = g.cell_origin_pt(col, grid_row, g.PAGE_HEIGHT_PT)
+        cell_left -= g.L6008_PRINT_OFFSET_X_PT
+        cell_bottom += g.L6008_PRINT_OFFSET_Y_PT
+        limite = cell_left + g.L6008_QR_X_PT - g.TEXT_QR_SAFETY_MARGIN_PT
+
+        x_serie, y_serie, _texte, font, size = par_serial[serial]
+        assert x_serie == pytest.approx(cell_left + g.LABEL_LAYOUT["serial"]["x"], abs=1e-9)
+        assert y_serie == pytest.approx(
+            cell_bottom + g.LABEL_LAYOUT["serial"]["baseline_y"], abs=1e-9
+        )
+        assert x_serie + pdfmetrics.stringWidth(serial, font, size) <= limite + 1e-9
+
+        x_code, y_code, _t, font_code, size_code = codes[index]
+        assert x_code == pytest.approx(
+            cell_left + g.LABEL_LAYOUT["verification_code"]["x"], abs=1e-9
+        )
+        assert y_code == pytest.approx(
+            cell_bottom + g.LABEL_LAYOUT["verification_code"]["baseline_y"], abs=1e-9
+        )
+        assert x_code + pdfmetrics.stringWidth(code, font_code, size_code) <= limite + 1e-9
+        # La serie est bien AU-DESSUS du code, et en GRAS.
+        assert y_serie > y_code
+        assert "Bold" in font
+
+
 def test_labels_package_never_imports_the_pepper():
     """Invariant R2 : ``app/domain/labels`` ne DERIVE pas les codes, il les recoit.
 
