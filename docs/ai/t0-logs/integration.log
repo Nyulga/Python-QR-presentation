@@ -1,0 +1,45 @@
+........................................................................ [ 48%]
+........................................................................ [ 96%]
+.....                                                                    [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\_pytest\config\__init__.py:885
+  D:\perf-tests\.venv\Lib\site-packages\_pytest\config\__init__.py:885: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; conftest_mariadb
+    self.import_plugin(import_spec)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================ slowest 30 durations =============================
+366.18s call     tests/test_alembic_no_drift.py::test_alembic_check_no_drift_vs_models
+209.28s setup    tests/test_document_counters.py::test_concurrent_reservations_are_unique_and_monotonic[delivery_note]
+192.63s call     tests/test_document_counters.py::test_migration_0022_seeds_from_max_and_is_reversible
+179.32s setup    tests/test_recette_acceptance_portail_rattachement.py::test_parcours_acceptation_complet_par_routes_reelles
+176.68s call     tests/test_roles_migration.py::test_roles_migration_seed_and_reversibility
+169.28s call     tests/test_mobile_batch_mariadb.py::test_migration_0023_creates_and_reverts
+163.63s call     tests/test_recette_migration_c8.py::test_recette_migration_0021_vers_head_puis_retour_avec_donnees_representatives
+95.41s call     tests/test_mirror_migrations.py::test_mirror_migration_0004_lifecycle
+94.14s call     tests/test_portal_migrations.py::test_portal_migrations_full_lifecycle
+93.52s call     tests/test_recette_migration_c8.py::test_recette_mirror_chain_upgrade_head_matches_tests_hardcoded_schema
+85.90s setup    tests/test_portal_auto_grant_integration.py::test_parcours_synchro_pose_le_droit_et_audite
+85.85s setup    tests/test_legacy_consult.py::test_search_by_serial_and_reference
+85.82s setup    tests/test_portal_repositories.py::test_organizations_roundtrip_et_statut
+84.32s setup    tests/test_legacy_import.py::test_import_multisheet_stores_rows_and_full_data
+82.10s setup    tests/test_portal_admin.py::test_anonyme_redirige_vers_connexion
+80.82s call     tests/test_legacy_migrations.py::test_legacy_migrations_full_lifecycle
+28.35s call     tests/test_legacy_import.py::test_two_step_import_end_to_end
+21.23s call     tests/test_legacy_consult.py::test_charge_quarante_mille_lignes_duree_memoire_bornees_et_plan_documente
+20.56s call     tests/test_legacy_consult.py::test_report_error_ignores_forged_context_reads_it_from_db
+20.42s call     tests/test_legacy_consult.py::test_pagination_hostile_page_values_never_yield_unpaginated_response
+19.43s call     tests/test_legacy_consult.py::test_operator_report_requires_description
+19.29s call     tests/test_legacy_consult.py::test_operator_can_report_error_creates_bug_report
+17.39s call     tests/test_legacy_import.py::test_analyze_rejects_zip_bomb_through_the_real_route
+17.24s call     tests/test_legacy_import.py::test_analyze_surfaces_row_truncation_through_the_real_route
+17.17s call     tests/test_legacy_consult.py::test_operator_cannot_write_legacy
+17.03s call     tests/test_legacy_import.py::test_analyze_rejects_corrupted_xlsx_content
+14.17s call     tests/test_legacy_consult.py::test_operator_can_consult_and_search
+14.09s call     tests/test_legacy_consult.py::test_pagination_on_large_dataset
+12.99s call     tests/test_legacy_consult.py::test_row_detail_shows_all_columns
+10.77s call     tests/test_legacy_import.py::test_admin_cannot_analyze
+149 passed, 1046 deselected, 1 warning in 2753.89s (0:45:53)
+
+real	46m3.655s
+user	0m0.000s
+sys	0m0.030s

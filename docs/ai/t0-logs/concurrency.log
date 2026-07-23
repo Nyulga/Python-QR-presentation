@@ -1,0 +1,24 @@
+......                                                                   [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\_pytest\config\__init__.py:885
+  D:\perf-tests\.venv\Lib\site-packages\_pytest\config\__init__.py:885: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; conftest_mariadb
+    self.import_plugin(import_spec)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================ slowest 30 durations =============================
+126.32s setup    tests/test_document_counters.py::test_concurrent_reservations_are_unique_and_monotonic[delivery_note]
+85.41s setup    tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant
+4.44s teardown tests/test_portal_repositories.py::test_grant_from_sync_concurrence_meme_cle_une_seule_ligne
+2.57s call     tests/test_document_counters.py::test_concurrent_reservations_are_unique_and_monotonic[delivery_note]
+1.89s call     tests/test_document_counters.py::test_concurrent_reservations_are_unique_and_monotonic[bundle]
+0.89s call     tests/test_document_counters.py::test_concurrent_reservations_are_unique_and_monotonic[manufacturing_sheet]
+0.83s call     tests/test_portal_repositories.py::test_grant_concurrence_reelle_un_seul_gagnant
+0.39s call     tests/test_error_log_grouping.py::test_concurrent_increments_single_group
+0.28s call     tests/test_portal_repositories.py::test_grant_from_sync_concurrence_meme_cle_une_seule_ligne
+
+(9 durations < 0.005s hidden.  Use -vv to show these durations.)
+6 passed, 1189 deselected, 1 warning in 226.41s (0:03:46)
+
+real	3m48.463s
+user	0m0.000s
+sys	0m0.000s
