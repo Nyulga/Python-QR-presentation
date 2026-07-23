@@ -15,8 +15,8 @@ est bloque par C4. Plan executable :
   batch, idempotence et retour SAV. D5 le consomme sans modifier le backend.
 - L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
   absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
-- Ordre restant : D5-B scanner individuel, D5-C lots/robustesse, puis D7 release.
-  (Cloture D6-B physique et D5-A contrat : FAITS et INTEGRES — sections ci-dessous ;
+- Ordre restant : D5-C lots/robustesse, puis D7 release.
+  (Cloture D6-B physique, D5-A contrat ET D5-B scanner individuel : FAITS et INTEGRES — sections ci-dessous ;
   tip distant `hardening/mobile-production-1.2` = `1d9954a`.)
 - Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
   priment en cas de contradiction.
@@ -89,8 +89,44 @@ est bloque par C4. Plan executable :
   0 erreur / 4 avertissements D2 ; `assembleCiProof` vert (R8, APK minifie produit) ;
   `git diff --check` exit 0 ; scan secrets sans resultat (fixtures d'exemple uniquement).
 - **GO PO recu -> pousse** : fast-forward distant `03934e8` -> `1d9954a`. **D5-A INTEGRE.**
-- Prochaine etape : brief **D5-B** (scanner universel individuel), session executrice dediee,
-  revue avant push, aucun push sans GO PO.
+
+### Lot D5-B — livre, revue GO, INTEGRE (2026-07-23, executeur Claude Opus 4.8 high, revue Fable 5)
+
+- Perimetre **Option A** (decision PO) : entree scanner UNIQUE + routage individuel pilote par
+  `next_action` ; la machinerie de lot (ScannerMode/offline `addOfflineScan`) est CONSERVEE mais
+  DORMANTE pour D5-C. Commit `6c69204`, parent exact `1d9954a`, branche
+  `claude/android-d5-b-universal-scanner`, worktree `D:\New project\worktrees\claude-d5b-scanner`.
+- 27 fichiers, additif 1.1.2, MainActivity 1291 -> 1398 (+107, composition/routage ; decision pure
+  hors Activity) :
+  - **Picker supprime de l'UX** : `NativeRoute.SCANNER_MODE_PICKER`, `NativeScreenFrame.showScannerPicker`,
+    `NativeScreenRouter.showScannerModePicker`, `AtelierScreenNavigator` (renderer+methode) ;
+    `ScannerModePickerRenderer.kt` supprime ; 16 chaines/3 symboles + 5 drawables orphelins retires.
+    Toutes les entrees scan (onglet + menu) ouvrent directement le scanner unique. Restauration d'une
+    ancienne route picker persistee -> `valueOf`/`getOrNull`=null -> accueil (jamais de crash, cf. D6-B).
+  - **Routage individuel** : `scan/ScanRoutingDecider` (PUR, table C4 §9, refus par defaut sur inconnu)
+    + `UniversalScanController` (lie generation, lit `GET /mobile/scan/check`). L'Activity route vers
+    les controleurs existants : affectation, mise en stock CONFIRMEE avant mutation, fabrication,
+    qualite, fiche produit (consultation sure). Aucune mutation au decodage. `confirmMoveToStock`
+    (code mort pre-D4-F1) desormais reutilise et cable.
+  - **Retour SAV** : `ReturnSavController` + `ReturnSavUseCase` via `POST /api/mobile/batch/status`
+    (`target=return_sav`, D5-A hors facade), `Idempotency-Key` UUID si `idempotency.v1` annoncee ;
+    propose seulement si `ScannerAuthorizationPolicy.canOfferReturnSav` concorde. `ApiClient.activeBatchApi(gen)`
+    expose le contrat batch sur le MEME client (fail-closed `requireBatchApi`).
+  - Gardes re-pointees sans affaiblissement : D4F3 (picker absent + scanner unique), D4G (cadre sans
+    route picker), D4C (scanner consomme 2x). D3/D4-E/D4-F* intactes.
+- Revue coordinateur (diff ligne a ligne + croisement backend) : `ScanRoutingDecider` = miroir exact
+  de `product_import_service.py::scan_status_payload` (6 next_action + statuts new/trashed) ;
+  `ScanRoutingDeciderTest` couvre les 9 lignes C4 §9 (dont les 2 variantes view_product) + refus par
+  defaut + robustesse. Aucune mutation au decodage confirmee.
+- Contre-verification executee (WMI detache, `--rerun-tasks`) : JVM **1261/1261** (4 variantes x 312
+  dont ciProof + `buildSrc` 13/13 rejoue a neuf, 0 echec ; +18 tests) ; `lintDebug` 0 erreur /
+  4 avertissements D2 (aucun nouveau malgre le retrait de ressources) ; `assembleCiProof` vert (R8) ;
+  `git diff --check` exit 0 ; scan secrets sans resultat.
+- Observation non bloquante (recette) : `MANUFACTURING_SHEET` route vers `showManufacturing()` sans
+  passer le serial scanne (comportement par defaut existant de l'ecran) — a valider en recette.
+- **GO PO recu -> pousse** : fast-forward distant `1d9954a` -> `6c69204`. **D5-B INTEGRE.**
+- Prochaine etape : brief **D5-C** (lot universel, reprise, robustesse ; reactive la machinerie de lot
+  dormante). Reliquat inchange : recette physique device complete.
 
 ## Decision PO - scanner universel pilote par l'etat (2026-07-22)
 

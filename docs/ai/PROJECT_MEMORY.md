@@ -1,3 +1,24 @@
+## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-B revu GO et INTEGRE
+
+- **D5-B (scanner universel individuel, perimetre Option A) livre par Claude Opus 4.8 high, revu GO
+  et INTEGRE** : commit `6c69204` (parent `1d9954a`, branche `claude/android-d5-b-universal-scanner`,
+  worktree `D:/New project/worktrees/claude-d5b-scanner`), 27 fichiers additifs, MainActivity
+  1291 -> 1398. Picker Production/Logistique supprime de l'UX (route/frame/routeur/navigateur/renderer
+  + 16 chaines/3 symboles/5 drawables orphelins) ; routage individuel pur `ScanRoutingDecider` (table
+  C4 §9, miroir exact de `product_import_service.py::scan_status_payload`, refus par defaut) +
+  `UniversalScanController` (lit GET /mobile/scan/check, aucune mutation au decodage) ; mise en stock
+  CONFIRMEE avant mutation (`confirmMoveToStock`, code mort pre-D4-F1 desormais cable) ; Retour SAV via
+  `ReturnSavController`/`ReturnSavUseCase` -> POST /api/mobile/batch/status (target=return_sav, D5-A hors
+  facade, Idempotency-Key si annonce), propose seulement si `canOfferReturnSav` concorde. Restauration
+  d'ancienne route picker persistee = null -> accueil (jamais de crash, cf. D6-B). Machinerie de lot
+  CONSERVEE dormante pour D5-C. Gardes D4C/D4F3/D4G re-pointees sans affaiblissement ; D3/D4-E/D4-F* intactes.
+- Contre-verification coordinateur (WMI, `--rerun-tasks`) : JVM **1261/1261** (4 x 312 dont ciProof +
+  buildSrc 13/13 rejoue a neuf, +18 tests), lint 0/4, `assembleCiProof` vert (R8), diff --check vert,
+  zero secret. Observation recette : `MANUFACTURING_SHEET` ouvre l'ecran fabrication sans serial pre-filtre.
+- GO PO -> fast-forward distant `1d9954a` -> `6c69204`. **Tip distant mobile = `6c69204`.**
+- Prochaine action : brief **D5-C** (lot universel/robustesse). Reliquat runtime : recette physique device.
+- Detail revue : `docs/ai/CODEX_MOBILE_RELAIS.md` section « Lot D5-B ».
+
 ## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-A revu GO et INTEGRE ; D6-B clos et pousse
 
 - **D6-B CLOS et POUSSE (2026-07-22)** : revue de cloture GO (diff `03934e8` ligne a ligne,
