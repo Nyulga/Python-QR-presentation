@@ -85,6 +85,105 @@ sans supprimer ni affaiblir aucun test.
   T5 (xdist), T6 (tests lents un par un — le paramétré ×8 de `test_error_log_workflow`, le
   hash de mot de passe...) : après lecture des rapports précédents.
 
-## 6. Note de livraison (à remplir par l'exécuteur)
+## 6. Note de livraison (remplie par l'exécuteur — 2026-07-23)
 
-_(commit hash, chiffres mesurés, liste slow, écarts, points d'attention revue)_
+**Livraison T1 prête pour revue.**
+
+### Commit
+- Branche `perf/t1-smoke-workflow`, **commit `ea5c6bd`** (parent = merge
+  `1f9bf95` de `origin/main`, qui intègre P0-1/v1.27.5 confirmée par le
+  coordinateur). **Non poussé**.
+
+### Fichiers touchés
+- `pyproject.toml` : marqueur `slow` déclaré + commentaire de grille corrigé
+  (« < 2 min » mensonger remplacé) + clarification `concurrency ⊂ integration`.
+- 21 fichiers `tests/test_*.py` : `@pytest.mark.slow` posé sur 59 fonctions
+  (65 items de collecte). `import pytest` ajouté dans
+  `test_application_logistique_ship_route.py` (absent avant, requis pour le
+  décorateur) — import réordonné (stdlib avant tierce-partie, ruff-clean).
+- `docs/ai/MISSION_PERF_TESTS.md` (nouveau) : grille workflow de dev + suivi
+  T0-T6.
+- `README.md` : renvoi depuis « Vérification développeur » vers la grille.
+- `docs/ai/t0-logs/unit-durations-full.log` (nouveau, force-ajouté malgré
+  `.gitignore:*.log`, comme les logs T0 existants) : sortie complète
+  `--durations=0` de la re-mesure de contrôle.
+- Version : `app/__init__.py`, `pyproject.toml`, `uv.lock` (report du bump),
+  `CHANGELOG.md` → **1.27.6**.
+
+### Chiffres mesurés (cette machine, 2026-07-23, après merge P0-1 v1.27.5)
+- **Collecte** : `--collect-only -q` = **1204 tests** avant ET après le lot
+  (identique — preuve exigée §3/§4d). Écart au brief : celui-ci citait 1195,
+  chiffre du T0 AVANT l'intégration P0-1 (+9 tests nets) — pas un effet de T1.
+- **Re-mesure de contrôle `-m unit --durations=0`** (source de vérité du
+  marquage) : `1054 passed, 150 deselected, 1141.33s (19 min 01 s)` — plus
+  rapide que les 26 min 59 s du T0 (v1.27.4) sur cette même machine ; variation
+  imputée à la machine/charge du moment (aucune autre charge lourde connue
+  pendant les runs, mais T0 et T1 sont deux sessions distinctes à des heures
+  différentes — non recontrôlé).
+- **Boucle de dev rapide `-m "unit and not slow"`** : **989 passed, deselected
+  215, 138.56 s (2 min 21 s)** — cible < 3 min **atteinte**, seuil 5 s
+  suffisant (pas besoin de descendre à 4/3 s).
+- **Complément `-m "unit and slow"`** : **65 passed, deselected 1139, 948.60 s
+  (15 min 50 s)**. Somme fast+slow = 1087,16 s (18 min 07 s) ≈ recoupe les
+  19 min 01 s du run `-m unit` isolé (± ~1 min, cohérent avec l'overhead
+  cumulé de deux process pytest distincts vs un seul).
+- **Suite complète finale (avant-plan)** : **`1204 passed, 1 warning in
+  3449.96s (0:57:29)`** — 0 échec. Warning PRÉEXISTANT (`conftest_mariadb`
+  déjà importé), sans rapport avec ce lot.
+- `ruff check app scripts tests` = **All checks passed**.
+- `python -m compileall app scripts tests` = **exit 0**.
+
+### Liste des tests marqués `slow`
+**59 fonctions, seuil ≥ 5 s (call/setup/teardown), 21 fichiers** — détail
+complet dans `docs/ai/MISSION_PERF_TESTS.md` §2 et diff du commit. Répartition
+par fichier : `test_catalog_import.py` (7), `test_error_log_workflow.py` (5,
+dont le paramétré ×7 `test_operateur_cannot_use_workflow_routes` compté 1×),
+`test_security_permissions.py` (5), `test_clients_routes.py` (4),
+`test_serials_generate_route.py` (4), `test_serials_generations_route.py` (4),
+`test_delivery_notes.py` (3), `test_error_log_journal.py` (3),
+`test_manufacturing_sheets.py` (3), `test_qc_reference_rules_ui.py` (3),
+`test_application_logistique_ship_route.py` (2), `test_easter_egg_isolation.py`
+(2), `test_facturation.py` (2), `test_load_c7.py` (2, dont le test de charge),
+`test_login_ratelimit.py` (2), `test_nameplate.py` (2), `test_qc_procedure.py`
+(2), et 1 chacun pour `test_labels_geometry.py`, `test_legacy_import.py`,
+`test_product_save_route_wiring.py`, `test_system_events.py`.
+
+### Écarts au brief
+1. **Chiffre de collecte 1204 vs 1195** (§3 du brief) : le brief a été rédigé
+   avant l'intégration de P0-1 (v1.27.5), qui a ajouté 9 tests nets côté
+   auto-grant portail. Le worktree a bien démarré du merge confirmé par le
+   coordinateur (commit `1f9bf95`) — 1204 est la collecte réelle post-merge,
+   stable avant/après ce lot. Pas d'action requise, juste un chiffre daté.
+2. **Docs historiques NON corrigées** (`docs/ai/STATUS_DURCISSEMENT_BACKEND.md`,
+   `docs/ai/PR_DESCRIPTION_DURCISSEMENT.md`, entrées CHANGELOG < 1.27.6) :
+   ces documents relatent une mission déjà livrée et mergée (durcissement C7,
+   close) — j'ai choisi de ne PAS réécrire leurs chiffres historiques (qui
+   étaient exacts au moment où ils ont été écrits) pour ne pas fausser
+   l'archive. Seule la doc VIVANTE (pyproject.toml, README, nouvelle
+   MISSION_PERF_TESTS.md) porte les chiffres à jour. `tests/conftest.py` a
+   été relu : son commentaire ne contient aucune affirmation fausse sur
+   `-m concurrency`, donc pas touché.
+3. **Environnement** : le worktree `D:\perf-t1` avait un venv désynchronisé du
+   lockfile après le merge (dépendances dev — httpx, ruff, testcontainers —
+   absentes malgré leur présence dans `uv.lock`, cause probable : `uv sync`
+   sans `--extra dev` lors d'une étape antérieure). `uv sync --extra dev`
+   exécuté avant toute mesure — sans rapport avec le code du lot, mentionné
+   pour traçabilité si la revue observe une différence d'environnement.
+
+### Points d'attention pour la revue
+- Le seuil 5 s a été appliqué strictement sur la re-mesure de contrôle
+  `--durations=0` (pas seulement le `--durations=30` du T0, qui aurait
+  manqué des tests sous le top 30) — 65 items ≥ 5 s trouvés au lieu des ~30
+  visibles dans `docs/ai/t0-logs/unit.log`.
+- Le test paramétré `test_operateur_cannot_use_workflow_routes` (7 variantes,
+  toutes ≥ 5 s ici — 190 s→19s chacune, même coût de login/CSRF/DB rejoué 7×)
+  est marqué en UNE fois sur la fonction entière (conforme §2a « pas de
+  demi-mesure par variante »). Candidat direct pour T6 (dédoublonnage du
+  setup).
+- Aucun test supprimé/déplacé/skippé : seuls des décorateurs `@pytest.mark.slow`
+  ajoutés + 1 import + pyproject/doc. `git diff --stat` = 21 fichiers de test
+  modifiés, aucune suppression de ligne de test.
+- Machine réservée pendant toutes les mesures ; aucun autre exécuteur connu.
+  Conteneurs testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par
+  filtre global — le lot T1 ne démarre d'ailleurs aucun conteneur, `-m unit`
+  = 0 Docker).
