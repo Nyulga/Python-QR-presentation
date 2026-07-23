@@ -274,3 +274,22 @@ Tests : `tests/test_app_setting_public_sheet.py` (nouveau, pur/R2),
 - Machine réservée pendant les mesures ; aucune autre charge lourde connue.
   Conteneurs testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par
   filtre global).
+
+## Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `a7932cd` :
+- **Diff domaine lu intégralement** : R1/R2 (défauts True + clé absente → True au getter),
+  R4 (le SAV n'entre JAMAIS dans le payload si décoché — retrait avant construction, pas
+  masquage), R3 (`allowed_fields=None` par défaut ; seul `mirror_sync.py` passe le
+  paramètre ; la fiche interne n'appelle pas `resolve_sections`), plaque : seules les
+  lignes `field` filtrées, `text`/`specs` libres. Zéro migration confirmé.
+- **Preuves rejouées par le coordinateur** : suites SQLite 22/22 (86 s), intégration
+  MariaDB 20/20 (221 s — caractérisation « rien décoché = bit-à-bit identique » incluse,
+  test :588), ruff propre, compileall OK, version 1.28.0 cohérente, collecte 1231
+  (+27 vs 1204, aucune suppression).
+- **Écarts 1-3 : ACCEPTÉS.** L'écart 1 (cases sur l'écran Sync SQL, note représentative
+  sur la page fiche publique) est PLUS conforme à l'esprit de la mission que sa lettre —
+  et évite un read-modify-write fragile sur le POST par-famille. Bonne analyse du
+  remplacement complet du JSON.
+
+Verdict : **GO intégration v1.28.0.**
