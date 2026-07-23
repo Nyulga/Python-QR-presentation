@@ -20,9 +20,12 @@ from app.domain.repositories import (
     SerialGenerationRepository,
 )
 from app.domain.services import SerialService
+from app.domain.services.serial_service import SERIAL_LENGTH_ERROR
 
 MAX_SERIAL_QUANTITY = 5000
 # Largeur par defaut du numero sequentiel simple (sans prefixe ni famille).
+# Reduite automatiquement par ``SerialService`` si le prefixe consomme une part
+# du plafond de 10 caracteres (lot R2).
 SIMPLE_SERIAL_WIDTH = 7
 
 
@@ -57,6 +60,9 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
     # (ex. 00000001, 00000002...). S'il est fourni, il doit rester valide.
     if prefix and not is_valid_serial_prefix(prefix):
         errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
+    elif SerialService.available_number_width(prefix, separator) < 1:
+        # Prefixe si long qu'il ne reste plus un seul chiffre sous le plafond.
+        errors.append(SERIAL_LENGTH_ERROR)
     if quantity_error:
         errors.append(quantity_error)
 
@@ -75,6 +81,14 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
                 "Numero de depart invalide. Il doit se terminer par des chiffres, "
                 "par exemple 00001 ou A00001."
             )
+
+    # Plafond etiquette (lot R2) : verifie la serie la PLUS LONGUE de la plage,
+    # que le depart soit saisi ou calcule automatiquement. Refus AVANT toute
+    # insertion : pas de generation partielle.
+    if not errors and SerialService.range_exceeds_max_length(
+        prefix, separator, start_raw, quantity
+    ):
+        errors.append(SERIAL_LENGTH_ERROR)
 
     generation = None
     generated: list[str] = []
@@ -138,6 +152,8 @@ def generer_numeros_serie_mobile(db: Session, user, data) -> tuple[list[str], li
         errors.append("Prefixe obligatoire.")
     elif not is_valid_serial_prefix(prefix):
         errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
+    elif SerialService.available_number_width(prefix, separator) < 1:
+        errors.append(SERIAL_LENGTH_ERROR)
     if quantity_error:
         errors.append(quantity_error)
     try:
@@ -147,6 +163,12 @@ def generer_numeros_serie_mobile(db: Session, user, data) -> tuple[list[str], li
             "Numero de depart invalide. Il doit se terminer par des chiffres, "
             "par exemple 00001 ou A00001."
         )
+
+    # Plafond etiquette (lot R2) : meme regle et meme message que le canal web.
+    if not errors and SerialService.range_exceeds_max_length(
+        prefix, separator, start_raw, quantity
+    ):
+        errors.append(SERIAL_LENGTH_ERROR)
 
     generation = None
     generated: list[str] = []

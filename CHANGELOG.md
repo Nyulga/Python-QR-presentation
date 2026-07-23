@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.29.1
+
+**feat(labels) : étiquette L6008 série + code de vérification, anti-chevauchement
+QR, plafond de génération à 10 caractères.**
+
+Suite du lot R1 (recherche publique série + code) : le **code de vérification est
+désormais IMPRIMÉ sur l'étiquette**, et l'étiquette cesse de mordre sur le QR.
+Décisions PO du 2026-07-23, maquette validée.
+
+- **Nouveau layout L6008** (`app/domain/labels/geometry.py`) : le **numéro de
+  série** (gras) passe sur la ligne HAUTE (ancienne position du nom produit) et
+  le **code de vérification** prend la ligne BASSE (ancienne position de la
+  série). **Le nom produit disparaît de l'étiquette** — l'information reste sur
+  la fiche, accessible via le QR. Les coordonnées mesurées des deux lignes, le
+  QR (position, taille, quiet zone), les pictogrammes (CE, DEEE, logo),
+  « innled.fr » vertical et les offsets de calage imprimante sont **inchangés**.
+- **Fin du chevauchement série ↔ QR** (bug réel) : la série était composée à
+  taille FIXE (6,07 pt) et débordait sur le QR dès 7 caractères (23,6 pt de large
+  pour 20,8 pt disponibles — mesuré). Nouvelle règle : `fit_font_size`
+  (`app/domain/labels/renderer.py`) réduit la police par pas de 0,05 pt jusqu'à
+  ce que le texte tienne avant la marge de sécurité, **sans jamais tronquer la
+  série et sans plancher dur** (une série hors norme s'imprime petite plutôt que
+  de mordre le QR). Tailles mesurées : `00001` → 6,07 pt ; `0000001` → 5,30 pt ;
+  `AA00001` → 4,90 pt ; `PRE0000001` (au plafond) → 3,45 pt. Le code de
+  vérification s'imprime entre 3,90 et 6,00 pt selon les signes tirés.
+- **Le paquet `app/domain/labels` reste pur** : le `pepper` n'y entre jamais. Les
+  codes sont dérivés par l'appelant (`app/web/routes/serial.py`, via
+  `derive_verification_code`) et passés en données à
+  `serial_labels_pdf(serials, url_for_serial, code_for_serial=...)`. Pepper non
+  configuré → **ligne de code vide** (étiquette sans code, jamais de code
+  factice). Test AST de non-régression sur les imports du paquet.
+- **Plafond de génération : 10 caractères** (`SerialService.MAX_SERIAL_LENGTH`,
+  appliqué par `generer_numeros_serie` **et** `generer_numeros_serie_mobile`).
+  Le nombre de zéros de remplissage se réduit automatiquement selon le préfixe
+  (préfixe 3 → 7 chiffres, 4 → 6 chiffres…). Un départ manuel trop long, un
+  préfixe trop long, ou une plage qui franchirait le plafond en cours de route
+  (999999 → 1000000) sont refusés **en bloc**, avec un message unique aux deux
+  canaux et **aucune génération partielle**. Les séries existantes ne sont pas
+  touchées : leur filet de sécurité est la réduction automatique de police.
+- **UI** : aide de saisie « 10 caractères max » sur l'écran de génération ; la
+  saisie « famille produit » des deux boutons « Étiquettes L6008 » est supprimée
+  (elle n'a plus de destination). Le paramètre `produit` des routes d'export
+  reste accepté et journalisé (liens existants préservés).
+- Zéro migration, zéro nouvelle dépendance.
+
 ## 1.29.0
 
 **feat(public) : recherche publique par n° de série + code de vérification.**

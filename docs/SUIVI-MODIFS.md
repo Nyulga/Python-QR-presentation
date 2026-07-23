@@ -8,6 +8,16 @@
 
 ## v2.3.0 — Recalibrage du générateur d'étiquettes L6008 + nom produit (familles ou libre)
 
+> ⚠️ **Partiellement caduc depuis v1.29.1 (lot R2).** Le découpage du paquet, la
+> géométrie de grille et le QR décrits ci-dessous restent exacts, mais **le contenu
+> des deux lignes de texte a changé** : ligne haute = numéro de série (gras), ligne
+> basse = code de vérification ; **le nom produit ne figure plus sur l'étiquette**
+> (donc plus de `_fit_product_name`, plus de champ « famille produit » dans l'UI,
+> plus de `product_families` dans `serials_generate`). La police s'ajuste
+> automatiquement (`renderer.fit_font_size`) pour ne jamais franchir la marge avant
+> le QR, et la génération plafonne les séries à 10 caractères. Détail complet :
+> `CHANGELOG.md` § 1.29.1.
+
 **Intention métier.** Garder toute la logique métier (génération de serials, URL QR,
 exports, droits) et rendre la planche physiquement fidèle au gabarit Avery de référence,
 avec un **QR nettement plus grand et fiable**. En plus : le nom imprimé se choisit dans la

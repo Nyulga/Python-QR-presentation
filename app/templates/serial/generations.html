@@ -52,26 +52,17 @@
                   <span class="material-symbols-rounded" aria-hidden="true">download</span>
                   XLS
                 </a>
-                <form class="gen-export-row" style="display:inline-flex;gap:6px" method="get" action="/serials/generations/{{ generation.id }}/labels">
-                  <input type="text" name="produit" list="productFamilyOptions"
-                         placeholder="{{ ui_text('serial.label_product_placeholder', 'Famille produit ou saisie libre') }}"
-                         maxlength="40" autocomplete="off" style="width:180px"
-                         aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
-                  <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">
-                    <span class="material-symbols-rounded" aria-hidden="true">label</span>
-                    {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
-                  </button>
-                </form>
+                {# Lot R2 : plus de nom produit sur l'etiquette -> lien direct, sans saisie. #}
+                <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/serials/generations/{{ generation.id }}/labels">
+                  <span class="material-symbols-rounded" aria-hidden="true">label</span>
+                  {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
+                </a>
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-
-    <datalist id="productFamilyOptions">
-      {% for family in product_families %}<option value="{{ family }}"></option>{% endfor %}
-    </datalist>
 
     {% if total_pages > 1 %}
       <nav class="pg-pager" aria-label="{{ ui_text('serial.generations_pagination_label', 'Pagination historique des générations') }}">

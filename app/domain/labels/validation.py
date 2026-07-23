@@ -38,9 +38,14 @@ def grid_issues() -> list[str]:
     if last_bottom < 0:
         issues.append("le QR de la derniere ligne deborde en bas de page")
 
-    # Le nom produit ne doit jamais mordre sur la boite QR.
-    if g.PRODUCT_NAME_MAX_WIDTH_PT <= 0:
-        issues.append("la zone nom produit chevauche la boite QR")
+    # Aucune des deux lignes de texte (serie en haut, code de verification en
+    # bas — lot R2) ne doit mordre sur la boite QR : leur largeur disponible doit
+    # rester strictement positive. Remplace explicitement l'ancien controle
+    # ``nom produit`` (le nom produit ne figure plus sur l'etiquette).
+    if g.SERIAL_MAX_WIDTH_PT <= 0:
+        issues.append("la zone numero de serie chevauche la boite QR")
+    if g.VERIFICATION_CODE_MAX_WIDTH_PT <= 0:
+        issues.append("la zone code de verification chevauche la boite QR")
     return issues
 
 
