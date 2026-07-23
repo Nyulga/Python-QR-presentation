@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.27.5
+
+**fix(portail) : blocage des auto-grants ambigus + alerte admin (remédiation audit externe P0-1).**
+
+L'auto-grant portail (`grant_from_sync`) est additif par conception : quand un
+nom de fiche client normalisé est rattaché à PLUSIEURS entreprises actives,
+chaque produit publié de ce client posait un droit chez CHAQUE entreprise —
+exposant potentiellement les produits d'un client à une entreprise tierce
+(constat P0-1 de l'audit externe 2026-07-22). Décision PO : bloquer uniquement
+les NOUVEAUX auto-grants ambigus, ne rien retirer de l'existant, et alerter
+l'admin pour arbitrage manuel. Zéro migration, zéro nouvelle UI.
+
+- **Blocage au run (service pur `app/application/portal/auto_grant.py`)** : si
+  un nom client normalisé est rattaché à **≥ 2 entreprises ACTIVES**
+  (`list_active_normalized`, seuls les rattachements ET entreprises actifs
+  comptent), AUCUN droit n'est posé pour ce client au passage — aucune
+  entreprise, aucune série. Le cas mono-entreprise reste bit-à-bit identique
+  (droits, audit, bilan). `AutoGrantSummary` porte désormais le détail
+  exploitable de l'ambiguïté (`ambiguous` : client → entreprises ;
+  `ambiguous_serials_skipped` : client → nb de séries non posées). Un audit
+  portail `asset_access.auto_grant_ambiguous` est écrit **une fois par client
+  ambigu par run** (jamais par série ; aucune série en clair dans les metadata).
+- **Alerte admin (composition `app/application/settings/portal_auto_grant.py`)** :
+  chaque client ambigu produit un événement système **catégorie `portal`,
+  niveau `warning`**, regroupé **par client** (un groupe de bug distinct par
+  nom, occurrences incrémentées à chaque synchro tant que non résolu). L'admin
+  tranche via l'attribution manuelle existante ou le détachement du
+  rattachement en trop (aucune nouvelle UI).
+- **`record_system_event` (`app/core/logging.py`)** : nouveau paramètre optionnel
+  rétro-compatible `dedup_key` (injecté dans l'empreinte) permettant un groupe
+  de bug par clé au sein d'une même catégorie. `dedup_key=None` (défaut) laisse
+  l'empreinte STRICTEMENT identique à avant (mirror/backup/etc. inchangés).
+  Nouvelle catégorie `portal` ajoutée à `CATEGORY_CHOICES` (colonne String,
+  zéro migration ; le filtre UI la reprend automatiquement).
+
 ## 1.27.4
 
 **fix(securite) : mini-lot durcissement post-audit externe — HTTPS par surface, observabilité de la synchro miroir, copie offsite vérifiée.**

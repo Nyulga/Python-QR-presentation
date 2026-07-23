@@ -31,7 +31,9 @@ from app.domain.portal.ports import (
 )
 from app.domain.portal.rules import (
     ASSET_TYPE_PRODUCT,
+    EVENT_ASSET_AUTO_GRANT_AMBIGUOUS,
     EVENT_ASSET_AUTO_GRANTED,
+    OUTCOME_DENIED,
     OUTCOME_SUCCESS,
     generate_opaque_id,
     mask_serial,
@@ -43,10 +45,20 @@ from .audit import PortalAuditService
 
 @dataclass(frozen=True, slots=True)
 class AutoGrantSummary:
-    """Bilan d'un passage d'auto-grant : total posé + détail par entreprise."""
+    """Bilan d'un passage d'auto-grant : total posé + détail par entreprise.
+
+    ``ambiguous`` (clé client normalisée → ids d'entreprises ACTIVES triés) et
+    ``ambiguous_serials_skipped`` (clé client normalisée → nb de séries
+    distinctes NON posées) rendent le blocage exploitable par la composition
+    intranet SANS recalcul : elle émet un événement système d'alerte par client
+    ambigu. Un client à exactement 1 entreprise ne figure JAMAIS ici (les deux
+    dicts restent vides dans le cas nominal — bilan bit-à-bit identique à avant).
+    """
 
     granted: int = 0
     per_organization: dict[int, int] = field(default_factory=dict)
+    ambiguous: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    ambiguous_serials_skipped: dict[str, int] = field(default_factory=dict)
 
 
 class PortalAutoGrantService:
@@ -89,6 +101,16 @@ class PortalAutoGrantService:
         droit RÉELLEMENT posé est audité (``asset_access.auto_granted``, série
         masquée) ; le décompte global est renvoyé pour l'événement système
         intranet, émis par la composition.
+
+        Rattachement AMBIGU (décision PO P0-1) : si un nom client normalisé est
+        rattaché à **≥ 2 entreprises ACTIVES**, on ne pose AUCUN droit pour ce
+        client au run (aucune entreprise, aucune série) — l'arbitrage revient à
+        l'admin (attribution manuelle ou détachement du rattachement en trop).
+        Le blocage ne touche QUE les nouveaux auto-grants : les droits déjà
+        posés (mono-entreprise à l'époque, ou attribués manuellement) restent
+        intacts. Un audit ``asset_access.auto_grant_ambiguous`` est écrit UNE
+        fois par client ambigu du run (pas par série), et le bilan porte le
+        détail par client pour l'alerte système intranet.
         """
         mappings = self._mappings.list_active_normalized()
         if not mappings:
@@ -100,9 +122,17 @@ class PortalAutoGrantService:
                 mapping.client_name_normalized, set()
             ).add(mapping.organization_id)
 
+        # Clés client rattachées à ≥ 2 entreprises actives → blocage total.
+        ambiguous_keys = {
+            key for key, ids in organizations_by_client.items() if len(ids) >= 2
+        }
+
         granted = 0
         per_organization: dict[int, int] = {}
         already_seen: set[tuple[int, str]] = set()
+        # Séries DISTINCTES sautées pour chaque client ambigu réellement publié
+        # au run (un client ambigu sans produit publié n'alerte pas).
+        ambiguous_serials: dict[str, set[str]] = {}
         for raw_client, raw_serial in published:
             client_key = self._normalize_client(raw_client)
             if not client_key:
@@ -113,8 +143,12 @@ class PortalAutoGrantService:
             serial_key = self._normalize_serial(raw_serial)
             if not serial_key:
                 continue
+            if client_key in ambiguous_keys:
+                # Aucun droit posé : on collecte pour l'alerte, on ne grant pas.
+                ambiguous_serials.setdefault(client_key, set()).add(serial_key)
+                continue
             # ``sorted`` : ordre déterministe (audit/tests) quand un client est
-            # rattaché à plusieurs entreprises.
+            # rattaché à plusieurs orthographes pour UNE seule entreprise.
             for organization_id in sorted(organization_ids):
                 dedup_key = (organization_id, serial_key)
                 if dedup_key in already_seen:
@@ -145,4 +179,32 @@ class PortalAutoGrantService:
                         "sync_reference": sync_reference,
                     },
                 )
-        return AutoGrantSummary(granted=granted, per_organization=per_organization)
+
+        ambiguous: dict[str, tuple[int, ...]] = {}
+        ambiguous_serials_skipped: dict[str, int] = {}
+        for client_key in sorted(ambiguous_serials):
+            organization_ids = tuple(sorted(organizations_by_client[client_key]))
+            skipped = len(ambiguous_serials[client_key])
+            ambiguous[client_key] = organization_ids
+            ambiguous_serials_skipped[client_key] = skipped
+            # UNE entrée d'audit par client ambigu (pas par série). Aucune série
+            # en clair dans les metadata (données internes : nom client + ids
+            # d'entreprises + décompte seulement).
+            self._audit.record(
+                EVENT_ASSET_AUTO_GRANT_AMBIGUOUS,
+                OUTCOME_DENIED,
+                asset_type=ASSET_TYPE_PRODUCT,
+                metadata={
+                    "client": client_key,
+                    "organizations": list(organization_ids),
+                    "serials_skipped": skipped,
+                    "sync_reference": sync_reference,
+                },
+            )
+
+        return AutoGrantSummary(
+            granted=granted,
+            per_organization=per_organization,
+            ambiguous=ambiguous,
+            ambiguous_serials_skipped=ambiguous_serials_skipped,
+        )

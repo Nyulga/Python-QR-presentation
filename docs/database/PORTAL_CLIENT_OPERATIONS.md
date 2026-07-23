@@ -169,6 +169,42 @@ bloc « Fiches client rattachées » :
   prochaine expédition, ou vérifier l'orthographe exacte dans la fiche
   produit).
 
+### Rattachement ambigu (un même nom pour plusieurs entreprises)
+
+Depuis la version 1.27.5 (décision PO P0-1), l'auto-grant **refuse de poser
+tout nouveau droit** dès qu'un même nom de fiche client normalisé est rattaché
+à **au moins deux entreprises ACTIVES** : dans ce cas, la synchro ne saurait
+pas à quelle entreprise attribuer les produits de ce client, et un rattachement
+en trop exposerait les produits d'un client à une entreprise tierce.
+
+- **Blocage strict au run** : aucune des entreprises concernées ne reçoit de
+  droit, aucune série de ce client n'est posée pendant la synchro. Le blocage
+  ne concerne QUE les nouveaux auto-grants — **les droits déjà posés
+  (historique, ou attribués manuellement) restent intacts**, rien n'est retiré.
+- **Alerte admin** : chaque synchro qui rencontre un client ambigu produit un
+  événement système **catégorie `portal`, niveau `warning`**, visible dans
+  Administration → Journal des bugs/événements. Le regroupement est **par
+  client** : un groupe de bug distinct par nom client ambigu, dont le compteur
+  d'occurrences s'incrémente à chaque synchro tant que l'ambiguïté n'est pas
+  résolue (pas de spam d'un nouveau bug à chaque run). Le message indique le nom
+  client, le nombre d'entreprises rattachées et le nombre de séries non posées.
+- **Résolution (3 issues possibles)** — l'admin tranche explicitement :
+  1. **Attribuer manuellement** les produits à la bonne entreprise (bloc
+     « Produits/bundles attribués » de la fiche entreprise, comme avant la
+     mission) : l'attribution manuelle applique l'unicité globale (un numéro de
+     série donné ne peut être actif que chez une seule entreprise).
+  2. **Détacher le rattachement en trop** (bouton « Retirer » sur la fiche de
+     l'entreprise qui ne doit pas voir ces produits), puis laisser la **synchro
+     suivante** poser les droits : une fois qu'il ne reste qu'un seul
+     rattachement actif pour ce nom, le cas redevient nominal.
+  3. **Assumer les deux rattachements** et poser les droits **manuellement des
+     deux côtés, série par série** : possible pour des séries DIFFÉRENTES, mais
+     **impossible pour le MÊME numéro de série** (l'unicité globale l'interdit —
+     un produit donné n'appartient qu'à une entreprise à la fois).
+- Une fois l'ambiguïté levée, passer le bug correspondant en `resolved` dans le
+  journal ; s'il réapparaît (occurrence++), c'est qu'un rattachement ambigu
+  subsiste.
+
 ## 3ter. Réglage de publication des bons de livraison (BL)
 
 Réglages → Sync SQL, bloc dédié aux bons de livraison (même principe que la
