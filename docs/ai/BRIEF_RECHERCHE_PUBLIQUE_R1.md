@@ -235,3 +235,27 @@ série + code de vérification court imprimé sur l'étiquette** (2e preuve de p
 - Recette terrain à prévoir côté PO : saisie réelle sur la page publique avec un
   code lu sur une fiche interne (le rendu visuel navy & or suit la maquette
   validée, mais aucun device/impression n'a été exercé en session).
+
+## 9. Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `56679c2` :
+- **Code de sécurité lu intégralement** : `public_code.py` (domaine pur, alphabet 32
+  signes figé+testé, `compare_digest` sans court-circuit) ; route publique — ordre
+  exact exigé : flag → rate-limit → honeypot → CSRF → normalisation bornée → HMAC
+  temps constant → miroir EN DERNIER. Suppressions dans `public_main.py` = refactor
+  du rendu accueil uniquement ; routes 410 et `/p`/`/b` INTACTES. Placeholders env
+  sans valeur réelle (4 fichiers example). Zéro migration confirmé.
+- **Preuves rejouées** : 35/35 ciblés (30 s), lecteur miroir 4/4 sur MariaDB réelle
+  (126 s), boucle rapide 1038/1038 en 3 min 51 (les 6 min 11 exécuteur = charge
+  machine ponctuelle), ruff propre, compileall OK, version 1.29.0, collecte 1270
+  (= suite complète exécuteur 1270/0/0 en 1:05:16).
+- **Écarts 1-8 : TOUS ACCEPTÉS.** Mentions : l'écart 1 corrige une erreur
+  arithmétique du brief (24 lettres, pas 23 — bien vu) ; l'écart 2 (double-soumission
+  cookie) est la SEULE solution correcte sur une app sans session ; l'écart 7
+  (code jamais dans la branche anonyme du template partagé) évite une fuite subtile.
+- Suivi (non bloquant) : dérive de la boucle rapide (2:28 → 3:51 à périmètre
+  croissant) — à surveiller, matière T6.
+
+Verdict : **GO intégration v1.29.0.** ⚠️ Déploiement : exige le NOUVEAU secret
+`APSYS_PUBLIC_CODE_PEPPER`, STRICTEMENT IDENTIQUE dans `.env` (intranet) et
+`.env.public` (public), généré sur le NAS, jamais dans le dépôt ni la conversation.
