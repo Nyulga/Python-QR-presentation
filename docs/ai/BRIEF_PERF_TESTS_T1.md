@@ -187,3 +187,22 @@ dont le paramétré ×7 `test_operateur_cannot_use_workflow_routes` compté 1×)
   Conteneurs testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par
   filtre global — le lot T1 ne démarre d'ailleurs aucun conteneur, `-m unit`
   = 0 Docker).
+
+## 7. Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `ea5c6bd` :
+- **Diff vérifié** : 21 fichiers de test en AJOUTS SEULS (0 suppression, contrôle
+  `--numstat`), marqueur `slow` déclaré avec un libellé qui verrouille le contrat
+  (« jamais sautés en CI »), commentaire pyproject corrigé avec les vrais chiffres.
+- **Preuves rejouées par le coordinateur** : collecte 1204 avant/après identique,
+  sélection `unit and slow` = 65 items (= annonce), **boucle rapide rejouée :
+  989 passed en 2 min 28** (exécuteur : 2 min 21 — corroboré indépendamment),
+  ruff propre, compileall OK, version 1.27.6 cohérente.
+- Suite complète exécuteur : 1204/0/0 en 57 min 29 (avant-plan) — plausible et
+  corroborée par les sous-ensembles rejoués.
+- **Écarts 1-3 : ACCEPTÉS** (1204 vs 1195 = P0-1 intégrée entre-temps ; docs
+  historiques laissées exactes à leur date ; resync venv documenté).
+
+Verdict : **GO intégration v1.27.6.** La règle des briefs suivants change : les
+exécuteurs utiliseront la grille (ciblé → `-m "unit and not slow"` avant commit →
+suite complète avant livraison uniquement).
