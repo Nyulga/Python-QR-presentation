@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.29.0
+
+**feat(public) : recherche publique par n° de série + code de vérification.**
+
+Un client final SANS compte portail et SANS scanner le QR peut consulter la
+fiche publique de son produit en tapant son **numéro de série** ET un **code de
+vérification court** imprimé sur l'étiquette. Les séries étant SÉQUENTIELLES,
+une recherche « série nue » serait énumérable et annulerait le cutover LOT 4
+(routes `?sn=` fermées en 410) : le code est une 2ᵉ preuve de possession
+(l'équivalent du scan QR). Mission niveau 3 (surface publique, anti-énumération).
+
+- **Code = `base32_custom(HMAC-SHA256(pepper, normalize_serial(serial)))[:6]`**
+  (`app/domain/services/public_code.py`, domaine pur, zéro migration/colonne) :
+  6 signes d'un alphabet de 32 sans ambiguïté visuelle (ni `O/0` ni `I/1`),
+  comparaison en temps constant. Le `pepper` est un secret applicatif PARTAGÉ
+  (`APSYS_PUBLIC_CODE_PEPPER`) entre l'app intranet (qui AFFICHE le code) et
+  l'app publique (qui le VÉRIFIE).
+- **Page publique navy & or** (`app/templates/public/home.html`) : champ série +
+  champ code + encart d'aide « le code se trouve sous le n° de série sur
+  l'étiquette » + bouton doré. Rendue uniquement si la fonctionnalité est active.
+- **`POST /lookup/verify`** (`app/public_main.py`) : honeypot + rate-limit sévère
+  dédié (~10/min/IP) + CSRF double-soumission ; **vérification HMAC AVANT toute
+  requête miroir** (pas d'oracle de timing base sur l'existence de la série) ;
+  succès → **303 vers `/p/{token}`** (fiche publique normale), toute autre issue
+  → **UN message générique identique** (aucune confirmation d'existence). Abus
+  journalisés en log structuré + compteur (l'app publique n'écrit jamais dans la
+  base principale — isolation F3).
+- **Fiche produit interne** (`app/web/routes/product.py` + `product/show.html`) :
+  affiche « Code de vérification (recherche publique) » calculé à la volée, à
+  communiquer au client pour le parc déjà imprimé sans code. Jamais exposé sur
+  la fiche publique.
+- **Interrupteur** (exigence PO) : actif si `APSYS_PUBLIC_CODE_PEPPER` est
+  configuré ET `APSYS_PUBLIC_SERIAL_LOOKUP_ENABLED` (défaut `true`) ≠ `false`.
+  Débranché → formulaire absent, `POST /lookup/verify` en 404, fiche interne
+  sans code. Les routes 410 anti-énumération et `/p/{token}` sont inchangées.
+
 ## 1.28.0
 
 **feat(reglages) : Sync SQL, source unique de la publication publique (gouvernance).**

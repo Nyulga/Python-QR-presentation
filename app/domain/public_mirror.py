@@ -132,6 +132,43 @@ def read_public_product_by_token(public_token: str) -> dict[str, Any] | None:
     return _map_public_product_row(row)
 
 
+def read_public_token_by_serial(normalized_serial: str) -> str | None:
+    """Retourne le **jeton opaque** d'une fiche produit publiée, par n° de série.
+
+    Chemin STRICTEMENT interne à la recherche publique série+code (lot R1) :
+    appelé UNIQUEMENT après vérification HMAC réussie du code de vérification
+    (``app.public_main`` — jamais avant, pour ne pas créer d'oracle de timing
+    base-de-données sur l'existence d'une série). Ne renvoie QUE le jeton, jamais
+    la fiche : l'appelant redirige vers ``/p/{token}`` (le rendu public normal,
+    chemin anti-énumération inchangé). ``None`` si la série n'existe pas au miroir
+    ou n'a pas (encore) de jeton — indistinguable côté appelant d'un code faux.
+    Requête paramétrée par série NORMALISÉE (comme stockée au miroir).
+    """
+    engine = mirror_public_engine()
+    serial = str(normalized_serial or "").strip()
+    if not serial or engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT public_token
+                    FROM mirror_public_product_sheets
+                    WHERE serial = :serial
+                    LIMIT 1
+                    """
+                ),
+                {"serial": serial},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    token = str(row.get("public_token") or "").strip()
+    return token or None
+
+
 def read_public_product(serial: str) -> dict[str, Any] | None:
     """Retourne la fiche publique miroir par numéro de série ou None.
 
