@@ -122,4 +122,146 @@
 
 ### Note de livraison (exécuteur)
 
-_(à remplir)_
+**Statut : livré, prêt pour revue.** Branche `feat/l6008-serial-code-label`,
+worktree `D:\etiquette-r2`, **pas de push** (2 commits locaux).
+
+#### Commits
+
+| SHA | Objet |
+|---|---|
+| `74a2cd4` | `feat(labels)` — étiquette L6008 série+code, anti-chevauchement QR, plafond génération 10 car. (1.29.1) |
+| `c74d1bf` | `test(labels)` — preuve au niveau du RENDU que le texte ne mord jamais le QR |
+
+Version bumpée en **1.29.1** : `pyproject.toml`, `app/__init__.py`,
+`CHANGELOG.md` (+ `uv.lock`, comme au lot R1). **Zéro migration, zéro nouvelle
+dépendance.**
+
+#### Fichiers touchés (18)
+
+*Étiquette* — `app/domain/labels/geometry.py` (layout : slot `serial` en ligne
+haute, nouveau slot `verification_code` en ligne basse, `product_name` supprimé ;
+constantes `SERIAL_MAX_WIDTH_PT` / `VERIFICATION_CODE_MAX_WIDTH_PT` /
+`TEXT_QR_SAFETY_MARGIN_PT` remplacent `PRODUCT_NAME_MAX_WIDTH_PT`) ·
+`renderer.py` (`fit_font_size` + nouvelle signature `serial_labels_pdf`) ·
+`serials.py` (`LabelRow.code` + `code_for_serial`) · `validation.py`
+(contrôle de gabarit mis à jour **explicitement** : les deux zones de texte,
+plus le nom produit) · `app/web/routes/serial.py` (dérivation des codes).
+
+*Génération* — `app/domain/services/serial_service.py` (`MAX_SERIAL_LENGTH`,
+`SERIAL_LENGTH_ERROR`, `available_number_width`, `range_exceeds_max_length`,
+clamp de largeur dans `next_parts`) · `app/application/serials/generation.py`
+(les **deux** canaux).
+
+*UI* — `app/templates/serial/generate.html`, `serial/generations.html`.
+
+*Docs* — `CHANGELOG.md`, `docs/SUIVI-MODIFS.md` (encart « partiellement caduc »
+sur l'entrée v2.3.0, qui décrivait l'ancien layout).
+
+*Tests* — `tests/test_labels_geometry.py`, `tests/test_serial_service.py`,
+`tests/test_serials_generations_route.py`, **`tests/test_serials_generation_cap.py`** (nouveau).
+
+#### Chiffres réels — mesures d'impression
+
+Largeurs disponibles avant la boîte QR : **série 20,821 pt**, **code 22,346 pt**
+(`L6008_QR_X_PT` − x du slot − 1,0 pt de marge, inchangée).
+
+| série | car. | taille retenue | largeur rendue |
+|---|---|---|---|
+| `00001` | 5 | **6,07 pt** (pleine) | 16,879 pt |
+| `0000001` | 7 | **5,30 pt** | 20,633 pt |
+| `AA00001` | 7 | **4,90 pt** | 20,703 pt |
+| `PRE0000001` (plafond) | 10 | **3,45 pt** | 20,525 pt |
+| `MUZA-00001` (plafond) | 10 | **3,45 pt** | 20,707 pt |
+| `LEGACY-PREFIXE-0000000123456` | 28 | **1,25 pt** | 20,427 pt |
+
+Code de vérification : **3,90 pt** (pire cas absolu `WWWWWW`) → **6,00 pt**
+(taille pleine, ex. `234567`) ; un code réel tourne autour de **5,5–6,0 pt**.
+
+**Bug de chevauchement confirmé par la mesure** : à taille fixe 6,07 pt, une
+série de 7 caractères fait **23,63 pt** de large pour 20,821 pt disponibles —
+elle mordait donc bien sur le QR. C'est figé en test
+(`test_serial_sizes_measured_on_representative_serials`).
+
+#### Tests
+
+| Commande | Résultat |
+|---|---|
+| ciblés (labels, serial service, plafond, routes) | verts pendant tout le dev |
+| `uv run --extra dev pytest -m "unit and not slow"` (avant commit) | **1103 passed** — 3 min 50 |
+| `uv run --extra dev pytest -m unit` (**avant-plan, après le dernier commit**) | **1174 passed, 0 échec** — 20 min 26 |
+| `uv run --extra dev pytest -m "integration and not concurrency"` (MariaDB/Docker) | **158 passed, 0 échec** — 40 min 59 |
+| `uv run --extra dev ruff check app tests` | All checks passed |
+| `python -m compileall -q app tests` | OK (exit 0) |
+
+Docker : aucun `stop`/`rm` par filtre global — seul `docker version` a été appelé,
+le reste est géré par testcontainers/Ryuk.
+
+Tests ajoutés notables :
+- **propriété 1→30 caractères** : la série tient toujours dans la largeur, jamais
+  tronquée, taille jamais > taille de départ ; monotonie vérifiée ;
+- **preuve au niveau du rendu** (`test_rendered_text_stays_left_of_the_qr_box`) :
+  espionne `drawString`/`setFont` sur une planche réelle et vérifie les positions
+  absolues (offset de calage compris) + le bord droit avant le QR ;
+- **pureté du paquet `labels`** : contrôle **AST** des imports (ni `hmac`,
+  `hashlib`, `app.core.config`, ni `public_code`) ;
+- **plafond** : web ET mobile, message identique, aucune génération partielle
+  (base vérifiée vide après refus), plage franchissant le plafond en cours de
+  route, préfixe trop long, séries existantes intactes ;
+- **câblage pepper bout-en-bout** sur la route PDF (planche plus fournie avec
+  pepper qu'sans).
+
+#### Écarts au brief (aucun silencieux)
+
+1. **Le code de vérification ne tient PAS toujours à taille pleine.** Le brief
+   (§2) l'affirmait ; la mesure le contredit : 6 signes de l'alphabet du code
+   font jusqu'à 28,66 pt à 6,0 pt pour 22,346 pt disponibles. Les codes riches en
+   lettres larges sont donc légèrement réduits (plancher mesuré 3,90 pt). Le test
+   fige la **plage réelle** au lieu de figer une égalité fausse. L'invariant
+   anti-chevauchement, lui, est respecté sans exception.
+2. **Pas d'ajustement de police = 0,05 pt et non 0,25 pt** (le brief donnait
+   0,25 « par ex. »). Aux tailles réellement atteintes (3–5 pt), un pas de
+   0,25 pt coûte jusqu'à ~7 % de hauteur de texte : `PRE0000001` passerait de
+   3,45 à 3,25 pt. Arrondi toujours **vers le bas**, donc l'invariant est
+   identique. Réversible en une constante (`FONT_FIT_STEP_PT`).
+3. **Suppression du champ « famille produit »** des deux boutons « Étiquettes
+   L6008 » (`generate.html`, `generations.html`) + du `product_families` associé
+   dans les deux routes. Non demandé, mais le nom produit n'étant plus imprimé,
+   cette saisie n'avait plus aucune destination : la laisser aurait été un piège
+   UI. Le paramètre `produit` des routes reste **accepté et journalisé** (liens
+   et marque-pages existants préservés) — couvert par un test.
+4. **Le code est imprimé dès que le `pepper` est configuré**, sans regarder le
+   flag `public_serial_lookup_active`. Motif : une étiquette est imprimée une
+   fois pour toutes, alors que le flag est un interrupteur d'exploitation de la
+   page publique, réactivable à tout moment. Pepper absent → ligne vide, jamais
+   de code factice (conforme au brief).
+5. **`docs/SUIVI-MODIFS.md`** : ajout d'un encart « partiellement caduc » en tête
+   de l'entrée v2.3.0 plutôt qu'une réécriture de cette entrée datée — elle
+   décrivait l'ancien layout et le champ « famille produit », et sert de carte
+   aux sessions suivantes.
+6. Le message d'erreur du plafond est **accentué** (texte du brief à la lettre),
+   contrairement aux messages ASCII historiques voisins de
+   `generation.py` — c'est un texte lu par l'utilisateur.
+
+#### Planche de recette physique (à imprimer par le PO)
+
+- **Fichier** : `D:\etiquette-r2\apsys-qr-etiquettes-recette-R2.pdf`
+  (139 117 octets, **21 étiquettes** = 3 rangées × 7 colonnes, donc les deux
+  colonnes de bord).
+- **Hors suivi git** : couvert par la règle `.gitignore` existante
+  `/apsys-qr-etiquettes-*.pdf` (vérifié via `git check-ignore`).
+- **Codes dérivés d'un pepper FACTICE local** — les codes de cette planche ne
+  sont donc pas ceux de production, c'est voulu (aucun secret réel au dépôt). La
+  recette porte sur le **calage** et la **lisibilité**, pas sur la valeur des
+  codes.
+- **Séries représentatives** : `0000001` (sans préfixe), `PRE0000001` et
+  `PREF000001` (10 caractères pile), `AA00001`, `00001` (court, taille pleine),
+  `MUZA-00001`, `LEGACY-PREFIXE-0000000123456` (legacy longue simulée).
+- **Mode d'emploi d'impression** : planche **Avery L6008** réelle, A4 portrait,
+  **échelle 100 % / « taille réelle »**, **aucun ajustement à la page**, aucune
+  mise à l'échelle du pilote. Points à contrôler : (1) calage (le contenu tombe
+  dans les cellules, y compris colonnes 1 et 7) ; (2) lisibilité du numéro de
+  série y compris sur les cas à 10 caractères (~3,45 pt) ; (3) lisibilité du code
+  de vérification ; (4) **scan du QR** au téléphone. Anomalie de calage =
+  ajustement en suivi, pas un rejet du lot.
+- Régénérable : script `genere_planche_recette_r2.py` (hors dépôt, dans le
+  scratchpad de session) — `uv run python <script>` depuis `D:\etiquette-r2`.
