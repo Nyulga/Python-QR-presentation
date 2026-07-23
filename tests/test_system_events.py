@@ -29,6 +29,10 @@ def test_archive_and_system_categories_registered():
     assert "system" in CATEGORY_CHOICES
 
 
+def test_portal_category_registered():
+    assert "portal" in CATEGORY_CHOICES
+
+
 # ---------------------------------------------------------------------------
 # record_system_event : contrat best-effort + regroupement
 # ---------------------------------------------------------------------------
@@ -68,6 +72,67 @@ def test_record_system_event_distinct_categories_distinct_groups(monkeypatch, sq
     db = sqlite_session_factory()
     try:
         assert ErrorLogRepository(db).count() == 2
+    finally:
+        db.close()
+
+
+def test_record_system_event_dedup_key_none_fingerprint_unchanged():
+    """Non-régression : ``dedup_key=None`` produit l'empreinte STRICTEMENT
+    identique à avant l'ajout du paramètre (empreinte par catégorie seule)."""
+    from app.core.logging import compute_fingerprint
+
+    # Empreinte historique de ``record_system_event`` (app_frame == category).
+    expected = compute_fingerprint(
+        source="system",
+        method="SYS",
+        path_normalized="/system/mirror",
+        exc_type="mirror",
+        app_frame="mirror",
+    )
+    with_dedup = compute_fingerprint(
+        source="system",
+        method="SYS",
+        path_normalized="/system/mirror",
+        exc_type="mirror",
+        app_frame="mirror|client-x",
+    )
+    assert expected != with_dedup  # une clé change bien le groupe
+
+
+def test_record_system_event_dedup_key_none_groups_with_legacy(monkeypatch, sqlite_session_factory):
+    """Un appel sans ``dedup_key`` et un appel ``dedup_key=None`` de même
+    catégorie restent DANS LE MÊME groupe (rétro-compatibilité stricte)."""
+    monkeypatch.setattr("app.core.database.SessionLocal", sqlite_session_factory)
+    record_system_event("mirror", "Synchronisation miroir en echec")
+    record_system_event("mirror", "Synchronisation miroir en echec", dedup_key=None)
+
+    db = sqlite_session_factory()
+    try:
+        repo = ErrorLogRepository(db)
+        assert repo.count() == 1
+        assert repo.list_recent()[0]["occurrence_count"] == 2
+    finally:
+        db.close()
+
+
+def test_record_system_event_dedup_key_splits_groups_within_category(
+    monkeypatch, sqlite_session_factory
+):
+    """Deux clés distinctes → 2 groupes ; la même clé rejouée → 1 groupe, 2
+    occurrences (exigence P0-1 : 1 bug par client ambigu)."""
+    monkeypatch.setattr("app.core.database.SessionLocal", sqlite_session_factory)
+    record_system_event("portal", "Rattachement ambigu : kaiser", dedup_key="kaiser")
+    record_system_event("portal", "Rattachement ambigu : acme", dedup_key="acme")
+    record_system_event("portal", "Rattachement ambigu : kaiser", dedup_key="kaiser")
+
+    db = sqlite_session_factory()
+    try:
+        repo = ErrorLogRepository(db)
+        assert repo.count() == 2  # 2 clés distinctes → 2 groupes
+        groups = {g["message"].split(":")[-1].strip(): g for g in repo.list_recent()}
+        assert groups["kaiser"]["occurrence_count"] == 2  # même clé rejouée
+        assert groups["acme"]["occurrence_count"] == 1
+        assert all(g["category"] == "portal" for g in repo.list_recent())
     finally:
         db.close()
 

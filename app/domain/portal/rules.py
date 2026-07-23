@@ -57,6 +57,12 @@ EVENT_ASSET_REVOKED = "asset_revoked"
 # nom de fiche client, mission « rattachement portail »). Distinct de
 # ``asset_granted`` (attribution MANUELLE intranet) pour tracer la provenance.
 EVENT_ASSET_AUTO_GRANTED = "asset_access.auto_granted"
+# Auto-grant NON posé car le nom de fiche client est rattaché à ≥ 2 entreprises
+# ACTIVES (rattachement ambigu) : aucun droit posé pour ce client au run, une
+# décision admin explicite est requise (attribution manuelle ou détachement du
+# rattachement en trop). Tracé UNE fois par client ambigu par run (jamais par
+# série — l'audit ne doit pas être inondé).
+EVENT_ASSET_AUTO_GRANT_AMBIGUOUS = "asset_access.auto_grant_ambiguous"
 # Rattachement entreprise ↔ nom de fiche client (écran intranet, Lot 2) —
 # distinct de l'auto-grant lui-même : ceci trace la DÉCISION du superadmin,
 # l'auto-grant tracera les droits qu'elle produit à la synchro suivante.

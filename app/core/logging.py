@@ -574,6 +574,7 @@ def record_system_event(
     *,
     severity: str = "error",
     metadata: dict[str, Any] | None = None,
+    dedup_key: str | None = None,
 ) -> None:
     """Enregistre un evenement systeme (Lot 7), best-effort, meme pipeline groupe.
 
@@ -586,10 +587,19 @@ def record_system_event(
     de spammer une ligne par tentative.
 
     ``category`` doit venir de ``CATEGORY_CHOICES`` (mirror/backup/migration/
-    archive/system). L'empreinte se base sur ``category`` seule (pas de message,
-    volontairement variable d'une occurrence a l'autre) pour que les tentatives
-    successives du meme incident se regroupent. Ne leve JAMAIS : un echec de
-    journalisation ne doit jamais faire echouer la tache de fond appelante.
+    archive/portal/system). L'empreinte se base par defaut sur ``category``
+    seule (pas de message, volontairement variable d'une occurrence a l'autre)
+    pour que les tentatives successives du meme incident se regroupent.
+
+    ``dedup_key`` (optionnel, retro-compatible) affine ce regroupement A
+    L'INTERIEUR d'une categorie : injecte dans l'empreinte, il ouvre un groupe
+    de bug DISTINCT par cle (ex. un groupe par client ambigu pour l'alerte
+    d'auto-grant portail), tout en incrementant les occurrences si la MEME cle
+    reapparait. ``None`` (defaut) = empreinte STRICTEMENT identique a avant
+    (regroupement par categorie seule — mirror/backup/etc. inchanges).
+
+    Ne leve JAMAIS : un echec de journalisation ne doit jamais faire echouer la
+    tache de fond appelante.
     """
 
     try:
@@ -600,12 +610,16 @@ def record_system_event(
         message_redacted = _redact_str(message or "")[:1000]
         metadata_redacted = _dump_json(redact(metadata))[:2000] if metadata else None
         path_normalized = f"/system/{category}"[:255]
+        # ``dedup_key=None`` → ``app_frame`` reste ``category`` : empreinte
+        # inchangee (non-regression). Sinon on distingue par cle dans le cadre
+        # applicatif (un groupe de bug par cle, meme categorie).
+        app_frame = category if dedup_key is None else f"{category}|{dedup_key}"
         fingerprint = compute_fingerprint(
             source="system",
             method="SYS",
             path_normalized=path_normalized,
             exc_type=category,
-            app_frame=category,
+            app_frame=app_frame,
         )
         now = datetime.now(timezone.utc)
         payload: dict[str, Any] = {
