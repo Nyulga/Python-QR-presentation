@@ -1,3 +1,25 @@
+## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-A revu GO et INTEGRE ; D6-B clos et pousse
+
+- **D6-B CLOS et POUSSE (2026-07-22)** : revue de cloture GO (diff `03934e8` ligne a ligne,
+  contre-verification WMI 1053/1053 rejouee, SHA-256 APK terrain conforme) puis GO PO ->
+  `hardening/mobile-production-1.2` fast-forwardee `5f3d845` -> `03934e8` sur le distant
+  (emporte D4-G `7e8bead` + fondation `a365704` + runtime `f30c2fb` + cloture `03934e8`).
+- **D5-A (fondations contrat 1.2) livre par Claude Opus 4.8, revu GO et INTEGRE (2026-07-23)** :
+  commit `1d9954a` (parent `03934e8`, branche `claude/android-d5-a-contract`, worktree
+  `D:/New project/worktrees/claude-d5a-contract`), 12 fichiers additifs purs, MainActivity intact
+  (1291 lignes). Session `permissions`/`api_capabilities`/`is_superadmin` propages ; DTO batch au
+  format unique ; `error_code`/statuts/en-tetes = constantes machine ; `BatchApi` Retrofit cible
+  hors facade (ApsysApi 31 endpoints preserve) avec `Idempotency-Key` optionnel omis si null ;
+  `ScannerAuthorizationPolicy` pure avec refus par defaut (miroirs exacts verifies :
+  `mobile_payloads.py::MOBILE_API_CAPABILITIES` et `permissions.py::SYSTEM_ROLE_DEFAULT_PERMISSIONS`).
+- Contre-verification coordinateur (WMI, `--rerun-tasks`) : JVM **1189/1189** (4 x 294 + buildSrc
+  13/13 rejoue a neuf), lint 0/4, `assembleCiProof` vert (R8), diff --check vert, zero secret.
+- GO PO -> fast-forward distant `03934e8` -> `1d9954a`. **Tip distant mobile = `1d9954a`.**
+- Prochaine action : brief **D5-B** (scanner universel individuel). Reliquat runtime inchange :
+  recette physique device complete (aucun device connecte).
+- Detail revue : `docs/ai/CODEX_MOBILE_RELAIS.md` (sections « Revue de cloture D6-B » et
+  « Lot D5-A »).
+
 ## Mise a jour Claude Opus 4.8 - 2026-07-22 - cloture D6-B physique (correctifs Android 16), commit local
 
 - **Etape 0 de la mission D5 executee** (`MISSION_ANDROID_D5_SCANNER_UNIVERSEL.md`) : isoler et

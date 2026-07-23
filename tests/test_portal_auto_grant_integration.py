@@ -215,6 +215,42 @@ def test_reexpedition_additive_et_multi_tenant(env):
     assert env.access.find_active_for_org_by_serial(org_c.id, "S1") is None
 
 
+def test_client_ambigu_aucun_droit_pose_et_audite(env):
+    """P0-1 côté données : un nom rattaché à 2 entreprises actives ne pose AUCUN
+    droit en base ; l'audit ``asset_access.auto_grant_ambiguous`` est présent
+    (série jamais en clair). La visibilité dans /admin/bugs est portée par la
+    composition (``record_system_event`` catégorie ``portal``), couverte par les
+    tests unitaires — la base intranet principale n'est pas montée ici."""
+    org_a = _org(env, "Client A", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    org_b = _org(env, "Client B", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+    _map(env, org_a.id, "Kaiser")
+    _map(env, org_b.id, "Kaiser")
+
+    summary = env.service.grant_for_published(
+        [("Kaiser", "MUZA-000189"), ("Kaiser", "S2")], sync_reference="run-1"
+    )
+
+    # Aucun droit posé : ni pour A, ni pour B, aucune série.
+    assert summary.granted == 0
+    assert env.access.count_active_for_organization(org_a.id) == 0
+    assert env.access.count_active_for_organization(org_b.id) == 0
+    key = ClientRepository.normalize("Kaiser")
+    assert summary.ambiguous == {key: (org_a.id, org_b.id)}
+    with env.engine.connect() as conn:
+        rows = conn.execute(text("SELECT COUNT(*) FROM portal_asset_access")).scalar()
+        audit = conn.execute(
+            text(
+                "SELECT metadata_json FROM portal_audit_logs "
+                "WHERE event_type = 'asset_access.auto_grant_ambiguous'"
+            )
+        ).mappings().all()
+    assert rows == 0
+    # UNE entrée d'audit (par client, pas par série), sans série en clair.
+    assert len(audit) == 1
+    assert "MUZA-000189" not in audit[0]["metadata_json"]
+    assert '"serials_skipped":2' in audit[0]["metadata_json"]
+
+
 def test_entreprise_et_rattachement_inactifs_ignores(env):
     org_off = _org(env, "Désactivée", "dddddddd-dddd-4ddd-8ddd-dddddddddddd")
     _map(env, org_off.id, "Kaiser")

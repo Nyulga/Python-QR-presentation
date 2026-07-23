@@ -91,4 +91,29 @@ def apply_auto_grant_after_mirror_sync(result: dict[str, Any]) -> int:
                 "sync_reference": sync_reference,
             },
         )
+    if summary.ambiguous:
+        # Alerte admin (décision PO P0-1) : un rattachement ambigu a BLOQUÉ des
+        # auto-grants — décision explicite requise. UNE alerte par client
+        # ambigu (``dedup_key`` = clé client → 1 groupe de bug par client,
+        # occurrences incrémentées à chaque synchro tant que non résolu), au
+        # niveau ``warning``, catégorie dédiée ``portal``. Best-effort.
+        for client_key in sorted(summary.ambiguous):
+            organization_ids = summary.ambiguous[client_key]
+            serials_skipped = summary.ambiguous_serials_skipped.get(client_key, 0)
+            record_system_event(
+                "portal",
+                f"Rattachement portail ambigu : le nom client « {client_key} » "
+                f"est rattaché à {len(organization_ids)} entreprises actives — "
+                f"{serials_skipped} série(s) NON posée(s), aucun droit d'accès "
+                f"attribué. Décision admin requise : attribuer manuellement via "
+                f"le portail admin, ou détacher le rattachement en trop.",
+                severity="warning",
+                metadata={
+                    "client": client_key,
+                    "organizations": list(organization_ids),
+                    "serials_skipped": serials_skipped,
+                    "sync_reference": sync_reference,
+                },
+                dedup_key=client_key,
+            )
     return summary.granted
