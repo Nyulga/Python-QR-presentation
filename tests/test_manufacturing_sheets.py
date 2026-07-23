@@ -249,6 +249,7 @@ def _seed_sheet(factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_routes_list_pdf_and_admin_delete(client, factory):
     username, password = _seed_user(factory)
     serial = _seed_sheet(factory)
@@ -289,6 +290,7 @@ def test_routes_list_pdf_and_admin_delete(client, factory):
 # --------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_finish_bundle_stocks_without_shipping(client, factory):
     """Bundle en fin de fab (v2.51.0) : regroupe + met en stock, sans expédier.
 
@@ -350,6 +352,7 @@ def test_finish_bundle_stocks_without_shipping(client, factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_validation_creates_sheet(client, factory):
     from app.domain.models import Product, QualityControl
     from app.domain.repositories import ManufacturingSheetRepository

@@ -102,6 +102,7 @@ def test_generations_page_requires_admin_role(client, factory):
     assert response.status_code == 403
 
 
+@pytest.mark.slow
 def test_generations_page_empty_state(client, factory):
     username, password = _seed_user(factory, "gen_admin")
     _login(client, username, password)
@@ -111,6 +112,7 @@ def test_generations_page_empty_state(client, factory):
     assert "Aucune génération" in response.text
 
 
+@pytest.mark.slow
 def test_generations_page_lists_generation_with_details(client, factory):
     username, password = _seed_user(factory, "gen_admin")
     _login(client, username, password)
@@ -127,6 +129,7 @@ def test_generations_page_lists_generation_with_details(client, factory):
     assert "/serials/generations/1/labels" in response.text
 
 
+@pytest.mark.slow
 def test_generations_page_paginates_antichronological(client, factory):
     """Tri antichronologique : la génération la plus récente apparaît en page 1."""
     username, password = _seed_user(factory, "gen_admin")
@@ -143,6 +146,7 @@ def test_generations_page_paginates_antichronological(client, factory):
     assert pos_gen2 < pos_gen1
 
 
+@pytest.mark.slow
 def test_generations_page_pagination_controls(client, factory):
     """Au-delà d'une page, les contrôles de pagination apparaissent."""
     from app.domain.repositories import SerialGenerationRepository

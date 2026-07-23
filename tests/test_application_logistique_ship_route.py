@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 
 def _seed_user(factory, username="ship_user", password="Sup3r-Secret-Pwd!", role="admin"):
     from app.core.security import hash_password
@@ -25,6 +27,7 @@ def _seed_user(factory, username="ship_user", password="Sup3r-Secret-Pwd!", role
         db.close()
 
 
+@pytest.mark.slow
 def test_web_ship_route_ships_selected_product(client, sqlite_session_factory):
     """La route expédie le produit coché : statut « Expédié » et redirection 303."""
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
@@ -75,6 +78,7 @@ def test_web_ship_route_ships_selected_product(client, sqlite_session_factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_web_ship_route_blocks_without_order_number(client, sqlite_session_factory):
     """Numéro de commande manquant : la validation bloque, aucune expédition."""
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_LOCATION

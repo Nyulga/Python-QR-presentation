@@ -128,6 +128,7 @@ def test_module_size_validation():
 # --------------------------------------------------------------------------- #
 # D. Rendu (reportlab requis)                                                 #
 # --------------------------------------------------------------------------- #
+@pytest.mark.slow
 def test_full_sheet_renders_pdf():
     pytest.importorskip("reportlab")
     from app.domain.labels.renderer import serial_labels_pdf

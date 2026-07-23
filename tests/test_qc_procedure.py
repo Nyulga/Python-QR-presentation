@@ -169,6 +169,7 @@ def test_set_procedure_pdf_rejects_non_pdf(factory):
 # ---- Routes --------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_upload_serve_and_delete_procedure_web_and_mobile(client, factory):
     username, password = _seed_admin(factory)
     rule_id = _seed_rule(factory)
@@ -205,6 +206,7 @@ def test_upload_serve_and_delete_procedure_web_and_mobile(client, factory):
     assert client.get(f"/quality-controls/{rule_id}/procedure.pdf").status_code == 404
 
 
+@pytest.mark.slow
 def test_upload_rejects_non_pdf(client, factory):
     username, password = _seed_admin(factory)
     rule_id = _seed_rule(factory)

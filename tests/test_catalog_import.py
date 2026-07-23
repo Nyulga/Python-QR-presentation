@@ -331,6 +331,7 @@ def _login(client, username, password):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.slow
 def test_import_page_requires_superadmin_not_just_admin(client, factory):
     """D5 : l'import de fichier est réservé au superadmin, un admin est refusé."""
     username, password = _seed_user(factory, "adm1", role="admin")
@@ -348,6 +349,7 @@ def test_import_page_requires_superadmin_not_just_admin(client, factory):
     )
 
 
+@pytest.mark.slow
 def test_import_page_accessible_to_superadmin(client, factory):
     username, password = _seed_user(factory, "sup1", role="superadmin")
     _login(client, username, password)
@@ -356,6 +358,7 @@ def test_import_page_accessible_to_superadmin(client, factory):
     assert "csrf_token" in resp.text
 
 
+@pytest.mark.slow
 def test_import_link_hidden_for_admin_visible_for_superadmin(client, factory):
     """Le bouton d'import n'apparaît dans le référentiel que pour le superadmin."""
     _seed_category(factory, "Tete")
@@ -372,6 +375,7 @@ def test_import_link_hidden_for_admin_visible_for_superadmin(client, factory):
     assert "/products/references/import" in super_page.text
 
 
+@pytest.mark.slow
 def test_import_link_follows_permission_for_custom_roles(client, factory):
     """Backlog C7 point 1 : le bouton suit désormais la permission RÉELLE
     (``user_can("produits.importer")``), pas ``user.role == "superadmin"`` en
@@ -409,6 +413,7 @@ def _csrf(client):
     return token
 
 
+@pytest.mark.slow
 def test_import_csv_end_to_end_creates_reference(client, factory):
     _seed_category(factory, "Tete")
     username, password = _seed_user(factory, "sup3", role="superadmin")
@@ -426,6 +431,7 @@ def test_import_csv_end_to_end_creates_reference(client, factory):
     assert "Créée" in resp.text or "Créées" in resp.text
 
 
+@pytest.mark.slow
 def test_import_xlsx_end_to_end_creates_reference(client, factory):
     from openpyxl import Workbook
 
@@ -456,6 +462,7 @@ def test_import_xlsx_end_to_end_creates_reference(client, factory):
     assert "RAL77" in resp.text
 
 
+@pytest.mark.slow
 def test_import_rejects_unsupported_extension(client, factory):
     username, password = _seed_user(factory, "sup5", role="superadmin")
     _login(client, username, password)

@@ -102,6 +102,7 @@ class TestMobileLoginRateLimit:
 # ─── Web login ────────────────────────────────────────────────────────────────
 
 class TestWebLoginRateLimit:
+    @pytest.mark.slow
     def test_web_blocked_after_user_max_failures(self, client, tight_guard):
         csrf = _csrf_token(client)
         for _ in range(3):
@@ -109,6 +110,7 @@ class TestWebLoginRateLimit:
         resp = _login_form(client, "webvictim", "bad", csrf)
         assert resp.status_code == 303
 
+    @pytest.mark.slow
     def test_web_spray_blocked_by_ip_limit(self, client, tight_guard):
         csrf = _csrf_token(client)
         for i in range(5):
