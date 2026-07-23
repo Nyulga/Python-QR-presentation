@@ -265,3 +265,30 @@ Tests ajoutés notables :
   ajustement en suivi, pas un rejet du lot.
 - Régénérable : script `genere_planche_recette_r2.py` (hors dépôt, dans le
   scratchpad de session) — `uv run python <script>` depuis `D:\etiquette-r2`.
+
+## 8. Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `74a2cd4` + `c74d1bf` :
+- **Code lu** : `fit_font_size` en calcul direct (linéarité de `stringWidth`, arrondi
+  vers le bas — déterministe, mieux que la boucle du brief) ; layout géométrie conforme
+  à la maquette validée ; pureté du paquet labels verrouillée par test AST ; QR/pictos/
+  offsets intouchés ; preuve AU RENDU (espion `drawString`, positions absolues avec
+  offset de calage) — exactement le bon niveau d'exigence.
+- **Preuves rejouées** : 90/90 ciblés (labels+service+plafond), ruff propre, compileall
+  OK, version 1.29.1, collecte 1338. **⚠️ Trou de preuve détecté et comblé en revue :
+  l'exécuteur a couvert `-m unit` (1174) + `-m "integration and not concurrency"` (158)
+  mais JAMAIS les 6 tests `concurrency` — rejoués par le coordinateur : 6/6 verts
+  (3 min 44). Écart NON documenté (seul reproche du lot) — total ainsi prouvé :
+  1338/1338.**
+- **Écarts 1-6 : ACCEPTÉS** — l'écart 1 corrige une affirmation fausse du brief par la
+  mesure (bien) ; l'écart 3 (suppression du champ famille produit devenu sans objet)
+  est du bon jugement UI avec compat route préservée ; l'écart 4 (code imprimé dès que
+  pepper configuré, indépendant du flag page) est la bonne sémantique — une étiquette
+  est permanente, l'interrupteur est un état d'exploitation.
+- **Règle rappelée pour les prochains briefs** : « suite complète » = UN run `pytest`
+  sans `-m` (ou les 3 sélections dont `concurrency`, explicitement) — un découpage qui
+  omet une sélection doit être déclaré en écart.
+
+Verdict : **GO intégration v1.29.1.** Clôture du LOT (pas du merge) suspendue à la
+recette d'impression physique PO (`apsys-qr-etiquettes-recette-R2.pdf`, 100 %, planche
+L6008 réelle : calage, lisibilité 3,45 pt, scan QR).
