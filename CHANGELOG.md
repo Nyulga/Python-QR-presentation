@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.28.0
+
+**feat(reglages) : Sync SQL, source unique de la publication publique (gouvernance).**
+
+L'écran de configuration « Sync SQL / fiche publique » devient le reflet fidèle
+et la seule autorité de ce qui est copié dans la base miroir et affiché sur la
+fiche publique. Trois données partaient auparavant sans être cochables : la
+Référence + Désignation, le contact SAV du client (email d'un tiers), et les
+champs produit réaffichés par la plaque signalétique via son propre sélecteur,
+indépendant de la sync. Mission niveau 3 (impact données publiées, exposition
+email tiers) — **défauts ACTIVÉS, zéro changement visible au déploiement**.
+
+- **2 nouveaux réglages cochables**, PAR DÉFAUT ACTIVÉS (`app/domain/repositories/app_setting_public_sheet.py`) :
+  `publish_reference` (Référence + Désignation) et `publish_sav_contact`
+  (email/nom du distributeur SAV du client). Clé absente du JSON existant
+  (installs pré-mission) → `True` (défaut), jamais `False` par accident de
+  lecture — aucune fiche publique ne change au déploiement (caractérisation
+  testée).
+- **`mirror_sync.py`** : les blocs réf/SAV, auparavant TOUJOURS forcés, sont
+  désormais conditionnés par les 2 réglages. Décocher `publish_sav_contact`
+  retire RÉELLEMENT `_sav_email`/`_sav_title` du payload miroir (pas un simple
+  masquage à l'affichage).
+- **Plaque signalétique contrainte à la sync** : une ligne `field` (client,
+  date fab, statut, réf, désignation…) n'est publiée au miroir que si le champ
+  correspondant est coché dans la Sync SQL — `NameplateRepository.resolve_sections`
+  (`app/domain/repositories/nameplate.py`) accepte un nouveau paramètre optionnel
+  `allowed_fields: set[str] | None = None` (défaut `None` = aucune contrainte,
+  la fiche produit interne reste intacte, seul le chemin miroir passe une
+  liste blanche). Les lignes `text`/`specs` restent toujours libres.
+- **UI** : 2 cases à cocher sur l'écran Sync SQL (« Référence + Désignation »,
+  « Contact SAV du client », mention « prend effet à la prochaine synchro » —
+  `app/templates/settings/mirror_sync.html` + `app/application/settings/fiche_publique.py`) ;
+  note « champs actuellement autorisés » près de l'éditeur de plaque
+  (`app/templates/settings/public_product_sheet.html`).
+- **Aperçu enrichi** (`app/web/routes/public_sheet_preview.py`) : « ce qui sera
+  réellement publié » inclut désormais réf/désignation (si activé), la plaque
+  résolue et CONTRAINTE (mêmes règles que la synchro réelle), et une mention
+  du contact SAV (si activé et le client en a un) — vraiment représentatif de
+  la sortie, plus seulement les champs `PUBLIC_FIELDS` de base.
+- Zéro migration Alembic (réglages JSON dans `app_settings`, fusionnés sur les
+  défauts). Aucune re-synchro obligatoire après déploiement ; nécessaire
+  uniquement après qu'un item soit décoché.
+
 ## 1.27.6
 
 **chore(tests) : marqueur `slow` + boucle de dev rapide (lot T1, mission perf-tests).**

@@ -41,6 +41,11 @@ _SOURCE_TABLES = (
     "delivery_notes",
     "product_custom_fields",
     "Serial_Number",
+    # Mission Sync SQL gouvernance publication (Lot 1) : nettoyées elles aussi
+    # pour ne pas polluer les tests réf/SAV/plaque suivants.
+    "reference_nameplate_specs",
+    "product_references",
+    "clients",
     "sous_ensemble_produit",
     "product_families",
     "app_settings",
@@ -535,3 +540,221 @@ def test_run_delivery_notes_idempotent(sync_env):
         ).scalar()
     assert n_headers == 1
     assert n_lines == 2
+
+
+# ---------------------------------------------------------------------------
+# Mission Sync SQL gouvernance publication — publish_reference / publish_sav_contact
+# + plaque signalétique contrainte à la sync (Lot 1, chemin miroir réel).
+# ---------------------------------------------------------------------------
+
+
+def _set_publish_flags(session, *, publish_reference=True, publish_sav_contact=True, fields=None):
+    """Configure les 2 réglages de la mission (+ champs sync optionnels)."""
+    from app.domain.repositories import AppSettingRepository
+
+    AppSettingRepository(session).set_public_product_sheet_settings(
+        fields or [],
+        [],
+        [],
+        None,
+        publish_reference=publish_reference,
+        publish_sav_contact=publish_sav_contact,
+    )
+
+
+def _seed_reference(session, sous_ensemble_id, family_id, *, code, designation):
+    from app.domain.models import Reference
+
+    ref = Reference(
+        sous_ensemble_id=sous_ensemble_id,
+        family_id=family_id,
+        code=code,
+        designation=designation,
+    )
+    session.add(ref)
+    session.flush()
+    return ref
+
+
+def _payload_of(engine):
+    with engine.connect() as conn:
+        raw = conn.execute(
+            text("SELECT payload_json FROM mirror_public_product_sheets")
+        ).scalar()
+    return json.loads(raw), raw
+
+
+def test_characterization_defaults_on_payload_identical_to_legacy(sync_env):
+    """R1/caractérisation : RIEN décoché (défauts) → comportement bit-à-bit
+    identique à avant la mission — réf/désignation + SAV toujours présents dès
+    lors que le produit en porte, sans qu'aucun réglage n'ait été touché."""
+    service, session, engine = sync_env
+    from app.domain.repositories import ClientRepository
+
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
+    product.client = "Kaiser"
+    ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
+    session.commit()  # aucune ligne app_settings créée : défauts purs
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    payload, _ = _payload_of(engine)
+    keys = {item["key"] for item in payload}
+    assert {"reference_code", "reference_designation", "_sav_email", "_sav_title"} <= keys
+    assert next(i for i in payload if i["key"] == "reference_code")["value"] == "REF-1"
+    assert next(i for i in payload if i["key"] == "reference_designation")["value"] == "Designation Un"
+    assert next(i for i in payload if i["key"] == "_sav_email")["value"] == "sav@kaiser.example"
+
+
+def test_publish_reference_false_removes_reference_from_payload(sync_env):
+    service, session, engine = sync_env
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
+    session.commit()
+    _set_publish_flags(session, publish_reference=False)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    payload, raw = _payload_of(engine)
+    keys = {item["key"] for item in payload}
+    assert "reference_code" not in keys
+    assert "reference_designation" not in keys
+    assert "REF-1" not in raw
+    assert "Designation Un" not in raw
+
+
+def test_publish_reference_true_keeps_reference_in_payload(sync_env):
+    """Symétrique : coché explicitement (pas seulement par défaut) → présent."""
+    service, session, engine = sync_env
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    ref = _seed_reference(session, category.id, family.id, code="REF-2", designation="Designation Deux")
+    product.reference_id = ref.id
+    session.commit()
+    _set_publish_flags(session, publish_reference=True)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    payload, _ = _payload_of(engine)
+    keys = {item["key"] for item in payload}
+    assert {"reference_code", "reference_designation"} <= keys
+
+
+def test_publish_sav_contact_false_removes_sav_from_payload(sync_env):
+    """R4 — décoché → ``_sav_email``/``_sav_title`` RÉELLEMENT retirés du
+    payload miroir (pas seulement masqués côté lecture/affichage)."""
+    service, session, engine = sync_env
+    from app.domain.repositories import ClientRepository
+
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    product.client = "Kaiser"
+    ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
+    session.commit()
+    _set_publish_flags(session, publish_sav_contact=False)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    payload, raw = _payload_of(engine)
+    keys = {item["key"] for item in payload}
+    assert "_sav_email" not in keys
+    assert "_sav_title" not in keys
+    assert "sav@kaiser.example" not in raw
+
+
+def test_publish_sav_contact_true_keeps_sav_in_payload(sync_env):
+    service, session, engine = sync_env
+    from app.domain.repositories import ClientRepository
+
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    product.client = "Kaiser"
+    ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
+    session.commit()
+    _set_publish_flags(session, publish_sav_contact=True)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    payload, _ = _payload_of(engine)
+    keys = {item["key"] for item in payload}
+    assert {"_sav_email", "_sav_title"} <= keys
+
+
+def test_nameplate_field_line_dropped_when_not_selected_in_sync(sync_env):
+    """Plaque contrainte à la sync : ligne ``field=client`` NON publiée au
+    miroir si ``client`` n'est pas coché dans les champs de la Sync SQL."""
+    service, session, engine = sync_env
+    from app.domain.repositories import NameplateRepository
+
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    product.client = "Kaiser"
+    session.commit()
+    template = {
+        "enabled": True,
+        "made_in_france": True,
+        "sections": [
+            {
+                "title": "Identification",
+                "rows": [
+                    {"label": "N° série", "kind": "field", "value": "serial"},
+                    {"label": "Client", "kind": "field", "value": "client"},
+                ],
+            },
+        ],
+    }
+    NameplateRepository(session).set_template(template, None)
+    _set_publish_flags(session, fields=[])  # "client" absent → non autorisé
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    payload, _ = _payload_of(engine)
+    nameplate_item = next(i for i in payload if i["key"] == "_nameplate")
+    nameplate = json.loads(nameplate_item["value"])
+    labels = [row["label"] for sec in nameplate["sections"] for row in sec["rows"]]
+    assert "N° série" in labels  # "serial" toujours forcé dans la sélection
+    assert "Client" not in labels  # "client" non coché → ligne absente
+    assert "Kaiser" not in nameplate_item["value"]
+
+
+def test_nameplate_field_line_emitted_when_selected_in_sync(sync_env):
+    """Symétrique : ``client`` coché dans la Sync SQL → la ligne apparaît."""
+    service, session, engine = sync_env
+    from app.domain.repositories import NameplateRepository
+
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    product.client = "Kaiser"
+    session.commit()
+    template = {
+        "enabled": True,
+        "made_in_france": True,
+        "sections": [
+            {
+                "title": "Identification",
+                "rows": [
+                    {"label": "N° série", "kind": "field", "value": "serial"},
+                    {"label": "Client", "kind": "field", "value": "client"},
+                ],
+            },
+        ],
+    }
+    NameplateRepository(session).set_template(template, None)
+    _set_publish_flags(session, fields=["client"])
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    payload, _ = _payload_of(engine)
+    nameplate_item = next(i for i in payload if i["key"] == "_nameplate")
+    nameplate = json.loads(nameplate_item["value"])
+    labels = [row["label"] for sec in nameplate["sections"] for row in sec["rows"]]
+    assert "Client" in labels

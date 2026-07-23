@@ -74,6 +74,80 @@ def test_resolve_sections_text_field_specs():
     assert resolved[2]["rows"] == [{"label": "Alimentation", "value": "230 V"}]
 
 
+def test_resolve_sections_without_allowed_fields_is_unconstrained():
+    """Fiche interne (mission Sync SQL, R3) : ``resolve_sections`` appelée SANS
+    ``allowed_fields`` (comme le fait la fiche produit interne) reste totalement
+    non contrainte — comportement identique à avant la mission, quel que soit
+    le champ ``field`` du gabarit."""
+    from app.domain.repositories import NameplateRepository
+
+    sections = [
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Client", "kind": "field", "value": "client"},
+            ],
+        },
+    ]
+    product_values = {"serial": "AA0057", "client": "Kaiser"}
+
+    resolved = NameplateRepository.resolve_sections(sections, product_values, [])
+
+    labels = [row["label"] for sec in resolved for row in sec["rows"]]
+    # Aucune contrainte : les DEUX lignes sortent, "client" y compris — la
+    # sélection de la Sync SQL n'affecte jamais ce chemin (allowed_fields=None).
+    assert labels == ["N° série", "Client"]
+
+
+def test_resolve_sections_allowed_fields_none_explicit_matches_default():
+    """``allowed_fields=None`` explicite (valeur par défaut) ⇔ omis : même résultat."""
+    from app.domain.repositories import NameplateRepository
+
+    sections = [{"title": "T", "rows": [{"label": "Client", "kind": "field", "value": "client"}]}]
+    product_values = {"client": "Kaiser"}
+
+    default_call = NameplateRepository.resolve_sections(sections, product_values, [])
+    explicit_none = NameplateRepository.resolve_sections(sections, product_values, [], allowed_fields=None)
+
+    assert default_call == explicit_none
+
+
+def test_resolve_sections_allowed_fields_constrains_field_rows_only():
+    """``allowed_fields`` (chemin miroir) filtre UNIQUEMENT les lignes ``field`` ;
+    ``text`` et ``specs`` restent toujours libres (mission Sync SQL §2)."""
+    from app.domain.repositories import NameplateRepository
+
+    sections = [
+        {
+            "title": "Identité",
+            "rows": [{"label": "Fabricant", "kind": "text", "value": "INNLED"}],
+        },
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Client", "kind": "field", "value": "client"},
+            ],
+        },
+        {"title": "Conformité", "rows": [{"label": "", "kind": "specs", "value": ""}]},
+    ]
+    product_values = {"serial": "AA0057", "client": "Kaiser"}
+    reference_specs = [{"label": "Alimentation", "value": "230 V"}]
+
+    resolved = NameplateRepository.resolve_sections(
+        sections, product_values, reference_specs, allowed_fields={"serial"}
+    )
+
+    labels_by_section = {sec["title"]: [row["label"] for row in sec["rows"]] for sec in resolved}
+    # text : jamais filtré.
+    assert labels_by_section["Identité"] == ["Fabricant"]
+    # field : seul "serial" est dans allowed_fields → "client" disparaît.
+    assert labels_by_section["Identification"] == ["N° série"]
+    # specs : jamais filtré.
+    assert labels_by_section["Conformité"] == ["Alimentation"]
+
+
 def test_resolve_sections_drops_empty_section():
     """Une section dont aucune ligne ne se résout est retirée."""
     from app.domain.repositories import NameplateRepository

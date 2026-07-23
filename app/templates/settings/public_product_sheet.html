@@ -51,6 +51,18 @@
       <span class="rules-scope-badge pps-badge-right">{{ ui_edit("rules.scope_global", "Portée globale") }}</span>
     </div>
     <p class="pps-card__hint">{{ ui_help("nameplate.template_help", "Gabarit commun à toutes les fiches publiques (#6), entièrement personnalisable. Les valeurs « Specs de la référence » se saisissent par référence (Personnalisation fiche interne).") }}</p>
+    {# Mission Sync SQL gouvernance publication : la plaque publique est
+       CONTRAINTE aux champs cochés dans l'onglet Sync SQL (les lignes "Texte
+       fixe" et "Specs de la référence" restent libres, jamais concernées). #}
+    <p class="pps-card__hint" style="margin-top:-6px">
+      {{ ui_help("nameplate.constraint_help", "Une ligne « Champ produit » n'est publiée sur la fiche publique que si ce champ est coché dans Réglages → Sync SQL.") }}
+      {% if public_sheet_settings %}
+        <strong>
+          {{ ui_edit("nameplate.constraint_current", "Champs actuellement autorisés") }} :
+          {{ (public_sheet_settings.fields | join(", ")) or "—" }}{% if public_sheet_settings.publish_reference %}, reference_code, reference_designation{% endif %}
+        </strong>
+      {% endif %}
+    </p>
 
     {# Éditeur de gabarit : sections + lignes. Chaque ligne = libellé + type de
        valeur (Texte fixe / Champ produit / Specs de la référence). Ajout/retrait

@@ -44,6 +44,12 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
     selected_delivery_note_custom_ids = service.clean_custom_field_ids(
         [str(value) for value in form.getlist("public_delivery_note_custom_field_ids[]")]
     )
+    # Mission Sync SQL gouvernance publication : 2 cases cochables. Absentes du
+    # form = décochées (comme ``bundle_show_order_number`` ci-dessus) — reflète
+    # toujours l'état réel soumis par l'utilisateur sur CE formulaire (le défaut
+    # True ne joue que quand la clé est absente du JSON stocké, cf. R2).
+    publish_reference = str(form.get("publish_reference", "")).strip() == "1"
+    publish_sav_contact = str(form.get("publish_sav_contact", "")).strip() == "1"
     datasets = ["public_product_sheet"]
     settings_repo.set_public_product_sheet_settings(
         selected_fields,
@@ -53,6 +59,8 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
         bundle_show_order_number=bundle_show_order_number,
         delivery_note_fields=selected_delivery_note_fields,
         delivery_note_custom_field_ids=selected_delivery_note_custom_ids,
+        publish_reference=publish_reference,
+        publish_sav_contact=publish_sav_contact,
     )
     settings_repo.set_mirror_sync_settings(enabled, datasets, user)
     message = "Configuration de synchronisation enregistree."
@@ -83,6 +91,8 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
             "bundle_show_order_number": bundle_show_order_number,
             "public_delivery_note_fields": selected_delivery_note_fields,
             "public_delivery_note_custom_field_ids": selected_delivery_note_custom_ids,
+            "publish_reference": publish_reference,
+            "publish_sav_contact": publish_sav_contact,
         },
     )
     db.commit()

@@ -226,7 +226,11 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             # l'expédition), pour que l'offre de cases colle aux données réelles.
             "delivery_note_custom_fields": logistique_displayed_custom_fields(db),
             "public_sheet_settings": public_sheet_settings,
-            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
+            "public_preview_rows": _public_sheet_preview_rows(
+                db, selected_fields, selected_custom_ids, selected_family_id,
+                publish_reference=public_sheet_settings["publish_reference"],
+                publish_sav_contact=public_sheet_settings["publish_sav_contact"],
+            ),
             # Aperçu du lien QR public : exemple de jeton opaque (LOT 4), le
             # numéro de série n'apparaît plus dans l'URL.
             "qr_preview_url": build_public_token_url(
@@ -284,6 +288,10 @@ async def settings_public_product_sheet(
         public_sheet_settings.get("bundle_fields", [])
     )
     public_sheet_settings["bundle_fields"] = selected_bundle_fields
+    # Mission Sync SQL gouvernance publication : la note « champs autorisés »
+    # (près de la plaque) doit refléter la MÊME liste blanche que le chemin
+    # miroir (serial forcé, champs inconnus retirés) — pas le JSON brut.
+    public_sheet_settings["fields"] = selected_fields
     return render(
         request,
         "settings/public_product_sheet.html",
@@ -302,7 +310,14 @@ async def settings_public_product_sheet(
             "selected_family_id": selected_family_id,
             "selected_family": selected_family,
             "public_assets": PublicAssetManager(settings).statuses(selected_family_id),
-            "public_preview_rows": _public_sheet_preview_rows(db, selected_fields, selected_custom_ids, selected_family_id),
+            "public_preview_rows": _public_sheet_preview_rows(
+                db, selected_fields, selected_custom_ids, selected_family_id,
+                publish_reference=public_sheet_settings["publish_reference"],
+                publish_sav_contact=public_sheet_settings["publish_sav_contact"],
+            ),
+            # Mission Sync SQL gouvernance publication : note « champs
+            # actuellement autorisés » près de l'éditeur de plaque.
+            "public_sheet_settings": public_sheet_settings,
             "nameplate_template": NameplateRepository(db).template(),
             "nameplate_field_options": PRODUCT_FIELD_LABELS,
             "mirror_configured": bool(settings.mirror_database_url),
