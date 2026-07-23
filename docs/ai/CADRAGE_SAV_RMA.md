@@ -118,23 +118,23 @@ listes de la mission ; commentaires internes jamais publics ; blobs en base (pas
 arbitraire possible par construction) ; permissions serveur partout ; aucune donnée interne
 dans le QR ; migrations réversibles ; doc FR.
 
-## 8. Décisions PO requises AVANT S1
+## 8. Décisions PO — TOUTES ACTÉES le 2026-07-23 (cadrage FIGÉ, ne plus re-litiger)
 
-- **D1 — Place dans la file.** Reco : après E1 au minimum (P0-1 → T1 → E1 → **SAV**), le
-  reste de la mission E (E2-E6) s'intercalant selon ta priorité métier SAV vs Legacy.
-- **D2 — Sort de `demandes_sav` + formulaire `/sav`.** Reco : le formulaire public reste le
-  canal d'entrée « client » ; le module ajoute la liste interne des demandes et la conversion
-  demande → dossier RMA (origine `client`) ; pas de suppression de table.
-- **D3 — Consultation client (mission §17 « publique ou authentifiée »).** Reco MVP : page
-  publique par token via projection miroir (`/r/{token}`, patron BL existant) — c'est l'URL
-  du QR de l'étiquette ; la vue « mes dossiers SAV » dans le portail authentifié = V2.
-- **D4 — Statut produit.** Reco : réutiliser le statut existant `"SAV"` (≡ `EN_SAV` de la
-  mission), `"Réparé"`/`"Réformé"` en sortie — zéro nouveau statut produit.
-- **D5 — Reset annuel de la séquence.** La mission dit « peut recommencer » : confirmer
-  reset annuel (reco : oui, clé compteur par année).
-- **D6 — Étiquette.** Reco : gabarit type J8165 (grande étiquette colis 99×67, 8/planche) ;
-  dire si tu veux AUSSI un format A5/A6 « fiche colis » unitaire.
-- **D7 — Suppression pièces jointes.** Reco : logique (flag `deleted_at` + audit), jamais
-  physique dans la v1.
-- **D8 — Réception.** La mission met réception au niveau dossier ET item : reco MVP =
-  statut au dossier, dates/état esthétique par item (conforme §6/§15).
+- **D1 — Place dans la file : le SAV passe AVANT la mission E** (décision PO explicite).
+  File backend : P0-1 → T1 → **SAV S1-S7** → E1-E6 → P0-2/i18n/T2-T3. Le brief E1 et le
+  worktree `D:\feat-legacy-portail` restent en place ; les versions du plan E sont caduques
+  (recalage au lancement d'E1).
+- **D2 — `demandes_sav` + formulaire `/sav` CONSERVÉS** comme canal d'entrée « client » ;
+  le module ajoute la liste interne des demandes et la conversion demande → dossier RMA
+  (origine `client`). Pas de suppression de table.
+- **D3 — Consultation client v1 = page publique par token** via projection miroir
+  (`/r/{token}`, patron BL) — c'est l'URL du QR de l'étiquette. Vue « mes dossiers SAV »
+  dans le portail authentifié = V2 (hors périmètre).
+- **D4 — Statut produit : réutiliser `"SAV"` existant** (≡ `EN_SAV` de la mission),
+  `"Réparé"`/`"Réformé"` en sortie — zéro nouveau statut produit.
+- **D5 — Reset annuel : OUI** — clé compteur par année (`rma_2026`, `rma_2027`…),
+  premier dossier de chaque année = `RMA-AAAA-000001`.
+- **D6 — Étiquette : gabarit type J8165** (grande étiquette colis 99×67 mm, 8/planche).
+  Pas de format A5/A6 unitaire en v1 (non demandé).
+- **D7 — Suppression pièces jointes : LOGIQUE** (flag + audit), jamais physique en v1.
+- **D8 — Réception : statut au dossier, dates/état esthétique/accessoires par item.**
