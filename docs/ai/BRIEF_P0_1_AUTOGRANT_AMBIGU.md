@@ -110,6 +110,78 @@ Découpage attendu :
 - Écarts au brief : PERMIS s'ils sont documentés (section « Écarts » de ta note de livraison)
   avec justification — jamais silencieux.
 
-## 6. Note de livraison (à remplir par l'exécuteur en fin de lot)
+## 6. Note de livraison (remplie par l'exécuteur — 2026-07-23)
 
-_(commit hash, fichiers touchés, résultats de tests chiffrés, écarts, points d'attention revue)_
+**Livraison P0-1 prête pour revue.**
+
+### Commit
+- Branche `fix/p0-1-autogrant-ambiguity`, **commit `a62470b`** (parent = brief
+  `34fb1bf`). **Non poussé** (revue coordinateur avant intégration).
+
+### Fichiers touchés (13)
+Code :
+- `app/domain/portal/rules.py` — constante `EVENT_ASSET_AUTO_GRANT_AMBIGUOUS =
+  "asset_access.auto_grant_ambiguous"`.
+- `app/application/portal/auto_grant.py` — détection d'ambiguïté (`≥ 2`
+  entreprises actives via `list_active_normalized`), skip complet du client,
+  `AutoGrantSummary` étendu (`ambiguous`, `ambiguous_serials_skipped`), audit
+  1×/client ambigu (série jamais en clair). Paquet resté PUR (aucun nouvel
+  import intranet ; garde-fou `test_portal_architecture` vert).
+- `app/application/settings/portal_auto_grant.py` — émission `record_system_event`
+  catégorie `portal`/`warning`, `dedup_key` = clé client (1 groupe/client).
+- `app/core/logging.py` — `record_system_event(..., dedup_key: str | None = None)` ;
+  `app_frame = category` si `None` (empreinte inchangée), sinon `f"{category}|{dedup_key}"`.
+- `app/domain/repositories/error_log.py` — `"portal"` ajouté à `CATEGORY_CHOICES`
+  (colonne String, zéro migration ; filtre UI `logs.py` la reprend seul).
+
+Version : `app/__init__.py`, `pyproject.toml`, `uv.lock` (report du bump),
+`CHANGELOG.md` → **1.27.5**.
+
+Doc : `docs/database/PORTAL_CLIENT_OPERATIONS.md` — sous-section « Rattachement
+ambigu » (blocage + alerte + 3 issues de résolution admin).
+
+Tests : `tests/test_portal_auto_grant.py` (cas multi-entreprises réécrit en cas
+BLOQUANT + ambigu/mono mélangés + ambiguïté sur entreprises actives seules + 2
+tests de composition wiring), `tests/test_system_events.py` (catégorie `portal`,
+non-régression `dedup_key=None`, regroupement par clé), `tests/test_portal_auto_grant_integration.py`
+(parcours réel MariaDB : 0 ligne posée + audit `auto_grant_ambiguous`).
+
+### Résultats chiffrés
+- **Suite complète (avant-plan)** : `1204 passed, 1 warning in 3666.04s
+  (1:01:06)` — 0 échec, 0 erreur. Le warning est PRÉEXISTANT (pytest :
+  `conftest_mariadb` déjà importé, `PytestAssertRewriteWarning`), sans rapport
+  avec le lot.
+- Ciblés : `test_portal_auto_grant.py` + `test_system_events.py` +
+  `test_portal_architecture.py` = **34 passed** (52 s) ;
+  `test_portal_auto_grant_integration.py` = **6 passed** (129 s, Docker/MariaDB).
+- `ruff check app scripts tests` = **All checks passed**.
+- `python -m compileall app scripts tests` = **exit 0**.
+
+### Écarts au brief
+1. **`ambiguous_serials_skipped` est un `dict[str, int]` (clé client → nb séries)**
+   et non un `int` global comme suggéré §2a. Motif : la composition émet UNE
+   alerte PAR client (contrainte de regroupement §2b) et a besoin du décompte
+   PAR client sans recalcul — un total global n'aurait pas suffi. Le total reste
+   trivialement `sum(...values())`. Conforme à « nommage libre mais bilan
+   exploitable sans re-calcul ».
+2. **Message d'alerte par client, pas un message agrégé « N clients / M droits »**
+   comme l'exemple §2b. Motif : l'exigence de regroupement « 1 groupe de bug PAR
+   client ambigu » (§2b + tests §4) impose un `record_system_event` par client
+   avec `dedup_key` distinct — donc un message par client. Le wording dit « M
+   série(s) non posée(s) » (honnête : avec K entreprises, M séries = M droits
+   non posés côté 1 entreprise mais K×M potentiels ; on compte les séries, pas
+   les couples). L'agrégat « N clients » reste lisible : N = nb de groupes.
+
+### Points d'attention pour la revue
+- **Visibilité `/admin/bugs`** : la remontée dans la base intranet principale
+  passe par `record_system_event` (composition). L'intégration MariaDB portail
+  ne monte PAS la base principale → la preuve `/admin/bugs` est portée par les
+  tests unitaires (`test_system_events` sur SQLite = table `error_logs`
+  réelle) + les 2 tests de wiring de la composition. Le test d'intégration
+  prouve le versant données portail (0 ligne + audit portail). Choix documenté,
+  pas de trou de couverture.
+- **Idempotence / regroupement** : `dedup_key=None` ⇒ empreinte STRICTEMENT
+  identique à l'ancienne (test dédié) ; même clé rejouée ⇒ occurrence++ (1
+  groupe) ; clés distinctes ⇒ groupes distincts (tests dédiés).
+- **Machine** : aucune autre charge lourde connue pendant les runs ; conteneurs
+  testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par filtre global).
