@@ -3,6 +3,7 @@ import pytest
 from app.core.security import is_valid_serial_prefix
 from app.domain.repositories import AbstractProductRepository
 from app.domain.services import SerialService
+from app.domain.services.serial_service import MAX_SERIAL_LENGTH
 
 
 class FakeProductRepository(AbstractProductRepository):
@@ -109,3 +110,63 @@ def test_build_range_simple_sequential_without_prefix():
         "0000002",
         "0000003",
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Plafond de generation (lot R2) : serie <= 10 caracteres                      #
+# --------------------------------------------------------------------------- #
+def test_max_serial_length_is_ten():
+    assert MAX_SERIAL_LENGTH == 10
+    assert SerialService.MAX_SERIAL_LENGTH == 10
+
+
+@pytest.mark.parametrize(
+    ("prefix", "separator", "attendu"),
+    [
+        ("", "", 10),
+        ("AA", "", 8),
+        ("PRE", "", 7),  # prefixe 3 -> 7 chiffres (regle PO)
+        ("PREF", "", 6),  # prefixe 4 -> 6 chiffres
+        ("GLA", "-", 6),  # le separateur compte aussi
+        ("PREFIXE99", "-", 0),  # 9 + 1 : plus aucune place
+        ("PREFIXETROPLONG", "", -5),  # negatif : refus a l'appelant
+    ],
+)
+def test_available_number_width_shrinks_with_the_prefix(prefix, separator, attendu):
+    assert SerialService.available_number_width(prefix, separator) == attendu
+
+
+def test_next_parts_reduces_default_width_under_the_cap():
+    """La largeur par defaut se reduit toute seule selon le prefixe."""
+    service = SerialService(FakeProductRepository())
+
+    # Prefixe 3 -> 7 chiffres (largeur preferee conservee).
+    assert service.next_parts("PRE", "", preferred_width=7)["raw"] == "0000001"
+    # Prefixe 4 -> 6 chiffres.
+    assert service.next_parts("PREF", "", preferred_width=7)["raw"] == "000001"
+    # Sans prefixe, comportement actuel inchange.
+    assert service.next_parts("", "", preferred_width=7)["raw"] == "0000001"
+    # Le total reste sous le plafond dans les trois cas.
+    for prefix in ("PRE", "PREF", ""):
+        raw = service.next_parts(prefix, "", preferred_width=7)["raw"]
+        assert len(prefix) + len(raw) <= MAX_SERIAL_LENGTH
+
+
+def test_range_exceeds_max_length_checks_the_whole_range():
+    """Le controle porte sur la serie la PLUS LONGUE de la plage, pas la 1re."""
+    # 10 caracteres pile : accepte.
+    assert not SerialService.range_exceeds_max_length("PREF", "", "000001", 5)
+    # 11 caracteres des le depart : refuse.
+    assert SerialService.range_exceeds_max_length("PREF", "", "0000001", 1)
+    # Depart a 10 caracteres mais la plage FRANCHIT le plafond en cours de route
+    # (999999 -> 1000000 = 7 chiffres avec un prefixe de 4).
+    assert not SerialService.range_exceeds_max_length("PREF", "", "999999", 1)
+    assert SerialService.range_exceeds_max_length("PREF", "", "999999", 2)
+    # Le separateur et la partie statique du depart comptent.
+    assert SerialService.range_exceeds_max_length("GLA", "-", "A000001", 1)
+    assert not SerialService.range_exceeds_max_length("GLA", "-", "A00001", 1)
+
+
+def test_range_exceeds_max_length_rejects_invalid_start():
+    with pytest.raises(ValueError):
+        SerialService.range_exceeds_max_length("GLA", "", "ABC", 1)

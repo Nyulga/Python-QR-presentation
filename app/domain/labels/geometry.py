@@ -99,10 +99,17 @@ QR_MIN_MODULE_PT: float = 0.25 * MM  # ~0,7087 pt
 # horizontal ; pour le texte ``baseline_y`` = ordonnee de la ligne de base.
 # Pour les pictogrammes : ``top`` = distance depuis le bord HAUT de la cellule.
 #
-# Les elements VARIABLES (QR, nom produit, numero de serie, "innled.fr" vertical)
-# sont calibres sur les mesures exactes de la reference. Les pictogrammes fixes
-# (logo innled, CE, DEEE) conservent leur placement PNG mesure, situe dans la
-# bande gauche (0-12 pt) sans collision avec le QR agrandi.
+# Les elements VARIABLES (QR, numero de serie, code de verification, "innled.fr"
+# vertical) sont calibres sur les mesures exactes de la reference. Les
+# pictogrammes fixes (logo innled, CE, DEEE) conservent leur placement PNG
+# mesure, situe dans la bande gauche (0-12 pt) sans collision avec le QR agrandi.
+#
+# LOT R2 (v1.29.1) : les DEUX lignes de texte changent de contenu (decision PO,
+# maquette validee). La ligne HAUTE (ex-nom produit) porte desormais le NUMERO DE
+# SERIE en gras ; la ligne BASSE (ex-serie) porte le CODE DE VERIFICATION public
+# (lot R1). Le nom produit DISPARAIT de l'etiquette : l'information reste
+# accessible sur la fiche via le QR. Les COORDONNEES des deux lignes sont celles
+# mesurees sur le gabarit, inchangees : seul le contenu de chaque ligne bouge.
 LABEL_LAYOUT: dict[str, dict[str, float]] = {
     # QR code (variable).
     "qr_outer_box": {
@@ -118,17 +125,19 @@ LABEL_LAYOUT: dict[str, dict[str, float]] = {
         "td_y": -8.0942,
         "size": 6.0,
     },
-    # Nom produit (variable) : ligne de base mesuree a y ~= 12,77 pt.
-    "product_name": {
+    # Numero de serie (variable, GRAS) : ligne HAUTE, ligne de base mesuree a
+    # y ~= 12,77 pt (ancienne position du nom produit).
+    "serial": {
         "x": 19.679,
         "baseline_y": 12.77,
-        "size": 6.0,
+        "size": 6.07,
     },
-    # Numero de serie (variable, gras) : ligne de base mesuree a y ~= 4,92 pt.
-    "serial": {
+    # Code de verification public (variable, 6 signes) : ligne BASSE, ligne de
+    # base mesuree a y ~= 4,92 pt (ancienne position du numero de serie).
+    "verification_code": {
         "x": 18.154,
         "baseline_y": 4.92,
-        "size": 6.07,
+        "size": 6.0,
     },
 }
 
@@ -153,9 +162,19 @@ L6008_FIXED_ART: tuple[tuple[str, float, float, float, float], ...] = (
     ("weee.png", 8.00, 3.29, 9.72, 10.23),
 )
 
-# Largeur disponible pour le nom produit avant la boite QR (en points), avec une
-# petite marge de securite pour ne jamais mordre sur le QR.
-PRODUCT_NAME_MAX_WIDTH_PT: float = (L6008_QR_X_PT - LABEL_LAYOUT["product_name"]["x"]) - 1.0
+# --- Largeurs de texte disponibles avant la boite QR (invariant anti-chevauchement) ---
+# Marge de securite avant le bord GAUCHE de la boite QR : le texte ne franchit
+# JAMAIS cette limite (le rendu reduit la police pour tenir, cf.
+# ``renderer.fit_font_size``). Valeur historique du nom produit, conservee.
+TEXT_QR_SAFETY_MARGIN_PT: float = 1.0
+
+# Une constante par slot de texte : la largeur depend du ``x`` du slot.
+SERIAL_MAX_WIDTH_PT: float = (
+    L6008_QR_X_PT - LABEL_LAYOUT["serial"]["x"] - TEXT_QR_SAFETY_MARGIN_PT
+)
+VERIFICATION_CODE_MAX_WIDTH_PT: float = (
+    L6008_QR_X_PT - LABEL_LAYOUT["verification_code"]["x"] - TEXT_QR_SAFETY_MARGIN_PT
+)
 
 
 # --- Helpers de coordonnees (purs) ---

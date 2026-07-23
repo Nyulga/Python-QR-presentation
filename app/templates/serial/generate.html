@@ -64,6 +64,11 @@
             <input type="text" name="numero_depart" id="startNumberInput" placeholder="{{ ui_text('serial.start_placeholder', 'Auto (numéro suivant)') }}">
           </div>
 
+          {# Plafond etiquette (lot R2) : le nombre de zeros se reduit tout seul selon le prefixe. #}
+          <div class="gen-hint" style="margin:-6px 0 14px;font-size:12px;opacity:.7">
+            {{ ui_text("serial.max_length_hint", "Numéro de série limité à " ~ max_serial_length ~ " caractères (préfixe compris) pour rester lisible sur l’étiquette : le nombre de zéros s’ajuste automatiquement.") }}
+          </div>
+
           <div class="gen-field" style="margin-bottom:18px">
             <label for="serialQuantite">{{ ui_edit("serial.quantity", "Quantité") }}</label>
             <input id="serialQuantite" type="number" name="quantite" placeholder="{{ quantity_placeholder }}" min="1" max="5000" required>
@@ -82,20 +87,12 @@
               <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">download</span>
               {{ ui_edit("serial.export_last", "Exporter la dernière génération en XLS") }} ({{ last_count }})
             </a>
-            {# Nom imprime sur les etiquettes : liste des familles produit OU saisie libre (datalist). #}
-            <form class="gen-export-row" method="get" action="/serials/export-last-labels">
-              <input type="text" name="produit" list="productFamilyOptions"
-                     placeholder="{{ ui_text('serial.label_product_placeholder', 'Famille produit ou saisie libre') }}"
-                     maxlength="40" autocomplete="off"
-                     aria-label="{{ ui_text('serial.label_product_aria', 'Nom produit pour les étiquettes') }}">
-              <datalist id="productFamilyOptions">
-                {% for family in product_families %}<option value="{{ family }}"></option>{% endfor %}
-              </datalist>
-              <button class="gen-btn-violet" type="submit">
-                <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">label</span>
-                {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
-              </button>
-            </form>
+            {# Lot R2 : l'etiquette ne porte plus de nom produit (serie + code de verification),
+               la saisie « famille produit » n'a donc plus de destination -> supprimee. #}
+            <a class="gen-btn-violet" href="/serials/export-last-labels">
+              <span class="material-symbols-rounded" style="font-size:17px" aria-hidden="true">label</span>
+              {{ ui_edit("serial.export_labels", "Étiquettes L6008") }}
+            </a>
           </div>
         {% endif %}
       </div>

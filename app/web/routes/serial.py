@@ -40,6 +40,8 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.services import build_public_token_url
+from app.domain.services.public_code import derive_verification_code
+from app.domain.services.serial_service import MAX_SERIAL_LENGTH
 
 from app.application.serials import (
     generer_numeros_serie,
@@ -110,11 +112,6 @@ async def serials_generate(
     width = max(int(largeur or 7), 1)
     products = ProductRepository(db)
     last_generation = SerialGenerationRepository(db).last_for_user(user)
-    # Familles produit proposees pour le nom imprime sur les etiquettes
-    # (liste deroulante + saisie libre via <datalist>).
-    product_families = [
-        row["name"] for row in CategoryRepository(db).family_rows() if row.get("name")
-    ]
     return render(
         request,
         "serial/generate.html",
@@ -122,7 +119,9 @@ async def serials_generate(
             "title": "Generateur de numeros",
             "user": user,
             "role": user.role,
-            "product_families": product_families,
+            # Plafond etiquette (lot R2) : affiche en aide de saisie, lu depuis
+            # la constante metier pour ne jamais deriver de la regle appliquee.
+            "max_serial_length": MAX_SERIAL_LENGTH,
             "prefix": "",
             "width": width,
             "next_number_raw": "",
@@ -181,11 +180,6 @@ async def serials_generations(
     current_page = min(max(int(page or 1), 1), total_pages)
     offset = (current_page - 1) * SERIAL_GENERATIONS_PER_PAGE
     rows = generations.list_paginated(SERIAL_GENERATIONS_PER_PAGE, offset)
-    # Familles produit proposees pour le nom imprime sur les etiquettes au
-    # re-telechargement (meme datalist que la page Generer).
-    product_families = [
-        row["name"] for row in CategoryRepository(db).family_rows() if row.get("name")
-    ]
     return render(
         request,
         "serial/generations.html",
@@ -194,7 +188,6 @@ async def serials_generations(
             "user": user,
             "role": user.role,
             "generations": rows,
-            "product_families": product_families,
             "page": current_page,
             "per_page": SERIAL_GENERATIONS_PER_PAGE,
             "total_pages": total_pages,
@@ -538,6 +531,13 @@ async def serials_generation_labels(
 def _serial_labels_pdf_response(
     db: Session, user: User, generation_id: int, product_name: str
 ) -> Response:
+    """Planche PDF d'etiquettes L6008 d'une generation.
+
+    ``product_name`` n'est plus IMPRIME depuis le lot R2 (l'etiquette porte la
+    serie et son code de verification) : le parametre reste accepte et
+    JOURNALISE, pour ne pas casser les liens/marque-pages existants et garder
+    l'historique de tracabilite homogene.
+    """
     generations = SerialGenerationRepository(db)
     generation = generations.find_for_export(
         generation_id, user, can_export_any=role_has_permission(db, user.role, "series.generer")
@@ -546,10 +546,20 @@ def _serial_labels_pdf_response(
         return PlainTextResponse("Generation introuvable.", status_code=404)
 
     serials = [row.serial for row in generations.items(generation.id)]
+    # Code de verification imprime sous la serie (lot R2) : derive ICI, dans la
+    # couche qui a acces a la configuration — le ``pepper`` n'entre JAMAIS dans
+    # ``app/domain/labels`` (paquet de rendu pur). `get_settings()` frais plutot
+    # que le `settings` capture a l'import, pour refleter la config reelle.
+    # Pepper absent => code vide => etiquette SANS ligne de code (jamais de code
+    # factice). On ne regarde volontairement PAS le flag
+    # ``public_serial_lookup_active`` : une etiquette est imprimee une fois pour
+    # toutes, alors que le flag est un interrupteur d'exploitation de la page
+    # publique, reactivable a tout moment.
+    pepper = get_settings().public_code_pepper
     pdf_bytes = serial_labels_pdf(
         serials,
-        product_name,
         lambda serial: _serial_url(serial, db),
+        code_for_serial=lambda serial: derive_verification_code(serial, pepper),
     )
 
     tracer_export_etiquettes_serials(db, user, generation, len(serials), product_name)

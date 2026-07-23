@@ -3,15 +3,22 @@
 Ce module orchestre uniquement le DESSIN : il assemble la geometrie
 (``geometry``), le QR vectoriel (``qr``) et les polices (``fonts``). Il ne
 genere pas de serial, n'ouvre pas de base, ne construit pas d'URL (injectee).
+
+Le paquet ``labels`` reste PUR au sens des secrets : le ``pepper`` du code de
+verification (lot R1) n'entre JAMAIS ici. Les codes sont derives par l'appelant
+(``app.domain.services.public_code.derive_verification_code``) et arrivent en
+DONNEES, via le callback ``code_for_serial``.
 """
 
 from __future__ import annotations
 
 import io
+import math
 from pathlib import Path
 from typing import Callable
 
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
 
 from app.domain.labels import geometry as g
@@ -21,10 +28,13 @@ from app.domain.labels.serials import build_label_rows
 
 _LABEL_ASSET_DIR = Path(__file__).resolve().parent.parent.parent / "static" / "labels"
 
-# Repli si le numero de serie ne tient pas : on ne descend jamais sous cette
-# taille de police, on tronque plutot que de chevaucher un autre element.
-_PRODUCT_NAME_MIN_SIZE = 4.5
-_REGISTERED_TRADEMARK = "®"  # (R)
+# Pas de reduction de la police d'ajustement (cf. ``fit_font_size``).
+# 0,05 pt et non 0,25 pt : aux tailles reellement atteintes sur cette etiquette
+# (3-5 pt, MESUREES), un pas de 0,25 pt gaspille jusqu'a 7 % de la hauteur de
+# texte disponible — or c'est exactement la zone ou la lisibilite se joue (le PO
+# recette a l'oeil sur papier). Un pas de 0,05 pt colle a la taille optimale
+# sans rien changer a l'invariant (on arrondit toujours VERS LE BAS).
+FONT_FIT_STEP_PT: float = 0.05
 
 
 def _load_label_asset(filename: str) -> ImageReader | None:
@@ -34,35 +44,41 @@ def _load_label_asset(filename: str) -> ImageReader | None:
     return ImageReader(str(path))
 
 
-def _with_trademark(name: str) -> str:
-    """Ajoute le symbole (R), comme sur le gabarit, de facon idempotente."""
-    base = str(name or "").strip()
-    if not base or _REGISTERED_TRADEMARK in base:
-        return base
-    return f"{base}{_REGISTERED_TRADEMARK}"
+def fit_font_size(
+    text: str,
+    font: str,
+    max_width_pt: float,
+    start_size_pt: float,
+    step_pt: float = FONT_FIT_STEP_PT,
+) -> float:
+    """Plus grande taille <= ``start_size_pt`` dont le texte tient dans la largeur.
 
+    Invariant du lot R2 : le texte ne franchit JAMAIS la marge de securite avant
+    la boite QR (``max_width_pt``) et n'est JAMAIS tronque — c'est la POLICE qui
+    se reduit. Il n'y a donc **pas de plancher dur** : une serie hors norme
+    (parc deja imprime) s'imprime petite plutot que de mordre le QR ou d'etre
+    coupee. Le plafond de generation (10 caracteres, cf.
+    ``SerialService.MAX_SERIAL_LENGTH``) empeche tout NOUVEAU cas extreme.
 
-def _fit_product_name(
-    pdf: canvas.Canvas, text: str, font: str, max_width: float, start_size: float
-) -> tuple[str, float]:
-    """Ajuste le nom produit sur UNE ligne sans jamais mordre sur le QR.
-
-    On reduit legerement la police (jusqu'a ``_PRODUCT_NAME_MIN_SIZE``) ; si le
-    texte deborde toujours, on tronque avec une ellipse (contrainte dure : pas
-    de chevauchement, pas de texte coupe par le QR).
+    ``pdfmetrics.stringWidth`` est strictement lineaire en taille : la taille
+    exacte de remplissage se calcule directement (``max_width / largeur a 1 pt``)
+    puis s'arrondit VERS LE BAS au pas ``step_pt``. Aucune boucle, resultat
+    deterministe et monotone (un texte plus long ne donne jamais une taille plus
+    grande).
     """
     if not text:
-        return "", start_size
-    size = start_size
-    while size > _PRODUCT_NAME_MIN_SIZE and pdf.stringWidth(text, font, size) > max_width:
-        size -= 0.1
-    if pdf.stringWidth(text, font, size) <= max_width:
-        return text, size
-    ellipsis = "…"
-    trimmed = text
-    while trimmed and pdf.stringWidth(trimmed + ellipsis, font, size) > max_width:
-        trimmed = trimmed[:-1]
-    return (trimmed + ellipsis if trimmed else ""), size
+        return start_size_pt
+    unit_width = pdfmetrics.stringWidth(text, font, 1.0)
+    if unit_width <= 0:  # texte sans glyphe mesurable : rien a reduire
+        return start_size_pt
+    if unit_width * start_size_pt <= max_width_pt:
+        return start_size_pt
+    exact = max_width_pt / unit_width  # taille qui remplit EXACTEMENT la largeur
+    stepped = math.floor(exact / step_pt) * step_pt
+    # ``stepped`` vaut 0 uniquement dans un cas pathologique (largeur nulle ou
+    # texte absurdement long) : on rend alors la taille exacte, jamais 0, pour
+    # que le texte reste dessine ET dans la marge.
+    return stepped if stepped > 0 else max(exact, 0.0)
 
 
 def _draw_l6008_label(
@@ -71,12 +87,18 @@ def _draw_l6008_label(
     cell_bottom: float,
     serial: str,
     qr_url: str,
-    product_text: str,
+    code_text: str,
     brand_text: str,
     assets: dict[str, ImageReader | None],
     fonts: tuple[str, str],
 ) -> None:
-    """Dessine une etiquette L6008 fidele au gabarit inalterable."""
+    """Dessine une etiquette L6008 fidele au gabarit inalterable.
+
+    Deux lignes de texte variables (lot R2) : le numero de serie en GRAS sur la
+    ligne haute, le code de verification sur la ligne basse. ``code_text`` vide
+    (pepper non configure) => ligne basse simplement absente, jamais de code
+    factice.
+    """
 
     regular, bold = fonts
     layout = g.LABEL_LAYOUT
@@ -121,43 +143,53 @@ def _draw_l6008_label(
     pdf.restoreState()
     draw_qr(pdf, qr_url, qr_x, qr_y, box["size"])
 
-    # Nom produit (variable) : ajuste sur une ligne.
     pdf.setFillGray(0)
-    if product_text:
-        name_cfg = layout["product_name"]
-        fitted, fitted_size = _fit_product_name(
-            pdf, product_text, regular, g.PRODUCT_NAME_MAX_WIDTH_PT, name_cfg["size"]
-        )
-        if fitted:
-            pdf.setFont(regular, fitted_size)
-            pdf.drawString(cell_left + name_cfg["x"], cell_bottom + name_cfg["baseline_y"], fitted)
 
-    # Numero de serie (variable, gras).
-    serial_cfg = layout["serial"]
-    pdf.setFont(bold, serial_cfg["size"])
-    pdf.drawString(cell_left + serial_cfg["x"], cell_bottom + serial_cfg["baseline_y"], serial)
+    # Ligne HAUTE : numero de serie (gras), jamais tronque, police reduite si
+    # necessaire pour ne pas franchir la marge de securite avant le QR.
+    if serial:
+        serial_cfg = layout["serial"]
+        serial_size = fit_font_size(
+            serial, bold, g.SERIAL_MAX_WIDTH_PT, serial_cfg["size"]
+        )
+        pdf.setFont(bold, serial_size)
+        pdf.drawString(cell_left + serial_cfg["x"], cell_bottom + serial_cfg["baseline_y"], serial)
+
+    # Ligne BASSE : code de verification public (6 signes = taille pleine).
+    if code_text:
+        code_cfg = layout["verification_code"]
+        code_size = fit_font_size(
+            code_text, regular, g.VERIFICATION_CODE_MAX_WIDTH_PT, code_cfg["size"]
+        )
+        pdf.setFont(regular, code_size)
+        pdf.drawString(cell_left + code_cfg["x"], cell_bottom + code_cfg["baseline_y"], code_text)
 
 
 def serial_labels_pdf(
     serials: list[str],
-    product_name: str,
     url_for_serial: Callable[[str], str],
+    code_for_serial: Callable[[str], str] | None = None,
     brand_text: str = "innled.fr",
 ) -> bytes:
     """Planche Avery L6008 fidele au gabarit inalterable.
 
     Elements fixes reproduits a l'identique : marquage CE, logo innled, symbole
-    DEEE et "innled.fr" vertical. Seuls le QR vectoriel, le numero de serie et le
-    nom produit (champ ``product_name``) varient. Le QR encode l'URL renvoyee par
-    ``url_for_serial`` ; le serial affiche provient de la meme source.
+    DEEE et "innled.fr" vertical. Varient : le QR vectoriel, le numero de serie
+    (ligne haute, gras) et le code de verification (ligne basse). Le QR encode
+    l'URL renvoyee par ``url_for_serial`` ; le serial affiche provient de la meme
+    source.
+
+    ``code_for_serial`` (lot R2) renvoie le code de verification a imprimer sous
+    la serie. Absent, ou renvoyant une chaine vide (pepper non configure cote
+    appelant) => etiquette SANS ligne de code, jamais de code factice. Le pepper
+    lui-meme n'entre jamais dans ce paquet.
     """
 
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(g.PAGE_WIDTH_PT, g.PAGE_HEIGHT_PT))
     fonts = label_fonts()
     assets = {filename: _load_label_asset(filename) for filename, *_ in g.L6008_FIXED_ART}
-    product_text = _with_trademark(product_name)
-    rows = build_label_rows(serials, url_for_serial)
+    rows = build_label_rows(serials, url_for_serial, code_for_serial)
 
     for index, row in enumerate(rows):
         if index and g.slot_for_index(index) == 0:
@@ -174,7 +206,7 @@ def serial_labels_pdf(
             cell_bottom,
             row.serial,
             row.qr_url,
-            product_text,
+            row.code,
             brand_text,
             assets,
             fonts,

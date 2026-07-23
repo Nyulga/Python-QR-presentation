@@ -18,18 +18,27 @@ from typing import Callable
 
 @dataclass(frozen=True)
 class LabelRow:
-    """Une etiquette : meme serial pour le texte affiche et l'URL encodee."""
+    """Une etiquette : meme serial pour le texte affiche et l'URL encodee.
+
+    ``code`` = code de verification public imprime sous la serie (lot R2). Il est
+    fourni en DONNEE par l'appelant (qui seul detient le ``pepper``) ; vide =
+    fonctionnalite non configuree => ligne de code absente de l'etiquette.
+    """
 
     serial: str
     qr_url: str
+    code: str = ""
 
 
 def build_label_rows(
-    serials: list[str], url_for_serial: Callable[[str], str]
+    serials: list[str],
+    url_for_serial: Callable[[str], str],
+    code_for_serial: Callable[[str], str] | None = None,
 ) -> list[LabelRow]:
     """Construit les lignes d'etiquettes (texte == source de l'URL encodee)."""
     rows: list[LabelRow] = []
     for serial in serials:
         clean = str(serial or "")
-        rows.append(LabelRow(serial=clean, qr_url=url_for_serial(clean)))
+        code = str(code_for_serial(clean) or "") if code_for_serial else ""
+        rows.append(LabelRow(serial=clean, qr_url=url_for_serial(clean), code=code))
     return rows
