@@ -81,6 +81,7 @@ def _csrf(client):
     return page, re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
 
+@pytest.mark.slow
 def test_page_renders_with_address_column(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -89,6 +90,7 @@ def test_page_renders_with_address_column(client, factory):
     assert "Adresse" in page.text
 
 
+@pytest.mark.slow
 def test_create_client_then_appears(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -106,6 +108,7 @@ def test_create_client_then_appears(client, factory):
     assert "1 rue X" in page.text
 
 
+@pytest.mark.slow
 def test_duplicate_name_rejected(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -123,6 +126,7 @@ def test_duplicate_name_rejected(client, factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_live_fragment_returns_partial(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)

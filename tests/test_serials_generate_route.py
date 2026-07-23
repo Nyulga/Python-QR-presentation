@@ -93,6 +93,7 @@ def _csrf(client):
     return page, re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
 
+@pytest.mark.slow
 def test_generate_page_marks_prefix_optional(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -104,6 +105,7 @@ def test_generate_page_marks_prefix_optional(client, factory):
     assert 'required' not in re.search(r'name="prefixe"[^>]*>', page.text).group(0)
 
 
+@pytest.mark.slow
 def test_generate_without_prefix_creates_simple_sequential(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -118,6 +120,7 @@ def test_generate_without_prefix_creates_simple_sequential(client, factory):
     assert _serials(factory) == ["0000001", "0000002", "0000003"]
 
 
+@pytest.mark.slow
 def test_generate_without_prefix_continues_sequence(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
@@ -138,6 +141,7 @@ def test_generate_without_prefix_continues_sequence(client, factory):
     assert _serials(factory) == ["0000001", "0000002", "0000003", "0000004"]
 
 
+@pytest.mark.slow
 def test_large_generation_keeps_session_cookie_small(client, factory):
     """BUG-1 (recette prod) : un gros lot ne doit PAS gonfler le cookie de session
     (sinon le reverse proxy renvoie une page d'erreur). Les résultats sont

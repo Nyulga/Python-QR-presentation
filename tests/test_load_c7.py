@@ -120,6 +120,7 @@ def _seed_products(factory, count):
 # --------------------------------------------------------------------------
 # 1) Login intranet répété.
 # --------------------------------------------------------------------------
+@pytest.mark.slow
 def test_charge_login_intranet_repete(client, sqlite_factory):
     """10 connexions web réelles complètes (rendu page login + hachage
     Argon2id + rendu /admin + déconnexion, AUCUN raccourci) restent dans un
@@ -157,6 +158,7 @@ def test_charge_login_intranet_repete(client, sqlite_factory):
 # --------------------------------------------------------------------------
 # 2) Recherche produits web sur volume ~10k.
 # --------------------------------------------------------------------------
+@pytest.mark.slow
 def test_charge_recherche_produits_web_10k(client, sqlite_factory):
     _seed_user(sqlite_factory, "charge_search")
     _seed_products(sqlite_factory, ROW_COUNT)

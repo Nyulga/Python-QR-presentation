@@ -436,6 +436,7 @@ def test_anonymous_redirected_from_new_routes(bugs_client, method, path_tpl):
         ("/admin/bugs/purge-ignored", {}),
     ],
 )
+@pytest.mark.slow
 def test_operateur_cannot_use_workflow_routes(bugs_client, path_tpl, data):
     client, factory = bugs_client
     error_id = _seed_bug(factory)
@@ -449,6 +450,7 @@ def test_operateur_cannot_use_workflow_routes(bugs_client, path_tpl, data):
     assert resp.status_code == 403
 
 
+@pytest.mark.slow
 def test_superadmin_can_mark_in_progress_via_route(bugs_client):
     client, factory = bugs_client
     error_id = _seed_bug(factory)
@@ -471,6 +473,7 @@ def test_superadmin_can_mark_in_progress_via_route(bugs_client):
         db.close()
 
 
+@pytest.mark.slow
 def test_superadmin_report_route_returns_markdown(bugs_client):
     client, factory = bugs_client
     error_id = _seed_bug(factory)
@@ -482,6 +485,7 @@ def test_superadmin_report_route_returns_markdown(bugs_client):
     assert f"## Bug #{error_id}" in resp.text
 
 
+@pytest.mark.slow
 def test_list_page_renders_with_filters_and_counters(bugs_client):
     client, factory = bugs_client
     _seed_bug(factory)
@@ -496,6 +500,7 @@ def test_list_page_renders_with_filters_and_counters(bugs_client):
     assert "Critiques" in resp.text
 
 
+@pytest.mark.slow
 def test_detail_page_renders_all_new_panels(bugs_client):
     client, factory = bugs_client
     error_id = _seed_bug(factory)

@@ -214,3 +214,8 @@ python -m ruff check .
 python -m compileall app tests scripts
 python -m pytest
 ```
+
+Boucle de dev rapide (avant commit, < 3 min) : `uv run pytest -m "unit and not slow"`.
+`uv run pytest -m unit` (sans Docker) et `python -m pytest`/`uv run pytest`
+(suite complete, ~1h15) restent necessaires avant livraison — grille complete
+et chiffres mesures : [`docs/ai/MISSION_PERF_TESTS.md`](docs/ai/MISSION_PERF_TESTS.md).

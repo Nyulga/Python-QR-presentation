@@ -1,0 +1,1215 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.13, pytest-9.1.1, pluggy-1.6.0
+rootdir: D:\perf-t1
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.14.2, cov-7.1.0
+collected 1204 items / 150 deselected / 1054 selected
+
+tests\test_api_auth.py ......                                            [  0%]
+tests\test_api_mobile_split.py .                                         [  0%]
+tests\test_api_product.py .......                                        [  1%]
+tests\test_application_logistique_expedier.py ..                         [  1%]
+tests\test_application_logistique_ship_route.py ..                       [  1%]
+tests\test_application_manufacturing.py .....                            [  2%]
+tests\test_architecture_garde_fous.py .                                  [  2%]
+tests\test_backup_compose.py .....                                       [  2%]
+tests\test_backup_watchdog.py ......                                     [  3%]
+tests\test_body_limits.py ...........                                    [  4%]
+tests\test_bundle_public_token.py ....                                   [  4%]
+tests\test_catalog_import.py ....................                        [  6%]
+tests\test_clients.py ....                                               [  7%]
+tests\test_clients_routes.py ....                                        [  7%]
+tests\test_config.py ...                                                 [  7%]
+tests\test_config_validation.py .........................                [ 10%]
+tests\test_delivery_note_photos.py ..                                    [ 10%]
+tests\test_delivery_notes.py ........                                    [ 11%]
+tests\test_document_counters.py ...                                      [ 11%]
+tests\test_easter_egg_isolation.py ...........                           [ 12%]
+tests\test_error_log_context.py .................                        [ 13%]
+tests\test_error_log_grouping.py ...................                     [ 15%]
+tests\test_error_log_journal.py ...................                      [ 17%]
+tests\test_error_log_workflow.py .................................       [ 20%]
+tests\test_excel_guard.py ......                                         [ 21%]
+tests\test_export_streaming.py ...                                       [ 21%]
+tests\test_facturation.py ...                                            [ 21%]
+tests\test_integrations_foundation.py ...........                        [ 22%]
+tests\test_labels_geometry.py ...............                            [ 24%]
+tests\test_layout_modules.py ................                            [ 25%]
+tests\test_legacy_import.py .................                            [ 27%]
+tests\test_legacy_migrations.py ....                                     [ 27%]
+tests\test_load_c7.py ....                                               [ 28%]
+tests\test_log_diff.py .......                                           [ 28%]
+tests\test_login_rate_guard.py .........                                 [ 29%]
+tests\test_login_ratelimit.py .......                                    [ 30%]
+tests\test_lot2_audit.py ...................                             [ 32%]
+tests\test_lot6_audit.py ....                                            [ 32%]
+tests\test_manufacturing_sheets.py .......                               [ 33%]
+tests\test_mirror_migrations.py ....                                     [ 33%]
+tests\test_mirror_sync_characterization.py .................             [ 35%]
+tests\test_mirror_sync_run_integration.py .                              [ 35%]
+tests\test_mobile_batch.py .........                                     [ 36%]
+tests\test_mobile_idempotency.py ......                                  [ 36%]
+tests\test_mobile_logistique.py ......                                   [ 37%]
+tests\test_mobile_logistique_specific.py ...                             [ 37%]
+tests\test_mobile_n1_queries.py ..                                       [ 37%]
+tests\test_mobile_products_pagination.py .......                         [ 38%]
+tests\test_mobile_references_contract.py ........                        [ 39%]
+tests\test_mobile_resolve_token.py .....                                 [ 39%]
+tests\test_mobile_workflows.py ...................                       [ 41%]
+tests\test_module_shadowing_guard.py .                                   [ 41%]
+tests\test_nameplate.py ..                                               [ 41%]
+tests\test_nameplate_mirror.py .....                                     [ 42%]
+tests\test_permission_resolver.py .......                                [ 42%]
+tests\test_permissions_registry.py ......                                [ 43%]
+tests\test_portal_architecture.py ....                                   [ 43%]
+tests\test_portal_auto_grant.py ..............                           [ 45%]
+tests\test_portal_catalog_service.py .................                   [ 46%]
+tests\test_portal_domain_rules.py ..........                             [ 47%]
+tests\test_portal_http_helpers.py ...........                            [ 48%]
+tests\test_portal_isolation.py ......                                    [ 49%]
+tests\test_portal_migrations.py ......                                   [ 49%]
+tests\test_portal_services.py .......................................    [ 53%]
+tests\test_portal_web_auth.py .........................                  [ 55%]
+tests\test_portal_web_catalog.py ......................                  [ 58%]
+tests\test_portal_web_search.py ....................                     [ 59%]
+tests\test_product_field_reference_scope.py .....                        [ 60%]
+tests\test_product_save_route_wiring.py ..                               [ 60%]
+tests\test_product_save_service.py .....                                 [ 61%]
+tests\test_production_config_lifespan.py .........                       [ 61%]
+tests\test_products_export_print.py .........                            [ 62%]
+tests\test_products_import_removed.py .......                            [ 63%]
+tests\test_public_app_cutover.py ...........                             [ 64%]
+tests\test_public_asset_validation.py .......                            [ 65%]
+tests\test_public_assets.py ..........                                   [ 66%]
+tests\test_public_field_denylist.py ...                                  [ 66%]
+tests\test_public_sav_distributeur.py ...                                [ 66%]
+tests\test_public_token.py ...........                                   [ 67%]
+tests\test_public_token_repository.py .....                              [ 68%]
+tests\test_qc_procedure.py .....                                         [ 68%]
+tests\test_qc_reference_rules_ui.py ...                                  [ 68%]
+tests\test_quality_candidates.py ...                                     [ 69%]
+tests\test_quality_history.py .....                                      [ 69%]
+tests\test_quality_overwrite.py ......                                   [ 70%]
+tests\test_quality_plan.py ........                                      [ 71%]
+tests\test_quality_rule_reference_scope.py ....                          [ 71%]
+tests\test_rbac_non_regression_matrix.py ............................... [ 74%]
+......................................................................   [ 81%]
+tests\test_rbac_permission_templates.py ...............                  [ 82%]
+tests\test_rbac_permissions_routes.py .........                          [ 83%]
+tests\test_reference_catalog_service.py .....                            [ 83%]
+tests\test_reference_repository.py .......                               [ 84%]
+tests\test_reference_search_filter.py .......                            [ 85%]
+tests\test_repositories.py .......                                       [ 85%]
+tests\test_roles_admin_ui.py ...............                             [ 87%]
+tests\test_schema_validation.py .                                        [ 87%]
+tests\test_security.py ....                                              [ 87%]
+tests\test_security_events.py ...................                        [ 89%]
+tests\test_security_headers_middleware.py .....                          [ 89%]
+tests\test_security_permissions.py ........                              [ 90%]
+tests\test_serial_service.py .........                                   [ 91%]
+tests\test_serials_generate_route.py ....                                [ 91%]
+tests\test_serials_generations_route.py .....                            [ 92%]
+tests\test_services.py ...............                                   [ 93%]
+tests\test_shortcuts.py ..................                               [ 95%]
+tests\test_system_events.py ................                             [ 97%]
+tests\test_ui_texts.py ........                                          [ 97%]
+tests\test_uow.py ....                                                   [ 98%]
+tests\test_user_bug_reports.py ..................                        [ 99%]
+tests\test_web_smoke.py .                                                [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\_pytest\config\__init__.py:885
+  D:\perf-t1\.venv\Lib\site-packages\_pytest\config\__init__.py:885: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; conftest_mariadb
+    self.import_plugin(import_spec)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================== slowest durations ==============================
+189.71s call     tests/test_load_c7.py::test_charge_login_intranet_repete
+25.60s call     tests/test_catalog_import.py::test_import_link_follows_permission_for_custom_roles
+21.69s call     tests/test_catalog_import.py::test_import_link_hidden_for_admin_visible_for_superadmin
+19.59s call     tests/test_facturation.py::test_facturation_view_lists_and_filters
+19.33s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/purge-occurrences-data4]
+19.17s call     tests/test_manufacturing_sheets.py::test_routes_list_pdf_and_admin_delete
+19.13s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/purge-resolved-data5]
+19.11s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/ignore-data1]
+19.10s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/purge-ignored-data6]
+19.09s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/in-progress-data0]
+19.08s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/links-data3]
+19.06s call     tests/test_serials_generations_route.py::test_generations_page_paginates_antichronological
+19.03s call     tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/duplicate-data2]
+18.33s call     tests/test_catalog_import.py::test_import_page_requires_superadmin_not_just_admin
+17.06s call     tests/test_catalog_import.py::test_import_csv_end_to_end_creates_reference
+17.00s call     tests/test_catalog_import.py::test_import_xlsx_end_to_end_creates_reference
+16.98s call     tests/test_catalog_import.py::test_import_rejects_unsupported_extension
+15.32s call     tests/test_error_log_workflow.py::test_superadmin_can_mark_in_progress_via_route
+15.20s call     tests/test_error_log_workflow.py::test_list_page_renders_with_filters_and_counters
+15.15s call     tests/test_error_log_workflow.py::test_detail_page_renders_all_new_panels
+14.98s call     tests/test_error_log_journal.py::test_superadmin_can_access_bugs_page
+14.86s call     tests/test_security_permissions.py::test_superadmin_can_access_users_page
+13.25s call     tests/test_manufacturing_sheets.py::test_validation_creates_sheet
+12.91s call     tests/test_delivery_notes.py::test_batch_specific_fields_surface_when_filtered_by_reference
+12.86s call     tests/test_clients_routes.py::test_live_fragment_returns_partial
+12.86s call     tests/test_clients_routes.py::test_create_client_then_appears
+12.86s call     tests/test_serials_generate_route.py::test_large_generation_keeps_session_cookie_small
+12.84s call     tests/test_serials_generations_route.py::test_generations_page_lists_generation_with_details
+12.81s call     tests/test_clients_routes.py::test_duplicate_name_rejected
+12.80s call     tests/test_serials_generate_route.py::test_generate_without_prefix_continues_sequence
+12.79s call     tests/test_serials_generations_route.py::test_generations_page_pagination_controls
+12.79s call     tests/test_nameplate.py::test_reference_specs_replace_and_render
+11.09s call     tests/test_error_log_journal.py::test_admin_cannot_access_bugs_page
+10.94s call     tests/test_load_c7.py::test_charge_recherche_produits_web_10k
+10.74s call     tests/test_error_log_journal.py::test_operateur_cannot_access_bugs_page
+10.72s call     tests/test_qc_procedure.py::test_upload_serve_and_delete_procedure_web_and_mobile
+10.72s call     tests/test_application_logistique_ship_route.py::test_web_ship_route_ships_selected_product
+10.67s call     tests/test_security_permissions.py::test_operateur_cannot_access_users_page
+9.55s call     tests/test_catalog_import.py::test_import_page_accessible_to_superadmin
+8.82s call     tests/test_login_ratelimit.py::TestWebLoginRateLimit::test_web_spray_blocked_by_ip_limit
+8.75s call     tests/test_nameplate.py::test_identity_form_persists
+8.66s call     tests/test_login_ratelimit.py::TestWebLoginRateLimit::test_web_blocked_after_user_max_failures
+8.62s call     tests/test_product_save_route_wiring.py::test_web_admin_save_builds_normalized_command
+8.58s call     tests/test_legacy_import.py::test_page_shows_neutral_state_when_legacy_not_configured
+8.43s call     tests/test_application_logistique_ship_route.py::test_web_ship_route_blocks_without_order_number
+8.38s call     tests/test_security_permissions.py::test_sav_honeypot_rejected
+7.79s call     tests/test_labels_geometry.py::test_full_sheet_renders_pdf
+7.19s call     tests/test_clients_routes.py::test_page_renders_with_address_column
+6.67s call     tests/test_easter_egg_isolation.py::test_intranet_anonymous_pages_do_not_load_easter_egg
+6.61s call     tests/test_qc_reference_rules_ui.py::test_reference_chip_rendered_on_qc_page
+6.59s call     tests/test_easter_egg_isolation.py::test_intranet_authenticated_page_loads_easter_egg
+6.56s call     tests/test_manufacturing_sheets.py::test_finish_bundle_stocks_without_shipping
+6.54s call     tests/test_qc_reference_rules_ui.py::test_create_reference_rule_then_resolution_is_cumulative
+6.52s call     tests/test_facturation.py::test_mark_invoiced_bulk
+6.52s call     tests/test_qc_reference_rules_ui.py::test_live_added_controls_persist_on_save
+6.51s call     tests/test_serials_generate_route.py::test_generate_without_prefix_creates_simple_sequential
+6.51s call     tests/test_delivery_notes.py::test_logistique_specific_fields_prerendered_and_tagged_for_live
+6.51s call     tests/test_delivery_notes.py::test_delivery_note_ships_products_and_bundles
+6.49s call     tests/test_error_log_workflow.py::test_superadmin_report_route_returns_markdown
+6.49s call     tests/test_serials_generate_route.py::test_generate_page_marks_prefix_optional
+6.48s call     tests/test_system_events.py::test_superadmin_report_json_returns_expected_fields
+6.48s call     tests/test_serials_generations_route.py::test_generations_page_empty_state
+6.48s call     tests/test_qc_procedure.py::test_upload_rejects_non_pdf
+6.31s call     tests/test_security_permissions.py::test_sav_email_bypassing_old_check_rejected
+6.30s call     tests/test_security_permissions.py::test_sav_invalid_email_rejected
+4.75s call     tests/test_load_c7.py::test_charge_import_catalogue
+4.54s call     tests/test_products_export_print.py::test_print_renders_filtered_rows
+4.42s call     tests/test_products_export_print.py::test_export_requires_admin_role
+4.41s call     tests/test_products_export_print.py::test_print_requires_admin_role
+4.41s call     tests/test_products_export_print.py::test_print_truncation_banner
+4.40s call     tests/test_products_import_removed.py::test_products_list_has_no_import_button
+4.39s call     tests/test_serials_generations_route.py::test_generations_page_requires_admin_role
+4.38s call     tests/test_legacy_import.py::test_admin_role_forbidden_on_legacy_page
+4.20s call     tests/test_web_smoke.py::test_home_page_renders_login_form
+2.57s call     tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_spray_blocked_by_ip_limit
+2.37s call     tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_rate_limit_error_key
+2.37s call     tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_blocked_after_user_max_failures
+2.11s call     tests/test_lot6_audit.py::test_health_does_not_expose_version
+2.11s call     tests/test_production_config_lifespan.py::test_main_lifespan_refuses_startup_with_invalid_prod_config
+2.11s call     tests/test_security_events.py::test_private_network_middleware_still_denies_outside_network
+2.10s call     tests/test_mobile_batch.py::test_batch_scan_check_rejects_unauthenticated
+2.10s call     tests/test_security_permissions.py::test_csrf_required_on_login
+2.10s call     tests/test_production_config_lifespan.py::test_main_lifespan_error_message_lists_every_bad_variable
+2.10s call     tests/test_security_permissions.py::test_csrf_required_on_admin_save
+1.58s call     tests/test_load_c7.py::test_charge_pagination_mobile_page_50_sur_10k
+1.43s call     tests/test_api_auth.py::test_login_success_returns_session_payload
+1.07s call     tests/test_delivery_notes.py::test_delivery_note_pdf_download_is_reachable
+0.98s setup    tests/test_api_auth.py::test_login_rejects_missing_credentials
+0.95s call     tests/test_mobile_workflows.py::test_quality_context_shape
+0.94s setup    tests/test_catalog_import.py::test_import_multi_sous_ensembles_attaches_correct_category
+0.87s call     tests/test_security_events.py::test_login_rate_limit_still_blocks
+0.81s call     tests/test_mobile_logistique.py::test_mobile_ship_applies_submitted_system_client
+0.80s call     tests/test_body_limits.py::test_photo_valid_png_accepted
+0.78s call     tests/test_rbac_non_regression_matrix.py::test_custom_role_end_to_end_web_and_mobile
+0.73s setup    tests/test_catalog_import.py::test_import_rejects_unknown_sous_ensemble
+0.71s call     tests/test_api_product.py::test_admin_scan_after_login_returns_status_payload
+0.70s call     tests/test_rbac_permission_templates.py::test_nav_regles_donnees_groups_non_regression
+0.62s setup    tests/test_catalog_import.py::test_import_does_not_overwrite_existing_designation
+0.61s call     tests/test_rbac_permissions_routes.py::test_system_roles_still_login_mobile
+0.60s call     tests/test_mobile_logistique.py::test_mobile_manufacturing_bundle_stocks_without_shipping
+0.60s call     tests/test_body_limits.py::test_login_normal_body_not_blocked
+0.56s setup    tests/test_catalog_import.py::test_import_creates_new_reference
+0.52s call     tests/test_rbac_permission_templates.py::test_nav_administration_group_only_for_superadmin
+0.51s call     tests/test_config.py::test_mirror_sync_interval_default_and_override
+0.46s call     tests/test_roles_admin_ui.py::test_create_role_duplicate_name_rejected
+0.45s call     tests/test_rbac_non_regression_matrix.py::test_d5_produits_importer_refused_for_all_seeded_roles
+0.45s call     tests/test_api_auth.py::test_login_then_me_and_logout_flow
+0.44s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-admin]
+0.44s call     tests/test_rbac_permission_templates.py::test_inline_edit_enabled_for_admin_disabled_for_operateur
+0.44s call     tests/test_rbac_non_regression_matrix.py::test_d5_legacy_administrer_refused_for_all_seeded_roles
+0.43s call     tests/test_mobile_idempotency.py::test_key_scope_is_per_user
+0.43s call     tests/test_rbac_permission_templates.py::test_admin_and_superadmin_dashboard_show_qc_cleanup_panel
+0.43s call     tests/test_rbac_non_regression_matrix.py::test_access_denied_permission_logged_and_visible_in_security_events
+0.42s setup    tests/test_catalog_import.py::test_import_rejects_duplicate_within_file
+0.40s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-superadmin]
+0.40s setup    tests/test_catalog_import.py::test_import_rejects_missing_code_or_subset
+0.39s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-superadmin]
+0.39s setup    tests/test_catalog_import.py::test_import_mixed_creates_present_and_rejected
+0.39s call     tests/test_roles_admin_ui.py::test_second_superadmin_can_be_demoted
+0.38s call     tests/test_excel_guard.py::test_zip_bomb_rejected_before_expansion
+0.37s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-admin]
+0.37s call     tests/test_excel_guard.py::test_excel_parser_propagates_guard_on_bomb
+0.36s call     tests/test_api_auth.py::test_login_rejects_unknown_user
+0.36s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-admin]
+0.36s call     tests/test_mobile_workflows.py::test_manufacturing_save_finalizes_when_quality_ok
+0.36s call     tests/test_mobile_products_pagination.py::test_products_legacy_response_by_default
+0.35s call     tests/test_mobile_products_pagination.py::test_products_page_size_is_server_bounded
+0.34s call     tests/test_roles_admin_ui.py::test_users_save_accepts_custom_role
+0.34s call     tests/test_roles_admin_ui.py::test_delete_custom_role_with_users_is_blocked
+0.34s call     tests/test_mobile_batch.py::test_batch_status_unknown_target_is_400
+0.34s call     tests/test_body_limits.py::test_photo_oversized_rejected
+0.33s call     tests/test_api_auth.py::test_login_rejects_wrong_password
+0.32s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-superadmin]
+0.32s call     tests/test_roles_admin_ui.py::test_rename_custom_role_updates_attributed_users
+0.32s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-superadmin]
+0.30s call     tests/test_mobile_n1_queries.py::test_manufacturing_save_sheet_building_is_not_per_product
+0.29s call     tests/test_body_limits.py::test_photo_bad_signature_rejected
+0.28s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-superadmin]
+0.27s call     tests/test_mobile_workflows.py::test_manufacturing_stock_missing_items_is_400
+0.27s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-superadmin]
+0.27s call     tests/test_roles_admin_ui.py::test_users_page_lists_custom_roles_in_selector
+0.26s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-superadmin]
+0.26s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-superadmin]
+0.26s call     tests/test_mobile_resolve_token.py::test_resolve_token_trashed_product
+0.26s call     tests/test_roles_admin_ui.py::test_role_mutations_are_logged
+0.26s call     tests/test_mobile_logistique.py::test_mobile_logistique_context_exposes_displayed_fields
+0.26s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-superadmin]
+0.26s call     tests/test_mobile_workflows.py::test_manufacturing_stock_moves_finished_product
+0.26s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-superadmin]
+0.25s call     tests/test_mobile_products_pagination.py::test_products_cursor_paginates_without_gap_or_overlap
+0.25s call     tests/test_delivery_note_photos.py::test_mobile_upload_and_web_serve
+0.25s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-admin]
+0.24s call     tests/test_mobile_references_contract.py::test_scan_check_exposes_reference_fields_when_assigned
+0.24s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-superadmin]
+0.24s call     tests/test_mobile_products_pagination.py::test_cursor_invalidated_by_filter_change
+0.24s call     tests/test_mobile_batch.py::test_batch_return_sav_transitions_shipped_products
+0.24s call     tests/test_mobile_idempotency.py::test_replay_returns_identical_response
+0.24s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-admin]
+0.24s call     tests/test_user_bug_reports.py::test_link_to_missing_bug_redirects_with_message_not_500
+0.24s call     tests/test_mobile_workflows.py::test_manufacturing_save_missing_dates_collects_error
+0.24s call     tests/test_mobile_logistique.py::test_mobile_logistique_context_exposes_subensemble_specific_fields
+0.24s call     tests/test_mobile_logistique.py::test_mobile_ship_delivery_note_with_products_and_bundle
+0.24s call     tests/test_mobile_references_contract.py::test_save_requires_reference_when_subset_has_references
+0.24s call     tests/test_mobile_workflows.py::test_manufacturing_stock_rejects_wrong_status
+0.24s call     tests/test_rbac_permissions_routes.py::test_custom_role_without_legacy_permission_denied_everywhere
+0.24s call     tests/test_mobile_references_contract.py::test_save_rejects_reference_from_other_subset
+0.24s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-superadmin]
+0.24s call     tests/test_portal_isolation.py::test_portal_web_package_never_imports_main_database_or_intranet_routes
+0.24s call     tests/test_products_export_print.py::test_export_respects_reference_and_type_and_search
+0.24s call     tests/test_mobile_references_contract.py::test_scan_check_reference_fields_present_but_empty_when_unknown
+0.24s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-operateur]
+0.24s call     tests/test_mobile_logistique.py::test_mobile_logistique_context_client_options_from_registry
+0.24s call     tests/test_rbac_permission_templates.py::test_admin_search_shows_modify_not_fill
+0.24s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-superadmin]
+0.23s call     tests/test_mobile_products_pagination.py::test_cursor_tampered_is_rejected
+0.23s call     tests/test_user_bug_reports.py::test_superadmin_can_link_report_to_bug
+0.23s call     tests/test_roles_admin_ui.py::test_delete_custom_role_without_users
+0.23s call     tests/test_mobile_workflows.py::test_scan_check_no_overwrite_warning_when_pristine
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-superadmin]
+0.23s call     tests/test_mobile_idempotency.py::test_same_key_different_payload_conflicts
+0.23s call     tests/test_mobile_workflows.py::test_scan_check_non_conforming_next_action
+0.23s call     tests/test_mobile_batch.py::test_batch_status_one_invalid_writes_nothing
+0.23s call     tests/test_mobile_workflows.py::test_quality_save_missing_items_is_400
+0.23s call     tests/test_mobile_workflows.py::test_manufacturing_save_missing_items_is_400
+0.23s call     tests/test_user_bug_reports.py::test_operateur_can_submit_report
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-superadmin]
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-admin]
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-superadmin]
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-superadmin]
+0.23s call     tests/test_products_export_print.py::test_export_respects_family_filter
+0.23s call     tests/test_mobile_references_contract.py::test_save_409_when_subset_has_no_active_reference
+0.23s call     tests/test_mobile_workflows.py::test_manufacturing_context_shape
+0.23s call     tests/test_mobile_idempotency.py::test_missing_key_runs_without_persistence
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-operateur]
+0.23s call     tests/test_mobile_references_contract.py::test_save_archived_reference_still_counts_as_no_active
+0.23s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-operateur]
+0.23s call     tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[operateur]
+0.23s call     tests/test_mobile_resolve_token.py::test_resolve_token_unknown
+0.23s call     tests/test_product_save_route_wiring.py::test_mobile_product_save_builds_normalized_command
+0.22s call     tests/test_mobile_resolve_token.py::test_resolve_token_invalid_format
+0.22s call     tests/test_mobile_idempotency.py::test_expired_key_is_refused
+0.22s call     tests/test_user_bug_reports.py::test_operateur_cannot_access_admin_reports_page
+0.22s call     tests/test_mobile_resolve_token.py::test_resolve_token_success
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-operateur]
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-operateur]
+0.22s call     tests/test_mobile_workflows.py::test_scan_check_warns_when_status_advanced
+0.22s call     tests/test_roles_admin_ui.py::test_system_role_name_cannot_be_changed_but_permissions_can
+0.22s call     tests/test_mobile_idempotency.py::test_non_uuid_key_is_rejected
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-operateur]
+0.22s call     tests/test_security_events.py::test_superadmin_can_resolve_event
+0.22s call     tests/test_mobile_batch.py::test_scan_check_shipped_exposes_secondary_actions
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-admin]
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-operateur]
+0.22s call     tests/test_integrations_foundation.py::test_env_example_documents_integration_flags_disabled
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-superadmin]
+0.22s call     tests/test_rbac_permission_templates.py::test_operateur_search_shows_fill_sheet_not_modify
+0.22s call     tests/test_mobile_batch.py::test_batch_scan_check_empty_items_is_400
+0.22s call     tests/test_mobile_workflows.py::test_quality_save_unassigned_product_is_rejected
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-operateur]
+0.22s call     tests/test_mobile_workflows.py::test_scan_check_warns_when_quality_recorded
+0.22s call     tests/test_user_bug_reports.py::test_superadmin_can_access_admin_reports_page
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-superadmin]
+0.22s call     tests/test_products_export_print.py::test_export_follows_custom_column_config
+0.22s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-operateur]
+0.22s call     tests/test_mobile_workflows.py::test_scan_check_unknown_serial
+0.22s call     tests/test_roles_admin_ui.py::test_create_role_with_permissions
+0.22s call     tests/test_mobile_workflows.py::test_scan_check_unassigned_needs_product_type
+0.22s call     tests/test_mobile_references_contract.py::test_login_session_exposes_reference_cascade
+0.22s call     tests/test_rbac_permission_templates.py::test_operateur_dashboard_hides_all_admin_blocks
+0.22s call     tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[superadmin]
+0.21s call     tests/test_mobile_products_pagination.py::test_products_last_page_has_more_false
+0.21s call     tests/test_security_events.py::test_operateur_still_gets_403_on_superadmin_route
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-admin]
+0.21s call     tests/test_rbac_permissions_routes.py::test_custom_role_web_access_follows_permissions
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-operateur]
+0.21s call     tests/test_rbac_permissions_routes.py::test_operateur_non_regression_web
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-superadmin]
+0.21s call     tests/test_mobile_batch.py::test_batch_status_all_valid_applies
+0.21s call     tests/test_roles_admin_ui.py::test_superadmin_role_is_fully_locked
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-superadmin]
+0.21s call     tests/test_security_events.py::test_operateur_cannot_access_security_events_page
+0.21s call     tests/test_mobile_workflows.py::test_scan_check_empty_serial_is_400
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-admin]
+0.21s call     tests/test_rbac_permission_templates.py::test_custom_role_with_journal_consulter_sees_bugs_nav_link
+0.21s call     tests/test_roles_admin_ui.py::test_system_role_cannot_be_deleted
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-operateur]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-operateur]
+0.21s call     tests/test_mobile_batch.py::test_batch_return_sav_rejects_non_shipped_all_or_nothing
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-operateur]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-operateur]
+0.21s call     tests/test_rbac_permission_templates.py::test_admin_and_superadmin_dashboard_show_focus_settings
+0.21s call     tests/test_products_export_print.py::test_export_enriches_reference_and_excludes_action_column
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-operateur]
+0.21s call     tests/test_mobile_references_contract.py::test_login_session_excludes_archived_reference
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_anti_lockout_superadmin_role_undeletable_replayed
+0.21s call     tests/test_security_events.py::test_superadmin_can_access_security_events_page
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-admin]
+0.21s call     tests/test_rbac_permission_templates.py::test_custom_role_with_libelles_editer_gets_inline_edit
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-superadmin]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-operateur]
+0.21s call     tests/test_roles_admin_ui.py::test_last_superadmin_cannot_be_demoted
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_products_create_dynamic_guard_free_creation
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-admin]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-superadmin]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-admin]
+0.21s call     tests/test_products_import_removed.py::test_legacy_php_redirect_falls_back_gracefully
+0.21s call     tests/test_rbac_permission_templates.py::test_custom_role_with_only_qc_administrer_sees_only_qc_panel
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-superadmin]
+0.21s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-admin]
+0.21s call     tests/test_roles_admin_ui.py::test_roles_page_forbidden_for_admin_and_operateur
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-superadmin]
+0.20s call     tests/test_legacy_migrations.py::test_legacy_chain_head_is_readable
+0.20s call     tests/test_body_limits.py::test_413_with_log_events_true_logs_a_security_event_with_route
+0.20s call     tests/test_rbac_permissions_routes.py::test_admin_non_regression_web
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-operateur]
+0.20s call     tests/test_rbac_permission_templates.py::test_mobile_login_payload_has_additive_rbac_fields
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_products_create_dynamic_guard_scanned_serial
+0.20s call     tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_anti_lockout_last_superadmin_replayed
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-superadmin]
+0.20s call     tests/test_mobile_batch.py::test_batch_scan_check_partial_results_preserve_order
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-superadmin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-admin]
+0.20s call     tests/test_rbac_permissions_routes.py::test_permission_denied_is_logged
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-superadmin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-admin]
+0.20s call     tests/test_rbac_permissions_routes.py::test_custom_role_mobile_api_permission_enforced
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-operateur]
+0.20s call     tests/test_mobile_products_pagination.py::test_login_advertises_pagination_capability
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-superadmin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-operateur]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-operateur]
+0.20s call     tests/test_products_import_removed.py::test_get_products_import_is_404
+0.20s call     tests/test_products_import_removed.py::test_post_products_import_is_404
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-operateur]
+0.20s call     tests/test_bundle_public_token.py::test_serial_for_public_token_resolves
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-admin]
+0.20s call     tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_correct_credentials_pass_before_limit
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-superadmin]
+0.20s call     tests/test_roles_admin_ui.py::test_roles_page_accessible_for_superadmin
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-admin]
+0.20s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-admin]
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-operateur]
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-operateur]
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-superadmin]
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-admin]
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-operateur]
+0.19s call     tests/test_rbac_permissions_routes.py::test_custom_role_with_mobile_access_can_login
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-operateur]
+0.19s call     tests/test_rbac_permission_templates.py::test_mobile_me_payload_also_has_additive_fields
+0.19s call     tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-admin]
+0.19s call     tests/test_rbac_permission_templates.py::test_mobile_login_custom_role_permissions_reflect_seed
+0.19s call     tests/test_rbac_permissions_routes.py::test_custom_role_without_mobile_access_is_refused
+0.19s call     tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_response_identical_unknown_and_wrong_password
+0.18s call     tests/test_rbac_permission_templates.py::test_mobile_login_payload_superadmin_flag_and_all_permissions
+0.18s call     tests/test_easter_egg_isolation.py::test_public_sources_contain_no_easter_egg_reference
+0.18s setup    tests/test_catalog_import.py::test_import_page_requires_superadmin_not_just_admin
+0.18s call     tests/test_labels_geometry.py::test_module_size_validation
+0.18s call     tests/test_lot6_audit.py::test_verify_password_or_dummy_rejects_wrong_password
+0.17s call     tests/test_lot6_audit.py::test_verify_password_or_dummy_rejects_unknown_account_without_raising
+0.17s call     tests/test_lot6_audit.py::test_verify_password_or_dummy_accepts_correct_password
+0.17s call     tests/test_backup_compose.py::test_backup_service_keeps_global_hardening
+0.15s setup    tests/test_application_logistique_ship_route.py::test_web_ship_route_blocks_without_order_number
+0.14s call     tests/test_catalog_import.py::test_excel_parser_normalizes_headers_and_reads_rows
+0.13s setup    tests/test_application_manufacturing.py::test_creer_bundle_fin_fab_groups_and_stocks
+0.13s call     tests/test_application_manufacturing.py::test_mettre_en_stock_rejects_incomplete_sheet
+0.12s call     tests/test_backup_compose.py::test_backup_service_mounts_expected_targets
+0.12s call     tests/test_portal_isolation.py::test_toutes_les_routes_protegees_acceptent_une_session_valide
+0.11s call     tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[bundle]
+0.11s call     tests/test_mirror_migrations.py::test_mirror_chain_head_is_delivery_notes
+0.11s call     tests/test_facturation.py::test_ship_stamps_order_number
+0.11s call     tests/test_delivery_notes.py::test_bundle_stock_helpers
+0.10s call     tests/test_delivery_note_photos.py::test_repo_validation_and_crud
+0.10s call     tests/test_error_log_context.py::test_persist_error_enriches_user_and_context
+0.10s call     tests/test_delivery_notes.py::test_repository_no_entries_returns_none
+0.10s call     tests/test_delivery_notes.py::test_repository_create_search_find_delete
+0.10s call     tests/test_products_export_print.py::test_iter_export_cells_is_lazy_generator
+0.10s call     tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[delivery_note]
+0.10s call     tests/test_manufacturing_sheets.py::test_repository_create_search_find_delete
+0.09s call     tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[manufacturing_sheet]
+0.09s call     tests/test_easter_egg_isolation.py::test_intranet_serves_internal_easter_egg_assets
+0.09s setup    tests/test_api_product.py::test_admin_scan_after_login_returns_status_payload
+0.09s call     tests/test_manufacturing_sheets.py::test_repository_no_entries_returns_none
+0.09s call     tests/test_error_log_context.py::test_resolve_user_context_fills_username_and_role
+0.09s setup    tests/test_api_auth.py::test_login_success_returns_session_payload
+0.08s setup    tests/test_body_limits.py::test_413_with_log_events_true_logs_a_security_event_with_route
+0.08s call     tests/test_application_manufacturing.py::test_creer_bundle_fin_fab_groups_and_stocks
+0.08s setup    tests/test_application_manufacturing.py::test_mettre_en_stock_moves_finished_product
+0.08s setup    tests/test_body_limits.py::test_413_with_log_events_false_never_logs
+0.08s setup    tests/test_bundle_public_token.py::test_each_bundle_gets_a_distinct_token
+0.07s call     tests/test_legacy_import.py::test_public_main_never_reaches_legacy_database_or_routes
+0.07s setup    tests/test_body_limits.py::test_login_normal_body_not_blocked
+0.07s setup    tests/test_application_logistique_expedier.py::test_expedier_produits_ignores_unknown_serial
+0.07s call     tests/test_api_product.py::test_product_requires_serial
+0.07s call     tests/test_portal_isolation.py::test_public_main_never_imports_main_database_or_intranet_routes
+0.07s setup    tests/test_catalog_import.py::test_import_rejects_unsupported_extension
+0.07s call     tests/test_application_manufacturing.py::test_mettre_en_stock_moves_finished_product
+0.06s setup    tests/test_body_limits.py::test_photo_oversized_rejected
+0.06s call     tests/test_labels_geometry.py::test_long_product_name_does_not_raise_and_renders
+0.06s setup    tests/test_application_manufacturing.py::test_supprimer_fiche_fabrication_absent_returns_none
+0.06s setup    tests/test_application_manufacturing.py::test_creer_bundle_fin_fab_no_eligible_product
+0.06s setup    tests/test_mobile_workflows.py::test_quality_context_shape
+0.06s call     tests/test_backup_compose.py::test_no_other_service_gains_capabilities
+0.06s call     tests/test_easter_egg_isolation.py::test_public_home_has_no_easter_egg_reference
+0.06s setup    tests/test_mobile_logistique.py::test_mobile_manufacturing_bundle_stocks_without_shipping
+0.06s call     tests/test_portal_web_catalog.py::test_bl_liste_les_bons_visibles
+0.06s setup    tests/test_api_product.py::test_product_serial_is_normalized_to_uppercase
+0.06s call     tests/test_body_limits.py::test_413_with_log_events_false_never_logs
+0.06s setup    tests/test_application_manufacturing.py::test_mettre_en_stock_rejects_incomplete_sheet
+0.06s call     tests/test_portal_web_catalog.py::test_parcours_liste_produits_puis_fiche
+0.06s call     tests/test_backup_compose.py::test_backup_script_fails_fast_when_backups_unwritable
+0.05s setup    tests/test_api_auth.py::test_login_then_me_and_logout_flow
+0.05s setup    tests/test_catalog_import.py::test_import_link_hidden_for_admin_visible_for_superadmin
+0.05s setup    tests/test_catalog_import.py::test_import_page_accessible_to_superadmin
+0.05s setup    tests/test_api_product.py::test_product_rejects_invalid_serial
+0.05s setup    tests/test_rbac_permission_templates.py::test_nav_regles_donnees_groups_non_regression
+0.05s setup    tests/test_api_auth.py::test_me_requires_authentication
+0.05s call     tests/test_backup_compose.py::test_backup_service_reintroduces_only_dac_override
+0.05s call     tests/test_body_limits.py::test_login_rejects_oversized_json
+0.05s setup    tests/test_body_limits.py::test_login_rejects_oversized_json
+0.05s setup    tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/static/media/t-rex.gif]
+0.05s setup    tests/test_api_auth.py::test_login_rejects_wrong_password
+0.05s setup    tests/test_rbac_permission_templates.py::test_nav_administration_group_only_for_superadmin
+0.05s setup    tests/test_api_product.py::test_product_requires_serial
+0.05s setup    tests/test_api_product.py::test_product_known_serial_returns_public_fields
+0.05s call     tests/test_portal_web_auth.py::test_aucune_route_client_dans_openapi
+0.05s setup    tests/test_body_limits.py::test_photo_bad_signature_rejected
+0.04s setup    tests/test_system_events.py::test_record_system_event_dedup_key_none_groups_with_legacy
+0.04s setup    tests/test_api_product.py::test_admin_scan_requires_authentication
+0.04s setup    tests/test_manufacturing_sheets.py::test_validation_creates_sheet
+0.04s setup    tests/test_bundle_public_token.py::test_serial_for_public_token_resolves
+0.04s setup    tests/test_error_log_journal.py::test_admin_cannot_access_bugs_page
+0.04s setup    tests/test_mobile_workflows.py::test_quality_context_requires_auth
+0.04s setup    tests/test_api_product.py::test_product_unknown_serial_returns_not_found
+0.04s setup    tests/test_application_logistique_expedier.py::test_expedier_produits_ships_and_commits
+0.04s call     tests/test_portal_web_auth.py::test_rate_limit_par_identifiant_independant_de_l_ip
+0.04s setup    tests/test_body_limits.py::test_photo_valid_png_accepted
+0.04s call     tests/test_manufacturing_sheets.py::test_pdf_generation_from_snapshot
+0.04s setup    tests/test_application_logistique_ship_route.py::test_web_ship_route_ships_selected_product
+0.04s setup    tests/test_bundle_public_token.py::test_public_token_for_resolves
+0.04s setup    tests/test_backup_watchdog.py::test_missing_directory_is_silent
+0.04s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-admin]
+0.04s call     tests/test_mobile_workflows.py::test_quality_context_requires_auth
+0.04s call     tests/test_module_shadowing_guard.py::test_aucun_module_shadowe_par_un_paquet_homonyme
+0.04s setup    tests/test_mobile_products_pagination.py::test_cursor_invalidated_by_filter_change
+0.04s call     tests/test_catalog_import.py::test_import_mixed_creates_present_and_rejected
+0.03s setup    tests/test_user_bug_reports.py::test_repository_purge_all
+0.03s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/purge-occurrences-data4]
+0.03s setup    tests/test_api_auth.py::test_login_rejects_unknown_user
+0.03s call     tests/test_catalog_import.py::test_excel_parser_skips_blank_rows_and_handles_numeric_cells
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-superadmin]
+0.03s call     tests/test_catalog_import.py::test_import_multi_sous_ensembles_attaches_correct_category
+0.03s setup    tests/test_product_field_reference_scope.py::test_specific_fields_reference_aware
+0.03s call     tests/test_portal_web_auth.py::test_changement_succes_rotation_et_ancienne_session_morte
+0.03s setup    tests/test_product_field_reference_scope.py::test_three_scopes_resolution
+0.03s setup    tests/test_mobile_batch.py::test_batch_scan_check_empty_items_is_400
+0.03s setup    tests/test_clients_routes.py::test_create_client_then_appears
+0.03s setup    tests/test_mobile_resolve_token.py::test_resolve_token_trashed_product
+0.03s call     tests/test_portal_web_catalog.py::test_detail_bl_rendu_avec_lien_produit_par_id_opaque
+0.03s call     tests/test_portal_web_catalog.py::test_produits_liste_les_series_accessibles_uniquement
+0.03s setup    tests/test_bundle_public_token.py::test_create_bundle_assigns_opaque_token
+0.03s setup    tests/test_quality_rule_reference_scope.py::test_reference_rules_add_to_subset
+0.03s setup    tests/test_mobile_workflows.py::test_manufacturing_stock_missing_items_is_400
+0.03s setup    tests/test_mobile_workflows.py::test_manufacturing_stock_rejects_wrong_status
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-operateur]
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-superadmin]
+0.03s setup    tests/test_roles_admin_ui.py::test_role_mutations_are_logged
+0.03s call     tests/test_error_log_journal.py::test_anonymous_redirected_from_bugs_page
+0.03s setup    tests/test_quality_rule_reference_scope.py::test_reference_rule_carries_parent_and_target_key
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-operateur]
+0.03s setup    tests/test_catalog_import.py::test_import_link_follows_permission_for_custom_roles
+0.03s setup    tests/test_delivery_note_photos.py::test_repo_validation_and_crud
+0.03s call     tests/test_portal_web_auth.py::test_rate_limit_ip_sur_la_connexion
+0.03s call     tests/test_architecture_garde_fous.py::test_zero_transaction_en_presentation
+0.03s setup    tests/test_roles_admin_ui.py::test_superadmin_role_is_fully_locked
+0.03s setup    tests/test_clients.py::test_resolve_and_sav_index
+0.03s call     tests/test_error_log_grouping.py::test_same_exception_grouped_single_group_n_occurrences
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-admin]
+0.03s setup    tests/test_product_field_reference_scope.py::test_reference_field_carries_parent_category
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-superadmin]
+0.03s call     tests/test_body_limits.py::test_body_under_cap_passes
+0.03s setup    tests/test_clients.py::test_name_is_unique_case_insensitive
+0.03s setup    tests/test_qc_reference_rules_ui.py::test_live_added_controls_persist_on_save
+0.03s call     tests/test_portal_migrations.py::test_portal_chain_head_is_readable
+0.03s call     tests/test_portal_web_auth.py::test_changement_csrf_lie_a_la_session_pas_reutilisable
+0.03s setup    tests/test_load_c7.py::test_charge_import_catalogue
+0.03s call     tests/test_body_limits.py::test_chunked_body_without_content_length_rejected
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-operateur]
+0.03s setup    tests/test_error_log_workflow.py::test_resolve_with_comment_and_version
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-admin]
+0.03s setup    tests/test_error_log_journal.py::test_backward_compat_old_row_without_lot1_fields
+0.03s setup    tests/test_quality_rule_reference_scope.py::test_reference_delete_blocked_by_scoped_rule
+0.03s setup    tests/test_reference_search_filter.py::test_products_search_by_reference_designation
+0.03s setup    tests/test_quality_rule_reference_scope.py::test_empty_subset_has_no_default_and_passes
+0.03s setup    tests/test_serials_generate_route.py::test_generate_without_prefix_creates_simple_sequential
+0.03s setup    tests/test_mobile_products_pagination.py::test_cursor_tampered_is_rejected
+0.03s setup    tests/test_error_log_workflow.py::test_filter_by_status_and_version
+0.03s setup    tests/test_easter_egg_isolation.py::test_intranet_anonymous_pages_do_not_load_easter_egg
+0.03s setup    tests/test_serials_generations_route.py::test_generations_page_paginates_antichronological
+0.03s setup    tests/test_facturation.py::test_facturation_view_lists_and_filters
+0.03s setup    tests/test_clients_routes.py::test_page_renders_with_address_column
+0.03s setup    tests/test_mobile_workflows.py::test_scan_check_empty_serial_is_400
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-superadmin]
+0.03s setup    tests/test_user_bug_reports.py::test_anonymous_redirected_from_report_form
+0.03s setup    tests/test_delivery_notes.py::test_bundle_stock_helpers
+0.03s setup    tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_response_identical_unknown_and_wrong_password
+0.03s call     tests/test_portal_web_search.py::test_fiche_bundle_liens_coupes_et_colonne_piegee_absente
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-superadmin]
+0.03s setup    tests/test_clients.py::test_names_only_active
+0.03s setup    tests/test_error_log_workflow.py::test_combined_filters
+0.03s setup    tests/test_mobile_resolve_token.py::test_resolve_token_unknown
+0.03s setup    tests/test_mobile_workflows.py::test_manufacturing_save_finalizes_when_quality_ok
+0.03s setup    tests/test_reference_repository.py::test_delete_unused_ok_but_blocked_when_used
+0.03s setup    tests/test_quality_history.py::test_delete_history_cascades_serial
+0.03s setup    tests/test_web_smoke.py::test_home_page_renders_login_form
+0.03s setup    tests/test_error_log_workflow.py::test_sort_by_last_seen
+0.03s setup    tests/test_mobile_references_contract.py::test_save_requires_reference_when_subset_has_references
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-admin]
+0.03s setup    tests/test_rbac_non_regression_matrix.py::test_d5_produits_importer_refused_for_all_seeded_roles
+0.03s setup    tests/test_mobile_workflows.py::test_quality_save_missing_items_is_400
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-admin]
+0.02s setup    tests/test_easter_egg_isolation.py::test_intranet_serves_internal_easter_egg_assets
+0.02s setup    tests/test_product_field_reference_scope.py::test_manufacturing_sheet_fields_include_reference_scope
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-admin]
+0.02s setup    tests/test_error_log_workflow.py::test_mark_duplicate_valid_target
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_list-operateur]
+0.02s setup    tests/test_nameplate.py::test_identity_form_persists
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-superadmin]
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_unassigned_needs_product_type
+0.02s setup    tests/test_catalog_import.py::test_import_csv_end_to_end_creates_reference
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_warns_when_quality_recorded
+0.02s setup    tests/test_backup_watchdog.py::test_fresh_dump_is_silent
+0.02s call     tests/test_system_events.py::test_record_system_event_groups_by_category
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-superadmin]
+0.02s setup    tests/test_security_events.py::test_record_security_event_end_to_end_via_persist
+0.02s setup    tests/test_error_log_workflow.py::test_sort_by_occurrences
+0.02s setup    tests/test_error_log_workflow.py::test_mark_duplicate_rejects_missing_target
+0.02s setup    tests/test_error_log_grouping.py::test_different_fingerprints_distinct_groups
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-admin]
+0.02s setup    tests/test_security_events.py::test_record_security_event_redacts_metadata_and_message
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-operateur]
+0.02s setup    tests/test_error_log_workflow.py::test_reopen_clears_ignored_and_duplicate_state
+0.02s setup    tests/test_product_field_reference_scope.py::test_reference_delete_blocked_by_scoped_field
+0.02s setup    tests/test_rbac_permission_templates.py::test_admin_search_shows_modify_not_fill
+0.02s setup    tests/test_error_log_journal.py::test_operateur_cannot_access_bugs_page
+0.02s call     tests/test_error_log_workflow.py::test_filter_by_status_and_version
+0.02s call     tests/test_portal_web_auth.py::test_logout_revoque_efface_le_cookie_et_protege_par_csrf
+0.02s setup    tests/test_error_log_workflow.py::test_mark_duplicate_rejects_self
+0.02s setup    tests/test_mobile_references_contract.py::test_save_409_when_subset_has_no_active_reference
+0.02s setup    tests/test_security_events.py::test_record_security_event_works_without_request
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/purge-resolved-data5]
+0.02s setup    tests/test_quality_candidates.py::test_quality_candidates_excludes_missing_and_deleted_and_ok
+0.02s setup    tests/test_rbac_permissions_routes.py::test_operateur_non_regression_web
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-superadmin]
+0.02s setup    tests/test_clients.py::test_create_with_address_and_optional_email
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-admin]
+0.02s setup    tests/test_error_log_workflow.py::test_dashboard_counters
+0.02s setup    tests/test_reference_search_filter.py::test_stock_passed_and_failed_lists_filter_by_reference
+0.02s setup    tests/test_rbac_permission_templates.py::test_mobile_login_custom_role_permissions_reflect_seed
+0.02s setup    tests/test_delivery_note_photos.py::test_mobile_upload_and_web_serve
+0.02s setup    tests/test_mobile_idempotency.py::test_non_uuid_key_is_rejected
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-superadmin]
+0.02s setup    tests/test_mobile_references_contract.py::test_scan_check_exposes_reference_fields_when_assigned
+0.02s setup    tests/test_roles_admin_ui.py::test_system_role_cannot_be_deleted
+0.02s call     tests/test_portal_isolation.py::test_toutes_les_routes_protegees_refusent_un_visiteur_sans_session
+0.02s setup    tests/test_mobile_logistique_specific.py::test_specific_fields_by_serial_maps_and_shares_for_homogeneous_lot
+0.02s setup    tests/test_error_log_workflow.py::test_ignore_with_reason
+0.02s call     tests/test_error_log_grouping.py::test_persist_error_groups_end_to_end
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-admin]
+0.02s setup    tests/test_reference_search_filter.py::test_products_filter_by_reference_id
+0.02s setup    tests/test_mobile_products_pagination.py::test_products_last_page_has_more_false
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_export-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-admin]
+0.02s call     tests/test_error_log_workflow.py::test_combined_filters
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-operateur]
+0.02s call     tests/test_portal_web_auth.py::test_rejeu_cookie_revoque_apres_logout_refuse
+0.02s setup    tests/test_roles_admin_ui.py::test_users_save_accepts_custom_role
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-operateur]
+0.02s setup    tests/test_error_log_workflow.py::test_mark_in_progress
+0.02s setup    tests/test_login_ratelimit.py::TestWebLoginRateLimit::test_web_spray_blocked_by_ip_limit
+0.02s call     tests/test_portal_web_auth.py::test_rate_limit_changement_par_session
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-operateur]
+0.02s setup    tests/test_mobile_batch.py::test_batch_scan_check_partial_results_preserve_order
+0.02s setup    tests/test_load_c7.py::test_charge_pagination_mobile_page_50_sur_10k
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-admin]
+0.02s setup    tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_correct_credentials_pass_before_limit
+0.02s setup    tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[operateur]
+0.02s setup    tests/test_roles_admin_ui.py::test_roles_page_accessible_for_superadmin
+0.02s setup    tests/test_rbac_permissions_routes.py::test_permission_denied_is_logged
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-admin]
+0.02s setup    tests/test_login_ratelimit.py::TestWebLoginRateLimit::test_web_blocked_after_user_max_failures
+0.02s setup    tests/test_roles_admin_ui.py::test_rename_custom_role_updates_attributed_users
+0.02s setup    tests/test_mobile_workflows.py::test_manufacturing_save_missing_items_is_400
+0.02s setup    tests/test_mobile_references_contract.py::test_save_rejects_reference_from_other_subset
+0.02s setup    tests/test_rbac_permission_templates.py::test_mobile_login_payload_superadmin_flag_and_all_permissions
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_d5_legacy_administrer_refused_for_all_seeded_roles
+0.02s setup    tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_spray_blocked_by_ip_limit
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-superadmin]
+0.02s setup    tests/test_user_bug_reports.py::test_repository_filter_by_status
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[admin_dashboard-operateur]
+0.02s setup    tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[delivery_note]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-operateur]
+0.02s setup    tests/test_serials_generations_route.py::test_generations_page_requires_admin_role
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-superadmin]
+0.02s setup    tests/test_system_events.py::test_record_system_event_distinct_categories_distinct_groups
+0.02s call     tests/test_api_product.py::test_product_serial_is_normalized_to_uppercase
+0.02s call     tests/test_body_limits.py::test_content_length_over_cap_rejected
+0.02s setup    tests/test_rbac_permission_templates.py::test_mobile_me_payload_also_has_additive_fields
+0.02s setup    tests/test_facturation.py::test_mark_invoiced_bulk
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-admin]
+0.02s setup    tests/test_mobile_idempotency.py::test_replay_returns_identical_response
+0.02s setup    tests/test_rbac_permission_templates.py::test_admin_and_superadmin_dashboard_show_qc_cleanup_panel
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[portal_admin-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-superadmin]
+0.02s setup    tests/test_rbac_permission_templates.py::test_custom_role_with_journal_consulter_sees_bugs_nav_link
+0.02s setup    tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_blocked_after_user_max_failures
+0.02s setup    tests/test_mobile_products_pagination.py::test_login_advertises_pagination_capability
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-admin]
+0.02s call     tests/test_portal_web_search.py::test_search_rate_limit_reponse_generique_meme_pour_un_droit_valide
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_create_free-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[serials_manage-operateur]
+0.02s setup    tests/test_mobile_resolve_token.py::test_resolve_token_requires_auth
+0.02s setup    tests/test_mobile_logistique.py::test_mobile_logistique_context_exposes_displayed_fields
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_trash-operateur]
+0.02s setup    tests/test_reference_catalog_service.py::test_add_reference_via_service
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-operateur]
+0.02s setup    tests/test_mobile_logistique_specific.py::test_logistique_fields_without_subensemble_returns_base
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-operateur]
+0.02s setup    tests/test_reference_repository.py::test_set_active_archives_from_default_list
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_index-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-admin]
+0.02s setup    tests/test_reference_search_filter.py::test_products_reference_search_ignores_unassigned
+0.02s setup    tests/test_delivery_notes.py::test_logistique_specific_fields_prerendered_and_tagged_for_live
+0.02s call     tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_sheet_delete-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[bugs_journal-operateur]
+0.02s setup    tests/test_mobile_logistique_specific.py::test_logistique_fields_add_active_logistique_specific
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_interface-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_anti_lockout_superadmin_role_undeletable_replayed
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[logistique_bundle_delete-admin]
+0.02s setup    tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[manufacturing_sheet]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[user_bug_reports-admin]
+0.02s setup    tests/test_reference_repository.py::test_by_code_and_by_id
+0.02s call     tests/test_catalog_import.py::test_excel_parser_empty_sheet_returns_empty_list
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-superadmin]
+0.02s setup    tests/test_system_events.py::test_record_system_event_groups_by_category
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_mirror_sync-superadmin]
+0.02s setup    tests/test_mobile_idempotency.py::test_missing_key_runs_without_persistence
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[shortcuts-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-operateur]
+0.02s setup    tests/test_rbac_permission_templates.py::test_custom_role_with_libelles_editer_gets_inline_edit
+0.02s setup    tests/test_login_ratelimit.py::TestMobileLoginRateLimit::test_rate_limit_error_key
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_history_delete-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_quality_controls-superadmin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_consult-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_anti_lockout_last_superadmin_replayed
+0.02s setup    tests/test_rbac_permission_templates.py::test_admin_and_superadmin_dashboard_show_focus_settings
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_index-superadmin]
+0.02s setup    tests/test_security_events.py::test_csrf_still_refuses_without_token
+0.02s setup    tests/test_quality_candidates.py::test_quality_candidates_includes_product_with_non_ok_qc
+0.02s setup    tests/test_rbac_permission_templates.py::test_operateur_dashboard_hides_all_admin_blocks
+0.02s call     tests/test_portal_web_auth.py::test_espace_avec_session_et_en_tetes_no_store_partout
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[quality_procedure_pdf-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_products_create_dynamic_guard_free_creation
+0.02s setup    tests/test_mobile_resolve_token.py::test_resolve_token_success
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-operateur]
+0.02s setup    tests/test_mobile_logistique.py::test_mobile_ship_delivery_note_with_products_and_bundle
+0.02s setup    tests/test_mobile_resolve_token.py::test_resolve_token_invalid_format
+0.02s setup    tests/test_user_bug_reports.py::test_lier_signalement_none_unlinks
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[facturation-operateur]
+0.02s setup    tests/test_roles_admin_ui.py::test_delete_custom_role_without_users
+0.02s setup    tests/test_rbac_permission_templates.py::test_inline_edit_enabled_for_admin_disabled_for_operateur
+0.02s setup    tests/test_rbac_permissions_routes.py::test_custom_role_with_mobile_access_can_login
+0.02s setup    tests/test_roles_admin_ui.py::test_last_superadmin_cannot_be_demoted
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_products_create_dynamic_guard_scanned_serial
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[users_page-superadmin]
+0.02s setup    tests/test_roles_admin_ui.py::test_create_role_duplicate_name_rejected
+0.02s setup    tests/test_rbac_permission_templates.py::test_mobile_login_payload_has_additive_rbac_fields
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[manufacturing_finish-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_categories_save-superadmin]
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/purge-ignored-data6]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-admin]
+0.02s setup    tests/test_reference_repository.py::test_add_derives_family_and_lists
+0.02s setup    tests/test_roles_admin_ui.py::test_system_role_name_cannot_be_changed_but_permissions_can
+0.02s setup    tests/test_rbac_permission_templates.py::test_operateur_search_shows_fill_sheet_not_modify
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_public_sheet-operateur]
+0.02s setup    tests/test_rbac_permissions_routes.py::test_custom_role_mobile_api_permission_enforced
+0.02s setup    tests/test_roles_admin_ui.py::test_delete_custom_role_with_users_is_blocked
+0.02s setup    tests/test_manufacturing_sheets.py::test_repository_create_search_find_delete
+0.02s setup    tests/test_roles_admin_ui.py::test_second_superadmin_can_be_demoted
+0.02s setup    tests/test_reference_search_filter.py::test_quality_search_by_reference_code
+0.02s setup    tests/test_rbac_permissions_routes.py::test_custom_role_without_legacy_permission_denied_everywhere
+0.02s setup    tests/test_reference_search_filter.py::test_quality_filter_by_reference_id
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_non_conforming_next_action
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[legacy_imports-admin]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_custom_role_end_to_end_web_and_mobile
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[referentiel_import-operateur]
+0.02s setup    tests/test_rbac_permissions_routes.py::test_custom_role_without_mobile_access_is_refused
+0.02s setup    tests/test_reference_catalog_service.py::test_save_attribute_classes_creates_reference_scoped_field
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[products_attributes-operateur]
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_access_denied_permission_logged_and_visible_in_security_events
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[security_events-admin]
+0.02s setup    tests/test_rbac_permissions_routes.py::test_system_roles_still_login_mobile
+0.02s setup    tests/test_user_bug_reports.py::test_link_to_missing_bug_redirects_with_message_not_500
+0.02s setup    tests/test_roles_admin_ui.py::test_users_page_lists_custom_roles_in_selector
+0.02s setup    tests/test_rbac_permission_templates.py::test_custom_role_with_only_qc_administrer_sees_only_qc_panel
+0.02s setup    tests/test_error_log_workflow.py::test_purge_ignored
+0.02s setup    tests/test_mobile_logistique.py::test_mobile_logistique_context_client_options_from_registry
+0.02s setup    tests/test_mobile_references_contract.py::test_save_archived_reference_still_counts_as_no_active
+0.02s setup    tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs/{id}]
+0.02s setup    tests/test_catalog_import.py::test_import_xlsx_end_to_end_creates_reference
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[roles_page-admin]
+0.02s setup    tests/test_user_bug_reports.py::test_operateur_cannot_access_admin_reports_page
+0.02s setup    tests/test_rbac_permissions_routes.py::test_admin_non_regression_web
+0.02s setup    tests/test_mobile_batch.py::test_batch_status_all_valid_applies
+0.02s setup    tests/test_user_bug_reports.py::test_signaler_bug_creates_report
+0.02s setup    tests/test_user_bug_reports.py::test_signaler_bug_redacts_free_text
+0.02s setup    tests/test_mobile_batch.py::test_batch_status_one_invalid_writes_nothing
+0.02s setup    tests/test_serials_generations_route.py::test_generations_page_pagination_controls
+0.02s setup    tests/test_mobile_references_contract.py::test_login_session_exposes_reference_cascade
+0.02s setup    tests/test_reference_search_filter.py::test_products_search_by_reference_code
+0.02s setup    tests/test_delivery_notes.py::test_delivery_note_ships_products_and_bundles
+0.02s setup    tests/test_products_import_removed.py::test_get_products_import_is_404
+0.02s setup    tests/test_reference_catalog_service.py::test_archive_then_delete_reference_via_service
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_warns_when_status_advanced
+0.02s setup    tests/test_quality_history.py::test_history_isolated_by_serial
+0.02s setup    tests/test_rbac_permissions_routes.py::test_custom_role_web_access_follows_permissions
+0.02s setup    tests/test_rbac_non_regression_matrix.py::test_route_permission_matrix[settings_clients-superadmin]
+0.02s setup    tests/test_mobile_batch.py::test_batch_return_sav_transitions_shipped_products
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_requires_auth
+0.02s setup    tests/test_mobile_idempotency.py::test_expired_key_is_refused
+0.02s setup    tests/test_error_log_journal.py::test_reopen_clears_resolver_fields
+0.02s setup    tests/test_roles_admin_ui.py::test_create_role_with_permissions
+0.02s setup    tests/test_roles_admin_ui.py::test_roles_page_forbidden_for_admin_and_operateur
+0.02s setup    tests/test_security_permissions.py::test_superadmin_can_access_users_page
+0.02s setup    tests/test_mobile_references_contract.py::test_scan_check_reference_fields_present_but_empty_when_unknown
+0.02s setup    tests/test_qc_reference_rules_ui.py::test_create_reference_rule_then_resolution_is_cumulative
+0.02s setup    tests/test_mobile_workflows.py::test_manufacturing_context_shape
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/in-progress-data0]
+0.02s setup    tests/test_qc_procedure.py::test_upload_serve_and_delete_procedure_web_and_mobile
+0.02s setup    tests/test_mobile_idempotency.py::test_key_scope_is_per_user
+0.02s setup    tests/test_clients_routes.py::test_live_fragment_returns_partial
+0.02s setup    tests/test_products_export_print.py::test_export_requires_admin_role
+0.02s call     tests/test_system_events.py::test_record_system_event_distinct_categories_distinct_groups
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/ignore-data1]
+0.02s setup    tests/test_repositories.py::test_user_repository_lookup_on_sqlite
+0.02s setup    tests/test_mobile_products_pagination.py::test_products_cursor_paginates_without_gap_or_overlap
+0.02s setup    tests/test_legacy_import.py::test_page_shows_neutral_state_when_legacy_not_configured
+0.02s setup    tests/test_mobile_logistique.py::test_mobile_logistique_context_exposes_subensemble_specific_fields
+0.02s call     tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs/{id}]
+0.02s setup    tests/test_error_log_context.py::test_resolve_user_context_noop_without_user_id
+0.02s setup    tests/test_products_export_print.py::test_export_respects_family_filter
+0.02s setup    tests/test_export_streaming.py::test_export_rows_matches_iter
+0.02s setup    tests/test_mobile_batch.py::test_batch_return_sav_rejects_non_shipped_all_or_nothing
+0.02s setup    tests/test_security_permissions.py::test_sav_email_bypassing_old_check_rejected
+0.02s setup    tests/test_mobile_n1_queries.py::test_manufacturing_save_sheet_building_is_not_per_product
+0.02s setup    tests/test_mobile_batch.py::test_batch_scan_check_rejects_unauthenticated
+0.02s setup    tests/test_mobile_idempotency.py::test_same_key_different_payload_conflicts
+0.02s setup    tests/test_product_save_service.py::test_stock_refused_when_date_or_order_missing
+0.02s call     tests/test_mobile_n1_queries.py::test_values_for_products_is_single_query
+0.02s setup    tests/test_security_permissions.py::test_sav_honeypot_rejected
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_no_overwrite_warning_when_pristine
+0.02s setup    tests/test_security_events.py::test_anonymous_redirected_from_security_events_page
+0.02s call     tests/test_portal_web_search.py::test_fiche_refus_uniforme_inconnu_autre_entreprise_revoque
+0.02s setup    tests/test_error_log_journal.py::test_superadmin_can_access_bugs_page
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/duplicate-data2]
+0.02s setup    tests/test_mobile_products_pagination.py::test_products_page_size_is_server_bounded
+0.02s setup    tests/test_error_log_workflow.py::test_distinct_versions
+0.02s setup    tests/test_product_save_service.py::test_stock_refused_when_quality_not_ready
+0.02s setup    tests/test_error_log_workflow.py::test_list_page_renders_with_filters_and_counters
+0.02s setup    tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs/{id}/report.md]
+0.02s setup    tests/test_mobile_workflows.py::test_manufacturing_save_missing_dates_collects_error
+0.02s setup    tests/test_security_events.py::test_csrf_still_refuses_even_if_security_event_persistence_fails
+0.02s setup    tests/test_system_events.py::test_record_system_event_dedup_key_splits_groups_within_category
+0.02s setup    tests/test_delivery_notes.py::test_repository_create_search_find_delete
+0.02s setup    tests/test_load_c7.py::test_charge_recherche_produits_web_10k
+0.02s setup    tests/test_quality_candidates.py::test_quality_candidates_orders_recent_first_and_respects_limit
+0.02s setup    tests/test_product_save_route_wiring.py::test_mobile_product_save_builds_normalized_command
+0.02s setup    tests/test_reference_repository.py::test_add_rejects_duplicate_code
+0.02s setup    tests/test_error_log_grouping.py::test_persist_error_groups_end_to_end
+0.02s setup    tests/test_reference_repository.py::test_add_rejects_blank_inputs
+0.02s setup    tests/test_error_log_workflow.py::test_superadmin_report_route_returns_markdown
+0.02s setup    tests/test_security_events.py::test_operateur_still_gets_403_on_superadmin_route
+0.02s setup    tests/test_product_save_service.py::test_no_stock_intent_returns_status_unchanged
+0.02s setup    tests/test_mobile_workflows.py::test_quality_save_unassigned_product_is_rejected
+0.02s setup    tests/test_mobile_products_pagination.py::test_products_legacy_response_by_default
+0.02s setup    tests/test_mobile_logistique.py::test_mobile_ship_applies_submitted_system_client
+0.02s setup    tests/test_manufacturing_sheets.py::test_repository_no_entries_returns_none
+0.02s setup    tests/test_products_export_print.py::test_export_respects_reference_and_type_and_search
+0.02s setup    tests/test_security_permissions.py::test_operateur_cannot_access_users_page
+0.02s call     tests/test_reference_search_filter.py::test_stock_passed_and_failed_lists_filter_by_reference
+0.02s setup    tests/test_mobile_workflows.py::test_scan_check_unknown_serial
+0.02s setup    tests/test_mobile_batch.py::test_scan_check_shipped_exposes_secondary_actions
+0.02s setup    tests/test_error_log_workflow.py::test_update_links
+0.02s setup    tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs]
+0.02s setup    tests/test_serials_generations_route.py::test_generations_page_empty_state
+0.02s setup    tests/test_error_log_workflow.py::test_purge_resolved_older_than_days
+0.02s setup    tests/test_serials_generations_route.py::test_generations_page_lists_generation_with_details
+0.02s setup    tests/test_load_c7.py::test_charge_login_intranet_repete
+0.02s setup    tests/test_security_permissions.py::test_csrf_required_on_login
+0.02s setup    tests/test_error_log_workflow.py::test_superadmin_can_mark_in_progress_via_route
+0.02s setup    tests/test_quality_history.py::test_reset_event_label_distinct
+0.02s setup    tests/test_mobile_batch.py::test_batch_status_unknown_target_is_400
+0.02s setup    tests/test_security_events.py::test_repository_filters_by_type_and_severity
+0.02s setup    tests/test_quality_history.py::test_history_captures_and_reads_most_recent_first
+0.02s setup    tests/test_security_events.py::test_repository_trim_disabled_when_zero
+0.02s setup    tests/test_serials_generate_route.py::test_large_generation_keeps_session_cookie_small
+0.02s setup    tests/test_reference_catalog_service.py::test_new_field_options_accepts_plus_valeur_list_and_comma_fallback
+0.02s setup    tests/test_permission_resolver.py::test_permission_map_and_resolver_over_repository
+0.02s setup    tests/test_mobile_references_contract.py::test_login_session_excludes_archived_reference
+0.02s setup    tests/test_reference_catalog_service.py::test_rename_reference_via_service
+0.02s setup    tests/test_mobile_workflows.py::test_manufacturing_stock_moves_finished_product
+0.02s setup    tests/test_products_export_print.py::test_print_truncation_banner
+0.02s setup    tests/test_product_save_service.py::test_stock_refused_when_finish_sheet_missing
+0.02s setup    tests/test_nameplate.py::test_reference_specs_replace_and_render
+0.02s setup    tests/test_document_counters.py::test_serial_not_reused_after_deleting_last[bundle]
+0.02s setup    tests/test_security_events.py::test_repository_set_resolved_and_reopen
+0.02s setup    tests/test_user_bug_reports.py::test_superadmin_can_access_admin_reports_page
+0.02s setup    tests/test_manufacturing_sheets.py::test_finish_bundle_stocks_without_shipping
+0.02s setup    tests/test_delivery_notes.py::test_batch_specific_fields_surface_when_filtered_by_reference
+0.02s setup    tests/test_error_log_grouping.py::test_trim_groups_older_than_days_removes_group_and_occurrences
+0.02s setup    tests/test_public_token_repository.py::test_public_tokens_for_returns_batch_map
+0.02s call     tests/test_portal_web_search.py::test_search_introuvable_redirection_et_message_generiques
+0.02s setup    tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[superadmin]
+0.02s setup    tests/test_clients_routes.py::test_duplicate_name_rejected
+0.02s call     tests/test_catalog_import.py::test_import_does_not_overwrite_existing_designation
+0.02s setup    tests/test_error_log_workflow.py::test_detail_page_renders_all_new_panels
+0.02s setup    tests/test_serials_generate_route.py::test_generate_page_marks_prefix_optional
+0.02s setup    tests/test_products_import_removed.py::test_products_list_has_no_import_button
+0.02s setup    tests/test_user_bug_reports.py::test_superadmin_can_link_report_to_bug
+0.02s setup    tests/test_products_import_removed.py::test_post_products_import_is_404
+0.02s setup    tests/test_security_events.py::test_repository_trim_older_than_days
+0.02s call     tests/test_system_events.py::test_record_system_event_dedup_key_none_groups_with_legacy
+0.02s setup    tests/test_export_streaming.py::test_export_rows_iter_returns_all_rows_across_batches
+0.02s setup    tests/test_product_save_service.py::test_emplacement_stock_keeps_status_when_valid
+0.02s call     tests/test_portal_web_search.py::test_fiche_rate_limit_reponse_generique_meme_pour_un_droit_valide
+0.02s setup    tests/test_reference_repository.py::test_update_renames_with_duplicate_guard
+0.02s setup    tests/test_error_log_grouping.py::test_list_occurrences_returns_details
+0.02s setup    tests/test_products_import_removed.py::test_legacy_php_redirect_falls_back_gracefully
+0.02s setup    tests/test_delivery_notes.py::test_repository_no_entries_returns_none
+0.02s setup    tests/test_security_events.py::test_superadmin_can_resolve_event
+0.02s setup    tests/test_permission_resolver.py::test_resolver_snapshot_ignores_later_db_writes
+0.02s setup    tests/test_error_log_journal.py::test_anonymous_redirected_from_bugs_page
+0.02s setup    tests/test_error_log_context.py::test_resolve_user_context_fills_username_and_role
+0.02s setup    tests/test_manufacturing_sheets.py::test_routes_list_pdf_and_admin_delete
+0.02s setup    tests/test_products_export_print.py::test_iter_export_cells_is_lazy_generator
+0.02s setup    tests/test_products_export_print.py::test_print_renders_filtered_rows
+0.02s call     tests/test_bundle_public_token.py::test_each_bundle_gets_a_distinct_token
+0.02s setup    tests/test_legacy_import.py::test_admin_role_forbidden_on_legacy_page
+0.02s call     tests/test_portal_web_search.py::test_fiche_usage_normal_reste_intact_sous_la_borne
+0.02s setup    tests/test_quality_history.py::test_delete_all_history_clears_everything
+0.02s setup    tests/test_error_log_grouping.py::test_reappearance_after_resolution_creates_new_group
+0.02s setup    tests/test_products_export_print.py::test_export_enriches_reference_and_excludes_action_column
+0.02s setup    tests/test_product_save_route_wiring.py::test_web_admin_save_builds_normalized_command
+0.02s setup    tests/test_system_events.py::test_mirror_sync_config_error_does_not_create_system_event
+0.02s setup    tests/test_error_log_context.py::test_persist_error_enriches_user_and_context
+0.02s setup    tests/test_error_log_grouping.py::test_trim_occurrences_older_than_days
+0.02s setup    tests/test_easter_egg_isolation.py::test_intranet_authenticated_page_loads_easter_egg
+0.02s setup    tests/test_mobile_n1_queries.py::test_values_for_products_is_single_query
+0.02s setup    tests/test_error_log_grouping.py::test_purge_occurrences_for_keeps_group
+0.02s setup    tests/test_delivery_notes.py::test_delivery_note_pdf_download_is_reachable
+0.02s setup    tests/test_security_events.py::test_login_rate_limit_still_blocks
+0.02s call     tests/test_error_log_workflow.py::test_anonymous_redirected_from_new_routes[get-/admin/bugs/{id}/report.md]
+0.02s setup    tests/test_products_export_print.py::test_print_requires_admin_role
+0.02s call     tests/test_portal_web_search.py::test_revocation_immediate_mid_session_tombe_a_la_requete_suivante
+0.02s setup    tests/test_error_log_journal.py::test_filter_by_source
+0.02s setup    tests/test_system_events.py::test_superadmin_report_json_returns_expected_fields
+0.02s setup    tests/test_public_token_repository.py::test_serial_for_public_token_ignores_trashed
+0.02s setup    tests/test_security_events.py::test_operateur_cannot_access_security_events_page
+0.02s call     tests/test_system_events.py::test_record_system_event_dedup_key_splits_groups_within_category
+0.02s setup    tests/test_error_log_journal.py::test_count_unresolved_is_exact_regardless_of_pagination
+0.02s setup    tests/test_system_events.py::test_mirror_sync_failure_creates_visible_system_event
+0.02s setup    tests/test_user_bug_reports.py::test_any_logged_in_role_can_open_report_form[admin]
+0.02s call     tests/test_system_events.py::test_anonymous_redirected_from_report_json
+0.02s setup    tests/test_error_log_grouping.py::test_first_occurrence_creates_occurrence_row
+0.02s setup    tests/test_security_events.py::test_superadmin_can_access_security_events_page
+0.02s setup    tests/test_qc_procedure.py::test_set_procedure_pdf_rejects_non_pdf
+0.02s setup    tests/test_facturation.py::test_ship_stamps_order_number
+0.02s setup    tests/test_repositories.py::test_product_repository_find_by_serial_on_sqlite
+0.02s setup    tests/test_user_bug_reports.py::test_signaler_bug_optional_fields_become_none_when_empty
+0.02s setup    tests/test_products_export_print.py::test_export_follows_custom_column_config
+0.02s call     tests/test_portal_web_catalog.py::test_bl_rate_limit_reponse_generique
+0.02s setup    tests/test_error_log_workflow.py::test_operateur_cannot_use_workflow_routes[/admin/bugs/{id}/links-data3]
+0.02s setup    tests/test_error_log_journal.py::test_repository_record_and_find
+0.02s setup    tests/test_security_events.py::test_repository_purge_all
+0.02s call     tests/test_error_log_workflow.py::test_mark_in_progress
+0.02s setup    tests/test_qc_reference_rules_ui.py::test_reference_chip_rendered_on_qc_page
+0.02s setup    tests/test_user_bug_reports.py::test_lier_signalement_valid_target
+0.02s setup    tests/test_security_permissions.py::test_csrf_required_on_admin_save
+0.02s setup    tests/test_security_permissions.py::test_sav_invalid_email_rejected
+0.02s setup    tests/test_error_log_journal.py::test_set_resolved_syncs_status_and_records_resolver
+0.02s setup    tests/test_error_log_grouping.py::test_retention_disabled_when_zero
+0.02s setup    tests/test_error_log_grouping.py::test_same_exception_grouped_single_group_n_occurrences
+0.02s setup    tests/test_serials_generate_route.py::test_generate_without_prefix_continues_sequence
+0.02s call     tests/test_error_log_workflow.py::test_mark_duplicate_rejects_missing_target
+0.02s setup    tests/test_export_streaming.py::test_export_rows_iter_excludes_soft_deleted_by_default
+0.02s call     tests/test_portal_web_catalog.py::test_non_regression_recherche_toujours_fonctionnelle
+0.02s setup    tests/test_security_permissions.py::test_unauthenticated_admin_redirects_to_home
+0.02s setup    tests/test_qc_procedure.py::test_set_get_clear_procedure_pdf
+0.02s setup    tests/test_system_events.py::test_anonymous_redirected_from_report_json
+0.02s setup    tests/test_qc_procedure.py::test_upload_rejects_non_pdf
+0.02s setup    tests/test_public_token_repository.py::test_serial_for_public_token_unknown_returns_none
+0.02s call     tests/test_portal_web_auth.py::test_changement_confirmation_differente_refuse
+0.02s setup    tests/test_user_bug_reports.py::test_marquer_signalement_toggles_status
+0.02s setup    tests/test_system_events.py::test_record_system_event_message_redacted
+0.02s setup    tests/test_user_bug_reports.py::test_operateur_can_submit_report
+0.02s setup    tests/test_user_bug_reports.py::test_lier_signalement_rejects_missing_target
+0.02s setup    tests/test_security_events.py::test_repository_only_unresolved_filter
+0.02s setup    tests/test_public_token_repository.py::test_serial_for_public_token_resolves
+0.02s setup    tests/test_qc_procedure.py::test_help_text_and_pdf_flags_in_rule_dict
+0.02s setup    tests/test_repositories.py::test_product_repository_serials_by_prefix_on_sqlite
+0.02s call     tests/test_api_product.py::test_product_known_serial_returns_public_fields
+0.02s setup    tests/test_public_token_repository.py::test_public_tokens_for_skips_products_without_token
+0.02s call     tests/test_portal_web_auth.py::test_login_reponse_identique_compte_inconnu_et_mauvais_mot_de_passe
+0.02s call     tests/test_portal_web_auth.py::test_changement_mot_de_passe_faible_griefs_affiches
+0.02s call     tests/test_error_log_journal.py::test_count_unresolved_is_exact_regardless_of_pagination
+0.02s setup    tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/easter-egg.css]
+0.02s call     tests/test_legacy_import.py::test_analyze_workbook_detects_serial_column_and_counts
+0.02s call     tests/test_error_log_workflow.py::test_reopen_clears_ignored_and_duplicate_state
+0.02s call     tests/test_error_log_journal.py::test_reopen_clears_resolver_fields
+0.02s call     tests/test_portal_web_search.py::test_search_succes_redirige_vers_identifiant_opaque_et_normalise
+0.02s call     tests/test_portal_web_search.py::test_search_droit_revoque_indistinguable
+0.02s call     tests/test_portal_web_auth.py::test_changement_mot_de_passe_actuel_incorrect
+0.02s call     tests/test_portal_web_auth.py::test_premiere_connexion_force_le_changement_partout
+0.02s call     tests/test_portal_web_catalog.py::test_produits_rate_limit_reponse_generique
+0.02s call     tests/test_portal_web_catalog.py::test_bl_lien_detail_utilise_le_numero_publiable
+0.02s call     tests/test_portal_web_search.py::test_search_serie_d_une_autre_entreprise_indistinguable
+0.02s call     tests/test_portal_web_auth.py::test_session_inactivite_expire_et_redirige
+0.02s call     tests/test_error_log_workflow.py::test_mark_duplicate_valid_target
+0.02s call     tests/test_portal_web_catalog.py::test_detail_bl_rate_limit_reponse_generique
+0.01s call     tests/test_body_limits.py::test_api_path_gets_json_413
+0.01s call     tests/test_error_log_grouping.py::test_reappearance_after_resolution_creates_new_group
+0.01s call     tests/test_error_log_grouping.py::test_purge_occurrences_for_keeps_group
+0.01s call     tests/test_error_log_workflow.py::test_dashboard_counters
+0.01s call     tests/test_catalog_import.py::test_import_creates_new_reference
+0.01s call     tests/test_portal_web_search.py::test_home_portail_contient_le_formulaire_de_recherche
+0.01s call     tests/test_portal_web_catalog.py::test_navigation_onglets_presente_sur_l_accueil
+0.01s setup    tests/test_easter_egg_isolation.py::test_public_egg_param_does_not_trigger_anything
+0.01s call     tests/test_portal_web_catalog.py::test_detail_bl_inexistant_redirection_generique
+0.01s setup    tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/media/t-rex.gif]
+0.01s call     tests/test_application_logistique_expedier.py::test_expedier_produits_ships_and_commits
+0.01s call     tests/test_portal_web_catalog.py::test_produits_recherche_filtre_sur_colonnes_publiees
+0.01s call     tests/test_portal_web_search.py::test_search_force_password_change_bloque
+0.01s call     tests/test_error_log_workflow.py::test_resolve_with_comment_and_version
+0.01s call     tests/test_catalog_import.py::test_import_rejects_duplicate_within_file
+0.01s call     tests/test_portal_web_auth.py::test_login_deja_connecte_redirige_vers_espace
+0.01s call     tests/test_error_log_workflow.py::test_ignore_with_reason
+0.01s call     tests/test_portal_web_catalog.py::test_bl_liste_vide_sans_droit_produit
+0.01s call     tests/test_portal_web_catalog.py::test_detail_bl_sans_droit_produit_redirection_generique_identique
+0.01s call     tests/test_quality_candidates.py::test_quality_candidates_excludes_missing_and_deleted_and_ok
+0.01s call     tests/test_portal_web_catalog.py::test_produits_multi_tenant_isole
+0.01s call     tests/test_api_product.py::test_admin_scan_requires_authentication
+0.01s call     tests/test_security_events.py::test_csrf_still_refuses_without_token
+0.01s call     tests/test_portal_web_search.py::test_search_csrf_invalide_refuse
+0.01s call     tests/test_portal_web_catalog.py::test_produits_colonne_non_publiee_absente_du_html
+0.01s call     tests/test_portal_web_search.py::test_fiche_produit_autorisee_rendue_sans_aucun_token
+0.01s call     tests/test_portal_web_search.py::test_fiche_droit_sans_fiche_miroir_redirection_generique
+0.01s call     tests/test_portal_web_catalog.py::test_produits_lien_fiche_utilise_id_opaque
+0.01s call     tests/test_portal_web_catalog.py::test_detail_bl_autre_entreprise_meme_redirection
+0.01s call     tests/test_portal_web_auth.py::test_session_expiration_absolue
+0.01s setup    tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/easter-egg.js]
+0.01s call     tests/test_error_log_grouping.py::test_different_fingerprints_distinct_groups
+0.01s setup    tests/test_easter_egg_isolation.py::test_public_home_has_no_easter_egg_reference
+0.01s call     tests/test_portal_web_catalog.py::test_produits_force_password_change_bloque
+0.01s call     tests/test_security_events.py::test_csrf_still_refuses_even_if_security_event_persistence_fails
+0.01s call     tests/test_portal_web_search.py::test_home_publique_sans_recherche_anonyme_et_cutover_intact
+0.01s call     tests/test_portal_web_auth.py::test_session_fixation_cookie_arbitraire_non_honore
+0.01s call     tests/test_portal_web_auth.py::test_portail_non_configure_routes_404
+0.01s call     tests/test_error_log_grouping.py::test_list_occurrences_returns_details
+0.01s call     tests/test_system_events.py::test_record_system_event_message_redacted
+0.01s call     tests/test_clients.py::test_create_with_address_and_optional_email
+0.01s call     tests/test_error_log_workflow.py::test_update_links
+0.01s call     tests/test_easter_egg_isolation.py::test_public_egg_param_does_not_trigger_anything
+0.01s call     tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/media/t-rex.gif]
+0.01s call     tests/test_portal_web_auth.py::test_login_csrf_depareille_refuse
+0.01s call     tests/test_portal_web_auth.py::test_login_succes_cookie_de_session_et_redirection
+0.01s call     tests/test_system_events.py::test_mirror_sync_failure_creates_visible_system_event
+0.01s call     tests/test_error_log_workflow.py::test_sort_by_last_seen
+0.01s call     tests/test_application_manufacturing.py::test_supprimer_fiche_fabrication_absent_returns_none
+0.01s call     tests/test_api_product.py::test_product_unknown_serial_returns_not_found
+0.01s call     tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/easter-egg.js]
+0.01s call     tests/test_error_log_workflow.py::test_purge_resolved_older_than_days
+0.01s call     tests/test_error_log_journal.py::test_filter_by_source
+0.01s call     tests/test_portal_web_auth.py::test_login_sans_csrf_refuse
+0.01s call     tests/test_security_events.py::test_record_security_event_end_to_end_via_persist
+0.01s call     tests/test_user_bug_reports.py::test_lier_signalement_none_unlinks
+0.01s call     tests/test_api_auth.py::test_login_rejects_missing_credentials
+0.01s call     tests/test_quality_rule_reference_scope.py::test_reference_rules_add_to_subset
+0.01s call     tests/test_error_log_workflow.py::test_purge_ignored
+0.01s call     tests/test_quality_candidates.py::test_quality_candidates_includes_product_with_non_ok_qc
+0.01s call     tests/test_bundle_public_token.py::test_public_token_for_resolves
+0.01s call     tests/test_legacy_import.py::test_parser_flattens_multiline_headers
+0.01s call     tests/test_error_log_journal.py::test_repository_record_and_find
+0.01s call     tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/internal-static/easter-egg.css]
+0.01s call     tests/test_legacy_import.py::test_parser_lists_sheet_names
+0.01s call     tests/test_error_log_grouping.py::test_first_occurrence_creates_occurrence_row
+0.01s call     tests/test_quality_history.py::test_delete_history_cascades_serial
+0.01s call     tests/test_legacy_import.py::test_parser_fidelity_cell_by_cell
+0.01s call     tests/test_legacy_import.py::test_parser_caps_rows_and_flags_truncation
+0.01s call     tests/test_mobile_resolve_token.py::test_resolve_token_requires_auth
+0.01s call     tests/test_reference_repository.py::test_delete_unused_ok_but_blocked_when_used
+0.01s call     tests/test_legacy_import.py::test_parser_zero_loss_synthesizes_header_for_unnamed_column_with_data
+0.01s call     tests/test_legacy_import.py::test_read_sheet_handles_date_and_number_cell_types
+0.01s call     tests/test_error_log_journal.py::test_set_resolved_syncs_status_and_records_resolver
+0.01s call     tests/test_portal_architecture.py::test_portal_use_cases_sans_http_ni_orm
+0.01s setup    tests/test_backup_watchdog.py::test_newest_dump_wins_over_stale_ones
+0.01s setup    tests/test_backup_watchdog.py::test_no_dump_at_all_records_backup_event
+0.01s call     tests/test_excel_guard.py::test_real_xlsx_passes_guard_and_parses
+0.01s call     tests/test_error_log_workflow.py::test_sort_by_occurrences
+0.01s call     tests/test_legacy_import.py::test_parser_detects_header_on_first_nonempty_row
+0.01s call     tests/test_quality_rule_reference_scope.py::test_reference_delete_blocked_by_scoped_rule
+0.01s call     tests/test_legacy_import.py::test_read_sheet_on_empty_sheet_returns_empty_result
+0.01s call     tests/test_bundle_public_token.py::test_create_bundle_assigns_opaque_token
+0.01s call     tests/test_error_log_workflow.py::test_distinct_versions
+0.01s call     tests/test_excel_guard.py::test_column_bound_applied
+0.01s call     tests/test_reference_repository.py::test_set_active_archives_from_default_list
+0.01s call     tests/test_catalog_import.py::test_import_rejects_unknown_sous_ensemble
+0.01s call     tests/test_application_logistique_expedier.py::test_expedier_produits_ignores_unknown_serial
+0.01s teardown tests/test_application_logistique_expedier.py::test_expedier_produits_ships_and_commits
+0.01s call     tests/test_legacy_import.py::test_parser_header_is_densest_row_not_first_nonempty
+0.01s call     tests/test_error_log_context.py::test_build_error_record_context_fields
+0.01s call     tests/test_security_events.py::test_anonymous_redirected_from_security_events_page
+0.01s call     tests/test_product_field_reference_scope.py::test_three_scopes_resolution
+0.01s call     tests/test_legacy_import.py::test_parser_stops_after_consecutive_empty_rows
+0.01s call     tests/test_user_bug_reports.py::test_anonymous_redirected_from_report_form
+0.01s setup    tests/test_backup_compose.py::test_no_other_service_gains_capabilities
+0.01s call     tests/test_portal_web_catalog.py::test_detail_bl_sans_session_redirige_login
+0.01s call     tests/test_legacy_import.py::test_read_sheet_missing_sheet_name_returns_empty_result
+0.01s call     tests/test_portal_web_catalog.py::test_bl_sans_session_redirige_login
+0.01s call     tests/test_portal_web_catalog.py::test_produits_sans_session_redirige_login
+0.01s call     tests/test_error_log_grouping.py::test_trim_groups_older_than_days_removes_group_and_occurrences
+0.01s call     tests/test_reference_catalog_service.py::test_archive_then_delete_reference_via_service
+0.01s call     tests/test_api_product.py::test_product_rejects_invalid_serial
+0.01s call     tests/test_security_events.py::test_repository_set_resolved_and_reopen
+0.01s call     tests/test_reference_catalog_service.py::test_save_attribute_classes_creates_reference_scoped_field
+0.01s call     tests/test_security_events.py::test_repository_filters_by_type_and_severity
+0.01s call     tests/test_portal_web_auth.py::test_logout_sans_session_reste_idempotent
+0.01s call     tests/test_security_permissions.py::test_unauthenticated_admin_redirects_to_home
+0.01s call     tests/test_labels_geometry.py::test_empty_sheet_renders_placeholder
+0.01s call     tests/test_portal_web_search.py::test_fiche_sans_session_redirige_login
+0.01s call     tests/test_portal_web_auth.py::test_espace_sans_session_redirige_vers_login
+0.01s call     tests/test_error_log_workflow.py::test_mark_duplicate_rejects_self
+0.01s call     tests/test_api_auth.py::test_me_requires_authentication
+0.01s call     tests/test_error_log_grouping.py::test_retention_disabled_when_zero
+0.01s call     tests/test_quality_candidates.py::test_quality_candidates_orders_recent_first_and_respects_limit
+0.01s call     tests/test_reference_repository.py::test_update_renames_with_duplicate_guard
+0.01s call     tests/test_portal_web_search.py::test_search_sans_session_redirige_vers_login
+0.01s call     tests/test_application_manufacturing.py::test_creer_bundle_fin_fab_no_eligible_product
+0.01s call     tests/test_qc_procedure.py::test_set_get_clear_procedure_pdf
+0.01s call     tests/test_mobile_workflows.py::test_scan_check_requires_auth
+0.01s call     tests/test_error_log_grouping.py::test_trim_occurrences_older_than_days
+0.01s call     tests/test_public_app_cutover.py::test_bundle_token_route_rejects_invalid_format
+0.01s call     tests/test_product_field_reference_scope.py::test_manufacturing_sheet_fields_include_reference_scope
+0.01s call     tests/test_user_bug_reports.py::test_lier_signalement_valid_target
+0.01s call     tests/test_legacy_migrations.py::test_legacy_database_url_empty_when_not_configured
+0.01s call     tests/test_portal_web_auth.py::test_page_login_pose_le_cookie_csrf_et_le_champ_correspond
+0.01s teardown tests/test_api_product.py::test_product_serial_is_normalized_to_uppercase
+0.01s call     tests/test_export_streaming.py::test_export_rows_iter_excludes_soft_deleted_by_default
+0.01s call     tests/test_product_field_reference_scope.py::test_reference_delete_blocked_by_scoped_field
+0.01s call     tests/test_quality_history.py::test_delete_all_history_clears_everything
+0.01s call     tests/test_user_bug_reports.py::test_repository_filter_by_status
+0.01s call     tests/test_reference_repository.py::test_by_code_and_by_id
+0.01s teardown tests/test_api_auth.py::test_login_rejects_wrong_password
+0.01s call     tests/test_integrations_foundation.py::test_no_http_library_anywhere_in_integrations_package
+0.01s call     tests/test_user_bug_reports.py::test_repository_purge_all
+0.01s call     tests/test_qc_procedure.py::test_help_text_and_pdf_flags_in_rule_dict
+0.01s call     tests/test_reference_catalog_service.py::test_rename_reference_via_service
+0.01s call     tests/test_reference_search_filter.py::test_quality_search_by_reference_code
+0.01s call     tests/test_clients.py::test_resolve_and_sav_index
+0.01s call     tests/test_permission_resolver.py::test_resolver_snapshot_ignores_later_db_writes
+0.01s call     tests/test_easter_egg_isolation.py::test_public_returns_404_for_easter_egg_assets[/static/media/t-rex.gif]
+0.01s call     tests/test_backup_watchdog.py::test_newest_dump_wins_over_stale_ones
+0.01s setup    tests/test_backup_watchdog.py::test_stale_dump_records_backup_event
+0.01s call     tests/test_portal_migrations.py::test_portal_database_url_empty_when_not_configured
+0.01s call     tests/test_export_streaming.py::test_export_rows_iter_returns_all_rows_across_batches
+0.01s call     tests/test_export_streaming.py::test_export_rows_matches_iter
+0.01s call     tests/test_clients.py::test_name_is_unique_case_insensitive
+0.01s call     tests/test_backup_watchdog.py::test_stale_dump_records_backup_event
+0.01s call     tests/test_integrations_foundation.py::test_integration_mode_reads_and_validates_configuration
+0.01s setup    tests/test_backup_watchdog.py::test_disabled_watchdog_is_silent
+0.01s call     tests/test_security_events.py::test_repository_only_unresolved_filter
+0.01s call     tests/test_product_field_reference_scope.py::test_specific_fields_reference_aware
+0.01s call     tests/test_portal_http_helpers.py::test_session_cookie_name_dev_vs_prod
+
+(2081 durations < 0.005s hidden.  Use -vv to show these durations.)
+======== 1054 passed, 150 deselected, 1 warning in 1141.33s (0:19:01) =========
+
+real	19m8.869s
+user	0m0.031s
+sys	0m0.047s

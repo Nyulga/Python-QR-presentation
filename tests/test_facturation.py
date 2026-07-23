@@ -109,6 +109,7 @@ def test_ship_stamps_order_number(factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_facturation_view_lists_and_filters(client, factory):
     _seed_admin(factory)
     _add_product(factory, "SN-A", of="OF-1", order="CMD-1")
@@ -129,6 +130,7 @@ def test_facturation_view_lists_and_filters(client, factory):
     assert "SN-B" in page.text and "SN-A" not in page.text
 
 
+@pytest.mark.slow
 def test_mark_invoiced_bulk(client, factory):
     from app.domain.models import Product
 

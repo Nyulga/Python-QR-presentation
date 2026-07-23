@@ -355,6 +355,7 @@ def test_anonymous_redirected_from_report_json(bugs_client):
     assert resp.status_code == 303
 
 
+@pytest.mark.slow
 def test_superadmin_report_json_returns_expected_fields(bugs_client):
     client, factory = bugs_client
     error_id = _seed_bug(factory)

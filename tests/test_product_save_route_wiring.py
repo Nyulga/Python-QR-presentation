@@ -156,6 +156,7 @@ def test_mobile_product_save_builds_normalized_command(no_lifespan_client, sqlit
     assert response.json()["message"] == "persist-ok"
 
 
+@pytest.mark.slow
 def test_web_admin_save_builds_normalized_command(no_lifespan_client, sqlite_session_factory, monkeypatch):
     seeded = _seed_user_category_and_field(sqlite_session_factory)
     captured = _fake_service(monkeypatch, "app.web.routes.admin")

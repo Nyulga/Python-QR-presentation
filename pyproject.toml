@@ -1,6 +1,6 @@
 [project]
 name = "apsys-qr-intranet"
-version = "1.27.5"
+version = "1.27.6"
 description = "Migration Python intranet du site Innled QR V3.2/v0.8."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -102,14 +102,30 @@ filterwarnings = [
 # ``unit`` marque le complément (tout ce qui n'est ni l'un ni l'autre).
 # AUCUN test supprimé ni affaibli : la CI (sans filtre `-m`) continue de tout
 # lancer, ces marqueurs ne font qu'ajouter une sélection possible.
-#   - Suite rapide, sans Docker (< 2 min)  : uv run pytest -m unit
-#   - Intégration MariaDB (Docker requis)  : uv run pytest -m integration
-#   - Concurrence réelle (Docker, à lancer SEUL, jamais avec une autre suite
-#     testcontainers en parallèle, cf. §1.2) : uv run pytest -m concurrency
+#
+# Lot T1 (perf-tests, 2026-07-23) : ``unit`` = « sans Docker », PAS « rapide »
+# (mesure T0 v1.27.4 : 26 min 59 s pour 1 046 tests, cf.
+# docs/ai/RAPPORT_PERF_TESTS_T0.md) — l'ancienne annonce « < 2 min » était
+# FAUSSE, corrigée ici. Marqueur ``slow`` explicite (seuil retenu : ≥ 5 s/test
+# posé EXPLICITEMENT, source docs/ai/t0-logs/unit-durations-full.log) pour une
+# vraie boucle de dev rapide. Grille complète (chiffres mesurés + workflow) :
+# docs/ai/MISSION_PERF_TESTS.md.
+#   - Boucle de dev (avant commit)          : uv run pytest -m "unit and not slow"
+#     (mesuré < 3 min sur cette machine, cf. MISSION_PERF_TESTS.md)
+#   - Suite unit complète, sans Docker      : uv run pytest -m unit
+#     (mesurée ~20-27 min selon machine — PAS la boucle rapide)
+#   - Intégration MariaDB (Docker requis)   : uv run pytest -m integration
+#   - Concurrence réelle SEULE (Docker, jamais 2 suites testcontainers en
+#     parallèle, cf. §1.2) : ``-m concurrency`` recoupe ``-m integration``
+#     (les 6 tests concurrency sont AUSSI marqués integration, constat T0
+#     §5) — pour lancer l'intégration SANS rejouer la concurrence :
+#     uv run pytest -m "integration and not concurrency"
+#   - Suite complète (avant livraison)      : uv run pytest  (~1 h 15)
 markers = [
     "unit: tests purs et rapides, sans Docker ni I/O externe (sélection par défaut).",
     "integration: tests d'intégration MariaDB réelle (testcontainers) — Docker requis, auto-skip sinon.",
-    "concurrency: tests de concurrence multi-thread réelle contre MariaDB — à lancer SEUL (jamais 2 suites testcontainers en parallèle).",
+    "concurrency: tests de concurrence multi-thread réelle contre MariaDB — à lancer SEUL (jamais 2 suites testcontainers en parallèle) ; recoupe integration (double marquage), séparer avec -m \"integration and not concurrency\".",
+    "slow: tests unit lents (>= 5s, seuil T1) exclus de la boucle de dev rapide -m \"unit and not slow\" ; restent dans -m unit et la suite complète, jamais sautés en CI.",
 ]
 
 [dependency-groups]

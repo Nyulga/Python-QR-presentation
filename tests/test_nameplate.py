@@ -103,6 +103,7 @@ def _login(client):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.slow
 def test_identity_form_persists(client, factory):
     _seed(factory)
     _login(client)
@@ -166,6 +167,7 @@ def test_identity_form_persists(client, factory):
     assert "contact@innled.fr" in page2.text
 
 
+@pytest.mark.slow
 def test_reference_specs_replace_and_render(client, factory):
     ids = _seed(factory)
     _login(client)

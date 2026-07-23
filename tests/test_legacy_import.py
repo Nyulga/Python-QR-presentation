@@ -310,6 +310,7 @@ def _login(client, username):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.slow
 def test_page_shows_neutral_state_when_legacy_not_configured(sqlite_factory):
     _seed_user(sqlite_factory, "sup", "superadmin")
     main, client = _client_for(sqlite_factory)

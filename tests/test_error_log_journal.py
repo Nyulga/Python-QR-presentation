@@ -277,6 +277,7 @@ def test_anonymous_redirected_from_bugs_page(bugs_client):
     assert resp.status_code == 303
 
 
+@pytest.mark.slow
 def test_operateur_cannot_access_bugs_page(bugs_client):
     client, factory = bugs_client
     _seed_user(factory, "op_bugs_test", "Sup3r-Secret-Pwd!", "operateur")
@@ -286,6 +287,7 @@ def test_operateur_cannot_access_bugs_page(bugs_client):
     assert resp.status_code == 403
 
 
+@pytest.mark.slow
 def test_admin_cannot_access_bugs_page(bugs_client):
     client, factory = bugs_client
     _seed_user(factory, "adm_bugs_test", "Sup3r-Secret-Pwd!", "admin")
@@ -295,6 +297,7 @@ def test_admin_cannot_access_bugs_page(bugs_client):
     assert resp.status_code == 403
 
 
+@pytest.mark.slow
 def test_superadmin_can_access_bugs_page(bugs_client):
     client, factory = bugs_client
     _seed_user(factory, "sa_bugs_test", "Sup3r-Secret-Pwd!", "superadmin")

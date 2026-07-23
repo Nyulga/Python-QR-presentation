@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.27.6
+
+**chore(tests) : marqueur `slow` + boucle de dev rapide (lot T1, mission perf-tests).**
+
+`-m unit` promettait « < 2 min » (`pyproject.toml`) mais mesurait 26 min 59 s
+(constat T0, `docs/ai/RAPPORT_PERF_TESTS_T0.md`) : « sans Docker » n'est pas
+synonyme de « rapide », un test de charge (190 s) et ~50-100 parcours app
+complets (13-23 s pièce) vivaient dans `unit`. AUCUN test supprimé, déplacé
+hors collecte, skippé ni affaibli — la collecte complète reste **1 204 tests**
+avant/après (preuve `--collect-only`).
+
+- **Marqueur `slow`** déclaré dans `pyproject.toml` (`markers = [...]`) et posé
+  EXPLICITEMENT sur **59 fonctions de test** (65 items de collecte, un
+  paramétré à 7 variantes compté comme 1 fonction) réparties sur 21 fichiers —
+  seuil retenu **≥ 5 s/test** (source : re-mesure de contrôle
+  `--durations=0`, archivée `docs/ai/t0-logs/unit-durations-full.log`).
+  `test_load_c7.py` (test de charge) marqué `slow` ET toujours présent dans la
+  suite complète sans filtre.
+- **Boucle de dev rapide** : `uv run pytest -m "unit and not slow"` — mesurée
+  **989 passed en 2 min 21 s** (< 3 min visé). Complément
+  `-m "unit and slow"` : 65 passed en 15 min 50 s (recoupe le `-m unit` complet
+  à ~19 min sur cette machine, cf. `docs/ai/MISSION_PERF_TESTS.md`).
+- **Documentation corrigée** : commentaire `pyproject.toml` (le « < 2 min »
+  mensonger remplacé par la vraie grille et les vrais chiffres), nouvelle
+  section renvoi dans `README.md`, nouvelle doc
+  `docs/ai/MISSION_PERF_TESTS.md` (grille workflow de dev complète + suivi
+  des lots perf-tests) — y compris la clarification `-m concurrency` ⊂
+  `-m integration` (double marquage, séparation réelle :
+  `-m "integration and not concurrency"`).
+- Aucun changement fonctionnel applicatif : ce lot ne touche que
+  `pyproject.toml` (config pytest), les fichiers de test (décorateurs) et la
+  documentation.
+
 ## 1.27.5
 
 **fix(portail) : blocage des auto-grants ambigus + alerte admin (remédiation audit externe P0-1).**

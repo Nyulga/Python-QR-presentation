@@ -211,6 +211,7 @@ def test_delivery_pdf_has_bundle_and_reference_columns():
 # --------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_batch_specific_fields_surface_when_filtered_by_reference(client, factory):
     """v2.55.0 : filtré par UNE référence, ses champs spécifiques apparaissent en
     saisie PAR LOT — logistique (rail, préfixe logistique_batch_custom_field_) et
@@ -273,6 +274,7 @@ def test_batch_specific_fields_surface_when_filtered_by_reference(client, factor
     assert f"batch_custom_field_{pid}" in ff.text  # rendu en batch (à côté d'ordre fab)
 
 
+@pytest.mark.slow
 def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, factory):
     """v2.56.0 : les champs spécifiques logistique sont pré-rendus (masqués) et
     chaque case produit/bundle porte data-spec-fields (ids) → affichage live JS.
@@ -316,6 +318,7 @@ def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, fact
     assert "data-logi-submit" in page.text             # bouton expédition (blocable)
 
 
+@pytest.mark.slow
 def test_delivery_note_ships_products_and_bundles(client, factory):
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS, SHIPPED_STATUS, STOCK_LOCATION
     from app.domain.models import Product

@@ -106,6 +106,7 @@ def _csrf(client, ids):
     return page, token
 
 
+@pytest.mark.slow
 def test_reference_chip_rendered_on_qc_page(client, factory):
     ids = _seed(factory)
     _login(client)
@@ -115,6 +116,7 @@ def test_reference_chip_rendered_on_qc_page(client, factory):
     assert "Références" in page.text
 
 
+@pytest.mark.slow
 def test_live_added_controls_persist_on_save(client, factory):
     """Les contrôles ajoutés « en direct » (champs nc_*) sont créés au save du plan."""
     from app.domain.models import QualityControlRule
@@ -164,6 +166,7 @@ def test_live_added_controls_persist_on_save(client, factory):
         db.close()
 
 
+@pytest.mark.slow
 def test_create_reference_rule_then_resolution_is_cumulative(client, factory):
     from app.domain.models import QualityControlRule
     from app.domain.repositories import QualityControlRuleRepository

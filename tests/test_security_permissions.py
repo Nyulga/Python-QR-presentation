@@ -151,6 +151,7 @@ def test_csrf_required_on_login(sec_client):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_operateur_cannot_access_users_page(sec_client):
     """Opérateur sur /users (réservé superadmin) → 403."""
     client, factory = sec_client
@@ -162,6 +163,7 @@ def test_operateur_cannot_access_users_page(sec_client):
     assert resp.status_code == 403
 
 
+@pytest.mark.slow
 def test_superadmin_can_access_users_page(sec_client):
     """Contrôle positif : superadmin accède à /users → 200."""
     client, factory = sec_client
@@ -178,6 +180,7 @@ def test_superadmin_can_access_users_page(sec_client):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_sav_honeypot_rejected(sec_client):
     """SAV avec champ honeypot rempli → 400."""
     client, _ = sec_client
@@ -196,6 +199,7 @@ def test_sav_honeypot_rejected(sec_client):
     assert resp.status_code == 400
 
 
+@pytest.mark.slow
 def test_sav_invalid_email_rejected(sec_client):
     """Email sans @ → 400."""
     client, _ = sec_client
@@ -213,6 +217,7 @@ def test_sav_invalid_email_rejected(sec_client):
     assert resp.status_code == 400
 
 
+@pytest.mark.slow
 def test_sav_email_bypassing_old_check_rejected(sec_client):
     """user@.com passe l'ancienne vérification '@'+'.' mais échoue le regex A14."""
     client, _ = sec_client

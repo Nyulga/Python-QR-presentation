@@ -192,6 +192,7 @@ def test_intranet_serves_internal_easter_egg_assets(intranet):
     assert "easter-egg" in js.text
 
 
+@pytest.mark.slow
 def test_intranet_anonymous_pages_do_not_load_easter_egg(intranet):
     client, _ = intranet
     # Page de connexion (user=None) : aucun chargement de l'easter egg.
@@ -200,6 +201,7 @@ def test_intranet_anonymous_pages_do_not_load_easter_egg(intranet):
     assert "internal-static" not in response.text.lower()
 
 
+@pytest.mark.slow
 def test_intranet_authenticated_page_loads_easter_egg(intranet):
     client, factory = intranet
     username, password = _seed_user(factory)
