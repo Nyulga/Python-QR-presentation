@@ -15,9 +15,9 @@ est bloque par C4. Plan executable :
   batch, idempotence et retour SAV. D5 le consomme sans modifier le backend.
 - L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
   absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
-- Ordre restant : D5-C lots/robustesse, puis D7 release.
-  (Cloture D6-B physique, D5-A contrat ET D5-B scanner individuel : FAITS et INTEGRES — sections ci-dessous ;
-  tip distant `hardening/mobile-production-1.2` = `1d9954a`.)
+- Ordre restant : D7 release.
+  (Cloture D6-B physique, D5-A contrat, D5-B scanner individuel ET D5-C lot universel : FAITS et
+  INTEGRES — sections ci-dessous ; tip distant `hardening/mobile-production-1.2` = `cb2a9b7`.)
 - Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
   priment en cas de contradiction.
 
@@ -127,6 +127,45 @@ est bloque par C4. Plan executable :
 - **GO PO recu -> pousse** : fast-forward distant `1d9954a` -> `6c69204`. **D5-B INTEGRE.**
 - Prochaine etape : brief **D5-C** (lot universel, reprise, robustesse ; reactive la machinerie de lot
   dormante). Reliquat inchange : recette physique device complete.
+
+### Lot D5-C — livre, revue GO, INTEGRE (2026-07-23, executeur Claude Opus 4.8 high, revue Fable 5)
+
+- Lot universel (reprise de la machinerie dormante D5-B) SANS mode Production/Logistique. Commit
+  `cb2a9b7`, parent exact `6c69204`, branche `claude/android-d5-c-universal-batch`, worktree
+  `D:\New project\worktrees\claude-d5c-batch`. 23 fichiers, additif 1.1.2, MainActivity 1398 -> 1571.
+- Couche PURE `scan/batch/` (aucun Android, testable JVM) :
+  - `VerifyUniversalBatchUseCase` : `batch/scan/check` si `batch.scan_check`+`scan.utiliser`, sinon
+    fallback sequentiel `GET /scan/check` 1.1.2 ; ordre d'entree preserve, realignement defensif par
+    `client_item_id`, echec reseau propage (jamais transforme en rejet metier).
+  - `UniversalBatchClassifier` : reutilise `ScanRoutingDecider` (source unique C4 §9), ordre conserve.
+  - `UniversalBatchActionPlanner` : action commune STRICTE (CommonStock/CommonReturnSav/CommonAssign)
+    seulement si TOUS les elements partagent la meme destination routable ; un rejet ou une destination
+    mixte -> `Mixed` (consultation, aucune mutation implicite) ; `CommonReturnSav` exige la concordance
+    par element.
+  - `BatchStatusTransitionUseCase` : tout-ou-rien via `POST /batch/status`, traduit le 409 en
+    `NeedsReconciliation` (PAYLOAD_MISMATCH / KEY_EXPIRED) sans re-execution silencieuse.
+  - `BatchIntent`/`BatchIdempotencyKeyStore`/`SharedPreferencesBatchIdempotencyKeyStore` : cle
+    d'idempotence par intention (cible + serials tries), persistee (survit a la mort du process),
+    effacee sur Applied/Rejected/KEY_EXPIRED, CONSERVEE sur PAYLOAD_MISMATCH.
+  - `UniversalBatchController` (`SessionBoundController`, lie a la generation) + `BatchApiPort`
+    (fail-closed via `requireBatchApi`).
+- Cablage MainActivity : bascule « Mode lot » additive gated (OFF = scan individuel D5-B inchange ;
+  ON = accumulation dans la file puis verification -> plan -> transition), qui survit a la rotation
+  (Bundle) ET a la recreation de process (re-derivee d'une file non vide). Aucune mutation au decodage.
+  `MobileApiResponseReader` extrait desormais `error_code` (alimente la reconciliation 409).
+  Gardes D5C nouvelles (7 tests) ; picker NON reintroduit (garde le verifie).
+- Revue coordinateur : chaine 409 tracee de bout en bout dans le cablage reel (reader -> mapper ->
+  `UserFacingApiException` -> use case) ; ordre des `items` deterministe (scans ordonne persistant),
+  cohérent avec le slot d'idempotence ; une divergence eventuelle degrade en 409 (jamais double
+  application).
+- Contre-verification executee (WMI detache, `--rerun-tasks`) : JVM **1425/1425** (4 variantes x 353
+  dont ciProof + `buildSrc` 13/13 rejoue a neuf, 0 echec ; +41 tests) ; `lintDebug` 0 erreur /
+  4 avertissements D2 ; `assembleCiProof` vert (R8) ; `git diff --check` exit 0 ; scan secrets sans resultat.
+- Nit non bloquant : `handleUniversalTransition` filtre `it.status == "error"` (chaine litterale) au
+  lieu de la constante `MobileBatchStatus.ITEM_ERROR` — cosmetique.
+- **GO PO recu -> pousse** : fast-forward distant `6c69204` -> `cb2a9b7`. **D5-C INTEGRE.**
+- Prochaine etape : lot **D7** (release 1.2.0 : versionCode/URL prod/keystore proprietaire + recette
+  physique device). Il ne reste que D7 pour clore la mission D.
 
 ## Decision PO - scanner universel pilote par l'etat (2026-07-22)
 

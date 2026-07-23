@@ -1,3 +1,26 @@
+## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-C revu GO et INTEGRE
+
+- **D5-C (lot universel : reactivation de la machinerie de lot dormante SANS mode Production/Logistique)
+  livre par Claude Opus 4.8 high, revu GO et INTEGRE** : commit `cb2a9b7` (parent `6c69204`, branche
+  `claude/android-d5-c-universal-batch`, worktree `D:/New project/worktrees/claude-d5c-batch`),
+  23 fichiers additifs, MainActivity 1398 -> 1571. Couche PURE `scan/batch/` : verification
+  batch/scan/check ⋁ fallback sequentiel 1.1.2 (ordre preserve, realignement client_item_id) ;
+  classifieur reutilisant `ScanRoutingDecider` ; planificateur d'action commune STRICTE (tous compatibles
+  sinon lot Mixte, aucune mutation implicite) ; transition tout-ou-rien `batch/status` avec reconciliation
+  409 explicite (PAYLOAD_MISMATCH conserve la cle, KEY_EXPIRED l'efface) ; cle d'idempotence par intention
+  (cible+serials tries) persistee en SharedPreferences (survit a la mort du process). Bascule « Mode lot »
+  gated additive survivant a rotation (Bundle) + recreation de process (file non vide). `MobileApiResponseReader`
+  extrait desormais `error_code` (alimente la reconciliation). Aucune mutation au decodage ; picker non reintroduit.
+- Revue coordinateur : chaine 409 tracee de bout en bout dans le cablage reel (reader -> AndroidApiExceptionMapper
+  -> UserFacingApiException -> BatchStatusTransitionUseCase) ; ordre `items` deterministe (scans persistant ordonne)
+  coherent avec le slot ; divergence eventuelle degrade en 409, jamais double application. Nit non bloquant :
+  `it.status == "error"` litteral au lieu de `MobileBatchStatus.ITEM_ERROR`.
+- Contre-verification coordinateur (WMI, `--rerun-tasks`) : JVM **1425/1425** (4 x 353 dont ciProof + buildSrc
+  13/13 rejoue a neuf, +41 tests), lint 0/4, `assembleCiProof` vert (R8), diff --check vert, zero secret.
+- GO PO -> fast-forward distant `6c69204` -> `cb2a9b7`. **Tip distant mobile = `cb2a9b7`.**
+- **Il ne reste que le lot D7 (release 1.2.0) pour clore la mission D.** Reliquat runtime : recette physique device.
+- Detail revue : `docs/ai/CODEX_MOBILE_RELAIS.md` section « Lot D5-C ».
+
 ## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-B revu GO et INTEGRE
 
 - **D5-B (scanner universel individuel, perimetre Option A) livre par Claude Opus 4.8 high, revu GO
