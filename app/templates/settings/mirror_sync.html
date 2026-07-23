@@ -147,7 +147,21 @@
                          {% if field.id in public_sheet_settings.custom_field_ids %}checked{% endif %}>
                 </label>
               {% endfor %}
+              {# Mission Sync SQL gouvernance publication : Référence + Désignation
+                 et contact SAV client — désormais cochables (par défaut activés),
+                 plutôt que toujours forcées. #}
+              <label class="mirror-col is-sensitive" title="product_references.code / product_references.designation">
+                <span class="mirror-col-label">{{ ui_edit("mirror.publish_reference", "Référence + Désignation") }}</span>
+                <input type="checkbox" class="toggle-input" name="publish_reference" value="1"
+                       {% if public_sheet_settings.publish_reference %}checked{% endif %}>
+              </label>
+              <label class="mirror-col is-sensitive" title="clients.email_sav / clients.nom">
+                <span class="mirror-col-label">{{ ui_edit("mirror.publish_sav_contact", "Contact SAV du client") }}</span>
+                <input type="checkbox" class="toggle-input" name="publish_sav_contact" value="1"
+                       {% if public_sheet_settings.publish_sav_contact %}checked{% endif %}>
+              </label>
             </div>
+            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.publish_reference_help", "Référence + Désignation limite aussi la plaque signalétique (ligne « Référence »/« Désignation » publiée seulement si cochée ici). Contact SAV expose l'email du distributeur SAV du client sur la fiche publique. Décocher retire réellement la donnée du miroir — prend effet à la prochaine synchronisation.") }}</p>
           </div>
 
           {# ── Table : bundles publics ── #}

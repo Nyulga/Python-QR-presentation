@@ -159,3 +159,137 @@ public.
 - Les 3 données (réf/désignation, SAV, champs de plaque) sont pilotées depuis l'écran
   Sync SQL ; l'aperçu reflète la sortie réelle ; défauts ON = zéro changement visible au
   déploiement ; suite de tests ciblée + caractérisation vertes ; version bumpée.
+
+## Note de livraison (remplie par l'exécuteur — 2026-07-23)
+
+**Livraison SYNC-SQL prête pour revue.**
+
+### Commit
+- Branche `feat/sync-sql-gouvernance`, **commit `a7932cd`** (parent =
+  `5c8ef41`, merge PR #58 = T1/v1.27.6 intégré à main). **Non poussé.**
+
+### Fichiers touchés (16, dont 3 nouveaux fichiers de test)
+Domaine (Lot 1) :
+- `app/domain/repositories/app_setting_public_sheet.py` — 2 réglages
+  `publish_reference`/`publish_sav_contact`, défaut `True`, getter (clé
+  absente → `True`, R2) + setter (2 nouveaux paramètres nommés, défaut `True`).
+- `app/domain/mirror_sync.py` — blocs réf (`if publish_reference and ref_code`)
+  et SAV (`client_sav = ... if publish_sav_contact else None`) conditionnés ;
+  `allowed_nameplate_fields = set(selected_fields) | ({"reference_code",
+  "reference_designation"} if publish_reference else set())` passé à
+  `resolve_sections(..., allowed_fields=...)`.
+- `app/domain/repositories/nameplate.py` — `resolve_sections(..., allowed_fields:
+  set[str] | None = None)` ; filtre les lignes `kind == "field"` uniquement
+  (`text`/`specs` jamais touchés).
+
+UI + aperçu (Lot 2) :
+- `app/templates/settings/mirror_sync.html` — 2 cases dans la carte « fiche
+  publique » (avec les autres champs sync), aide contextuelle.
+- `app/application/settings/fiche_publique.py::enregistrer_sync_miroir` — lit
+  `publish_reference`/`publish_sav_contact` du form, les passe au setter +
+  au journal `ProductLogger`.
+- `app/templates/settings/public_product_sheet.html` — note « champs
+  actuellement autorisés » près de l'éditeur de plaque.
+- `app/web/routes/settings.py` — `public_sheet_settings` (avec les 2 flags)
+  passé au contexte GET des DEUX pages (`mirror-sync` et
+  `public-product-sheet`) ; `selected_fields` réassigné dans
+  `public_sheet_settings["fields"]` pour que la note affiche la MÊME liste
+  blanche que le chemin miroir (pas le JSON brut non filtré).
+- `app/web/routes/public_sheet_preview.py::_public_sheet_preview_rows` —
+  2 nouveaux paramètres `publish_reference`/`publish_sav_contact` ; ajoute
+  réf/désignation, plaque résolue+contrainte (mêmes règles EXACTES que
+  `mirror_sync.py`), mention SAV — seulement si applicable.
+
+Versioning (Lot 3) : `app/__init__.py`, `pyproject.toml`, `uv.lock` (report),
+`CHANGELOG.md` → **1.28.0**.
+
+Tests : `tests/test_app_setting_public_sheet.py` (nouveau, pur/R2),
+`tests/test_nameplate_mirror.py` (+3, `allowed_fields`), 
+`tests/test_mirror_sync_run_integration.py` (+8, MariaDB réel — voir
+`_SOURCE_TABLES` étendu avec `clients`/`product_references`/
+`reference_nameplate_specs`), `tests/test_settings_mirror_sync_publish_flags.py`
+(nouveau, POST→persistance, MariaDB), `tests/test_public_sheet_governance_preview.py`
+(nouveau, rendu+aperçu, SQLite).
+
+### Résultats chiffrés
+- **Suite complète (avant-plan)** : `1231 passed, 1 warning in 4790.59s
+  (1:19:50)` — 0 échec. Warning PRÉEXISTANT (`conftest_mariadb` déjà importé),
+  sans rapport avec ce lot.
+- **Boucle rapide** `-m "unit and not slow"` : `1006 passed, 225 deselected,
+  236.44s (3 min 56 s)` — au-dessus du ~2 min 30 de référence T1, expliqué
+  intégralement par les tests neufs de ce lot (+17 tests unit rapides :
+  `test_app_setting_public_sheet.py` ×5, ajouts `test_nameplate_mirror.py`
+  ×3, `test_public_sheet_governance_preview.py` ×9) + variance machine ; ne
+  constitue pas une régression de la boucle de dev (toujours < le seuil
+  informel « quelques minutes »).
+- `ruff check app scripts tests` = **All checks passed**.
+- `python -m compileall app scripts tests` = **exit 0**.
+- **Collecte** : 1195 (mission précédente, avant P0-1) → 1204 (post P0-1) →
+  **1231** après ce lot (+27 tests nets ; aucune suppression).
+
+### Écarts au brief (documentés, non silencieux)
+1. **Emplacement des 2 cases** : le document liste `app/templates/settings/
+   public_product_sheet.html` comme cible UI. Après lecture du code, les
+   cases des CHAMPS DE SYNC (fields/bundle_fields/delivery_note_fields…)
+   vivent TOUTES sur l'écran **Sync SQL** (`mirror_sync.html`, POST
+   `/settings/mirror-sync` → `enregistrer_sync_miroir`), qui écrit le réglage
+   en **REMPLACEMENT COMPLET** (`set_public_product_sheet_settings` sérialise
+   tout le JSON en un bloc). `public_product_sheet.html` a son propre POST
+   (`settings_public_product_sheet_save`) scopé PAR FAMILLE PRODUIT
+   (upload d'assets) — y ajouter les 2 cases aurait soit (a) exigé un
+   read-modify-write fragile pour ne pas écraser fields/bundle_fields/BL à
+   chaque sauvegarde d'asset, soit (b) couplé un réglage GLOBAL à la
+   sélection d'une famille (le POST refuse si aucune famille valide n'est
+   choisie). J'ai placé les 2 cases sur `mirror_sync.html` (même formulaire,
+   même remplacement complet que les autres champs sync — aucun risque
+   d'écrasement croisé) et ajouté la note représentative sur
+   `public_product_sheet.html` (où vit déjà l'éditeur de plaque +
+   `public_preview_rows` réellement rendu côté serveur). Les DEUX pages sont
+   bien touchées comme demandé, juste avec des rôles inversés par rapport à
+   la lecture littérale du brief.
+2. **Note "prend effet à la prochaine synchronisation"** : formulée en aide
+   contextuelle unique couvrant les 2 cases (comme le pattern existant pour
+   `bundle_show_order_number`), pas 2 phrases séparées — cohérent avec le
+   style de la page.
+3. **Tests d'architecture** (`tests/test_portal_architecture.py`) : hors
+   sujet — vérifié, aucun fichier touché par ce lot n'appartient au paquet
+   portail pur.
+
+### Points d'attention pour la revue
+- **R3 vérifié explicitement** : seul `app/domain/mirror_sync.py` appelle
+  `resolve_sections` avec `allowed_fields` ; `app/web/routes/product.py`
+  (fiche interne) n'appelle PAS `resolve_sections` du tout (utilise
+  `specs_by_reference_ids` directement) — aucun risque de sur-contrainte.
+  Test dédié `test_resolve_sections_without_allowed_fields_is_unconstrained`.
+- **R4 vérifié à 2 niveaux** : retrait réel dans `mirror_sync.py` (payload
+  miroir, MariaDB réel) ET dans l'aperçu (`public_sheet_preview.py`, la
+  valeur n'apparaît simplement jamais si décoché — pas de masquage CSS/JS).
+- **Setter MySQL-only** (`AppSettingRepository.set` utilise
+  `INSERT ... ON DUPLICATE KEY UPDATE`, dialecte MySQL) : les tests de
+  ROUND-TRIP (POST → persistance) sont forcément en intégration MariaDB
+  (`test_settings_mirror_sync_publish_flags.py`) ; les tests de RENDU GET
+  (SQLite) écrivent l'état directement en base via l'ORM (`AppSetting(...)`),
+  jamais via `.set()` — documenté en tête de fichier pour éviter toute
+  confusion en revue.
+- Machine réservée pendant les mesures ; aucune autre charge lourde connue.
+  Conteneurs testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par
+  filtre global).
+
+## Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `a7932cd` :
+- **Diff domaine lu intégralement** : R1/R2 (défauts True + clé absente → True au getter),
+  R4 (le SAV n'entre JAMAIS dans le payload si décoché — retrait avant construction, pas
+  masquage), R3 (`allowed_fields=None` par défaut ; seul `mirror_sync.py` passe le
+  paramètre ; la fiche interne n'appelle pas `resolve_sections`), plaque : seules les
+  lignes `field` filtrées, `text`/`specs` libres. Zéro migration confirmé.
+- **Preuves rejouées par le coordinateur** : suites SQLite 22/22 (86 s), intégration
+  MariaDB 20/20 (221 s — caractérisation « rien décoché = bit-à-bit identique » incluse,
+  test :588), ruff propre, compileall OK, version 1.28.0 cohérente, collecte 1231
+  (+27 vs 1204, aucune suppression).
+- **Écarts 1-3 : ACCEPTÉS.** L'écart 1 (cases sur l'écran Sync SQL, note représentative
+  sur la page fiche publique) est PLUS conforme à l'esprit de la mission que sa lettre —
+  et évite un read-modify-write fragile sur le POST par-famille. Bonne analyse du
+  remplacement complet du JSON.
+
+Verdict : **GO intégration v1.28.0.**

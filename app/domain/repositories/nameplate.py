@@ -180,6 +180,7 @@ class NameplateRepository:
         sections: list[dict[str, Any]],
         product_values: dict[str, Any],
         reference_specs: list[dict[str, Any]],
+        allowed_fields: set[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Résout le gabarit pour UN produit → sections de ``{label, value}`` concrètes.
 
@@ -188,6 +189,13 @@ class NameplateRepository:
         - ``specs`` : déployé en une ligne par spec de la référence.
         Les lignes à valeur vide sont conservées (le template décide de l'affichage) ;
         les sections sans aucune ligne résolue sont retirées.
+
+        ``allowed_fields`` (mission Sync SQL gouvernance publication) : liste
+        blanche optionnelle des clés ``field`` autorisées, appliquée UNIQUEMENT
+        sur le chemin miroir (contrainte à la sélection de la synchro). Défaut
+        ``None`` = **aucune contrainte** — la fiche produit interne (qui n'appelle
+        cette méthode qu'avec les 3 premiers arguments) n'est jamais affectée.
+        Les lignes ``text``/``specs`` restent libres, jamais filtrées ici.
         """
         resolved: list[dict[str, Any]] = []
         for sec in sections:
@@ -202,6 +210,8 @@ class NameplateRepository:
                             )
                 elif kind == "field":
                     key = str(r.get("value") or "")
+                    if allowed_fields is not None and key not in allowed_fields:
+                        continue
                     label = str(r.get("label") or "").strip() or PRODUCT_FIELD_LABELS.get(key, key)
                     val = product_values.get(key)
                     val = "" if val is None else str(val)

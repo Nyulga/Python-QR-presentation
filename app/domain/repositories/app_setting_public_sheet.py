@@ -35,6 +35,11 @@ class PublicSheetSettingsMixin:
         # miroir BL vides (cf. ``MirrorSyncService._sync_public_delivery_notes``).
         "delivery_note_fields": [],
         "delivery_note_custom_field_ids": [],
+        # Mission Sync SQL gouvernance publication : par défaut ACTIVÉS (R1/R2 —
+        # une install existante sans ces clés en JSON doit publier EXACTEMENT
+        # comme avant, aucune fiche publique ne change au déploiement).
+        "publish_reference": True,
+        "publish_sav_contact": True,
     }
 
     def public_product_sheet_settings(self) -> dict[str, Any]:
@@ -103,6 +108,10 @@ class PublicSheetSettingsMixin:
                 if field_id > 0 and field_id not in clean_dn_custom_ids:
                     clean_dn_custom_ids.append(field_id)
         settings["delivery_note_custom_field_ids"] = clean_dn_custom_ids
+        # R2 : clé absente du JSON existant (installs pré-mission) → défaut True
+        # via ``settings.get(key, True)`` — jamais False par accident de lecture.
+        settings["publish_reference"] = bool(settings.get("publish_reference", True))
+        settings["publish_sav_contact"] = bool(settings.get("publish_sav_contact", True))
         return settings
 
     def set_public_product_sheet_settings(
@@ -114,6 +123,8 @@ class PublicSheetSettingsMixin:
         bundle_show_order_number: bool = True,
         delivery_note_fields: list[str] | None = None,
         delivery_note_custom_field_ids: list[int] | None = None,
+        publish_reference: bool = True,
+        publish_sav_contact: bool = True,
     ) -> None:
         clean_custom_ids = self._clean_field_ids(custom_field_ids)
         clean_dn_custom_ids = self._clean_field_ids(delivery_note_custom_field_ids or [])
@@ -136,6 +147,8 @@ class PublicSheetSettingsMixin:
                 if str(value or "").strip()
             ],
             "delivery_note_custom_field_ids": clean_dn_custom_ids,
+            "publish_reference": bool(publish_reference),
+            "publish_sav_contact": bool(publish_sav_contact),
         }
         self.set(self.PUBLIC_PRODUCT_SHEET_SETTINGS, json.dumps(clean, ensure_ascii=False), user)
 

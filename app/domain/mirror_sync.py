@@ -717,6 +717,19 @@ class MirrorSyncService:
         public_settings = app_settings.public_product_sheet_settings()
         selected_fields = self.clean_public_fields(public_settings.get("fields", []))
         selected_custom_ids = self.clean_custom_field_ids(public_settings.get("custom_field_ids", []))
+        # Mission Sync SQL gouvernance publication : 2 réglages cochables, PAR
+        # DÉFAUT ACTIVÉS (R1/R2 — clé absente du JSON → True, aucune fiche
+        # publique ne change au déploiement tant que rien n'est décoché).
+        publish_reference = bool(public_settings.get("publish_reference", True))
+        publish_sav_contact = bool(public_settings.get("publish_sav_contact", True))
+        # Plaque signalétique contrainte à la sync (mission Sync SQL) : une ligne
+        # ``field`` n'est publiée au miroir que si le champ correspondant est
+        # coché dans la Sync SQL (``selected_fields``) — réf/désignation suivent
+        # ``publish_reference`` séparément puisqu'elles ne sont pas dans
+        # ``selected_fields`` (liste blanche dédiée, cf. mission §Lot 1).
+        allowed_nameplate_fields = set(selected_fields) | (
+            {"reference_code", "reference_designation"} if publish_reference else set()
+        )
         visible_field_descriptors = self._visible_field_descriptors(selected_fields, selected_custom_ids)
         visible_fields_json = json.dumps(visible_field_descriptors, ensure_ascii=False)
         qr_template = app_settings.qr_url_template()
@@ -829,12 +842,13 @@ class MirrorSyncService:
                         "source": self.PUBLIC_FIELDS[field]["source"],
                     }
                 )
-            # Référence + désignation : TOUJOURS exposées sur la fiche publique
-            # (exigence campagne références), indépendamment des champs choisis en
-            # réglage. Affichées seulement si le produit porte une référence.
+            # Référence + désignation : exposées sur la fiche publique si
+            # ``publish_reference`` (mission Sync SQL gouvernance publication —
+            # cochable, ON par défaut ; auparavant TOUJOURS forcées). Affichées
+            # seulement si le produit porte une référence.
             ref_code = str(row.get("reference_code") or "").strip()
             ref_designation = str(row.get("reference_designation") or "").strip()
-            if ref_code:
+            if publish_reference and ref_code:
                 payload.append(
                     {
                         "key": "reference_code",
@@ -843,7 +857,7 @@ class MirrorSyncService:
                         "source": "product_references.code",
                     }
                 )
-            if ref_designation:
+            if publish_reference and ref_designation:
                 payload.append(
                     {
                         "key": "reference_designation",
@@ -856,7 +870,13 @@ class MirrorSyncService:
             payload.extend(custom_payload)
             # Entrées « méta » (clé préfixée « _ ») : jamais affichées comme champ,
             # extraites côté lecture pour router le bouton SAV vers le client.
-            client_sav = sav_index.get(ClientRepository.normalize(row.get("client") or ""))
+            # ``publish_sav_contact`` (mission Sync SQL) : décoché → RIEN n'est
+            # ajouté au payload (R4 — retrait réel, pas un masquage à l'affichage).
+            client_sav = (
+                sav_index.get(ClientRepository.normalize(row.get("client") or ""))
+                if publish_sav_contact
+                else None
+            )
             if client_sav is not None:
                 payload.append({"key": "_sav_email", "label": "", "value": client_sav.email_sav, "source": ""})
                 payload.append({"key": "_sav_title", "label": "", "value": client_sav.nom, "source": ""})
@@ -877,6 +897,7 @@ class MirrorSyncService:
                     nameplate_template["sections"],
                     product_values,
                     nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
+                    allowed_fields=allowed_nameplate_fields,
                 )
                 nameplate_block = {
                     "sections": resolved_sections,
