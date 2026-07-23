@@ -15,8 +15,9 @@ est bloque par C4. Plan executable :
   batch, idempotence et retour SAV. D5 le consomme sans modifier le backend.
 - L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
   absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
-- Ordre restant : cloture D6-B physique, D5-A contrat, D5-B scanner individuel,
-  D5-C lots/robustesse, puis D7 release.
+- Ordre restant : D5-B scanner individuel, D5-C lots/robustesse, puis D7 release.
+  (Cloture D6-B physique et D5-A contrat : FAITS et INTEGRES — sections ci-dessous ;
+  tip distant `hardening/mobile-production-1.2` = `1d9954a`.)
 - Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
   priment en cas de contradiction.
 
@@ -59,6 +60,37 @@ est bloque par C4. Plan executable :
 - **Verdict : GO de revue.** Push/integration (fast-forward `hardening/mobile-production-1.2`
   vers `03934e8`) en attente du GO explicite du PO, conformement a la regle « aucun push sans GO
   du PO ». Reliquat inchange : recette physique device complete.
+- **MAJ 2026-07-22 : GO PO recu, integre** — `hardening/mobile-production-1.2` fast-forwardee
+  `5f3d845` -> `03934e8` sur le distant (emporte D4-G + fondation + runtime + cloture D6-B).
+  **D6-B CLOS.**
+
+### Lot D5-A — livre, revue GO, INTEGRE (2026-07-23, executeur Claude Opus 4.8, revue Fable 5)
+
+- Fondations du contrat 1.2 (C4) livrees en un commit : `1d9954a`, parent exact `03934e8`,
+  branche `claude/android-d5-a-contract`, worktree `D:\New project\worktrees\claude-d5a-contract`.
+- Perimetre (12 fichiers, ADDITIF pur, MainActivity intact a 1291 lignes) :
+  - `SessionResponse` + `is_superadmin` / `permissions` / `api_capabilities` (defauts compat 1.1.2),
+    propages par `AuthenticationController` -> `MobileSessionState` (unique point d'alimentation) ;
+  - `ApiErrorResponse.error_code` ; `ScanCheckResponse.secondary_actions` (contrat §9) ;
+  - `api/MobileErrorCode` + `MobileBatchStatus` + `MobileHttpHeader` (constantes machine §3-5) ;
+  - `api/batch/BatchApiModels` (format de reponse unique `{status, results[]}`) ;
+  - `api/contracts/BatchApi` : contrat Retrofit CIBLE hors facade (ApsysApi preservee a
+    31 endpoints, garde intacte), en-tete `Idempotency-Key` OPTIONNEL omis si null ;
+  - `authorization/MobileApiCapabilities` + `ScannerAuthorizationPolicy` : politique PURE,
+    refus par defaut des mutations non comprises (capacite absente = 1.1.2 ; rbac annonce +
+    liste vide = refus ; fallback role inconnu = refus ; superadmin court-circuite).
+- Revue coordinateur (diff reel ligne a ligne + croisement backend) : capacites = miroir exact de
+  `mobile_payloads.py::MOBILE_API_CAPABILITIES` ; fallback RBAC = miroir exact de
+  `permissions.py::SYSTEM_ROLE_DEFAULT_PERMISSIONS` (6 operateur, +13 admin) ; court-circuit
+  superadmin equivalent serveur (`is_superadmin == (role == "superadmin")`) ; codes/statuts/
+  en-tetes conformes mot a mot au contrat.
+- Contre-verification executee (WMI detache, `--rerun-tasks`) : JVM **1189/1189**
+  (4 variantes x 294 dont ciProof + `buildSrc` 13/13 rejoue a neuf, 0 echec) ; `lintDebug`
+  0 erreur / 4 avertissements D2 ; `assembleCiProof` vert (R8, APK minifie produit) ;
+  `git diff --check` exit 0 ; scan secrets sans resultat (fixtures d'exemple uniquement).
+- **GO PO recu -> pousse** : fast-forward distant `03934e8` -> `1d9954a`. **D5-A INTEGRE.**
+- Prochaine etape : brief **D5-B** (scanner universel individuel), session executrice dediee,
+  revue avant push, aucun push sans GO PO.
 
 ## Decision PO - scanner universel pilote par l'etat (2026-07-22)
 
