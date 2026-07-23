@@ -185,3 +185,24 @@ non-régression `dedup_key=None`, regroupement par clé), `tests/test_portal_aut
   groupe) ; clés distinctes ⇒ groupes distincts (tests dédiés).
 - **Machine** : aucune autre charge lourde connue pendant les runs ; conteneurs
   testcontainers nettoyés par Ryuk (aucun `docker stop/rm` par filtre global).
+
+## 7. Revue coordinateur — ✅ VALIDÉE (2026-07-23)
+
+Revue empirique sur `a62470b` :
+- **Diff lu intégralement** (13 fichiers, 440+/18-) : service portail resté PUR (aucun
+  import intranet nouveau) ; détection ≥ 2 entreprises ACTIVES conforme ; cas
+  mono-entreprise bit-à-bit inchangé (la boucle nominale n'est pas touchée) ; audit
+  `OUTCOME_DENIED` 1×/client SANS aucune série (même masquée — mieux que le brief) ;
+  `dedup_key=None` → `app_frame = category` strictement identique à avant ; `"portal"`
+  ajouté à `CATEGORY_CHOICES` (code-only). Subtilité validée : un client ambigu sans
+  produit publié au run n'alerte pas (documenté dans le code).
+- **Preuves rejouées par le coordinateur** : ciblés 34/34 (12 s), intégration MariaDB
+  6/6 (107 s), `ruff` propre, `compileall` OK, versions 1.27.5 cohérentes (3 fichiers +
+  CHANGELOG détaillé), collecte totale = 1 204 tests (= la suite complète 1204/0/0
+  annoncée, 1:01:06 en avant-plan côté exécuteur).
+- **Écarts 1 et 2 : ACCEPTÉS** — le décompte par client est requis par le regroupement
+  par `dedup_key`, et le message par client en est la conséquence directe. Le point
+  d'attention couverture `/admin/bugs` est un choix de découpage correct (SQLite =
+  vraie table `error_logs` ; l'intégration prouve le versant portail).
+
+Verdict : **GO intégration v1.27.5.**
