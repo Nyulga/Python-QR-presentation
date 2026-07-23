@@ -10,6 +10,7 @@ uniquement la table publique de la base miroir. Le portail client (mission
 from __future__ import annotations
 
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
@@ -19,7 +20,12 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.responses import (
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 
 from app import __version__
 from app.core.config import get_settings
@@ -51,8 +57,11 @@ from app.domain.public_mirror import (
     read_public_assets,
     read_public_bundle_by_token,
     read_public_product_by_token,
+    read_public_token_by_serial,
 )
+from app.domain.services.public_code import verify_verification_code
 from app.domain.services.public_token import is_valid_public_token
+from app.portal_web.http import double_submit_ok
 from app.portal_web.routes import router as portal_router
 
 settings = get_settings()
@@ -64,6 +73,41 @@ product_limiter = RateLimiter(
     settings.public_api_attempts_per_window,
     settings.public_api_window_seconds,
 )
+# Rate-limit SÉVÈRE dédié à la recherche publique série+code (lot R1) : borne le
+# bruteforce du code de vérification (32⁶ combinaisons, ~10 essais/min/IP). En
+# mémoire de process (valide en mono-worker, comme les autres limiteurs publics).
+serial_lookup_limiter = RateLimiter(
+    settings.public_serial_lookup_attempts_per_window,
+    settings.public_serial_lookup_window_seconds,
+)
+
+# Message UNIQUE renvoyé pour TOUTE issue négative d'une recherche (série
+# inconnue, code faux, fiche non publiée) : aucune confirmation d'existence
+# (invariant anti-énumération §6 du brief). Ne jamais différencier ce texte.
+GENERIC_LOOKUP_ERROR = (
+    "Numéro de série ou code non reconnus. Vérifiez l'étiquette de votre matériel."
+)
+# Erreur de PROTOCOLE (jeton CSRF absent/périmé) — distincte du message
+# générique : ce n'est pas une « cause » de recherche (§6), elle ne révèle rien
+# sur l'existence d'une série, et un message clair évite de bloquer un client
+# légitime dont le formulaire a expiré.
+CSRF_EXPIRED_MESSAGE = "Votre formulaire a expiré. Merci de réessayer."
+
+# Cookie CSRF anonyme dédié au formulaire de recherche public (double-soumission,
+# même primitive que le portail : le HTML est rendu par nous, un site tiers ne
+# peut pas lire le cookie). Nom propre pour ne pas se mêler du cookie portail.
+LOOKUP_CSRF_COOKIE = "apsys-lookup-csrf"
+
+# Longueurs sûres de troncature AVANT tout traitement (le corps est déjà borné à
+# 1 Mo par BodyLimitMiddleware ; ceci borne les champs eux-mêmes).
+_LOOKUP_SERIAL_MAXLEN = 100
+_LOOKUP_CODE_MAXLEN = 32
+
+# Compteur best-effort d'abus (rafales/honeypot) visible dans les logs du
+# conteneur. L'app publique NE PEUT PAS écrire dans la base principale
+# (isolation F3, comme le journal `sav_abuse` de l'intranet) : on se limite donc
+# à un log structuré + ce compteur de process. Limite documentée dans la note.
+_lookup_abuse_count = 0
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -230,12 +274,19 @@ def _public_context(request: Request, serial: str, product: dict | None) -> dict
     }
 
 
-def _home_context(request: Request, serial: str = "") -> dict:
+def _home_context(
+    request: Request,
+    current_settings,
+    *,
+    serial: str = "",
+    csrf_token: str = "",
+    lookup_error: str = "",
+) -> dict:
     return {
         "request": request,
-        "title": f"{settings.app_name} - Consultation produit",
+        "title": f"{current_settings.app_name} - Consultation produit",
         "body_class": "public-product-page",
-        "csrf_token": "",
+        "csrf_token": csrf_token,
         "path": route_path,
         "ui_texts": {},
         "inline_ui_edit_enabled": False,
@@ -245,6 +296,12 @@ def _home_context(request: Request, serial: str = "") -> dict:
         "role": "",
         "serial": serial,
         "not_found": False,
+        # Recherche publique série+code (lot R1) : le formulaire n'est rendu que
+        # si la fonctionnalité est active (pepper configuré ET flag ON). Le
+        # message générique (échec) et le jeton CSRF double-soumission viennent
+        # avec (chaînes vides quand il n'y a rien à afficher).
+        "serial_lookup_enabled": current_settings.public_serial_lookup_active,
+        "lookup_error": lookup_error,
         # Correctif Lot 6 : sans cela, le CTA « Accéder à l'espace client »
         # restait affiché même APSYS_PORTAL_DB_* absent, menant à un 404 brut
         # sur /client/login (portail désactivé = état supporté, cf.
@@ -268,17 +325,131 @@ def _serial_lookup_gone() -> Response:
     )
 
 
+def _lookup_csrf_value(request: Request) -> str:
+    """Valeur du jeton CSRF anonyme du formulaire de recherche.
+
+    Réutilise un cookie existant plausible (longueur d'un ``token_urlsafe(32)``)
+    ou en génère un neuf : la valeur doit être connue AVANT le rendu (champ
+    caché), le cookie n'est posé qu'APRÈS sur la réponse.
+    """
+    current = str(request.cookies.get(LOOKUP_CSRF_COOKIE) or "")
+    if len(current) >= 32:
+        return current
+    return secrets.token_urlsafe(32)
+
+
+def _set_lookup_csrf_cookie(response: Response, current_settings, value: str) -> None:
+    """Pose le cookie CSRF anonyme (cookie de session navigateur, HttpOnly)."""
+    response.set_cookie(
+        LOOKUP_CSRF_COOKIE,
+        value,
+        httponly=True,
+        secure=current_settings.is_production,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _log_lookup_abuse(request: Request, reason: str) -> None:
+    """Journalise une rafale/honeypot (log structuré + compteur, jamais la base
+    principale — isolation F3, cf. `sav_abuse` côté intranet)."""
+    global _lookup_abuse_count
+    _lookup_abuse_count += 1
+    logger.warning(
+        "public_serial_lookup abuse reason=%s ip=%s total=%d",
+        reason,
+        _client_key(request),
+        _lookup_abuse_count,
+    )
+
+
+def _render_home(
+    request: Request,
+    current_settings,
+    *,
+    serial: str = "",
+    lookup_error: str = "",
+    status_code: int = 200,
+) -> Response:
+    """Rend l'accueil public en posant (ou renouvelant) le cookie CSRF anonyme."""
+    csrf_value = _lookup_csrf_value(request)
+    response = templates.TemplateResponse(
+        name="public/home.html",
+        request=request,
+        context=_home_context(
+            request,
+            current_settings,
+            serial=serial,
+            csrf_token=csrf_value,
+            lookup_error=lookup_error,
+        ),
+        status_code=status_code,
+    )
+    _set_lookup_csrf_cookie(response, current_settings, csrf_value)
+    return response
+
+
 @app.get("/", include_in_schema=False)
 async def public_root(request: Request, sn: str = ""):
+    current = get_settings()
     serial = normalize_serial(sn)
     if serial:
         # Cutover complet : plus aucune résolution par numéro (produit ni bundle).
         return _serial_lookup_gone()
-    return templates.TemplateResponse(
-        name="public/home.html",
-        request=request,
-        context=_home_context(request, serial),
-    )
+    return _render_home(request, current)
+
+
+@app.post("/lookup/verify", include_in_schema=False)
+async def public_lookup_verify(request: Request):
+    """Recherche publique : série + code de vérification → fiche ``/p/{token}``.
+
+    Succès (série connue ET code HMAC correct ET fiche publiée) → 303 vers la
+    fiche publique normale. Toute autre issue → re-rendu du formulaire avec LE
+    message générique unique (aucune confirmation d'existence). La vérification
+    HMAC du code se fait AVANT toute requête miroir : pas d'oracle de timing
+    base-de-données sur l'existence de la série (invariant §6 du brief).
+    """
+    current = get_settings()
+    # Débranché (pepper absent OU flag OFF) : la route n'existe pas (404), comme
+    # si la fonctionnalité n'était pas déployée. Vérifié AVANT tout traitement.
+    if not current.public_serial_lookup_active:
+        return PlainTextResponse("Fonctionnalite indisponible.", status_code=404)
+
+    client_key = _client_key(request)
+    if not serial_lookup_limiter.allow(f"lookup:{client_key}"):
+        _log_lookup_abuse(request, "rate_limit")
+        return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR, status_code=429)
+
+    form = await request.form()
+
+    # Honeypot (champ caché « website ») : rempli = bot → même re-rendu générique
+    # qu'un échec (aucun signal distinct au robot), abus journalisé, HMAC/miroir
+    # non sollicités.
+    if str(form.get("website", "")).strip():
+        _log_lookup_abuse(request, "honeypot")
+        return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
+
+    # CSRF double-soumission (le cookie posé par GET / doit correspondre au champ
+    # caché). Échec = erreur de protocole, message distinct + cookie rafraîchi.
+    cookie_value = str(request.cookies.get(LOOKUP_CSRF_COOKIE) or "")
+    if not double_submit_ok(cookie_value, str(form.get("csrf_token", ""))):
+        return _render_home(request, current, lookup_error=CSRF_EXPIRED_MESSAGE, status_code=400)
+
+    serial = normalize_serial(str(form.get("serial", ""))[:_LOOKUP_SERIAL_MAXLEN])
+    submitted_code = str(form.get("code", ""))[:_LOOKUP_CODE_MAXLEN]
+
+    # Vérification HMAC AVANT toute requête miroir (comparaison temps constant).
+    if not verify_verification_code(serial, submitted_code, current.public_code_pepper):
+        return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
+
+    # Code correct → on résout la série en jeton opaque (fiche publiée). Absente
+    # du miroir / non publiée → même message générique (indistinguable).
+    token = read_public_token_by_serial(serial)
+    if not token:
+        return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
+
+    # Un seul rendu de fiche : redirection vers le chemin public normal.
+    return RedirectResponse(url=f"/p/{token}", status_code=303)
 
 
 @app.get("/lookup", include_in_schema=False)

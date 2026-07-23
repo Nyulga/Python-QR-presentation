@@ -127,4 +127,111 @@ série + code de vérification court imprimé sur l'étiquette** (2e preuve de p
 
 ### Note de livraison (exécuteur)
 
-_(à remplir)_
+**Statut : livré, prêt pour revue.** Branche `feat/public-serial-lookup`
+(worktree `D:\recherche-serie`), **non poussée**. Version **1.29.0**.
+
+#### Fichiers
+
+**Créés (5)**
+- `app/domain/services/public_code.py` — primitive de dérivation (domaine pur,
+  stdlib seule) : alphabet, `derive_verification_code`,
+  `verify_verification_code`, `normalize_verification_*`, `is_pepper_configured`.
+- `tests/test_public_code.py` — domaine pur (unit).
+- `tests/test_public_serial_lookup.py` — contrat de la route publique (unit).
+- `tests/test_public_mirror_token_by_serial.py` — lecteur miroir sur MariaDB
+  réelle (integration, testcontainers).
+- `tests/test_internal_verification_code.py` — fiche interne (unit, `slow`).
+
+**Modifiés (14)**
+- `app/core/config.py` — `public_code_pepper`, `public_serial_lookup_enabled`
+  (défaut `true`), `public_serial_lookup_attempts_per_window`/`_window_seconds`,
+  property `public_serial_lookup_active` (source unique de l'interrupteur).
+- `app/domain/public_mirror.py` — `read_public_token_by_serial` (SELECT
+  paramétré, ne renvoie QUE le jeton).
+- `app/public_main.py` — `POST /lookup/verify`, `_render_home`, helpers CSRF
+  double-soumission + log d'abus, limiteur dédié, `GET /` posant le cookie CSRF.
+- `app/templates/public/home.html` — formulaire navy & or (série + code, encart
+  d'aide étiquette, bouton doré, honeypot, CSRF, message générique).
+- `app/web/routes/product.py` + `app/templates/product/show.html` — code de
+  vérification sur la fiche **interne** uniquement.
+- `.env.example`, `.env.production.example`, `.env.public.example`,
+  `.env.public.production.example` — placeholders (aucune valeur réelle).
+- `pyproject.toml`, `app/__init__.py`, `CHANGELOG.md` — bump 1.29.0.
+  `uv.lock` : seule la version du projet change (zéro nouvelle dépendance).
+
+#### Chiffres (résultats RÉELS)
+
+- Tests ciblés R1 : **35 passed** (43 s).
+- Boucle de dev `-m "unit and not slow"` : **1038 passed, 232 deselected** (6 min 11).
+- **Suite complète EN AVANT-PLAN, Docker actif** (intégration + concurrence
+  testcontainers réellement exécutées, aucun auto-skip) : **1270 passed,
+  0 échec, 0 erreur — 1 h 05 min 16 s, exit code 0.**
+- `ruff check app scripts tests` : **All checks passed**.
+- `python -m compileall app scripts` : **OK**.
+- Zéro migration Alembic, zéro nouvelle dépendance, aucun secret réel au dépôt.
+
+#### Décisions / écarts au brief (aucun silencieux)
+
+1. **Alphabet : 24 lettres + 8 chiffres, pas « 23 + 8 »** (§2). Le brief demandait
+   32 signes tout en écrivant « 23 lettres + 8 chiffres » (= 31, contradictoire)
+   et invitait explicitement à vérifier. `A-Z` moins `I` et `O` = **24** lettres ;
+   + `2-9` = **32 signes** — indispensable pour un base32 propre (5 bits pleins
+   par caractère). Alphabet figé et testé :
+   `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (aucun `O/0/I/1`).
+2. **CSRF : double-soumission par cookie, pas `verify_csrf` de `/sav`** (§3).
+   `/sav` est servi par l'app **intranet**, qui a `SessionMiddleware` ; l'app
+   publique **n'en a pas** — le CSRF de session y est impossible. J'ai repris la
+   primitive du portail pour ses formulaires *avant session*
+   (`portal_web.http.double_submit_ok`) avec un cookie dédié
+   `apsys-lookup-csrf` (HttpOnly, `Secure` en production), pour ne pas mêler le
+   cookie CSRF du portail. Le trio honeypot + rate-limit + CSRF est bien en place.
+3. **Journalisation des abus : log structuré + compteur, pas de base** (§3, prévu
+   par le brief). Vérifié : `/sav` écrit `sav_abuse` via `get_db` → base
+   **principale**, à laquelle l'app publique n'a aucun accès (isolation F3).
+   Rafales et honeypot sont donc journalisés par `logger.warning`
+   (`public_serial_lookup abuse reason=… ip=… total=…`) + compteur de process,
+   visibles dans les logs du conteneur. **Limite assumée** : compteur remis à
+   zéro au redémarrage et non agrégé entre workers — cohérent avec les autres
+   limiteurs publics, en mémoire de process (mono-worker).
+4. **Échec CSRF → message distinct** (« Votre formulaire a expiré… », 400) et non
+   le message générique. Ce n'est aucune des trois causes visées par
+   l'invariant §6 (série inconnue / code faux / fiche non publiée), cela ne
+   révèle rien sur l'existence d'une série, et cela évite de bloquer un client
+   légitime au cookie périmé. Les **trois** causes réelles restent strictement
+   indistinguables (test comparant les 3 réponses octet à octet).
+5. **Honeypot → même rendu générique** qu'un échec (200), et non un 400 : un
+   statut distinct signalerait au bot qu'il est détecté. L'abus est journalisé,
+   HMAC et miroir ne sont pas sollicités.
+6. **Tests de route en monkeypatch du lecteur miroir** plutôt qu'en MariaDB
+   (§7 disait « intégration miroir, MariaDB »). Le miroir n'est pas configuré
+   dans l'environnement de test et toute la suite publique existante suit cette
+   convention (`test_public_app_cutover.py`) ; la **vérification HMAC y est
+   réelle**. Le lecteur `read_public_token_by_serial` est, lui, couvert sur
+   **MariaDB réelle** (`test_public_mirror_token_by_serial.py`, testcontainers) :
+   les deux moitiés du chemin sont donc testées, sans rendre le contrat de route
+   dépendant de Docker.
+7. **Fiche interne** : le code n'est calculé que dans la branche **connectée** de
+   `GET /product`. La branche anonyme « miroir » de cette même route rend la vue
+   *publique* — elle ne reçoit donc pas `verification_code` (le gabarit
+   `product/show.html` est partagé entre les deux surfaces).
+8. `get_settings()` est relu **dans les handlers** (route publique et fiche
+   interne) au lieu du `settings` capturé à l'import : sans cela l'interrupteur
+   n'aurait pas été réellement débranchable à chaud ni testable.
+
+#### Points d'attention pour la revue / le déploiement
+
+- **`APSYS_PUBLIC_CODE_PEPPER` doit être STRICTEMENT IDENTIQUE** côté intranet
+  (`.env`) et côté public (`.env.public`) : deux valeurs différentes ⇒ le code
+  affiché au salarié ne serait jamais accepté sur la page publique. À générer
+  hors dépôt et à provisionner sur le NAS comme les autres secrets.
+- **Rotation du pepper = révocation nucléaire** : tous les codes déjà imprimés
+  ou communiqués deviennent invalides d'un coup. Documenté dans le module.
+- **Pas de plafond à 10 caractères ni d'étiquette L6008** : hors périmètre R1
+  (= lot R2). Les étiquettes du parc existant n'ont pas encore le code imprimé —
+  d'où l'affichage sur la fiche interne (communication par téléphone).
+- Limiteur **en mémoire de process** : valable en mono-worker (déploiement public
+  actuel). Passer à plusieurs workers exigerait un backend partagé (Redis), comme
+  pour les limiteurs portail existants.
+- Recette terrain à prévoir côté PO : saisie réelle sur la page publique avec un
+  code lu sur une fiche interne (le rendu visuel navy & or suit la maquette
+  validée, mais aucun device/impression n'a été exercé en session).
