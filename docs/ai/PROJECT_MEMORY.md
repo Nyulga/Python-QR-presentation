@@ -1,3 +1,22 @@
+## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D7-a revu GO et INTEGRE ; reste D7-b (proprietaire)
+
+- **D7-a (preparation release 1.2.0) livre par Claude Opus 4.8 medium, revu GO et INTEGRE** : commit
+  `f65e2f3` (parent `cb2a9b7`, branche `claude/android-d7-release`, worktree
+  `D:/New project/worktrees/claude-d7-release`), 4 fichiers, aucun code fonctionnel touche. Bump
+  chirurgical `versionCode 103 -> 104` / `versionName 1.1.2 -> 1.2.0` (gate/signature/variantes intacts),
+  README aligne, `RELEASE_NOTES_1_2_0.md` + `D7_RECETTE_DEVICE_1_2_0.md` (matrice de recette device :
+  9 lignes C4 §9 + parcours lot D5-C + robustesse + non-regression D6-B + rollback vers 1.1.2/vc103).
+- Contre-verification coordinateur (WMI, `--rerun-tasks`) : JVM **1425/1425** (inchange par le bump),
+  lint 0/4, `assembleCiProof`(R8)+`assembleIntranetRelease` verts, **`assembleRelease` REFUSE** sans
+  config prod (`validateProductionConfiguration`, exit 1, 0 APK release), `aapt` = vc104/1.2.0,
+  diff --check vert, zero secret. Aucun keystore/mot de passe/signature cote IA.
+- GO PO -> fast-forward distant `cb2a9b7` -> `f65e2f3`. **Tip distant mobile = `f65e2f3` = 1.2.0/vc104.**
+- **Reste D7-b (PROPRIETAIRE, hors session) : keystore neuf hors depot, URL prod + signature via
+  production.properties/env APSYS_PROD_*, assembleRelease signe, apksigner/aapt/SHA-256, recette
+  physique device (matrice D7_RECETTE_DEVICE_1_2_0.md).** L'IA ne realise jamais ce bloc. Une fois la
+  recette device validee, la mission D est close.
+- Detail revue : `docs/ai/CODEX_MOBILE_RELAIS.md` sections « Lot D7-a » et « Lot D7-b ».
+
 ## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D5-C revu GO et INTEGRE
 
 - **D5-C (lot universel : reactivation de la machinerie de lot dormante SANS mode Production/Logistique)

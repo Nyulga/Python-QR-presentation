@@ -15,9 +15,9 @@ est bloque par C4. Plan executable :
   batch, idempotence et retour SAV. D5 le consomme sans modifier le backend.
 - L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
   absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
-- Ordre restant : D7 release.
-  (Cloture D6-B physique, D5-A contrat, D5-B scanner individuel ET D5-C lot universel : FAITS et
-  INTEGRES — sections ci-dessous ; tip distant `hardening/mobile-production-1.2` = `cb2a9b7`.)
+- Ordre restant : **D7-b uniquement** (release réelle + recette device, PROPRIÉTAIRE, hors session).
+  (Cloture D6-B physique, D5-A/B/C ET D7-a preparation release : FAITS et INTEGRES — sections
+  ci-dessous ; tip distant `hardening/mobile-production-1.2` = `f65e2f3` = version 1.2.0/vc104.)
 - Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
   priment en cas de contradiction.
 
@@ -164,8 +164,38 @@ est bloque par C4. Plan executable :
 - Nit non bloquant : `handleUniversalTransition` filtre `it.status == "error"` (chaine litterale) au
   lieu de la constante `MobileBatchStatus.ITEM_ERROR` — cosmetique.
 - **GO PO recu -> pousse** : fast-forward distant `6c69204` -> `cb2a9b7`. **D5-C INTEGRE.**
-- Prochaine etape : lot **D7** (release 1.2.0 : versionCode/URL prod/keystore proprietaire + recette
-  physique device). Il ne reste que D7 pour clore la mission D.
+- Prochaine etape : lot **D7** (release 1.2.0), scinde en D7-a (preparation IA) et D7-b (release
+  proprietaire) — voir sections ci-dessous.
+
+### Lot D7-a — preparation release 1.2.0, revue GO, INTEGRE (2026-07-23, executeur Opus 4.8 medium, revue Fable 5)
+
+- Commit `f65e2f3`, parent exact `cb2a9b7`, branche `claude/android-d7-release`, worktree
+  `D:\New project\worktrees\claude-d7-release`. 4 fichiers, aucun code fonctionnel modifie.
+- **Bump chirurgical** `build.gradle.kts` : `versionCode 103 -> 104`, `versionName 1.1.2 -> 1.2.0`
+  UNIQUEMENT ; `minSdk`/`targetSdk`/`applicationId`/`signingConfig`/variantes/`validateProductionConfiguration`
+  intacts. README mobile aligne.
+- Docs : `RELEASE_NOTES_1_2_0.md` (synthese 1.1.2 -> 1.2.0, aucune migration mobile) et
+  `D7_RECETTE_DEVICE_1_2_0.md` (matrice de recette device = livrable central : 9 lignes C4 §9 avec
+  controle croise C5/C7, parcours lot D5-C L1-L9, robustesse reseau/session/permission/TalkBack,
+  non-regression D6-B, procedure de rollback vers 1.1.2/vc103 avec pieges downgrade + store chiffre).
+- Contre-verification executee (WMI detache, `--rerun-tasks`) : JVM **1425/1425** (4x353 + buildSrc 13,
+  inchange par le bump) ; `lintDebug` 0 erreur / 4 avertissements D2 ; `assembleCiProof` (R8) +
+  `assembleIntranetRelease` verts ; **`assembleRelease` sans config prod REFUSE** par
+  `validateProductionConfiguration` (« URL HTTPS de production absente. », exit 1, 0 APK release) ;
+  `aapt` confirme `versionCode 104` / base `versionName 1.2.0` ; `git diff --check` vert ; zero secret.
+- Aucun keystore genere, aucun mot de passe saisi, `production.properties` non renseigne, gate non
+  contournee. **GO PO -> fast-forward distant `cb2a9b7` -> `f65e2f3`. D7-a INTEGRE.**
+
+### Lot D7-b — release reelle + recette device (PROPRIETAIRE, hors session) — RESTANT
+
+- Seul reliquat de la mission D. Realise par le PROPRIETAIRE, hors session IA, hors depot :
+  keystore proprietaire neuf (sauvegarde hors depot/hors chat), URL HTTPS prod + identite de signature
+  via `production.properties`(gitignore racine)/env `APSYS_PROD_*`, `assembleRelease` signe,
+  `apksigner verify`/`aapt`/SHA-256 sur l'APK signe, puis deroule de la matrice
+  `mobile-android/docs/D7_RECETTE_DEVICE_1_2_0.md` sur telephone jusqu'au sign-off.
+- **L'executeur IA ne realise jamais ce bloc** (secrets + device reel). Une anomalie de recette =
+  correctif en lot separe (nouvelle session). `versionCode 104` confirme PO a l'integration D7-a.
+- Une fois la recette device validee, **la mission D est close**.
 
 ## Decision PO - scanner universel pilote par l'etat (2026-07-22)
 
