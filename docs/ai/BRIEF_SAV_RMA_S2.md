@@ -266,6 +266,110 @@ puis S4 (étiquette + token révocable), S5 (consultation client publique), S6 (
 S7 (recette + doc). Rappel : `rma.reopen` (détenue par superadmin seul) sera à revoir avec le PO
 dans l'UI rôles **après S3**.
 
-## 14. Note de livraison (à remplir par l'exécuteur)
+## 14. Note de livraison (remplie par l'exécuteur)
 
-_(vide — à remplir à la livraison)_
+**Lot S2 livré — cas d'usage SAV/RMA + intégration statut produit (couche application).**
+Base `d05b656` (= main `124ba55` v1.33.0 + ce brief). Branche `feat/sav-rma-s2`.
+
+### Suite complète (avant-plan, UN SEUL run sans `-m`)
+`uv run --extra dev pytest` → **1641 passed, 0 failed, 0 error, 1 warning** en
+**1:11:12** (4272 s). Docker présent → integration (MariaDB testcontainers) ET
+concurrency INCLUS dans ce run unique (aucun découpage, aucun `-m`). Le warning
+est bénin et préexistant (`PytestAssertRewriteWarning: conftest_mariadb` déjà
+importé). Boucle de dev pendant l'écriture : `pytest -m "unit and not slow"`
+verte à chaque commit. `ruff check` vert, `bandit -c pyproject.toml` vert sur le
+code du lot, `uv lock --check` vert.
+
+### Cas d'usage livrés (`app/application/rma/`)
+- `cases.py` : `create_case` (+ `create_case_core` sans transaction),
+  `update_case`, `assign_case`, `transition_status`, `close_case`, `cancel_case`,
+  `reopen_case`.
+- `items.py` : `add_item` (+ `add_item_core`), `remove_item`, `receive_item`,
+  `diagnose_item`.
+- `comments.py` : `add_comment`, `delete_comment` (suppression logique).
+- `attachments.py` : `add_attachment` (validation §6 AVANT persistance),
+  `delete_attachment` (logique).
+- `conversion.py` : `convert_demande_to_case` (D2).
+- `product_status.py` : intégration statut produit (le point critique §5).
+- `_shared.py` : briques internes (JSON journal, garde éditable, `record_event`,
+  `default_year`, sentinelle `_UNSET`).
+Chaque cas d'usage porte sa transaction (`with transaction(db)`), journalise
+l'événement adéquat via `RmaRepository.add_event`, et **ne vérifie aucune
+permission** (S3/S6 posent les guards autour). Aucune route, aucun template,
+aucune migration.
+
+### Décisions de conception
+- **Statut initial : `DRAFT` par défaut** (point d'entrée naturel de la machine à
+  états `DRAFT → OPEN` ; laisse assembler le dossier avant ouverture). `OPEN`
+  accepté explicitement (intake déjà qualifié, dont la conversion `/sav`). Aucun
+  autre statut initial permis (on n'entre jamais au milieu du cycle).
+- **Cas piégeux §5 (même série sur N dossiers actifs)** : à l'ajout, si le produit
+  est déjà en `SAV`, on NE mémorise PAS `"SAV"` comme `previous_product_status` ;
+  on propage le vrai antérieur depuis un autre dossier actif via la nouvelle
+  requête `previous_statuses_for_serial_in_active_cases` (filtrage du `SAV`
+  côté application, le repo ne connaît pas ce statut). Introuvable (produit mis en
+  `SAV` hors RMA, ex. retour SAV mobile) → `None`. **La restauration ne produit
+  JAMAIS `previous == "SAV"`** (garde-fou explicite `if not previous or previous
+  == SAV_STATUS: return`). À la clôture/annulation/retrait : restauration
+  conditionnée à `has_other_active_case_for_serial(..., exclude_case_id=case.id)`
+  (encore retenu ailleurs → reste `SAV`). Réouverture → re-`SAV`,
+  `previous_product_status` conservé. Toute écriture via
+  `ProductWriteMixin.update_status` + `ProductLogger` (motifs `rma_open`/`_close`/
+  `_cancel`/`_reopen`/`_remove`). **Test qui fait foi** :
+  `test_cas_piegeux_meme_serie_deux_dossiers_actifs` (+ 
+  `test_previous_status_jamais_sav_meme_si_produit_deja_sav_hors_rma`).
+- **Conversion ATOMIQUE** : `create_case_core` + `add_item_core` (variantes sans
+  transaction) composés dans UNE seule `transaction(db)` avec le passage
+  `nouvelle → en_cours` de la demande. Pas de dossier orphelin ni de demande à
+  moitié convertie en cas d'échec.
+- **`transition_status`** ne gère que les transitions nominales ; clôture,
+  annulation et réouverture ont leurs cas d'usage dédiés (résolution obligatoire,
+  restauration produit, effacement résolution). Garde défensif : appeler
+  `transition_status` avec `CLOSED`/`CANCELLED`/réouverture lève une erreur
+  domaine (aiguille vers la bonne fonction).
+- **Commentaires/pièces jointes autorisés sur dossier terminal** (documenter un
+  dossier clos est légitime) ; édition/produits/réception/diagnostic refusés sur
+  terminal (`CaseNotEditableError`). `delete_comment` n'émet pas d'événement (le
+  vocabulaire figé n'a pas de « commentaire supprimé » et le journal est
+  append-only ; la trace est `rma_comments.deleted_at`).
+- **Vocabulaire** rejeté AVANT persistance dans chaque cas d'usage
+  (`InvalidRmaValueError`) : statut initial, priorité, origine, résolution,
+  visibilité, nature de PJ. Client obligatoire à la création.
+
+### Extensions de repository (aucun `commit` ajouté)
+- `SavRepository` : `get`, `set_status` (conversion). Pas de `list` (= S3).
+- `RmaRepository` : `serial_exists_in_case` (pré-check doublon série propre),
+  `previous_statuses_for_serial_in_active_cases` (cas piégeux §5),
+  `remove_item` (suppression physique d'un item — pas de `deleted_at` au schéma),
+  `count_attachments` (quota sans charger les binaires). Import de `func` ajouté.
+
+### Domaine (ajout ADDITIF autorisé, `errors.py` seulement)
+`InvalidRmaValueError`, `CaseNotEditableError`, `ItemIdentifierRequiredError`,
+`DuplicateItemSerialError`, `AttachmentValidationError`, `DemandeNotFoundError`.
+Pures (stdlib), garde-fou AST `test_rma_domain.py` toujours vert. `__init__.py`
+du paquet NON touché (imports directs `from app.domain.rma.errors import ...`).
+
+### Settings (`config.py`, `APSYS_`-préfixés, documentés)
+`rma_attachment_max_bytes` (8 Mo, photos), `rma_document_max_bytes` (20 Mo, PDF),
+`rma_max_attachments_per_case` (30). Surchargeables via `.env`.
+
+### Versioning — **1.34.0** (prochain mineur libre confirmé)
+`pyproject.toml`, `app/__init__.py`, `CHANGELOG.md`, `uv.lock` (package éditable
+1.33.0 → 1.34.0). Aucun autre lot backend en vol → 1.34.0 libre (le lot C4bis
+avait figé 1.32.0, mirror-statut 1.33.0).
+
+### Écarts déclarés (TOUS)
+1. **Test S1 modifié** : `test_le_socle_est_dormant_aucune_route_ne_le_reference`
+   → renommé `test_le_socle_reste_sans_route_ni_template` et RESTREINT à
+   `web`/`api`/`templates`. Motif : S1 vérifiait que le socle était DORMANT
+   (aucune couche ne le référençait) ; **S2 active LÉGITIMEMENT la couche
+   `application`** (c'est l'objet du lot). Le test continue d'interdire toute
+   référence RMA dans les routes/templates jusqu'à S3/S6. Seul écart de test hors
+   ajout pur.
+2. **`create_case_core` / `add_item_core`** : variantes sans transaction extraites
+   pour rendre la conversion atomique (voir « Conversion ATOMIQUE »). Surface
+   applicative additive, non exposée par le `__init__` public du paquet.
+3. Aucun test découpé, aucun `-m` sur le run final, `concurrency` couvert (inclus
+   dans le run unique).
+
+### Revue S2
