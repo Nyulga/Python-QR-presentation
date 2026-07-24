@@ -128,6 +128,132 @@ la note**. Tout découpage = écart déclaré ET doit couvrir `-m concurrency`.
 - Aucun secret dans le dépôt ni dans la conversation ; IP NAS réelle interdite
   dans les fichiers trackés.
 
-## 9. Note de livraison (à remplir par l'exécuteur)
+## 9. Note de livraison (remplie par l'exécuteur backend)
 
-_(vide — à remplir à la livraison)_
+**Livré le 2026-07-24. Version 1.32.0. Branche `feat/mirror-statut-expedie`
+(base `77dd2d6` = v1.31.0). Aucune migration.**
+
+### Périmètre A — filtre de statut dans la sync
+
+- Constante `PUBLIC_MIRROR_STATUSES` ajoutée dans
+  [constants.py](../../app/domain/constants.py) juste après `SAV_STATUS` :
+  `(SHIPPED_STATUS, "Vendu", "Installé", SAV_STATUS, "Réparé", "Réformé")` —
+  `SHIPPED_STATUS`/`SAV_STATUS` réutilisés (pas de littéral quand la constante
+  existe), commentaire portant le POURQUOI (séries privées avant expédition,
+  décision PO 2026-07-24) + la règle « sorti d'usine n'en sort plus ».
+- Filtre appliqué dans `_sync_public_product_sheets`
+  ([mirror_sync.py:746](../../app/domain/mirror_sync.py)) : clause
+  `AND p.statut IN (:mstatut_0, …)` **paramétrée** (dict `status_params`
+  construit par `enumerate(PUBLIC_MIRROR_STATUSES)`), zéro interpolation de
+  chaîne. `nosec B608` documenté (placeholders liés + valeurs = constante interne).
+- `_published_products` (auto-grant portail) est bâti à partir du même `rows`
+  filtré ([mirror_sync.py:780](../../app/domain/mirror_sync.py)) : il ne contient
+  donc plus que des produits éligibles. **C'est VOULU** (l'auto-grant ne doit
+  rattacher que le parc expédié) — rien « corrigé », juste suivi mécanique.
+- **Déploiement** : la sync est un DELETE+INSERT complet à chaque passage. Les
+  séries amont déjà présentes dans le miroir de prod (v1.31.0) **disparaîtront
+  d'elles-mêmes à la première synchro après déploiement de v1.32.0**. Zéro
+  migration, zéro script de purge.
+
+### Périmètre B — inventaire des canaux publics qui recopient des séries (§5)
+
+Trois tables sont écrites par `run()` (cf. `counts`) ; chacune inventoriée :
+
+1. **`mirror_public_product_sheets`** (fiches) — **EXPOSÉ, traité par A** : le
+   filtre statut du SELECT ci-dessus. Une série amont ne part plus au miroir,
+   donc n'est résoluble par aucun canal (recherche `/lookup`, `/p/{token}`,
+   redirections `?sn=`).
+
+2. **`mirror_public_bundles`** (pages `/b/{token}`) — **EXPOSÉ, traité** : les
+   items d'un bundle recopiaient `product_serial` (et le jeton du membre)
+   **sans** regarder le statut du produit ; un bundle étant composé en fin de
+   fabrication (avant expédition), sa page pouvait exposer des séries amont.
+   Correctif dans `_sync_public_bundles`
+   ([mirror_sync.py:515](../../app/domain/mirror_sync.py)) : un membre n'est
+   ajouté à `items` (donc à `family_ids` et à `public_items`) **que si son
+   produit résolu est dans `PUBLIC_MIRROR_STATUSES`**. Choix = **filtre au niveau
+   item** (la 1re piste du brief), le plus simple qui respecte l'invariant sans
+   casser les bundles de produits expédiés. Cas limites couverts : membre sans
+   produit résolu (dict vide → statut `""` → exclu) ; bundle dont **aucun** membre
+   n'est éligible → publié mais avec `items: []` (aucune série ne fuit). **Écart
+   assumé** vs. « ne publier le bundle que s'il est expédié » : on garde la page
+   bundle vivante pour ses membres expédiés même si le bundle contient encore des
+   membres en fabrication (mixte) — conforme à l'invariant (seules les séries
+   éligibles apparaissent).
+
+3. **`mirror_public_delivery_notes` / `_lines`** (bons de livraison) — **PAS
+   EXPOSÉ, rien à faire (garanti structurellement)** : à l'émission d'un bon,
+   `finaliser_bon_livraison` appelle `products.ship(all_serials, …)`
+   ([bons_livraison.py:54](../../app/application/logistique/bons_livraison.py))
+   qui passe les produits à `Expédié`, **puis** `create_from_entries` persiste le
+   snapshot ([bons_livraison.py:55](../../app/application/logistique/bons_livraison.py)).
+   Le snapshot `entries` est construit sur exactement ces `all_serials` par la
+   route ([logistique.py:287](../../app/web/routes/logistique.py)). Donc toute
+   série présente dans un `rows_json` de BL appartient à un produit `Expédié` au
+   moment de l'émission — et « sorti d'usine n'en sort plus » (les statuts d'aval
+   restent éligibles). De plus `normalized_serial` est une **clé de jointure,
+   jamais affichée** ([mirror_sync.py:701](../../app/domain/mirror_sync.py)), et
+   l'accès BL passe par le portail authentifié multi-tenant, pas par la surface
+   anonyme. Aucune modification.
+
+### Périmètre C — bouton « Consulter ma fiche »
+
+- Cause confirmée : le `<button>` n'avait que `public-search-button` (→
+  `width:100%` seul) alors que le `<a>` a `btn public-search-button` ; c'est
+  `.btn` ([app.css:1275-1285](../../app/static/css/app.css)) qui pose
+  `min-height:44px; padding:0 18px; border-radius:10px`.
+- Correctif **à la source** : classe `.btn` ajoutée au `<button>`
+  ([home.html:52](../../app/templates/public/home.html)) — pas de style inline
+  pour le gabarit (le style inline gold préexistant ne concerne que la couleur du
+  CTA primaire, hors sujet).
+- **Mesure DOM au rendu** (vrai `app.css`+`public.css`, `body.public-product-page`,
+  conteneur `.public-search-form` à 380 px comme en prod,
+  `getBoundingClientRect` + `getComputedStyle`) :
+
+  | Élément | Avant (sans `.btn`) | Après (avec `.btn`) | Lien « espace client » |
+  |---|---|---|---|
+  | largeur | 380 px | **380 px** | 380 px |
+  | hauteur | 21 px | **44 px** | 44 px |
+  | padding | 1px 6px (défaut UA) | **0 18px** | 0 18px |
+  | min-height | auto | **44px** | 44px |
+  | border-radius | 0 | **10px** | 10px |
+
+  Après correctif, les deux boutons sont **au même gabarit** (largeur/hauteur/
+  padding/rayon identiques). Seule différence restante : `font-weight` (800 sur
+  le CTA gold via style inline vs 900 sur le lien) — cosmétique, pas le gabarit.
+  (À largeur réduite non contrainte, le lien plus long enroulait sur 2 lignes ;
+  à la largeur de prod 380 px, aucun retour → hauteurs strictement égales.)
+
+### Tests
+
+- **Ciblés (dev)** : `pytest tests/test_mirror_sync_run_integration.py
+  tests/test_mirror_sync_characterization.py` → **55 passed** (381,97 s, dont
+  démarrage de 2 conteneurs MariaDB). Couvre : exclusion de chaque statut amont
+  (paramétré, dont `Stock`), inclusion `Expédié`+aval (paramétré), transitions
+  amont→`Expédié` (apparaît) et `Expédié`→`SAV` (reste), surface publique via le
+  lecteur réel `read_public_token_by_serial` (amont → `None` ; après `Expédié`
+  + re-sync → jeton), `published_products` restreint aux éligibles, canaux bundle
+  (membre amont retiré / bundle tout-amont publié vide).
+- **Lint** : `ruff check` → All checks passed (sur les fichiers touchés).
+- **Suite complète finale** (un seul `uv run pytest`, **sans `-m`**, invocation
+  unique, log complet capturé) : **1612 passed, 1 warning en 4925,59 s
+  (1:22:05)**. Aucun skip (Docker présent : intégration + concurrency jouées).
+  Non-régression sync (caractérisation SYNC-SQL, réf/SAV/plaque) et recherche
+  publique : vertes.
+
+### Écarts déclarés
+
+1. **Bundles** : filtre au niveau **item** (pas « bundle entier »), cf. §B.2 —
+   choix de simplicité respectant l'invariant ; un bundle mixte reste publié pour
+   ses seuls membres éligibles.
+2. **Mesure DOM** : le volet navigateur intégré bloque `localhost:8000` et
+   n'exécute pas de JS sur les fichiers hors dossier de session (rendus en
+   snapshot) ; l'extension Chrome réelle n'était pas connectée. La mesure a donc
+   été faite sur une page portant **le vrai `app.css`/`public.css` copiés** et la
+   même arborescence de classes, rendue en local avec JS (fichier temporaire
+   supprimé après). Résultat fidèle au cascade CSS de prod.
+3. **Grille de tests** : la suite complète a été lancée en **une seule
+   invocation `uv run pytest` sans `-m`** (donc `-m concurrency` inclus), mais
+   exécutée en tâche d'arrière-plan (l'outil shell plafonne à 10 min) ; le chiffre
+   ci-dessus vient du log complet de cette invocation unique — pas de découpage
+   par marqueur.
