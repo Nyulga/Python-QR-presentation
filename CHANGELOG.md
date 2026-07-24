@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.37.0
+
+**feat(sav) : lot S3b — réception/diagnostic par produit, commentaires, pièces
+jointes (upload + téléchargement) et conversion des demandes publiques.**
+
+S3a avait livré le noyau web du SAV (liste, création, détail, produits, cycle de
+vie). S3b **complète la surface interne** en branchant les guards
+(`verify_csrf` + `require_web_user`) autour des cas d'usage S2 restants. **Zéro
+nouvelle logique métier, zéro migration** (schéma 0024 déjà en production).
+
+- **10 routes** dans `app/web/routes/rma.py`, toutes gardées par une permission
+  et — pour les POST — par un jeton CSRF vérifié **avant** tout le reste :
+  `receive` / `diagnose` par produit (`rma.receive` / `rma.diagnose`), ajout et
+  suppression logique de commentaires (`rma.add_comments`), téléversement,
+  téléchargement et suppression logique de pièces jointes
+  (`rma.manage_attachments`), liste des demandes `/sav` (`rma.view`) et
+  conversion demande → dossier (`rma.create`). Erreur métier ⇒ flash PRG 303,
+  jamais de 500.
+- **Commentaires internes filtrés à la lecture** : un utilisateur sans
+  `rma.view_internal_comments` ne reçoit aucun commentaire `internal` — ni dans
+  le contexte de rendu, ni dans le HTML. Corollaire de durcissement : il ne peut
+  pas non plus en supprimer un par identifiant forgé.
+- **Pièces jointes — trois gardes** : lecture d'upload **bornée** au plafond des
+  settings + 1 (jamais de fichier géant chargé en mémoire ; la validation reste
+  celle du cas d'usage S2) ; **anti-IDOR** au téléchargement (le dossier de
+  l'URL fait partie du critère de lecture — une pièce d'un autre dossier ou
+  supprimée logiquement renvoie 404) ; `Content-Disposition: attachment` avec
+  nom assaini et `X-Content-Type-Options: nosniff`, le `media_type` servi étant
+  celui **stocké** (déduit des magic bytes), jamais deviné du nom de fichier.
+- **Extensions de repository (lecture seule, aucun `commit`)** :
+  `RmaRepository.attachments_preview` (projection SANS le LONGBLOB — un binaire
+  ne transite jamais par une liste), `find_attachment` (binaire différé) et
+  `get_attachment_content` (tous deux bornés au dossier), `find_comment` ;
+  `SavRepository.count` / `list_recent` (filtre statut + pagination).
+- **UI** : sections « Réception & diagnostic », « Commentaires » et « Pièces
+  jointes » sur le détail d'un dossier, nouvelles pages `rma/demandes.html` et
+  `rma/convertir.html`, entrée de menu « Demandes SAV » gardée `rma.view`.
+
 ## 1.36.0
 
 **feat(public) : la plaque signalétique devient la surface UNIQUE de la fiche
