@@ -22,6 +22,7 @@ from app.application.settings import (
     supprimer_procedure_pdf,
     supprimer_regle_qc,
 )
+from app.core.auth import user_has_permission
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import (
@@ -303,6 +304,10 @@ async def settings_public_product_sheet(
             **rules_ctx,
             "rules_active_tab": "public",
             "is_superadmin": user.role == "superadmin",
+            # Mission fiche-plaque unique (D3) : la case « affichage obligatoire »
+            # n'est rendue/modifiable que pour un habilité ``reglages.systeme``
+            # (admin/super-admin ; superadmin l'a par code). L'opérateur en est exclu.
+            "nameplate_can_mandatory": user_has_permission(request, db, user, "reglages.systeme"),
             "public_base_url_value": settings_repo.get(settings_repo.PUBLIC_BASE_URL, ""),
             "public_base_url_effective": settings_repo.public_base_url(settings.mirror_base_url),
             "public_base_url_env": settings.mirror_base_url or "",
@@ -354,7 +359,9 @@ async def settings_nameplate_identity_save(request: Request, db: Session = Depen
     user = require_web_user(request, db, permission="reglages.modifier")
     if isinstance(user, RedirectResponse):
         return user
-    enregistrer_identite_plaque(db, form, user)
+    # D3 : seul un habilité ``reglages.systeme`` peut toucher aux obligations.
+    can_edit_mandatory = user_has_permission(request, db, user, "reglages.systeme")
+    enregistrer_identite_plaque(db, form, user, can_edit_mandatory=can_edit_mandatory)
     fid = filter_int(form.get("product_family_id", 0))
     rp: dict = {"msg": "Identité fabricant (plaque signalétique) mise à jour."}
     if fid:

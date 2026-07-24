@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.36.0
+
+**feat(public) : la plaque signalétique devient la surface UNIQUE de la fiche
+publique + « affichage obligatoire » gouverné (admin/super-admin) avec alerte.**
+
+La fiche publique `/p/{token}` affichait les données produit deux fois (plaque +
+mini-cartes redondantes). Ce lot fait de la **plaque** le seul affichage des
+données produit et ajoute un cran de gouvernance sur son contenu. **Zéro
+migration** (le contenu plaque est un AppSetting JSON).
+
+- **D1 — retrait des mini-cartes** (`product/show.html`, vue `mirror_public`) : le
+  bloc « Cartes d'infos » et le `{% set payload %}` associé sont supprimés. Hero,
+  plaque, Média/Ressources, Contact SAV, QC : inchangés. Le miroir continue de
+  fournir la clé `payload` (choix zéro-risque : `values`/hero/plaque en dépendent
+  via le même `payload_json`) — seul le template cesse de l'utiliser.
+- **D2/D3 — flag « affichage obligatoire »** au niveau ligne du gabarit plaque
+  (`mandatory`, défaut `False`). `_clean_sections` normalise désormais ce flag
+  (sans quoi il serait effacé à chaque sauvegarde). Case rendue et modifiable
+  **uniquement** pour un habilité `reglages.systeme` (admin/super-admin ;
+  opérateur exclu) ; sinon cadenas en lecture. **Enforcement serveur** : une
+  sauvegarde `reglages.modifier` sans `reglages.systeme` ne peut ni poser/retirer
+  un `mandatory`, ni supprimer une ligne obligatoire — `set_template` gèle la
+  structure obligatoire sur le gabarit stocké (ne fait jamais confiance au client).
+- **D4 — alerte de cohérence** (mini-Sentry) : lors de la synchro miroir, une ligne
+  `field` marquée obligatoire mais NON publiée par la Sync SQL lève un événement
+  système (`category="system"`, `severity="warning"`, `dedup_key` par champ),
+  visible dans `/admin/bugs`. **Le garde-fou Sync SQL reste l'autorité d'affichage** :
+  `resolve_sections` continue de filtrer le champ non autorisé ; `mandatory`
+  n'alerte et ne verrouille que l'édition — il ne force JAMAIS un affichage.
 ## 1.35.0
 
 **feat(sav) : web interne SAV/RMA — noyau (liste + création + détail + items +

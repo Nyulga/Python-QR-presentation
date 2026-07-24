@@ -83,6 +83,18 @@
           {% endfor %}
         </select>
         <span class="isp-opt-hint" data-np-row-specshint{% if kind != 'specs' %} hidden{% endif %} style="flex:1;min-width:160px;margin:0">{{ ui_text('nameplate.specs_note', 'Valeurs saisies par référence (carte Référence).') }}</span>
+        {# Mission fiche-plaque unique (D3) : case « affichage obligatoire »,
+           rendue ET modifiable UNIQUEMENT pour un habilité ``reglages.systeme``
+           (admin/super-admin). Sinon simple cadenas en lecture si la ligne est
+           obligatoire — l'opérateur ne peut jamais la dénouer (garde-fou serveur). #}
+        {% if nameplate_can_mandatory %}
+          <label class="isp-opt-hint" style="display:inline-flex;align-items:center;gap:4px;margin:0;white-space:nowrap;font-weight:600" title="{{ ui_text('nameplate.mandatory_help', 'Empêche cette ligne de disparaître de la plaque (admin/super-admin).') }}">
+            <input type="checkbox" data-np-row-mandatory {% if row.mandatory %}checked{% endif %}>
+            {{ ui_text('nameplate.mandatory', 'Obligatoire') }}
+          </label>
+        {% elif row.mandatory %}
+          <span class="isp-opt-hint" style="margin:0;white-space:nowrap;font-weight:600" title="{{ ui_text('nameplate.mandatory_locked', 'Ligne obligatoire — modifiable par un administrateur uniquement.') }}">🔒 {{ ui_text('nameplate.mandatory', 'Obligatoire') }}</span>
+        {% endif %}
         <button type="button" class="isp-pill-x" data-np-row-remove aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}">×</button>
       </div>
     {%- endmacro -%}
@@ -286,5 +298,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/nameplate-editor.js?v=2.68.0"></script>
+<script src="/static/js/nameplate-editor.js?v=1.34.0"></script>
 {% endblock %}

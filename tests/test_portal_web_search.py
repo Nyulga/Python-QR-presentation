@@ -194,7 +194,13 @@ def test_fiche_produit_autorisee_rendue_sans_aucun_token():
         do_login(client)
         page = client.get(f"/client/assets/{access.portal_asset_id}")
         assert page.status_code == 200
-        assert PRODUCT_SERIAL in page.text and "Muza" in page.text
+        # Mission fiche-plaque unique (D1, décision PO 2026-07-24) : la plaque est
+        # désormais la surface UNIQUE — les mini-cartes de champs publics sont
+        # retirées de product/show.html, y compris pour l'espace client portail
+        # (même vue mirror_public). Le n° de série et le sous-ensemble « Driver »
+        # restent rendus par le hero ; « Muza » (product_family) n'apparaissait
+        # QUE dans les cartes retirées et ne s'affiche donc plus ici (attendu).
+        assert PRODUCT_SERIAL in page.text and "Driver" in page.text
         # A9 : AUCUN token QR ni URL de QR dans le HTML (top/values/payload piégés).
         assert "TOKEN-" not in page.text
         assert "services.example" not in page.text
