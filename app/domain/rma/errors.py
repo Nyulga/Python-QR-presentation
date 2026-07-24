@@ -51,3 +51,84 @@ class ResolutionRequiredError(TransitionNotAllowedError):
 
 class InvalidRmaNumberError(RmaDomainError):
     """Numéro de dossier malformé (format attendu ``RMA-AAAA-XXXXXX``)."""
+
+
+# --- Erreurs des CAS D'USAGE (lot S2) --------------------------------------
+# Ajouts ADDITIFS (le brief S2 autorise explicitement d'étendre ce fichier, et
+# seulement lui, dans le domaine). Elles restent PURES (stdlib, aucun import
+# framework) : le garde-fou AST de ``tests/test_rma_domain.py`` continue de
+# passer. Les cas d'usage lèvent ces erreurs métier ; ce sont les routes S3/S6
+# qui les traduiront en réponses HTTP — jamais le domaine ni l'application.
+
+
+class InvalidRmaValueError(RmaDomainError):
+    """Valeur hors du vocabulaire figé (statut, priorité, origine, résolution,
+    visibilité, nature de pièce jointe).
+
+    Le repository ne valide PAS le vocabulaire (il suppose ses entrées déjà
+    normalisées) : c'est chaque cas d'usage qui rejette une valeur inconnue
+    AVANT persistance, avec cette erreur, pour ne jamais écrire une chaîne
+    fantaisiste en base.
+    """
+
+    def __init__(self, champ: str, valeur: object, autorisees: object = None) -> None:
+        self.champ = champ
+        self.valeur = valeur
+        self.autorisees = tuple(autorisees) if autorisees is not None else ()
+        detail = f" (attendu : {', '.join(map(str, self.autorisees))})" if self.autorisees else ""
+        super().__init__(f"Valeur {champ} invalide : {valeur!r}{detail}.")
+
+
+class CaseNotEditableError(RmaDomainError):
+    """Modification refusée sur un dossier TERMINAL (``CLOSED``/``CANCELLED``).
+
+    Un dossier sorti du flux ne se modifie plus (ni édition, ni ajout/retrait de
+    produit, ni réception/diagnostic) : la seule sortie d'un dossier ``CLOSED``
+    est la RÉOUVERTURE explicite (``reopen_case``), ``CANCELLED`` est définitif.
+    """
+
+    def __init__(self, rma_number: str, status: str) -> None:
+        self.rma_number = rma_number
+        self.status = status
+        super().__init__(
+            f"Dossier {rma_number} au statut terminal {status!r} : modification refusée."
+        )
+
+
+class ItemIdentifierRequiredError(RmaDomainError):
+    """Ajout d'un produit sans AUCUN identifiant (ni ``product_id`` ni série).
+
+    Contrainte APPLICATIVE (pas SQL) : un item doit porter au moins un
+    identifiant. Une pièce détachée non identifiée reste possible en fournissant
+    une série libre ; le refus ne vise que l'item totalement anonyme.
+    """
+
+
+class DuplicateItemSerialError(RmaDomainError):
+    """Même numéro de série ajouté DEUX FOIS au même dossier.
+
+    Pré-vérification métier AVANT le ``flush`` : on lève cette erreur lisible
+    plutôt que de laisser remonter l'``IntegrityError`` brute de la contrainte
+    ``UNIQUE(rma_case_id, serial_normalized)`` (qui reste le filet anti-course).
+    """
+
+    def __init__(self, serial: str) -> None:
+        self.serial = serial
+        super().__init__(f"Le numéro de série {serial!r} est déjà présent dans ce dossier.")
+
+
+class AttachmentValidationError(RmaDomainError):
+    """Pièce jointe refusée AVANT stockage (contenu, type, taille ou quota).
+
+    La validation (magic bytes image / signature ``%PDF-``, plafond de taille,
+    quota par dossier) est faite par le cas d'usage ``add_attachment`` avant tout
+    appel au repository, qui, lui, stocke le binaire sans contrôle.
+    """
+
+
+class DemandeNotFoundError(RmaDomainError):
+    """Conversion demandée sur une ``demandes_sav`` introuvable."""
+
+    def __init__(self, demande_id: object) -> None:
+        self.demande_id = demande_id
+        super().__init__(f"Demande SAV introuvable : {demande_id!r}.")

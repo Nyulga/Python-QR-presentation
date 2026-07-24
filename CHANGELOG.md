@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.34.0
+
+**feat(sav) : cas d'usage SAV/RMA (couche application) + intégration du statut
+produit — lot S2. Aucune route, aucun template, aucune migration (S3/S6 posent
+l'interface ; le schéma des 5 tables `rma_*` est déjà en prod depuis 0024).**
+
+Rend vivant le socle RMA dormant posé par S1 (v1.30.0) : la couche application
+orchestre le domaine pur + les repositories dans des transactions atomiques, et
+branche le statut produit `"SAV"` (passage à la prise en charge, restauration
+conditionnelle à la clôture). C'est le contrat applicatif interne que S3 (web) et
+S6 (mobile) consommeront — les guards de permission seront posés **autour** de ces
+fonctions par S3/S6, pas ici. Le lot se vérifie entièrement par pytest.
+
+- **Cas d'usage (`app/application/rma/`)** : création/édition/affectation et
+  transitions de dossier (`cases.py`), produits pris en charge + réception +
+  diagnostic (`items.py`), commentaires interne/client + suppression logique
+  (`comments.py`), pièces jointes validées (`attachments.py`), conversion d'une
+  demande publique `/sav` (`conversion.py`), et l'intégration du statut produit
+  (`product_status.py`). Chaque fonction porte sa transaction (`core/uow`),
+  journalise l'événement adéquat (`rma_events`), et ne vérifie **aucune**
+  permission. Statut initial d'un dossier : `DRAFT` par défaut (point d'entrée de
+  la machine à états), `OPEN` acceptable explicitement.
+- **Intégration statut produit (le point critique)** : à l'ajout d'un item à
+  produit résolu, le statut courant est mémorisé (`previous_product_status`) puis
+  le produit passe en `"SAV"` ; à la clôture/annulation/au retrait, il est
+  restauré **si** plus aucun autre dossier actif ne retient la série, sinon
+  laissé en `"SAV"` ; à la réouverture, repassé en `"SAV"`. **Cas piégeux** (même
+  série sur plusieurs dossiers actifs) : on ne mémorise jamais `"SAV"` comme
+  statut antérieur — le vrai antérieur est propagé depuis l'autre dossier. Toute
+  écriture passe par `ProductWriteMixin.update_status` + `ProductLogger` (motifs
+  `rma_open`/`rma_close`/`rma_cancel`/`rma_reopen`/`rma_remove`) ; aucune machine
+  à états produit globale.
+- **Validation des pièces jointes** (avant stockage) : magic bytes image
+  (`sniff_image_type`) / signature `%PDF-`, plafonds de taille et quota par
+  dossier configurables (`APSYS_RMA_ATTACHMENT_MAX_BYTES` 8 Mo,
+  `APSYS_RMA_DOCUMENT_MAX_BYTES` 20 Mo, `APSYS_RMA_MAX_ATTACHMENTS_PER_CASE` 30).
+- **Extensions repository** : `SavRepository.get`/`set_status` (conversion,
+  `nouvelle → en_cours`) ; `RmaRepository.serial_exists_in_case`,
+  `previous_statuses_for_serial_in_active_cases`, `remove_item`,
+  `count_attachments`. Aucun `commit` ajouté (transaction portée par les cas
+  d'usage). Exceptions métier additives dans `app/domain/rma/errors.py`.
+
 ## 1.33.0
 
 **fix(public) : le miroir public ne publie que les produits « Expédié et aval » —

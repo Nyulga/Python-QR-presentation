@@ -1,0 +1,55 @@
+"""Cas d'usage du module SAV / RMA (lot S2).
+
+Couche : application. Chaque sous-module porte un pan du cycle de vie d'un
+dossier SAV et **sa transaction** (``core/uow.transaction``) : création / édition
+/ affectation / transitions (``cases``), produits pris en charge et leur
+réception / diagnostic (``items``), commentaires (``comments``), pièces jointes
+(``attachments``), conversion d'une demande publique (``conversion``), et
+l'intégration du statut produit — le point critique du lot (``product_status``).
+
+Aucune permission n'est vérifiée ici : les guards ``require_web_user`` /
+``require_api_user`` seront posés AUTOUR de ces fonctions par les lots S3 (web)
+et S6 (mobile). Ce paquet est le contrat applicatif interne qu'ils consomment.
+
+Ce ``__init__`` re-exporte la surface publique pour que les couches supérieures
+écrivent ``from app.application.rma import create_case`` sans dépendre du
+découpage en fichiers.
+"""
+
+from app.application.rma.attachments import add_attachment, delete_attachment
+from app.application.rma.cases import (
+    assign_case,
+    cancel_case,
+    close_case,
+    create_case,
+    reopen_case,
+    transition_status,
+    update_case,
+)
+from app.application.rma.comments import add_comment, delete_comment
+from app.application.rma.conversion import convert_demande_to_case
+from app.application.rma.items import (
+    add_item,
+    diagnose_item,
+    receive_item,
+    remove_item,
+)
+
+__all__ = [
+    "add_attachment",
+    "add_comment",
+    "add_item",
+    "assign_case",
+    "cancel_case",
+    "close_case",
+    "convert_demande_to_case",
+    "create_case",
+    "delete_attachment",
+    "delete_comment",
+    "diagnose_item",
+    "receive_item",
+    "remove_item",
+    "reopen_case",
+    "transition_status",
+    "update_case",
+]
