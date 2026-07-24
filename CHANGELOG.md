@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.32.0
+
+**fix(public) : le miroir public ne publie que les produits « Expédié et aval » —
+les séries en cours de fabrication ne sont plus exposées publiquement.**
+
+Depuis la refonte de l'accès public (v1.31.0), toute série présente au miroir est
+résoluble publiquement par recherche du n° de série. La synchro publiait pourtant
+**tous** les produits non supprimés, sans filtre de statut : des séries encore en
+fabrication devenaient consultables avant l'expédition. Ce correctif ferme le
+trou. **Zéro migration** — les séries amont déjà présentes au miroir disparaissent
+d'elles-mêmes à la première synchro après déploiement (DELETE+INSERT complet).
+
+- **Filtre d'éligibilité statut** : nouveau `PUBLIC_MIRROR_STATUSES`
+  (`app/domain/constants.py`) = `Expédié`, `Vendu`, `Installé`, `SAV`, `Réparé`,
+  `Réformé`. La synchro des fiches produit (`_sync_public_product_sheets`) filtre
+  `p.statut IN (...)` (placeholders liés). Règle PO : *le miroir ne contient que
+  le parc sorti d'usine, et un produit sorti d'usine n'en sort plus jamais* (un
+  passage SAV/Réparé/Réformé NE retire PAS la fiche — le QR collé chez le client
+  doit toujours répondre). Conséquence assumée : scanner le QR d'un produit encore
+  en fabrication affiche « fiche introuvable » jusqu'à l'expédition.
+- **Auto-grant portail** : `_published_products` suit mécaniquement le filtre —
+  l'auto-grant ne voit désormais que des produits expédiés (voulu).
+- **Bundles** : un membre de bundle n'est publié (et sa série exposée sur
+  `/b/{token}`) que si son produit est éligible ; les membres amont sont retirés
+  du payload — invariant « aucune série amont lisible par aucun canal public ».
+- **Bons de livraison** : inchangés — l'émission d'un bon expédie les produits
+  AVANT le snapshot (`finaliser_bon_livraison`), donc toutes les séries d'un BL
+  sont « Expédié » à l'émission et le restent (aval). Aucune fuite possible.
+- **Accueil public** : le bouton « Consulter ma fiche » adopte le même gabarit
+  que « Accéder à l'espace client » (classe `.btn` manquante ajoutée) — mêmes
+  hauteur/padding/rayon.
+
 ## 1.31.0
 
 **feat(public) : refonte de l'accès public des fiches produits — recherche par
