@@ -273,3 +273,26 @@ par `test_public_mirror_token_by_serial::test_serie_sans_jeton_retourne_none`.
    secret.
 
 _(annonce « Livraison accès public prête pour revue » après la suite complète.)_
+
+## 9. Revue coordinateur — ✅ VALIDÉE (2026-07-24)
+
+Revue empirique sur `96d7321` :
+- **Diff lu intégralement** (−903/+511, bilan net −392 lignes) : suppressions complètes
+  et propres (grep `public_code|PEPPER|verification_code|public_serial_lookup_active`
+  dans app/ = ZÉRO résultat ; 2 fichiers de test supprimés ; 4 env examples scrubbés) ;
+  route POST /lookup série seule conforme (flag → rate-limit → honeypot → CSRF →
+  normalisation bornée → résolution EXACTE → 303) ; rétrocompat `?sn=` sur /, /lookup,
+  /product, /bundle via le MÊME rate-limit et un 404 générique unique ; /p et /b
+  inchangées ; étiquette : slot code retiré, invariants R2 (anti-chevauchement, preuve
+  au rendu, plafond 10 car.) conservés et verts.
+- **Preuves rejouées** : 105/105 ciblés (84 s), ruff propre, compileall OK, v1.31.0.
+- **Écarts §8.8 : TOUS ACCEPTÉS** — le n°1 (`/bundle?sn=` → 404 générique, pas de
+  résolution BDL) et le n°2 (kill-switch couvrant AUSSI les GET rétrocompat) sont les
+  bons choix de cohérence sécurité.
+- **⚠️ Manquement de process (consigné) : la note a été livrée SANS le chiffre de la
+  suite complète finale** (§8.6 renvoie à un §8.8 qui ne le contient pas). Suite
+  complète relancée PAR LE COORDINATEUR (un seul pytest sans -m) — merge autorisé par
+  décision PO explicite sur la foi des preuves ciblées, verdict de la suite consigné
+  ci-dessous avant tout déploiement irréversible.
+
+Verdict : **GO intégration v1.31.0** (suite complète coordinateur en annexe).
