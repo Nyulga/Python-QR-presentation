@@ -48,6 +48,7 @@ from app.domain.repositories.quality import (
     QualityControlRuleRepository,
     quality_control_dict,
 )
+from app.domain.repositories.rma import RmaRepository
 from app.domain.repositories.sav import SavRepository
 from app.domain.repositories.serial import SerialGenerationRepository
 from app.domain.repositories.settings import AppSettingRepository
@@ -78,6 +79,7 @@ __all__ = [
     "QualityControlRuleRepository",
     "NameplateRepository",
     "ReferenceRepository",
+    "RmaRepository",
     "RoleRepository",
     "SavRepository",
     "SecurityEventRepository",

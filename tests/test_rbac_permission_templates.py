@@ -301,6 +301,11 @@ def test_mobile_login_payload_has_additive_rbac_fields(templates_client):
     assert {"products.cursor_pagination", "batch.status_transition", "idempotency.v1"} <= set(
         payload["api_capabilities"]
     )
+    # Jeu de permissions par DÉFAUT de l'opérateur. Il s'enrichit à chaque
+    # migration qui sème un nouveau domaine — ici le SAV / RMA (0024, lot S1) :
+    # le payload mobile gagne 4 clés, de façon purement ADDITIVE (l'APK ignore
+    # les permissions qu'elle ne connaît pas, et aucune surface serveur ne les
+    # garde encore).
     assert set(payload["permissions"]) == {
         "scan.utiliser",
         "produits.consulter",
@@ -308,6 +313,10 @@ def test_mobile_login_payload_has_additive_rbac_fields(templates_client):
         "logistique.expedier",
         "mobile.acces",
         "legacy.consulter",
+        "rma.view",
+        "rma.receive",
+        "rma.diagnose",
+        "rma.add_comments",
     }
 
 
