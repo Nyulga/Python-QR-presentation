@@ -22,6 +22,7 @@ from app.web.routes import (
     product,
     quality,
     referentiel,
+    rma,
     roles,
     sav,
     security_events,
@@ -48,6 +49,7 @@ router.include_router(serial.router)
 router.include_router(users.router)
 router.include_router(roles.router)
 router.include_router(sav.router)
+router.include_router(rma.router)
 router.include_router(logs.router)
 router.include_router(security_events.router)
 router.include_router(user_bug_reports.router)

@@ -310,11 +310,16 @@ def test_aucun_commit_dans_le_repository():
     assert "db.commit" not in source
 
 
-def test_le_socle_est_dormant_aucune_route_ne_le_reference():
-    # Le lot S1 ne doit RIEN exposer : ni route, ni template, ni cas d'usage.
+def test_le_socle_reste_sans_route_ni_template():
+    # Lot S1 : le socle était DORMANT (aucune couche ne le référençait). Lot S2 :
+    # la couche APPLICATION (cas d'usage) l'active LÉGITIMEMENT. Lot S3a : la
+    # couche WEB (routes ``app/web/routes/rma.py`` + templates ``app/templates/
+    # rma/``) l'expose LÉGITIMEMENT à son tour — c'est l'objet du lot. Reste
+    # interdit jusqu'à S6 : le contrat MOBILE (``app/api``). On ne surveille donc
+    # plus que ``api`` ici (écart S3a assumé, cf. brief §7 non-régression).
     racine = pathlib.Path(__file__).resolve().parents[1] / "app"
     fautifs: list[str] = []
-    for dossier in ("web", "api", "application", "templates"):
+    for dossier in ("api",):
         base = racine / dossier
         if not base.exists():
             continue
@@ -324,7 +329,10 @@ def test_le_socle_est_dormant_aucune_route_ne_le_reference():
             contenu = fichier.read_text(encoding="utf-8", errors="ignore")
             if "domain.rma" in contenu or "RmaRepository" in contenu or "rma_cases" in contenu:
                 fautifs.append(str(fichier.relative_to(racine)))
-    assert not fautifs, f"le socle S1 doit rester dormant, or il est référencé par {fautifs}"
+    assert not fautifs, (
+        "aucune route/template API mobile ne doit référencer le module RMA avant S6, "
+        f"or : {fautifs}"
+    )
 
 
 def test_le_statut_produit_sav_et_le_flux_mobile_restent_intouches():

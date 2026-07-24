@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.34.0
+## 1.36.0
 
 **feat(public) : la plaque signalétique devient la surface UNIQUE de la fiche
 publique + « affichage obligatoire » gouverné (admin/super-admin) avec alerte.**
@@ -29,6 +29,79 @@ migration** (le contenu plaque est un AppSetting JSON).
   visible dans `/admin/bugs`. **Le garde-fou Sync SQL reste l'autorité d'affichage** :
   `resolve_sections` continue de filtrer le champ non autorisé ; `mandatory`
   n'alerte et ne verrouille que l'édition — il ne force JAMAIS un affichage.
+## 1.35.0
+
+**feat(sav) : web interne SAV/RMA — noyau (liste + création + détail + items +
+cycle de vie) — lot S3a. Aucune migration Alembic, aucune logique métier
+réécrite.**
+
+Première surface UI UTILISABLE du module SAV : les routes web exposent les cas
+d'usage S2 (dormants depuis v1.34.0) en câblant les guards de permission
+(`require_web_user`) et le CSRF autour d'eux. Aucune route n'ouvre de transaction
+ni ne committe (les cas d'usage le font ; garde-fou architecture inchangé). Une
+erreur métier (`RmaDomainError`) redirige avec un message (flash), jamais un 500.
+
+- **Repository liste** (`app/domain/repositories/rma.py`) : `count` / `list_recent`
+  filtrables (statut, client, affecté, recherche `LIKE` bornée 100 car. sur n° RMA
+  ou nom client), tris `recent`/`status`/`oldest`, bornes limit/offset. Lecture
+  seule (retour = entités `RmaCase`).
+- **Routes** (`app/web/routes/rma.py`, préfixe `/sav/dossiers`, distinct du
+  formulaire public `/sav`) : liste paginée+filtrée ; création (`nouveau` déclaré
+  AVANT `{case_id}`) + produit initial facultatif ; détail à sections (en-tête,
+  produits, journal, actions) ; actions de cycle de vie — édition, affectation,
+  transition nominale, clôture (résolution obligatoire), annulation, réouverture,
+  ajout/retrait de produit. Chaque action : `verify_csrf` EN PREMIER, permission
+  dédiée `rma.*`, cas d'usage S2 en `try/except` → flash (PRG 303).
+- **Templates** (`app/templates/rma/`) : `list.html`, `create.html`, `detail.html`
+  + macros de chips statut CENTRALISÉES (`_macros.html`). Défense en profondeur :
+  `user_can("rma.xxx")` masque, `require_web_user` interdit ; un dossier terminal
+  masque les actions d'édition (miroir serveur). Entrée nav « SAV » gardée
+  `rma.view`.
+- **Périmètre S3a strict** : PAS de réception / diagnostic / commentaires / pièces
+  jointes / conversion de demandes (→ S3b). Le garde-fou du socle ne surveille
+  plus que `api` (le contrat mobile reste dormant jusqu'à S6).
+
+## 1.34.0
+
+**feat(sav) : cas d'usage SAV/RMA (couche application) + intégration du statut
+produit — lot S2. Aucune route, aucun template, aucune migration (S3/S6 posent
+l'interface ; le schéma des 5 tables `rma_*` est déjà en prod depuis 0024).**
+
+Rend vivant le socle RMA dormant posé par S1 (v1.30.0) : la couche application
+orchestre le domaine pur + les repositories dans des transactions atomiques, et
+branche le statut produit `"SAV"` (passage à la prise en charge, restauration
+conditionnelle à la clôture). C'est le contrat applicatif interne que S3 (web) et
+S6 (mobile) consommeront — les guards de permission seront posés **autour** de ces
+fonctions par S3/S6, pas ici. Le lot se vérifie entièrement par pytest.
+
+- **Cas d'usage (`app/application/rma/`)** : création/édition/affectation et
+  transitions de dossier (`cases.py`), produits pris en charge + réception +
+  diagnostic (`items.py`), commentaires interne/client + suppression logique
+  (`comments.py`), pièces jointes validées (`attachments.py`), conversion d'une
+  demande publique `/sav` (`conversion.py`), et l'intégration du statut produit
+  (`product_status.py`). Chaque fonction porte sa transaction (`core/uow`),
+  journalise l'événement adéquat (`rma_events`), et ne vérifie **aucune**
+  permission. Statut initial d'un dossier : `DRAFT` par défaut (point d'entrée de
+  la machine à états), `OPEN` acceptable explicitement.
+- **Intégration statut produit (le point critique)** : à l'ajout d'un item à
+  produit résolu, le statut courant est mémorisé (`previous_product_status`) puis
+  le produit passe en `"SAV"` ; à la clôture/annulation/au retrait, il est
+  restauré **si** plus aucun autre dossier actif ne retient la série, sinon
+  laissé en `"SAV"` ; à la réouverture, repassé en `"SAV"`. **Cas piégeux** (même
+  série sur plusieurs dossiers actifs) : on ne mémorise jamais `"SAV"` comme
+  statut antérieur — le vrai antérieur est propagé depuis l'autre dossier. Toute
+  écriture passe par `ProductWriteMixin.update_status` + `ProductLogger` (motifs
+  `rma_open`/`rma_close`/`rma_cancel`/`rma_reopen`/`rma_remove`) ; aucune machine
+  à états produit globale.
+- **Validation des pièces jointes** (avant stockage) : magic bytes image
+  (`sniff_image_type`) / signature `%PDF-`, plafonds de taille et quota par
+  dossier configurables (`APSYS_RMA_ATTACHMENT_MAX_BYTES` 8 Mo,
+  `APSYS_RMA_DOCUMENT_MAX_BYTES` 20 Mo, `APSYS_RMA_MAX_ATTACHMENTS_PER_CASE` 30).
+- **Extensions repository** : `SavRepository.get`/`set_status` (conversion,
+  `nouvelle → en_cours`) ; `RmaRepository.serial_exists_in_case`,
+  `previous_statuses_for_serial_in_active_cases`, `remove_item`,
+  `count_attachments`. Aucun `commit` ajouté (transaction portée par les cas
+  d'usage). Exceptions métier additives dans `app/domain/rma/errors.py`.
 
 ## 1.33.0
 

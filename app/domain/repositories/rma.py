@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.domain.models import (
@@ -145,6 +145,18 @@ class RmaRepository:
         self.db.add(item)
         self.db.flush()
         return item
+
+    def remove_item(self, item: RmaItem) -> None:
+        """Retire (SUPPRESSION PHYSIQUE) un produit d'un dossier.
+
+        Un ``rma_items`` n'a pas de ``deleted_at`` (contrairement aux
+        commentaires et pieces jointes) : retirer un produit ajoute par erreur
+        avant traitement est un vrai retrait, pas une trace a conserver. La
+        restauration conditionnelle du statut produit est du ressort du cas
+        d'usage (lot S2), qui appelle cette methode DANS sa transaction.
+        """
+        self.db.delete(item)
+        self.db.flush()
 
     def add_event(
         self,
@@ -268,7 +280,111 @@ class RmaRepository:
             self.db.flush()
 
     # ------------------------------------------------------------------
-    # Lectures
+    # Lectures — liste paginee/filtrable (lot S3a)
+    # ------------------------------------------------------------------
+    # Type de retour choisi : ENTITES ``RmaCase`` (pas des dicts). La vue liste a
+    # besoin d'un peu tout (numero, client, statut, priorite, affecte, dates) et
+    # le template applique deja le mapping statut->chip ; renvoyer l'entite evite
+    # une projection a maintenir en double et reste coherent avec ``items_of`` /
+    # ``events_of``. Lecture seule : ni ``commit`` ni ``flush`` (les WHERE ne
+    # touchent a rien).
+
+    # Bornes de recherche : la saisie ``query`` est tronquee a 100 caracteres
+    # (comme ``error_log``) avant le ``LIKE`` — un filtre, jamais une injection de
+    # charge (le ``LIKE '%...%'`` reste index-insensible, c'est assume au volume
+    # d'un atelier).
+    _QUERY_MAX = 100
+
+    def _filtered(
+        self,
+        *,
+        status: str = "",
+        client_id: int | None = None,
+        assignee_user_id: int | None = None,
+        query: str = "",
+    ):
+        """Construit le ``SELECT`` filtre commun a ``count`` et ``list_recent``.
+
+        Chaque axe n'ajoute sa clause QUE s'il est fourni : une valeur vide /
+        ``None`` = « tous » (l'option par defaut des selects HTML). Les trois
+        premiers axes sont indexes (cf. modele ``RmaCase``) ; ``query`` est un
+        ``LIKE`` sur le numero OU le nom client (snapshot), borne a 100 car.
+        """
+        stmt = select(RmaCase)
+        if status:
+            stmt = stmt.where(RmaCase.status == status)
+        if client_id:
+            stmt = stmt.where(RmaCase.client_id == client_id)
+        if assignee_user_id:
+            stmt = stmt.where(RmaCase.assignee_user_id == assignee_user_id)
+        if query:
+            like = f"%{str(query).strip()[: self._QUERY_MAX]}%"
+            stmt = stmt.where(
+                or_(RmaCase.rma_number.like(like), RmaCase.client_name.like(like))
+            )
+        return stmt
+
+    def _order_for(self, sort: str):
+        """Colonnes de tri selon ``sort`` (repli sur ``recent``).
+
+        ``recent`` s'appuie sur ``created_at`` (TOUJOURS renseigne, contrairement
+        a ``opened_at`` qui est nul tant que le dossier est en brouillon), avec
+        ``id`` en depart de finalite pour un ordre total stable.
+        """
+        if sort == "status":
+            return (RmaCase.status.asc(), RmaCase.id.desc())
+        if sort == "oldest":
+            return (RmaCase.created_at.asc(), RmaCase.id.asc())
+        return (RmaCase.created_at.desc(), RmaCase.id.desc())
+
+    def count(
+        self,
+        *,
+        status: str = "",
+        client_id: int | None = None,
+        assignee_user_id: int | None = None,
+        query: str = "",
+    ) -> int:
+        """Nombre de dossiers correspondant aux filtres (pagination). Lecture seule."""
+        stmt = self._filtered(
+            status=status,
+            client_id=client_id,
+            assignee_user_id=assignee_user_id,
+            query=query,
+        ).order_by(None)
+        return int(self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+
+    def list_recent(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+        *,
+        status: str = "",
+        client_id: int | None = None,
+        assignee_user_id: int | None = None,
+        query: str = "",
+        sort: str = "recent",
+    ) -> list[RmaCase]:
+        """Page de dossiers filtres+tries (entites ``RmaCase``). Lecture seule.
+
+        ``limit`` est borne a [1, 200] et ``offset`` a >= 0 : une URL forgee ne
+        peut ni demander une page geante ni un decalage negatif.
+        """
+        stmt = (
+            self._filtered(
+                status=status,
+                client_id=client_id,
+                assignee_user_id=assignee_user_id,
+                query=query,
+            )
+            .order_by(*self._order_for(sort))
+            .limit(max(1, min(int(limit or 50), 200)))
+            .offset(max(0, int(offset or 0)))
+        )
+        return list(self.db.execute(stmt).scalars())
+
+    # ------------------------------------------------------------------
+    # Lectures — unitaires
     # ------------------------------------------------------------------
     def find_by_id(self, case_id: int) -> RmaCase | None:
         """Dossier par identifiant technique, ou ``None``."""
@@ -352,3 +468,65 @@ class RmaRepository:
         if exclude_case_id is not None:
             condition = condition & (RmaCase.id != exclude_case_id)
         return bool(self.db.execute(select(exists().where(condition))).scalar())
+
+    def serial_exists_in_case(self, case_id: int, serial_normalized: str) -> bool:
+        """Ce dossier porte-t-il DEJA un item avec cette serie ? (pre-check doublon)
+
+        Sert au cas d'usage ``add_item`` a rejeter le doublon avec une erreur
+        metier lisible AVANT le ``flush`` (la contrainte UNIQUE reste le filet de
+        securite contre une course). Une serie vide/``None`` n'est jamais un
+        doublon (plusieurs items sans serie coexistent, cf. UNIQUE composite +
+        NULL).
+        """
+        if not serial_normalized:
+            return False
+        return bool(
+            self.db.execute(
+                select(
+                    exists().where(
+                        (RmaItem.rma_case_id == case_id)
+                        & (RmaItem.serial_normalized == serial_normalized)
+                    )
+                )
+            ).scalar()
+        )
+
+    def previous_statuses_for_serial_in_active_cases(
+        self, serial_normalized: str, *, exclude_case_id: int | None = None
+    ) -> list[str]:
+        """Statuts produit ANTERIEURS memorises par les AUTRES dossiers actifs
+        portant cette serie (les ``NULL`` sont exclus), du plus ancien au plus
+        recent.
+
+        Sert au cas d'usage a retrouver le VRAI statut d'origine d'un produit
+        deja pris en charge ailleurs (deja en ``SAV``), pour ne pas memoriser
+        ``"SAV"`` comme statut a restaurer (cadrage S2 §5). Le repository ne
+        connait pas le statut ``SAV`` : c'est l'application qui filtre.
+        """
+        if not serial_normalized:
+            return []
+        condition = (
+            (RmaItem.serial_normalized == serial_normalized)
+            & (RmaItem.rma_case_id == RmaCase.id)
+            & RmaCase.status.in_(tuple(sorted(ACTIVE_STATUSES)))
+            & RmaItem.previous_product_status.is_not(None)
+        )
+        if exclude_case_id is not None:
+            condition = condition & (RmaCase.id != exclude_case_id)
+        rows = self.db.execute(
+            select(RmaItem.previous_product_status)
+            .where(condition)
+            .order_by(RmaItem.id)
+        ).scalars()
+        return [str(value) for value in rows]
+
+    def count_attachments(self, case_id: int, *, include_deleted: bool = False) -> int:
+        """Nombre de pieces jointes d'un dossier (les supprimees EXCLUES par
+        defaut) — sert au controle du quota par dossier (cas d'usage S2), sans
+        charger les binaires."""
+        query = select(func.count()).select_from(RmaAttachment).where(
+            RmaAttachment.rma_case_id == case_id
+        )
+        if not include_deleted:
+            query = query.where(RmaAttachment.deleted_at.is_(None))
+        return int(self.db.execute(query).scalar() or 0)

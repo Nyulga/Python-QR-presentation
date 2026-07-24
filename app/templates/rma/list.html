@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% import "rma/_macros.html" as rma %}
+
+{% set page_band_title_key = "rma.list_title" %}
+{% set page_band_title_default = "Dossiers SAV" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>Suivi des dossiers SAV / RMA : création, cycle de vie et clôture.</p>
+    </div>
+    <div class="ds-ph-actions">
+      {% if user_can("rma.create") %}
+        <a href="/sav/dossiers/nouveau" class="ds-btn ds-btn-gold ds-btn-sm">
+          <span class="material-symbols-rounded" aria-hidden="true">add</span>
+          Nouveau dossier
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-panel">
+
+    {# ── Barre de filtres ── #}
+    <form class="bugs-filter-bar" method="get" action="/sav/dossiers">
+      <select name="status">
+        <option value="" {% if not status_filter %}selected{% endif %}>Tous statuts</option>
+        {% for s in statuses %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ status_labels.get(s, s) }}</option>
+        {% endfor %}
+      </select>
+      <select name="client_id">
+        <option value="" {% if not client_filter %}selected{% endif %}>Tous clients</option>
+        {% for c in clients %}
+          <option value="{{ c.id }}" {% if client_filter == c.id %}selected{% endif %}>{{ c.nom }}</option>
+        {% endfor %}
+      </select>
+      <select name="assignee_user_id">
+        <option value="" {% if not assignee_filter %}selected{% endif %}>Tous les affectés</option>
+        {% for a in assignees %}
+          <option value="{{ a.id }}" {% if assignee_filter == a.id %}selected{% endif %}>{{ a.username }}</option>
+        {% endfor %}
+      </select>
+      <select name="sort">
+        <option value="recent" {% if sort == "recent" %}selected{% endif %}>Tri : plus récent</option>
+        <option value="oldest" {% if sort == "oldest" %}selected{% endif %}>Tri : plus ancien</option>
+        <option value="status" {% if sort == "status" %}selected{% endif %}>Tri : statut</option>
+      </select>
+      <input type="text" name="q" value="{{ q_filter }}" placeholder="Chercher n° RMA / client…" maxlength="100" style="flex:1;min-width:180px">
+      <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        Filtrer
+      </button>
+      {% if status_filter or client_filter or assignee_filter or q_filter or sort != "recent" %}
+        <a href="/sav/dossiers" class="ds-btn ds-btn-ghost ds-btn-sm">Réinitialiser</a>
+      {% endif %}
+    </form>
+
+    {% if not cases %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        Aucun dossier{% if status_filter or client_filter or assignee_filter or q_filter %} pour ces filtres{% endif %}.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>N° RMA</th>
+              <th>Client</th>
+              <th>Statut</th>
+              <th>Priorité</th>
+              <th>Affecté</th>
+              <th>Ouvert le</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for case in cases %}
+              <tr>
+                <td><a href="/sav/dossiers/{{ case.id }}" class="code-link">{{ case.rma_number }}</a></td>
+                <td>{{ case.client_name }}</td>
+                <td>{{ rma.status_chip(case.status, status_labels) }}</td>
+                <td class="ds-muted-sm">{{ priority_labels.get(case.priority, case.priority) }}</td>
+                <td class="ds-muted-sm">{{ case.assignee_username or "—" }}</td>
+                <td class="ds-muted-sm" style="white-space:nowrap">{{ (case.opened_at or case.created_at) | local_datetime }}</td>
+                <td>
+                  <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/sav/dossiers/{{ case.id }}">Détail</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_pages > 1 %}
+        {% set pager_params = {"status": status_filter, "client_id": client_filter or "", "assignee_user_id": assignee_filter or "", "q": q_filter, "sort": sort} %}
+        <nav class="pg-pager" aria-label="Pagination dossiers SAV">
+          {% if page > 1 %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/sav/dossiers', page=page-1, **pager_params) }}">Précédent</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Précédent</span>
+          {% endif %}
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }}</span>
+          {% if page < total_pages %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/sav/dossiers', page=page+1, **pager_params) }}">Suivant</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Suivant</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
