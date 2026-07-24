@@ -20,6 +20,25 @@ SHIPPED_STATUS = "Expédié"
 # (addendum C4). Déjà présent dans ADMIN_STATUSES/OPERATOR_STATUSES ci-dessous ;
 # nommé ici pour éviter le littéral dans le batch de transition de statut.
 SAV_STATUS = "SAV"
+# --- Éligibilité au miroir public (v1.32.0) ---
+# Périmètre des produits copiés au miroir public : « Expédié et tous les statuts
+# d'aval ». Décision PO du 2026-07-24 : depuis la refonte de l'accès public
+# (v1.31.0), TOUTE série présente au miroir est résoluble publiquement (recherche
+# par n° de série → /p/{token}). Or une série en cours de fabrication ne doit PAS
+# être exposée avant l'expédition. Règle mnémotechnique : *le miroir ne contient
+# que le parc sorti d'usine, et un produit sorti d'usine n'en sort plus jamais* —
+# un passage en SAV/Réparé/Réformé NE retire PAS la fiche (le QR collé sur la
+# machine du client doit toujours répondre). Tout statut amont d'« Expédié »
+# (Non affecte, Contrôle qualité en cours, Fiche de fin de fab, Produit fabriqué,
+# Non conforme, Contrôle OK, À vérifier, Stock…) reste PRIVÉ : jamais copié.
+PUBLIC_MIRROR_STATUSES: tuple[str, ...] = (
+    SHIPPED_STATUS,  # "Expédié"
+    "Vendu",
+    "Installé",
+    SAV_STATUS,  # "SAV"
+    "Réparé",
+    "Réformé",
+)
 # --- Emplacements (axe distinct du statut) ---
 # "Stock" : produit fini entre en stock (apres validation de la fiche de fin de
 # fab). "Client" : produit expedie (anciennement emplacement "Expedie").

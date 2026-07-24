@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.logging import record_system_event
 from app.core.security import normalize_serial
+from app.domain.constants import PUBLIC_MIRROR_STATUSES
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository, ClientRepository, NameplateRepository
 from app.domain.services import build_public_token_url
@@ -512,6 +513,15 @@ class MirrorSyncService:
             for bundle_item in bundle_items:
                 product_serial = str(bundle_item.get("product_serial") or "").strip()
                 product_values = products_by_serial.get(self._serial_key(product_serial), {})
+                # Filtre d'éligibilité statut (v1.32.0) : un membre n'est publié —
+                # et donc sa série (product_serial) exposée sur la page /b/{token} —
+                # que si son produit est « Expédié et aval » (PUBLIC_MIRROR_STATUSES).
+                # Invariant §3 : aucune série amont d'« Expédié » ne fuit par le
+                # canal bundle. Un membre sans produit résolu (dict vide → statut
+                # "") ou en statut amont est ignoré ; un bundle dont AUCUN membre
+                # n'est éligible reste publié mais sans item (aucune série ne fuit).
+                if str(product_values.get("statut") or "") not in PUBLIC_MIRROR_STATUSES:
+                    continue
                 items.append({"product_serial": product_serial, **product_values})
             family_ids = sorted(
                 {int(item["product_family_id"]) for item in items if item.get("product_family_id")}
@@ -733,8 +743,17 @@ class MirrorSyncService:
         visible_field_descriptors = self._visible_field_descriptors(selected_fields, selected_custom_ids)
         visible_fields_json = json.dumps(visible_field_descriptors, ensure_ascii=False)
         qr_template = app_settings.qr_url_template()
+        # Filtre d'éligibilité statut (v1.32.0) : seuls les produits « Expédié et
+        # aval » (PUBLIC_MIRROR_STATUSES) sont copiés au miroir — décision PO
+        # 2026-07-24. Les séries en amont d'« Expédié » ne partent JAMAIS au
+        # miroir, donc ne sont résolubles par AUCUN canal public (recherche série,
+        # /p/{token}, ?sn=…). Placeholders liés (:mstatut_N), zéro interpolation.
+        status_params = {
+            f"mstatut_{index}": statut for index, statut in enumerate(PUBLIC_MIRROR_STATUSES)
+        }
+        status_placeholders = ", ".join(f":{name}" for name in status_params)
         rows = self._rows(
-            """
+            f"""
             SELECT
               p.id,
               p.serial,
@@ -761,8 +780,10 @@ class MirrorSyncService:
             LEFT JOIN product_references r ON r.id = p.reference_id
             LEFT JOIN controles_qualite q ON q.serial = p.serial
             WHERE p.deleted_at IS NULL
+              AND p.statut IN ({status_placeholders})
             ORDER BY p.id
-            """
+            """,  # nosec B608 — placeholders = ":mstatut_N" (SQLAlchemy bound), valeurs = PUBLIC_MIRROR_STATUSES (constante interne)
+            status_params,
         )
         # Point d'accroche post-succès (auto-grant portail) : série + client
         # RÉELS de chaque produit publié, indépendamment des champs choisis pour
