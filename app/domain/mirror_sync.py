@@ -720,6 +720,39 @@ class MirrorSyncService:
         self._replace_rows(target, "mirror_public_delivery_note_lines", line_columns_sql, line_rows)
         return self._replace_rows(target, "mirror_public_delivery_notes", header_columns_sql, header_rows)
 
+    @staticmethod
+    def _alert_unsynced_mandatory_fields(
+        sections: list[dict[str, Any]], allowed_fields: set[str]
+    ) -> None:
+        """Alerte mini-Sentry : champ « obligatoire » non publié par la Sync SQL (D4).
+
+        Parcourt les lignes ``field`` marquées ``mandatory`` du gabarit global et,
+        pour chaque clé absente de ``allowed_fields`` (donc filtrée à l'affichage
+        par ``resolve_sections``), lève UN événement système regroupé par clé
+        (``dedup_key`` par champ, pas par produit). Les lignes ``text`` (identité
+        fabricant) ne sont jamais concernées. N'altère aucun affichage : Sync SQL
+        reste l'autorité, ``mandatory`` ne fait qu'alerter ici.
+        """
+        alerted: set[str] = set()
+        for sec in sections or []:
+            for row in sec.get("rows") or []:
+                if row.get("kind") != "field" or not row.get("mandatory"):
+                    continue
+                key = str(row.get("value") or "")
+                if not key or key in allowed_fields or key in alerted:
+                    continue
+                alerted.add(key)
+                record_system_event(
+                    "system",
+                    (
+                        f"Champ obligatoire « {key} » non publié par la Sync SQL : "
+                        "la plaque publique ne l'affichera pas."
+                    ),
+                    severity="warning",
+                    metadata={"field": key, "dataset": "public_product_sheet"},
+                    dedup_key=f"nameplate_mandatory_unsynced|{key}",
+                )
+
     def _sync_public_product_sheets(self, target) -> int:
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
@@ -807,6 +840,15 @@ class MirrorSyncService:
         if nameplate_template["enabled"]:
             ref_ids = [int(r["reference_id"]) for r in rows if r.get("reference_id")]
             nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(list(set(ref_ids)))
+            # Mission fiche-plaque unique (D4) : alerte GLOBALE, UNE fois par run
+            # (le gabarit et ``allowed_nameplate_fields`` sont globaux). Une ligne
+            # ``field`` marquée « obligatoire » mais NON publiée par la Sync SQL ne
+            # s'affichera JAMAIS (Sync SQL gagne, invariant inviolable) : on ne force
+            # pas l'affichage, on prévient l'admin. Appel côté intranet (isolation
+            # F3 — jamais depuis ``public_main``).
+            self._alert_unsynced_mandatory_fields(
+                nameplate_template["sections"], allowed_nameplate_fields
+            )
         mirror_rows: list[dict[str, Any]] = []
         for row in rows:
             quality_progress = ""
