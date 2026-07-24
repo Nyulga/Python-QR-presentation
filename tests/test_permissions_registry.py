@@ -38,13 +38,29 @@ _EXPECTED_KEYS = frozenset(
         "mobile.acces",
         "legacy.consulter",
         "legacy.administrer",
+        # Mission SAV / RMA, lot S1 (migration 0024) — les 15 clés du domaine.
+        "rma.view",
+        "rma.create",
+        "rma.edit",
+        "rma.assign",
+        "rma.transition",
+        "rma.receive",
+        "rma.diagnose",
+        "rma.close",
+        "rma.cancel",
+        "rma.reopen",
+        "rma.view_internal_comments",
+        "rma.add_comments",
+        "rma.manage_attachments",
+        "rma.print_label",
+        "rma.export",
     }
 )
 
 
 def test_all_permissions_matches_mission_list():
     assert perms.ALL_PERMISSIONS == _EXPECTED_KEYS
-    assert len(perms.ALL_PERMISSIONS) == 26
+    assert len(perms.ALL_PERMISSIONS) == 41
 
 
 def test_no_duplicate_permission_keys():

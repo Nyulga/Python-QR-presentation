@@ -1,5 +1,68 @@
 # Changelog
 
+## 1.30.0
+
+**feat(sav) : socle du module SAV / RMA — domaine, 5 tables, numérotation
+annualisée, permissions (lot S1, DORMANT).**
+
+Première brique de la mission SAV/RMA (7 lots). **Aucun comportement visible
+n'est modifié** : ni route, ni écran, ni API, ni cas d'usage — le module est un
+socle de stockage et de règles, testé, sur lequel s'appuieront les lots S2 à S7.
+Cadrage figé le 2026-07-23 (8 décisions PO).
+
+- **Nouveau paquet domaine PUR `app/domain/rma/`** (stdlib uniquement, pureté
+  vérifiée par un test d'imports AST) :
+  - **12 statuts** en valeurs techniques anglaises + libellés FR (`DRAFT` →
+    Brouillon … `CANCELLED` → Annulé), **4 priorités**, **8 origines**
+    (dont `PUBLIC_FORM`, pour la future conversion des demandes du formulaire
+    public `/sav`), **7 résolutions**, **16 types d'événements** ;
+  - **machine à états** (la première du projet) : table de transitions de la
+    fiche mission à l'identique, annulation possible depuis tout statut non
+    terminal, **clôture impossible sans résolution**, **réouverture =
+    `CLOSED → UNDER_DIAGNOSIS` uniquement** (état le plus neutre pour
+    re-instruire un dossier). Elle ne connaît ni la base ni les permissions :
+    validation structurelle pure. **Matrice 12×12 testée de façon exhaustive**
+    (144 couples, 29 autorisés).
+- **5 tables `rma_*`** (migration `0024_rma_module`, chaîne principale) :
+  `rma_cases` (numéro unique, client en `ON DELETE RESTRICT` + nom en snapshot,
+  jeton public, lien optionnel vers la demande `/sav` d'origine),
+  `rma_items` (un produit par ligne, **doublon de série refusé dans un dossier**,
+  statut produit antérieur mémorisé pour la restauration à la clôture),
+  `rma_events` (journal **append-only**), `rma_comments` et `rma_attachments`
+  (visibilité interne/client, **suppression logique** — décision PO D7, contenu
+  binaire en **LONGBLOB** : le BLOB par défaut, limité à 64 Ko, aurait tronqué
+  les photos). **Aucune table existante n'est modifiée** ; migration réversible,
+  cycle complet upgrade → downgrade → upgrade prouvé sur MariaDB 11.4.
+- **Numérotation `RMA-AAAA-XXXXXX` à reset annuel** (décision PO D5) : une ligne
+  de compteur PAR ANNÉE (`rma_2026`, `rma_2027`…), donc le premier dossier de
+  chaque année repart à `000001` sans remise à zéro programmée. L'année est un
+  PARAMÈTRE (jamais l'horloge du serveur), le numéro est réservé sous verrou
+  `SELECT … FOR UPDATE` dans la transaction de l'appelant et n'est **jamais
+  modifiable ni réutilisé**. Au-delà de 999999, le numéro s'élargit plutôt que
+  de tronquer.
+- **Fiabilisation du démarrage à froid des compteurs** (corrige un défaut réel,
+  découvert en test de concurrence) : la création de la ligne compteur manquante
+  se fait désormais par une transaction autonome sur MariaDB, après une lecture
+  d'existence NON verrouillante. L'ancien motif (savepoint + rattrapage du
+  doublon) échouait sous rafale réelle — mesure sur 16 réservations simultanées
+  de deux millésimes neufs : **7 échecs/16** avec l'ancien motif, **3/16** avec
+  un `INSERT IGNORE` dans la transaction de l'appelant, **0/16** avec la
+  transaction autonome. Sans effet pour les compteurs BL/FAB/BDL, dont la
+  migration 0022 sème les lignes (leurs tests de concurrence sont rejoués
+  inchangés) — mais décisif pour le SAV, où le démarrage à froid est le chemin
+  normal de chaque 1er janvier.
+- **15 permissions `rma.*`** au registre (nouveau domaine « SAV / RMA », affiché
+  automatiquement par l'UI d'administration des rôles) + seed dans la migration :
+  l'**opérateur** consulte, réceptionne, diagnostique et commente ; l'**admin**
+  obtient tout le domaine **sauf `rma.reopen`** (rouvrir un dossier clôturé reste
+  au superadmin, délégable depuis l'UI) ; le superadmin détient tout par code.
+  Aucun droit visible ne change : ces permissions ne gardent encore aucune
+  surface.
+- **Repositories minimaux** (`app/domain/repositories/rma.py`) pour écrire et
+  relire le socle — sans aucun `commit` (la transaction appartient à l'appelant),
+  sans validation de contenu des pièces jointes (magic bytes et quotas : lot S2),
+  et référencés par aucune route.
+
 ## 1.29.1
 
 **feat(labels) : étiquette L6008 série + code de vérification, anti-chevauchement

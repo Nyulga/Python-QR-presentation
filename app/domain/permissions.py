@@ -94,6 +94,30 @@ PERMISSIONS_BY_DOMAIN: dict[str, tuple[Permission, ...]] = {
         Permission("legacy.consulter", "Consulter la base Legacy"),
         Permission("legacy.administrer", "Administrer la base Legacy"),
     ),
+    # Mission SAV / RMA (lot S1). Vocabulaire ANGLAIS ``rma.*`` — contrairement
+    # aux familles historiques, francophones — parce qu'il calque les valeurs
+    # techniques du domaine RMA (statuts, transitions), elles-mêmes anglaises et
+    # figées. Granularité volontairement fine : le PO veut pouvoir confier la
+    # RÉCEPTION et le DIAGNOSTIC à l'atelier sans lui ouvrir la clôture, la
+    # réouverture ni l'export. Les guards seront câblés en S2/S3 : déclarer une
+    # permission ici ne l'accorde à personne (l'attribution est une donnée).
+    "SAV / RMA": (
+        Permission("rma.view", "Consulter les dossiers SAV"),
+        Permission("rma.create", "Créer un dossier SAV"),
+        Permission("rma.edit", "Modifier un dossier SAV"),
+        Permission("rma.assign", "Affecter un dossier SAV à un utilisateur"),
+        Permission("rma.transition", "Changer le statut d'un dossier SAV"),
+        Permission("rma.receive", "Réceptionner les produits d'un dossier SAV"),
+        Permission("rma.diagnose", "Diagnostiquer et réparer (SAV)"),
+        Permission("rma.close", "Clôturer un dossier SAV"),
+        Permission("rma.cancel", "Annuler un dossier SAV"),
+        Permission("rma.reopen", "Rouvrir un dossier SAV clôturé"),
+        Permission("rma.view_internal_comments", "Voir les commentaires internes (SAV)"),
+        Permission("rma.add_comments", "Ajouter un commentaire à un dossier SAV"),
+        Permission("rma.manage_attachments", "Gérer les pièces jointes d'un dossier SAV"),
+        Permission("rma.print_label", "Imprimer l'étiquette d'un dossier SAV"),
+        Permission("rma.export", "Exporter les dossiers SAV"),
+    ),
 }
 
 # Toutes les permissions connues, dans l'ordre de déclaration (utile pour l'UI et
@@ -130,6 +154,15 @@ _OPERATEUR_DEFAULT_PERMISSIONS: frozenset[str] = frozenset(
         "logistique.expedier",
         "mobile.acces",
         "legacy.consulter",
+        # SAV / RMA (migration 0024) : l'atelier consulte, réceptionne,
+        # diagnostique et commente — mais ne crée pas, ne clôture pas, n'annule
+        # pas et ne voit pas les commentaires internes. Aucun changement de
+        # droits VISIBLE au déploiement : ces permissions ne gardent encore
+        # aucune surface (socle dormant, les guards arrivent en S2/S3).
+        "rma.view",
+        "rma.receive",
+        "rma.diagnose",
+        "rma.add_comments",
     }
 )
 _ADMIN_DEFAULT_PERMISSIONS: frozenset[str] = _OPERATEUR_DEFAULT_PERMISSIONS | frozenset(
@@ -147,6 +180,21 @@ _ADMIN_DEFAULT_PERMISSIONS: frozenset[str] = _OPERATEUR_DEFAULT_PERMISSIONS | fr
         "referentiel.gerer",
         "reglages.modifier",
         "libelles.editer",
+        # SAV / RMA : admin obtient TOUT le domaine SAUF ``rma.reopen``.
+        # Rouvrir un dossier clôturé est une décision rare qui défait une
+        # clôture signée : réservée au superadmin par défaut (il l'a par code),
+        # et délégable à un rôle donné depuis l'UI d'administration des rôles
+        # sans toucher au code.
+        "rma.create",
+        "rma.edit",
+        "rma.assign",
+        "rma.transition",
+        "rma.close",
+        "rma.cancel",
+        "rma.view_internal_comments",
+        "rma.manage_attachments",
+        "rma.print_label",
+        "rma.export",
     }
 )
 SYSTEM_ROLE_DEFAULT_PERMISSIONS: dict[str, frozenset[str]] = {

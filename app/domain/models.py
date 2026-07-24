@@ -995,3 +995,291 @@ class UserBugReport(Base):
         server_default=text("CURRENT_TIMESTAMP"),
         index=True,
     )
+
+
+# ---------------------------------------------------------------------------
+# Module SAV / RMA (mission SAV, lot S1 — migration 0024).
+#
+# Cinq tables préfixées ``rma_``, TOUTES nouvelles : aucune table existante
+# n'est modifiée par ce lot (les FK partent d'ici vers ``clients``, ``users``,
+# ``Serial_Number``, ``bundles``, ``demandes_sav``). Le vocabulaire des valeurs
+# stockées (statuts, priorités, origines, résolutions, types d'événements,
+# visibilités) est figé dans ``app/domain/rma/constants.py`` : ces colonnes sont
+# des VARCHAR, jamais des ENUM SQL, pour qu'ajouter une valeur reste une
+# évolution de CODE et non une migration de SCHÉMA (leçon ``demandes_sav``,
+# dont le statut est un ENUM figé).
+# ---------------------------------------------------------------------------
+
+
+class RmaCase(Base):
+    """Dossier SAV (« RMA ») : l'agrégat racine du module SAV.
+
+    Un dossier appartient à UN client, porte un numéro serveur immuable
+    (``RMA-AAAA-XXXXXX``, réservé par
+    ``DocumentCounterRepository.reserve_next_rma_number`` — reset annuel,
+    décision PO D5) et regroupe 1..N produits (``rma_items``), son journal
+    (``rma_events``), ses commentaires et ses pièces jointes.
+
+    Choix de conception :
+      - ``client_name`` est un SNAPSHOT du nom au moment de la création : le
+        registre clients peut être renommé, le dossier doit rester lisible tel
+        qu'il a été ouvert. La FK ``client_id`` reste la référence vivante, en
+        ``ON DELETE RESTRICT`` : on ne supprime pas un client qui a un
+        historique SAV.
+      - ``status`` suit la machine à états de ``app/domain/rma/state_machine.py``
+        et ne doit JAMAIS être écrit directement par une route : les cas d'usage
+        (S2) passent par ``assert_transition``.
+      - ``rma_number`` est IMMUABLE : aucune méthode de mise à jour ne l'accepte
+        (invariant du lot, testé).
+      - ``public_token`` est NULLABLE bien qu'il soit posé dès la création : la
+        révocation / régénération (S4) doit pouvoir laisser un dossier
+        temporairement sans lien public valide.
+      - ``demande_sav_id`` relie le dossier à la demande du formulaire public
+        dont il est issu (décision PO D2 : le formulaire ``/sav`` et la table
+        ``demandes_sav`` sont CONSERVÉS comme canal d'entrée client). La colonne
+        existe dès maintenant pour éviter une seconde migration ; le cas d'usage
+        de conversion arrive en S2.
+
+    Index (fiche mission §20) : ``status``, ``client_id``, ``assignee_user_id``,
+    ``opened_at`` — les quatre axes de la liste filtrable du lot S3.
+    """
+
+    __tablename__ = "rma_cases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # UNIQUE : MariaDB adosse un index B-tree à la contrainte, donc la recherche
+    # par numéro (route de détail, scan d'étiquette) est servie sans index
+    # supplémentaire.
+    rma_number: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    # NOT NULL assumé : un dossier SAV sans client n'a pas de sens métier (même
+    # au statut « Brouillon », le client est le premier champ saisi). Si S2
+    # devait autoriser un brouillon anonyme, ce serait une décision explicite
+    # ET une migration — pas un contournement silencieux.
+    client_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("clients.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    client_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    # Interlocuteur DU DOSSIER (nom, téléphone ou e-mail, saisie libre) —
+    # distinct du contact GÉNÉRAL de la fiche client (``clients.email_sav``).
+    contact: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    priority: Mapped[str] = mapped_column(String(10), nullable=False)
+    origin: Mapped[str] = mapped_column(String(20), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    assignee_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    # Dénormalisé comme partout ailleurs dans ce dépôt : le dossier reste
+    # lisible même après suppression du compte (la FK passe alors à NULL).
+    assignee_username: Mapped[str | None] = mapped_column(String(100))
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Obligatoire pour passer à CLOSED (règle portée par la machine à états),
+    # effacée à la réouverture — les deux au niveau du cas d'usage (S2).
+    resolution: Mapped[str | None] = mapped_column(String(30))
+    public_token: Mapped[str | None] = mapped_column(String(32), unique=True)
+    demande_sav_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("demandes_sav.id", ondelete="SET NULL")
+    )
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_username: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RmaItem(Base):
+    """Produit (ou pièce) pris en charge dans un dossier SAV.
+
+    Un dossier peut porter plusieurs produits ; chacun a son propre défaut
+    déclaré, son diagnostic, son intervention et ses dates. La RÉCEPTION est
+    ainsi doublement tracée (décision PO D8) : statut au niveau du DOSSIER,
+    dates / état esthétique / accessoires au niveau de CHAQUE produit.
+
+    Rattachement du produit — deux colonnes volontairement nullables :
+      - ``product_id`` : FK vers la fiche produit quand elle existe ;
+      - ``serial_normalized`` : numéro de série normalisé (trim + majuscules,
+        comme partout dans le dépôt — cf. ``app.core.security.normalize_serial``),
+        recopié pour rester lisible même si la fiche disparaît (FK SET NULL).
+    Un produit SANS numéro de série (pièce détachée, retour non identifié) laisse
+    les deux à NULL ; à l'inverse, un item du catalogue doit désigner au moins
+    l'un des deux. Cette contrainte est APPLICATIVE (cas d'usage S2), pas SQL :
+    elle dépend du contexte de saisie, et un CHECK figerait ici un compromis que
+    l'UI doit pouvoir arbitrer.
+
+    ``UNIQUE(rma_case_id, serial_normalized)`` : un même numéro de série ne peut
+    pas être ajouté DEUX FOIS au même dossier. ⚠️ MariaDB (comme SQLite) autorise
+    plusieurs lignes NULL dans un index UNIQUE composite : plusieurs items sans
+    série coexistent donc sans conflit dans un même dossier — comportement voulu,
+    verrouillé par un test sur les DEUX moteurs.
+
+    ``previous_product_status`` mémorise le statut de la fiche produit AVANT son
+    passage en « SAV » (statut produit existant réutilisé, décision PO D4), afin
+    de le restaurer à la clôture — sauf si le produit est encore engagé dans un
+    AUTRE dossier actif (cadrage §3.6). Écriture et restauration : cas d'usage S2.
+    """
+
+    __tablename__ = "rma_items"
+    __table_args__ = (
+        UniqueConstraint("rma_case_id", "serial_normalized", name="uq_rma_items_case_serial"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rma_case_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("rma_cases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    product_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("Serial_Number.id", ondelete="SET NULL")
+    )
+    serial_normalized: Mapped[str | None] = mapped_column(String(100), index=True)
+    bundle_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("bundles.id", ondelete="SET NULL")
+    )
+    declared_fault: Mapped[str | None] = mapped_column(Text)
+    diagnosis: Mapped[str | None] = mapped_column(Text)
+    action_taken: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[str | None] = mapped_column(String(200))
+    cosmetic_state: Mapped[str | None] = mapped_column(String(200))
+    accessories: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    technician_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    technician_username: Mapped[str | None] = mapped_column(String(100))
+    previous_product_status: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RmaEvent(Base):
+    """Journal d'un dossier SAV — table **APPEND-ONLY**.
+
+    Une ligne par fait métier (``event_type`` ∈
+    ``app.domain.rma.constants.EVENT_TYPES``). INVARIANT DU MODULE : cette table
+    ne connaît ni mise à jour ni suppression. Le repository n'expose donc QUE
+    ``add_event`` et des lectures — aucune méthode d'update/delete ne doit y être
+    ajoutée par un lot ultérieur (même patron que ``portal_audit_logs`` et
+    ``controles_qualite_historique``). Corriger un événement erroné, c'est en
+    écrire un nouveau.
+
+    ``old_values`` / ``new_values`` / ``event_metadata`` sont des documents JSON
+    sérialisés en TEXT (pas de type JSON natif : le dépôt vise MariaDB en prod ET
+    SQLite en test). Ils ne doivent JAMAIS contenir de secret ni de donnée
+    personnelle superflue — la rédaction reste à la charge de l'appelant (S2).
+
+    ``username`` et ``role`` sont dénormalisés à l'écriture : un journal doit
+    rester interprétable après suppression du compte ou changement de rôle.
+    """
+
+    __tablename__ = "rma_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rma_case_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("rma_cases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rma_item_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("rma_items.id", ondelete="SET NULL")
+    )
+    event_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    username: Mapped[str | None] = mapped_column(String(100))
+    role: Mapped[str | None] = mapped_column(String(50))
+    description: Mapped[str | None] = mapped_column(String(500))
+    old_values: Mapped[str | None] = mapped_column(Text)
+    new_values: Mapped[str | None] = mapped_column(Text)
+    # ``metadata`` est un nom RÉSERVÉ par SQLAlchemy Declarative (attribut de
+    # ``Base``) : la colonne s'appelle donc ``event_metadata``, côté modèle
+    # comme côté base, pour qu'il n'y ait pas deux noms à retenir.
+    event_metadata: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class RmaComment(Base):
+    """Commentaire d'un dossier SAV, interne ou visible par le client.
+
+    ``visibility`` ∈ {``internal``, ``customer``}. INVARIANT DE LA MISSION : un
+    commentaire ``internal`` n'est JAMAIS exposé au client — ni sur la page
+    publique par token (S5), ni dans une projection miroir. Le filtrage est de la
+    responsabilité des lectures publiques ; le stockage, lui, ne fait aucune
+    distinction.
+
+    Suppression LOGIQUE uniquement (décision PO D7) : ``deleted_at`` est
+    horodaté, la ligne reste en base — un fil de discussion SAV est une pièce du
+    dossier, pas un brouillon.
+    """
+
+    __tablename__ = "rma_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rma_case_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("rma_cases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    author_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    author_username: Mapped[str | None] = mapped_column(String(100))
+    content: Mapped[str | None] = mapped_column(Text)
+    visibility: Mapped[str] = mapped_column(String(10), nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RmaAttachment(Base):
+    """Pièce jointe d'un dossier SAV (photo ou document), stockée EN BASE.
+
+    Même choix que ``DeliveryNotePhoto`` et que le PDF de procédure QC : le
+    contenu binaire vit dans la base, pas sur le disque. Le conteneur applicatif
+    est read-only, aucun chemin de fichier n'est donc manipulable (pas de
+    traversée de répertoire possible par construction) et la sauvegarde
+    quotidienne couvre les pièces jointes sans dispositif supplémentaire.
+
+    ⚠️ PIÈGE CONNU : ``LargeBinary`` seul se traduit par un BLOB MariaDB limité à
+    **64 Ko** — largement insuffisant pour une photo. La variante ``LONGBLOB`` est
+    donc EXPLICITE (cf. migration 0020, qui a dû corriger exactement ce défaut sur
+    le PDF de procédure QC). Un test stocke puis relit > 64 Ko sur MariaDB réelle
+    pour verrouiller ce point.
+
+    Ce lot stocke le contenu BRUT : vérification des magic bytes, quotas et types
+    autorisés sont explicitement REPORTÉS en S2 (aucune surface d'upload n'existe
+    avant). Suppression LOGIQUE (``deleted_at``, décision PO D7).
+    """
+
+    __tablename__ = "rma_attachments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rma_case_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("rma_cases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rma_item_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("rma_items.id", ondelete="SET NULL")
+    )
+    content: Mapped[bytes] = mapped_column(
+        LargeBinary().with_variant(mysql.LONGBLOB(), "mysql"), nullable=False
+    )
+    content_type: Mapped[str | None] = mapped_column(String(100))
+    filename: Mapped[str | None] = mapped_column(String(200))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    visibility: Mapped[str] = mapped_column(String(10), nullable=False)
+    uploaded_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    uploaded_by_username: Mapped[str | None] = mapped_column(String(100))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )

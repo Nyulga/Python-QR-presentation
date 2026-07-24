@@ -3,8 +3,8 @@
 Prouve, sur une base migrée par Alembic de zéro à ``head`` :
 - les tables ``roles`` / ``role_permissions`` sont créées ;
 - ``users.role`` est devenu VARCHAR (plus un Enum) et porte la FK vers ``roles.name`` ;
-- le seed reproduit EXACTEMENT la cartographie actuelle (non-régression des 3 rôles
-  système), superadmin sans aucune permission ;
+- le seed reproduit EXACTEMENT la cartographie attendue à ``head`` (non-régression
+  des 3 rôles système, seeds 0021 + 0024 cumulés), superadmin sans aucune permission ;
 - toutes les permissions semées appartiennent au registre canonique ;
 - le downgrade d'un cran retire les 2 tables et rétablit l'Enum.
 """
@@ -26,8 +26,11 @@ from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Cartographie attendue (figée — instantané de l'existant avant la mission).
-_OPERATEUR = frozenset(
+# Cartographie attendue APRÈS ``upgrade head`` (figée). Le seed de 0021 est
+# l'instantané de l'existant d'avant la mission RBAC ; les migrations suivantes
+# qui ajoutent un domaine de permissions l'enrichissent, et cette table doit
+# suivre — ici, le domaine SAV / RMA semé par 0024.
+_OPERATEUR_0021 = frozenset(
     {
         "scan.utiliser",
         "produits.consulter",
@@ -37,7 +40,7 @@ _OPERATEUR = frozenset(
         "legacy.consulter",
     }
 )
-_ADMIN = _OPERATEUR | frozenset(
+_ADMIN_0021 = _OPERATEUR_0021 | frozenset(
     {
         "produits.creer",
         "produits.modifier",
@@ -54,6 +57,30 @@ _ADMIN = _OPERATEUR | frozenset(
         "libelles.editer",
     }
 )
+
+# Domaine SAV / RMA semé par la migration 0024 (lot S1) : l'atelier consulte,
+# réceptionne, diagnostique et commente ; admin obtient tout le domaine SAUF
+# ``rma.reopen`` (réservée au superadmin, qui l'a par code).
+_OPERATEUR_RMA_0024 = frozenset(
+    {"rma.view", "rma.receive", "rma.diagnose", "rma.add_comments"}
+)
+_ADMIN_RMA_0024 = _OPERATEUR_RMA_0024 | frozenset(
+    {
+        "rma.create",
+        "rma.edit",
+        "rma.assign",
+        "rma.transition",
+        "rma.close",
+        "rma.cancel",
+        "rma.view_internal_comments",
+        "rma.manage_attachments",
+        "rma.print_label",
+        "rma.export",
+    }
+)
+
+_OPERATEUR = _OPERATEUR_0021 | _OPERATEUR_RMA_0024
+_ADMIN = _ADMIN_0021 | _ADMIN_RMA_0024
 
 
 def _permissions_of(conn, role_name: str) -> frozenset[str]:
