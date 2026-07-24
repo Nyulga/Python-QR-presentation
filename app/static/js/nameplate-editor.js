@@ -92,7 +92,12 @@
         var value = "";
         if (kind === "text") value = (row.querySelector("[data-np-row-text]") || {}).value || "";
         else if (kind === "field") value = (row.querySelector("[data-np-row-field]") || {}).value || "";
-        rows.push({ label: label.trim(), kind: kind, value: value });
+        // Flag « affichage obligatoire » (D3) : la case n'existe que pour un
+        // habilité. Absente → false ; le serveur reste l'autorité (il gèle la
+        // structure obligatoire pour un utilisateur non habilité).
+        var mandCb = row.querySelector("[data-np-row-mandatory]");
+        var mandatory = mandCb ? !!mandCb.checked : false;
+        rows.push({ label: label.trim(), kind: kind, value: value, mandatory: mandatory });
       });
       sections.push({ title: title.trim(), rows: rows });
     });

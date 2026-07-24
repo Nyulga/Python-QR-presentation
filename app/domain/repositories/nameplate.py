@@ -154,18 +154,39 @@ class NameplateRepository:
                     continue  # champ produit inconnu → ligne ignorée
                 if kind == "text" and not label:
                     continue  # ligne texte sans libellé → ignorée
-                rows.append({"label": label, "kind": kind, "value": value[:255]})
+                # Flag « affichage obligatoire » (mission fiche-plaque unique, D3).
+                # ⚠️ Sans cette ligne, ``mandatory`` — clé hors whitelist — serait
+                # SILENCIEUSEMENT effacé à chaque sauvegarde (piège n°1 du brief).
+                # Défaut ``False``. N'affecte JAMAIS l'affichage (``resolve_sections``
+                # reste l'autorité) : il ne sert qu'au verrou éditeur + à l'alerte.
+                mandatory = bool(r.get("mandatory"))
+                rows.append(
+                    {"label": label, "kind": kind, "value": value[:255], "mandatory": mandatory}
+                )
             # Une section vide (ni titre ni ligne) est ignorée.
             if title or rows:
                 out.append({"title": title, "rows": rows})
         return out
 
-    def set_template(self, values: dict[str, Any], user: Any) -> None:
-        """Enregistre le gabarit global (sans commit)."""
+    def set_template(
+        self, values: dict[str, Any], user: Any, *, can_edit_mandatory: bool = True
+    ) -> None:
+        """Enregistre le gabarit global (sans commit).
+
+        ``can_edit_mandatory`` (mission fiche-plaque unique, D3) : quand ``False``
+        (utilisateur ``reglages.modifier`` sans ``reglages.systeme``), la structure
+        des lignes ``mandatory`` est **gelée** sur le gabarit stocké. L'utilisateur
+        peut éditer librement le contenu non obligatoire, mais le POST ne peut NI
+        poser/retirer un ``mandatory``, NI supprimer une ligne aujourd'hui
+        obligatoire (garde-fou serveur, ne fait jamais confiance au client).
+        """
+        sections = self._clean_sections(values.get("sections"))
+        if not can_edit_mandatory:
+            sections = self._merge_preserving_mandatory(self.template()["sections"], sections)
         payload = {
             "enabled": bool(values.get("enabled")),
             "made_in_france": bool(values.get("made_in_france")),
-            "sections": self._clean_sections(values.get("sections")),
+            "sections": sections,
         }
         row = self.db.scalar(select(AppSetting).where(AppSetting.setting_key == _TEMPLATE_KEY))
         if row is None:
@@ -174,6 +195,82 @@ class NameplateRepository:
         row.setting_value = json.dumps(payload, ensure_ascii=False)
         row.updated_by_user_id = getattr(user, "id", None)
         row.updated_by_username = getattr(user, "username", None)
+
+    @staticmethod
+    def _row_signature(row: dict[str, Any]) -> tuple[str, ...]:
+        """Signature stable d'une ligne pour rapprocher gabarit stocké ↔ soumis.
+
+        Sans identifiant de ligne persistant, on identifie une ligne obligatoire
+        par sa nature : le champ produit visé (``field``), le type seul
+        (``specs``), ou le libellé (``text``, insensible à la casse)."""
+        kind = str(row.get("kind") or "text")
+        if kind == "field":
+            return ("field", str(row.get("value") or ""))
+        if kind == "specs":
+            return ("specs",)
+        return ("text", str(row.get("label") or "").strip().lower())
+
+    @classmethod
+    def _merge_preserving_mandatory(
+        cls,
+        stored_sections: list[dict[str, Any]],
+        incoming_sections: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Fusion « obligatoire gelé » pour une sauvegarde NON habilitée (D3).
+
+        La structure obligatoire du gabarit stocké est intouchable : le contenu
+        entrant pilote uniquement les lignes NON obligatoires. Toute assertion
+        ``mandatory`` du client est ignorée (il ne peut pas en poser), et toute
+        ligne obligatoire stockée absente de la soumission est réintroduite (il
+        ne peut pas la supprimer). Section rapprochée par titre normalisé.
+        """
+
+        def norm(title: Any) -> str:
+            return str(title or "").strip().lower()
+
+        # norm(titre) → (titre d'origine, lignes obligatoires stockées).
+        stored_mandatory_by_title: dict[str, tuple[str, list[dict[str, Any]]]] = {}
+        for sec in stored_sections:
+            mand = [dict(r) for r in sec.get("rows") or [] if r.get("mandatory")]
+            if mand:
+                key = norm(sec.get("title"))
+                existing = stored_mandatory_by_title.get(key)
+                if existing is None:
+                    stored_mandatory_by_title[key] = (str(sec.get("title") or ""), mand)
+                else:
+                    existing[1].extend(mand)
+
+        out: list[dict[str, Any]] = []
+        incoming_titles: set[str] = set()
+        for sec in incoming_sections:
+            title_key = norm(sec.get("title"))
+            incoming_titles.add(title_key)
+            mandatory_here = {
+                cls._row_signature(r): r
+                for r in (stored_mandatory_by_title.get(title_key, ("", []))[1])
+            }
+            seen: set[tuple[str, ...]] = set()
+            rows: list[dict[str, Any]] = []
+            for raw in sec.get("rows") or []:
+                # Le client ne peut jamais AFFIRMER une obligation.
+                candidate = {**raw, "mandatory": False}
+                signature = cls._row_signature(candidate)
+                if signature in mandatory_here:
+                    rows.append(dict(mandatory_here[signature]))  # version stockée gagne
+                    seen.add(signature)
+                else:
+                    rows.append(candidate)
+            # Lignes obligatoires que la soumission a tenté de supprimer → réintroduites.
+            for signature, stored_row in mandatory_here.items():
+                if signature not in seen:
+                    rows.append(dict(stored_row))
+            out.append({"title": str(sec.get("title") or ""), "rows": rows})
+
+        # Section entière retirée alors qu'elle portait des lignes obligatoires → réintroduite.
+        for title_key, (orig_title, mand) in stored_mandatory_by_title.items():
+            if title_key not in incoming_titles:
+                out.append({"title": orig_title, "rows": [dict(r) for r in mand]})
+        return out
 
     @staticmethod
     def resolve_sections(

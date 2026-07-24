@@ -108,13 +108,22 @@ def enregistrer_url_publique(db: Session, form, user) -> None:  # type: ignore[n
     db.commit()
 
 
-def enregistrer_identite_plaque(db: Session, form, user) -> None:  # type: ignore[no-untyped-def]
+def enregistrer_identite_plaque(  # type: ignore[no-untyped-def]
+    db: Session, form, user, *, can_edit_mandatory: bool = True
+) -> None:
     """Enregistre l'identité fabricant GLOBALE de la plaque signalétique (#6), puis commit.
 
     Portée globale (une seule identité pour toute l'application) : Fabricant,
     Adresse, Téléphone, Contact, Made-in-France, activation de la plaque sur la
     fiche publique. Les specs « Conformité » (par référence) sont gérées ailleurs
     (``enregistrer_specs_plaque_reference``).
+
+    ``can_edit_mandatory`` (mission fiche-plaque unique, D3) : l'appelant (route)
+    y injecte le fait que l'utilisateur détient ``reglages.systeme``. Quand
+    ``False``, ``set_template`` gèle la structure des lignes « affichage
+    obligatoire » (l'utilisateur édite le contenu mais ne peut jamais dénouer
+    une obligation). Décision d'autorisation prise côté présentation, appliquée
+    côté domaine.
     """
     import json as _json
 
@@ -133,7 +142,7 @@ def enregistrer_identite_plaque(db: Session, form, user) -> None:  # type: ignor
         "made_in_france": str(form.get("nameplate_made_in_france", "")).strip() == "1",
         "sections": sections,
     }
-    repo.set_template(values, user)
+    repo.set_template(values, user, can_edit_mandatory=can_edit_mandatory)
     ProductLogger(db).log(
         user,
         "*",
