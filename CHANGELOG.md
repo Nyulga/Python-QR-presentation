@@ -1,13 +1,9 @@
 # Changelog
 
-## 1.33.0
+## 1.32.0
 
 **feat(mobile) : C4bis — action serveur « expédition » au scan d'un produit en
 stock (capacité `scan.ship`).**
-
-> ⚠️ Numéro **provisoire**. `1.32.0` est réservé au correctif miroir statut
-> (`mirror-statut`, en vol). Le coordinateur tranche le numéro définitif à
-> l'intégration selon l'état réel de `main` (cf. brief C4bis §5).
 
 Extension **strictement additive** du contrat mobile 1.2 (C4) rendant la
 logistique (bon de livraison / expédition) de nouveau atteignable au scan, sans

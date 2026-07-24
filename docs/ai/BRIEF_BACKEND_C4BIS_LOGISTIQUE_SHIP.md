@@ -90,3 +90,32 @@ Après intégration de C4bis : **lot mobile** (duo mobile) consommant `scan.ship
 `canOfferShip` (parallèle `canOfferReturnSav`), plan `CommonShip` dans `UniversalBatchActionPlanner`,
 routage **solo et lot** vers l'écran/adaptateur logistiques existants (`bundle/create` + `ship`),
 gardes + tests, APK **1.2.1**. Brief mobile émis séparément après « Revue C4bis » GO.
+
+## 9. Revue coordinateur — ✅ VALIDÉE (2026-07-24)
+
+Revue empirique sur `0845236` (branche `feat/scan-ship-c4bis`, base v1.31.0) :
+
+- **Diff lu intégralement** (+117 lignes, 9 fichiers, strictement additif) :
+  capacité `scan.ship` ajoutée au tuple après `scan.return_sav` ; branche
+  `elif statut == FINISHED_MANUFACTURING_STATUS and emplacement == STOCK_LOCATION`
+  ciblant exactement le cas `view_product` — `next_action` inchangé, mutuellement
+  exclusif avec `return_sav`, `secondary_actions` reste une liste. Zéro endpoint,
+  zéro migration (confirmé au diffstat).
+- **Piège vérifié** : `FakeProduct.emplacement = None` → normalisé `""` → le test
+  existant `..._non_shipped_has_no_secondary_actions` ne bascule pas sur `ship`
+  par accident (docstring mise à jour en conséquence).
+- **Tests d'annonce** : ajout de `scan.ship` aux assertions login **et** `/me`
+  (`test_rbac_permission_templates.py`) = exigence §3, bien placé.
+- **Preuves rejouées par le coordinateur** : ciblés `test_services.py` +
+  `test_rbac_permission_templates.py` → 33/33 ; non-régression mobile
+  `test_mobile_batch.py` + `test_mobile_products_pagination.py` → 16/16 ; ruff
+  propre sur les 4 fichiers.
+- **Suite complète coordinateur** (un seul `uv run pytest` sans `-m`, avant-plan
+  détaché) : **1594 passed, 1 warning en 4783 s (1:19:43), EXIT=0**.
+
+**Décision de version (coordinateur, §5)** : C4bis intègre **en premier** des
+deux lots en vol → prend **1.32.0** (le prochain minor réel après 1.31.0, main
+monotone sans trou). Le lot `mirror-statut` prendra **1.33.0** à son merge
+(re-bump trivial ; son numéro 1.32.0 initial était réservataire).
+
+Verdict : **GO intégration v1.32.0.**
