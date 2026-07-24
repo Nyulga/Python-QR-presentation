@@ -30,6 +30,7 @@ serveur » vs « utilisateur autorisé »). Une capacité absente = non support�
 | `batch.status_transition` | `POST /api/mobile/batch/status` disponible (§3.2). |
 | `idempotency.v1` | En-tête `Idempotency-Key` honoré sur les batchs mutants (§4). |
 | `scan.return_sav` | Retour SAV au scan d'un produit expédié (§9, addendum C4). |
+| `scan.ship` | Action d'expédition proposée au scan d'un produit en stock (§9, C4bis). |
 
 *Test* : `tests/test_mobile_products_pagination.py::test_login_advertises_pagination_capability`
 (+ la liste complète est figée dans `app/api/routes/mobile_payloads.py::MOBILE_API_CAPABILITIES`).
@@ -296,3 +297,25 @@ L'APK 1.2 affiche alors une action **« Retour SAV »** qui appelle
 (`test_scan_status_payload_shipped_offers_return_sav`,
 `test_scan_status_payload_non_shipped_has_no_secondary_actions`) ;
 `tests/test_mobile_batch.py::test_scan_check_shipped_exposes_secondary_actions`.
+
+**`secondary_actions: ["ship"]` (C4bis, décision PO 2026-07-23).** Quand le
+produit scanné est **en stock** — statut `Produit fabriqué` **et** emplacement
+`Stock`, le cas qui donne `next_action = "view_product"` — la réponse ajoute :
+
+```jsonc
+{ "status": "already_assigned", "next_action": "view_product", "secondary_actions": ["ship"] }
+```
+
+L'APK **1.2.1** affiche alors une action **« Expédier »** qui route vers
+l'assemblage d'un **bon de livraison** (`POST /api/mobile/bundle/create` puis
+`ship`, §3.3 / endpoints existants inchangés) ; l'éligibilité de lot est filtrée
+côté mobile sur ce champ, la validation finale restant celle de
+`bundle/create`/`ship`. `ship` et `return_sav` sont **mutuellement exclusifs**
+(en stock **ou** expédié, jamais les deux) et le champ reste une **liste**. Le
+champ est **absent** pour tout autre cas. Un APK 1.1.2/1.2.0 ignore ce champ
+inconnu (`next_action` reste `view_product`, comportement identique).
+
+*Tests* : `tests/test_services.py`
+(`test_scan_status_payload_in_stock_offers_ship`,
+`test_scan_status_payload_non_stock_has_no_ship`,
+`test_scan_status_payload_shipped_never_offers_ship`).
