@@ -162,7 +162,7 @@ def sync_env(mariadb_engine, mariadb_session):
 
 
 def _seed_family_and_product(
-    session, *, serial: str, statut: str = "Stock", deleted: bool = False, public_token: str = ""
+    session, *, serial: str, statut: str = "Expédié", deleted: bool = False, public_token: str = ""
 ):
     from app.domain.models import Category, Product, ProductFamily, utc_now
 
@@ -191,7 +191,7 @@ def _seed_family_and_product(
 def test_run_syncs_active_product_sheet(sync_env):
     service, session, engine = sync_env
     _seed_family_and_product(
-        session, serial="AA0001", statut="Stock", public_token="Xk7Qm2Lp9Rt4"
+        session, serial="AA0001", statut="Expédié", public_token="Xk7Qm2Lp9Rt4"
     )
     session.commit()
 
@@ -213,7 +213,7 @@ def test_run_syncs_active_product_sheet(sync_env):
     assert row is not None
     assert row["serial"] == "AA0001"
     assert row["product_family"] == "Muza"
-    assert row["statut"] == "Stock"
+    assert row["statut"] == "Expédié"
     # LOT 4 : le jeton opaque est publié et le lien QR l'encode — le numéro de
     # série n'apparaît PLUS dans l'URL (anti-énumération).
     assert row["public_token"] == "Xk7Qm2Lp9Rt4"
@@ -228,7 +228,7 @@ def test_published_products_exposent_le_client_reel_meme_non_public(sync_env):
     des champs choisis pour l'affichage public (aucun champ public sélectionné
     ici) — sinon un client jamais publié en clair ne serait jamais rattaché."""
     service, session, engine = sync_env
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     product.client = "Kaiser"
     session.commit()
 
@@ -243,14 +243,14 @@ def test_run_excludes_soft_deleted_products(sync_env):
     # Un produit actif + un produit en corbeille (deleted_at) sur la même famille.
     from app.domain.models import Product, utc_now
 
-    family, category, _ = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, _ = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     session.add(
         Product(
             serial="AA0002",
             product_family_id=family.id,
             sous_ensemble_id=category.id,
             produit="Caisson Muza",
-            statut="Stock",
+            statut="Expédié",
             deleted_at=utc_now(),
         )
     )
@@ -276,7 +276,7 @@ def test_run_syncs_bundle(sync_env):
     # Jeton posé sur le PRODUIT membre (pas seulement sur le bundle) : verrouille
     # le lien cliquable /p/{token} de la fiche bundle publique vers ses membres.
     _seed_family_and_product(
-        session, serial="AA0001", statut="Stock", public_token="Xk7Qm2Lp9Rt4"
+        session, serial="AA0001", statut="Expédié", public_token="Xk7Qm2Lp9Rt4"
     )
     # LOT 4b : la construction ORM directe ne pose pas de jeton ; on le fournit.
     bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
@@ -591,7 +591,7 @@ def test_characterization_defaults_on_payload_identical_to_legacy(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import ClientRepository
 
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
     product.reference_id = ref.id
     product.client = "Kaiser"
@@ -611,7 +611,7 @@ def test_characterization_defaults_on_payload_identical_to_legacy(sync_env):
 
 def test_publish_reference_false_removes_reference_from_payload(sync_env):
     service, session, engine = sync_env
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
     product.reference_id = ref.id
     session.commit()
@@ -632,7 +632,7 @@ def test_publish_reference_false_removes_reference_from_payload(sync_env):
 def test_publish_reference_true_keeps_reference_in_payload(sync_env):
     """Symétrique : coché explicitement (pas seulement par défaut) → présent."""
     service, session, engine = sync_env
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     ref = _seed_reference(session, category.id, family.id, code="REF-2", designation="Designation Deux")
     product.reference_id = ref.id
     session.commit()
@@ -652,7 +652,7 @@ def test_publish_sav_contact_false_removes_sav_from_payload(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import ClientRepository
 
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     product.client = "Kaiser"
     ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
     session.commit()
@@ -673,7 +673,7 @@ def test_publish_sav_contact_true_keeps_sav_in_payload(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import ClientRepository
 
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     product.client = "Kaiser"
     ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
     session.commit()
@@ -693,7 +693,7 @@ def test_nameplate_field_line_dropped_when_not_selected_in_sync(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import NameplateRepository
 
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     product.client = "Kaiser"
     session.commit()
     template = {
@@ -730,7 +730,7 @@ def test_nameplate_field_line_emitted_when_selected_in_sync(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import NameplateRepository
 
-    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Stock")
+    family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     product.client = "Kaiser"
     session.commit()
     template = {
@@ -758,3 +758,231 @@ def test_nameplate_field_line_emitted_when_selected_in_sync(sync_env):
     nameplate = json.loads(nameplate_item["value"])
     labels = [row["label"] for sec in nameplate["sections"] for row in sec["rows"]]
     assert "Client" in labels
+
+
+# ---------------------------------------------------------------------------
+# Filtre d'éligibilité statut (v1.32.0) — le miroir ne publie que « Expédié et
+# aval » ; les séries amont ne fuient par AUCUN canal public (invariant §3).
+# ---------------------------------------------------------------------------
+
+
+def _mirror_serials(engine) -> list[str]:
+    with engine.connect() as conn:
+        return [
+            r["serial"]
+            for r in conn.execute(
+                text("SELECT serial FROM mirror_public_product_sheets ORDER BY serial")
+            ).mappings()
+        ]
+
+
+def test_run_excludes_upstream_status_and_keeps_shipped(sync_env):
+    """Produit amont (Contrôle qualité en cours) ABSENT ; produit Expédié PRÉSENT."""
+    service, session, engine = sync_env
+    family, category, _ = _seed_family_and_product(
+        session, serial="SHIP01", statut="Expédié"
+    )
+    from app.domain.models import Product
+
+    session.add(
+        Product(
+            serial="WIP001",
+            product_family_id=family.id,
+            sous_ensemble_id=category.id,
+            produit="Caisson Muza",
+            statut="Contrôle qualité en cours",
+        )
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    # Seul le produit Expédié est publié ; la série amont ne part pas au miroir.
+    assert result["counts"]["mirror_public_product_sheets"] == 1
+    assert _mirror_serials(engine) == ["SHIP01"]
+
+
+@pytest.mark.parametrize(
+    "amont_statut",
+    [
+        "Non affecte",
+        "Contrôle qualité en cours",
+        "Fiche de fin de fab",
+        "Produit fabriqué",
+        "Non conforme",
+        "Contrôle OK",
+        "À vérifier",
+        "Stock",
+    ],
+)
+def test_run_excludes_every_upstream_status(sync_env, amont_statut):
+    """Chaque statut amont d'« Expédié » est PRIVÉ : jamais copié au miroir."""
+    service, session, engine = sync_env
+    _seed_family_and_product(session, serial="AA0001", statut=amont_statut)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_product_sheets"] == 0
+    assert _mirror_serials(engine) == []
+
+
+@pytest.mark.parametrize("aval_statut", ["Expédié", "Vendu", "Installé", "SAV", "Réparé", "Réformé"])
+def test_run_includes_shipped_and_downstream_statuses(sync_env, aval_statut):
+    """« Expédié » et tous ses statuts d'aval restent publiés (parc sorti d'usine)."""
+    service, session, engine = sync_env
+    _seed_family_and_product(session, serial="AA0001", statut=aval_statut)
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_product_sheets"] == 1
+    assert _mirror_serials(engine) == ["AA0001"]
+
+
+def test_transition_amont_to_shipped_then_resync_appears(sync_env):
+    """Amont→Expédié puis re-sync : la fiche APPARAÎT (DELETE+INSERT complet)."""
+    service, session, engine = sync_env
+    _, _, product = _seed_family_and_product(
+        session, serial="AA0001", statut="Produit fabriqué"
+    )
+    session.commit()
+
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    assert _mirror_serials(engine) == []  # amont : absent
+
+    product.statut = "Expédié"
+    session.commit()
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    assert _mirror_serials(engine) == ["AA0001"]  # apparaît après expédition
+
+
+def test_transition_shipped_to_sav_stays_published(sync_env):
+    """Expédié→SAV puis re-sync : la fiche RESTE (un produit sorti d'usine n'en
+    sort plus jamais — le QR chez le client doit toujours répondre)."""
+    service, session, engine = sync_env
+    _, _, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
+    session.commit()
+
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    assert _mirror_serials(engine) == ["AA0001"]
+
+    product.statut = "SAV"
+    session.commit()
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    assert _mirror_serials(engine) == ["AA0001"]  # toujours présent
+
+
+def test_published_products_only_contains_eligible(sync_env):
+    """Auto-grant portail : ``published_products`` suit le filtre — un produit
+    amont n'y figure pas (l'auto-grant ne voit que le parc expédié)."""
+    service, session, engine = sync_env
+    family, category, _ = _seed_family_and_product(session, serial="SHIP01", statut="Expédié")
+    from app.domain.models import Product
+
+    session.add(
+        Product(
+            serial="WIP001",
+            product_family_id=family.id,
+            sous_ensemble_id=category.id,
+            produit="Caisson Muza",
+            statut="Non affecte",
+        )
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    serials = {p["serial"] for p in result["published_products"]}
+    assert serials == {"SHIP01"}
+
+
+def test_surface_publique_serie_amont_absente_puis_presente(sync_env, monkeypatch):
+    """Bout-en-bout via le lecteur public réel (``read_public_token_by_serial``) :
+    une série amont n'est PAS résoluble (None → /lookup rendrait le message
+    générique) ; après passage « Expédié » + re-sync, elle l'est (→ 303)."""
+    from app.domain import public_mirror
+
+    service, session, engine = sync_env
+    monkeypatch.setattr(public_mirror, "mirror_public_engine", lambda: engine)
+
+    _, _, product = _seed_family_and_product(
+        session, serial="AA0042", statut="Contrôle qualité en cours",
+        public_token="Xk7Qm2Lp9Rt4",
+    )
+    session.commit()
+
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    # Série amont : introuvable au miroir → aucun jeton → pas de 303.
+    assert public_mirror.read_public_token_by_serial("AA0042") is None
+
+    product.statut = "Expédié"
+    session.commit()
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    # Après expédition : la série résout le jeton opaque → redirection possible.
+    assert public_mirror.read_public_token_by_serial("AA0042") == "Xk7Qm2Lp9Rt4"
+
+
+def test_run_bundle_drops_upstream_member_keeps_shipped(sync_env):
+    """Canal bundle (§5) : un membre amont ne voit PAS sa série publiée sur
+    ``/b/{token}`` ; un membre expédié reste visible."""
+    service, session, engine = sync_env
+    from app.domain.models import Bundle, BundleItem, Product
+
+    family, category, _ = _seed_family_and_product(
+        session, serial="SHIP01", statut="Expédié", public_token="Ship7Qm2Lp9R"
+    )
+    session.add(
+        Product(
+            serial="WIP001",
+            public_token="Wip7Qm2Lp9Rt",
+            product_family_id=family.id,
+            sous_ensemble_id=category.id,
+            produit="Caisson Muza",
+            statut="Fiche de fin de fab",
+        )
+    )
+    session.flush()
+    bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
+    session.add(bundle)
+    session.flush()
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="SHIP01"))
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="WIP001"))
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    assert result["counts"]["mirror_public_bundles"] == 1
+    with engine.connect() as conn:
+        raw = conn.execute(
+            text("SELECT payload_json FROM mirror_public_bundles")
+        ).scalar()
+    payload = json.loads(raw)
+    item_serials = {item["product_serial"] for item in payload["items"]}
+    # Le membre expédié figure ; le membre amont (et sa série) est absent.
+    assert item_serials == {"SHIP01"}
+    assert "WIP001" not in raw
+    assert "Wip7Qm2Lp9Rt" not in raw  # ni la série ni le jeton du membre amont
+
+
+def test_run_bundle_all_upstream_members_publishes_empty(sync_env):
+    """Bundle dont TOUS les membres sont amont : le bundle est publié mais sans
+    item — aucune série ne fuit (invariant respecté)."""
+    service, session, engine = sync_env
+    from app.domain.models import Bundle, BundleItem
+
+    _seed_family_and_product(session, serial="WIP001", statut="Produit fabriqué")
+    bundle = Bundle(serial="BND-0002", label="CMD-002", public_token="Bdl2Qm2Lp9Rt")
+    session.add(bundle)
+    session.flush()
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="WIP001"))
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+    with engine.connect() as conn:
+        raw = conn.execute(
+            text("SELECT payload_json FROM mirror_public_bundles")
+        ).scalar()
+    assert json.loads(raw)["items"] == []
+    assert "WIP001" not in raw
