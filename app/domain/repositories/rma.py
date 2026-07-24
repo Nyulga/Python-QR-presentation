@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.domain.models import (
@@ -145,6 +145,18 @@ class RmaRepository:
         self.db.add(item)
         self.db.flush()
         return item
+
+    def remove_item(self, item: RmaItem) -> None:
+        """Retire (SUPPRESSION PHYSIQUE) un produit d'un dossier.
+
+        Un ``rma_items`` n'a pas de ``deleted_at`` (contrairement aux
+        commentaires et pieces jointes) : retirer un produit ajoute par erreur
+        avant traitement est un vrai retrait, pas une trace a conserver. La
+        restauration conditionnelle du statut produit est du ressort du cas
+        d'usage (lot S2), qui appelle cette methode DANS sa transaction.
+        """
+        self.db.delete(item)
+        self.db.flush()
 
     def add_event(
         self,
@@ -352,3 +364,65 @@ class RmaRepository:
         if exclude_case_id is not None:
             condition = condition & (RmaCase.id != exclude_case_id)
         return bool(self.db.execute(select(exists().where(condition))).scalar())
+
+    def serial_exists_in_case(self, case_id: int, serial_normalized: str) -> bool:
+        """Ce dossier porte-t-il DEJA un item avec cette serie ? (pre-check doublon)
+
+        Sert au cas d'usage ``add_item`` a rejeter le doublon avec une erreur
+        metier lisible AVANT le ``flush`` (la contrainte UNIQUE reste le filet de
+        securite contre une course). Une serie vide/``None`` n'est jamais un
+        doublon (plusieurs items sans serie coexistent, cf. UNIQUE composite +
+        NULL).
+        """
+        if not serial_normalized:
+            return False
+        return bool(
+            self.db.execute(
+                select(
+                    exists().where(
+                        (RmaItem.rma_case_id == case_id)
+                        & (RmaItem.serial_normalized == serial_normalized)
+                    )
+                )
+            ).scalar()
+        )
+
+    def previous_statuses_for_serial_in_active_cases(
+        self, serial_normalized: str, *, exclude_case_id: int | None = None
+    ) -> list[str]:
+        """Statuts produit ANTERIEURS memorises par les AUTRES dossiers actifs
+        portant cette serie (les ``NULL`` sont exclus), du plus ancien au plus
+        recent.
+
+        Sert au cas d'usage a retrouver le VRAI statut d'origine d'un produit
+        deja pris en charge ailleurs (deja en ``SAV``), pour ne pas memoriser
+        ``"SAV"`` comme statut a restaurer (cadrage S2 §5). Le repository ne
+        connait pas le statut ``SAV`` : c'est l'application qui filtre.
+        """
+        if not serial_normalized:
+            return []
+        condition = (
+            (RmaItem.serial_normalized == serial_normalized)
+            & (RmaItem.rma_case_id == RmaCase.id)
+            & RmaCase.status.in_(tuple(sorted(ACTIVE_STATUSES)))
+            & RmaItem.previous_product_status.is_not(None)
+        )
+        if exclude_case_id is not None:
+            condition = condition & (RmaCase.id != exclude_case_id)
+        rows = self.db.execute(
+            select(RmaItem.previous_product_status)
+            .where(condition)
+            .order_by(RmaItem.id)
+        ).scalars()
+        return [str(value) for value in rows]
+
+    def count_attachments(self, case_id: int, *, include_deleted: bool = False) -> int:
+        """Nombre de pieces jointes d'un dossier (les supprimees EXCLUES par
+        defaut) — sert au controle du quota par dossier (cas d'usage S2), sans
+        charger les binaires."""
+        query = select(func.count()).select_from(RmaAttachment).where(
+            RmaAttachment.rma_case_id == case_id
+        )
+        if not include_deleted:
+            query = query.where(RmaAttachment.deleted_at.is_(None))
+        return int(self.db.execute(query).scalar() or 0)

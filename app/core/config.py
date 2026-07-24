@@ -153,6 +153,25 @@ class Settings(BaseSettings):
     # analyse -> sélection des feuilles -> validation). Purge best-effort.
     legacy_staging_ttl_minutes: int = 60
 
+    # ------------------------------------------------------------------
+    # Module SAV / RMA (mission SAV, lot S2 — validation des pièces jointes).
+    # Les pièces jointes d'un dossier SAV (photos, documents) sont stockées EN
+    # BASE (LONGBLOB), comme les photos de bon de livraison : ces plafonds
+    # bornent la taille des dumps de sauvegarde et le poids d'un dossier. Le cas
+    # d'usage ``add_attachment`` refuse tout dépassement AVANT stockage.
+    # Surchargeables via ``.env`` (``APSYS_RMA_ATTACHMENT_MAX_BYTES``, etc.).
+    # ------------------------------------------------------------------
+    # Plafond d'une PHOTO (8 Mo) : aligné sur ``DeliveryNoteRepository.
+    # MAX_PHOTO_BYTES`` — une photo de smartphone tient largement dessous.
+    rma_attachment_max_bytes: int = 8 * 1024 * 1024
+    # Plafond d'un DOCUMENT PDF (20 Mo), distinct des photos : aligné sur
+    # ``QualityControlRuleRepository.MAX_PROCEDURE_PDF_BYTES`` (un rapport SAV
+    # scanné pèse plus qu'une photo).
+    rma_document_max_bytes: int = 20 * 1024 * 1024
+    # Quota de pièces jointes par dossier (30) : aligné sur ``MAX_PHOTOS_PER_NOTE``
+    # ; borne la croissance de la base et un éventuel abus d'upload.
+    rma_max_attachments_per_case: int = 30
+
     allowed_hosts: CsvList = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
     allowed_networks: CsvList = Field(
         default_factory=lambda: [
