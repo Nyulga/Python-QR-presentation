@@ -23,10 +23,21 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
-from app.application.rma import add_item, create_case
+from app.application.rma import (
+    add_item,
+    assign_case,
+    cancel_case,
+    close_case,
+    create_case,
+    remove_item,
+    reopen_case,
+    transition_status,
+    update_case,
+)
 from app.core.database import get_db
 from app.core.security import verify_csrf
 from app.core.templating import render
+from app.domain.models import RmaItem
 from app.domain.repositories import ClientRepository, UserRepository
 from app.domain.repositories.rma import RmaRepository
 from app.domain.rma import constants
@@ -243,3 +254,166 @@ async def rma_detail(request: Request, case_id: int, msg: str = "", db: Session 
             "event_labels": constants.EVENT_LABELS,
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# Actions de cycle de vie (POST) — patron OBLIGATOIRE identique partout :
+#   1) verify_csrf EN PREMIER ; 2) require_web_user(permission) ;
+#   3) charger le dossier (introuvable -> flash) ;
+#   4) cas d'usage S2 dans un try/except RmaDomainError -> flash (PRG 303).
+# Aucune de ces routes n'ouvre de transaction ni ne commit (les cas d'usage le
+# font) : garde-fou ``test_architecture_garde_fous`` (zéro commit en présentation).
+# ---------------------------------------------------------------------------
+async def _load_for_action(request, db, permission):
+    """Facteur commun : CSRF + permission + chargement du dossier.
+
+    Retourne ``(form, user, case)`` en cas de succès, ou une ``RedirectResponse``
+    (non connecté, ou dossier introuvable) à renvoyer telle quelle. La 403 de
+    permission et la 419 de CSRF sont levées comme exceptions (gérées par les
+    handlers de ``app.main``).
+    """
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission=permission)
+    if isinstance(user, RedirectResponse):
+        return user
+    case = RmaRepository(db).find_by_id(request.path_params["case_id"])
+    if case is None:
+        return redirect_to("/sav/dossiers", msg="Dossier introuvable.")
+    return form, user, case
+
+
+@router.post("/sav/dossiers/{case_id}/edit", name="rma_edit")
+async def rma_edit(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Édite priorité / description / contact (cas d'usage ``update_case``)."""
+    loaded = await _load_for_action(request, db, "rma.edit")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    form, user, case = loaded
+    try:
+        update_case(
+            db,
+            user,
+            case,
+            priority=str(form.get("priority") or "").strip(),
+            contact=str(form.get("contact") or "").strip() or None,
+            description=str(form.get("description") or "").strip() or None,
+        )
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Dossier mis à jour.")
+
+
+@router.post("/sav/dossiers/{case_id}/assign", name="rma_assign")
+async def rma_assign(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Affecte (ou désaffecte) le dossier (cas d'usage ``assign_case``)."""
+    loaded = await _load_for_action(request, db, "rma.assign")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    form, user, case = loaded
+    assignee_id = filter_int(form.get("assignee_user_id"))
+    assignee = UserRepository(db).find_by_id(assignee_id) if assignee_id else None
+    if assignee_id and assignee is None:
+        return redirect_to(_detail_path(case_id), msg="Utilisateur introuvable.")
+    try:
+        assign_case(db, user, case, assignee)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    msg = f"Dossier affecté à {assignee.username}." if assignee else "Affectation retirée."
+    return redirect_to(_detail_path(case_id), msg=msg)
+
+
+@router.post("/sav/dossiers/{case_id}/transition", name="rma_transition")
+async def rma_transition(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Applique une transition NOMINALE (cas d'usage ``transition_status``)."""
+    loaded = await _load_for_action(request, db, "rma.transition")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    form, user, case = loaded
+    try:
+        transition_status(db, user, case, str(form.get("target") or ""))
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Statut mis à jour.")
+
+
+@router.post("/sav/dossiers/{case_id}/close", name="rma_close")
+async def rma_close(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Clôture le dossier — résolution obligatoire (cas d'usage ``close_case``)."""
+    loaded = await _load_for_action(request, db, "rma.close")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    form, user, case = loaded
+    try:
+        close_case(db, user, case, resolution=str(form.get("resolution") or ""))
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Dossier clôturé.")
+
+
+@router.post("/sav/dossiers/{case_id}/cancel", name="rma_cancel")
+async def rma_cancel(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Annule le dossier (cas d'usage ``cancel_case``)."""
+    loaded = await _load_for_action(request, db, "rma.cancel")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    _form, user, case = loaded
+    try:
+        cancel_case(db, user, case)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Dossier annulé.")
+
+
+@router.post("/sav/dossiers/{case_id}/reopen", name="rma_reopen")
+async def rma_reopen(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Rouvre un dossier clôturé (cas d'usage ``reopen_case``)."""
+    loaded = await _load_for_action(request, db, "rma.reopen")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    _form, user, case = loaded
+    try:
+        reopen_case(db, user, case)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Dossier rouvert.")
+
+
+@router.post("/sav/dossiers/{case_id}/items", name="rma_add_item")
+async def rma_add_item(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Ajoute un produit au dossier (cas d'usage ``add_item`` : passage en SAV)."""
+    loaded = await _load_for_action(request, db, "rma.edit")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    form, user, case = loaded
+    try:
+        add_item(
+            db,
+            user,
+            case,
+            product_id=filter_int(form.get("product_id")) or None,
+            serial=str(form.get("serial") or "").strip() or None,
+            declared_fault=str(form.get("declared_fault") or "").strip() or None,
+        )
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Produit ajouté.")
+
+
+@router.post("/sav/dossiers/{case_id}/items/{item_id}/remove", name="rma_remove_item")
+async def rma_remove_item(
+    request: Request, case_id: int, item_id: int, db: Session = Depends(get_db)
+):
+    """Retire un produit du dossier (cas d'usage ``remove_item`` : restauration)."""
+    loaded = await _load_for_action(request, db, "rma.edit")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    _form, user, case = loaded
+    item = db.get(RmaItem, item_id)
+    if item is None or item.rma_case_id != case.id:
+        return redirect_to(_detail_path(case_id), msg="Produit introuvable.")
+    try:
+        remove_item(db, user, case, item)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Produit retiré.")

@@ -128,7 +128,9 @@ def _seed_product(factory, serial="SN0001", statut="En stock"):
         db.close()
 
 
-def _seed_case(factory, client_id, client_name, *, status="OPEN", assignee_user_id=None):
+def _seed_case(
+    factory, client_id, client_name, *, status="OPEN", assignee_user_id=None, resolution=None
+):
     """Crée un dossier directement (repo) pour peupler la liste sans passer par HTTP."""
     from app.domain.repositories.rma import RmaRepository
 
@@ -139,8 +141,20 @@ def _seed_case(factory, client_id, client_name, *, status="OPEN", assignee_user_
         )
         if assignee_user_id is not None:
             case.assignee_user_id = assignee_user_id
+        if resolution is not None:
+            case.resolution = resolution
         db.commit()
         return case.id, case.rma_number
+    finally:
+        db.close()
+
+
+def _case_status(factory, case_id):
+    from app.domain.models import RmaCase
+
+    db = factory()
+    try:
+        return db.get(RmaCase, case_id).status
     finally:
         db.close()
 
@@ -353,3 +367,258 @@ def test_detail_affiche_dossier_et_produits(client, factory):
     assert number in resp.text
     assert "Journal" in resp.text
     assert "Produits" in resp.text
+
+
+# ---------------------------------------------------------------------------
+# Actions — CSRF + permission (patron transverse sur CHAQUE POST)
+# ---------------------------------------------------------------------------
+# (chemin relatif au dossier, permission requise) pour les POST d'action.
+_ACTIONS = [
+    ("edit", "rma.edit"),
+    ("assign", "rma.assign"),
+    ("transition", "rma.transition"),
+    ("close", "rma.close"),
+    ("cancel", "rma.cancel"),
+    ("reopen", "rma.reopen"),
+    ("items", "rma.edit"),
+]
+
+
+@pytest.mark.parametrize("action", [a[0] for a in _ACTIONS])
+def test_action_sans_csrf_refuse(client, factory, action):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME")
+    _login(client, "adm")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/{action}", data={"target": "OPEN"}, follow_redirects=False
+    )
+    assert resp.status_code == 419
+
+
+@pytest.mark.parametrize("action,permission", _ACTIONS)
+def test_action_refuse_sans_permission(client, factory, action, permission):
+    # L'opérateur ne détient AUCUNE de ces permissions (edit/assign/transition/
+    # close/cancel/reopen) — CSRF valide, le refus vient bien de la permission.
+    _seed_user(factory, "op", "operateur")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME")
+    _login(client, "op")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/{action}",
+        data={"csrf_token": token, "target": "OPEN"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Actions — comportement métier (redirige + flash ; erreur métier ≠ 500)
+# ---------------------------------------------------------------------------
+def test_transition_nominale(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="DRAFT")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/transition",
+        data={"csrf_token": token, "target": "OPEN"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert _case_status(factory, case_id) == "OPEN"
+
+
+def test_transition_interdite_flash_pas_500(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="DRAFT")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    # DRAFT -> CLOSED n'est pas une transition nominale : erreur métier -> flash.
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/transition",
+        data={"csrf_token": token, "target": "CLOSED"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303  # jamais 500
+    assert _case_status(factory, case_id) == "DRAFT"  # inchangé
+
+
+def test_close_sans_resolution_flash_pas_500(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="READY_TO_RETURN")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/close",
+        data={"csrf_token": token, "resolution": ""},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303  # ResolutionRequiredError -> flash, pas 500
+    assert _case_status(factory, case_id) == "READY_TO_RETURN"
+
+
+def test_close_avec_resolution(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="READY_TO_RETURN")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/close",
+        data={"csrf_token": token, "resolution": "REPAIRED"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert _case_status(factory, case_id) == "CLOSED"
+
+
+def test_cancel(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="OPEN")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/cancel",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert _case_status(factory, case_id) == "CANCELLED"
+
+
+def test_reopen_reserve_superadmin(client, factory):
+    # rma.reopen n'est ni à l'opérateur ni à l'admin par défaut : superadmin l'a.
+    _seed_user(factory, "root", "superadmin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="CLOSED", resolution="REPAIRED")
+    _login(client, "root")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/reopen",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert _case_status(factory, case_id) == "UNDER_DIAGNOSIS"
+
+
+def test_reopen_refuse_admin(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="CLOSED", resolution="REPAIRED")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/reopen",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 403
+
+
+def test_assign(client, factory):
+    _seed_user(factory, "adm", "admin")
+    agent_id = _seed_user(factory, "agent", "operateur")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="OPEN")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/assign",
+        data={"csrf_token": token, "assignee_user_id": str(agent_id)},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+
+    from app.domain.models import RmaCase
+
+    db = factory()
+    try:
+        assert db.get(RmaCase, case_id).assignee_user_id == agent_id
+    finally:
+        db.close()
+
+
+def test_item_add_puis_remove_restaure_statut(client, factory):
+    from app.domain.models import Product, RmaItem
+
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    _seed_product(factory, serial="SN0001", statut="En stock")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="OPEN")
+    _login(client, "adm")
+
+    # Ajout -> produit en SAV.
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/items",
+        data={"csrf_token": token, "serial": "sn0001", "declared_fault": "HS"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+
+    db = factory()
+    try:
+        assert db.query(Product).filter(Product.serial == "SN0001").one().statut == "SAV"
+        item_id = db.query(RmaItem).filter(RmaItem.rma_case_id == case_id).one().id
+    finally:
+        db.close()
+
+    # Retrait -> statut produit restauré.
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/items/{item_id}/remove",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+
+    db = factory()
+    try:
+        assert db.query(Product).filter(Product.serial == "SN0001").one().statut == "En stock"
+        assert db.query(RmaItem).filter(RmaItem.rma_case_id == case_id).count() == 0
+    finally:
+        db.close()
+
+
+def test_edit_priorite(client, factory):
+    from app.domain.models import RmaCase
+
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME", status="OPEN")
+    _login(client, "adm")
+    token = _csrf(client, f"/sav/dossiers/{case_id}")
+    resp = client.post(
+        f"/sav/dossiers/{case_id}/edit",
+        data={"csrf_token": token, "priority": "URGENT", "contact": "Jean", "description": "x"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+
+    db = factory()
+    try:
+        case = db.get(RmaCase, case_id)
+        assert case.priority == "URGENT"
+        assert case.contact == "Jean"
+    finally:
+        db.close()
+
+
+def test_action_dossier_introuvable_flash(client, factory):
+    _seed_user(factory, "adm", "admin")
+    _login(client, "adm")
+    token = _csrf(client, "/sav/dossiers")
+    resp = client.post(
+        "/sav/dossiers/9999/cancel",
+        data={"csrf_token": token},
+        follow_redirects=False,
+    )
+    assert resp.status_code in (302, 303)
+    assert resp.headers["location"].startswith("/sav/dossiers")
