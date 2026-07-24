@@ -112,6 +112,215 @@
     </div>
   </div>
 
+  {# ── (b bis) Réception & diagnostic PAR PRODUIT (lot S3b) ──
+       Choix déclaré : section DÉDIÉE plutôt que des champs dans la table
+       « Produits » — sept champs de saisie par ligne rendraient le tableau
+       illisible, et les deux gestes (réceptionner / diagnostiquer) ont des
+       permissions distinctes. Masquée si le dossier est terminal : les deux
+       cas d'usage refusent un dossier clos (``ensure_editable``). #}
+  {% if items and not terminal and (user_can("rma.receive") or user_can("rma.diagnose")) %}
+    <div class="ds-panel" style="margin-bottom:16px">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">Réception &amp; diagnostic</span>
+      </div>
+      <div class="ds-panel-row">
+        {% for item in items %}
+          <p class="ds-muted-sm" style="margin:{{ '0' if loop.first else '18px' }} 0 6px">
+            Produit <code>{{ item.serial_normalized or "sans série" }}</code>
+            {% if item.declared_fault %} — {{ item.declared_fault }}{% endif %}
+          </p>
+          <div class="bugs-actions-split">
+
+            {% if user_can("rma.receive") %}
+              <form method="post" action="/sav/dossiers/{{ case.id }}/items/{{ item.id }}/receive" class="bugs-action-block">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Reçu le</label>
+                <input type="datetime-local" name="received_at" value="{{ item.received_at | local_datetime('%Y-%m-%dT%H:%M') if item.received_at else '' }}">
+                <label>État esthétique</label>
+                <input type="text" name="cosmetic_state" maxlength="200" value="{{ item.cosmetic_state or '' }}" placeholder="ex. rayures façade">
+                <label>Accessoires</label>
+                <textarea name="accessories" rows="2" maxlength="2000" placeholder="ex. câble, notice">{{ item.accessories or '' }}</textarea>
+                <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Enregistrer la réception</button>
+              </form>
+            {% endif %}
+
+            {% if user_can("rma.diagnose") %}
+              <form method="post" action="/sav/dossiers/{{ case.id }}/items/{{ item.id }}/diagnose" class="bugs-action-block">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Diagnostic</label>
+                <textarea name="diagnosis" rows="2" maxlength="2000" placeholder="ex. alimentation HS">{{ item.diagnosis or '' }}</textarea>
+                <label>Intervention</label>
+                <textarea name="action_taken" rows="2" maxlength="2000" placeholder="ex. remplacement driver">{{ item.action_taken or '' }}</textarea>
+                <label>Résultat</label>
+                <input type="text" name="result" maxlength="200" value="{{ item.result or '' }}" placeholder="ex. réparé, testé OK">
+                <label>Technicien</label>
+                <select name="technician_user_id">
+                  <option value="">— Non renseigné —</option>
+                  {% for a in assignees %}
+                    <option value="{{ a.id }}" {% if a.id == item.technician_user_id %}selected{% endif %}>{{ a.username }}</option>
+                  {% endfor %}
+                </select>
+                <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Enregistrer le diagnostic</button>
+              </form>
+            {% endif %}
+
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  {# ── (b ter) Commentaires (lot S3b) ──
+       Les commentaires INTERNES sont retirés EN AMONT par la route quand
+       l'utilisateur n'a pas ``rma.view_internal_comments`` : ce template ne
+       reçoit alors aucun d'entre eux (invariant testé). Commenter reste permis
+       sur un dossier clos (règle S2) — aucune garde ``terminal`` ici. #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Commentaires ({{ comments | length }})</span>
+    </div>
+    <div class="ds-panel-row">
+      {% if not comments %}
+        <p class="ds-muted-sm" style="margin:0">Aucun commentaire.</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Auteur</th>
+                <th>Visibilité</th>
+                <th>Commentaire</th>
+                {% if user_can("rma.add_comments") %}<th></th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for comment in comments %}
+                <tr>
+                  <td class="ds-muted-sm" style="white-space:nowrap">{{ comment.created_at | local_datetime }}</td>
+                  <td class="ds-muted-sm">{{ comment.author_username or "—" }}</td>
+                  <td>{{ rma.visibility_badge(comment.visibility, visibility_labels) }}</td>
+                  <td style="word-break:break-word">{{ comment.content or "—" }}</td>
+                  {% if user_can("rma.add_comments") %}
+                    <td>
+                      <form method="post" action="/sav/dossiers/{{ case.id }}/comments/{{ comment.id }}/delete" data-confirm="Supprimer ce commentaire ?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Supprimer</button>
+                      </form>
+                    </td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if user_can("rma.add_comments") %}
+        <form method="post" action="/sav/dossiers/{{ case.id }}/comments" class="bugs-action-block" style="margin-top:14px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Nouveau commentaire</label>
+          <textarea name="content" rows="3" maxlength="5000" required placeholder="Note de suivi…"></textarea>
+          <label>Visibilité</label>
+          <select name="visibility">
+            {% for v in visibilities %}
+              <option value="{{ v }}" {% if v == default_visibility %}selected{% endif %}>{{ visibility_labels.get(v, v) }}</option>
+            {% endfor %}
+          </select>
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Ajouter le commentaire</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── (b quater) Pièces jointes (lot S3b) ──
+       ``attachments`` est une PROJECTION SANS BINAIRE : jamais de LONGBLOB dans
+       une liste. Le contenu ne s'obtient que par la route de téléchargement,
+       gardée par ``rma.manage_attachments`` et bornée au dossier courant.
+       Ajouter / supprimer une PJ reste permis sur un dossier clos (règle S2). #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Pièces jointes ({{ attachments | length }})</span>
+    </div>
+    <div class="ds-panel-row">
+      {% if not attachments %}
+        <p class="ds-muted-sm" style="margin:0">Aucune pièce jointe.</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>Fichier</th>
+                <th>Nature</th>
+                <th>Taille</th>
+                <th>Visibilité</th>
+                <th>Ajoutée par</th>
+                <th>Le</th>
+                {% if user_can("rma.manage_attachments") %}<th></th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for pj in attachments %}
+                <tr>
+                  <td>
+                    {% if user_can("rma.manage_attachments") %}
+                      <a class="code-link" href="/sav/dossiers/{{ case.id }}/attachments/{{ pj.id }}">{{ pj.filename or "pièce-jointe-" ~ pj.id }}</a>
+                    {% else %}
+                      <code>{{ pj.filename or "pièce-jointe-" ~ pj.id }}</code>
+                    {% endif %}
+                  </td>
+                  <td class="ds-muted-sm">{{ attachment_kind_labels.get(pj.kind, pj.kind) }}</td>
+                  <td class="ds-muted-sm" style="white-space:nowrap">{{ pj.size_bytes or 0 }} o</td>
+                  <td>{{ rma.visibility_badge(pj.visibility, visibility_labels) }}</td>
+                  <td class="ds-muted-sm">{{ pj.uploaded_by or "—" }}</td>
+                  <td class="ds-muted-sm" style="white-space:nowrap">{{ pj.created_at | local_datetime }}</td>
+                  {% if user_can("rma.manage_attachments") %}
+                    <td>
+                      <form method="post" action="/sav/dossiers/{{ case.id }}/attachments/{{ pj.id }}/delete" data-confirm="Supprimer cette pièce jointe ?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Supprimer</button>
+                      </form>
+                    </td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if user_can("rma.manage_attachments") %}
+        <form method="post" action="/sav/dossiers/{{ case.id }}/attachments" enctype="multipart/form-data" class="bugs-action-block" style="margin-top:14px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Fichier (photo JPEG/PNG/GIF/WEBP/HEIC, ou document PDF)</label>
+          <input type="file" name="file" required>
+          <label>Nature</label>
+          <select name="kind">
+            {% for k in attachment_kinds %}
+              <option value="{{ k }}" {% if k == default_attachment_kind %}selected{% endif %}>{{ attachment_kind_labels.get(k, k) }}</option>
+            {% endfor %}
+          </select>
+          <label>Visibilité</label>
+          <select name="visibility">
+            {% for v in visibilities %}
+              <option value="{{ v }}" {% if v == default_visibility %}selected{% endif %}>{{ visibility_labels.get(v, v) }}</option>
+            {% endfor %}
+          </select>
+          {% if items %}
+            <label>Rattacher à un produit (facultatif)</label>
+            <select name="rma_item_id">
+              <option value="">— Dossier entier —</option>
+              {% for item in items %}
+                <option value="{{ item.id }}">{{ item.serial_normalized or ("produit #" ~ item.id) }}</option>
+              {% endfor %}
+            </select>
+          {% endif %}
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Téléverser</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
   {# ── (c) Journal d'événements (lecture) ── #}
   <div class="ds-panel" style="margin-bottom:16px">
     <div class="ds-panel-head"><span class="ds-panel-head-title">Journal</span></div>

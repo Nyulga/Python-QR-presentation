@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% import "rma/_macros.html" as rma %}
+
+{% set page_band_title_key = "rma.demandes_title" %}
+{% set page_band_title_default = "Demandes SAV" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <p>
+        Demandes reçues par le formulaire public <code>/sav</code>. Une demande se
+        convertit en dossier SAV (décision PO D2 : le formulaire reste le canal
+        d'entrée client, le dossier RMA porte le traitement).
+      </p>
+    </div>
+    <div class="ds-ph-actions">
+      <a href="/sav/dossiers" class="ds-btn ds-btn-ghost ds-btn-sm">
+        <span class="material-symbols-rounded" aria-hidden="true">handyman</span>
+        Dossiers SAV
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-panel">
+
+    {# ── Barre de filtres ── #}
+    <form class="bugs-filter-bar" method="get" action="/sav/demandes">
+      <select name="statut">
+        <option value="" {% if not statut_filter %}selected{% endif %}>Tous statuts</option>
+        {% for s in statuts %}
+          <option value="{{ s }}" {% if statut_filter == s %}selected{% endif %}>{{ statut_labels.get(s, s) }}</option>
+        {% endfor %}
+      </select>
+      <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+        <span class="material-symbols-rounded" aria-hidden="true">search</span>
+        Filtrer
+      </button>
+      {% if statut_filter %}
+        <a href="/sav/demandes" class="ds-btn ds-btn-ghost ds-btn-sm">Réinitialiser</a>
+      {% endif %}
+    </form>
+
+    {% if not demandes %}
+      <div class="pg-alert-ok">
+        <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+        Aucune demande{% if statut_filter %} pour ce filtre{% endif %}.
+      </div>
+    {% else %}
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>Reçue le</th>
+              <th>N° série</th>
+              <th>Demandeur</th>
+              <th>Contact</th>
+              <th>Problème</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for demande in demandes %}
+              <tr>
+                <td class="ds-muted-sm" style="white-space:nowrap">{{ demande.created_at | local_datetime }}</td>
+                <td><code>{{ demande.serial }}</code></td>
+                <td>{{ demande.nom }}</td>
+                <td class="ds-muted-sm">
+                  {{ demande.email }}{% if demande.telephone %}<br>{{ demande.telephone }}{% endif %}
+                </td>
+                <td class="ds-muted-sm" style="word-break:break-word">{{ demande.probleme }}</td>
+                <td>{{ rma.demande_status_chip(demande.statut, statut_labels) }}</td>
+                <td>
+                  {% if user_can("rma.create") %}
+                    <a class="ds-btn ds-btn-gold ds-btn-sm" href="/sav/demandes/{{ demande.id }}/convertir">Convertir</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_pages > 1 %}
+        <nav class="pg-pager" aria-label="Pagination demandes SAV">
+          {% if page > 1 %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/sav/demandes', page=page-1, statut=statut_filter) }}">Précédent</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Précédent</span>
+          {% endif %}
+          <span class="pg-pager-info">Page {{ page }} / {{ total_pages }} — {{ total }} demande(s)</span>
+          {% if page < total_pages %}
+            <a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/sav/demandes', page=page+1, statut=statut_filter) }}">Suivant</a>
+          {% else %}
+            <span class="ds-btn ds-btn-ghost ds-btn-sm pg-disabled">Suivant</span>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

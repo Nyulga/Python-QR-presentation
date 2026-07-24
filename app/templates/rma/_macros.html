@@ -26,3 +26,32 @@
   <span class="pg-chip-dot"></span>{{ labels.get(status, status) }}
 </span>
 {% endmacro %}
+
+{#
+  Lot S3b — chip des DEMANDES publiques (table legacy ``demandes_sav``). Son
+  vocabulaire (``nouvelle``/``en_cours``/``terminee``/``annulee``) est disjoint
+  de celui des dossiers : un mapping separe evite de tout afficher en gris.
+#}
+{% set DEMANDE_STATUS_CHIP = {
+  "nouvelle": "pg-chip-blue",
+  "en_cours": "pg-chip-warn",
+  "terminee": "pg-chip-ok",
+  "annulee": "pg-chip-red",
+} %}
+
+{% macro demande_status_chip(statut, labels) %}
+<span class="pg-chip {{ DEMANDE_STATUS_CHIP.get(statut, 'pg-chip-gray') }}">
+  <span class="pg-chip-dot"></span>{{ labels.get(statut, statut) }}
+</span>
+{% endmacro %}
+
+{#
+  Lot S3b — badge de visibilite d'un commentaire / d'une piece jointe.
+  ``internal`` n'est JAMAIS expose au client (invariant de la mission) : le
+  badge rend la distinction lisible d'un coup d'oeil dans le fil.
+#}
+{% macro visibility_badge(visibility, labels) %}
+<span class="pg-chip {{ 'pg-chip-gray' if visibility == 'internal' else 'pg-chip-ok' }}">
+  <span class="pg-chip-dot"></span>{{ labels.get(visibility, visibility) }}
+</span>
+{% endmacro %}
