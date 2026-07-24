@@ -137,13 +137,54 @@ def test_scan_status_payload_shipped_offers_return_sav():
 
 
 def test_scan_status_payload_non_shipped_has_no_secondary_actions():
-    """Aucun statut hors « Expédié » n'expose ``secondary_actions``."""
+    """Aucun statut hors « Expédié » (et hors stock) n'expose ``secondary_actions``
+    — un produit fabriqué HORS stock (``next_action == move_to_stock``)."""
     from app.domain.constants import FINISHED_MANUFACTURING_STATUS
 
     product = FakeProduct("Capteur")
     product.statut = FINISHED_MANUFACTURING_STATUS
     payload = scan_status_payload(product, "GLA00001")
     assert "secondary_actions" not in payload
+
+
+def test_scan_status_payload_in_stock_offers_ship():
+    """C4bis : un produit EN STOCK (fabriqué + emplacement Stock) propose
+    ``secondary_actions=['ship']`` SANS changer ``next_action`` (reste
+    ``view_product`` — compat APK 1.1.2/1.2.0)."""
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_LOCATION
+
+    product = FakeProduct("Capteur")
+    product.statut = FINISHED_MANUFACTURING_STATUS
+    product.emplacement = STOCK_LOCATION
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["next_action"] == "view_product"  # inchangé (1.1.2/1.2.0)
+    assert payload["secondary_actions"] == ["ship"]
+
+
+def test_scan_status_payload_non_stock_has_no_ship():
+    """C4bis : un produit fabriqué HORS stock (``next_action == move_to_stock``)
+    n'expose PAS ``secondary_actions``."""
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = FINISHED_MANUFACTURING_STATUS
+    product.emplacement = ""
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["next_action"] == "move_to_stock"
+    assert "secondary_actions" not in payload
+
+
+def test_scan_status_payload_shipped_never_offers_ship():
+    """C4bis (non-régression) : un produit expédié garde ``['return_sav']`` et
+    n'expose JAMAIS ``ship`` (les deux origines sont mutuellement exclusives)."""
+    from app.domain.constants import SHIPPED_LOCATION, SHIPPED_STATUS
+
+    product = FakeProduct("Capteur")
+    product.statut = SHIPPED_STATUS
+    product.emplacement = SHIPPED_LOCATION
+    payload = scan_status_payload(product, "GLA00001")
+    assert payload["secondary_actions"] == ["return_sav"]
+    assert "ship" not in payload["secondary_actions"]
 
 
 def test_scan_status_payload_shipped_routes_to_view_not_qc():

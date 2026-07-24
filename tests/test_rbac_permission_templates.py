@@ -298,9 +298,12 @@ def test_mobile_login_payload_has_additive_rbac_fields(templates_client):
     # le Lot C4 en ajoute (pagination, batchs, idempotence, retour SAV — décisions
     # figées avec Codex). On vérifie donc la présence, pas une égalité figée.
     assert "rbac.permissions" in payload["api_capabilities"]
-    assert {"products.cursor_pagination", "batch.status_transition", "idempotency.v1"} <= set(
-        payload["api_capabilities"]
-    )
+    assert {
+        "products.cursor_pagination",
+        "batch.status_transition",
+        "idempotency.v1",
+        "scan.ship",
+    } <= set(payload["api_capabilities"])
     # Jeu de permissions par DÉFAUT de l'opérateur. Il s'enrichit à chaque
     # migration qui sème un nouveau domaine — ici le SAV / RMA (0024, lot S1) :
     # le payload mobile gagne 4 clés, de façon purement ADDITIVE (l'APK ignore
@@ -352,6 +355,7 @@ def test_mobile_me_payload_also_has_additive_fields(templates_client):
     # ajoutées par C4, jamais une égalité figée.
     assert "rbac.permissions" in payload["api_capabilities"]
     assert "scan.return_sav" in payload["api_capabilities"]
+    assert "scan.ship" in payload["api_capabilities"]  # C4bis
     assert "produits.creer" in payload["permissions"]
     assert "utilisateurs.gerer" not in payload["permissions"]
 

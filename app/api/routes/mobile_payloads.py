@@ -48,7 +48,10 @@ from app.domain.services.permission_resolver import SUPERADMIN_ROLE
 #   - batch.status_transition    : POST /api/mobile/batch/status (tout-ou-rien) ;
 #   - idempotency.v1             : en-tête Idempotency-Key sur les batchs mutants ;
 #   - scan.return_sav            : retour SAV au scan d'un produit expédié
-#                                  (addendum C4, décision PO 2026-07-18).
+#                                  (addendum C4, décision PO 2026-07-18) ;
+#   - scan.ship                  : expédition proposée au scan d'un produit EN
+#                                  STOCK (C4bis, décision PO 2026-07-23) —
+#                                  parallèle strict de return_sav (cf. §9).
 # Contrat complet : docs/api/MOBILE_API_1_2.md.
 MOBILE_API_CAPABILITIES: tuple[str, ...] = (
     "rbac.permissions",
@@ -57,6 +60,7 @@ MOBILE_API_CAPABILITIES: tuple[str, ...] = (
     "batch.status_transition",
     "idempotency.v1",
     "scan.return_sav",
+    "scan.ship",
 )
 
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.32.0
+## 1.33.0
 
 **fix(public) : le miroir public ne publie que les produits « Expédié et aval » —
 les séries en cours de fabrication ne sont plus exposées publiquement.**
@@ -31,6 +31,29 @@ d'elles-mêmes à la première synchro après déploiement (DELETE+INSERT comple
 - **Accueil public** : le bouton « Consulter ma fiche » adopte le même gabarit
   que « Accéder à l'espace client » (classe `.btn` manquante ajoutée) — mêmes
   hauteur/padding/rayon.
+## 1.32.0
+
+**feat(mobile) : C4bis — action serveur « expédition » au scan d'un produit en
+stock (capacité `scan.ship`).**
+
+Extension **strictement additive** du contrat mobile 1.2 (C4) rendant la
+logistique (bon de livraison / expédition) de nouveau atteignable au scan, sans
+réintroduire le picker de mode. **Aucun nouvel endpoint, aucune migration,
+`next_action` inchangé, compat APK 1.1.2/1.2.0 intacte.**
+
+- **Capacité `scan.ship`** ajoutée à `MOBILE_API_CAPABILITIES` (annoncée dans le
+  payload de session login + `/me`), parallèle strict de `scan.return_sav`.
+- **`secondary_actions: ["ship"]`** émis par `scan_status_payload` **uniquement**
+  pour un produit **en stock** (`statut == « Produit fabriqué »` **et**
+  `emplacement == « Stock »`, le cas `next_action = "view_product"`). Champ
+  additif ; `next_action` reste `view_product`. Mutuellement exclusif avec
+  `return_sav` (en stock **ou** expédié, jamais les deux) — reste une **liste**.
+- L'expédition réutilise `POST /api/mobile/bundle/create` (+ `ship`) existants
+  (consommé par l'APK **1.2.1**, lot mobile séparé). Éligibilité de lot filtrée
+  côté mobile ; validation finale inchangée côté serveur.
+- Docs `docs/api/MOBILE_API_1_2.md` (§1 tableau des capacités, §9). Tests de
+  contrat parallèles dans `tests/test_services.py` +
+  `tests/test_rbac_permission_templates.py`.
 
 ## 1.31.0
 
