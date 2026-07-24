@@ -253,6 +253,15 @@ def scan_status_payload(product: Product | None, serial: str, user: User | None 
     # La transition Expédié → SAV passe par le batch de statut (target=return_sav).
     if statut == SHIPPED_STATUS:
         response["secondary_actions"] = ["return_sav"]
+    # C4bis (décision PO 2026-07-23) : un produit EN STOCK (fabriqué + emplacement
+    # Stock, le cas qui donne aujourd'hui ``next_action = view_product``) peut être
+    # EXPÉDIÉ depuis l'écran de scan unique. Champ ADDITIF, ignoré par les APK
+    # 1.1.2/1.2.0 ; ``next_action`` reste ``view_product`` (aucune valeur existante
+    # ne change). L'APK 1.2.1 route vers l'assemblage d'un bon de livraison
+    # (``bundle/create`` + ``ship``). Mutuellement exclusif avec return_sav : un
+    # produit est en stock OU expédié, jamais les deux — on garde une LISTE.
+    elif statut == FINISHED_MANUFACTURING_STATUS and emplacement == STOCK_LOCATION:
+        response["secondary_actions"] = ["ship"]
     if user:
         response["user"] = user.username
     return response
