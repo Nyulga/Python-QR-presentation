@@ -24,13 +24,12 @@
          configuré (portal_configured) — sinon il menait à un 404 brut sur
          /client/login, le portail étant un état désactivable par design. #}
       <div class="product-sheet-body">
-        {# Recherche publique par n° de série + code de vérification (lot R1) —
-           rendue UNIQUEMENT si la fonctionnalité est active (pepper configuré +
-           flag ON). Le code (6 signes) est imprimé sur l'étiquette, sous le n°
-           de série ; il est l'équivalent du scan QR (2ᵉ preuve de possession)
-           et coupe l'énumération des séries séquentielles. #}
+        {# Recherche publique par n° de série SEUL (refonte v1.31.0) — rendue
+           UNIQUEMENT si le flag APSYS_PUBLIC_SERIAL_LOOKUP_ENABLED est ON. La
+           série résout la fiche publiée au miroir puis redirige vers /p/{token}
+           (rendu public normal). Le code de vérification a été supprimé. #}
         {% if serial_lookup_enabled %}
-          <form class="public-search-form public-serial-lookup" method="post" action="/lookup/verify" autocomplete="off" novalidate>
+          <form class="public-search-form public-serial-lookup" method="post" action="/lookup" autocomplete="off" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             {# Honeypot anti-bot : champ hors écran (pas display:none, que certains
                bots ignorent), laissé vide par un humain — rempli = rejet. #}
@@ -45,11 +44,6 @@
                    inputmode="latin" spellcheck="false" required
                    value="{{ serial }}" placeholder="Ex.&nbsp;: AA0042">
 
-            <label for="lookup-code">Code de v&eacute;rification</label>
-            <input type="text" id="lookup-code" name="code" maxlength="6"
-                   spellcheck="false" autocapitalize="characters" required
-                   placeholder="6 caract&egrave;res">
-
             {% if lookup_error %}
               <p class="public-search-feedback" role="alert" style="color:#b0342a;font-weight:600;">{{ lookup_error }}</p>
             {% endif %}
@@ -62,7 +56,7 @@
           </form>
 
           <p class="muted public-search-help">
-            Le code de v&eacute;rification se trouve sous le num&eacute;ro de s&eacute;rie, sur l'&eacute;tiquette de votre mat&eacute;riel.
+            Le num&eacute;ro de s&eacute;rie figure sur l'&eacute;tiquette ou la plaque signal&eacute;tique de votre mat&eacute;riel.
           </p>
         {% endif %}
 

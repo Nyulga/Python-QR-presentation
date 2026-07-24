@@ -38,7 +38,6 @@ from app.domain.repositories import (
 )
 from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import RolePolicy
-from app.domain.services.public_code import derive_verification_code
 
 from app.application.product import (
     enregistrer_colonnes_produits,
@@ -112,16 +111,6 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
         )
         field_values = field_repo.values_for_product(product.id)
     login_error = request.session.pop("login_error", "")
-    # Code de vérification (recherche publique série+code, lot R1) : calculé à la
-    # volée pour un salarié consultant la fiche interne — il peut le communiquer
-    # au client pour la consultation publique sans QR (parc déjà imprimé sans
-    # code). Uniquement si la fonctionnalité est active (pepper + flag) ; sinon
-    # chaîne vide → non affiché (jamais de code factice). `get_settings()` (frais)
-    # plutôt que le `settings` capturé à l'import, pour refléter la config réelle.
-    current_settings = get_settings()
-    verification_code = ""
-    if product and current_settings.public_serial_lookup_active:
-        verification_code = derive_verification_code(serial, current_settings.public_code_pepper)
     return render(
         request,
         "product/show.html",
@@ -138,7 +127,6 @@ async def product_show(request: Request, sn: str = "", db: Session = Depends(get
             "user": user,
             "role": user.role if user else None,
             "login_error": login_error,
-            "verification_code": verification_code,
         },
     )
 

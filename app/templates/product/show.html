@@ -248,27 +248,6 @@
             </div>
           </section>
 
-          {# Code de vérification (recherche publique série+code, lot R1) —
-             INTERNE UNIQUEMENT : ``verification_code`` n'est jamais passé aux
-             rendus publics (fiche par jeton, vue miroir anonyme), donc absent
-             (Jinja → non rendu). N'apparaît JAMAIS sur la fiche publique. Vide
-             si le pepper n'est pas configuré → carte masquée. À communiquer au
-             client pour la consultation publique sans QR. #}
-          {% if verification_code %}
-            <section class="pf-card">
-              <h2 class="pf-card__title">{{ ui_edit("show.verification_code", "Code de vérification (recherche publique)") }}</h2>
-              <div class="pf-rows">
-                <div class="pf-row">
-                  <span>{{ ui_edit("show.verification_code_label", "Code à communiquer") }}</span>
-                  <strong style="font-family:ui-monospace,Menlo,monospace;letter-spacing:0.14em;font-size:1.05rem;">{{ verification_code }}</strong>
-                </div>
-              </div>
-              <p class="muted" style="margin:10px 0 0;font-size:0.82rem;">
-                {{ ui_help("show.verification_code_help", "À communiquer au client pour la consultation publique sans QR (série + ce code sur la page publique).") }}
-              </p>
-            </section>
-          {% endif %}
-
           {% if quality_control %}
             <section class="pf-card">
               <div class="pf-card__head">

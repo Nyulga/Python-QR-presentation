@@ -195,18 +195,16 @@ class Settings(BaseSettings):
     public_api_attempts_per_window: int = 120
     public_api_window_seconds: int = 60
     # ------------------------------------------------------------------
-    # Recherche publique par n° de série + code de vérification (lot R1).
-    # Un client sans compte ni QR consulte sa fiche en tapant la série ET un
-    # code court dérivé par HMAC du numéro (2ᵉ preuve de possession, imprimé sur
-    # l'étiquette). Le ``pepper`` est un SECRET applicatif PARTAGÉ par l'app
-    # intranet (qui AFFICHE le code) et l'app publique (qui le VÉRIFIE) : les
-    # deux dérivent le même code — jamais de valeur réelle dans le dépôt.
-    # La fonctionnalité est ACTIVE si le pepper est configuré ET que le flag
-    # ci-dessous n'est pas à ``false`` (débranchable sans refactor, exigence PO).
-    # Rate-limit sévère dédié (anti-énumération/anti-bruteforce du code) : ~10
-    # tentatives/min/IP, distinct du plafond de lecture QR ``public_api_*``.
+    # Recherche publique par n° de série SEUL (refonte accès public v1.31.0).
+    # Un client sans compte ni QR consulte sa fiche en tapant sa série : celle-ci
+    # est résolue au miroir en jeton opaque, la page publique normale (``/p/``)
+    # est servie par redirection. L'existence d'une fiche PUBLIÉE est, par
+    # décision PO, une information publique — l'énumération du catalogue publié
+    # est un risque accepté, borné par le rate-limit sévère dédié ci-dessous
+    # (~10 tentatives/min/IP, distinct du plafond de lecture QR ``public_api_*``).
+    # Débranchable sans refactor via le flag ci-dessous (exigence PO). Le
+    # code de vérification (ancien lot R1/R2) et son ``pepper`` sont SUPPRIMÉS.
     # ------------------------------------------------------------------
-    public_code_pepper: str = ""
     public_serial_lookup_enabled: bool = True
     public_serial_lookup_attempts_per_window: int = 10
     public_serial_lookup_window_seconds: int = 60
@@ -312,18 +310,6 @@ class Settings(BaseSettings):
     @property
     def mirror_base_url(self) -> str:
         return self.mirror_public_base_url.strip().rstrip("/")
-
-    @property
-    def public_serial_lookup_active(self) -> bool:
-        """Recherche publique série+code active ? (lot R1).
-
-        Deux conditions cumulatives (§5 du brief) : un ``pepper`` configuré
-        (sans lui aucun code ne peut être dérivé) ET le flag
-        ``APSYS_PUBLIC_SERIAL_LOOKUP_ENABLED`` laissé à ``true``. Débranchée →
-        formulaire absent de l'accueil, POST /lookup/verify en 404, fiche
-        interne sans code. Source unique consultée par les deux surfaces.
-        """
-        return self.public_serial_lookup_enabled and bool(self.public_code_pepper.strip())
 
     @property
     def is_production(self) -> bool:

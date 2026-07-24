@@ -1,10 +1,12 @@
-"""Cutover anti-énumération du site public (LOT 4).
+"""Contrat du site public ``app.public_main`` après la refonte v1.31.0.
 
-Vérifie le contrat du mini-site public ``app.public_main`` après bascule :
-- la résolution d'une fiche PRODUIT par numéro de série est FERMÉE (410 Gone) ;
-- la résolution d'un BUNDLE par numéro BDL est FERMÉE aussi (410 Gone) ;
-- les nouvelles routes à jeton ``/p/{token}`` et ``/b/{token}`` valident le
-  format puis lisent le miroir (404 si format invalide ou jeton introuvable) ;
+Vérifie :
+- les anciennes URL ``?sn=`` (fermées en 410 par le LOT 4) ne renvoient PLUS
+  410 : sans miroir configuré la série ne résout pas → **404 générique** (le
+  chemin 303 → ``/p/{token}`` est couvert, miroir monkeypatché, dans
+  ``test_public_serial_lookup``) ;
+- les routes à jeton ``/p/{token}`` et ``/b/{token}`` valident le format puis
+  lisent le miroir (404 si format invalide ou jeton introuvable) — INCHANGÉES ;
 - sur la fiche bundle, un produit membre sans jeton public (jamais backfillé)
   s'affiche en texte simple plutôt que de pointer vers l'ancien lien mort
   ``/product?sn=``.
@@ -22,41 +24,50 @@ import importlib
 
 import pytest
 
+from app.core.rate_limit import RateLimiter
+
 
 @pytest.fixture()
-def public_client(test_env):
+def public_client(test_env, monkeypatch):
     from starlette.testclient import TestClient
 
     public_main = importlib.import_module("app.public_main")
+    # Limiteur global de module remis à neuf (permissif) pour isoler ce fichier.
+    monkeypatch.setattr(public_main, "serial_lookup_limiter", RateLimiter(10_000, 60))
     with TestClient(public_main.app) as client:
         yield client
 
 
-def test_product_lookup_by_serial_is_gone(public_client):
+def test_product_lookup_by_serial_no_longer_410(public_client):
+    # Miroir non configuré → série non résolue → 404 générique (plus de 410).
     resp = public_client.get("/product", params={"sn": "AA0001"}, follow_redirects=False)
-    assert resp.status_code == 410
+    assert resp.status_code == 404
 
 
-def test_root_serial_lookup_is_gone(public_client):
+def test_root_serial_lookup_no_longer_410(public_client):
     resp = public_client.get("/", params={"sn": "AA0001"}, follow_redirects=False)
-    assert resp.status_code == 410
+    assert resp.status_code == 404
 
 
-def test_lookup_serial_is_gone(public_client):
+def test_lookup_serial_no_longer_410(public_client):
     resp = public_client.get("/lookup", params={"sn": "AA0001"}, follow_redirects=False)
-    assert resp.status_code == 410
+    assert resp.status_code == 404
 
 
-def test_bundle_serial_lookup_is_gone(public_client):
-    # LOT 4b : la résolution bundle par numéro BDL est fermée elle aussi (410).
+def test_legacy_sn_routes_share_one_generic_body(public_client):
+    # Même corps 404 quel que soit le motif/chemin (anti-distinction).
+    bodies = set()
+    for path in ("/product", "/lookup", "/bundle"):
+        resp = public_client.get(path, params={"sn": "AA0001"}, follow_redirects=False)
+        assert resp.status_code == 404, path
+        bodies.add(resp.text)
+    assert len(bodies) == 1
+
+
+def test_bundle_serial_lookup_no_longer_410(public_client):
+    # Un numéro BDL n'est pas une série produit → 404 générique (hors scope refonte).
     resp = public_client.get("/bundle", params={"sn": "BDL000002"}, follow_redirects=False)
-    assert resp.status_code == 410
-
-
-def test_root_bundle_serial_is_gone(public_client):
-    # LOT 4b : plus de redirection BDL → /bundle ; le cutover est complet (410).
-    resp = public_client.get("/", params={"sn": "BDL000002"}, follow_redirects=False)
-    assert resp.status_code == 410
+    assert resp.status_code == 404
 
 
 def test_product_token_route_rejects_invalid_format(public_client):
