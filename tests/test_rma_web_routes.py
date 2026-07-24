@@ -300,3 +300,56 @@ def test_create_avec_produit_initial_passe_en_sav(client, factory):
     finally:
         db.close()
     assert statut == "SAV"
+
+
+def test_create_puis_detail(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    _login(client, "adm")
+    token = _csrf(client, "/sav/dossiers/nouveau")
+
+    resp = client.post(
+        "/sav/dossiers/nouveau",
+        data={"csrf_token": token, "client_id": str(cid), "priority": "HIGH", "origin": "INTERNAL"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    location = resp.headers["location"]
+    assert location.startswith("/sav/dossiers/")
+
+    detail = client.get(location)
+    assert detail.status_code == 200
+    assert re.search(r"RMA-\d{4}-\d{6}", detail.text)
+    assert "ACME" in detail.text
+
+
+# ---------------------------------------------------------------------------
+# Détail — permission + introuvable
+# ---------------------------------------------------------------------------
+def test_detail_refuse_sans_permission(client, factory):
+    role = _seed_role_without_rma(factory)
+    _seed_user(factory, "norma", role)
+    cid = _seed_client(factory, "ACME")
+    case_id, _ = _seed_case(factory, cid, "ACME")
+    _login(client, "norma")
+    assert client.get(f"/sav/dossiers/{case_id}").status_code == 403
+
+
+def test_detail_introuvable_redirige(client, factory):
+    _seed_user(factory, "adm", "admin")
+    _login(client, "adm")
+    resp = client.get("/sav/dossiers/9999", follow_redirects=False)
+    assert resp.status_code in (302, 303)
+    assert resp.headers["location"].startswith("/sav/dossiers")
+
+
+def test_detail_affiche_dossier_et_produits(client, factory):
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    case_id, number = _seed_case(factory, cid, "ACME", status="OPEN")
+    _login(client, "adm")
+    resp = client.get(f"/sav/dossiers/{case_id}")
+    assert resp.status_code == 200
+    assert number in resp.text
+    assert "Journal" in resp.text
+    assert "Produits" in resp.text

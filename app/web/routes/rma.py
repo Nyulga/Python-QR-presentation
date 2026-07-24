@@ -31,6 +31,7 @@ from app.domain.repositories import ClientRepository, UserRepository
 from app.domain.repositories.rma import RmaRepository
 from app.domain.rma import constants
 from app.domain.rma.errors import RmaDomainError
+from app.domain.rma.state_machine import ALLOWED_TRANSITIONS, is_terminal
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import filter_int, redirect_to
 
@@ -187,3 +188,58 @@ async def rma_create(request: Request, db: Session = Depends(get_db)):
                 _detail_path(case.id), msg=f"Dossier créé, produit non ajouté : {exc}"
             )
     return redirect_to(_detail_path(case.id), msg=f"Dossier {case.rma_number} créé.")
+
+
+def _nominal_targets(status: str) -> list[str]:
+    """Cibles proposées au select de transition : les transitions NOMINALES
+    seulement (la clôture, l'annulation et la réouverture ont leurs actions
+    dédiées — ``transition_status`` les refuse)."""
+    return sorted(
+        target
+        for target in ALLOWED_TRANSITIONS.get(status, frozenset())
+        if target not in (constants.STATUS_CLOSED, constants.STATUS_CANCELLED)
+    )
+
+
+@router.get("/sav/dossiers/{case_id}", name="rma_detail")
+async def rma_detail(request: Request, case_id: int, msg: str = "", db: Session = Depends(get_db)):
+    """Détail à sections (lecture) : en-tête, produits, journal, actions."""
+    user = require_web_user(request, db, permission="rma.view")
+    if isinstance(user, RedirectResponse):
+        return user
+
+    repo = RmaRepository(db)
+    case = repo.find_by_id(case_id)
+    if case is None:
+        return redirect_to("/sav/dossiers", msg="Dossier introuvable.")
+
+    terminal = is_terminal(case.status)
+    allowed = ALLOWED_TRANSITIONS.get(case.status, frozenset())
+    return render(
+        request,
+        "rma/detail.html",
+        {
+            "title": case.rma_number,
+            "user": user,
+            "role": user.role,
+            "message": msg,
+            "case": case,
+            "items": repo.items_of(case.id),
+            "events": repo.events_of(case.id),
+            "terminal": terminal,
+            # Actions possibles selon la machine à états (miroir des cas d'usage :
+            # l'UI ne propose que ce que le serveur accepterait).
+            "nominal_targets": _nominal_targets(case.status),
+            "can_close": constants.STATUS_CLOSED in allowed,
+            "can_reopen": case.status == constants.STATUS_CLOSED,
+            # Vocabulaire des selects / de l'affichage.
+            "assignees": UserRepository(db).all(),
+            "priorities": constants.PRIORITIES,
+            "resolutions": constants.RESOLUTIONS,
+            "status_labels": constants.STATUS_LABELS,
+            "priority_labels": constants.PRIORITY_LABELS,
+            "origin_labels": constants.ORIGIN_LABELS,
+            "resolution_labels": constants.RESOLUTION_LABELS,
+            "event_labels": constants.EVENT_LABELS,
+        },
+    )
