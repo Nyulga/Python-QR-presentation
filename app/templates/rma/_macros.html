@@ -1,0 +1,28 @@
+{#
+  Macros partagees du module SAV / RMA (lot S3a).
+
+  Mapping CENTRALISE statut -> variante ``.pg-chip-*`` (brief S6) : un seul
+  endroit, importe par ``list.html`` et ``detail.html`` (jamais recopie). Les
+  12 statuts du vocabulaire fige (``app/domain/rma/constants.py``) y sont
+  couverts ; un statut inconnu retombe sur ``pg-chip-gray`` (jamais d'erreur).
+#}
+{% set RMA_STATUS_CHIP = {
+  "DRAFT": "pg-chip-gray",
+  "OPEN": "pg-chip-blue",
+  "WAITING_FOR_RECEPTION": "pg-chip-warn",
+  "RECEIVED": "pg-chip-blue",
+  "UNDER_DIAGNOSIS": "pg-chip-blue",
+  "IN_REPAIR": "pg-chip-warn",
+  "WAITING_FOR_CUSTOMER": "pg-chip-warn",
+  "WAITING_FOR_PART": "pg-chip-warn",
+  "READY_TO_RETURN": "pg-chip-ok",
+  "SHIPPED": "pg-chip-ok",
+  "CLOSED": "pg-chip-gray",
+  "CANCELLED": "pg-chip-red",
+} %}
+
+{% macro status_chip(status, labels) %}
+<span class="pg-chip {{ RMA_STATUS_CHIP.get(status, 'pg-chip-gray') }}">
+  <span class="pg-chip-dot"></span>{{ labels.get(status, status) }}
+</span>
+{% endmacro %}

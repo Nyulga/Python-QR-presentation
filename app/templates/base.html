@@ -89,6 +89,15 @@
               <span>{{ ui_edit("nav.logistique", "Logistique") }}</span>
             </a>
 
+            {% if user_can("rma.view") %}
+            <a href="/sav/dossiers" class="nav-item {% if request.url.path.startswith('/sav/dossiers') %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">handyman</span>
+              </span>
+              <span>{{ ui_edit("nav.rma", "SAV") }}</span>
+            </a>
+            {% endif %}
+
             {# Historique Legacy : consultation lecture seule, tous rôles connectés. #}
             <a href="/legacy" class="nav-item {% if request.url.path == '/legacy' or request.url.path.startswith('/legacy/rows') %}active{% endif %}">
               <span class="nav-icon nav-icon-products" aria-hidden="true">
