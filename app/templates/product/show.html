@@ -45,7 +45,6 @@
     {% else %}
       {% set assets = public_assets or {} %}
       {% set values = product.get("values", {}) %}
-      {% set payload = product.get("payload", []) %}
       {% set nameplate = product.get("nameplate") %}
       {% set public_serial = values.get("serial") or product.serial %}
       {% set public_family = values.get("product_family") or "—" %}
@@ -115,24 +114,10 @@
             </figure>
           {% endif %}
 
-          {# ═══ CARTES D'INFOS (champs publics) ═══ #}
-          {% if payload %}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px;">
-              {% for item in payload %}
-                {% set key = item.get("key", "") %}
-                {% set _wide = key in ['quality_updated_at', 'quality_progress', 'commentaire'] %}
-                <section style="display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:22px;min-height:132px;padding:24px 28px;border:1px solid rgba(7,27,59,0.11);border-radius:20px;background:rgba(255,255,255,0.82);box-shadow:0 14px 40px rgba(3,19,38,0.07);{% if _wide %}grid-column:1 / -1;{% endif %}">
-                  <span style="display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;background:rgba(248,239,217,0.74);color:#071b3b;font-size:20px;font-weight:900;flex:none;">
-                    {% if key == "serial" %}#{% elif key == "product_family" %}PR{% elif key == "sous_ensemble" %}SE{% elif key == "date_fab" %}DF{% elif key.startswith("quality") %}QC{% elif key == "client" %}CL{% elif key == "statut" %}ST{% elif key == "reference_code" %}RÉF{% elif key == "reference_designation" %}DÉS{% else %}+{% endif %}
-                  </span>
-                  <div style="min-width:0;">
-                    <span style="display:block;margin-bottom:8px;color:#5b6b7a;font-size:clamp(14px,1.5vw,18px);font-weight:500;">{{ item.get("label", "") }}</span>
-                    <strong style="display:block;color:#0b1628;font-size:clamp(18px,2vw,24px);line-height:1.2;overflow-wrap:anywhere;font-weight:700;">{{ item.get("value") or "—" }}</strong>
-                  </div>
-                </section>
-              {% endfor %}
-            </div>
-          {% endif %}
+          {# ═══ Mission fiche-plaque unique (D1) : les mini-cartes de champs publics
+             ont été retirées. La plaque signalétique ci-dessus est désormais la
+             seule surface d'affichage des données produit (elle reste gouvernée
+             par la Sync SQL). Blocs Média/Ressources et Contact SAV inchangés. ═══ #}
 
           {# ═══ RESSOURCES ═══ #}
           {% if assets.technical_document or assets.assembly_video %}
