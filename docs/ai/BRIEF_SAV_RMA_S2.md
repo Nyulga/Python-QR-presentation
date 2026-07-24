@@ -372,4 +372,32 @@ avait figé 1.32.0, mirror-statut 1.33.0).
 3. Aucun test découpé, aucun `-m` sur le run final, `concurrency` couvert (inclus
    dans le run unique).
 
-### Revue S2
+### Revue S2 — ✅ VALIDÉE par la coordination (2026-07-24)
+
+Revue empirique sur `ed313a7` (branche `feat/sav-rma-s2`, base v1.33.0) :
+- **Périmètre CONFORME** : couche application seule (`app/application/rma/`), zéro
+  route/template/permission, zéro migration (confirmé au diffstat).
+- **§5 (statut produit) lu ligne à ligne** — le point critique : `capture_previous_status`
+  propage le vrai antérieur depuis un autre dossier actif et ne mémorise JAMAIS `SAV`
+  (double garde) ; `restore_or_hold_product` exclut le dossier courant par id, laisse en
+  `SAV` si retenu ailleurs, ne restaure jamais `SAV`. Le test
+  `test_cas_piegeux_meme_serie_deux_dossiers_actifs` valide le scénario complet (clôture
+  A → reste SAV ; clôture B → restauré au vrai statut). Toute écriture via
+  `ProductWriteMixin.update_status` + `ProductLogger`, aucune machine à états produit
+  globale.
+- **Atomicité** : chaque cas d'usage porte `transaction(db)` ; conversion `demandes_sav`
+  = create+add+set_status en un seul tout-ou-rien (`create_case_core`/`add_item_core`).
+- **Pièces jointes** : validation (vocabulaire, magic bytes, `%PDF-`, taille par settings,
+  quota) AVANT persistance. Repos : flush seul, aucun `commit` ; quota exclut les supprimées.
+- **Écart n°1 ACCEPTÉ** : le test S1 « socle dormant » est légitimement restreint à
+  `web`/`api`/`templates` (S2 active la couche `application` à dessein) ; l'invariant
+  « aucune route/template ne référence RMA avant S3/S6 » est conservé.
+- **Preuves rejouées par le coordinateur** : RMA application + storage + garde-fou
+  architecture = **63/63** (4 min 12, testcontainers MariaDB) ; ruff propre. Suite complète
+  exécuteur = **1641/0/0** (1:11:12, un seul `uv run pytest` sans `-m`, concurrency incluse).
+
+**Décision de version** : 1.34.0 visé — ⚠️ le lot `fiche-plaque-unique` vise AUSSI 1.34.0 ;
+le coordinateur tranchera l'ordre au merge (le premier intégré prend 1.34.0, l'autre 1.35.0),
+patron C4bis/mirror-statut.
+
+Verdict : **GO intégration** (numéro définitif fixé au merge selon l'ordre).
