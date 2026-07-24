@@ -70,20 +70,16 @@ validation métier neuve côté mobile.
   1.2.0 actuel). Aucune rupture.
 - Additif pur : `next_action` inchangé, endpoints d'expédition inchangés.
 
-## 5. Questions de conception à figer (au cadrage backend)
+## 5. Questions de conception — FIGÉES (PO 2026-07-23, recommandations retenues)
 
-1. **Nom de la capacité** : `scan.ship` ? `logistics.ship` ? (cohérence avec la nomenclature
-   `MOBILE_API_CAPABILITIES` existante.)
-2. **Nom de l'action** : `ship` ? `add_to_delivery_note` ? (impacte `secondary_actions` et le mapping
-   mobile.)
-3. **Éligibilité de lot** : le mobile filtre-t-il l'éligibilité « en stock » depuis les données de
-   scan déjà reçues (chaque `data` porte statut/emplacement), ou faut-il un contrôle serveur dédié
-   (réutiliser `batch/scan/check`) ? *Reco : filtrage mobile depuis les données de scan, validation
-   finale par `bundle/create`/`ship` — pas de nouvel endpoint.*
-4. **Lot mixte** (stock + non-stock, ou stock + déjà expédié) : action commune proposée seulement si
-   TOUS éligibles ; sinon lot mixte → choix explicite (cohérent D5-C). À confirmer.
-5. **Solo = bundle d'un ?** Confirmer qu'un produit seul s'expédie via `bundle/create` (bon de
-   livraison d'une série) plutôt qu'un chemin distinct — évite un second contrat.
+1. **Nom de la capacité** : **`scan.ship`** (parallèle à `scan.return_sav`).
+2. **Nom de l'action** : **`ship`** (`secondary_actions: ["ship"]`, parallèle à `return_sav`).
+3. **Éligibilité de lot** : **filtrage mobile** depuis les données de scan déjà reçues (chaque `data`
+   porte statut/emplacement) ; validation finale par `bundle/create`/`ship`. **Pas de nouvel endpoint.**
+4. **Lot mixte** : action commune d'expédition proposée **seulement si TOUS éligibles** ; sinon lot
+   mixte → choix explicite (cohérent D5-C).
+5. **Solo = bundle d'un** : un produit seul s'expédie via `bundle/create` (bon de livraison d'une
+   série). Pas de second contrat.
 
 ## 6. Plan et séquencement
 
