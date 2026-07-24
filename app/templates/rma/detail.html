@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% import "rma/_macros.html" as rma %}
+
+{% set page_band_title_key = "rma.detail_title" %}
+{% set page_band_title_default = "Dossier SAV" %}
+
+{% block content %}
+<div class="pg">
+
+  {# ── (a) En-tête ── #}
+  <div class="ds-ph">
+    <div>
+      <h1>{{ case.rma_number }}</h1>
+      <p>
+        Client : <strong>{{ case.client_name }}</strong>
+        &mdash; ouvert le {{ (case.opened_at or case.created_at) | local_datetime }}
+      </p>
+    </div>
+    <div class="ds-ph-actions">
+      {{ rma.status_chip(case.status, status_labels) }}
+      <span class="pg-chip pg-chip-gray"><span class="pg-chip-dot"></span>{{ priority_labels.get(case.priority, case.priority) }}</span>
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/sav/dossiers">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        Retour à la liste
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  {# ── Identité du dossier ── #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head"><span class="ds-panel-head-title">Dossier</span></div>
+    <div class="ds-panel-row">
+      <div class="bug-ctx-grid">
+        <span>Statut</span><code>{{ status_labels.get(case.status, case.status) }}</code>
+        <span>Priorité</span><code>{{ priority_labels.get(case.priority, case.priority) }}</code>
+        <span>Origine</span><code>{{ origin_labels.get(case.origin, case.origin) }}</code>
+        <span>Affecté à</span><code>{{ case.assignee_username or "—" }}</code>
+        <span>Contact</span><code>{{ case.contact or "—" }}</code>
+        <span>Ouvert le</span><code>{{ case.opened_at | local_datetime if case.opened_at else "—" }}</code>
+        <span>Reçu le</span><code>{{ case.received_at | local_datetime if case.received_at else "—" }}</code>
+        <span>Clôturé le</span><code>{{ case.closed_at | local_datetime if case.closed_at else "—" }}</code>
+        <span>Résolution</span><code>{{ resolution_labels.get(case.resolution, case.resolution) if case.resolution else "—" }}</code>
+      </div>
+      {% if case.description %}
+        <p class="ds-muted-sm" style="margin:12px 0 4px">Description</p>
+        <p style="margin:0;word-break:break-word">{{ case.description }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── (b) Produits ── #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Produits ({{ items | length }})</span>
+    </div>
+    <div class="ds-panel-row">
+      {% if not items %}
+        <p class="ds-muted-sm" style="margin:0">Aucun produit dans ce dossier.</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>N° série</th>
+                <th>Défaut déclaré</th>
+                <th>Statut produit avant SAV</th>
+                <th>Reçu le</th>
+                {% if user_can("rma.edit") and not terminal %}<th></th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+                <tr>
+                  <td><code>{{ item.serial_normalized or "—" }}</code></td>
+                  <td class="ds-muted-sm">{{ item.declared_fault or "—" }}</td>
+                  <td class="ds-muted-sm">{{ item.previous_product_status or "—" }}</td>
+                  <td class="ds-muted-sm" style="white-space:nowrap">{{ item.received_at | local_datetime if item.received_at else "—" }}</td>
+                  {% if user_can("rma.edit") and not terminal %}
+                    <td>
+                      <form method="post" action="/sav/dossiers/{{ case.id }}/items/{{ item.id }}/remove" data-confirm="Retirer ce produit du dossier ?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Retirer</button>
+                      </form>
+                    </td>
+                  {% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+
+      {% if user_can("rma.edit") and not terminal %}
+        <form method="post" action="/sav/dossiers/{{ case.id }}/items" class="bugs-links-form" style="margin-top:14px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>N° de série
+            <input type="text" name="serial" maxlength="100" placeholder="ex. SN0001">
+          </label>
+          <label>Défaut déclaré
+            <input type="text" name="declared_fault" maxlength="500" placeholder="ex. Ne s'allume plus">
+          </label>
+          <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Ajouter un produit</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── (c) Journal d'événements (lecture) ── #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head"><span class="ds-panel-head-title">Journal</span></div>
+    <div class="ds-panel-row">
+      {% if not events %}
+        <p class="ds-muted-sm" style="margin:0">Aucun événement.</p>
+      {% else %}
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr><th>Date</th><th>Événement</th><th>Détail</th><th>Auteur</th></tr>
+            </thead>
+            <tbody>
+              {% for ev in events %}
+                <tr>
+                  <td class="ds-muted-sm" style="white-space:nowrap">{{ ev.created_at | local_datetime }}</td>
+                  <td>{{ event_labels.get(ev.event_type, ev.event_type) }}</td>
+                  <td class="ds-muted-sm">{{ ev.description or "—" }}</td>
+                  <td class="ds-muted-sm">{{ ev.username or "—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── (d) Actions (chacune gardée par sa permission ET masquée si dossier terminal) ── #}
+  <div class="ds-panel">
+    <div class="ds-panel-head"><span class="ds-panel-head-title">Actions</span></div>
+    <div class="ds-panel-row">
+
+      {% if terminal %}
+        <p class="ds-muted-sm" style="margin:0 0 12px">
+          Dossier {{ status_labels.get(case.status, case.status) }} : les actions d'édition sont désactivées.
+        </p>
+      {% endif %}
+
+      <div class="bugs-actions-split">
+
+        {# Éditer (priorité / description / contact) #}
+        {% if user_can("rma.edit") and not terminal %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/edit" class="bugs-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Priorité</label>
+            <select name="priority">
+              {% for p in priorities %}
+                <option value="{{ p }}" {% if p == case.priority %}selected{% endif %}>{{ priority_labels.get(p, p) }}</option>
+              {% endfor %}
+            </select>
+            <label>Contact</label>
+            <input type="text" name="contact" value="{{ case.contact or '' }}" maxlength="200">
+            <label>Description</label>
+            <textarea name="description" rows="2" maxlength="2000">{{ case.description or '' }}</textarea>
+            <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Enregistrer</button>
+          </form>
+        {% endif %}
+
+        {# Affecter #}
+        {% if user_can("rma.assign") and not terminal %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/assign" class="bugs-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Affecter à</label>
+            <select name="assignee_user_id">
+              <option value="">— Non affecté —</option>
+              {% for a in assignees %}
+                <option value="{{ a.id }}" {% if a.id == case.assignee_user_id %}selected{% endif %}>{{ a.username }}</option>
+              {% endfor %}
+            </select>
+            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Affecter</button>
+          </form>
+        {% endif %}
+
+        {# Transition nominale #}
+        {% if user_can("rma.transition") and not terminal and nominal_targets %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/transition" class="bugs-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Faire avancer vers</label>
+            <select name="target">
+              {% for t in nominal_targets %}
+                <option value="{{ t }}">{{ status_labels.get(t, t) }}</option>
+              {% endfor %}
+            </select>
+            <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">Changer le statut</button>
+          </form>
+        {% endif %}
+
+        {# Clôturer (résolution obligatoire) #}
+        {% if user_can("rma.close") and not terminal and can_close %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/close" class="bugs-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Clôturer — résolution</label>
+            <select name="resolution" required>
+              <option value="" disabled selected>— Choisir —</option>
+              {% for r in resolutions %}
+                <option value="{{ r }}">{{ resolution_labels.get(r, r) }}</option>
+              {% endfor %}
+            </select>
+            <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">
+              <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+              Clôturer
+            </button>
+          </form>
+        {% endif %}
+
+      </div>
+
+      <div class="ds-panel-row bugs-actions-grid" style="margin-top:8px;padding:0">
+        {# Annuler #}
+        {% if user_can("rma.cancel") and not terminal %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/cancel" data-confirm="Annuler ce dossier ? Cette action le sort du flux de traitement.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">Annuler le dossier</button>
+          </form>
+        {% endif %}
+
+        {# Rouvrir (dossier clôturé uniquement) #}
+        {% if user_can("rma.reopen") and can_reopen %}
+          <form method="post" action="/sav/dossiers/{{ case.id }}/reopen" data-confirm="Rouvrir ce dossier clôturé ?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Rouvrir</button>
+          </form>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}

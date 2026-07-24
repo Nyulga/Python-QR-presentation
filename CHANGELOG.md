@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.35.0
+
+**feat(sav) : web interne SAV/RMA — noyau (liste + création + détail + items +
+cycle de vie) — lot S3a. Aucune migration Alembic, aucune logique métier
+réécrite.**
+
+Première surface UI UTILISABLE du module SAV : les routes web exposent les cas
+d'usage S2 (dormants depuis v1.34.0) en câblant les guards de permission
+(`require_web_user`) et le CSRF autour d'eux. Aucune route n'ouvre de transaction
+ni ne committe (les cas d'usage le font ; garde-fou architecture inchangé). Une
+erreur métier (`RmaDomainError`) redirige avec un message (flash), jamais un 500.
+
+- **Repository liste** (`app/domain/repositories/rma.py`) : `count` / `list_recent`
+  filtrables (statut, client, affecté, recherche `LIKE` bornée 100 car. sur n° RMA
+  ou nom client), tris `recent`/`status`/`oldest`, bornes limit/offset. Lecture
+  seule (retour = entités `RmaCase`).
+- **Routes** (`app/web/routes/rma.py`, préfixe `/sav/dossiers`, distinct du
+  formulaire public `/sav`) : liste paginée+filtrée ; création (`nouveau` déclaré
+  AVANT `{case_id}`) + produit initial facultatif ; détail à sections (en-tête,
+  produits, journal, actions) ; actions de cycle de vie — édition, affectation,
+  transition nominale, clôture (résolution obligatoire), annulation, réouverture,
+  ajout/retrait de produit. Chaque action : `verify_csrf` EN PREMIER, permission
+  dédiée `rma.*`, cas d'usage S2 en `try/except` → flash (PRG 303).
+- **Templates** (`app/templates/rma/`) : `list.html`, `create.html`, `detail.html`
+  + macros de chips statut CENTRALISÉES (`_macros.html`). Défense en profondeur :
+  `user_can("rma.xxx")` masque, `require_web_user` interdit ; un dossier terminal
+  masque les actions d'édition (miroir serveur). Entrée nav « SAV » gardée
+  `rma.view`.
+- **Périmètre S3a strict** : PAS de réception / diagnostic / commentaires / pièces
+  jointes / conversion de demandes (→ S3b). Le garde-fou du socle ne surveille
+  plus que `api` (le contrat mobile reste dormant jusqu'à S6).
+
 ## 1.34.0
 
 **feat(sav) : cas d'usage SAV/RMA (couche application) + intégration du statut
