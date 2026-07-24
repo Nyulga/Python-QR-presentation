@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.31.0
+
+**feat(public) : refonte de l'accès public des fiches produits — recherche par
+n° de série SEUL, suppression du code de vérification, rétrocompatibilité des
+anciennes URL `?sn=`.**
+
+Le **code de vérification** (« Public Access Key », lots R1/R2) est **supprimé
+en entier** : la recherche publique ne demande plus que le numéro de série.
+L'énumération du catalogue publié est un risque **assumé par le PO** (le PO
+choisit ce qui est publié via la gouvernance Sync SQL), borné par le rate-limit
+sévère dédié, la correspondance exacte seule, honeypot et CSRF. **Zéro
+migration, aucun impact base.**
+
+- **Recherche publique série seule** : `POST /lookup` (ex-`/lookup/verify`)
+  normalise la série, la résout au miroir en jeton opaque et **redirige (303)
+  vers `/p/{token}`** (le rendu public normal, inchangé). Série inconnue OU
+  fiche non publiée → même message générique unique (aucune distinction).
+  Correspondance EXACTE seule (aucune recherche partielle). Conservés :
+  rate-limit dédié, honeypot, CSRF double-soumission, longueur bornée, journal
+  d'abus. Interrupteur `APSYS_PUBLIC_SERIAL_LOOKUP_ENABLED` (défaut `true`),
+  **sans dépendance à un pepper** ; OFF → formulaire absent + `POST /lookup` 404.
+- **Rétrocompatibilité `?sn=`** : les anciennes URL fermées en 410 par le LOT 4
+  (`/?sn=`, `/product?sn=`, `/lookup?sn=`, `/bundle?sn=`) **redeviennent
+  vivantes** — résolution série→jeton → **303 vers `/p/{token}`**, sinon **404
+  générique** (même corps quel que soit le motif, plus de 410). Elles passent par
+  le **même rate-limit** et le même interrupteur que la recherche (même surface
+  d'énumération, GET scriptable). `/p/{token}` et `/b/{token}` restent stricts,
+  points d'entrée uniques.
+- **Suppressions** : module domaine `app/domain/services/public_code.py` (+
+  tests), champ « Code de vérification » du formulaire public, bloc code de la
+  fiche interne, réglage `APSYS_PUBLIC_CODE_PEPPER` (retiré des 4 `.env*.example`
+  et de la config), **ligne « code » de l'étiquette L6008** (slot
+  `verification_code` retiré du layout, du renderer, de `serials.py`,
+  `validation.py` et de l'appelant). **Tout le reste de R2 est conservé** : série
+  en ligne haute (gras), nom produit absent, `fit_font_size`, anti-chevauchement
+  QR, plafond de génération 10 caractères.
+
 ## 1.30.0
 
 **feat(sav) : socle du module SAV / RMA — domaine, 5 tables, numérotation

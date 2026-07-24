@@ -59,7 +59,6 @@ from app.domain.public_mirror import (
     read_public_product_by_token,
     read_public_token_by_serial,
 )
-from app.domain.services.public_code import verify_verification_code
 from app.domain.services.public_token import is_valid_public_token
 from app.portal_web.http import double_submit_ok
 from app.portal_web.routes import router as portal_router
@@ -73,19 +72,29 @@ product_limiter = RateLimiter(
     settings.public_api_attempts_per_window,
     settings.public_api_window_seconds,
 )
-# Rate-limit SÉVÈRE dédié à la recherche publique série+code (lot R1) : borne le
-# bruteforce du code de vérification (32⁶ combinaisons, ~10 essais/min/IP). En
-# mémoire de process (valide en mono-worker, comme les autres limiteurs publics).
+# Rate-limit SÉVÈRE dédié à la recherche publique par série (refonte v1.31.0) :
+# borne l'énumération du catalogue publié (séries séquentielles), ~10 essais/
+# min/IP. Partagé par le POST de recherche ET les redirections GET ?sn= de
+# rétrocompatibilité (même surface d'énumération, GET scriptable). En mémoire de
+# process (valide en mono-worker, comme les autres limiteurs publics).
 serial_lookup_limiter = RateLimiter(
     settings.public_serial_lookup_attempts_per_window,
     settings.public_serial_lookup_window_seconds,
 )
 
 # Message UNIQUE renvoyé pour TOUTE issue négative d'une recherche (série
-# inconnue, code faux, fiche non publiée) : aucune confirmation d'existence
-# (invariant anti-énumération §6 du brief). Ne jamais différencier ce texte.
+# inconnue OU fiche non publiée) : le corps ne dépend jamais du motif. Depuis la
+# refonte v1.31.0, l'existence d'une fiche publiée est une information publique
+# assumée (décision PO), donc ce message ne « révèle » plus rien — il reste
+# néanmoins unique pour ne pas distinguer les cas.
 GENERIC_LOOKUP_ERROR = (
-    "Numéro de série ou code non reconnus. Vérifiez l'étiquette de votre matériel."
+    "Numéro de série non reconnu. Vérifiez l'étiquette de votre matériel."
+)
+# Corps 404 générique des anciennes URL ?sn= (rétrocompat) quand la série n'est
+# pas résolue (inconnue, non publiée) OU quand la recherche est désactivée :
+# identique quel que soit le motif (anti-distinction), sans 410 spécifique.
+GENERIC_SERIAL_NOT_FOUND = (
+    "Fiche introuvable. Scannez le QR à jour présent sur votre matériel."
 )
 # Erreur de PROTOCOLE (jeton CSRF absent/périmé) — distincte du message
 # générique : ce n'est pas une « cause » de recherche (§6), elle ne révèle rien
@@ -98,10 +107,9 @@ CSRF_EXPIRED_MESSAGE = "Votre formulaire a expiré. Merci de réessayer."
 # peut pas lire le cookie). Nom propre pour ne pas se mêler du cookie portail.
 LOOKUP_CSRF_COOKIE = "apsys-lookup-csrf"
 
-# Longueurs sûres de troncature AVANT tout traitement (le corps est déjà borné à
-# 1 Mo par BodyLimitMiddleware ; ceci borne les champs eux-mêmes).
+# Longueur sûre de troncature AVANT tout traitement (le corps est déjà borné à
+# 1 Mo par BodyLimitMiddleware ; ceci borne le champ lui-même).
 _LOOKUP_SERIAL_MAXLEN = 100
-_LOOKUP_CODE_MAXLEN = 32
 
 # Compteur best-effort d'abus (rafales/honeypot) visible dans les logs du
 # conteneur. L'app publique NE PEUT PAS écrire dans la base principale
@@ -296,11 +304,11 @@ def _home_context(
         "role": "",
         "serial": serial,
         "not_found": False,
-        # Recherche publique série+code (lot R1) : le formulaire n'est rendu que
-        # si la fonctionnalité est active (pepper configuré ET flag ON). Le
+        # Recherche publique par série (refonte v1.31.0) : le formulaire n'est
+        # rendu que si le flag ``APSYS_PUBLIC_SERIAL_LOOKUP_ENABLED`` est ON. Le
         # message générique (échec) et le jeton CSRF double-soumission viennent
         # avec (chaînes vides quand il n'y a rien à afficher).
-        "serial_lookup_enabled": current_settings.public_serial_lookup_active,
+        "serial_lookup_enabled": current_settings.public_serial_lookup_enabled,
         "lookup_error": lookup_error,
         # Correctif Lot 6 : sans cela, le CTA « Accéder à l'espace client »
         # restait affiché même APSYS_PORTAL_DB_* absent, menant à un 404 brut
@@ -312,17 +320,28 @@ def _home_context(
     }
 
 
-def _serial_lookup_gone() -> Response:
-    """LOT 4 (cutover anti-énumération) : la résolution publique par numéro de
-    série est définitivement fermée — pour les **produits** (LOT 4a) ET les
-    **bundles** (LOT 4b). Une fiche n'est accessible que via le QR à jeton opaque
-    (``/p/{token}`` ou ``/b/{token}``). Réponse 410 Gone explicite plutôt qu'un
-    404 muet, pour guider l'utilisateur d'une vieille étiquette vers une
-    réimpression."""
-    return PlainTextResponse(
-        "Ce lien par numero de serie n'est plus actif. Scannez le QR a jour.",
-        status_code=410,
-    )
+def _serial_redirect_or_generic(request: Request, sn: str) -> Response:
+    """Rétrocompat des anciennes URL ``?sn=`` (refonte v1.31.0).
+
+    Le LOT 4 avait FERMÉ ces liens en 410 Gone. La refonte les rend de nouveau
+    vivants : on normalise la série, on la résout au miroir en jeton opaque et on
+    **redirige (303) vers ``/p/{token}``** — le rendu public normal, chemin
+    anti-énumération inchangé. Série inconnue OU fiche non publiée OU recherche
+    désactivée → **404 générique unique** (même corps quel que soit le motif,
+    plus de 410 distinct). C'est la MÊME surface d'énumération que le POST de
+    recherche (GET scriptable) : même interrupteur et même rate-limit dédié.
+    """
+    current = get_settings()
+    if not current.public_serial_lookup_enabled:
+        return PlainTextResponse(GENERIC_SERIAL_NOT_FOUND, status_code=404)
+    if not serial_lookup_limiter.allow(f"lookup:{_client_key(request)}"):
+        _log_lookup_abuse(request, "rate_limit")
+        return PlainTextResponse("Trop de requetes. Reessaie plus tard.", status_code=429)
+    serial = normalize_serial(str(sn or "")[:_LOOKUP_SERIAL_MAXLEN])
+    token = read_public_token_by_serial(serial) if serial else None
+    if not token:
+        return PlainTextResponse(GENERIC_SERIAL_NOT_FOUND, status_code=404)
+    return RedirectResponse(url=f"/p/{token}", status_code=303)
 
 
 def _lookup_csrf_value(request: Request) -> str:
@@ -392,27 +411,28 @@ def _render_home(
 @app.get("/", include_in_schema=False)
 async def public_root(request: Request, sn: str = ""):
     current = get_settings()
-    serial = normalize_serial(sn)
-    if serial:
-        # Cutover complet : plus aucune résolution par numéro (produit ni bundle).
-        return _serial_lookup_gone()
+    if normalize_serial(sn):
+        # Rétrocompat : ancienne home ``/?sn=`` → redirection série→jeton.
+        return _serial_redirect_or_generic(request, sn)
     return _render_home(request, current)
 
 
-@app.post("/lookup/verify", include_in_schema=False)
-async def public_lookup_verify(request: Request):
-    """Recherche publique : série + code de vérification → fiche ``/p/{token}``.
+@app.post("/lookup", include_in_schema=False)
+async def public_lookup_submit(request: Request):
+    """Recherche publique par n° de série SEUL → fiche ``/p/{token}`` (refonte).
 
-    Succès (série connue ET code HMAC correct ET fiche publiée) → 303 vers la
-    fiche publique normale. Toute autre issue → re-rendu du formulaire avec LE
-    message générique unique (aucune confirmation d'existence). La vérification
-    HMAC du code se fait AVANT toute requête miroir : pas d'oracle de timing
-    base-de-données sur l'existence de la série (invariant §6 du brief).
+    Succès (série publiée au miroir) → 303 vers la fiche publique normale. Toute
+    autre issue (série inconnue OU fiche non publiée) → re-rendu du formulaire
+    avec LE message générique unique : par décision PO l'existence d'une fiche
+    publiée est publique, aucune distinction n'est faite entre les motifs
+    d'échec. Correspondance EXACTE seule (aucune recherche partielle ni
+    suggestion). Garde-fous conservés : rate-limit dédié, honeypot, CSRF
+    double-soumission, longueur bornée, journal d'abus.
     """
     current = get_settings()
-    # Débranché (pepper absent OU flag OFF) : la route n'existe pas (404), comme
-    # si la fonctionnalité n'était pas déployée. Vérifié AVANT tout traitement.
-    if not current.public_serial_lookup_active:
+    # Débranché (flag OFF) : la route n'existe pas (404), comme si la
+    # fonctionnalité n'était pas déployée. Vérifié AVANT tout traitement.
+    if not current.public_serial_lookup_enabled:
         return PlainTextResponse("Fonctionnalite indisponible.", status_code=404)
 
     client_key = _client_key(request)
@@ -423,8 +443,8 @@ async def public_lookup_verify(request: Request):
     form = await request.form()
 
     # Honeypot (champ caché « website ») : rempli = bot → même re-rendu générique
-    # qu'un échec (aucun signal distinct au robot), abus journalisé, HMAC/miroir
-    # non sollicités.
+    # qu'un échec (aucun signal distinct au robot), abus journalisé, miroir non
+    # sollicité.
     if str(form.get("website", "")).strip():
         _log_lookup_abuse(request, "honeypot")
         return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
@@ -436,15 +456,11 @@ async def public_lookup_verify(request: Request):
         return _render_home(request, current, lookup_error=CSRF_EXPIRED_MESSAGE, status_code=400)
 
     serial = normalize_serial(str(form.get("serial", ""))[:_LOOKUP_SERIAL_MAXLEN])
-    submitted_code = str(form.get("code", ""))[:_LOOKUP_CODE_MAXLEN]
 
-    # Vérification HMAC AVANT toute requête miroir (comparaison temps constant).
-    if not verify_verification_code(serial, submitted_code, current.public_code_pepper):
-        return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
-
-    # Code correct → on résout la série en jeton opaque (fiche publiée). Absente
-    # du miroir / non publiée → même message générique (indistinguable).
-    token = read_public_token_by_serial(serial)
+    # Correspondance EXACTE : la série normalisée est résolue telle quelle au
+    # miroir (jamais de recherche partielle). Absente / non publiée → même
+    # message générique (indistinguable).
+    token = read_public_token_by_serial(serial) if serial else None
     if not token:
         return _render_home(request, current, lookup_error=GENERIC_LOOKUP_ERROR)
 
@@ -453,8 +469,8 @@ async def public_lookup_verify(request: Request):
 
 
 @app.get("/lookup", include_in_schema=False)
-async def public_lookup(sn: str = ""):
-    return _serial_lookup_gone()
+async def public_lookup(request: Request, sn: str = ""):
+    return _serial_redirect_or_generic(request, sn)
 
 
 @app.get("/health", include_in_schema=False)
@@ -504,9 +520,11 @@ async def product_show_by_token(request: Request, public_token: str):
 
 
 @app.get("/product", include_in_schema=False)
-async def product_show_legacy_gone(request: Request, sn: str = ""):
-    """LOT 4 cutover : l'ancien lien produit par numéro de série est fermé (410)."""
-    return _serial_lookup_gone()
+async def product_show_legacy_redirect(request: Request, sn: str = ""):
+    """Rétrocompat : ancien lien produit ``/product?sn=`` → redirection
+    série→jeton vers ``/p/{token}`` (générique 404 sinon). Cf.
+    ``_serial_redirect_or_generic``."""
+    return _serial_redirect_or_generic(request, sn)
 
 
 @app.get("/b/{public_token}", include_in_schema=False)
@@ -550,9 +568,13 @@ async def bundle_show_by_token(request: Request, public_token: str):
 
 
 @app.get("/bundle", include_in_schema=False)
-async def bundle_show_legacy_gone(request: Request, sn: str = ""):
-    """LOT 4b cutover : l'ancien lien bundle par numéro BDL est fermé (410)."""
-    return _serial_lookup_gone()
+async def bundle_show_legacy_redirect(request: Request, sn: str = ""):
+    """Rétrocompat : ancien lien bundle ``/bundle?sn=`` traité comme les autres
+    URL ``?sn=`` (résolution série→jeton PRODUIT → 303 ``/p/{token}``, sinon
+    404 générique). Un numéro BDL n'étant pas une série produit, il ne résout
+    pas → 404 générique : la refonte porte sur les fiches PRODUIT, le point
+    d'entrée bundle reste le QR à jeton ``/b/{token}`` (inchangé)."""
+    return _serial_redirect_or_generic(request, sn)
 
 
 @app.get("/public-assets/{product_family_id}/{asset_key}", include_in_schema=False)

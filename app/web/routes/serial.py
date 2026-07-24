@@ -40,7 +40,6 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.services import build_public_token_url
-from app.domain.services.public_code import derive_verification_code
 from app.domain.services.serial_service import MAX_SERIAL_LENGTH
 
 from app.application.serials import (
@@ -534,9 +533,9 @@ def _serial_labels_pdf_response(
     """Planche PDF d'etiquettes L6008 d'une generation.
 
     ``product_name`` n'est plus IMPRIME depuis le lot R2 (l'etiquette porte la
-    serie et son code de verification) : le parametre reste accepte et
-    JOURNALISE, pour ne pas casser les liens/marque-pages existants et garder
-    l'historique de tracabilite homogene.
+    serie et le QR) : le parametre reste accepte et JOURNALISE, pour ne pas
+    casser les liens/marque-pages existants et garder l'historique de
+    tracabilite homogene.
     """
     generations = SerialGenerationRepository(db)
     generation = generations.find_for_export(
@@ -546,20 +545,12 @@ def _serial_labels_pdf_response(
         return PlainTextResponse("Generation introuvable.", status_code=404)
 
     serials = [row.serial for row in generations.items(generation.id)]
-    # Code de verification imprime sous la serie (lot R2) : derive ICI, dans la
-    # couche qui a acces a la configuration — le ``pepper`` n'entre JAMAIS dans
-    # ``app/domain/labels`` (paquet de rendu pur). `get_settings()` frais plutot
-    # que le `settings` capture a l'import, pour refleter la config reelle.
-    # Pepper absent => code vide => etiquette SANS ligne de code (jamais de code
-    # factice). On ne regarde volontairement PAS le flag
-    # ``public_serial_lookup_active`` : une etiquette est imprimee une fois pour
-    # toutes, alors que le flag est un interrupteur d'exploitation de la page
-    # publique, reactivable a tout moment.
-    pepper = get_settings().public_code_pepper
+    # Etiquette L6008 = numero de serie (ligne haute, gras) + QR uniquement. Le
+    # code de verification (ancien lot R1/R2) et son ``pepper`` ont ete supprimes
+    # (refonte v1.31.0).
     pdf_bytes = serial_labels_pdf(
         serials,
         lambda serial: _serial_url(serial, db),
-        code_for_serial=lambda serial: derive_verification_code(serial, pepper),
     )
 
     tracer_export_etiquettes_serials(db, user, generation, len(serials), product_name)

@@ -88,38 +88,31 @@ def test_qr_is_larger_than_legacy():
     assert g.L6008_QR_SIZE_PT / g.MM > 10.0
 
 
-def test_text_zones_do_not_touch_qr():
-    """Lot R2 : les DEUX lignes de texte s'arretent avant la boite QR.
+def test_text_zone_does_not_touch_qr():
+    """La ligne de texte (numero de serie) s'arrete avant la boite QR.
 
-    Remplace explicitement l'ancien controle « nom produit » : le nom produit ne
-    figure plus sur l'etiquette (changement voulu, decision PO).
+    Depuis la refonte v1.31.0 c'est le seul slot de texte variable (code
+    supprime). L'invariant anti-chevauchement reste verte.
     """
     assert g.SERIAL_MAX_WIDTH_PT > 0
-    assert g.VERIFICATION_CODE_MAX_WIDTH_PT > 0
     # La largeur disponible s'arrete bien a la marge de securite avant le QR.
     assert (
         g.LABEL_LAYOUT["serial"]["x"] + g.SERIAL_MAX_WIDTH_PT
         == pytest.approx(g.L6008_QR_X_PT - g.TEXT_QR_SAFETY_MARGIN_PT, abs=1e-9)
     )
-    assert (
-        g.LABEL_LAYOUT["verification_code"]["x"] + g.VERIFICATION_CODE_MAX_WIDTH_PT
-        == pytest.approx(g.L6008_QR_X_PT - g.TEXT_QR_SAFETY_MARGIN_PT, abs=1e-9)
-    )
 
 
-def test_r2_layout_swaps_serial_and_code_lines():
-    """La serie prend la ligne HAUTE (ex-nom produit), le code la ligne BASSE.
+def test_layout_keeps_only_serial_line():
+    """Refonte v1.31.0 : la serie occupe la ligne HAUTE (gras). Ni nom produit,
+    ni code de verification ne figurent plus dans le layout.
 
-    Coordonnees mesurees sur le gabarit : elles ne bougent pas, seul le CONTENU
-    de chaque ligne change (lot R2). Le nom produit disparait du layout.
+    Coordonnees mesurees sur le gabarit : inchangees.
     """
     assert "product_name" not in g.LABEL_LAYOUT
+    assert "verification_code" not in g.LABEL_LAYOUT
+    assert not hasattr(g, "VERIFICATION_CODE_MAX_WIDTH_PT")
     serial = g.LABEL_LAYOUT["serial"]
-    code = g.LABEL_LAYOUT["verification_code"]
     assert (serial["x"], serial["baseline_y"], serial["size"]) == (19.679, 12.77, 6.07)
-    assert (code["x"], code["baseline_y"], code["size"]) == (18.154, 4.92, 6.0)
-    # La serie est bien AU-DESSUS du code.
-    assert serial["baseline_y"] > code["baseline_y"]
 
 
 def test_qr_and_fixed_art_untouched_by_r2():
@@ -150,18 +143,12 @@ def test_duplicate_serials_are_flagged():
     assert any("double" in issue for issue in v.data_issues(rows))
 
 
-def test_label_rows_carry_verification_code_when_provided():
-    """Lot R2 : le code arrive en DONNEE (calculee par l'appelant, pas ici)."""
-    rows = build_label_rows(["AA1", "AA2"], lambda s: f"u/{s}", lambda s: f"C{s}")
-    assert [r.code for r in rows] == ["CAA1", "CAA2"]
-
-
-def test_label_rows_without_code_callback_leave_code_empty():
-    """Pepper non configure cote appelant => pas de callback => ligne vide."""
+def test_label_rows_have_no_code_field():
+    """Refonte v1.31.0 : la ligne d'etiquette ne porte plus de code."""
     rows = build_label_rows(["AA1"], lambda s: f"u/{s}")
-    assert rows[0].code == ""
-    # Un callback qui renvoie "" (pepper absent) donne le meme resultat.
-    assert build_label_rows(["AA1"], lambda s: f"u/{s}", lambda s: "")[0].code == ""
+    assert not hasattr(rows[0], "code")
+    assert rows[0].serial == "AA1"
+    assert rows[0].qr_url == "u/AA1"
 
 
 # --------------------------------------------------------------------------- #
@@ -292,72 +279,25 @@ def test_serial_sizes_measured_on_representative_serials():
         assert string_width(serial, bold, obtenu) <= g.SERIAL_MAX_WIDTH_PT
 
 
-def test_verification_code_always_fits_and_stays_readable():
-    """Le code fait TOUJOURS 6 signes : borne basse de taille figee ici.
-
-    ECART AU BRIEF (documente) : le brief supposait le code toujours rendu a
-    taille pleine. Mesure : 6 signes de l'alphabet du code font jusqu'a 28,7 pt
-    a 6,0 pt pour 22,3 pt disponibles — les codes riches en lettres sont donc
-    legerement reduits. Plage MESUREE sur tout l'alphabet : 3,90 pt (pire cas
-    absolu ``WWWWWW``) -> 6,00 pt (taille pleine, ex. ``234567``). Un code reel
-    (melange lettres/chiffres) tourne autour de 5,5 pt.
-    """
-    fit_font_size, string_width, (regular, _bold) = _fit_tools()
-    from app.domain.services.public_code import VERIFICATION_CODE_ALPHABET
-
-    start = g.LABEL_LAYOUT["verification_code"]["size"]
-    assert fit_font_size(
-        "W" * 6, regular, g.VERIFICATION_CODE_MAX_WIDTH_PT, start
-    ) == pytest.approx(3.90, abs=1e-9)
-    assert fit_font_size("234567", regular, g.VERIFICATION_CODE_MAX_WIDTH_PT, start) == start
-
-    # Aucun code, quelle que soit sa composition, ne franchit la marge, et aucun
-    # ne descend sous le pire cas mesure.
-    for signe in VERIFICATION_CODE_ALPHABET:
-        code = signe * 6
-        taille = fit_font_size(code, regular, g.VERIFICATION_CODE_MAX_WIDTH_PT, start)
-        assert taille >= 3.90
-        assert string_width(code, regular, taille) <= g.VERIFICATION_CODE_MAX_WIDTH_PT
-
-
-def test_sheet_renders_with_short_long_and_legacy_serials_plus_codes():
+def test_sheet_renders_with_short_long_and_legacy_serials():
     """Planche generee sans exception : series courtes, au plafond, legacy longues."""
     pytest.importorskip("reportlab")
     from app.domain.labels.renderer import serial_labels_pdf
 
     serials = ["1", "0000001", "PRE0000001", "LEGACY-PREFIXE-0000000123456"]
-    pdf = serial_labels_pdf(
-        serials,
-        lambda s: f"https://m.example/p/{s}",
-        code_for_serial=lambda s: "K7QM4X",
-    )
+    pdf = serial_labels_pdf(serials, lambda s: f"https://m.example/p/{s}")
     assert pdf[:4] == b"%PDF"
     assert b"%%EOF" in pdf[-2048:]
 
 
-def test_sheet_renders_without_code_when_pepper_missing():
-    """Pepper absent cote appelant => code vide => planche sans ligne de code."""
-    pytest.importorskip("reportlab")
-    from app.domain.labels.renderer import serial_labels_pdf
-
-    with_code = serial_labels_pdf(
-        ["AA00001"], lambda s: f"u/{s}", code_for_serial=lambda s: "K7QM4X"
-    )
-    without_code = serial_labels_pdf(["AA00001"], lambda s: f"u/{s}", code_for_serial=lambda s: "")
-    assert with_code[:4] == b"%PDF"
-    assert without_code[:4] == b"%PDF"
-    # La planche sans code contient strictement moins de contenu dessine.
-    assert len(without_code) < len(with_code)
-
-
-def test_rendered_text_stays_left_of_the_qr_box(monkeypatch):
+def test_rendered_serial_stays_left_of_the_qr_box(monkeypatch):
     """Preuve au niveau du RENDU (pas seulement du helper) : rien ne mord le QR.
 
     On espionne ``drawString`` pendant la generation d'une planche et on verifie,
-    pour CHAQUE texte horizontal dessine, que son bord droit reste avant la boite
-    QR de la meme cellule — y compris apres l'offset de calage imprimante. On
-    verifie aussi que la serie est bien sur la ligne HAUTE et le code sur la
-    ligne BASSE.
+    pour CHAQUE numero de serie dessine, que son bord droit reste avant la boite
+    QR de la meme cellule — y compris apres l'offset de calage imprimante — et
+    qu'il est bien sur la ligne HAUTE, en GRAS. Depuis la refonte v1.31.0 la
+    serie est le seul texte horizontal variable (code supprime).
     """
     pytest.importorskip("reportlab")
     from reportlab.pdfbase import pdfmetrics
@@ -383,15 +323,12 @@ def test_rendered_text_stays_left_of_the_qr_box(monkeypatch):
     monkeypatch.setattr(canvas.Canvas, "drawString", espion_draw_string)
 
     serials = ["1", "0000001", "PRE0000001", "LEGACY-PREFIXE-0000000123456"]
-    code = "K7QM4X"
-    serial_labels_pdf(serials, lambda s: f"https://m.example/p/{s}", lambda s: code)
+    serial_labels_pdf(serials, lambda s: f"https://m.example/p/{s}")
 
     # "innled.fr" vertical est dessine dans un repere tourne : on ne juge que les
-    # textes horizontaux (serie et code), reperes par leur contenu.
+    # textes horizontaux (serie), reperes par leur contenu.
     par_serial = {t[2]: t for t in traces if t[2] in serials}
-    codes = [t for t in traces if t[2] == code]
     assert set(par_serial) == set(serials)
-    assert len(codes) == len(serials)
 
     for index, serial in enumerate(serials):
         col, grid_row = g.col_row_for_slot(g.slot_for_index(index))
@@ -406,32 +343,23 @@ def test_rendered_text_stays_left_of_the_qr_box(monkeypatch):
             cell_bottom + g.LABEL_LAYOUT["serial"]["baseline_y"], abs=1e-9
         )
         assert x_serie + pdfmetrics.stringWidth(serial, font, size) <= limite + 1e-9
-
-        x_code, y_code, _t, font_code, size_code = codes[index]
-        assert x_code == pytest.approx(
-            cell_left + g.LABEL_LAYOUT["verification_code"]["x"], abs=1e-9
-        )
-        assert y_code == pytest.approx(
-            cell_bottom + g.LABEL_LAYOUT["verification_code"]["baseline_y"], abs=1e-9
-        )
-        assert x_code + pdfmetrics.stringWidth(code, font_code, size_code) <= limite + 1e-9
-        # La serie est bien AU-DESSUS du code, et en GRAS.
-        assert y_serie > y_code
+        # La serie est en GRAS.
         assert "Bold" in font
 
 
-def test_labels_package_never_imports_the_pepper():
-    """Invariant R2 : ``app/domain/labels`` ne DERIVE pas les codes, il les recoit.
+def test_labels_package_stays_pure():
+    """Invariant : ``app/domain/labels`` reste un paquet de rendu PUR.
 
-    Le paquet reste pur : ni acces a la configuration (ou vit le ``pepper``), ni
-    primitive de derivation. Les codes arrivent en donnees via
-    ``code_for_serial``. Controle sur les IMPORTS reels (AST), pas sur la prose
-    des docstrings.
+    Ni acces a la configuration, ni primitive cryptographique : le paquet ne
+    construit que des coordonnees et du dessin. Garde-fou conserve apres la
+    suppression du code de verification (refonte v1.31.0) — il verrouille aussi
+    la non-reintroduction d'un derive de secret. Controle sur les IMPORTS reels
+    (AST), pas sur la prose des docstrings.
     """
     import ast
     from pathlib import Path
 
-    interdits = {"hmac", "hashlib", "app.core.config", "app.domain.services.public_code"}
+    interdits = {"hmac", "hashlib", "app.core.config"}
     package = Path(__file__).resolve().parent.parent / "app" / "domain" / "labels"
     for module in sorted(package.glob("*.py")):
         tree = ast.parse(module.read_text(encoding="utf-8"))

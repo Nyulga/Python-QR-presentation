@@ -321,17 +321,22 @@ def test_home_portail_contient_le_formulaire_de_recherche():
         assert 'name="serial"' in page.text
 
 
-def test_home_publique_sans_recherche_anonyme_et_cutover_intact():
-    """Spec §9.1 : champ anonyme supprimé, lien espace client ; 410 inchangés."""
+def test_home_publique_sans_champ_sn_et_lien_espace_client():
+    """Spec §9.1 : pas de champ anonyme ``sn`` sur l'accueil, lien espace client.
+
+    Depuis la refonte v1.31.0 les anciennes URL ``?sn=`` ne renvoient plus 410
+    mais une redirection série→jeton (303) ou un 404 générique (ici miroir non
+    configuré → série non résolue → 404, jamais 410).
+    """
     with portal_app() as (_env, client):
         home = client.get("/")
         assert home.status_code == 200
-        assert 'name="sn"' not in home.text  # plus de recherche anonyme
+        assert 'name="sn"' not in home.text  # plus de recherche anonyme par ?sn=
         assert "/client/login" in home.text
         assert "espace client" in home.text.lower()
-        # Non-régression cutover LOT 4 (QR public) : résolutions par série fermées.
-        assert client.get("/", params={"sn": "AA0001"}).status_code == 410
-        assert client.get("/lookup", params={"sn": "AA0001"}).status_code == 410
+        # Rétrocompat : ancienne URL ?sn= → plus de 410 (série non résolue → 404).
+        assert client.get("/", params={"sn": "AA0001"}, follow_redirects=False).status_code == 404
+        assert client.get("/lookup", params={"sn": "AA0001"}, follow_redirects=False).status_code == 404
 
 
 # ---------------------------------------------------------------------------

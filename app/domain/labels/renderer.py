@@ -4,10 +4,9 @@ Ce module orchestre uniquement le DESSIN : il assemble la geometrie
 (``geometry``), le QR vectoriel (``qr``) et les polices (``fonts``). Il ne
 genere pas de serial, n'ouvre pas de base, ne construit pas d'URL (injectee).
 
-Le paquet ``labels`` reste PUR au sens des secrets : le ``pepper`` du code de
-verification (lot R1) n'entre JAMAIS ici. Les codes sont derives par l'appelant
-(``app.domain.services.public_code.derive_verification_code``) et arrivent en
-DONNEES, via le callback ``code_for_serial``.
+Depuis la refonte v1.31.0, l'etiquette ne porte plus que le numero de serie
+(ligne haute, gras) et le QR : le code de verification (ancien lot R1/R2) a ete
+supprime, ainsi que toute reference au ``pepper``.
 """
 
 from __future__ import annotations
@@ -87,17 +86,14 @@ def _draw_l6008_label(
     cell_bottom: float,
     serial: str,
     qr_url: str,
-    code_text: str,
     brand_text: str,
     assets: dict[str, ImageReader | None],
     fonts: tuple[str, str],
 ) -> None:
     """Dessine une etiquette L6008 fidele au gabarit inalterable.
 
-    Deux lignes de texte variables (lot R2) : le numero de serie en GRAS sur la
-    ligne haute, le code de verification sur la ligne basse. ``code_text`` vide
-    (pepper non configure) => ligne basse simplement absente, jamais de code
-    factice.
+    Une seule ligne de texte variable (refonte v1.31.0) : le numero de serie en
+    GRAS sur la ligne haute. Le QR encode l'URL ``/p/{token}`` de la fiche.
     """
 
     regular, bold = fonts
@@ -155,41 +151,26 @@ def _draw_l6008_label(
         pdf.setFont(bold, serial_size)
         pdf.drawString(cell_left + serial_cfg["x"], cell_bottom + serial_cfg["baseline_y"], serial)
 
-    # Ligne BASSE : code de verification public (6 signes = taille pleine).
-    if code_text:
-        code_cfg = layout["verification_code"]
-        code_size = fit_font_size(
-            code_text, regular, g.VERIFICATION_CODE_MAX_WIDTH_PT, code_cfg["size"]
-        )
-        pdf.setFont(regular, code_size)
-        pdf.drawString(cell_left + code_cfg["x"], cell_bottom + code_cfg["baseline_y"], code_text)
-
 
 def serial_labels_pdf(
     serials: list[str],
     url_for_serial: Callable[[str], str],
-    code_for_serial: Callable[[str], str] | None = None,
     brand_text: str = "innled.fr",
 ) -> bytes:
     """Planche Avery L6008 fidele au gabarit inalterable.
 
     Elements fixes reproduits a l'identique : marquage CE, logo innled, symbole
-    DEEE et "innled.fr" vertical. Varient : le QR vectoriel, le numero de serie
-    (ligne haute, gras) et le code de verification (ligne basse). Le QR encode
-    l'URL renvoyee par ``url_for_serial`` ; le serial affiche provient de la meme
-    source.
-
-    ``code_for_serial`` (lot R2) renvoie le code de verification a imprimer sous
-    la serie. Absent, ou renvoyant une chaine vide (pepper non configure cote
-    appelant) => etiquette SANS ligne de code, jamais de code factice. Le pepper
-    lui-meme n'entre jamais dans ce paquet.
+    DEEE et "innled.fr" vertical. Varient : le QR vectoriel et le numero de serie
+    (ligne haute, gras). Le QR encode l'URL renvoyee par ``url_for_serial`` ; le
+    serial affiche provient de la meme source. Le code de verification (ancien
+    lot R1/R2) a ete supprime (refonte v1.31.0).
     """
 
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(g.PAGE_WIDTH_PT, g.PAGE_HEIGHT_PT))
     fonts = label_fonts()
     assets = {filename: _load_label_asset(filename) for filename, *_ in g.L6008_FIXED_ART}
-    rows = build_label_rows(serials, url_for_serial, code_for_serial)
+    rows = build_label_rows(serials, url_for_serial)
 
     for index, row in enumerate(rows):
         if index and g.slot_for_index(index) == 0:
@@ -206,7 +187,6 @@ def serial_labels_pdf(
             cell_bottom,
             row.serial,
             row.qr_url,
-            row.code,
             brand_text,
             assets,
             fonts,

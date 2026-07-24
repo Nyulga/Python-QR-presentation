@@ -130,29 +130,16 @@ def test_generations_page_lists_generation_with_details(client, factory):
 
 
 @pytest.mark.slow
-def test_generation_labels_pdf_uses_the_configured_pepper(client, factory, monkeypatch):
-    """Lot R2 : la route derive le code AVEC le pepper et l'imprime.
-
-    Le pepper vit dans la configuration, jamais dans ``app/domain/labels`` : ce
-    test prouve le cablage bout-en-bout (pepper configure => planche PLUS
-    fournie que sans pepper, ou la ligne de code est simplement absente).
-    """
+def test_generation_labels_pdf_renders(client, factory):
+    """Refonte v1.31.0 : la planche PDF s'imprime (serie + QR, sans code)."""
     username, password = _seed_user(factory, "gen_admin")
     _login(client, username, password)
     _generate(client, 3)
 
-    sans_pepper = client.get("/serials/generations/1/labels")
-    assert sans_pepper.status_code == 200
-    assert sans_pepper.headers["content-type"] == "application/pdf"
-    assert sans_pepper.content[:4] == b"%PDF"
-
-    monkeypatch.setenv("APSYS_PUBLIC_CODE_PEPPER", "pepper-de-test-non-secret")
-    get_settings.cache_clear()
-    avec_pepper = client.get("/serials/generations/1/labels")
-    assert avec_pepper.status_code == 200
-    assert avec_pepper.content[:4] == b"%PDF"
-    # Pepper configure => une ligne de texte de plus par etiquette.
-    assert len(avec_pepper.content) > len(sans_pepper.content)
+    resp = client.get("/serials/generations/1/labels")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.content[:4] == b"%PDF"
 
 
 @pytest.mark.slow
