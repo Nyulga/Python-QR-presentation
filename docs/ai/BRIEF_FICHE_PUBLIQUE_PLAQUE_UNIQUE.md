@@ -191,6 +191,81 @@ version bumpée (4 fichiers, numéro confirmé à l'intégration) ; note de livr
 apsys-qr-public, une synchro, recette navigateur : mini-cartes disparues, plaque intacte, case
 obligatoire visible pour admin, alerte sur misconfig). Puis arrêt sur « Revue fiche-plaque ».
 
-## 11. Note de livraison (à remplir par l'exécuteur)
+## 11. Note de livraison (remplie par l'exécuteur — 2026-07-24)
 
-_(vide — à remplir à la livraison)_
+### Fichiers touchés
+- **D1** `app/templates/product/show.html` — retrait du bloc mini-cartes + du
+  `{% set payload %}` (vue `mirror_public` uniquement ; `{% else %}` intranet
+  intact).
+- **D2/D3** `app/domain/repositories/nameplate.py` — `mandatory` géré dans
+  `_clean_sections` ; `set_template(..., can_edit_mandatory=)` + gel
+  `_merge_preserving_mandatory` / `_row_signature`. `app/application/settings/
+  fiche_publique.py` — passe `can_edit_mandatory`. `app/web/routes/settings.py` —
+  calcule `reglages.systeme` (route + contexte template `nameplate_can_mandatory`).
+  `app/templates/settings/public_product_sheet.html` — case « Obligatoire »
+  conditionnelle + cadenas ; bump cache-buster JS 1.34.0.
+  `app/static/js/nameplate-editor.js` — sérialise `mandatory`.
+- **D4** `app/domain/mirror_sync.py` — `_alert_unsynced_mandatory_fields` appelé
+  1×/run dans `_sync_public_product_sheets`.
+- **Tests** `tests/test_nameplate_mandatory.py` (16 cas purs),
+  `tests/test_nameplate_mandatory_http.py` (1 cas HTTP bout-en-bout),
+  `tests/test_public_sheet_plaque_only.py` (3 rendus Jinja réels),
+  `tests/test_portal_web_search.py` (assertion de contenu alignée sur D1 global).
+- **Version** `pyproject.toml` + `app/__init__.py` + `CHANGELOG.md` + `uv.lock`
+  → **1.34.0**.
+
+### Choix & décisions (tous les écarts déclarés)
+1. **Nettoyage miroir §3 = CHOIX ZÉRO-RISQUE** : `public_mirror.py` continue de
+   retourner la clé `payload` (non modifié). `values`/hero/plaque proviennent du
+   même `payload_json` ; seul le template cesse d'utiliser `payload`. Aucun risque.
+2. **Niveau du flag = ROW** (minimum du brief). Pas de flag section : le gel de
+   `_merge_preserving_mandatory` couvre déjà « une ligne obligatoire ne peut pas
+   disparaître », y compris si toute la section Identité est retirée (réintroduite).
+3. **Permission D3 = `reglages.systeme`** (pas de nouvelle permission, comme
+   demandé). ⚠️ **Écart de fait vs le brief §2/§4** : `reglages.systeme` est au
+   seed **superadmin uniquement** (migration `0021` / `permissions.py`), PAS
+   admin-par-défaut comme l'affirme le brief. C'est cohérent : toute la config
+   Sync SQL (`/settings/mirror-sync`) est déjà gouvernée par `reglages.systeme`.
+   Donc **par défaut seul le superadmin** peut poser/dénouer une obligation ;
+   un admin l'obtient si on lui délègue `reglages.systeme` via l'UI des rôles.
+   « Opérateur exclu » : garanti (il n'a ni `reglages.modifier` ni `.systeme`).
+   Aucune migration n'est faite pour élargir le seed (interdit + hors périmètre).
+4. **Détection alerte D4 = GLOBALE, 1×/run**, dédupliquée par clé de champ
+   (`dedup_key=nameplate_mandatory_unsynced|<clé>`), gardée par `enabled`
+   (plaque désactivée ⇒ rien affiché ⇒ pas de bruit). Jamais depuis `public_main`.
+5. **RÉGRESSION découverte + décision PO** : le brief §2/§3 affirme que le bloc
+   mini-cartes (`payload`) n'est « utilisé NULLE PART ailleurs » — **faux** :
+   l'espace **client portail** (`app/portal_web/routes.py:401`) rend le MÊME
+   `product/show.html` en `mirror_public`. Le retrait cassait
+   `test_portal_web_search.py::test_fiche_produit_autorisee_rendue_sans_aucun_token`
+   (le produit « Muza » ne s'affichait que via les cartes). **Décision PO
+   2026-07-24 : appliquer D1 GLOBALEMENT (public + portail), MAJ du test.**
+   L'assertion de contenu vérifie désormais n° série + « Driver » (rendus par le
+   hero) ; les garde-fous sécurité A9 (aucun token/URL QR) restent intacts.
+
+### Invariant de sécurité (piège n°3)
+`resolve_sections` reste la SEULE autorité d'affichage : un `field` marqué
+`mandatory` mais hors `allowed_fields` **n'est pas affiché** (test dédié). Le flag
+`mandatory` n'alerte (D4) et ne verrouille l'éditeur (D3) que — il ne force jamais
+un affichage. Le garde-fou Sync SQL est inviolable.
+
+### Tests
+- Ciblés en dev (`-m "unit and not slow"`) puis suites liées.
+- **Suite complète finale = UN SEUL `uv run pytest` sans `-m`, en avant-plan :
+  `1634 passed, 0 failed` en 1 h 25 min 22 s** (inclut MariaDB integration +
+  concurrency, Docker up ; 1 warning = dépréciation upstream `conftest_mariadb`
+  connue). Aucun découpage. **ruff : all checks passed.** `uv lock --check` : OK.
+
+### Versioning
+Bump `1.33.0 → 1.34.0` sur les 4 fichiers (dont `uv.lock`). ⚠️ **SAV S2 vise
+aussi 1.34.0** : prendre le prochain mineur libre à l'intégration selon l'état
+réel de `main` ; le coordinateur tranche l'ordre (patron C4bis/mirror-statut).
+
+### Git
+Branche `feat/fiche-plaque-unique`, 5 commits atomiques (D1 / D2-D3 / D4 / tests /
+release). **Aucun push** — en attente de revue indépendante + GO PO.
+
+### Reste (hors périmètre exécuteur)
+Déploiement NAS code-only (rebuild `apsys-qr` + `apsys-qr-public`, une synchro) +
+recette navigateur (mini-cartes disparues, plaque intacte, case obligatoire
+visible pour habilité, alerte sur misconfig) : étape PO après GO.
