@@ -354,3 +354,33 @@ colonnes ; noms alignés sur le préfixe de leur FK, comme ailleurs dans le dép
    Ce lot n'est pas déployable seul en prod à mon sens : rien ne serait visible.
    Le déploiement NAS groupé (1.27.4 → 1.29.1 + pepper) reste à faire par le PO,
    indépendamment.
+
+## 10. Revue coordinateur — ✅ VALIDÉE (2026-07-24)
+
+Revue empirique sur `917fb4f` :
+- **E1 lu ligne à ligne** (le point le plus risqué du lot — infrastructure partagée
+  des compteurs) : démarrage à froid par transaction autonome MariaDB APRÈS lecture
+  d'existence non verrouillante (l'explication du gap lock InnoDB est correcte),
+  périmètre restreint par dialecte, motif historique conservé sur SQLite, mesures
+  empiriques 7/16 → 3/16 → 0/16 reproduites dans les tests. La lecture de la règle
+  « aucun commit en repository » est acceptée : connexion séparée, donnée technique
+  d'amorce (équivalent du seed 0022), transaction appelante intacte. C'est une
+  CORRECTION D'UN DÉFAUT LATENT, pas seulement un choix d'implémentation.
+- **Preuves rejouées par le coordinateur** : 246/246 domaine+permissions (matrice
+  12×12 = 144 couples), 52/52 numérotation+migration+stockage sur MariaDB réelle
+  (cycle 0023→0024→down→up, concurrence chaude 15 threads ET froide 2 millésimes),
+  **7/7 non-régression `test_document_counters.py` (fichier NON modifié par le lot)**,
+  ruff propre, compileall OK, version 1.30.0, collecte 1615 (= suite complète
+  exécuteur 1615/0/0 en 1 h 04, un seul pytest sans -m).
+- **Écarts E1-E6 : TOUS ACCEPTÉS.** E2 (downgrade sans drop_index, erreur MariaDB
+  1553) est le bon geste ; E4 (client NOT NULL) est le bon défaut métier — si un
+  brouillon sans client devient souhaitable, ce sera une décision PO + migration.
+- Précision cosmétique : la note disait « 4 + 12 tests » pour document_counters — le
+  fichier en collecte 7 ; l'affirmation de fond (rejoué intégralement vert) est vraie.
+- Rappels S2 consignés : contrainte applicative produit-sans-série ; validation
+  contenu pièces jointes AVANT tout branchement de route ; `rma.reopen` à réviser
+  par le PO dans l'UI rôles après S3.
+
+Verdict : **GO intégration v1.30.0.** Socle dormant vérifié par test — mergeable sans
+effet visible (seul effet observable : clés `rma.*` additives dans le payload mobile
+et le futur bloc dans l'écran rôles).
