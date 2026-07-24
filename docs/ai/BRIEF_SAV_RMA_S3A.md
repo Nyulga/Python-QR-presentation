@@ -186,6 +186,104 @@ version bumpée (4 fichiers) ; note de livraison §11 remplie (routes livrées, 
 menu SAV, créer un dossier, l'ouvrir, ajouter un produit, transition, clôture). Puis arrêt sur
 « Revue S3a ».
 
-## 11. Note de livraison (à remplir par l'exécuteur)
+## 11. Note de livraison (exécuteur backend)
 
-_(vide — à remplir à la livraison)_
+**Lot S3a livré — web interne SAV/RMA (noyau). Version `1.35.0`.**
+
+### Fichiers touchés
+- `app/domain/repositories/rma.py` — `count` / `list_recent` filtrables (+ helpers
+  `_filtered` / `_order_for`). Lecture seule, aucun `commit`/`flush`.
+- `app/web/routes/rma.py` — **nouveau** module (liste, création, détail, actions).
+- `app/web/routes/__init__.py` — import + `include_router(rma.router)`.
+- `app/templates/rma/_macros.html`, `list.html`, `create.html`, `detail.html` — **nouveaux**.
+- `app/templates/base.html` — entrée nav « SAV » gardée `user_can("rma.view")`.
+- `tests/test_rma_liste_repository.py` — **nouveau** (unitaire repo, 10 tests).
+- `tests/test_rma_web_routes.py` — **nouveau** (routes web, 41 tests, marqués `slow`).
+- `tests/test_rma_storage.py` — garde-fou socle mis à jour (voir §écart).
+- `pyproject.toml`, `app/__init__.py`, `CHANGELOG.md`, `uv.lock` — bump `1.34.0 → 1.35.0`.
+
+### Routes livrées (toutes sous `/sav/dossiers`, patron §4 respecté)
+| Méthode + chemin | Permission | Cas d'usage S2 |
+|---|---|---|
+| `GET /sav/dossiers` | `rma.view` | `count` + `list_recent` |
+| `GET /sav/dossiers/nouveau` | `rma.create` | — (formulaire) |
+| `POST /sav/dossiers/nouveau` | `rma.create` | `create_case` (+ `add_item` initial facultatif) |
+| `GET /sav/dossiers/{case_id}` | `rma.view` | lectures repo |
+| `POST …/edit` | `rma.edit` | `update_case` |
+| `POST …/assign` | `rma.assign` | `assign_case` |
+| `POST …/transition` | `rma.transition` | `transition_status` |
+| `POST …/close` | `rma.close` | `close_case` |
+| `POST …/cancel` | `rma.cancel` | `cancel_case` |
+| `POST …/reopen` | `rma.reopen` | `reopen_case` |
+| `POST …/items` | `rma.edit` | `add_item` |
+| `POST …/items/{item_id}/remove` | `rma.edit` | `remove_item` |
+
+`nouveau` est déclaré AVANT `{case_id}` (évite la capture comme identifiant).
+Chaque POST : `verify_csrf` EN PREMIER → `require_web_user(permission)` → cas d'usage
+en `try/except RmaDomainError` → flash (PRG 303). **Aucun `commit`/`rollback` en
+route** (vérifié : `test_architecture_garde_fous` reste vert, allowlist ∅ intacte).
+
+### Mapping statuts → chips (centralisé, `rma/_macros.html`)
+`DRAFT`=gray · `OPEN`=blue · `WAITING_FOR_RECEPTION`=warn · `RECEIVED`=blue ·
+`UNDER_DIAGNOSIS`=blue · `IN_REPAIR`=warn · `WAITING_FOR_CUSTOMER`=warn ·
+`WAITING_FOR_PART`=warn · `READY_TO_RETURN`=ok · `SHIPPED`=ok · `CLOSED`=gray ·
+`CANCELLED`=red. Statut inconnu → `pg-chip-gray` (jamais d'erreur). Utilisé par
+`list.html` ET `detail.html` (un seul endroit).
+
+### Décisions
+1. **Type de retour du repo liste = entités `RmaCase`** (pas de dicts) : la liste a
+   besoin d'un peu tout (numéro, client, statut, priorité, affecté, dates) et le
+   template applique déjà le mapping chip ; l'entité évite une projection à
+   maintenir en double et reste cohérente avec `items_of`/`events_of`.
+2. **Tris** : `recent` (défaut, `created_at desc` — TOUJOURS renseigné, contrairement
+   à `opened_at` nul en brouillon), `status`, `oldest`. Bornes `limit ∈ [1,200]`,
+   `offset ≥ 0` (URL forgée sans effet).
+3. **Produit initial à la création = un seul, facultatif** (le détail permet d'en
+   ajouter d'autres). Le dossier étant déjà créé, un échec d'ajout ne l'annule pas :
+   redirection vers le détail avec le message d'erreur métier.
+4. **`reopen` réservé au superadmin par défaut** (seed permissions S1) : l'admin
+   reçoit un 403 (testé) ; délégable depuis l'UI des rôles sans toucher au code.
+5. **Défense en profondeur** : `user_can` masque le contrôle, `require_web_user`
+   interdit ; un dossier terminal masque toutes les actions d'édition (miroir du
+   `CaseNotEditableError` serveur). Le select de transition ne propose que les
+   cibles NOMINALES de `ALLOWED_TRANSITIONS` (clôture/annulation/réouverture ont
+   leurs actions dédiées).
+
+### Écarts déclarés
+- **Année de numérotation NON transmise depuis la route** : `create_case` la dérive
+  de l'horloge APPLICATIVE (`default_year` = `utc_now().year`, couche application),
+  au lieu de la recopier côté route. L'invariant du brief (« jamais dans le domaine »)
+  est pleinement respecté et la source du reset annuel reste unique ; on évite de
+  dupliquer la lecture d'horloge en présentation. (Écart au libellé littéral de §4.)
+- **Garde-fou socle** (`test_le_socle_reste_sans_route_ni_template`) : ne surveille
+  plus que `api` (web + templates sont désormais LÉGITIMES — objet du lot ; le
+  contrat mobile reste interdit jusqu'à S6). Conforme au brief §7.
+- **Tests HTTP marqués `slow`** (comme `test_clients_routes`) : dominés par le
+  hachage de mot de passe (connexion réelle). Restent joués dans `-m unit` et la
+  suite complète — jamais sautés en CI.
+- **Commits par surface** : `repo → liste → création → détail → actions → release`.
+  Le commit « détail » embarque `detail.html` complet (formulaires d'action inclus,
+  simples URLs gardées `user_can` — le template rend correctement) ; les ROUTES POST
+  d'action arrivent au commit « actions » suivant. Aucune régression intermédiaire
+  (les tests du commit détail ne font que du GET).
+
+### Tests
+- Grille respectée : ciblés pendant le dev (`ruff` + `pytest` par surface), puis
+  **suite complète finale = UN SEUL `uv run pytest` sans `-m`** (Docker présent →
+  integration + concurrency inclus). **Résultat : `1690 passed` en 1 h 33
+  (0 échec, 0 erreur).** `ruff check` vert sur les fichiers du lot.
+- Nouveaux : repo liste (10, unit) + routes web (41, slow) — permission (403) et
+  CSRF (419) paramétrés sur chaque POST, erreurs métier → flash jamais 500, ajout
+  produit → SAV / retrait → restauration, création → détail.
+
+### Versioning — ⚠️ collision possible
+Bump `1.35.0` (prochain mineur libre depuis la base `1.34.0`). **`fiche-plaque-unique`
+vise AUSSI `1.35.0`** : au merge, le coordinateur tranche l'ordre — le second lot
+intégré re-bumpe (`1.36.0`) sur les 4 fichiers (`pyproject` + `app/__init__` +
+`CHANGELOG` + `uv.lock`).
+
+### Reste (hors S3a)
+Déploiement NAS (code-only : rebuild `apsys-qr` + `up -d`, zéro migration) + recette
+navigateur (menu SAV → créer un dossier → l'ouvrir → ajouter un produit → transition
+→ clôture) APRÈS revue + GO PO. Périmètre S3b : réception, diagnostic, commentaires,
+pièces jointes, conversion des demandes `/sav`.
