@@ -296,3 +296,16 @@ Revue empirique sur `96d7321` :
   ci-dessous avant tout déploiement irréversible.
 
 Verdict : **GO intégration v1.31.0** (suite complète coordinateur en annexe).
+
+### Annexe — suite complète coordinateur (2026-07-24)
+
+Relancée par le coordinateur dans `D:\acces-public` (tip `96d7321`), UN SEUL
+`uv run pytest` sans `-m` :
+
+```
+1591 passed, 1 warning in 5138.32s (1:25:38)
+EXIT=0
+```
+
+**1591/0/0 — VERT.** Le trou de preuve du §8.6 est comblé ; portillon levé pour le
+déploiement NAS 1.27.4→1.31.0 (migration 0024 incluse).
