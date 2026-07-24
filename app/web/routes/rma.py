@@ -23,17 +23,25 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
+from app.application.rma import add_item, create_case
 from app.core.database import get_db
+from app.core.security import verify_csrf
 from app.core.templating import render
 from app.domain.repositories import ClientRepository, UserRepository
 from app.domain.repositories.rma import RmaRepository
 from app.domain.rma import constants
+from app.domain.rma.errors import RmaDomainError
 from app.web.routes.access_control import require_web_user
-from app.web.routes.routing import filter_int
+from app.web.routes.routing import filter_int, redirect_to
 
 router = APIRouter()
 
 _PER_PAGE = 50
+
+
+def _detail_path(case_id: int) -> str:
+    """Cible de retour (PRG 303) vers le détail d'un dossier."""
+    return f"/sav/dossiers/{case_id}"
 
 
 @router.get("/sav/dossiers", name="rma_list")
@@ -95,3 +103,87 @@ async def rma_list(
             "priority_labels": constants.PRIORITY_LABELS,
         },
     )
+
+
+# ⚠️ ``/sav/dossiers/nouveau`` DOIT être déclaré AVANT ``/sav/dossiers/{case_id}``
+# (sinon « nouveau » serait capturé comme un identifiant — cf. leçon .pdf/{serial}).
+@router.get("/sav/dossiers/nouveau", name="rma_create_form")
+async def rma_create_form(request: Request, msg: str = "", db: Session = Depends(get_db)):
+    """Formulaire de création d'un dossier."""
+    user = require_web_user(request, db, permission="rma.create")
+    if isinstance(user, RedirectResponse):
+        return user
+    return render(
+        request,
+        "rma/create.html",
+        {
+            "title": "Nouveau dossier SAV",
+            "user": user,
+            "role": user.role,
+            "message": msg,
+            "clients": ClientRepository(db).active(),
+            "priorities": constants.PRIORITIES,
+            "priority_labels": constants.PRIORITY_LABELS,
+            "default_priority": constants.DEFAULT_PRIORITY,
+            "origins": constants.ORIGINS,
+            "origin_labels": constants.ORIGIN_LABELS,
+            "default_origin": constants.DEFAULT_ORIGIN,
+        },
+    )
+
+
+@router.post("/sav/dossiers/nouveau", name="rma_create")
+async def rma_create(request: Request, db: Session = Depends(get_db)):
+    """Crée un dossier (client obligatoire) + un produit initial facultatif, PRG."""
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="rma.create")
+    if isinstance(user, RedirectResponse):
+        return user
+
+    client = ClientRepository(db).get(filter_int(form.get("client_id")))
+    if client is None:
+        return redirect_to("/sav/dossiers/nouveau", msg="Client introuvable.")
+
+    priority = str(form.get("priority") or constants.DEFAULT_PRIORITY)
+    origin = str(form.get("origin") or constants.DEFAULT_ORIGIN)
+    description = str(form.get("description") or "").strip() or None
+    contact = str(form.get("contact") or "").strip() or None
+    # Année NON transmise : ``create_case`` la dérive de l'horloge APPLICATIVE
+    # (``default_year`` = ``utc_now().year``), jamais dans le domaine. Source
+    # unique du reset annuel du numéro RMA-AAAA-XXXXXX (décision PO D5).
+    try:
+        case = create_case(
+            db,
+            user,
+            client_id=client.id,
+            client_name=client.nom,
+            priority=priority,
+            origin=origin,
+            description=description,
+            contact=contact,
+        )
+    except RmaDomainError as exc:
+        return redirect_to("/sav/dossiers/nouveau", msg=str(exc))
+
+    # Produit initial FACULTATIF (un seul champ de saisie ici ; le détail permet
+    # d'en ajouter d'autres). Le dossier est déjà créé : un échec d'ajout ne
+    # l'annule pas, on redirige vers le détail avec le message d'erreur métier.
+    serial = str(form.get("item_serial") or "").strip()
+    product_id = filter_int(form.get("item_product_id")) or None
+    declared_fault = str(form.get("item_declared_fault") or "").strip() or None
+    if serial or product_id:
+        try:
+            add_item(
+                db,
+                user,
+                case,
+                product_id=product_id,
+                serial=serial or None,
+                declared_fault=declared_fault,
+            )
+        except RmaDomainError as exc:
+            return redirect_to(
+                _detail_path(case.id), msg=f"Dossier créé, produit non ajouté : {exc}"
+            )
+    return redirect_to(_detail_path(case.id), msg=f"Dossier {case.rma_number} créé.")

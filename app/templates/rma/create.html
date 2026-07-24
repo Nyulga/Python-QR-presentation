@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "rma.create_title" %}
+{% set page_band_title_default = "Nouveau dossier SAV" %}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <h1>Nouveau dossier SAV</h1>
+      <p>Sélectionnez le client, puis (facultatif) un premier produit à prendre en charge.</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/sav/dossiers">
+        <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
+        Retour à la liste
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-error">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <div class="ds-panel">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Dossier</span>
+    </div>
+    <div style="padding:22px">
+      <form method="post" action="/sav/dossiers/nouveau">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="ds-field">
+          <label>Client</label>
+          <select name="client_id" required>
+            <option value="" disabled selected>— Choisir un client —</option>
+            {% for c in clients %}
+              <option value="{{ c.id }}">{{ c.nom }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ds-field">
+          <label>Priorité</label>
+          <select name="priority">
+            {% for p in priorities %}
+              <option value="{{ p }}" {% if p == default_priority %}selected{% endif %}>{{ priority_labels.get(p, p) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ds-field">
+          <label>Origine</label>
+          <select name="origin">
+            {% for o in origins %}
+              <option value="{{ o }}" {% if o == default_origin %}selected{% endif %}>{{ origin_labels.get(o, o) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="ds-field">
+          <label>Contact du dossier (facultatif)</label>
+          <input name="contact" maxlength="200" placeholder="Nom, téléphone ou e-mail de l'interlocuteur">
+        </div>
+
+        <div class="ds-field">
+          <label>Description (facultatif)</label>
+          <textarea name="description" rows="3" maxlength="2000" placeholder="Contexte de la demande…"></textarea>
+        </div>
+
+        {# ── Produit initial FACULTATIF ── #}
+        <div class="ds-panel" style="margin:16px 0;padding:14px 16px;background:var(--surface-2, transparent)">
+          <p class="ds-muted-sm" style="margin:0 0 10px">Premier produit (facultatif) — vous pourrez en ajouter d'autres depuis le dossier.</p>
+          <div class="ds-field">
+            <label>Numéro de série</label>
+            <input name="item_serial" maxlength="100" placeholder="ex. SN0001">
+          </div>
+          <div class="ds-field">
+            <label>Défaut déclaré</label>
+            <input name="item_declared_fault" maxlength="500" placeholder="ex. Ne s'allume plus">
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="ds-btn ds-btn-gold" type="submit">
+            <span class="material-symbols-rounded" aria-hidden="true">save</span>
+            Créer le dossier
+          </button>
+          <a class="ds-btn ds-btn-ghost" href="/sav/dossiers">Annuler</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

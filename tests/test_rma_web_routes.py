@@ -217,3 +217,86 @@ def test_liste_recherche_par_client(client, factory):
     assert resp.status_code == 200
     assert na in resp.text
     assert nb not in resp.text
+
+
+# ---------------------------------------------------------------------------
+# Création → détail
+# ---------------------------------------------------------------------------
+def test_create_sans_csrf_refuse(client, factory):
+    _seed_user(factory, "adm", "admin")
+    _seed_client(factory, "ACME")
+    _login(client, "adm")
+    resp = client.post(
+        "/sav/dossiers/nouveau", data={"client_id": "1"}, follow_redirects=False
+    )
+    assert resp.status_code == 419
+
+
+def test_create_csrf_invalide_refuse(client, factory):
+    _seed_user(factory, "adm", "admin")
+    _seed_client(factory, "ACME")
+    _login(client, "adm")
+    resp = client.post(
+        "/sav/dossiers/nouveau",
+        data={"csrf_token": "faux", "client_id": "1"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 419
+
+
+def test_create_refuse_sans_permission(client, factory):
+    # L'opérateur n'a PAS rma.create (mais un CSRF valide : le refus vient de la
+    # permission, vérifiée APRÈS le CSRF).
+    _seed_user(factory, "op", "operateur")
+    _seed_client(factory, "ACME")
+    _login(client, "op")
+    token = _csrf(client, "/sav/dossiers")
+    resp = client.post(
+        "/sav/dossiers/nouveau",
+        data={"csrf_token": token, "client_id": "1"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 403
+
+
+def test_create_client_introuvable_flash(client, factory):
+    _seed_user(factory, "adm", "admin")
+    _login(client, "adm")
+    token = _csrf(client, "/sav/dossiers/nouveau")
+    resp = client.post(
+        "/sav/dossiers/nouveau",
+        data={"csrf_token": token, "client_id": "9999"},
+        follow_redirects=False,
+    )
+    # Erreur métier/validation -> flash (redirection), jamais 500.
+    assert resp.status_code == 303
+    assert resp.headers["location"].startswith("/sav/dossiers/nouveau")
+
+
+def test_create_avec_produit_initial_passe_en_sav(client, factory):
+    from app.domain.models import Product
+
+    _seed_user(factory, "adm", "admin")
+    cid = _seed_client(factory, "ACME")
+    _seed_product(factory, serial="SN0001", statut="En stock")
+    _login(client, "adm")
+    token = _csrf(client, "/sav/dossiers/nouveau")
+
+    resp = client.post(
+        "/sav/dossiers/nouveau",
+        data={
+            "csrf_token": token,
+            "client_id": str(cid),
+            "item_serial": "sn0001",
+            "item_declared_fault": "HS",
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+
+    db = factory()
+    try:
+        statut = db.query(Product).filter(Product.serial == "SN0001").one().statut
+    finally:
+        db.close()
+    assert statut == "SAV"
