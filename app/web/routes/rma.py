@@ -1,4 +1,4 @@
-"""Routes HTML : dossiers SAV / RMA (web interne, lots S3a puis S3b).
+"""Routes HTML : dossiers SAV / RMA (web interne, lots S3a, S3b puis S4).
 
 Premiere surface UI utilisable du module SAV. Ces routes n'ecrivent AUCUNE
 logique metier : elles exposent les cas d'usage S2 (``app/application/rma/``),
@@ -11,6 +11,12 @@ Invariant de securite (patron OBLIGATOIRE, cf. ``logs.py``/``logistique.py``) :
   - POST : ``verify_csrf`` EN PREMIER, PUIS ``require_web_user``, PUIS le cas
     d'usage dans un ``try/except RmaDomainError`` -> flash (PRG 303). Une erreur
     METIER ne produit JAMAIS un 500 : elle redirige avec ``str(exc)``.
+
+Invariant de securite propre au lot S4 :
+  - LIEN PUBLIC : le jeton ne sort JAMAIS de la page du dossier (derriere
+    ``rma.view``). Ni le journal, ni un message de flash, ni un log ne portent
+    sa valeur. Et une etiquette n'est jamais generee sur un jeton revoque : la
+    route refuse plutot que de coller un QR mort sur un carton.
 
 Trois invariants de securite propres au lot S3b :
   - ANTI-IDOR : toute sous-ressource (produit, commentaire, piece jointe) est
@@ -52,8 +58,11 @@ from app.application.rma import (
     delete_comment,
     diagnose_item,
     receive_item,
+    record_label_printed,
+    regenerate_public_token,
     remove_item,
     reopen_case,
+    revoke_public_token,
     transition_status,
     update_case,
 )
@@ -63,8 +72,9 @@ from app.core.database import get_db
 from app.core.dates import app_timezone
 from app.core.security import verify_csrf
 from app.core.templating import render
-from app.domain.models import RmaItem
-from app.domain.repositories import ClientRepository, UserRepository
+from app.domain.labels.documents import rma_label_pdf
+from app.domain.models import RmaCase, RmaItem
+from app.domain.repositories import AppSettingRepository, ClientRepository, UserRepository
 from app.domain.repositories.rma import RmaRepository
 from app.domain.repositories.sav import SavRepository
 from app.domain.rma import constants
@@ -301,6 +311,10 @@ async def rma_detail(request: Request, case_id: int, msg: str = "", db: Session 
             # jamais par une liste — le contenu n'existe que sur la route de
             # téléchargement.
             "attachments": repo.attachments_preview(case.id),
+            # Lien public à jeton (S4) : chaîne VIDE si révoqué. C'est le seul
+            # endroit où le jeton s'affiche — derrière ``rma.view``, jamais dans
+            # un flash ni dans le journal.
+            "public_url": _rma_public_url(db, case),
             "terminal": terminal,
             # Actions possibles selon la machine à états (miroir des cas d'usage :
             # l'UI ne propose que ce que le serveur accepterait).
@@ -907,3 +921,122 @@ async def rma_demande_convert(
     except RmaDomainError as exc:
         return redirect_to(convert_path, msg=str(exc))
     return redirect_to(_detail_path(case.id), msg=f"Demande convertie en dossier {case.rma_number}.")
+
+
+# ===========================================================================
+# LOT S4 — étiquette du dossier (planche J8165) et maîtrise du lien public.
+#
+# Découpage des permissions, ASSUMÉ (cf. brief S4 §3.4) :
+#   - ``rma.print_label`` pour IMPRIMER : geste d'atelier, un opérateur peut
+#     l'avoir sans pouvoir décider quoi que ce soit sur le dossier ;
+#   - ``rma.edit`` pour TOUCHER AU LIEN PUBLIC : couper ou déplacer l'accès
+#     client est une décision sur le dossier.
+# Une permission dédiée aurait imposé une migration de seed : délibérément
+# évité (le registre 0024 suffit, aucune migration dans ce lot).
+#
+# ⚠️ Le QR porte l'URL DÉFINITIVE ``{base}/r/{jeton}``, dont la page publique
+# n'arrive qu'en S5 : jusque-là, scanner l'étiquette donne un 404. C'est un
+# choix, pas un oubli — une étiquette est collée sur un carton, elle ne se
+# ré-imprime pas quand la page arrive. Recommandation PO : ne pas imprimer
+# d'étiquettes de PRODUCTION avant S5.
+# ===========================================================================
+
+
+def _rma_public_url(db: Session, case: RmaCase) -> str:
+    """Lien public à **jeton opaque** du dossier, ou chaîne vide s'il est révoqué.
+
+    Calqué sur ``_bundle_public_url`` (logistique) : le domaine public se lit
+    dans les réglages (override en base) avec repli sur la configuration —
+    JAMAIS d'URL de production en dur dans le dépôt.
+
+    Jeton ``NULL`` (dossier révoqué) → chaîne vide, et surtout PAS un
+    ``.../r/`` tronqué : un lien cassé imprimé sur un carton est pire que pas
+    de lien du tout. Les appelants traitent la chaîne vide comme « pas de lien ».
+    """
+    if not case.public_token:
+        return ""
+    app_settings = get_settings()
+    base = (
+        AppSettingRepository(db).public_base_url(app_settings.mirror_base_url)
+        or app_settings.base_url
+    )
+    return f"{str(base or '').rstrip('/')}/r/{case.public_token}"
+
+
+@router.get("/sav/dossiers/{case_id}/label.pdf", name="rma_label")
+async def rma_label(
+    request: Request, case_id: int, copies: str = "1", db: Session = Depends(get_db)
+):
+    """Planche d'étiquettes J8165 du dossier (QR vers la page publique S5).
+
+    REFUS EXPLICITE si le lien public est révoqué : ni régénération silencieuse
+    (le PO aurait révoqué pour rien), ni PDF au QR vide ou pointant sur un
+    ``/r/`` tronqué. On redirige avec un message qui dit quoi faire.
+
+    ``copies`` est borné à [1, 8] (une planche J8165 = 8 étiquettes), comme
+    l'étiquette de bundle. La trace ``label.printed`` est écrite par le cas
+    d'usage ``record_label_printed`` : aucune transaction ici.
+    """
+    user = require_web_user(request, db, permission="rma.print_label")
+    if isinstance(user, RedirectResponse):
+        return user
+    case = RmaRepository(db).find_by_id(case_id)
+    if case is None:
+        return redirect_to("/sav/dossiers", msg="Dossier introuvable.")
+
+    qr_url = _rma_public_url(db, case)
+    if not qr_url:
+        return redirect_to(
+            _detail_path(case_id), msg="Lien public révoqué — régénérez-le avant d'imprimer."
+        )
+
+    copies_n = max(1, min(filter_int(copies) or 1, 8))
+    serials = [
+        item.serial_normalized
+        for item in RmaRepository(db).items_of(case.id)
+        if item.serial_normalized
+    ]
+    pdf_bytes = rma_label_pdf(case.rma_number, case.client_name, serials, qr_url, copies=copies_n)
+    record_label_printed(db, user, case, copies=copies_n)
+    filename = f"sav-{case.rma_number}-J8165.pdf"
+    return Response(
+        pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/sav/dossiers/{case_id}/token/regenerate", name="rma_token_regenerate")
+async def rma_token_regenerate(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Régénère le lien public (cas d'usage ``regenerate_public_token``).
+
+    L'ancienne URL cesse de fonctionner. Le nouveau jeton n'est PAS repris dans
+    le message de retour : le lien complet ne s'affiche que sur la page du
+    dossier, derrière ``rma.view``.
+    """
+    loaded = await _load_for_action(request, db, "rma.edit")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    _form, user, case = loaded
+    try:
+        regenerate_public_token(db, user, case)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(
+        _detail_path(case_id),
+        msg="Lien public régénéré — les étiquettes déjà imprimées ne sont plus valides.",
+    )
+
+
+@router.post("/sav/dossiers/{case_id}/token/revoke", name="rma_token_revoke")
+async def rma_token_revoke(request: Request, case_id: int, db: Session = Depends(get_db)):
+    """Révoque le lien public (cas d'usage ``revoke_public_token``, idempotent)."""
+    loaded = await _load_for_action(request, db, "rma.edit")
+    if isinstance(loaded, RedirectResponse):
+        return loaded
+    _form, user, case = loaded
+    try:
+        revoke_public_token(db, user, case)
+    except RmaDomainError as exc:
+        return redirect_to(_detail_path(case_id), msg=str(exc))
+    return redirect_to(_detail_path(case_id), msg="Lien public révoqué — aucune URL n'est valide.")
