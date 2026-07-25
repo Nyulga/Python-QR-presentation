@@ -9,6 +9,7 @@ Couche architecturale : application.
 
 from app.application.utilisateurs.comptes import (
     changer_mot_de_passe,
+    changer_role_utilisateur,
     enregistrer_utilisateur,
     reinitialiser_mot_de_passe_utilisateur,
     supprimer_utilisateur,
@@ -16,6 +17,7 @@ from app.application.utilisateurs.comptes import (
 
 __all__ = [
     "changer_mot_de_passe",
+    "changer_role_utilisateur",
     "enregistrer_utilisateur",
     "reinitialiser_mot_de_passe_utilisateur",
     "supprimer_utilisateur",

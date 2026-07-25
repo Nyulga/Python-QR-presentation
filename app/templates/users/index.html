@@ -4,7 +4,7 @@
 {% set page_band_title_default = "Gestion utilisateurs" %}
 
 {%- block head -%}
-<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.3">
 {%- endblock -%}
 
 {% block content %}
@@ -13,7 +13,7 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <p>{{ ui_help("users.subtitle", "Créer, modifier les rôles et réinitialiser les mots de passe des utilisateurs.") }}</p>
+      <p>{{ ui_help("users.subtitle", "Créer des comptes, changer un rôle sans toucher au mot de passe, et réinitialiser les mots de passe.") }}</p>
     </div>
   </div>
 
@@ -47,7 +47,10 @@
             <label for="newRole">{{ ui_edit("users.role", "Rôle") }}</label>
             <select id="newRole" name="role">
               {% for role_option in roles %}
-                <option value="{{ role_option.name }}" {% if role_option.name == "operateur" %}selected{% endif %}>{{ role_option.name }}</option>
+                {# Seul un superadmin attribue le rôle superadmin (garde de /users/save). #}
+                {% if role_option.name != "superadmin" or role == "superadmin" %}
+                  <option value="{{ role_option.name }}" {% if role_option.name == "operateur" %}selected{% endif %}>{{ role_option.name }}</option>
+                {% endif %}
               {% endfor %}
             </select>
           </div>
@@ -80,9 +83,31 @@
               <tr>
                 <td style="font-weight:700;color:var(--ink)">{{ row.username }}</td>
                 <td>
-                  <span class="pg-chip {% if row.role == 'superadmin' %}pg-chip-blue{% elif row.role == 'admin' %}pg-chip-warn{% else %}pg-chip-gray{% endif %}">
-                    <span class="pg-chip-dot"></span>{{ row.role }}
-                  </span>
+                  {# Modifiable sauf : sa propre ligne (auto-enfermement), le dernier
+                     superadmin (anti-lockout), et un superadmin vu par un non-superadmin.
+                     Mêmes règles que les gardes de /users/change-role. #}
+                  {% set can_change_role = row.id != current_user_id
+                     and not (row.role == "superadmin" and superadmin_count <= 1)
+                     and not (row.role == "superadmin" and role != "superadmin") %}
+                  {% if can_change_role %}
+                    <form class="users-role-form" method="post" action="/users/change-role">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="user_id" value="{{ row.id }}">
+                      <label class="sr-only" for="role-{{ row.id }}">{{ ui_edit("users.role", "Rôle") }}</label>
+                      <select id="role-{{ row.id }}" name="role">
+                        {% for role_option in roles %}
+                          {% if role_option.name != "superadmin" or role == "superadmin" %}
+                            <option value="{{ role_option.name }}" {% if role_option.name == row.role %}selected{% endif %}>{{ role_option.name }}</option>
+                          {% endif %}
+                        {% endfor %}
+                      </select>
+                      <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">{{ ui_edit("users.change_role", "Changer") }}</button>
+                    </form>
+                  {% else %}
+                    <span class="pg-chip {% if row.role == 'superadmin' %}pg-chip-blue{% elif row.role == 'admin' %}pg-chip-warn{% else %}pg-chip-gray{% endif %}">
+                      <span class="pg-chip-dot"></span>{{ row.role }}
+                    </span>
+                  {% endif %}
                 </td>
                 <td>
                   {% if row.id != current_user_id and row.role != "superadmin" %}

@@ -101,7 +101,28 @@
   outline: none;
 }
 .users-reset-form input:focus { border-color: var(--info); }
-@media (max-width: 900px) { .users-grid { grid-template-columns: 1fr; } }
+.users-role-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.users-role-form select {
+  height: 36px;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  border: 1.5px solid var(--field-border);
+  border-radius: 8px;
+  background: var(--field-bg);
+  color: var(--text);
+  outline: none;
+}
+.users-role-form select:focus { border-color: var(--info); }
+@media (max-width: 900px) {
+  .users-grid { grid-template-columns: 1fr; }
+  .users-role-form { flex-direction: column; align-items: stretch; }
+}
 
 /* ── Extrait de settings\public_product_sheet.html ─────────────────────────────────────────────────── */
 .pps-grid { display:grid; grid-template-columns:320px 1fr; gap:22px; align-items:start; }

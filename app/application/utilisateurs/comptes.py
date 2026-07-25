@@ -24,6 +24,17 @@ def enregistrer_utilisateur(db: Session, username: str, password: str, role: str
     db.commit()
 
 
+def changer_role_utilisateur(db: Session, target_user_id: int, role: str) -> bool:
+    """Change le rôle d'un compte (gardes déjà tenues par la route), puis commit.
+
+    Retour : ``False`` si le compte a disparu entre-temps.
+    """
+    changed = UserRepository(db).update_role(target_user_id, role)
+    if changed:
+        db.commit()
+    return changed
+
+
 def reinitialiser_mot_de_passe_utilisateur(db: Session, target_user_id: int, new_password: str) -> None:
     """Réinitialise le mot de passe d'un autre compte (déjà validé), puis commit."""
     UserRepository(db).update_password(target_user_id, new_password)

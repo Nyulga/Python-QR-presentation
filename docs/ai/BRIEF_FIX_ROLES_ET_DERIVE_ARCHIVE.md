@@ -311,3 +311,274 @@ règle 2 laisse volontairement divergentes ; comment chacune des quatre gardes d
 tenue ; **tous** les écarts et décisions, même ceux qui vous semblent évidents ; les preuves
 (suite complète en un seul run, ciblés, `ruff`, `uv lock --check`) ; et la séquence de
 déploiement de §9.
+
+---
+
+## 10bis. NOTE DE LIVRAISON
+
+Version livrée **1.39.0**. Branche `fix/roles-archive-drift`, base `60404ba` (= `main`
+= v1.37.0). **Aucune migration Alembic** (conforme §3.4 : l'archive n'est pas gouvernée
+par Alembic).
+
+### 10.1 Règle d'arrêt du §2.2 — hypothèse CONFIRMÉE, deux fois
+
+**a) Reproduction en testcontainer**, faite AVANT d'écrire la moindre ligne de correctif
+(MariaDB 11.4.12, `sql_mode` = `STRICT_TRANS_TABLES,…`). Scénario : table principale avec
+`role ENUM('superadmin','admin','operateur')` → table d'archive créée par la logique
+d'AVANT (types recopiés verbatim) → `ALTER` de la seule principale en `VARCHAR(50)`
+(= migration `0021`) → `INSERT` d'un rôle sur mesure :
+
+```
+users.role         : varchar(50)          <- principale CONFORME
+users_archive.role : enum('superadmin','admin','operateur')   <- archive restée en arrière
+INSERT ... VALUES ('po','Manager')
+  -> DataError: (1265, "Data truncated for column 'role' at row 1")
+```
+
+C'est **l'erreur de production au caractère près**, y compris le fait qu'elle nomme la
+colonne `role` et donne l'illusion que la principale est en cause.
+
+**b) Confirmations production transmises par le PO** (les deux `SHOW CREATE TABLE`
+demandés) :
+
+| Colonne | Principale | Archive | Verdict |
+|---|---|---|---|
+| `users.role` | `varchar(50)` | `enum('superadmin','admin','operateur')` | **CONFIRMÉ — cause du 500** |
+| `quality_control_rules.procedure_pdf` | `longblob` | `blob` | **CONFIRMÉ ARMÉ** |
+
+⚠️ **Le second cas n'est donc pas « latent » mais ARMÉ en production** : un `blob` plafonne
+à 65 535 octets, et une procédure QC en PDF dépasse presque toujours 64 Ko. Aujourd'hui,
+sur le NAS, enregistrer une telle procédure échoue (ou tronque). Ce lot le répare, et le
+§6 le couvre par un test dédié (charge de 200 Ko relue à l'octet près).
+
+### 10.2 Politique de réconciliation réellement implémentée
+
+Tout est dans `scripts/setup_archive_backup.py`, dans l'ordre exigé par le §3.1 :
+
+| Règle | Implémentation | Lignes |
+|---|---|---|
+| 1 — jamais d'ENUM/SET | `_archive_type()` : `enum(...)`/`set(...)` → `varchar(255)`. Appliqué **à la création** (`col_defs`, l. 243), **à l'ajout de colonne** (l. 275) et **à la réconciliation** (l. 269) | `_archive_type` l. 161-170 |
+| 2 — jamais de rétrécissement | `_would_shrink()` : compare deux **capacités** ; si le type visé est plus étroit, la colonne est laissée large et la divergence journalisée (`keep`) | `_capacity` l. 190-221, `_would_shrink` l. 223-229, branche l. 284-290 |
+| 3 — sinon `MODIFY COLUMN` | `ALTER TABLE … MODIFY COLUMN <col> <type_principal> NULL` | l. 292-300 |
+| 4 — toujours `NULL` | Le `NULL` est dans le `MODIFY` (l. 297) comme dans le `CREATE` (l. 243) et le `ADD COLUMN` (l. 275) | — |
+
+**Le comparateur** (`_normalized_type`, l. 173-187) tolère : la casse, les espaces
+multiples, la **largeur d'affichage des entiers** (`int(11)` ≡ `int` — MariaDB la rend,
+MySQL 8 non), `integer` ≡ `int`, et un `character set` / `collate` accolé au type.
+**Idempotence prouvée** par un test dédié sur une table mêlant `int(11)`,
+`bigint unsigned`, `enum`, `varchar`, `longblob`, `datetime(6)` et `decimal(10,2)` :
+seconde exécution ⇒ **zéro `ALTER`**, types identiques avant/après, et la sortie affiche
+« Types réconciliés : aucun ».
+
+**La capacité** (`_capacity`) est un **ordre conservateur**, pas un compte d'octets exact :
+une seule échelle pour tous les types (`blob` 65 535, `longblob` 4 294 967 295,
+`varchar(n)` → n, `int` → 11, `bigint` → 20, `enum`/`set` → longueur de la plus longue
+valeur du vocabulaire). Elle ne sert qu'à répondre à **une** question : « ce changement
+peut-il tronquer de l'histoire déjà écrite ? ». Une seule échelle permet de bloquer aussi
+les changements **de famille** dangereux (archive `varchar(255)` → principale `int` serait
+un rétrécissement et est refusé), tout en autorisant les inoffensifs (`int` →
+`varchar(50)`).
+
+**Limite connue et assumée** : `_capacity` retourne `None` (donc « non comparable », donc
+`ALTER` appliqué) pour les types dont je ne sais pas ordonner la capacité — dates,
+`float`/`double`, et **`decimal(p,s)`** notamment. Un hypothétique `decimal(10,2)` →
+`decimal(5,2)` passerait donc sans garde-fou. Aucun cas de ce genre n'existe dans
+l'historique des migrations (les deux seuls changements de type sont ceux du §2.4), et le
+compte-rendu de §3.2 rend le geste visible. À rouvrir si une migration future touche un
+décimal.
+
+### 10.3 Colonnes laissées volontairement divergentes (règle 2)
+
+**Aucune, sur le schéma de production actuel.** Les deux seules dérives réelles
+(`users.role`, `quality_control_rules.procedure_pdf`) sont des **élargissements** : elles
+seront toutes deux réconciliées. La règle 2 est un garde-fou pour l'avenir, pas une
+exception d'aujourd'hui — elle est néanmoins couverte par un test (principale
+`varchar(50)` / archive `varchar(255)` contenant déjà une valeur de 200 caractères :
+l'archive reste en 255, la valeur survit, la divergence est nommée en sortie).
+
+**Une exception délibérée, à connaître** : la colonne de service `_archive_op` de chaque
+table d'archive reste un `ENUM('INSERT','UPDATE','DELETE')`. Elle n'est pas dérivée de la
+principale — son vocabulaire est figé par le script lui-même, pas par le métier, donc elle
+ne peut pas dériver. La réconciliation ne parcourt que les colonnes de la principale et ne
+la touche jamais.
+
+### 10.4 Comment chaque garde est tenue
+
+`app/web/routes/users.py`, route `users_change_role` (l. 103-165) :
+
+| Garde §5.2 | Tenue par | Ligne |
+|---|---|---|
+| 1 — rôle inconnu refusé | `new_role not in {r.name for r in RoleRepository(db).all()}` | l. 124-125 |
+| 2 — jamais son propre rôle | `target.id == user.id` → message clair, pas de 403 muet | l. 130-133 |
+| 3 — dernier superadmin non rétrogradable | logique existante **réutilisée** (`count_by_role`), pas réécrite ; rétrograder un superadmin **non-dernier reste autorisé** | l. 134-142 |
+| 4 — seul un superadmin ATTRIBUE `superadmin` | fermé sur les **deux** routes : `users_change_role` l. 150-152, `users_save` l. 78-82 | — |
+
+`session_version` est incrémentée dans `UserRepository.update_role`
+(`app/domain/repositories/user.py` l. 66-83), sur le patron exact de `update_password`.
+Vérifié **deux fois** dans les tests : par l'incrément en base, et fonctionnellement — un
+compte connecté rétrogradé **perd l'accès sans se déconnecter**.
+
+§5.3 (contournement de l'upsert) : `users_save` refuse désormais **tout compte superadmin
+existant** (l. 84-99), en s'alignant sur `users_reset_password` (l. 190). Test dédié : après
+la tentative, le rôle ET le **hachage de mot de passe** du superadmin visé sont inchangés.
+
+§5.4 : journal `warning` `role_changed actor=… target=… (id=…) from=… to=…` (l. 158-162).
+Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** dans la ligne.
+
+### 10.5 Écarts et décisions — TOUS, y compris les évidents
+
+1. **AJOUT d'une 5e garde (« 4bis »), à valider par le coordinateur.**
+   `users_change_role` refuse qu'un **non-superadmin modifie le rôle d'un superadmin**
+   (l. 143-149). Le brief ne la demande pas. Motif : le §5.3 fait refuser à `users_save`
+   toute modification d'un superadmin existant ; sans cette garde, le même acteur
+   non-superadmin obtiendrait par `/users/change-role` ce que `/users/save` vient de lui
+   refuser — exactement l'incohérence « deux chemins, deux règles » que le §5.3 corrige.
+   Sans conséquence aujourd'hui (`utilisateurs.gerer` est superadmin-only), décisive le
+   jour où la permission est déléguée. **Elle ne restreint pas le besoin PO** : un
+   superadmin rétrograde toujours un autre superadmin non-dernier. Facile à retirer (une
+   condition + un test) si le coordinateur la juge hors périmètre.
+
+2. **Ordre des gardes.** La garde 3 (anti-lockout) est évaluée **avant** les gardes
+   d'habilitation, pour que l'opérateur lise le message le plus informatif
+   (« dernier superadmin » plutôt que « pas les droits »). Sans cet ordre, la garde 3
+   serait inatteignable — donc intestable — puisque la 4bis la précéderait dans tous les
+   cas où elle pourrait jouer. Aucun effet sur ce qui est autorisé : seul le message change.
+
+3. **Test existant modifié** : `tests/test_roles_admin_ui.py::test_second_superadmin_can_be_demoted`
+   passait par `/users/save`, que le §5.3 ferme. Le **besoin métier vérifié est
+   identique** (rétrograder un superadmin quand il en reste un autre) ; le test emprunte
+   désormais la route dédiée, ET vérifie en plus que l'ancien chemin est bien refusé sans
+   effet. Aucun test supprimé ni affaibli dans tout le lot.
+
+4. **`/users/save` : l'ancienne garde « dernier superadmin » a disparu** — elle est
+   devenue inatteignable, le refus de tout superadmin existant la précédant et la couvrant
+   strictement. Le comportement observable est inchangé (le rôle n'est pas modifié) ; seul
+   le message diffère. `test_last_superadmin_cannot_be_demoted` passe sans modification.
+
+5. **Interface** : la pastille de rôle devient un sélecteur + bouton par ligne
+   (`app/templates/users/index.html`). Elle **reste une pastille de lecture** sur les
+   lignes que les gardes refuseraient de toute façon (sa propre ligne, le dernier
+   superadmin, un superadmin vu par un non-superadmin) — pas de bouton qui échoue.
+   L'option `superadmin` est masquée aux non-superadmins dans les **deux** sélecteurs
+   (création et liste) ; ce n'est qu'un miroir de l'interface, les routes restent seules
+   juges.
+
+6. **CSS** : ajout de `.users-role-form` dans `app/static/css/pages/settings.css` et
+   **bump du cache-buster** de `users/index.html` en `?v=2.0.3` (il était en `2.0.1`).
+   Sans ce bump, le navigateur d'un utilisateur existant servirait l'ancienne feuille et
+   le sélecteur s'afficherait non stylé — piège déjà rencontré sur ce projet.
+
+7. **Aucune recette navigateur locale** : pas de MySQL local sur ce poste, donc pas de
+   serveur applicatif à piloter. L'interface est vérifiée par le DOM effectivement rendu
+   dans les tests (présence du formulaire par ligne, absence du sélecteur sur les lignes
+   protégées, absence de l'option `superadmin` pour un non-superadmin). **La recette
+   visuelle reste à faire par le PO** au déploiement.
+
+8. **`ruff` : 4 erreurs préexistantes**, toutes dans `docs/build_*.py`
+   (`F841`, `E741`, 2 × `F401`) — fichiers **non touchés** par ce lot, non corrigés ici
+   (hors périmètre). Les fichiers du lot passent `ruff` sans aucune remarque.
+
+9. **Signature interne modifiée** : `_archive_columns` (noms seuls) devient
+   `_archive_column_types` (nom → type) — la réconciliation a besoin des types. Fonction
+   privée, aucun appelant hors du script.
+
+10. **Test d'intégration : conteneur MariaDB dédié au module.** Le script d'archive est
+    une étape **privilégiée** (`CREATE DATABASE`, DDL sur deux bases, `CREATE TRIGGER`) :
+    le compte applicatif de la fixture partagée `mariadb_engine` n'a pas ces droits. Le
+    module démarre donc son propre conteneur (via `start_mariadb_container`, même
+    stratégie d'attente) et s'y connecte en `root`. Coût : un démarrage de conteneur
+    supplémentaire (~20 s). Chaque test crée son **propre couple de bases** (suffixe
+    aléatoire) et le détruit : aucun état partagé, aucun conteneur d'autrui touché,
+    conforme au §8.
+
+11bis. **Alembic éteint les loggers applicatifs pour toute la session de tests — piège
+    déjà connu du dépôt, re-rencontré ici.** Mon test de journalisation était **vert
+    isolément, rouge en suite complète** (zéro enregistrement). Cause réelle, vérifiée
+    directement et non supposée :
+
+    ```
+    fileConfig('alembic.ini')  ->  logging.getLogger('app.web.routes.users').disabled : False -> True
+    ```
+
+    `alembic/env.py:21` appelle `fileConfig`, dont `disable_existing_loggers` vaut **True
+    par défaut** : tout test qui joue une migration désactive, pour le RESTE de la session,
+    chaque logger déjà créé à l'import. Mon fichier de test passe après eux dans l'ordre
+    alphabétique. C'est **exactement** le piège documenté dans
+    `tests/test_permission_resolver.py:53-60`, qui applique déjà le même correctif
+    (`logger.disabled = False`). En production l'application ne passe jamais par le
+    `fileConfig` d'Alembic. Le test réactive donc le logger, et pose en outre son handler
+    **sur le logger visé** plutôt que via `caplog` (qui dépend, lui, des handlers de la
+    racine). Assertion inchangée. **Piste de fond, hors périmètre** : passer
+    `disable_existing_loggers=False` dans `alembic/env.py` supprimerait la classe entière
+    de faux négatifs, au lieu de la contourner test par test.
+
+11ter. **Ma première assertion était trop faible — corrigé.** Le test se contentait de
+    `status_code == 303`, or **un refus de garde renvoie AUSSI 303** : un refus silencieux
+    aurait donc pu passer pour un succès, et l'absence de ligne de journal être imputée à
+    tort au mécanisme de capture (c'est la mauvaise piste que j'ai d'abord suivie). Le test
+    vérifie désormais **l'effet en base** (`role == "admin"`) en plus de la ligne de
+    journal. Les autres tests du fichier ne souffraient pas de ce défaut : ils vérifient
+    tous l'état en base après la redirection.
+
+11. **Marqueur `integration` explicite** sur `tests/test_archive_type_reconciliation.py` :
+    le hook `pytest_collection_modifyitems` classe par les fixtures MariaDB « racines »,
+    qu'un module à conteneur propre n'utilise pas — sans `pytestmark`, ces tests auraient
+    été comptés comme `unit` et lancés dans la boucle de dev rapide.
+
+### 10.6 Preuves
+
+| Preuve | Résultat |
+|---|---|
+| Reproduction de l'incident (avant correctif) | `1265 Data truncated for column 'role'` — cf. §10.1 |
+| `pytest tests/test_archive_type_reconciliation.py` | **7 / 7** (2 min 35, conteneur compris) |
+| `pytest tests/test_users_change_role.py` | **21 / 21** |
+| `pytest tests/test_roles_admin_ui.py tests/test_rbac_non_regression_matrix.py tests/test_users_change_role.py` | **137 / 137** |
+| `pytest tests/test_alembic_no_drift.py tests/test_users_change_role.py` (contexte « logger éteint » reconstitué) | **22 / 22** |
+| `ruff check tests/ app/ scripts/` | `All checks passed!` |
+| `ruff check .` | 4 erreurs **préexistantes** dans `docs/build_*.py` (écart 8) |
+| `uv lock --check` | OK, `apsys-qr-intranet 1.37.0 -> 1.39.0` |
+| **Suite complète, UN SEUL `uv run pytest` SANS `-m`** | **1806 / 1806, 0 échec, 0 erreur** (1 h 36 min 24 s) |
+
+**Sur la suite complète — trois passes, à déclarer honnêtement.** Les deux premières ont
+rendu **1805/1806**, sur le même test de journalisation (écarts 11bis et 11ter) : défaut de
+**mon test**, jamais du code livré. Seule la troisième passe, intégralement verte, est
+retenue comme preuve. Ce défaut était **invisible** en ciblé comme en
+`-m "unit and not slow"` — il ne se manifestait qu'après un test de migration Alembic dans
+la même session. C'est l'illustration exacte de la règle du §6 : la suite complète en un
+seul run n'est pas une formalité.
+
+**Mode d'exécution — écart de forme à déclarer.** Le §6 demande la suite complète « au
+premier plan ». Elle a bien été lancée en **un seul processus `uv run pytest`, sans aucun
+`-m`, sans découpage** — mais en tâche de fond, l'outillage de cette session plafonnant une
+commande au premier plan à 10 minutes, contre 1 h 36 pour la suite. La substance de la
+règle (un seul run, aucun filtre, aucun assemblage de résultats partiels) est tenue ; la
+sortie brute intégrale est conservée. Aucune couverture `-m concurrency` séparée n'est donc
+nécessaire : ces tests sont dans le run.
+
+### 10.7 Séquence de déploiement (§9) — à jouer par le PO
+
+La correction **n'a aucun effet tant que `archive-setup` n'a pas été rejoué** avec l'image
+reconstruite. Dans cet ordre, sans en sauter aucune :
+
+1. **Sauvegarde** de la base (et vérifier qu'elle est lisible avant d'aller plus loin).
+2. Archive du dépôt, extraction sur le NAS.
+3. **`docker compose --profile tools build`** — **le `--profile tools` n'est pas
+   optionnel** : sans lui l'image `archive-setup` n'est pas reconstruite, reste périmée,
+   et le script corrigé n'est jamais exécuté. Rien n'échoue, rien ne prévient : c'est
+   exactement le piège vécu le 21 juillet.
+4. `docker compose up -d`.
+5. **`docker compose --profile tools run --rm archive-setup`**, puis **relire sa sortie**.
+   Elle doit nommer explicitement les colonnes réconciliées ; attendu sur le NAS :
+   ```
+   Types réconciliés (2) :
+     ~ users_archive.role : enum('superadmin','admin','operateur') -> varchar(50)
+     ~ quality_control_rules_archive.procedure_pdf : blob -> longblob
+   ```
+   Si cette sortie annonce « aucun », **le build n'a pas pris** (retour à l'étape 3).
+6. **Recette, le geste qui a échoué** : créer un compte avec le rôle `Manager` — et,
+   tant qu'à faire, **enregistrer une procédure QC en PDF de plus de 64 Ko** (second cas,
+   armé lui aussi).
+7. Recette d'interface : sur `/users`, changer le rôle d'un compte **sans saisir de mot de
+   passe** ; vérifier que la personne visée est bien déconnectée de sa session en cours.
+
+**Zéro migration** : pas de `migrate upgrade` dans cette séquence.
