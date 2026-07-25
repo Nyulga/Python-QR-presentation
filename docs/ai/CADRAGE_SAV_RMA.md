@@ -79,6 +79,11 @@ permission `rma.*`/`sav.*`, aucune pièce jointe SAV, aucune consultation client
 | **S5** | Consultation client (selon D3) : projection miroir + page `/r/{token}` sur l'app publique, filtrage strict des champs/commentaires client | S4 |
 | **S6** | Contrat serveur mobile : scan → créer/ajouter à un RMA, réception (état esthétique, accessoires), upload photos multipart, capacités de session — puis volet Kotlin par le DUO MOBILE (hors périmètre backend) | S2 (+S4 pour scan étiquette) |
 | **S7** | Recette transverse (scénario d'acceptation §27 mission bout en bout) + doc FR complète (matrice transitions, diagramme cycle de vie, procédures) | tous |
+| **S8** | Canal d'entrée client AUTHENTIFIÉ (décision **D9**, 2026-07-25) : écran « demander un SAV » dans le portail client, table de dépôt dans la base portail, relève côté intranet dans la boîte « Demandes SAV », interrupteur d'activation dans les Réglages (éteint par défaut) | **S5** (réutilise la machinerie de projection) |
+
+S3 a été DÉCOUPÉ à l'exécution en **S3a** (noyau web : liste, création, détail, produits, cycle de
+vie — v1.35.0) et **S3b** (réception/diagnostic, commentaires, pièces jointes, liste des demandes
+et conversion manuelle — v1.37.0).
 
 Tests : exigés DANS chaque lot (pas un lot à part) + recette S7. Versions : un bump mineur au
 premier lot puis patchs par lot (numéros fixés aux briefs selon l'état de main).
@@ -138,3 +143,39 @@ dans le QR ; migrations réversibles ; doc FR.
   Pas de format A5/A6 unitaire en v1 (non demandé).
 - **D7 — Suppression pièces jointes : LOGIQUE** (flag + audit), jamais physique en v1.
 - **D8 — Réception : statut au dossier, dates/état esthétique/accessoires par item.**
+
+### D9 — Canal d'entrée client : PORTAIL AUTHENTIFIÉ (décision PO 2026-07-25)
+
+**Complète et restreint D2.** Le formulaire public anonyme `/sav` reste **définitivement
+éteint** (`public_sav_enabled` = `False` par défaut, et l'app publique n'inclut même pas ce
+routeur). Le canal d'entrée client sera l'**espace portail authentifié** :
+
+1. **Qui** — uniquement un client connecté au portail. Identité connue, déjà rattachée à une
+   fiche client ; on peut ne lui proposer que les séries qui lui appartiennent. Aucune saisie
+   anonyme, donc aucune surface à spam.
+2. **Comment ça remonte — AUCUNE API.** L'app publique n'a et n'aura **jamais** accès à la base
+   intranet : c'est l'invariant de sécurité du système. Le portail écrit la demande dans une
+   **table de dépôt de la base portail** (`apsys_qr_portal`) ; l'intranet, qui a déjà un pied
+   dans cette base (création/révocation des accès portail, auto-grant post-synchro), la
+   **relève** et l'affiche dans la boîte « Demandes SAV ». Pas de port ouvert, pas d'endpoint
+   intranet exposé.
+3. **Aucune création automatique de dossier.** Une demande déposée ne réserve AUCUN numéro RMA.
+   `convert_demande_to_case` n'a qu'un seul appelant : la route POST de conversion, derrière
+   CSRF + `rma.create`. Le numéro n'est alloué qu'au clic d'un humain qui a choisi le client.
+   **Invariant à ne jamais casser** (exigence PO explicite).
+4. **Retour d'information vers le client** — par la **synchro à sens unique** existante
+   (intranet → miroir), comme les fiches produit : statut, dates, et **uniquement les
+   commentaires marqués « Visible par le client »**. Diagnostics, commentaires internes et nom
+   du technicien ne sont **pas copiés du tout** — ils n'existent pas côté public.
+5. **Éteint par défaut, activable par le PO** : interrupteur dans les Réglages (patron des
+   réglages portail, gouvernés depuis l'intranet). Tant qu'il est décoché, aucun bouton
+   n'apparaît dans le portail.
+6. **Ordonnancement** : lot **S8**, APRÈS S5 — S5 construit la machinerie de projection d'un
+   dossier vers le client ; la faire avant reviendrait à écrire deux fois la même plomberie.
+   Surface où un client ÉCRIT dans le système ⇒ revue de niveau 3.
+
+Corollaire acté le même jour : **le rôle opérateur doit détenir `rma.view_internal_comments`**
+(ses notes d'atelier sont internes par défaut ; sans ce droit il ne relit pas ce qu'il écrit).
+À cocher dans `/admin/roles` sur les installations existantes ; le défaut du code sera aligné en
+S7. Et le **garde anti-double-conversion** (une demande déjà convertie ne l'est plus) doit être
+posé **avant** l'ouverture du canal, donc au plus tard en S8.
