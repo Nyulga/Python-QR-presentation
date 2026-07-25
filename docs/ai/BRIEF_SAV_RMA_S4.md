@@ -391,8 +391,16 @@ et ne publie rien, ce qui est l'état normal jusqu'à S5.
   `tests/test_architecture_garde_fous.py` : **240 passed** en 2,97 s (allowlist du
   garde-fou toujours **vide** : aucune transaction dans les nouvelles routes).
   `tests/test_labels_geometry.py` : **53 passed**.
-- **Suite complète** — `uv run pytest`, **UN SEUL run, SANS `-m`**, aucun découpage :
-  <!-- RESULTAT_SUITE_COMPLETE -->
+- **Suite complète** — `uv run pytest`, **UN SEUL run, SANS `-m`**, aucun découpage,
+  aucun écart à déclarer sur ce point :
+  **`1821 passed, 1 warning in 5834.61s (1:37:14)`** — **0 échec, 0 skip**.
+  Docker était disponible : les tests `integration` et `concurrency` ont donc bien
+  été joués dans ce run (aucun skip), il n'y a pas eu à couvrir `-m concurrency`
+  séparément. Le compte confirme l'absence de régression : **1778** (baseline S3b,
+  cf. note de livraison S3b) **+ 43 nouveaux** (29 `test_rma_public_token_s4` + 14
+  `test_rma_label_pdf_s4`) **= 1821**. L'unique avertissement est celui,
+  préexistant, de `conftest_mariadb` (« Module already imported so cannot be
+  rewritten »), sans rapport avec ce lot.
 - **`ruff`** — `uv run --extra dev python -m ruff check app/ tests/` → *All checks
   passed!* (⚠️ `ruff` n'est pas installé dans le venv par défaut de ce worktree, il
   faut l'extra `dev` : `uv run --extra dev python -m ruff check …`).
