@@ -29,7 +29,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.domain.models import (
     RmaAttachment,
@@ -438,12 +438,115 @@ class RmaRepository:
         """Pieces jointes d'un dossier ; les supprimees sont EXCLUES par defaut.
 
         Charge le binaire : reserve aux usages qui en ont besoin. Une liste
-        d'apercu (S3) passera par une projection sans ``content``.
+        d'apercu (S3) passe par ``attachments_preview`` (sans ``content``).
         """
         query = select(RmaAttachment).where(RmaAttachment.rma_case_id == case_id)
         if not include_deleted:
             query = query.where(RmaAttachment.deleted_at.is_(None))
         return list(self.db.execute(query.order_by(RmaAttachment.id)).scalars())
+
+    def attachments_preview(
+        self, case_id: int, *, include_deleted: bool = False
+    ) -> list[dict[str, object]]:
+        """Apercu des pieces jointes SANS le binaire (lot S3b).
+
+        INVARIANT : le ``content`` (LONGBLOB, jusqu'a 20 Mo par piece) ne doit
+        JAMAIS transiter par une liste. La projection ne SELECT que les colonnes
+        d'affichage ; le binaire n'existe que sur le chemin de telechargement
+        (``get_attachment_content``). Lecture seule.
+        """
+        query = select(
+            RmaAttachment.id,
+            RmaAttachment.rma_item_id,
+            RmaAttachment.filename,
+            RmaAttachment.content_type,
+            RmaAttachment.size_bytes,
+            RmaAttachment.kind,
+            RmaAttachment.visibility,
+            RmaAttachment.uploaded_by_username,
+            RmaAttachment.created_at,
+        ).where(RmaAttachment.rma_case_id == case_id)
+        if not include_deleted:
+            query = query.where(RmaAttachment.deleted_at.is_(None))
+        return [
+            {
+                "id": row.id,
+                "rma_item_id": row.rma_item_id,
+                "filename": row.filename,
+                "content_type": row.content_type,
+                "size_bytes": row.size_bytes,
+                "kind": row.kind,
+                "visibility": row.visibility,
+                "uploaded_by": row.uploaded_by_username,
+                "created_at": row.created_at,
+            }
+            for row in self.db.execute(query.order_by(RmaAttachment.id))
+        ]
+
+    def find_attachment(self, case_id: int, attachment_id: int) -> RmaAttachment | None:
+        """Piece jointe d'UN dossier donne, ou ``None`` (lot S3b).
+
+        ANTI-IDOR : le dossier fait partie du critere, il n'est pas verifie apres
+        coup — une piece d'un autre dossier est introuvable par construction.
+        Les pieces supprimees logiquement sont EXCLUES (une piece supprimee
+        n'est plus ni telechargeable ni re-supprimable).
+
+        Le binaire est DIFFERE (``defer``) : ce getter sert les chemins qui n'ont
+        pas besoin du contenu (suppression). Le telechargement passe par
+        ``get_attachment_content``.
+        """
+        return self.db.execute(
+            select(RmaAttachment)
+            .options(defer(RmaAttachment.content))
+            .where(
+                (RmaAttachment.id == attachment_id)
+                & (RmaAttachment.rma_case_id == case_id)
+                & RmaAttachment.deleted_at.is_(None)
+            )
+        ).scalar_one_or_none()
+
+    def get_attachment_content(
+        self, case_id: int, attachment_id: int
+    ) -> tuple[bytes, str, str | None] | None:
+        """Binaire + type + nom d'une piece jointe d'UN dossier, ou ``None``.
+
+        Equivalent RMA de ``DeliveryNoteRepository.get_photo``, avec le dossier
+        DANS le critere (anti-IDOR, cf. ``find_attachment``) et l'exclusion des
+        pieces supprimees logiquement.
+
+        Le ``content_type`` renvoye est celui STOCKE (deduit des magic bytes a
+        l'upload par le cas d'usage S2) : jamais devine depuis le nom de fichier.
+        """
+        row = self.db.execute(
+            select(
+                RmaAttachment.content,
+                RmaAttachment.content_type,
+                RmaAttachment.filename,
+            ).where(
+                (RmaAttachment.id == attachment_id)
+                & (RmaAttachment.rma_case_id == case_id)
+                & RmaAttachment.deleted_at.is_(None)
+            )
+        ).one_or_none()
+        if row is None or not row.content:
+            return None
+        return bytes(row.content), (row.content_type or "application/octet-stream"), row.filename
+
+    def find_comment(self, case_id: int, comment_id: int) -> RmaComment | None:
+        """Commentaire d'UN dossier donne, ou ``None`` (lot S3b).
+
+        Meme garde anti-IDOR que ``find_attachment`` : le dossier est dans le
+        critere. Les commentaires deja supprimes sont EXCLUS (la suppression
+        logique reste idempotente cote cas d'usage ; ici elle est simplement
+        sans objet).
+        """
+        return self.db.execute(
+            select(RmaComment).where(
+                (RmaComment.id == comment_id)
+                & (RmaComment.rma_case_id == case_id)
+                & RmaComment.deleted_at.is_(None)
+            )
+        ).scalar_one_or_none()
 
     def has_other_active_case_for_serial(
         self, serial_normalized: str, *, exclude_case_id: int | None = None

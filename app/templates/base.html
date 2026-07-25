@@ -96,6 +96,13 @@
               </span>
               <span>{{ ui_edit("nav.rma", "SAV") }}</span>
             </a>
+            {# Lot S3b : demandes du formulaire public /sav, à convertir en dossiers. #}
+            <a href="/sav/demandes" class="nav-item {% if request.url.path.startswith('/sav/demandes') %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">inbox</span>
+              </span>
+              <span>{{ ui_edit("nav.rma_demandes", "Demandes SAV") }}</span>
+            </a>
             {% endif %}
 
             {# Historique Legacy : consultation lecture seule, tous rôles connectés. #}
