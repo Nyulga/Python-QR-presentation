@@ -1,5 +1,5 @@
 """Autres documents PDF : fiche de fin de fabrication (A4 recapitulatif) et
-etiquette(s) de bundle Avery J8165.
+etiquette(s) Avery J8165 (bundle logistique, colis de retour SAV).
 
 La fiche de fin de fabrication est un recapitulatif **groupe par famille**
 (dans l'esprit "une feuille par famille" du classeur Excel historique), avec le
@@ -378,6 +378,103 @@ def bundle_label_pdf(
         if label:
             pdf.drawString(text_x, cell_bottom + J8165_CELL_H - 34 * mm, f"Cmd: {str(label)[:23]}")
         pdf.drawString(text_x, cell_bottom + 14 * mm, f"{item_count} produit(s)")
+
+    pdf.showPage()
+    pdf.save()
+    return buffer.getvalue()
+
+
+# --- Etiquette de dossier SAV (colis de retour) -----------------------------
+# Meme planche J8165 que le bundle, mise en page differente : le NUMERO RMA
+# occupe une bande HAUTE pleine largeur (c'est ce qu'un humain lit sur le carton,
+# et "RMA-AAAA-XXXXXX" ne tient pas dans la colonne etroite du gabarit bundle),
+# le QR et les informations client/series se partagent la bande BASSE.
+_RMA_LABEL_MARGIN = 6 * mm
+_RMA_LABEL_QR_SIZE = 34 * mm
+# Au-dela, les series ne sont plus listees : on affiche "+N" plutot que de
+# deborder du gabarit (une etiquette qui deborde est une etiquette illisible).
+# 5 series + la ligne "+N" tiennent au-dessus de la marge basse de 6 mm :
+#   client 40,7 mm -> "Serie(s) :" 34,7 -> 5 lignes de 4,2 -> 13,7 -> "+N" 9,5.
+_RMA_LABEL_MAX_SERIALS = 5
+
+
+def rma_label_pdf(
+    rma_number: str,
+    client_name: str,
+    serials: list[str] | None,
+    qr_url: str,
+    copies: int = 1,
+) -> bytes:
+    """Planche Avery J8165 : etiquette(s) de colis de retour SAV.
+
+    Contenu : le numero ``RMA-AAAA-XXXXXX`` en evidence, le nom du client, les
+    numeros de serie du dossier (tronques en "+N" au-dela de six) et le QR de
+    ``qr_url``.
+
+    ``qr_url`` doit etre l'URL PUBLIQUE A JETON du dossier (``.../r/{jeton}``).
+    Elle ne contient JAMAIS de numero de serie : le QR encode le jeton opaque,
+    jamais une donnee metier (acquis du LOT 4, anti-enumeration). L'appelant est
+    responsable de la construire ; une URL vide leve ``ValueError`` plutot que de
+    produire une etiquette au QR mort, qui serait collee sur un carton sans que
+    personne ne s'en apercoive.
+    """
+    clean_url = str(qr_url or "").strip()
+    if not clean_url:
+        raise ValueError("rma_label_pdf : URL publique vide (QR mort interdit).")
+
+    serials = [str(s) for s in (serials or []) if str(s or "").strip()]
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    page_height = A4[1]
+    per_page = J8165_COLS * J8165_ROWS
+    total = max(1, min(int(copies or 1), per_page))
+
+    for slot in range(total):
+        col = slot % J8165_COLS
+        row = slot // J8165_COLS
+        cell_left = J8165_COL0 + col * J8165_COL_PITCH
+        cell_bottom = page_height - (J8165_ROW0_TOP + row * J8165_ROW_PITCH) - J8165_CELL_H
+
+        text_left = cell_left + _RMA_LABEL_MARGIN
+        full_width = J8165_CELL_W - 2 * _RMA_LABEL_MARGIN
+
+        # Bande HAUTE : nature du colis puis numero de dossier, pleine largeur.
+        pdf.setFillGray(0)
+        pdf.setFont("Helvetica", 10)
+        pdf.drawString(text_left, cell_bottom + J8165_CELL_H - 9 * mm, "RETOUR SAV")
+        pdf.setFont("Helvetica-Bold", 20)
+        pdf.drawString(
+            text_left,
+            cell_bottom + J8165_CELL_H - 19 * mm,
+            _truncate_to_width(pdf, rma_number, "Helvetica-Bold", 20, full_width),
+        )
+
+        # Bande BASSE, colonne gauche : le QR (jeton opaque).
+        draw_qr(pdf, clean_url, text_left, cell_bottom + _RMA_LABEL_MARGIN, _RMA_LABEL_QR_SIZE)
+
+        # Bande BASSE, colonne droite : client puis series.
+        info_x = text_left + _RMA_LABEL_QR_SIZE + _RMA_LABEL_MARGIN
+        info_width = cell_left + J8165_CELL_W - _RMA_LABEL_MARGIN - info_x
+        line_y = cell_bottom + J8165_CELL_H - 27 * mm
+        pdf.setFont("Helvetica-Bold", 11)
+        pdf.drawString(
+            info_x, line_y, _truncate_to_width(pdf, client_name, "Helvetica-Bold", 11, info_width)
+        )
+
+        if serials:
+            line_y -= 6 * mm
+            pdf.setFont("Helvetica", 8)
+            pdf.drawString(info_x, line_y, "Serie(s) :")
+            shown = serials[:_RMA_LABEL_MAX_SERIALS]
+            for serial in shown:
+                line_y -= 4.2 * mm
+                pdf.drawString(
+                    info_x, line_y, _truncate_to_width(pdf, serial, "Helvetica", 8, info_width)
+                )
+            remaining = len(serials) - len(shown)
+            if remaining > 0:
+                line_y -= 4.2 * mm
+                pdf.drawString(info_x, line_y, f"+{remaining}")
 
     pdf.showPage()
     pdf.save()

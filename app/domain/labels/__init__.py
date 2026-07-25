@@ -7,7 +7,8 @@ Le contenu est decoupe par responsabilite :
 - ``fonts``      : enregistrement des polices (Liberation Sans / repli Helvetica) ;
 - ``serials``    : preparation des donnees d'etiquette (affiche == encode) ;
 - ``renderer``   : rendu de la planche serie L6008 ;
-- ``documents``  : fiche de fin de fabrication + etiquette bundle J8165 ;
+- ``documents``  : fiche de fin de fabrication + etiquettes J8165 (bundle
+                   logistique, colis de retour SAV) ;
 - ``validation`` : controles de non-regression (sans reportlab).
 
 Les fonctions publiques historiques restent importables a l'identique
@@ -25,6 +26,7 @@ __all__ = [
     "manufacturing_finish_sheet_pdf",
     "delivery_note_pdf",
     "bundle_label_pdf",
+    "rma_label_pdf",
 ]
 
 if TYPE_CHECKING:  # pragma: no cover - aides au typage uniquement
@@ -32,6 +34,7 @@ if TYPE_CHECKING:  # pragma: no cover - aides au typage uniquement
         bundle_label_pdf,
         delivery_note_pdf,
         manufacturing_finish_sheet_pdf,
+        rma_label_pdf,
     )
     from app.domain.labels.renderer import serial_labels_pdf
 
@@ -42,7 +45,12 @@ def __getattr__(name: str) -> Any:
         from app.domain.labels.renderer import serial_labels_pdf
 
         return serial_labels_pdf
-    if name in ("manufacturing_finish_sheet_pdf", "delivery_note_pdf", "bundle_label_pdf"):
+    if name in (
+        "manufacturing_finish_sheet_pdf",
+        "delivery_note_pdf",
+        "bundle_label_pdf",
+        "rma_label_pdf",
+    ):
         from app.domain.labels import documents
 
         return getattr(documents, name)

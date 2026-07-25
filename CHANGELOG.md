@@ -93,6 +93,43 @@ jamais la forme des colonnes ni la base d'archive. La base annonçait
 **Déploiement** : la correction n'a d'effet qu'après avoir **rejoué
 `archive-setup`** avec l'image reconstruite — build **`--profile tools`**
 obligatoire, sinon l'image reste périmée et ne corrige rien en silence.
+## 1.38.0
+
+**feat(sav) : lot S4 — étiquette J8165 du dossier SAV et maîtrise du lien
+public (régénération / révocation).**
+
+Le dossier SAV reçoit son **support physique** (une étiquette à coller sur le
+carton de retour) et son **adresse publique maîtrisée**. **Zéro migration** : le
+schéma `0024` porte déjà `rma_cases.public_token` (nullable, unique) et
+`rma_events.event_type` est un VARCHAR libre. Aucune permission nouvelle.
+
+- **Étiquette PDF** `GET /sav/dossiers/{id}/label.pdf` (permission
+  `rma.print_label`, `copies` borné à [1, 8]) : planche Avery **J8165**, générée
+  par `rma_label_pdf` sur le même gabarit que l'étiquette de bundle. Elle porte
+  le numéro `RMA-AAAA-XXXXXX` en évidence, le nom du client, les numéros de
+  série (tronqués en « +N » au-delà de cinq) et le **QR du jeton opaque**.
+- **Maîtrise du lien public** (`rma.edit`) :
+  `POST …/token/regenerate` écrit une nouvelle valeur — **l'ancienne URL cesse
+  de fonctionner** — et `POST …/token/revoke` remet la colonne à `NULL` (plus
+  aucune URL valide, geste **idempotent**). Régénérer après révocation redonne un
+  lien. Aucun de ces gestes n'est bloqué sur un dossier clôturé : couper l'accès
+  client après clôture est précisément le cas d'usage.
+- **Jamais d'étiquette au QR mort** : sur un dossier révoqué, la route
+  d'impression **refuse** avec un message explicite — elle ne régénère pas en
+  douce (le PO aurait révoqué pour rien) et ne produit pas de PDF pointant sur
+  une URL tronquée.
+- **Le jeton ne fuit pas** : deux nouveaux types d'événement
+  (`token.regenerated`, `token.revoked`) journalisent le **geste et son auteur**,
+  jamais la valeur du jeton — ni dans les métadonnées, ni dans un message de
+  flash, ni dans un log. Le lien complet ne s'affiche que sur la page du dossier,
+  derrière `rma.view`.
+- **UI** : panneau « Lien public & étiquette » sur le détail — URL copiable ou
+  mention « Lien public révoqué », bouton d'impression (désactivé tant que le
+  lien est révoqué) et boutons Régénérer / Révoquer avec confirmation.
+- ⚠️ **Le QR pointe vers `/r/{jeton}`, page livrée en S5** : jusque-là, scanner
+  une étiquette donne un **404**. C'est assumé — une étiquette collée sur un
+  carton ne se ré-imprime pas quand la page arrive. **Recommandation : ne pas
+  imprimer d'étiquettes de production avant S5.**
 
 ## 1.37.0
 
