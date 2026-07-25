@@ -215,6 +215,12 @@ EVENT_COMMENT_ADDED = "comment.added"
 EVENT_ATTACHMENT_ADDED = "attachment.added"
 EVENT_ATTACHMENT_REMOVED = "attachment.removed"
 EVENT_LABEL_PRINTED = "label.printed"
+# Maîtrise du LIEN PUBLIC (lot S4). Ces deux faits sont journalisés SANS jamais
+# consigner la valeur du jeton (ni l'ancienne ni la nouvelle) : le journal d'un
+# dossier est lisible par tout porteur de ``rma.view``, il ne doit pas contenir
+# la clé d'accès publique. Seuls le geste et son auteur y figurent.
+EVENT_TOKEN_REGENERATED = "token.regenerated"
+EVENT_TOKEN_REVOKED = "token.revoked"
 EVENT_CASE_CLOSED = "case.closed"
 EVENT_CASE_CANCELLED = "case.cancelled"
 EVENT_CASE_REOPENED = "case.reopened"
@@ -233,6 +239,8 @@ EVENT_TYPES: tuple[str, ...] = (
     EVENT_ATTACHMENT_ADDED,
     EVENT_ATTACHMENT_REMOVED,
     EVENT_LABEL_PRINTED,
+    EVENT_TOKEN_REGENERATED,
+    EVENT_TOKEN_REVOKED,
     EVENT_CASE_CLOSED,
     EVENT_CASE_CANCELLED,
     EVENT_CASE_REOPENED,
@@ -252,6 +260,8 @@ EVENT_LABELS: dict[str, str] = {
     EVENT_ATTACHMENT_ADDED: "Pièce jointe ajoutée",
     EVENT_ATTACHMENT_REMOVED: "Pièce jointe supprimée",
     EVENT_LABEL_PRINTED: "Étiquette générée",
+    EVENT_TOKEN_REGENERATED: "Lien public régénéré",
+    EVENT_TOKEN_REVOKED: "Lien public révoqué",
     EVENT_CASE_CLOSED: "Dossier clôturé",
     EVENT_CASE_CANCELLED: "Dossier annulé",
     EVENT_CASE_REOPENED: "Dossier rouvert",

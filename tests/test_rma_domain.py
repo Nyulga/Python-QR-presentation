@@ -142,9 +142,11 @@ def test_types_d_evenements_couvrent_les_faits_de_la_mission():
     # Création, modification infos, ajout/retrait produit, changement statut,
     # changement priorité, affectation, réception, diagnostic, commentaire,
     # pièce jointe ajoutée/supprimée, étiquette générée, clôture, annulation,
-    # réouverture — 16 faits.
-    assert len(constants.EVENT_TYPES) == 16
-    assert len(set(constants.EVENT_TYPES)) == 16
+    # réouverture — 16 faits ; + lien public régénéré / révoqué (S4) = 18.
+    assert len(constants.EVENT_TYPES) == 18
+    assert len(set(constants.EVENT_TYPES)) == 18
+    assert constants.EVENT_TOKEN_REGENERATED in constants.EVENT_TYPES
+    assert constants.EVENT_TOKEN_REVOKED in constants.EVENT_TYPES
 
 
 # ---------------------------------------------------------------------------

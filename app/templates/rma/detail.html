@@ -321,6 +321,70 @@
     </div>
   </div>
 
+  {# ── Lien public & étiquette (lot S4) ──
+       Seul endroit de l'application où le jeton s'affiche (derrière rma.view).
+       Il ne passe ni par le journal, ni par un message de flash. ⚠️ Le QR de
+       l'étiquette porte l'URL DÉFINITIVE : la page /r/{jeton} n'arrive qu'en
+       S5, donc jusque-là un scan donne un 404 — c'est assumé (une étiquette
+       collée sur un carton ne se ré-imprime pas). #}
+  <div class="ds-panel" style="margin-bottom:16px">
+    <div class="ds-panel-head">
+      <span class="ds-panel-head-title">Lien public &amp; étiquette</span>
+    </div>
+    <div class="ds-panel-row">
+      {% if public_url %}
+        <p class="ds-muted-sm" style="margin:0 0 6px">Adresse publique du dossier (encodée dans le QR de l'étiquette)</p>
+        <p style="margin:0 0 12px"><code style="word-break:break-all">{{ public_url }}</code></p>
+      {% else %}
+        <p class="ds-muted-sm" style="margin:0 0 12px">Lien public révoqué — aucune URL valide.</p>
+      {% endif %}
+
+      <div class="bugs-actions-split">
+
+        {# Étiquette PDF — désactivée tant que le lien est révoqué (QR mort interdit) #}
+        {% if user_can("rma.print_label") %}
+          <form method="get" action="/sav/dossiers/{{ case.id }}/label.pdf" class="bugs-action-block">
+            <label>Étiquettes à imprimer (planche Avery J8165, 8 par page)</label>
+            <input type="number" name="copies" value="1" min="1" max="8"
+                   {% if not public_url %}disabled{% endif %}>
+            <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit"
+                    {% if not public_url %}disabled{% endif %}>
+              <span class="material-symbols-rounded" aria-hidden="true">label</span>
+              Étiquette PDF (J8165)
+            </button>
+            {% if not public_url %}
+              <p class="ds-muted-sm" style="margin:6px 0 0">Régénérez le lien public avant d'imprimer.</p>
+            {% endif %}
+          </form>
+        {% endif %}
+
+        {# Maîtrise du lien : les deux gestes cassent les étiquettes déjà collées #}
+        {% if user_can("rma.edit") %}
+          <div class="bugs-action-block">
+            <label>Maîtrise du lien public</label>
+            <p class="ds-muted-sm" style="margin:0 0 8px">
+              Régénérer déplace l'adresse ; révoquer la supprime. Dans les deux cas,
+              les étiquettes déjà imprimées cessent de fonctionner.
+            </p>
+            <div class="bugs-actions-grid" style="padding:0">
+              <form method="post" action="/sav/dossiers/{{ case.id }}/token/regenerate"
+                    data-confirm="Régénérer le lien public ? Les étiquettes déjà imprimées ne fonctionneront plus.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit">Régénérer</button>
+              </form>
+              <form method="post" action="/sav/dossiers/{{ case.id }}/token/revoke"
+                    data-confirm="Révoquer le lien public ? Le client n'aura plus aucune adresse valide.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">Révoquer</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
   {# ── (c) Journal d'événements (lecture) ── #}
   <div class="ds-panel" style="margin-bottom:16px">
     <div class="ds-panel-head"><span class="ds-panel-head-title">Journal</span></div>
