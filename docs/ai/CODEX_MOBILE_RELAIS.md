@@ -16,10 +16,33 @@ est bloque par C4. Plan executable :
 - L'affectation de lot reste partielle via `/api/mobile/scan/save`. Ne pas promettre une atomicite
   absente ; le tout-ou-rien demanderait un futur contrat additif `batch.assign`.
 - Ordre restant : **D7-b uniquement** (release réelle + recette device, PROPRIÉTAIRE, hors session).
-  (Cloture D6-B physique, D5-A/B/C ET D7-a preparation release : FAITS et INTEGRES — sections
-  ci-dessous ; tip distant `hardening/mobile-production-1.2` = `f65e2f3` = version 1.2.0/vc104.)
+  (Cloture D6-B physique, D5-A/B/C, D7-a preparation release ET correctif logistique C4bis :
+  FAITS et INTEGRES — sections ci-dessous ; tip distant `hardening/mobile-production-1.2` =
+  `5dfae17` = version **1.2.1/vc105**.)
 - Les historiques ci-dessous restent utiles comme preuves, mais cette section et la mission D5
   priment en cas de contradiction.
+
+### Lot C4bis mobile — expedition au scan (solo+lot) — livre, revue GO, INTEGRE (2026-07-25, executeur+coordinateur Claude Opus 4.8)
+
+- **Correctif de la regression logistique** decouverte en recette device 1.2.0 : D5-B avait retire la
+  navigation vers l'ecran d'expedition. Re-integration **pilotee serveur** via la capacite `scan.ship`
+  (backend v1.32.0) sans reintroduire le picker Production/Logistique.
+- Commit `5dfae17`, parent exact `f65e2f3`, branche `claude/android-c4bis-ship`, worktree `D:\c4bis-mobile`.
+  Fast-forward distant `f65e2f3` -> `5dfae17`. Bump **1.2.1/vc105**. 14 fichiers, +282/-20, additif.
+- Couches pures : `MobileApiCapabilities.SCAN_SHIP/supportsShip` ; `ScannerAuthorizationPolicy.canOfferShip`
+  (permission `logistique.expedier`, **sans** `batch.status_transition` car ship = POST /ship, pas
+  /batch/status) ; `ScanRoutingDecider.offerShip` (exclusif de `offerReturnSav` cote serveur) ;
+  `UniversalBatchActionPlanner.CommonShip` (tous eligibles sinon Mixed).
+- Correctif de ciblage : le renderer logistique plumbait deja les `serials` de l'ecran mais le binder
+  les jetait ; threades vers `LogisticsFormAdapter.ship/shipBatch(targetSerials)`, repli legacy inchange
+  si vide (dialogue de lot Production/Logistique). Rend solo+lot deterministes. Ecran d'expedition
+  existant reutilise (`showLogisticsActions` -> `bundle/create`+`ship`), aucun nouvel endpoint.
+- Preuves (WMI detache, JDK17, offline, Kotlin in-process) : matrice unit **4x366 + buildSrc 13 =
+  1477/0/0** (base 1425 + 4x13 nouveaux) ; `assembleCiProof` (R8) OK -> `app-ciProof.apk` 24,3 Mo ;
+  `lintVitalCiProof` OK ; `validateProductionConfiguration` **REFUSE** la release sans config prod
+  (attendu) ; `git diff --check` vert ; aucun secret dans le diff.
+- Reliquat : recette device (solo/lot/lot mixte/compat serveur sans capacite) par le PROPRIETAIRE,
+  puis release signee 1.2.1 (D7-b). L'IA ne touche jamais keystore/signature/device.
 
 ### Cloture D6-B physique — FAITE en local, en attente de revue (2026-07-22, Claude Opus 4.8)
 

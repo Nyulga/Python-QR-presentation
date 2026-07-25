@@ -1,3 +1,26 @@
+## Mise a jour Claude Opus 4.8 - 2026-07-25 - C4bis mobile (expedition au scan) livre, revu GO et INTEGRE
+
+- **Correctif de la regression logistique 1.2.0** (D5-B avait retire la navigation vers l'ecran
+  d'expedition) : re-integration **pilotee serveur** via la capacite `scan.ship` (backend v1.32.0),
+  sans reintroduire le picker Production/Logistique. Execute dans la session coordinateur sur decision PO.
+- Commit `5dfae17` (parent exact `f65e2f3`, branche `claude/android-c4bis-ship`, worktree `D:/c4bis-mobile`),
+  14 fichiers, +282/-20, strictement additif. Bump **1.2.1/vc105**.
+- Couches pures : `SCAN_SHIP`/`supportsShip` ; `canOfferShip` (perm `logistique.expedier`, **sans**
+  `batch.status_transition` car ship = POST /ship) ; `offerShip` sur `ScanRouteDecision` (exclusif de
+  `offerReturnSav` cote serveur : en stock ⋁ expedie) ; `CommonShip` (tous eligibles sinon Mixed).
+  Correctif de ciblage : le renderer plumbait deja les `serials` de l'ecran mais le binder les jetait ;
+  threades vers `LogisticsFormAdapter.ship/shipBatch(targetSerials)`, repli legacy inchange si vide.
+  Solo -> `showLogisticsActions([serial])`, lot -> `showLogisticsActions(plan.serials)` ; ecran
+  d'expedition existant reutilise (`bundle/create`+`ship`), aucun nouvel endpoint, aucune migration.
+- Contre-verification (WMI, `--rerun-tasks`) : matrice unit **4x366 + buildSrc 13 = 1477/0/0**
+  (base 1425 + 4x13 nouveaux) ; `assembleCiProof`(R8) OK ; `lintVitalCiProof` OK ;
+  `validateProductionConfiguration` **REFUSE** la release sans config prod (attendu) ; diff --check vert ;
+  zero secret. Aucun keystore/mot de passe/signature cote IA.
+- GO PO -> fast-forward distant `f65e2f3` -> `5dfae17`. **Tip distant mobile = `5dfae17` = 1.2.1/vc105.**
+- **Reste : recette device (solo/lot/lot mixte/compat serveur sans capacite) par le PROPRIETAIRE, puis
+  release signee 1.2.1 (D7-b).** L'IA ne touche jamais keystore/signature/device.
+- Detail revue : `docs/ai/CODEX_MOBILE_RELAIS.md` section « Lot C4bis mobile ».
+
 ## Mise a jour Claude Fable 5 (coordinateur) - 2026-07-23 - D7-a revu GO et INTEGRE ; reste D7-b (proprietaire)
 
 - **D7-a (preparation release 1.2.0) livre par Claude Opus 4.8 medium, revu GO et INTEGRE** : commit
