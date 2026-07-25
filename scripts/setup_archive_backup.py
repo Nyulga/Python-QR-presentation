@@ -210,13 +210,16 @@ def _capacity(column_type: str) -> int | None:
         length = re.search(r"\((\d+)\)", normalized)
         return int(length.group(1)) if length else None
     if base in {"enum", "set"}:
-        # La plus longue valeur du vocabulaire : c'est tout ce qu'une telle
-        # colonne peut contenir. Les échappements sont comptés « au large »,
-        # ce qui ne peut que rendre la règle PLUS prudente.
         literals = _QUOTED_LITERAL.findall(normalized)
         if not literals:
             return None
-        return max(len(value) for value in literals)
+        if base == "enum":
+            # Un ENUM ne stocke qu'UNE valeur : sa plus longue.
+            return max(len(value) for value in literals)
+        # Un SET stocke une COMBINAISON de membres, séparés par des virgules :
+        # sa capacité réelle est la somme, pas le maximum. Sous-estimer ici
+        # laisserait passer un ALTER qui tronquerait de l'histoire.
+        return sum(len(value) for value in literals) + len(literals) - 1
     return None
 
 

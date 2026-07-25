@@ -357,10 +357,10 @@ Tout est dans `scripts/setup_archive_backup.py`, dans l'ordre exigé par le §3.
 
 | Règle | Implémentation | Lignes |
 |---|---|---|
-| 1 — jamais d'ENUM/SET | `_archive_type()` : `enum(...)`/`set(...)` → `varchar(255)`. Appliqué **à la création** (`col_defs`, l. 243), **à l'ajout de colonne** (l. 275) et **à la réconciliation** (l. 269) | `_archive_type` l. 161-170 |
-| 2 — jamais de rétrécissement | `_would_shrink()` : compare deux **capacités** ; si le type visé est plus étroit, la colonne est laissée large et la divergence journalisée (`keep`) | `_capacity` l. 190-221, `_would_shrink` l. 223-229, branche l. 284-290 |
-| 3 — sinon `MODIFY COLUMN` | `ALTER TABLE … MODIFY COLUMN <col> <type_principal> NULL` | l. 292-300 |
-| 4 — toujours `NULL` | Le `NULL` est dans le `MODIFY` (l. 297) comme dans le `CREATE` (l. 243) et le `ADD COLUMN` (l. 275) | — |
+| 1 — jamais d'ENUM/SET | `_archive_type()` : `enum(...)`/`set(...)` → `varchar(255)`. Appliqué **à la création** (`col_defs`, l. 245), **à l'ajout de colonne** (l. 277) et **à la réconciliation** (l. 272) | `_archive_type` l. 161-170 |
+| 2 — jamais de rétrécissement | `_would_shrink()` : compare deux **capacités** ; si le type visé est plus étroit, la colonne est laissée large et la divergence journalisée (`keep`) | `_capacity` l. 190-221, `_would_shrink` l. 223-229, branche l. 285-290 |
+| 3 — sinon `MODIFY COLUMN` | `ALTER TABLE … MODIFY COLUMN <col> <type_principal> NULL` | l. 293-300 |
+| 4 — toujours `NULL` | Le `NULL` est dans le `MODIFY` (l. 297) comme dans le `CREATE` (l. 245) et le `ADD COLUMN` (l. 277) | — |
 
 **Le comparateur** (`_normalized_type`, l. 173-187) tolère : la casse, les espaces
 multiples, la **largeur d'affichage des entiers** (`int(11)` ≡ `int` — MariaDB la rend,
@@ -404,7 +404,7 @@ la touche jamais.
 
 ### 10.4 Comment chaque garde est tenue
 
-`app/web/routes/users.py`, route `users_change_role` (l. 103-165) :
+`app/web/routes/users.py`, route `users_change_role` (l. 102-164) :
 
 | Garde §5.2 | Tenue par | Ligne |
 |---|---|---|
@@ -414,7 +414,7 @@ la touche jamais.
 | 4 — seul un superadmin ATTRIBUE `superadmin` | fermé sur les **deux** routes : `users_change_role` l. 150-152, `users_save` l. 78-82 | — |
 
 `session_version` est incrémentée dans `UserRepository.update_role`
-(`app/domain/repositories/user.py` l. 66-83), sur le patron exact de `update_password`.
+(`app/domain/repositories/user.py` l. 66-82), sur le patron exact de `update_password`.
 Vérifié **deux fois** dans les tests : par l'incrément en base, et fonctionnellement — un
 compte connecté rétrogradé **perd l'accès sans se déconnecter**.
 
@@ -422,7 +422,7 @@ compte connecté rétrogradé **perd l'accès sans se déconnecter**.
 existant** (l. 84-99), en s'alignant sur `users_reset_password` (l. 190). Test dédié : après
 la tentative, le rôle ET le **hachage de mot de passe** du superadmin visé sont inchangés.
 
-§5.4 : journal `warning` `role_changed actor=… target=… (id=…) from=… to=…` (l. 158-162).
+§5.4 : journal `warning` `role_changed actor=… target=… (id=…) from=… to=…` (l. 159-163).
 Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** dans la ligne.
 
 ### 10.5 Écarts et décisions — TOUS, y compris les évidents
@@ -525,6 +525,37 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
     qu'un module à conteneur propre n'utilise pas — sans `pytestmark`, ces tests auraient
     été comptés comme `unit` et lancés dans la boucle de dev rapide.
 
+### 10.5bis Trouvailles de ma relecture, APRÈS le premier commit
+
+12. **⚠️ UN TROISIÈME CAS EXISTE, ET IL CONCERNE LA MISSION SAV EN COURS.**
+    `demandes_sav.statut` est **encore un `ENUM`** dans la principale
+    (`app/domain/models.py:537` : `Enum("nouvelle","en_cours","terminee","annulee")`).
+    Aujourd'hui l'archive en porte la copie conforme : **rien ne casse**. Mais le jour où un
+    lot SAV ajoute un statut à ce vocabulaire, la migration change la principale, l'archive
+    garde l'ancien ENUM, et **la première écriture du nouveau statut bloque en production** —
+    exactement le défaut du jour, sur une table que les lots S5 à S8 sont en train de faire
+    évoluer. Après ce correctif + `archive-setup` rejoué, cette colonne d'archive devient
+    `varchar(255)` et le piège est **désamorcé pour de bon**. C'est l'argument le plus fort
+    pour déployer ce lot avant la suite du SAV, et non après.
+
+13. **Correction d'une faille de ma propre règle 2 (capacité d'un `SET`).** `_capacity`
+    retournait la longueur du plus long membre pour un `SET` comme pour un `ENUM`. C'est
+    juste pour un ENUM (une seule valeur stockée), **faux pour un SET** : celui-ci stocke une
+    COMBINAISON de membres séparés par des virgules, donc sa capacité est la **somme**. Une
+    archive en `set('x','y')` (capacité réelle 3, estimée 1) face à une principale
+    `varchar(2)` aurait été convertie — et « x,y » tronqué. Corrigé : somme des membres +
+    les séparateurs. **Aucun `SET` n'existe aujourd'hui dans le schéma** : trou théorique,
+    corrigé par principe, puisque tout l'objet de ce lot est de traiter une *classe* de
+    défauts plutôt qu'un cas.
+
+14. **Références de ligne de cette note recalées** après les derniers remaniements : elles
+    avaient glissé de 1 à 3 lignes sur les tableaux de §10.2 et §10.4. Vérifiées une à une.
+
+15. **Resynchronisation sur `main` = `077722b` (v1.38.0, S4 mergé)** : la branche était basée
+    sur `60404ba`. `main` fusionné dans la branche (pas de réécriture d'historique, la
+    branche était déjà poussée et potentiellement en cours de revue). **La numérotation
+    1.39.0 est confirmée** — S4 a bien pris 1.38.0, aucun renumérotage nécessaire.
+
 ### 10.6 Preuves
 
 | Preuve | Résultat |
@@ -570,11 +601,18 @@ reconstruite. Dans cet ordre, sans en sauter aucune :
 5. **`docker compose --profile tools run --rm archive-setup`**, puis **relire sa sortie**.
    Elle doit nommer explicitement les colonnes réconciliées ; attendu sur le NAS :
    ```
-   Types réconciliés (2) :
      ~ users_archive.role : enum('superadmin','admin','operateur') -> varchar(50)
      ~ quality_control_rules_archive.procedure_pdf : blob -> longblob
+     ~ demandes_sav_archive.statut : enum('nouvelle','en_cours','terminee','annulee') -> varchar(255)
    ```
-   Si cette sortie annonce « aucun », **le build n'a pas pris** (retour à l'étape 3).
+   **Les deux premières sont certaines** (confirmées par vos `SHOW CREATE TABLE`). La
+   troisième n'apparaîtra que **si `demandes_sav_archive` existe déjà** sur le NAS,
+   c'est-à-dire si `archive-setup` a été rejoué depuis la livraison du SAV S1 ; si la table
+   d'archive n'existe pas encore, elle sera simplement **créée** à cette occasion, déjà en
+   `varchar(255)` (règle 1) — donc pas de ligne « réconciliée » pour elle. Les deux cas sont
+   corrects ; ne vous inquiétez pas de son absence.
+   Si en revanche la sortie annonce « aucun » **type réconcilié du tout**, **le build n'a
+   pas pris** (retour à l'étape 3).
 6. **Recette, le geste qui a échoué** : créer un compte avec le rôle `Manager` — et,
    tant qu'à faire, **enregistrer une procédure QC en PDF de plus de 64 Ko** (second cas,
    armé lui aussi).
