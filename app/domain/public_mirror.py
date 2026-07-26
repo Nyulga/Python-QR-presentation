@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import get_settings
 from app.domain.public_assets import PublicAssetManager
+from app.domain.services.public_token import is_valid_public_token
 
 
 @lru_cache(maxsize=1)
@@ -319,6 +320,118 @@ def read_public_bundle(serial: str) -> dict[str, Any] | None:
     if row is None:
         return None
     return _map_public_bundle_row(row, serial)
+
+
+def _map_public_rma_row(row: Any) -> dict[str, Any]:
+    """Normalise une ligne miroir de dossier SAV (lot S5).
+
+    Le ``payload_json`` a déjà été EXPURGÉ à la projection : ce mappeur ne fait
+    que le décoder défensivement. Il n'ajoute AUCUN champ et n'en devine aucun —
+    tout ce qui n'est pas dans la ligne miroir n'existe pas pour le public.
+    """
+    try:
+        payload = json.loads(str(row.get("payload_json") or "{}"))
+    except json.JSONDecodeError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    return {
+        "rma_number": str(row.get("rma_number") or ""),
+        # Libellé FRANÇAIS du statut, posé à la projection (jamais la clé
+        # technique : la page publique ne parle pas le vocabulaire interne).
+        "status": str(row.get("status") or ""),
+        "opened_at": row.get("opened_at"),
+        # Champs optionnels cochés : liste ordonnée de {key, label, value}.
+        "fields": [item for item in payload.get("fields", []) if isinstance(item, dict)],
+        "items": [item for item in payload.get("items", []) if isinstance(item, dict)],
+        "synced_at": row.get("synced_at"),
+    }
+
+
+def read_public_rma_by_token(public_token: str) -> dict[str, Any] | None:
+    """Retourne le dossier SAV public par **jeton opaque** (lot S5) ou ``None``.
+
+    Le QR de l'étiquette SAV (S4) encode ``/r/{public_token}`` : ce jeton est la
+    SEULE clé de lecture. Le numéro ``RMA-AAAA-XXXXXX`` n'est jamais accepté en
+    entrée (anti-énumération, invariant §4.7).
+
+    GARDE D'ENTRÉE — ``is_valid_public_token`` AVANT toute requête : un jeton
+    ``None`` ou ``""`` est rejeté ici, jamais transmis à SQL. C'est le pendant,
+    côté miroir, du piège fermé dans ``RmaRepository.find_by_public_token`` :
+    une comparaison SQLAlchemy avec ``None`` ne compare pas, elle teste la
+    nullité — et une colonne ``public_token`` nulle, c'est exactement un dossier
+    RÉVOQUÉ. Ici le miroir ne contient jamais de jeton nul (la projection ne les
+    insère pas), mais la garde reste : elle rend le contrat vrai des deux côtés
+    de la cloison.
+
+    Un dossier absent du miroir (jamais synchronisé, jeton révoqué, ou
+    interrupteur éteint) est indistinguable d'un jeton inexistant : ``None``.
+    """
+    # Garde AVANT le moteur : un jeton invalide ne doit provoquer NI requête, NI
+    # ouverture de connexion (ordre volontairement différent des lecteurs
+    # produits/bundles, où le moteur est résolu en premier).
+    if not is_valid_public_token(public_token):
+        return None
+    engine = mirror_public_engine()
+    if engine is None:
+        return None
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                text(
+                    """
+                    SELECT rma_number, status, opened_at, payload_json, synced_at
+                    FROM mirror_public_rma_cases
+                    WHERE public_token = :token
+                    LIMIT 1
+                    """
+                ),
+                {"token": public_token},
+            ).mappings().first()
+    except SQLAlchemyError:
+        return None
+    if row is None:
+        return None
+    return _map_public_rma_row(row)
+
+
+def read_public_rma_comments(public_token: str) -> list[dict[str, Any]]:
+    """Messages du SAV visibles par le client, du plus ancien au plus récent.
+
+    Même garde d'entrée que ``read_public_rma_by_token``. La table miroir ne
+    contient QUE des commentaires à visibilité ``customer`` dont la case est
+    cochée (filtrage à la PROJECTION) et leur auteur y est déjà réduit à un
+    libellé neutre : cette lecture n'a rien à filtrer, et ne doit surtout pas
+    donner l'illusion qu'elle protège quoi que ce soit.
+    """
+    if not is_valid_public_token(public_token):
+        return []
+    engine = mirror_public_engine()
+    if engine is None:
+        return []
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    """
+                    SELECT created_at, author_label, content
+                    FROM mirror_public_rma_comments
+                    WHERE public_token = :token
+                    ORDER BY id
+                    """
+                ),
+                {"token": public_token},
+            ).mappings().all()
+    except SQLAlchemyError:
+        return []
+    return [
+        {
+            "created_at": row.get("created_at"),
+            "author_label": str(row.get("author_label") or ""),
+            "content": str(row.get("content") or ""),
+        }
+        for row in rows
+    ]
 
 
 def _parse_delivery_note_header(row: Any) -> dict[str, Any]:

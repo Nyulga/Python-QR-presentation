@@ -220,6 +220,11 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             "public_fields": MirrorSyncService.PUBLIC_FIELDS,
             "public_bundle_fields": MirrorSyncService.PUBLIC_BUNDLE_FIELDS,
             "public_delivery_note_fields": MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS,
+            # Consultation client SAV (lot S5) : la liste blanche EN DUR est la
+            # SEULE source des cases affichées — un champ absent du code ne peut
+            # donc pas être coché, même par une écriture directe en base.
+            "rma_public_fields": AppSettingRepository.RMA_PUBLIC_FIELDS,
+            "rma_public_structure_fields": AppSettingRepository.RMA_PUBLIC_STRUCTURE_FIELDS,
             "custom_fields": ProductFieldRepository(db).active_fields(),
             # Colonnes logistiques dynamiques cochables pour les BL (Lot 3) :
             # exactement les champs qui figurent dans le snapshot d'un bon

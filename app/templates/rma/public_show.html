@@ -1,0 +1,104 @@
+{# Consultation client d'un dossier SAV par jeton public (lot S5).
+
+   Rendu par l'application PUBLIQUE (app/public_main.py, route /r/{jeton}) :
+   - aucun asset interne (isolation F3), aucune URL d'intranet ;
+   - AUCUN filtre « safe » : tout le contenu vient de saisies internes et doit
+     rester échappé par Jinja (garde-fou statique dans les tests du lot) ;
+   - aucun formulaire, aucune écriture, aucun lien de retour vers l'application.
+
+   Ce gabarit n'affiche QUE ce que la projection miroir a copié. Il ne « masque »
+   rien : le filtrage a eu lieu à la synchro (cf. MirrorSyncService.
+   _sync_public_rma_cases). Ajouter un champ ici ne le ferait pas apparaître —
+   et ne pas l'afficher ne le protégerait pas. #}
+{% extends "base.html" %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.2">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">DOSSIER SAV</p>
+        <h1>{{ case.rma_number }}</h1>
+        <p class="product-hero-subtitle">{{ case.status or "-" }}</p>
+      </header>
+
+      <div class="product-sheet-body">
+        <div class="product-info-grid">
+          <section class="product-info-card">
+            <span class="product-info-icon">ET</span>
+            <div><span>Statut</span><strong>{{ case.status or "-" }}</strong></div>
+          </section>
+          {% if case.opened_at %}
+            <section class="product-info-card">
+              <span class="product-info-icon">OU</span>
+              <div><span>Date d'ouverture</span><strong>{{ case.opened_at | local_datetime }}</strong></div>
+            </section>
+          {% endif %}
+          {# Champs optionnels : présents ici UNIQUEMENT s'ils ont été cochés
+             dans les réglages Sync SQL ET donc copiés au miroir. #}
+          {% for field in case["fields"] %}
+            <section class="product-info-card">
+              <span class="product-info-icon">·</span>
+              <div><span>{{ field.get("label", "") }}</span><strong>{{ field.get("value") or "-" }}</strong></div>
+            </section>
+          {% endfor %}
+        </div>
+
+        {% if case["items"] %}
+          <section class="public-product-resources product-sheet-resources">
+            <h2>Produits concernés</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {% if case["items"][0].get("serial") is not none %}<th>Numéro de série</th>{% endif %}
+                    {% if case["items"][0].get("designation") is not none %}<th>Désignation</th>{% endif %}
+                    {% if case["items"][0].get("declared_fault") is not none %}<th>Panne déclarée</th>{% endif %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in case["items"] %}
+                    <tr>
+                      {# Le numéro de série est affiché en texte : il n'est JAMAIS
+                         une clé d'accès publique (anti-énumération). #}
+                      {% if item.get("serial") is not none %}<td><strong>{{ item.get("serial") or "-" }}</strong></td>{% endif %}
+                      {% if item.get("designation") is not none %}<td>{{ item.get("designation") or "-" }}</td>{% endif %}
+                      {% if item.get("declared_fault") is not none %}<td>{{ item.get("declared_fault") or "-" }}</td>{% endif %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        {% endif %}
+
+        {% if comments %}
+          <section class="public-product-resources product-sheet-resources">
+            <h2>Messages du service SAV</h2>
+            {% for comment in comments %}
+              <article class="product-info-card product-info-card-wide">
+                <div>
+                  {# Auteur = libellé neutre posé à la projection : jamais un nom
+                     d'utilisateur interne. #}
+                  <span>{{ comment.author_label or "Service SAV" }}{% if comment.created_at %} — {{ comment.created_at | local_datetime }}{% endif %}</span>
+                  <strong>{{ comment.content }}</strong>
+                </div>
+              </article>
+            {% endfor %}
+          </section>
+        {% endif %}
+
+        {% if case.synced_at %}
+          <footer class="sync-footer">Derniere synchronisation : {{ case.synced_at | local_datetime }}</footer>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

@@ -21,6 +21,15 @@ from app.core.security import normalize_serial
 from app.domain.constants import PUBLIC_MIRROR_STATUSES
 from app.domain.public_assets import build_mirror_engine
 from app.domain.repositories import AppSettingRepository, ClientRepository, NameplateRepository
+from app.domain.repositories.app_setting_mirror_sync import (
+    RMA_PUBLIC_COMMENT_AUTHOR_LABEL,
+    RMA_PUBLIC_FIELDS,
+)
+from app.domain.rma.constants import (
+    VISIBILITY_CUSTOMER,
+    resolution_label,
+    status_label,
+)
 from app.domain.services import build_public_token_url
 
 
@@ -362,6 +371,13 @@ class MirrorSyncService:
                     counts["mirror_public_product_sheets"] = self._sync_public_product_sheets(target)
                     counts["mirror_public_bundles"] = self._sync_public_bundles(target)
                     counts["mirror_public_delivery_notes"] = self._sync_public_delivery_notes(target)
+                # Consultation client SAV (lot S5) : MÊME passage de synchro, mais
+                # HORS du bloc « fiche publique produit » — cette projection est
+                # gouvernée par son PROPRE interrupteur (`rma_public_enabled`,
+                # éteint par défaut), jamais par le jeu de données produit. C'est
+                # ce qui garantit que l'éteindre PURGE les tables SAV à la
+                # synchro suivante quoi qu'il arrive par ailleurs.
+                counts["mirror_public_rma_cases"] = self._sync_public_rma_cases(target)
         except SQLAlchemyError as exc:
             # Evenement systeme (Lot 7) : echec technique reel (pas un simple defaut
             # de configuration, deja gere plus haut) -> visible dans le journal des bugs.
@@ -463,20 +479,30 @@ class MirrorSyncService:
         target.execute(text(f"INSERT INTO {table_name} ({names}) VALUES ({values})"), rows)  # nosec B608 — même origine ; valeurs = params SQLAlchemy liés
         return len(rows)
 
+    @staticmethod
+    def _mirror_table_exists(target, table_name: str) -> bool:
+        """La table existe-t-elle dans la base miroir courante ?
+
+        Extrait de ``_clear_legacy_tables`` (même requête, même intention) pour
+        être réutilisé par les étapes dont les tables arrivent avec une migration
+        miroir plus récente que le code déployé chez un exploitant.
+        """
+        exists = target.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.tables
+                WHERE table_schema = DATABASE()
+                  AND table_name = :table_name
+                """
+            ),
+            {"table_name": table_name},
+        ).scalar()
+        return bool(int(exists or 0))
+
     def _clear_legacy_tables(self, target) -> None:
         for table_name in self.LEGACY_MIRROR_TABLES:
-            exists = target.execute(
-                text(
-                    """
-                    SELECT COUNT(*)
-                    FROM information_schema.tables
-                    WHERE table_schema = DATABASE()
-                      AND table_name = :table_name
-                    """
-                ),
-                {"table_name": table_name},
-            ).scalar()
-            if int(exists or 0):
+            if self._mirror_table_exists(target, table_name):
                 target.execute(text(f"DELETE FROM {table_name}"))  # nosec B608 — table_name issu de LEGACY_MIRROR_TABLES (tuple interne)
 
     def _sync_public_bundles(self, target) -> int:
@@ -719,6 +745,240 @@ class MirrorSyncService:
         # compteur exposé = nombre de bons publiés.
         self._replace_rows(target, "mirror_public_delivery_note_lines", line_columns_sql, line_rows)
         return self._replace_rows(target, "mirror_public_delivery_notes", header_columns_sql, header_rows)
+
+    # ------------------------------------------------------------------
+    # Consultation client SAV par jeton (lot S5)
+    # ------------------------------------------------------------------
+    # Colonnes miroir (migration 0005). AUCUNE colonne de série produit : le
+    # miroir SAV ne doit pas devenir un annuaire de séries interrogeable — les
+    # séries éventuellement publiées vivent DANS le ``payload_json``.
+    RMA_CASE_COLUMNS = ["public_token", "rma_number", "status", "opened_at", "payload_json"]
+    RMA_COMMENT_COLUMNS = ["public_token", "created_at", "author_label", "content"]
+
+    # Champs optionnels portés par le DOSSIER (les autres portent sur ses items).
+    RMA_CASE_FIELD_SOURCES = ("received_at", "closed_at", "resolution", "client_name")
+    # Champs optionnels portés par les ITEMS : ne déclencher la requête que si
+    # au moins l'un d'eux est coché (sinon on ne lit même pas la table).
+    RMA_ITEM_FIELD_SOURCES = ("product_serials", "product_designations", "declared_fault")
+
+    def _sync_public_rma_cases(self, target) -> int:
+        """Publie les dossiers SAV consultables par jeton au miroir (lot S5).
+
+        DELETE+INSERT comme ses voisines. QUATRE conditions cumulatives pour
+        qu'un dossier soit projeté :
+
+        1. ``rma_public_enabled`` est VRAI — sinon on supprime tout et on
+           n'insère rien : **éteindre PURGE le miroir** à la synchro suivante
+           (l'interrupteur gouverne la COPIE, pas l'affichage) ;
+        2. le dossier a un ``public_token`` NON NUL — un jeton révoqué (S4 le
+           passe à ``NULL``) fait donc DISPARAÎTRE le dossier du miroir ;
+        3. le dossier n'est pas supprimé logiquement — ``rma_cases`` n'a pas de
+           marqueur ``deleted_at`` (les dossiers ne se suppriment pas, cf.
+           modèle) : condition SANS OBJET ici, notée pour qu'un lot ultérieur
+           qui ajouterait la colonne sache qu'il doit la filtrer ;
+        4. rien d'autre. AUCUN filtre de statut : un dossier clôturé ou annulé
+           DOIT rester consultable — c'est même le moment où le client regarde.
+           (Différence assumée avec ``PUBLIC_MIRROR_STATUSES`` côté produits,
+           qui répond à un autre besoin.)
+
+        Le ``payload_json`` ne contient QUE les champs de la liste blanche
+        effectivement cochés — jamais « on copie tout et on filtre à la
+        lecture », qui serait exactement le défaut du 24 juillet.
+
+        MIROIR PAS ENCORE MIGRÉ EN 0005 : cette étape est un NO-OP silencieux.
+        Sans cette garde, un déploiement du code 1.40.0 SANS
+        ``mirror-migrate upgrade`` ferait échouer la synchro ENTIÈRE (fiches
+        produit, bundles et bons de livraison compris) sur un ``ProgrammingError``
+        — la publication existante s'arrêterait à cause d'une fonctionnalité qui
+        est justement censée être INACTIVE. L'absence des tables signifie « pas
+        déployé », et il n'y a alors rien à purger. Le rappel de la migration
+        reste porté là où il compte : ces tables sont dans
+        ``REQUIRED_MIRROR_TABLES``, donc l'app PUBLIQUE (qui les LIT) refuse de
+        démarrer sans elles.
+        """
+        if not self._mirror_table_exists(target, "mirror_public_rma_cases"):
+            return 0
+        config = AppSettingRepository(self.source_db).mirror_sync_settings()
+        if not config.get("rma_public_enabled"):
+            self._replace_rows(target, "mirror_public_rma_comments", self.RMA_COMMENT_COLUMNS, [])
+            return self._replace_rows(target, "mirror_public_rma_cases", self.RMA_CASE_COLUMNS, [])
+
+        # Déjà filtrés par la liste blanche EN DUR au chargement des réglages
+        # (``clean_rma_public_fields``) : une clé inconnue n'arrive jamais ici.
+        fields = {key for key in config.get("rma_public_fields") or [] if key in RMA_PUBLIC_FIELDS}
+
+        # Condition 2 : le jeton est la clé de lecture publique. ``<> ''`` en plus
+        # de ``IS NOT NULL`` par prudence (une chaîne vide ne serait pas un jeton
+        # valide et rendrait la ligne miroir inatteignable, mais existante).
+        cases = self._rows(
+            """
+            SELECT id, public_token, rma_number, status, opened_at,
+                   received_at, closed_at, resolution, client_name
+            FROM rma_cases
+            WHERE public_token IS NOT NULL AND public_token <> ''
+            ORDER BY id
+            """
+        )
+        if not cases:
+            self._replace_rows(target, "mirror_public_rma_comments", self.RMA_COMMENT_COLUMNS, [])
+            return self._replace_rows(target, "mirror_public_rma_cases", self.RMA_CASE_COLUMNS, [])
+
+        case_ids = [int(case["id"]) for case in cases]
+        items_by_case = (
+            self._rma_items_by_case(case_ids)
+            if fields & set(self.RMA_ITEM_FIELD_SOURCES)
+            else {}
+        )
+        comments_by_case = (
+            self._rma_customer_comments_by_case(case_ids) if "comments" in fields else {}
+        )
+
+        case_rows: list[dict[str, Any]] = []
+        comment_rows: list[dict[str, Any]] = []
+        for case in cases:
+            token = str(case.get("public_token") or "")
+            case_id = int(case["id"])
+            # Valeurs des champs optionnels de NIVEAU DOSSIER. Le statut et la
+            # résolution sortent en LIBELLÉ FRANÇAIS, jamais en clé technique.
+            value_by_key = {
+                "received_at": self._public_value(case.get("received_at")),
+                "closed_at": self._public_value(case.get("closed_at")),
+                "resolution": (
+                    resolution_label(str(case.get("resolution")))
+                    if case.get("resolution")
+                    else ""
+                ),
+                "client_name": self._public_value(case.get("client_name")),
+            }
+            payload = {
+                "fields": [
+                    {
+                        "key": key,
+                        "label": RMA_PUBLIC_FIELDS[key]["label"],
+                        "value": value_by_key[key],
+                    }
+                    for key in self.RMA_CASE_FIELD_SOURCES
+                    if key in fields
+                ],
+                "items": [
+                    item
+                    for item in (
+                        self._rma_item_payload(raw, fields)
+                        for raw in items_by_case.get(case_id, [])
+                    )
+                    if item
+                ],
+            }
+            case_rows.append(
+                {
+                    "public_token": token,
+                    "rma_number": str(case.get("rma_number") or ""),
+                    # Structure : toujours projeté, en libellé FR.
+                    "status": status_label(str(case.get("status") or "")),
+                    "opened_at": case.get("opened_at"),
+                    "payload_json": json.dumps(payload, ensure_ascii=False),
+                }
+            )
+            for comment in comments_by_case.get(case_id, []):
+                comment_rows.append(
+                    {
+                        "public_token": token,
+                        "created_at": comment.get("created_at"),
+                        # Auteur NEUTRALISÉ : aucun nom d'utilisateur interne ne
+                        # franchit la cloison (invariant §4.8).
+                        "author_label": RMA_PUBLIC_COMMENT_AUTHOR_LABEL,
+                        "content": self._public_value(comment.get("content")),
+                    }
+                )
+
+        self._replace_rows(
+            target, "mirror_public_rma_comments", self.RMA_COMMENT_COLUMNS, comment_rows
+        )
+        return self._replace_rows(
+            target, "mirror_public_rma_cases", self.RMA_CASE_COLUMNS, case_rows
+        )
+
+    @staticmethod
+    def _rma_item_payload(row: dict[str, Any], fields: set[str]) -> dict[str, str]:
+        """Réduit un produit de dossier aux SEULES clés cochées (dict vide sinon).
+
+        Un item dont aucune clé n'est cochée n'est pas publié du tout : mieux
+        vaut zéro ligne qu'une ligne vide qui divulguerait le NOMBRE de produits
+        d'un dossier sans qu'aucun champ produit n'ait été autorisé.
+        """
+        payload: dict[str, str] = {}
+        if "product_serials" in fields:
+            payload["serial"] = str(row.get("serial_normalized") or "")
+        if "product_designations" in fields:
+            payload["designation"] = str(row.get("designation") or "")
+        if "declared_fault" in fields:
+            payload["declared_fault"] = str(row.get("declared_fault") or "")
+        return payload
+
+    def _rma_items_by_case(self, case_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        """Produits des dossiers donnés, groupés par dossier (ordre d'ajout).
+
+        Ne SELECT que les trois colonnes potentiellement publiables : diagnostic,
+        intervention, résultat, technicien, état esthétique et accessoires ne
+        sont même pas lus (exclusion structurelle, pas filtrage a posteriori).
+        La désignation vient de la référence catalogue, à défaut du libellé
+        produit de la fiche.
+        """
+        if not case_ids:
+            return {}
+        params = {f"case_{index}": value for index, value in enumerate(case_ids)}
+        placeholders = ", ".join(f":{name}" for name in params)
+        rows = self._rows(
+            f"""
+            SELECT i.rma_case_id,
+                   i.serial_normalized,
+                   i.declared_fault,
+                   COALESCE(r.designation, p.produit) AS designation
+            FROM rma_items i
+            LEFT JOIN Serial_Number p ON p.id = i.product_id
+            LEFT JOIN product_references r ON r.id = p.reference_id
+            WHERE i.rma_case_id IN ({placeholders})
+            ORDER BY i.id
+            """,  # nosec B608 — placeholders = ":case_N" (paramètres SQLAlchemy liés)
+            params,
+        )
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for row in rows:
+            grouped.setdefault(int(row["rma_case_id"]), []).append(row)
+        return grouped
+
+    def _rma_customer_comments_by_case(self, case_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        """Commentaires « Visible par le client » NON supprimés, par dossier.
+
+        DEUX conditions cumulatives pour qu'un commentaire soit lu : sa
+        visibilité vaut ``customer`` ET sa case est cochée (vérifié par
+        l'appelant, qui n'appelle cette méthode que dans ce cas). Un commentaire
+        ``internal`` n'est jamais lu, donc jamais projeté, quelle que soit la
+        configuration (invariant §4.4). L'auteur n'est PAS sélectionné : il est
+        remplacé par un libellé neutre à l'insertion.
+        """
+        if not case_ids:
+            return {}
+        params: dict[str, Any] = {
+            f"case_{index}": value for index, value in enumerate(case_ids)
+        }
+        placeholders = ", ".join(f":{name}" for name in params)
+        params["visibility"] = VISIBILITY_CUSTOMER
+        rows = self._rows(
+            f"""
+            SELECT rma_case_id, created_at, content
+            FROM rma_comments
+            WHERE rma_case_id IN ({placeholders})
+              AND visibility = :visibility
+              AND deleted_at IS NULL
+            ORDER BY id
+            """,  # nosec B608 — placeholders = ":case_N" (paramètres SQLAlchemy liés)
+            params,
+        )
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        for row in rows:
+            grouped.setdefault(int(row["rma_case_id"]), []).append(row)
+        return grouped
 
     @staticmethod
     def _alert_unsynced_mandatory_fields(

@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.40.0
+
+**feat(sav) : lot S5 — consultation client d'un dossier SAV par jeton
+(`/r/{jeton}`), DÉPLOYÉE MAIS ÉTEINTE.**
+
+Le client scanne le QR de l'étiquette S4 et consulte l'état de son dossier sans
+compte. C'est la première fois qu'une donnée de dossier SAV franchit la cloison
+vers l'extérieur — le lot part donc en production **inactif** (décision PO du
+2026-07-25) : tables miroir créées **vides**, aucune projection, `/r/{jeton}` en
+404 tant que le PO n'a pas coché l'interrupteur.
+
+- **Migration MIROIR `0005_mirror_rma_cases`** (aucune migration principale) :
+  `mirror_public_rma_cases` (clé de lecture `public_token`, UNIQUE) et
+  `mirror_public_rma_comments`. Aucune colonne de numéro de série hors du
+  `payload_json` — le miroir SAV n'est pas un annuaire de séries interrogeable.
+  Les deux tables entrent dans `REQUIRED_MIRROR_TABLES` (GRANT déjà au niveau
+  base, aucun GRANT nouveau).
+- **Interrupteur + liste blanche** dans les réglages Sync SQL
+  (`reglages.systeme`) : `rma_public_enabled` **éteint par défaut** gouverne la
+  **COPIE**, pas l'affichage — l'éteindre **purge** les tables miroir à la
+  synchro suivante. La liste blanche des champs cochables est **EN DUR dans le
+  code** et le chargeur des réglages **filtre** ce qu'il lit : un champ absent
+  du code ne peut pas être coché, même par une écriture directe en base.
+  Structure toujours projetée (numéro, statut en **libellé FR**, date
+  d'ouverture) ; optionnels décochés par défaut (réception, clôture, résolution,
+  nom du client, séries, désignations, panne déclarée, messages du SAV).
+- **Exclusions structurelles** (aucune case, aucune option) : diagnostic,
+  intervention, résultat, technicien, état esthétique, accessoires, commentaires
+  `internal`, **toutes** les pièces jointes, **tout** le journal d'événements,
+  contact, priorité, affectataire et identifiants internes.
+- **Projection** `MirrorSyncService._sync_public_rma_cases` (DELETE+INSERT) :
+  un dossier n'est publié que si l'interrupteur est allumé et que son jeton est
+  **non nul** — un lien **révoqué** (S4) fait donc disparaître le dossier du
+  miroir. **Aucun filtre de statut** : un dossier clôturé ou annulé reste
+  consultable. Les commentaires ne sortent qu'à `visibility = customer` ET case
+  cochée, l'auteur réduit au libellé neutre « Service SAV ».
+- **Route publique `GET /r/{public_token}`** : rate-limit d'abord (429), format
+  du jeton ensuite, puis lecture miroir. Jeton malformé, inexistant ou révoqué →
+  **même 404, même corps** (aucune fuite d'existence). Lecture seule, aucun
+  formulaire, aucun lien vers l'intranet. Gabarit `rma/public_show.html` sans
+  filtre `safe` ni asset interne.
+- **Piège fermé** : `RmaRepository.find_by_public_token` refuse désormais tôt
+  ce qui n'est pas un jeton bien formé. Un appel avec `None` produisait
+  `WHERE public_token IS NULL`, c'est-à-dire exactement les dossiers
+  **révoqués** — soit l'inverse de la révocation, et un 500 dès deux dossiers.
+  Même garde dans le lecteur miroir, avant toute connexion.
+
+- **Robustesse de déploiement** : si le miroir n'est pas encore migré en `0005`,
+  l'étape de projection SAV est un **no-op** au lieu de faire échouer la synchro
+  entière (fiches produit, bundles et bons de livraison compris) sur un
+  `ProgrammingError`. L'exigence de migration reste portée par
+  `REQUIRED_MIRROR_TABLES` : l'application **publique**, qui lit ces tables,
+  refuse de démarrer sans elles.
+
+**Déploiement : ce lot n'est PAS « code seul »** — il faut passer la migration
+du **miroir** (`mirror-migrate upgrade`, build `--profile tools`). Cf. la note
+de livraison `docs/ai/BRIEF_SAV_RMA_S5.md` §9.
+
 ## 1.38.0
 
 **feat(sav) : lot S4 — étiquette J8165 du dossier SAV et maîtrise du lien

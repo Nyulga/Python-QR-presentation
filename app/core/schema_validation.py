@@ -73,6 +73,12 @@ FORBIDDEN_MAIN_TABLES: frozenset[str] = frozenset({"cms_contents", "cms_media"})
 # (migration miroir 0004, mission « rattachement » Lot 3) SONT exigées : le
 # compte public a un ``GRANT SELECT ON apsys_qr_mirror.*`` au niveau BASE — pas
 # d'angle mort ``information_schema`` (contrairement à la table portail 0002).
+#
+# ``mirror_public_rma_cases`` / ``mirror_public_rma_comments`` (migration miroir
+# 0005, mission SAV/RMA lot S5) : même raisonnement — GRANT au niveau BASE, donc
+# exigées. Elles sont créées VIDES et le restent tant que l'interrupteur
+# ``rma_public_enabled`` est éteint : leur PRÉSENCE est requise, jamais leur
+# contenu.
 REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
     {
         "mirror_public_product_sheets",
@@ -80,6 +86,8 @@ REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
         "mirror_public_family_assets",
         "mirror_public_delivery_notes",
         "mirror_public_delivery_note_lines",
+        "mirror_public_rma_cases",
+        "mirror_public_rma_comments",
     }
 )
 

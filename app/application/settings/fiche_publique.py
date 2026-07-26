@@ -50,6 +50,13 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
     # True ne joue que quand la clé est absente du JSON stocké, cf. R2).
     publish_reference = str(form.get("publish_reference", "")).strip() == "1"
     publish_sav_contact = str(form.get("publish_sav_contact", "")).strip() == "1"
+    # Consultation client SAV (lot S5) : interrupteur maître + champs optionnels
+    # cochés. Même convention que les cases ci-dessus (absente du POST =
+    # décochée). Les champs sont re-filtrés par la LISTE BLANCHE EN DUR côté
+    # repository (``clean_rma_public_fields``) : ce qui arrive du formulaire
+    # n'est pas plus digne de confiance que ce qui traîne en base.
+    rma_public_enabled = str(form.get("rma_public_enabled", "")).strip() == "1"
+    rma_public_fields = [str(value) for value in form.getlist("rma_public_fields[]")]
     datasets = ["public_product_sheet"]
     settings_repo.set_public_product_sheet_settings(
         selected_fields,
@@ -62,7 +69,13 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
         publish_reference=publish_reference,
         publish_sav_contact=publish_sav_contact,
     )
-    settings_repo.set_mirror_sync_settings(enabled, datasets, user)
+    saved_sync = settings_repo.set_mirror_sync_settings(
+        enabled,
+        datasets,
+        user,
+        rma_public_enabled=rma_public_enabled,
+        rma_public_fields=rma_public_fields,
+    )
     message = "Configuration de synchronisation enregistree."
     if str(form.get("run_now", "")).strip() == "1":
         result = service.run(datasets)
@@ -93,6 +106,10 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
             "public_delivery_note_custom_field_ids": selected_delivery_note_custom_ids,
             "publish_reference": publish_reference,
             "publish_sav_contact": publish_sav_contact,
+            "rma_public_enabled": rma_public_enabled,
+            # Journalise les champs RETENUS (après liste blanche), pas la saisie
+            # brute : c'est ce qui sortira réellement au miroir.
+            "rma_public_fields": saved_sync["rma_public_fields"],
         },
     )
     db.commit()
