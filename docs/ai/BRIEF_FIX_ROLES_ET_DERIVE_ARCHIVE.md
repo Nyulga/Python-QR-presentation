@@ -568,12 +568,17 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
 | `ruff check tests/ app/ scripts/` | `All checks passed!` |
 | `ruff check .` | 4 erreurs **préexistantes** dans `docs/build_*.py` (écart 8) |
 | `uv lock --check` | OK, `apsys-qr-intranet 1.37.0 -> 1.39.0` |
-| **Suite complète, UN SEUL `uv run pytest` SANS `-m`** | **1806 / 1806, 0 échec, 0 erreur** (1 h 36 min 24 s) |
+| **Suite complète APRÈS fusion de `main` (S4), UN SEUL `uv run pytest` SANS `-m`** | **1849 / 1849, 0 échec, 0 erreur** (1 h 49 min 02 s) |
 
-**Sur la suite complète — trois passes, à déclarer honnêtement.** Les deux premières ont
-rendu **1805/1806**, sur le même test de journalisation (écarts 11bis et 11ter) : défaut de
-**mon test**, jamais du code livré. Seule la troisième passe, intégralement verte, est
-retenue comme preuve. Ce défaut était **invisible** en ciblé comme en
+**C'est cette dernière passe qui fait foi** : elle est jouée sur la branche resynchronisée
+sur `main` = `077722b` (v1.38.0), donc sur le code réellement proposé au merge. Le compte
+1849 = 1821 (`main`, S4 compris) + 28 tests de ce lot — aucun test perdu au passage de la
+fusion.
+
+**Sur la suite complète — quatre passes, à déclarer honnêtement.** Une passe verte à
+1806/1806 avant la fusion de `main` ; et avant elle, deux passes à **1805/1806**, sur le
+même test de journalisation (écarts 11bis et 11ter) : défaut de **mon test**, jamais du code
+livré. Ce défaut était **invisible** en ciblé comme en
 `-m "unit and not slow"` — il ne se manifestait qu'après un test de migration Alembic dans
 la même session. C'est l'illustration exacte de la règle du §6 : la suite complète en un
 seul run n'est pas une formalité.
