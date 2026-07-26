@@ -63,6 +63,24 @@ class UserRepository(AbstractUserRepository):
         user.updated_at = utc_now()
         return user
 
+    def update_role(self, user_id: int, role: str) -> bool:
+        """Change le rôle d'un compte et INVALIDE ses sessions en cours.
+
+        L'incrément de ``session_version`` n'est pas cosmétique : c'est le
+        mécanisme d'invalidation (``app.core.auth.current_user`` déconnecte un
+        utilisateur dont la version ne correspond plus). Sans lui, une
+        rétrogradation ne prendrait effet qu'à la prochaine déconnexion — la
+        personne garderait ses anciens droits en séance. Même patron que
+        ``update_password``.
+        """
+        user = self.find_by_id(user_id)
+        if user is None:
+            return False
+        user.role = role
+        user.session_version = (user.session_version or 0) + 1
+        user.updated_at = utc_now()
+        return True
+
     def update_password(self, user_id: int, password: str) -> int:
         user = self.find_by_id(user_id)
         if user is None:

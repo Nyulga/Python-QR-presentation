@@ -415,14 +415,23 @@ def test_last_superadmin_cannot_be_demoted(roles_client):
 
 
 def test_second_superadmin_can_be_demoted(roles_client):
-    """Non-régression : rétrograder un superadmin reste possible s'il n'est pas le dernier."""
+    """Non-régression : rétrograder un superadmin non-dernier reste possible.
+
+    Le chemin a changé en 1.39.0 : ``/users/save`` est un UPSERT qui écrase le
+    mot de passe du compte visé, ce qui permettait de reprendre un superadmin
+    en le « recréant » — il refuse désormais tout compte superadmin existant.
+    La rétrogradation passe par l'action dédiée ``/users/change-role``, qui ne
+    touche pas au mot de passe. Le besoin métier (rétrograder un superadmin
+    quand il en reste un autre) est inchangé, et vérifié ici de bout en bout.
+    """
     client, factory = roles_client
     _seed_user(factory, "super_a", "Sup3r-Secret-Pwd!", "superadmin")
     _seed_user(factory, "super_b", "Sup3r-Secret-Pwd!", "superadmin")
     assert _login_web(client, "super_a", "Sup3r-Secret-Pwd!")
     csrf = _extract_csrf(client.get("/users").text)
 
-    resp = client.post(
+    # L'ancien chemin (upsert) est fermé, sans effet sur le compte visé.
+    refused = client.post(
         "/users/save",
         data={
             "csrf_token": csrf,
@@ -430,6 +439,22 @@ def test_second_superadmin_can_be_demoted(roles_client):
             "password": "Autre-Pwd-Valide1!",
             "role": "operateur",
         },
+        follow_redirects=False,
+    )
+    assert refused.status_code == 303
+    assert _user_role(factory, "super_b") == "superadmin"
+
+    from app.domain.repositories import UserRepository
+
+    db = factory()
+    try:
+        target_id = UserRepository(db).find_by_username("super_b").id
+    finally:
+        db.close()
+
+    resp = client.post(
+        "/users/change-role",
+        data={"csrf_token": csrf, "user_id": target_id, "role": "operateur"},
         follow_redirects=False,
     )
     assert resp.status_code == 303
