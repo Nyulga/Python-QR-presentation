@@ -427,7 +427,7 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
 
 ### 10.5 Écarts et décisions — TOUS, y compris les évidents
 
-1. **AJOUT d'une 5e garde (« 4bis »), à valider par le coordinateur.**
+1. **AJOUT d'une 5e garde (« 4bis ») — ✅ CONSERVÉE, décision PO du 2026-07-26.**
    `users_change_role` refuse qu'un **non-superadmin modifie le rôle d'un superadmin**
    (l. 143-149). Le brief ne la demande pas. Motif : le §5.3 fait refuser à `users_save`
    toute modification d'un superadmin existant ; sans cette garde, le même acteur
@@ -435,8 +435,8 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
    refuser — exactement l'incohérence « deux chemins, deux règles » que le §5.3 corrige.
    Sans conséquence aujourd'hui (`utilisateurs.gerer` est superadmin-only), décisive le
    jour où la permission est déléguée. **Elle ne restreint pas le besoin PO** : un
-   superadmin rétrograde toujours un autre superadmin non-dernier. Facile à retirer (une
-   condition + un test) si le coordinateur la juge hors périmètre.
+   superadmin rétrograde toujours un autre superadmin non-dernier. **Le PO a tranché : on la
+   garde** — elle reste retirable en une condition + un test si l'avis change.
 
 2. **Ordre des gardes.** La garde 3 (anti-lockout) est évaluée **avant** les gardes
    d'habilitation, pour que l'opérateur lise le message le plus informatif
@@ -468,11 +468,10 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
    Sans ce bump, le navigateur d'un utilisateur existant servirait l'ancienne feuille et
    le sélecteur s'afficherait non stylé — piège déjà rencontré sur ce projet.
 
-7. **Aucune recette navigateur locale** : pas de MySQL local sur ce poste, donc pas de
-   serveur applicatif à piloter. L'interface est vérifiée par le DOM effectivement rendu
-   dans les tests (présence du formulaire par ligne, absence du sélecteur sur les lignes
-   protégées, absence de l'option `superadmin` pour un non-superadmin). **La recette
-   visuelle reste à faire par le PO** au déploiement.
+7. **Recette visuelle FAITE, sans MySQL** (cf. §10.5ter) : la page `/users` a été rendue
+   telle que le serveur la produit, puis inspectée en DOM et en **styles calculés** à
+   **1280 px et 375 px** — même méthode que la revue du fix UI portail. La recette
+   *fonctionnelle* sur la vraie base reste au PO au déploiement.
 
 8. **`ruff` : 4 erreurs préexistantes**, toutes dans `docs/build_*.py`
    (`F841`, `E741`, 2 × `F401`) — fichiers **non touchés** par ce lot, non corrigés ici
@@ -555,6 +554,48 @@ Un test vérifie que le hachage du mot de passe de la cible **n'apparaît pas** 
     sur `60404ba`. `main` fusionné dans la branche (pas de réécriture d'historique, la
     branche était déjà poussée et potentiellement en cours de revue). **La numérotation
     1.39.0 est confirmée** — S4 a bien pris 1.38.0, aucun renumérotage nécessaire.
+
+### 10.5ter Recette visuelle de `/users` (décision PO : « fais comme tu dis »)
+
+Pas de MySQL sur ce poste, donc pas de serveur applicatif à piloter. La page a été **rendue
+telle que le serveur la produit** (client de test, SQLite en mémoire, feuilles de style
+servies par `/static` puis inlinées), servie en HTTP et inspectée en **DOM + styles
+calculés** à **1280 px et 375 px**.
+
+**Résultats, 5 comptes en scène** (`stephane` = acteur superadmin, `secours` = 2e
+superadmin, `atelier` = admin, `nicolas` = opérateur, `celine` = rôle sur mesure `Manager`) :
+
+| Vérification | Résultat |
+|---|---|
+| Sélecteur présent sur les lignes modifiables | 4 lignes sur 5 |
+| Ligne de l'acteur (`stephane`) | **pastille de lecture**, aucun sélecteur (garde 2) |
+| `secours` (2e superadmin) | sélecteur actif ⇒ **rétrogradable**, conforme au besoin PO |
+| Rôle présélectionné = rôle réel de la ligne | oui pour les 4 (Manager / admin / operateur / superadmin) |
+| Jeton CSRF + `user_id` dans chaque formulaire | oui |
+| 1280 px | sélecteur et bouton sur la même ligne, centres alignés, contenu dans la cellule |
+| 375 px | empilement vertical, sélecteur et bouton à largeur égale (105 px) |
+| Débordement horizontal de la page | **aucun**, aux deux largeurs ; le tableau défile dans son propre cadre |
+
+16. **Défaut trouvé — dans mon harnais, pas dans le produit.** Au premier rendu, tous les
+    sélecteurs ne proposaient qu'**une seule** option (`Manager`). Cause : le seed des rôles
+    système vit dans la migration `0021` (et, sous pytest, dans l'écouteur `after_create` de
+    `tests/conftest.py`) — aucun des deux ne tourne dans un script autonome, la table `roles`
+    ne contenait donc que le rôle sur mesure. Harnais corrigé (même seed que la migration),
+    rendu re-vérifié. **À retenir : un rendu hors pytest n'a pas les rôles système**, et un
+    tel écran serait indéchiffrable si on le prenait pour la réalité.
+
+17. **CSS mort supprimé, trouvé par les styles calculés.** Ma règle `.users-role-form select`
+    (spécificité 0-1-1) déclarait hauteur, padding, bordure, fond et couleur — **toutes
+    inertes** : le gabarit de champ de l'intranet
+    (`body:not(.login-page):not(.public-product-page) select`, spécificité **0-3-1**,
+    `min-height: 48px`) l'emporte. Les déclarations ont été retirées, ne laissant que la
+    mise en page (flex, gap, empilement responsive), qui, elle, s'applique. **Rendu
+    strictement identique avant/après** aux deux largeurs (48 px de hauteur, 14 px de
+    padding, même bordure) — la preuve que le code retiré ne servait à rien. Le sélecteur
+    adopte donc la hauteur standard des champs de l'application, comme les `select` déjà
+    présents dans les tableaux (`.pg-table select` subit exactement le même arbitrage).
+    Changement **CSS pur** : la suite complète n'a pas été rejouée pour lui, seuls les
+    137 tests utilisateurs/rôles/RBAC l'ont été (verts) — aucun test n'observe le CSS.
 
 ### 10.6 Preuves
 
