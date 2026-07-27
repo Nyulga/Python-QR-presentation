@@ -54,8 +54,12 @@ MISSING_ARTICLE_SENTINEL = "__missing_article__"
 # Prefixe du numero de serie d'une fiche de fin de fabrication persistee.
 MANUFACTURING_SHEET_SERIAL_PREFIX = "FAB"
 
-# Prefixe du numero d'un bon de livraison persiste (expedition logistique).
-DELIVERY_NOTE_SERIAL_PREFIX = "BL"
+# Prefixe du numero d'une packing list persistee (expedition logistique).
+# v1.41.0 : "BL" -> "PL" (renommage bon de livraison -> packing list). Le
+# ``counter_key`` stocke en base est independant du prefixe (cf.
+# ``document_counter``), donc le compteur CONTINUE : apres BL000007 vient
+# PL000008. Les documents deja emis gardent leur numero BL.
+DELIVERY_NOTE_SERIAL_PREFIX = "PL"
 
 # Prefixe du numero de serie d'un bundle logistique (regroupement de produits).
 BUNDLE_SERIAL_PREFIX = "BDL"
