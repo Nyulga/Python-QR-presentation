@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, exists, func, select
 from sqlalchemy.orm import aliased
 
 from app.domain.constants import (
@@ -22,6 +22,7 @@ from app.domain.constants import (
     UNASSIGNED_PRODUCT,
 )
 from app.domain.models import (
+    BundleItem,
     Category,
     Product,
     ProductFamily,
@@ -298,6 +299,28 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
         ]
         return products, has_more
 
+    @staticmethod
+    def _not_bundled_criterion():
+        """Critère « produit n'appartenant à AUCUN bundle » (v1.41.0).
+
+        Un produit regroupé en bundle disparaît du stock INDIVIDUEL de la
+        Logistique : il s'expédie par la ligne de son bundle (cf.
+        ``BundleRepository.stock_bundles``), jamais à l'unité. Évite d'expédier
+        par erreur un produit qui appartient déjà à un lot constitué.
+
+        Auto-réparateur : ``supprimer_bundle`` supprime le bundle EN BASE (pas
+        de suppression logique), donc les produits redeviennent visibles au
+        stock individuel dès que le regroupement est défait.
+
+        ``func.trim`` des deux côtés : même convention de comparaison que
+        ``stock_bundles``, les numéros de série pouvant porter des espaces.
+        """
+        return ~exists(
+            select(1)
+            .select_from(BundleItem)
+            .where(func.trim(BundleItem.product_serial) == func.trim(Product.serial))
+        )
+
     def count_stock(
         self,
         search: str = "",
@@ -315,6 +338,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                     # v2.29.1 : un produit re-contrôlé KO puis remis en stock ne doit plus
                     # remonter en logistique (ni être expédiable).
                     Product.statut != NON_CONFORMING_STATUS,
+                    # v1.41.0 : les produits déjà regroupés s'expédient par leur bundle.
+                    self._not_bundled_criterion(),
                 )
             )
             or 0
@@ -329,7 +354,11 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
         product_family_id: int = 0,
         reference_id: int = 0,
     ) -> list[dict[str, Any]]:
-        """Produits disponibles en stock (Emplacement = Stock) pour la Logistique."""
+        """Produits disponibles en stock (Emplacement = Stock) pour la Logistique.
+
+        Ne contient QUE les produits libres : ceux déjà regroupés en bundle sont
+        exclus (cf. ``_not_bundled_criterion``) et s'expédient par leur bundle.
+        """
         updated_user = aliased(User)
         safe_limit = max(1, min(int(limit or 100), 500))
         safe_offset = max(0, int(offset or 0))
@@ -350,6 +379,8 @@ class ProductSearchQueryMixin(ProductQueryBaseMixin):
                 Product.emplacement == STOCK_LOCATION,
                 # v2.29.1 : exclut les non-conformes du stock logistique (cf. count_stock).
                 Product.statut != NON_CONFORMING_STATUS,
+                # v1.41.0 : exclut les produits regroupés en bundle (cf. count_stock).
+                self._not_bundled_criterion(),
             )
             .order_by(Product.id.desc())
             .limit(safe_limit)

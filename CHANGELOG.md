@@ -76,6 +76,46 @@ contrairement à la mise en corbeille.
   **`produits.purger`** — personne ne les a au départ, superadmin excepté.
 - Vérifier le défaut d'origine : cocher `series.generer` sur un rôle, se connecter
   avec, constater que l'entrée « Générer » apparaît.
+## 1.41.0
+
+**feat(logistique) : « bon de livraison » devient « packing list », et un produit
+regroupé en bundle quitte le stock individuel.** Aucune migration.
+
+- **Stock individuel = produits LIBRES uniquement.** `count_stock` /
+  `stock_list` excluent désormais tout produit membre d'un bundle
+  (`_not_bundled_criterion`, NOT EXISTS sur `bundle_items` avec `trim()` des
+  deux côtés — même convention de comparaison que `stock_bundles`). Un produit
+  regroupé s'expédie par la ligne de son bundle, déjà sélectionnable juste à
+  côté dans le même écran : rien ne devient inexpédiable. Objectif métier :
+  ne plus pouvoir expédier à l'unité un produit qui appartient à un lot
+  constitué. **Auto-réparateur** — `supprimer_bundle` supprimant le bundle EN
+  BASE (pas de suppression logique), défaire le regroupement remet aussitôt les
+  produits au stock individuel.
+- **Renommage « packing list »** sur toute la surface visible : écrans
+  Logistique, écran de fin de fabrication, réglages Sync SQL, portail client
+  (navigation, liste, détail), titre et pied du PDF, libellé de la permission
+  `logistique.expedier`, messages de confirmation.
+- **Préfixe des numéros : `BL` → `PL`.** Le `counter_key` stocké en base est
+  indépendant du préfixe d'affichage, donc **le compteur continue** : après
+  `BL000007` vient `PL000008`, sans remise à zéro ni collision. Les documents
+  déjà émis **gardent leur numéro `BL`** — ils restent trouvables par la
+  recherche et par leur URL.
+
+**Hors périmètre, volontairement :**
+
+- **L'application Android dit encore « Bon de livraison »** (5 chaînes dans
+  `strings.xml` + occurrences Kotlin) : le renommage mobile demande un lot
+  dédié et un nouvel APK. Les 3 messages d'erreur renvoyés par
+  `/api/mobile/*` sont donc **laissés en « bon de livraison »** — les aligner
+  seuls afficherait deux vocabulaires sur un même écran.
+- **Les identifiants techniques ne changent pas** : table `delivery_notes`,
+  modules `delivery_note` / `bons_livraison`, clés JSON (`delivery_note_serial`),
+  routes (`/logistique/delivery-note/…`, `/client/delivery-notes`). Aucun impact
+  sur le contrat mobile ni sur les liens existants.
+- ⚠️ **Libellés déjà personnalisés via l'édition en ligne** : `ui_text` renvoie
+  la surcharge stockée quand elle existe, et seulement à défaut le texte du
+  code. Une étiquette retouchée par le PO continuera donc d'afficher « bon de
+  livraison » tant qu'elle n'est pas re-modifiée dans l'interface.
 
 ## 1.40.0
 

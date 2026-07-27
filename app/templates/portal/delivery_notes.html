@@ -23,7 +23,7 @@
           <span class="product-version-badge">v{{ app_version }}</span>
         </div>
         <p class="product-kicker">ESPACE CLIENT</p>
-        <h1>Bons de livraison</h1>
+        <h1>Packing lists</h1>
       </header>
 
       {{ nav.portal_nav("delivery_notes") }}
@@ -47,7 +47,7 @@
         </form>
 
         {% if result.total == 0 and not result.search %}
-          <div class="portal-catalog-empty">Aucun bon de livraison accessible pour le moment.</div>
+          <div class="portal-catalog-empty">Aucune packing list accessible pour le moment.</div>
         {% else %}
           <div class="portal-catalog-table-wrap pg-table-wrap">
             <table class="portal-catalog-table pg-table">

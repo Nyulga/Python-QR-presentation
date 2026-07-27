@@ -262,7 +262,7 @@ def test_mobile_ship_delivery_note_with_products_and_bundle(mobile_client, sqlit
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["shipped"] == 3
-    assert payload["delivery_note_serial"].startswith("BL")
+    assert payload["delivery_note_serial"].startswith("PL")
 
     from app.domain.models import Product
     from app.domain.repositories import DeliveryNoteRepository
