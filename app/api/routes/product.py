@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.auth import current_user, require_api_user
+from app.core.auth import current_user, get_permission_resolver, require_api_user
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.rate_limit import RateLimiter
@@ -118,7 +118,14 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
     if not serial:
         raise ApiError(400, "Aucun numero.")
     product = ProductRepository(db).find_any_by_serial(serial)
-    payload = scan_status_payload(product, serial, user)
+    resolver = get_permission_resolver(request, db)
+    payload = scan_status_payload(
+        product,
+        serial,
+        user,
+        can_create_rma=resolver.has(user.role, "rma.create"),
+        can_edit_rma=resolver.has(user.role, "rma.edit"),
+    )
     quality = QualityControlRepository(db).find_by_serial(serial)
     payload["quality_control"] = quality
     payload["quality_labels"] = QUALITY_RESULT_LABELS

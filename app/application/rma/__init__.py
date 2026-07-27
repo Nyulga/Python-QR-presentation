@@ -37,6 +37,7 @@ from app.application.rma.items import (
     receive_item,
     remove_item,
 )
+from app.application.rma.mobile import add_mobile_item, create_mobile_case_with_item
 from app.application.rma.public_token import (
     record_label_printed,
     regenerate_public_token,
@@ -47,11 +48,13 @@ __all__ = [
     "add_attachment",
     "add_comment",
     "add_item",
+    "add_mobile_item",
     "assign_case",
     "cancel_case",
     "close_case",
     "convert_demande_to_case",
     "create_case",
+    "create_mobile_case_with_item",
     "delete_attachment",
     "delete_comment",
     "diagnose_item",

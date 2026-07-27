@@ -61,6 +61,8 @@ MOBILE_API_CAPABILITIES: tuple[str, ...] = (
     "idempotency.v1",
     "scan.return_sav",
     "scan.ship",
+    "rma.mobile",
+    "rma.attach_photo",
 )
 
 

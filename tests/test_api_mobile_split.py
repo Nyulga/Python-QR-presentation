@@ -22,6 +22,11 @@ EXPECTED_MOBILE_ROUTES = [
     ("GET", "/mobile/bundle/list", "api_mobile_bundle_list"),
     ("GET", "/mobile/delivery-note/{serial}/photos", "api_mobile_delivery_note_photos"),
     ("POST", "/mobile/delivery-note/{serial}/photo", "api_mobile_delivery_note_photo_add"),
+    ("GET", "/mobile/rma/cases", "api_mobile_rma_cases"),
+    ("POST", "/mobile/rma/cases", "api_mobile_rma_case_create"),
+    ("POST", "/mobile/rma/cases/{case_id}/items", "api_mobile_rma_item_add"),
+    ("POST", "/mobile/rma/cases/{case_id}/items/{item_id}/receive", "api_mobile_rma_item_receive"),
+    ("POST", "/mobile/rma/cases/{case_id}/attachments", "api_mobile_rma_attachment_add"),
 ]
 
 

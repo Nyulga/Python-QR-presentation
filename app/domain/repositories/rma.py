@@ -299,6 +299,7 @@ class RmaRepository:
         self,
         *,
         status: str = "",
+        active_only: bool = False,
         client_id: int | None = None,
         assignee_user_id: int | None = None,
         query: str = "",
@@ -313,6 +314,8 @@ class RmaRepository:
         stmt = select(RmaCase)
         if status:
             stmt = stmt.where(RmaCase.status == status)
+        elif active_only:
+            stmt = stmt.where(RmaCase.status.in_(tuple(sorted(ACTIVE_STATUSES))))
         if client_id:
             stmt = stmt.where(RmaCase.client_id == client_id)
         if assignee_user_id:
@@ -341,6 +344,7 @@ class RmaRepository:
         self,
         *,
         status: str = "",
+        active_only: bool = False,
         client_id: int | None = None,
         assignee_user_id: int | None = None,
         query: str = "",
@@ -348,6 +352,7 @@ class RmaRepository:
         """Nombre de dossiers correspondant aux filtres (pagination). Lecture seule."""
         stmt = self._filtered(
             status=status,
+            active_only=active_only,
             client_id=client_id,
             assignee_user_id=assignee_user_id,
             query=query,
@@ -360,6 +365,7 @@ class RmaRepository:
         offset: int = 0,
         *,
         status: str = "",
+        active_only: bool = False,
         client_id: int | None = None,
         assignee_user_id: int | None = None,
         query: str = "",
@@ -373,6 +379,7 @@ class RmaRepository:
         stmt = (
             self._filtered(
                 status=status,
+                active_only=active_only,
                 client_id=client_id,
                 assignee_user_id=assignee_user_id,
                 query=query,
@@ -430,6 +437,14 @@ class RmaRepository:
                 select(RmaItem).where(RmaItem.rma_case_id == case_id).order_by(RmaItem.id)
             ).scalars()
         )
+
+    def find_item(self, case_id: int, item_id: int) -> RmaItem | None:
+        """Produit d'un dossier donné, ou ``None`` (garde anti-IDOR)."""
+        return self.db.execute(
+            select(RmaItem).where(
+                (RmaItem.id == item_id) & (RmaItem.rma_case_id == case_id)
+            )
+        ).scalar_one_or_none()
 
     def events_of(self, case_id: int) -> list[RmaEvent]:
         """Journal d'un dossier, du plus ancien au plus recent (ordre d'ecriture)."""

@@ -18,6 +18,8 @@ from app.core.auth import require_api_user
 from app.core.database import get_db
 from app.core.security import ApiError
 from app.domain.repositories import CategoryRepository, ProductRepository
+from app.domain.repositories.rma import RmaRepository
+from app.domain.rma.constants import status_label
 from app.domain.services.public_token import is_valid_public_token
 
 router = APIRouter()
@@ -44,9 +46,25 @@ async def mobile_resolve_token(request: Request, token: str = "", db: Session = 
     clean = str(token or "").strip()
     if not is_valid_public_token(clean):
         raise ApiError(400, "Jeton invalide.")
+
+    # Branche PRODUIT historique strictement inchangée : mêmes clés, mêmes
+    # valeurs et même construction de payload pour les APK déjà déployées.
     serial = ProductRepository(db).serial_for_public_token(clean)
-    if not serial:
-        raise ApiError(404, "Jeton inconnu.")
-    payload = mobile_base_payload(request, user, CategoryRepository(db))
-    payload.update({"serial": serial})
-    return payload
+    if serial:
+        payload = mobile_base_payload(request, user, CategoryRepository(db))
+        payload.update({"serial": serial})
+        return payload
+
+    case = RmaRepository(db).find_by_public_token(clean)
+    if case is not None:
+        payload = mobile_base_payload(request, user, CategoryRepository(db))
+        payload.update(
+            {
+                "type": "rma",
+                "case_id": case.id,
+                "rma_number": case.rma_number,
+                "status_label": status_label(case.status),
+            }
+        )
+        return payload
+    raise ApiError(404, "Jeton inconnu.")
