@@ -1,7 +1,8 @@
-"""Route web /serials/generate : génération séquentielle simple (v2.59.0).
+"""Route web /serials/generate : génération automatique par défaut.
 
-Vérifie que, sans préfixe ni numéro de départ, la génération produit des numéros
-séquentiels simples (00000001, 00000002…) et qu'un second appel enchaîne la suite.
+Vérifie que, sans préfixe ni numéro de départ, la génération produit la série
+canonique ``IN-000001``, ``IN-000002``… et qu'un second appel enchaîne la suite ;
+et qu'un départ tombant dans la plage du parc historique est refusé en bloc.
 
 TestClient SANS lifespan (override SQLite), comme test_delivery_notes.
 """
@@ -106,7 +107,7 @@ def test_generate_page_marks_prefix_optional(client, factory):
 
 
 @pytest.mark.slow
-def test_generate_without_prefix_creates_simple_sequential(client, factory):
+def test_generate_without_prefix_applies_the_default_prefix(client, factory):
     username, password = _seed_admin(factory)
     _login(client, username, password)
 
@@ -117,7 +118,7 @@ def test_generate_without_prefix_creates_simple_sequential(client, factory):
         follow_redirects=False,
     )
     assert response.status_code in (302, 303), response.text
-    assert _serials(factory) == ["0000001", "0000002", "0000003"]
+    assert _serials(factory) == ["IN-000001", "IN-000002", "IN-000003"]
 
 
 @pytest.mark.slow
@@ -138,7 +139,27 @@ def test_generate_without_prefix_continues_sequence(client, factory):
         follow_redirects=False,
     )
 
-    assert _serials(factory) == ["0000001", "0000002", "0000003", "0000004"]
+    assert _serials(factory) == ["IN-000001", "IN-000002", "IN-000003", "IN-000004"]
+
+
+@pytest.mark.slow
+def test_generate_on_a_legacy_prefix_is_refused_below_the_floor(client, factory):
+    """Bout en bout : un depart dans la plage historique est refuse, rien n'est cree."""
+    username, password = _seed_admin(factory)
+    _login(client, username, password)
+
+    _, token = _csrf(client)
+    response = client.post(
+        "/serials/generate",
+        data={"csrf_token": token, "prefixe": "A", "numero_depart": "000123", "quantite": "2"},
+        follow_redirects=False,
+    )
+    assert response.status_code in (302, 303), response.text
+    assert _serials(factory) == []
+
+    # Le message de refus nomme le premier numero autorise.
+    page = client.get("/serials/generate")
+    assert "A900001" in page.text
 
 
 @pytest.mark.slow
@@ -165,5 +186,5 @@ def test_large_generation_keeps_session_cookie_small(client, factory):
     # La page de résultat affiche bien les 50 numéros (reconstruits depuis la base).
     page = client.get("/serials/generate")
     assert page.status_code == 200
-    assert "0000001" in page.text
-    assert "0000050" in page.text
+    assert "IN-000001" in page.text
+    assert "IN-000050" in page.text

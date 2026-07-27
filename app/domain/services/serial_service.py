@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import string
 from typing import Any
 from urllib.parse import quote
 
@@ -31,6 +32,67 @@ SERIAL_LENGTH_ERROR: str = (
     f"Série limitée à {MAX_SERIAL_LENGTH} caractères pour rester lisible sur "
     "l'étiquette — réduisez le préfixe ou le numéro de départ"
 )
+
+# --- Prefixe par defaut de la generation automatique ------------------------
+# Sans prefixe saisi, la generation produisait jusqu'ici des nombres NUS a 7
+# chiffres (``0000001``). C'est la forme la plus exposee : elle n'a aucune
+# signature, et c'est exactement le format des numeros de cellules LED du parc
+# historique. La generation automatique porte donc desormais un prefixe.
+#
+# ``IN-`` a ete retenu pour une raison structurelle : aucun numero du parc
+# historique ne contient de tiret APRES une lettre (les series historiques a
+# initiale alphabetique n'ont pas de tiret ; la seule forme a tiret commence par
+# des chiffres). Une serie qui commence par une lettre ET contient un tiret est
+# donc disjointe du parc historique par construction, sans qu'aucune liste n'ait
+# a etre maintenue.
+DEFAULT_SERIAL_PREFIX: str = "IN-"
+# 6 chiffres -> ``IN-000001`` = 9 caracteres, soit un cran sous le plafond de 10
+# (la police de l'etiquette n'a pas besoin de se reduire) et 999 999 numeros.
+DEFAULT_SERIAL_WIDTH: int = 6
+
+# --- Planchers des prefixes du parc historique ------------------------------
+# Le parc historique (classeurs Excel, pas encore importes) occupe des prefixes
+# que le generateur ne voit PAS : la detection de doublon ne compare qu'a la
+# base courante. Generer ``A000123`` aujourd'hui produirait donc un doublon
+# silencieux, revele seulement au moment de l'import.
+#
+# On ne stocke ni les numeros historiques, ni leur maximum : on reserve a l'app
+# un BLOC HAUT que les compteurs historiques n'atteindront pas. Le parc travaille
+# en blocs de 100 000 (bloc 0 puis bloc 1) et totalise ~37 000 series en dix ans ;
+# le bloc 9 lui est hors de portee. Consequence importante : cette table est
+# FIGEE — un maximum se perime a chaque ligne saisie dans un classeur, un
+# plancher non.
+_LEGACY_LETTER_WIDTH: int = 6
+_LEGACY_LETTER_FLOOR: int = 900_001
+
+# prefixe -> (largeur du numero, premier numero que l'app peut attribuer)
+LEGACY_SERIAL_FLOORS: dict[str, tuple[int, int]] = {
+    # 1 lettre + 6 chiffres : une lettre par reference produit, les 26 servies.
+    **{letter: (_LEGACY_LETTER_WIDTH, _LEGACY_LETTER_FLOOR) for letter in string.ascii_uppercase},
+    "AA": (5, 90_001),  # Muza, compteur unique partage
+    "PE": (4, 9_001),  # EVE, plateau de charge
+    "030-": (4, 9_001),  # EVE, base lampe
+}
+
+# Prefixes dont la largeur et le premier numero sont IMPOSES : le prefixe par
+# defaut (schema cible) et ceux du parc historique (planchers ci-dessus). Tout
+# autre prefixe garde le comportement d'origine (largeur preferee de l'appelant,
+# depart a 1).
+_IMPOSED_SERIAL_SCHEMES: dict[str, tuple[int, int]] = {
+    DEFAULT_SERIAL_PREFIX: (DEFAULT_SERIAL_WIDTH, 1),
+    **LEGACY_SERIAL_FLOORS,
+}
+
+
+def legacy_floor_error(prefix: str) -> str:
+    """Message de refus quand un depart saisi tombe sous le plancher historique."""
+
+    width, floor = LEGACY_SERIAL_FLOORS[prefix]
+    first = f"{prefix}{str(floor).zfill(width)}"
+    return (
+        f"Préfixe « {prefix} » réservé au parc historique (numéros de série non "
+        f"encore importés) : la génération démarre à {first}."
+    )
 
 
 def build_serial_url(
@@ -103,6 +165,44 @@ class SerialService:
         return total > cls.MAX_SERIAL_LENGTH
 
     @classmethod
+    def imposed_scheme(cls, prefix: str) -> tuple[int, int] | None:
+        """``(largeur, premier numero)`` impose pour ce prefixe, sinon ``None``.
+
+        Couvre le prefixe par defaut (``IN-``) et les prefixes du parc historique.
+        """
+        return _IMPOSED_SERIAL_SCHEMES.get(normalize_serial(prefix))
+
+    @classmethod
+    def start_below_legacy_floor(cls, prefix: str, start_raw: str) -> int | None:
+        """Le depart saisi tombe-t-il sous le plancher du parc historique ?
+
+        Retourne le plancher viole, ou ``None`` si le depart est acceptable.
+
+        Le controle est volontairement NUMERIQUE et non « la serie existe-t-elle
+        deja » : les numeros historiques ne sont pas en base, et leurs compteurs
+        Excel continuent d'avancer. Refuser tout depart sous le plancher est donc
+        la seule regle qui reste vraie demain.
+
+        Effet de bord assume : ``A0000001`` (7 chiffres, valeur 1) est refuse bien
+        qu'il n'entre en collision avec aucune serie historique a 6 chiffres. On
+        preserve ainsi l'operateur d'un couple de series qui ne different que par
+        un zero — indiscernables sur une etiquette et au telephone.
+        """
+        scheme = LEGACY_SERIAL_FLOORS.get(normalize_serial(prefix))
+        if scheme is None:
+            return None
+        _, floor = scheme
+        try:
+            start_static, start, _ = cls.split_start(start_raw)
+        except ValueError:
+            return None  # depart invalide : deja refuse par l'appelant
+        if start_static:
+            # ``A`` + ``X000001`` -> ``AX000001`` : hors du plan d'allocation
+            # historique (qui n'a que des chiffres apres la lettre).
+            return None
+        return floor if start < floor else None
+
+    @classmethod
     def split_start(cls, start_raw: str) -> tuple[str, int, int]:
         value = normalize_serial(start_raw)
         match = cls.START_RE.fullmatch(value)
@@ -126,6 +226,19 @@ class SerialService:
     ) -> dict[str, Any]:
         maximum = 0
         start_static = normalize_serial(start_static)
+        # Prefixe a schema impose (``IN-`` ou parc historique) : la largeur et le
+        # premier numero viennent du schema, pas de l'appelant. Sans ce passage,
+        # la largeur preferee de 7 s'appliquerait a ``IN-`` -> ``IN-0000001``, et
+        # a ``A`` -> ``A0000001`` : deux formats sous un meme prefixe, que le
+        # calcul du prochain numero ci-dessous ne sait pas rapprocher (il ne
+        # retient que les series de la largeur courante).
+        #
+        # Ecarte quand une partie statique est fournie : le schema porte sur
+        # ``prefixe + numero``, pas sur une variante ``prefixe + statique + numero``.
+        if not start_static:
+            scheme = self.imposed_scheme(prefix)
+            if scheme is not None:
+                preferred_width, default_start = scheme
         # Plafond lot R2 : la largeur par defaut se REDUIT automatiquement selon
         # ce que consomment le prefixe, le separateur et la partie statique
         # (prefixe de 3 -> 7 chiffres, de 4 -> 6 chiffres...). Le plancher a 1

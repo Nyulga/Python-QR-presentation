@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.42.0
+
+**feat(séries) : la génération automatique produit `IN-000001`, et les préfixes
+du parc historique démarrent dans un bloc réservé.** Aucune migration.
+
+Contexte : les numéros de série historiques (classeurs Excel INNLED / Muza / EVE,
+~37 000 séries) ne sont **pas encore importés**. Or la détection de doublon ne
+compare qu'à la base courante : générer `A000123` aujourd'hui créait un doublon
+**silencieux**, révélé seulement au moment de l'import — étiquettes déjà
+imprimées et collées.
+
+- **Préfixe par défaut `IN-` (6 chiffres).** Le champ « Préfixe » laissé vide ne
+  produit plus des nombres nus (`0000001`) mais `IN-000001`. Choix
+  **structurel** : aucune série historique ne contient de tiret après une
+  lettre (les formes à initiale alphabétique n'en ont pas ; la seule forme à
+  tiret commence par des chiffres). Une série à initiale alphabétique contenant
+  un tiret est donc **disjointe du parc historique par construction**, quelle
+  que soit la croissance future des compteurs Excel — sans qu'aucune liste n'ait
+  à être maintenue. 9 caractères, un cran sous le plafond de 10 : la police de
+  l'étiquette tombe à 4,45 pt au lieu de 3,95 pt à 7 chiffres (mesuré).
+- **Planchers du parc historique.** Sur un préfixe historique (les 26 lettres,
+  `AA`, `PE`, `030-`), la génération démarre dans un **bloc haut réservé** :
+  `A900001`, `AA90001`, `PE9001`, `030-9001`. On ne stocke ni les numéros
+  historiques ni leur maximum — un maximum se périmerait à chaque ligne saisie
+  dans un classeur, **un plancher non**. Les compteurs Excel travaillent en
+  blocs de 100 000 (blocs 0 et 1) et totalisent ~37 000 séries en dix ans : le
+  bloc 9 leur est hors de portée.
+- **Départ manuel sous le plancher refusé**, sur les **deux canaux** (web et
+  mobile), avec le même message nommant le premier numéro autorisé. Sans ce
+  refus, une saisie à la main contournait entièrement la réservation.
+- **Correctif de fond du calcul du numéro suivant.** `next_parts()` cherchait le
+  maximum à une largeur **figée** et ignorait les séries d'une autre largeur :
+  avec le préfixe `IN-`, la suite de `IN-000012` serait repartie à `IN-0000001`
+  (7 chiffres), soit deux formats sous un même préfixe et aucune erreur levée.
+  La largeur est désormais une propriété du schéma pour les préfixes connus.
+- **Périmètre inchangé :** contrat mobile (préfixe toujours obligatoire, départ
+  toujours explicite), gabarit d'étiquette (emplacement fixe, réduction
+  automatique de police), séries déjà en base, et préfixes libres — `NX`, `GLA`…
+  gardent exactement le comportement d'avant.
+
 ## 1.41.0
 
 **feat(logistique) : « bon de livraison » devient « packing list », et un produit
