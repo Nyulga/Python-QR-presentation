@@ -20,12 +20,17 @@ from app.domain.repositories import (
     SerialGenerationRepository,
 )
 from app.domain.services import SerialService
-from app.domain.services.serial_service import SERIAL_LENGTH_ERROR
+from app.domain.services.serial_service import (
+    DEFAULT_SERIAL_PREFIX,
+    SERIAL_LENGTH_ERROR,
+    legacy_floor_error,
+)
 
 MAX_SERIAL_QUANTITY = 5000
 # Largeur par defaut du numero sequentiel simple (sans prefixe ni famille).
 # Reduite automatiquement par ``SerialService`` si le prefixe consomme une part
-# du plafond de 10 caracteres (lot R2).
+# du plafond de 10 caracteres (lot R2), et REMPLACEE par la largeur du schema
+# quand le prefixe en impose une (``IN-``, prefixes du parc historique).
 SIMPLE_SERIAL_WIDTH = 7
 
 
@@ -51,14 +56,17 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
     """
     products = ProductRepository(db)
     quantity, quantity_error = _parse_quantity(form.get("quantite"))
-    prefix = normalize_serial(form.get("prefixe", ""))
+    # Prefixe facultatif cote saisie, mais JAMAIS vide a la generation : sans
+    # prefixe, on retombait sur des nombres nus (``0000001``) — la seule forme
+    # qui n'a aucune signature et recouvre celle des numeros de cellules LED du
+    # parc historique. Le champ laisse vide vaut donc le prefixe par defaut.
+    prefix = normalize_serial(form.get("prefixe", "")) or DEFAULT_SERIAL_PREFIX
     separator = ""
     start_raw = normalize_serial(form.get("numero_depart", ""))
     errors: list[str] = []
 
-    # Prefixe facultatif : sans prefixe, generation sequentielle simple
-    # (ex. 00000001, 00000002...). S'il est fourni, il doit rester valide.
-    if prefix and not is_valid_serial_prefix(prefix):
+    # Le prefixe est desormais toujours renseigne : il doit rester valide.
+    if not is_valid_serial_prefix(prefix):
         errors.append("Prefixe invalide. Utilise uniquement lettres, chiffres, tiret ou underscore.")
     elif SerialService.available_number_width(prefix, separator) < 1:
         # Prefixe si long qu'il ne reste plus un seul chiffre sous le plafond.
@@ -67,7 +75,7 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
         errors.append(quantity_error)
 
     # Numero de depart facultatif : si vide, on calcule automatiquement le
-    # prochain numero disponible pour ce prefixe (ou global si sans prefixe).
+    # prochain numero disponible pour ce prefixe.
     if not start_raw:
         if not errors:
             start_raw = SerialService(products).next_parts(
@@ -81,6 +89,11 @@ def generer_numeros_serie(db: Session, user, form) -> tuple[list[str], list[str]
                 "Numero de depart invalide. Il doit se terminer par des chiffres, "
                 "par exemple 00001 ou A00001."
             )
+
+    # Plancher du parc historique : sans ce refus, un depart saisi a la main
+    # contournerait entierement la reservation appliquee par ``next_parts``.
+    if not errors and SerialService.start_below_legacy_floor(prefix, start_raw) is not None:
+        errors.append(legacy_floor_error(prefix))
 
     # Plafond etiquette (lot R2) : verifie la serie la PLUS LONGUE de la plage,
     # que le depart soit saisi ou calcule automatiquement. Refus AVANT toute
@@ -134,7 +147,12 @@ def generer_numeros_serie_mobile(db: Session, user, data) -> tuple[list[str], li
     Contrairement au canal web (``generer_numeros_serie``), le mobile impose un
     **préfixe obligatoire** et **n'auto-calcule pas** le numéro de départ (toujours
     validé). Comportement transplanté à l'identique depuis la route
-    ``POST /api/mobile/serials/generate`` (contrat APK).
+    ``POST /api/mobile/serials/generate`` (contrat APK) : le préfixe par défaut
+    ``IN-`` n'est donc **pas** appliqué ici, un appel sans préfixe reste refusé —
+    relâcher cette règle changerait le contrat consommé par l'APK.
+
+    En revanche le **plancher du parc historique** s'applique à l'identique sur
+    les deux canaux : c'est une garantie d'intégrité, pas une commodité de saisie.
 
     Retour : ``(serials, errors, generation_id)`` — ``serials`` non vide seulement
     en cas de succès (la route en construit les lignes affichées avec l'URL QR).
@@ -163,6 +181,10 @@ def generer_numeros_serie_mobile(db: Session, user, data) -> tuple[list[str], li
             "Numero de depart invalide. Il doit se terminer par des chiffres, "
             "par exemple 00001 ou A00001."
         )
+
+    # Plancher du parc historique : meme regle et meme message que le canal web.
+    if not errors and SerialService.start_below_legacy_floor(prefix, start_raw) is not None:
+        errors.append(legacy_floor_error(prefix))
 
     # Plafond etiquette (lot R2) : meme regle et meme message que le canal web.
     if not errors and SerialService.range_exceeds_max_length(

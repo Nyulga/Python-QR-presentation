@@ -15,7 +15,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.domain.services.serial_service import MAX_SERIAL_LENGTH, SERIAL_LENGTH_ERROR
+from app.domain.services.serial_service import (
+    MAX_SERIAL_LENGTH,
+    SERIAL_LENGTH_ERROR,
+    legacy_floor_error,
+)
 
 
 @pytest.fixture()
@@ -54,14 +58,28 @@ def _generer_mobile(db, user, **data):
 # --------------------------------------------------------------------------- #
 # Canal web                                                                    #
 # --------------------------------------------------------------------------- #
-def test_web_without_prefix_keeps_current_behaviour(gen_env):
-    """Sans prefixe : 7 chiffres comme aujourd'hui (7 <= 10, rien ne change)."""
+def test_web_without_prefix_applies_the_default_prefix(gen_env):
+    """Champ prefixe vide : le prefixe par defaut ``IN-`` s'applique.
+
+    Remplace l'ancienne numerotation nue (``0000001``), seule forme sans aucune
+    signature et recouvrant celle des numeros de cellules du parc historique.
+    """
     db, user = gen_env
     serials, errors, _gen_id = _generer_web(db, user, prefixe="", numero_depart="", quantite="3")
 
     assert errors == []
-    assert serials == ["0000001", "0000002", "0000003"]
+    assert serials == ["IN-000001", "IN-000002", "IN-000003"]
     assert all(len(s) <= MAX_SERIAL_LENGTH for s in serials)
+
+
+def test_web_default_prefix_chains_across_two_generations(gen_env):
+    """Le compteur par defaut s'enchaine sans jamais changer de largeur."""
+    db, user = gen_env
+    _generer_web(db, user, prefixe="", numero_depart="", quantite="2")
+    serials, errors, _gen_id = _generer_web(db, user, prefixe="", numero_depart="", quantite="2")
+
+    assert errors == []
+    assert serials == ["IN-000003", "IN-000004"]
 
 
 @pytest.mark.parametrize(
@@ -184,14 +202,16 @@ def test_mobile_range_crossing_the_cap_is_refused(gen_env):
 
 
 def test_mobile_within_the_cap_still_generates(gen_env):
+    # ``AB`` et non ``AA`` : ``AA`` est un prefixe du parc historique (Muza), ou
+    # un depart a 00001 tombe desormais sous le plancher.
     db, user = gen_env
     serials, errors, gen_id = _generer_mobile(
-        db, user, prefixe="AA", numero_depart="00001", quantite="3"
+        db, user, prefixe="AB", numero_depart="00001", quantite="3"
     )
 
     assert errors == []
     assert gen_id is not None
-    assert serials == ["AA00001", "AA00002", "AA00003"]
+    assert serials == ["AB00001", "AB00002", "AB00003"]
 
 
 def test_both_channels_share_the_same_message(gen_env):
@@ -225,6 +245,69 @@ def test_existing_serials_are_never_modified(gen_env):
     serials, errors, _gen_id = _generer_web(db, user, prefixe="", numero_depart="", quantite="1")
 
     assert errors == []
-    assert serials == ["0000001"]
+    assert serials == ["IN-000001"]
     db.expire_all()
     assert db.query(Product).filter_by(serial=legacy).one().serial == legacy
+
+
+# --------------------------------------------------------------------------- #
+# Plancher du parc historique (prefixes des classeurs Excel non importes)      #
+# --------------------------------------------------------------------------- #
+def test_web_legacy_prefix_starts_in_the_reserved_block(gen_env):
+    """Prefixe historique + depart auto : la generation demarre au plancher."""
+    db, user = gen_env
+    serials, errors, _gen_id = _generer_web(db, user, prefixe="A", numero_depart="", quantite="2")
+
+    assert errors == []
+    assert serials == ["A900001", "A900002"]
+
+
+def test_web_manual_start_inside_the_legacy_range_is_refused(gen_env):
+    """Le contournement par saisie manuelle est ferme.
+
+    Sans ce refus, taper ``A`` + ``000123`` produirait un doublon SILENCIEUX : le
+    numero existe dans le classeur Excel, que la base ne connait pas encore.
+    """
+    db, user = gen_env
+    serials, errors, gen_id = _generer_web(
+        db, user, prefixe="A", numero_depart="000123", quantite="5"
+    )
+
+    assert serials == []
+    assert gen_id is None
+    assert errors == [legacy_floor_error("A")]
+    assert "A900001" in errors[0]
+    # Aucune generation partielle.
+    assert _serials(db) == []
+
+
+def test_web_manual_start_at_the_floor_is_accepted(gen_env):
+    """Le plancher lui-meme reste utilisable : c'est un depart, pas un mur."""
+    db, user = gen_env
+    serials, errors, _gen_id = _generer_web(
+        db, user, prefixe="A", numero_depart="900001", quantite="2"
+    )
+
+    assert errors == []
+    assert serials == ["A900001", "A900002"]
+
+
+def test_both_channels_share_the_same_legacy_floor_message(gen_env):
+    """Une seule regle d'integrite, deux canaux, un seul message."""
+    db, user = gen_env
+    _, web_errors, _ = _generer_web(db, user, prefixe="AA", numero_depart="00001", quantite="1")
+    _, mobile_errors, _ = _generer_mobile(
+        db, user, prefixe="AA", numero_depart="00001", quantite="1"
+    )
+
+    assert web_errors == mobile_errors == [legacy_floor_error("AA")]
+    assert _serials(db) == []
+
+
+def test_free_prefix_is_not_constrained(gen_env):
+    """Un prefixe hors parc historique n'est ni plancher ni refuse."""
+    db, user = gen_env
+    serials, errors, _gen_id = _generer_web(db, user, prefixe="NX", numero_depart="", quantite="1")
+
+    assert errors == []
+    assert serials == ["NX0000001"]  # largeur preferee de 7 conservee

@@ -3,7 +3,13 @@ import pytest
 from app.core.security import is_valid_serial_prefix
 from app.domain.repositories import AbstractProductRepository
 from app.domain.services import SerialService
-from app.domain.services.serial_service import MAX_SERIAL_LENGTH
+from app.domain.services.serial_service import (
+    DEFAULT_SERIAL_PREFIX,
+    DEFAULT_SERIAL_WIDTH,
+    LEGACY_SERIAL_FLOORS,
+    MAX_SERIAL_LENGTH,
+    legacy_floor_error,
+)
 
 
 class FakeProductRepository(AbstractProductRepository):
@@ -170,3 +176,125 @@ def test_range_exceeds_max_length_checks_the_whole_range():
 def test_range_exceeds_max_length_rejects_invalid_start():
     with pytest.raises(ValueError):
         SerialService.range_exceeds_max_length("GLA", "", "ABC", 1)
+
+
+# --------------------------------------------------------------------------- #
+# Prefixe par defaut IN- et planchers du parc historique                       #
+# --------------------------------------------------------------------------- #
+def test_default_prefix_is_disjoint_from_the_legacy_shapes():
+    """L'invariant qui fonde le choix de ``IN-`` : lettre initiale + tiret.
+
+    Le parc historique n'a que deux formes — lettre(s)+chiffres SANS tiret, et
+    chiffres+tiret+chiffres. Une serie a initiale alphabetique CONTENANT un tiret
+    n'appartient donc a aucune des deux, et le restera quelle que soit la
+    croissance des compteurs Excel.
+    """
+    assert DEFAULT_SERIAL_PREFIX[0].isalpha()
+    assert "-" in DEFAULT_SERIAL_PREFIX
+    # Aucun prefixe historique ne combine les deux.
+    for prefix in LEGACY_SERIAL_FLOORS:
+        assert not (prefix[0].isalpha() and "-" in prefix), prefix
+
+
+def test_default_prefix_generates_six_digits_and_stays_under_the_cap():
+    """``IN-000001`` : 9 caracteres, un cran sous le plafond de 10."""
+    service = SerialService(FakeProductRepository())
+
+    result = service.next_parts(DEFAULT_SERIAL_PREFIX, "", preferred_width=7)
+
+    assert result["preview"] == "IN-000001"
+    assert result["width"] == DEFAULT_SERIAL_WIDTH == 6
+    assert len(result["preview"]) == 9 < MAX_SERIAL_LENGTH
+
+
+def test_default_prefix_keeps_a_single_width_across_generations():
+    """Regression : la largeur preferee de 7 ne doit PAS reprendre la main.
+
+    Sans le schema impose, ``available_number_width("IN-") = 7`` l'emporterait et
+    la suite de ``IN-000012`` serait ``IN-0000001`` — un second format sous le
+    meme prefixe, que le calcul du prochain numero ne sait pas rapprocher.
+    """
+    service = SerialService(FakeProductRepository(["IN-000011", "IN-000012"]))
+
+    assert service.next_parts(DEFAULT_SERIAL_PREFIX, "", preferred_width=7)["preview"] == (
+        "IN-000013"
+    )
+
+
+@pytest.mark.parametrize(
+    ("prefix", "attendu"),
+    [
+        ("A", "A900001"),  # 1 lettre + 6 chiffres, bloc 9 reserve a l'app
+        ("Z", "Z900001"),
+        ("AA", "AA90001"),  # Muza, 5 chiffres
+        ("PE", "PE9001"),  # EVE plateau, 4 chiffres
+        ("030-", "030-9001"),  # EVE base, 4 chiffres
+    ],
+)
+def test_legacy_prefixes_start_in_the_reserved_high_block(prefix, attendu):
+    """Sur un prefixe du parc historique, la generation demarre au plancher."""
+    service = SerialService(FakeProductRepository())
+
+    result = service.next_parts(prefix, "", preferred_width=7)
+
+    assert result["preview"] == attendu
+    assert len(attendu) <= MAX_SERIAL_LENGTH
+
+
+def test_legacy_prefix_continues_above_the_floor_once_used():
+    """Le plancher est un DEPART, pas un blocage : la suite s'enchaine."""
+    service = SerialService(FakeProductRepository(["A900001", "A900002"]))
+
+    assert service.next_parts("A", "", preferred_width=7)["preview"] == "A900003"
+
+
+def test_legacy_prefix_ignores_imported_historical_serials():
+    """Une fois le parc importe, il ne fait pas redescendre le compteur."""
+    service = SerialService(FakeProductRepository(["A000001", "A006532", "A900001"]))
+
+    # Le maximum a 6 chiffres est 900001 (et non 6532) : la suite reste dans le
+    # bloc reserve, sans jamais empieter sur les numeros historiques.
+    assert service.next_parts("A", "", preferred_width=7)["preview"] == "A900002"
+
+
+def test_unknown_prefix_keeps_the_historical_behaviour():
+    """Un prefixe hors table garde la largeur preferee de l'appelant."""
+    service = SerialService(FakeProductRepository())
+
+    assert service.next_parts("GLA", "", preferred_width=7)["preview"] == "GLA0000001"
+    assert service.next_parts("", "", preferred_width=7)["preview"] == "0000001"
+
+
+@pytest.mark.parametrize(
+    ("prefix", "start", "attendu"),
+    [
+        ("A", "000001", 900_001),  # plein dans le parc historique
+        ("A", "006533", 900_001),  # juste apres le dernier numero connu
+        ("A", "899999", 900_001),  # sous le plancher
+        ("A", "900001", None),  # pile au plancher : accepte
+        ("A", "900500", None),
+        ("AA", "00423", 90_001),
+        ("PE", "0021", 9_001),
+        ("030-", "2407", 9_001),
+        ("AB", "000001", None),  # prefixe libre : aucun plancher
+        ("IN-", "000001", None),  # prefixe par defaut : aucun plancher
+        ("A", "X000001", None),  # partie statique : hors plan d'allocation
+        ("A", "ABC", None),  # depart invalide : refuse ailleurs
+    ],
+)
+def test_start_below_legacy_floor(prefix, start, attendu):
+    assert SerialService.start_below_legacy_floor(prefix, start) == attendu
+
+
+def test_legacy_floor_error_names_the_first_allowed_serial():
+    message = legacy_floor_error("A")
+
+    assert "A900001" in message
+
+
+def test_every_letter_of_the_alphabet_is_covered():
+    """Les 26 lettres sont servies dans le parc historique : aucune n'est libre."""
+    import string
+
+    for letter in string.ascii_uppercase:
+        assert letter in LEGACY_SERIAL_FLOORS

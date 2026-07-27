@@ -40,7 +40,7 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.services import build_public_token_url
-from app.domain.services.serial_service import MAX_SERIAL_LENGTH
+from app.domain.services.serial_service import DEFAULT_SERIAL_PREFIX, MAX_SERIAL_LENGTH
 
 from app.application.serials import (
     generer_numeros_serie,
@@ -121,6 +121,9 @@ async def serials_generate(
             # Plafond etiquette (lot R2) : affiche en aide de saisie, lu depuis
             # la constante metier pour ne jamais deriver de la regle appliquee.
             "max_serial_length": MAX_SERIAL_LENGTH,
+            # Meme principe : l'aide de saisie annonce le prefixe reellement
+            # applique quand le champ est laisse vide.
+            "default_serial_prefix": DEFAULT_SERIAL_PREFIX,
             "prefix": "",
             "width": width,
             "next_number_raw": "",

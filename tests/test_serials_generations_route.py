@@ -122,8 +122,8 @@ def test_generations_page_lists_generation_with_details(client, factory):
     response = client.get("/serials/generations")
     assert response.status_code == 200
     assert "gen_admin" in response.text
-    assert "0000001" in response.text
-    assert "0000003" in response.text
+    assert "IN-000001" in response.text
+    assert "IN-000003" in response.text
     # Liens de re-téléchargement présents (routes existantes, non modifiées).
     assert "/serials/generations/1/export" in response.text
     assert "/serials/generations/1/labels" in response.text
