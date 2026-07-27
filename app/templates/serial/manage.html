@@ -15,6 +15,10 @@
     <div>
       <p>{{ ui_edit("serial.manage_subtitle", "Suppression logique, restauration, vidage définitif et export XLS.") }}</p>
     </div>
+    {# Les deux exports pointent sur /serials/export, gardée par ``series.generer``
+       (inchangé par ce lot) : sans cette permission, les boutons échoueraient en
+       403 — on ne les affiche donc pas. #}
+    {% if user_can("series.generer") %}
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/serials/export">
         <span class="material-symbols-rounded" aria-hidden="true">download</span>
@@ -25,6 +29,7 @@
         {{ ui_edit("serial.export_trash", "Export corbeille") }}
       </a>
     </div>
+    {% endif %}
   </div>
 
   {# ── KPIs ── #}
@@ -52,7 +57,13 @@
     </div>
   {% endif %}
 
-  {# ── Mettre en corbeille ── #}
+  {# ── Mettre en corbeille ──
+     Corbeille à permissions granulaires (1.42.0) : chaque bloc n'apparaît que si
+     sa permission est détenue, et la route ``/serials/action`` vérifie la MÊME
+     permission action par action (cf. ``SERIAL_ACTION_PERMISSIONS``). Les deux
+     niveaux comptent : jamais un bouton qui échoue, jamais un bouton caché dont
+     la route resterait ouverte. #}
+  {% if user_can("produits.corbeille") or user_can("produits.corbeille_masse") %}
   <div class="ds-panel">
     <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("serial.move_to_trash", "Mettre en corbeille") }}</span>
@@ -63,7 +74,8 @@
         <span>{{ ui_edit("serial.trash_warning", "Ces actions déplacent les produits dans la corbeille sans les supprimer définitivement.") }}</span>
       </div>
 
-      {# Numéro précis #}
+      {# Numéro précis — suppression CIBLÉE : produits.corbeille #}
+      {% if user_can("produits.corbeille") %}
       <div class="manage-action-card" style="margin-bottom:16px">
         <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_single', 'Déplacer ce numéro dans la corbeille ?') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -78,7 +90,11 @@
           </div>
         </form>
       </div>
+      {% endif %}
 
+      {# Par préfixe / par catégorie — suppressions de MASSE : les deux seules
+         actions capables de vider un catalogue entier sur une faute de frappe. #}
+      {% if user_can("produits.corbeille_masse") %}
       <div class="manage-action-grid">
         {# Par préfixe #}
         <div class="manage-action-card">
@@ -110,8 +126,10 @@
           </form>
         </div>
       </div>
+      {% endif %}
 
-      {# Par plage #}
+      {# Par plage — suppression CIBLÉE (bornée à 10 000 numéros) : produits.corbeille #}
+      {% if user_can("produits.corbeille") %}
       <div class="manage-action-card">
         <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_range', 'Déplacer cette plage dans la corbeille ?') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -125,8 +143,10 @@
           <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.by_range_btn", "Par plage") }}</button>
         </form>
       </div>
+      {% endif %}
     </div>
   </div>
+  {% endif %}
 
   {# ── Corbeille ── #}
   <div class="ds-panel">
@@ -134,16 +154,23 @@
       <span class="ds-panel-head-title">{{ ui_edit("serial.trash_title", "Corbeille") }}</span>
       {% if total_corbeille %}<span class="ds-badge">{{ total_corbeille }}</span>{% endif %}
       <div style="margin-left:auto;display:flex;gap:8px">
+        {# Restaurer = remettre en circulation : produits.corbeille (réversible). #}
+        {% if user_can("produits.corbeille") %}
         <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_restore_all', 'Restaurer toute la corbeille ?') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="restore_all">
           <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("serial.restore_all", "Restaurer tout") }}</button>
         </form>
-        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_empty_trash', 'Supprimer définitivement toute la corbeille ? Action irréversible.') }}">
+        {% endif %}
+        {# Vidage définitif = la SEULE action irréversible de l'écran, et la seule
+           gardée par ``produits.purger``. Le libellé le dit, la confirmation reste. #}
+        {% if user_can("produits.purger") %}
+        <form method="post" action="/serials/action" data-confirm="{{ ui_text('serial.confirm_empty_trash', 'Supprimer définitivement toute la corbeille ? Cette action est IRRÉVERSIBLE : les produits ne seront pas récupérables.') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="empty_trash">
-          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.empty_trash", "Vider définitivement") }}</button>
+          <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">{{ ui_edit("serial.empty_trash", "Vider définitivement (irréversible)") }}</button>
         </form>
+        {% endif %}
       </div>
     </div>
 
@@ -182,12 +209,14 @@
                 <td style="font-size:12.5px;color:var(--text-muted)">{{ row.date_fab or "" }}</td>
                 <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ row.deleted_at | local_datetime }}</td>
                 <td>
+                  {% if user_can("produits.corbeille") %}
                   <form method="post" action="/serials/action">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="action" value="restore_serial">
                     <input type="hidden" name="serial" value="{{ row.serial }}">
                     <button class="ds-btn ds-btn-green ds-btn-sm" type="submit">{{ ui_edit("serial.restore", "Restaurer") }}</button>
                   </form>
+                  {% endif %}
                 </td>
               </tr>
             {% endfor %}

@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.auth import require_api_user
+from app.core.auth import get_permission_resolver, require_api_user
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.uow import transaction
@@ -16,6 +16,7 @@ from app.core.security import (
     csrf_token,
     verify_api_csrf,
 )
+from app.domain.models import User
 from app.domain.repositories import (
     AppSettingRepository,
     ProductFieldRepository,
@@ -28,6 +29,18 @@ from app.api.routes.request_parsing import request_data
 
 router = APIRouter()
 settings = get_settings()
+
+def _user_permissions(request: Request, db: Session, user: User) -> frozenset[str]:
+    """Permissions effectives de ``user`` pour cette requête (RBAC, 1.42.0).
+
+    La visibilité des widgets personnalisables se décidait sur le NOM du rôle
+    (``MODULE_REQUIRED_ROLES``) : un rôle sur mesure ne voyait aucun bloc, même
+    correctement habilité. Elle se décide désormais sur les permissions, lues
+    depuis le résolveur déjà mis en cache sur ``request.state``.
+    """
+
+    return get_permission_resolver(request, db).permissions_for(user.role)
+
 
 def _table_column_defaults(db: Session, table_name: str) -> list[dict[str, Any]]:
     settings_repo = AppSettingRepository(db)
@@ -138,7 +151,7 @@ async def page_layout_get(
     repository = PageModuleLayoutRepository(db)
     return {
         "page": page_name,
-        "layout": repository.get_layout(user.id, page_name, user.role),
+        "layout": repository.get_layout(user.id, page_name, _user_permissions(request, db, user)),
         "csrf_token": csrf_token(request),
     }
 
@@ -154,7 +167,7 @@ async def page_layout_save(request: Request, db: Session = Depends(get_db)):
             user.id,
             page_name,
             data.get("layout"),
-            user.role,
+            _user_permissions(request, db, user),
         )
         if errors:
             raise ApiError(400, "Disposition de page invalide : " + " ".join(errors))
@@ -173,6 +186,6 @@ async def page_layout_reset(request: Request, db: Session = Depends(get_db)):
     return {
         "reset": True,
         "page": page_name,
-        "layout": repository.default_layout(page_name, user.role),
+        "layout": repository.default_layout(page_name, _user_permissions(request, db, user)),
         "csrf_token": csrf_token(request),
     }

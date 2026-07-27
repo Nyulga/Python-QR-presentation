@@ -93,7 +93,15 @@ async def admin(request: Request, sn: str = "", msg: str = "", db: Session = Dep
         {"key": "non_affecte", "label": "Non affectés", "url": route_path("/products", q=UNASSIGNED_PRODUCT), "count": stats["non_affecte"], "icon": "tag", "color": "orange"},
         {"key": "stock", "label": "En stock", "url": route_path("/products", q="Stock"), "count": stats["stock"], "icon": "inventory_2", "color": "ok"},
         {"key": "sav", "label": "En SAV", "url": route_path("/products", q="SAV"), "count": stats["sav"], "icon": "build", "color": "warn"},
-        {"key": "corbeille", "label": "Corbeille", "url": "/serials/manage", "count": stats["corbeille"], "icon": "delete", "color": "danger"},
+        # Corbeille (1.42.0) : la tuile mène à ``/serials/manage``, désormais gardée
+        # par ``produits.corbeille``. Sans cette permission, elle menait à un 403 —
+        # un bouton qui échoue. Elle suit donc la permission de sa destination,
+        # comme la tuile « Bugs ouverts » suit ``journal.consulter`` plus bas.
+        *(
+            [{"key": "corbeille", "label": "Corbeille", "url": "/serials/manage", "count": stats["corbeille"], "icon": "delete", "color": "danger"}]
+            if user_has_permission(request, db, user, "produits.corbeille")
+            else []
+        ),
         {"key": "qc_ok", "label": "Contrôles OK", "url": "/quality/passed", "count": qstats.get("ok", 0), "icon": "check_circle", "color": "ok"},
         {"key": "qc_a_traiter", "label": "QC à traiter", "url": "/quality", "count": qstats.get("a_traiter", 0), "icon": "warning", "color": "danger"},
         {"key": "non_conforme", "label": "Qualités non OK", "url": "/quality/failed", "count": stats["non_conforme"], "icon": "cancel", "color": "danger"},

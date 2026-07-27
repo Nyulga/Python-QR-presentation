@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
-from app.domain.constants import ADMIN_ROLES
 from app.domain.models import (
     UserDashboardLayout,
 )
@@ -90,32 +90,44 @@ class PageModuleLayoutRepository:
         },
     }
 
-    # Restrictions par rôle — clé absente = aucune restriction (tout rôle connecté).
-    # Miroir des protections de routes existantes (ADMIN_ROLES / superadmin).
-    MODULE_REQUIRED_ROLES: dict[str, dict[str, tuple[str, ...]]] = {
+    # Restrictions par PERMISSION — clé absente = aucune restriction (tout
+    # utilisateur connecté). Miroir des gardes réelles des routes cibles.
+    #
+    # Avant 1.42.0 cette carte listait des NOMS DE RÔLE (``ADMIN_ROLES``) : un
+    # rôle sur mesure, même correctement habilité, ne voyait aucun de ces
+    # widgets — c'est le même défaut de promesse que l'entrée de menu
+    # « Générer ». Les permissions retenues reproduisent EXACTEMENT le verdict
+    # d'``ADMIN_ROLES``/``superadmin`` pour les 3 rôles système (admin les
+    # détient toutes, l'opérateur aucune ; ``utilisateurs.gerer`` n'est semée
+    # à aucun rôle, donc superadmin seul), et deviennent enfin justes pour un
+    # rôle personnalisé.
+    MODULE_REQUIRED_PERMISSIONS: dict[str, dict[str, str]] = {
         "catalog": {
-            "catalog_products": ADMIN_ROLES,
-            "catalog_system_attributes": ADMIN_ROLES,
-            "catalog_attribute_classes": ADMIN_ROLES,
+            "catalog_products": "produits.creer",
+            "catalog_system_attributes": "produits.modifier",
+            "catalog_attribute_classes": "produits.modifier",
         },
         "serial_generate": {
-            "serial_header": ADMIN_ROLES,
-            "serial_form": ADMIN_ROLES,
-            "serial_result": ADMIN_ROLES,
-            "serial_errors": ADMIN_ROLES,
+            "serial_header": "series.generer",
+            "serial_form": "series.generer",
+            "serial_result": "series.generer",
+            "serial_errors": "series.generer",
         },
+        # Corbeille (1.42.0) : les widgets suivent les mêmes permissions que les
+        # blocs de ``/serials/manage`` — la mise en corbeille et la restauration
+        # relèvent de ``produits.corbeille``, PAS du droit de générer des séries.
         "serial_manage": {
-            "serial_manage_header": ADMIN_ROLES,
-            "serial_trash_actions": ADMIN_ROLES,
-            "serial_restore_actions": ADMIN_ROLES,
+            "serial_manage_header": "produits.corbeille",
+            "serial_trash_actions": "produits.corbeille",
+            "serial_restore_actions": "produits.corbeille",
         },
         "quality_settings": {
-            "quality_settings_header": ADMIN_ROLES,
-            "quality_settings_rules": ADMIN_ROLES,
+            "quality_settings_header": "qc.administrer",
+            "quality_settings_rules": "qc.administrer",
         },
         "users": {
-            "users_form": ("superadmin",),
-            "users_list": ("superadmin",),
+            "users_form": "utilisateurs.gerer",
+            "users_list": "utilisateurs.gerer",
         },
     }
 
@@ -134,28 +146,38 @@ class PageModuleLayoutRepository:
         return cls.ALLOWED_MODULES.get(str(page_name or "").strip()[:60], {})
 
     @classmethod
-    def allowed_for_role(cls, page_name: str, role: str | None) -> dict[str, dict[str, Any]]:
-        """Modules accessibles pour cette page et ce rôle.
+    def allowed_for_permissions(
+        cls, page_name: str, permissions: Collection[str] | None
+    ) -> dict[str, dict[str, Any]]:
+        """Modules accessibles pour cette page et cet ensemble de permissions.
 
-        Un module absent de MODULE_REQUIRED_ROLES est accessible à tous les rôles.
+        Un module absent de ``MODULE_REQUIRED_PERMISSIONS`` est accessible à tout
+        utilisateur connecté. ``permissions`` à ``None`` signifie « pas de
+        filtrage » (appels internes sans contexte utilisateur) — un ensemble VIDE,
+        lui, filtre bien tout ce qui est restreint : ne pas confondre les deux.
         """
         all_modules = cls.allowed_for_page(page_name)
-        if not role:
+        if permissions is None:
             return all_modules
-        page_restrictions = cls.MODULE_REQUIRED_ROLES.get(str(page_name or "").strip()[:60], {})
+        page_restrictions = cls.MODULE_REQUIRED_PERMISSIONS.get(
+            str(page_name or "").strip()[:60], {}
+        )
         if not page_restrictions:
             return all_modules
+        held = frozenset(permissions)
         return {
             mid: defaults
             for mid, defaults in all_modules.items()
-            if mid not in page_restrictions or role in page_restrictions[mid]
+            if mid not in page_restrictions or page_restrictions[mid] in held
         }
 
     @classmethod
-    def default_layout(cls, page_name: str, role: str | None = None) -> list[dict[str, Any]]:
+    def default_layout(
+        cls, page_name: str, permissions: Collection[str] | None = None
+    ) -> list[dict[str, Any]]:
         return cls._pack_layout([
             {"id": module_id, **defaults, "visible": True}
-            for module_id, defaults in cls.allowed_for_role(page_name, role).items()
+            for module_id, defaults in cls.allowed_for_permissions(page_name, permissions).items()
         ])
 
     @classmethod
@@ -208,24 +230,24 @@ class PageModuleLayoutRepository:
 
     @classmethod
     def validate_layout(
-        cls, page_name: str, raw_layout: Any, role: str | None = None
+        cls, page_name: str, raw_layout: Any, permissions: Collection[str] | None = None
     ) -> tuple[list[dict[str, Any]], list[str]]:
         """Valide et nettoie un layout.
 
-        Les modules inconnus ou inaccessibles pour le rôle sont silencieusement
-        ignorés (pas d'erreur) — ils ne peuvent donc pas provoquer une remise à zéro
-        complète du layout personnalisé de l'utilisateur.
+        Les modules inconnus ou non permis sont silencieusement ignorés (pas
+        d'erreur) — ils ne peuvent donc pas provoquer une remise à zéro complète
+        du layout personnalisé de l'utilisateur.
         Seuls les problèmes de format (pas une liste) restent des erreurs fatales.
         """
         # "Page non personnalisable" = la page n'existe pas du tout dans le registre.
-        # Si la page existe mais que le rôle n'a accès à aucun module, on retourne
-        # une liste vide sans erreur (accès silencieusement restreint).
+        # Si la page existe mais que l'utilisateur n'a droit à aucun module, on
+        # retourne une liste vide sans erreur (accès silencieusement restreint).
         if not cls.allowed_for_page(page_name):
             return [], ["Page non personnalisable."]
-        allowed = cls.allowed_for_role(page_name, role)
+        allowed = cls.allowed_for_permissions(page_name, permissions)
         if not allowed:
             return [], []
-        defaults = cls.default_layout(page_name, role)
+        defaults = cls.default_layout(page_name, permissions)
         defaults_by_id = {item["id"]: item for item in defaults}
         if not isinstance(raw_layout, list):
             return defaults, ["Format de disposition invalide."]
@@ -238,7 +260,7 @@ class PageModuleLayoutRepository:
                 continue  # item malformé — ignoré silencieusement
             module_id = str(raw_item.get("id", "")).strip()
             if module_id not in allowed:
-                continue  # module inconnu ou inaccessible pour ce rôle — ignoré
+                continue  # module inconnu ou non permis — ignoré
             if module_id in seen:
                 continue  # doublon — ignoré
             seen.add(module_id)
@@ -264,7 +286,7 @@ class PageModuleLayoutRepository:
         return cls._pack_layout(cleaned), errors
 
     def get_layout(
-        self, user_id: int, page_name: str, role: str | None = None
+        self, user_id: int, page_name: str, permissions: Collection[str] | None = None
     ) -> list[dict[str, Any]]:
         row = self.db.scalar(
             select(UserDashboardLayout)
@@ -275,22 +297,22 @@ class PageModuleLayoutRepository:
             .limit(1)
         )
         if row is None:
-            return self.default_layout(page_name, role)
+            return self.default_layout(page_name, permissions)
         try:
             raw_layout = json.loads(row.layout_json)
         except json.JSONDecodeError:
-            return self.default_layout(page_name, role)
-        layout, errors = self.validate_layout(page_name, raw_layout, role)
-        return self.default_layout(page_name, role) if errors else layout
+            return self.default_layout(page_name, permissions)
+        layout, errors = self.validate_layout(page_name, raw_layout, permissions)
+        return self.default_layout(page_name, permissions) if errors else layout
 
     def save_layout(
         self,
         user_id: int,
         page_name: str,
         raw_layout: Any,
-        role: str | None = None,
+        permissions: Collection[str] | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        layout, errors = self.validate_layout(page_name, raw_layout, role)
+        layout, errors = self.validate_layout(page_name, raw_layout, permissions)
         if errors:
             return layout, errors
         stmt = mysql_insert(UserDashboardLayout).values(

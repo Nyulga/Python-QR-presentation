@@ -60,19 +60,25 @@ DELIVERY_NOTE_SERIAL_PREFIX = "BL"
 # Prefixe du numero de serie d'un bundle logistique (regroupement de produits).
 BUNDLE_SERIAL_PREFIX = "BDL"
 
-# RBAC (mission « rôles personnalisables ») : les GUARDS de routes ne comparent
-# plus ces tuples — ils sont passés aux permissions (Lot R2), et l'affichage web
-# (menus, badges, boutons) est passé au helper ``user_can`` (Lot R4). Usages
-# restants, tous VOULUS tels quels :
-#   - ``RolePolicy.is_admin`` + ``api/routes/users.py`` (validation du rôle côté
-#     API mobile) : décision R-Q2 — l'APK 1.1.2 reste sur les 3 rôles système,
-#     un rôle personnalisé a l'UI opérateur sur mobile (bascule aux permissions
-#     = chantier mobile 1.2 / contrat C4) ;
-#   - ``shortcuts.py`` / ``layout.py`` (``MODULE_REQUIRED_ROLES``) : surfaces
-#     DORMANTES (aucun appelant runtime hors tests, socle conservé sur décision
-#     PO — mission code mort) ; à aligner sur les permissions le jour où la
-#     personnalisation de layout est réactivée.
-# Ne PAS les réintroduire dans un guard de route ni dans un template web.
+# RBAC : plus AUCUNE décision d'accès ne compare ces tuples. Les guards de routes
+# sont passés aux permissions (Lot R2), l'affichage web au helper ``user_can``
+# (Lot R4), et le lot 1.42.0 a fini le travail — validation du rôle côté API
+# mobile (``api/routes/users.py``, désormais contrôlée sur la table ``roles``),
+# visibilité des widgets (``layout.py``, ``MODULE_REQUIRED_PERMISSIONS``) et
+# création de produit par l'API mobile (``api/routes/product.py`` /
+# ``ProductImportService``, désormais ``produits.creer``).
+#
+# Les DEUX seuls usages restants, tous deux VOULUS et déclarés :
+#   - ``RolePolicy`` (``role_policy.py``), consommé uniquement par
+#     ``api/routes/mobile_payloads.py`` : le champ de payload ``is_admin`` et la
+#     liste ``statuses`` sont du CONTRAT mobile, pas une décision d'accès — l'APK
+#     1.1.2/1.2.x compare encore des chaînes de rôle. Décision R-Q2 : la bascule
+#     aux permissions est un chantier mobile, pas serveur ;
+#   - ``shortcuts.py`` : module DORMANT (routeur non monté, lien de menu retiré) —
+#     conservé sur décision PO (mission code mort). À convertir aux permissions le
+#     jour où la barre de raccourcis est réactivée, pas avant.
+# Ne PAS les réintroduire dans un guard de route ni dans un template web : le
+# test ``tests/test_rbac_role_names_guard.py`` échoue si c'est fait.
 ADMIN_ROLES = ("superadmin", "admin")
 SCAN_ROLES = ("superadmin", "admin", "operateur")
 
