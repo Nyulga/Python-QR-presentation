@@ -72,6 +72,15 @@ def _login(client, factory, username="s6_admin", role="admin", permissions=()):
     return response.json()
 
 
+def _login_existing(client, username: str):
+    response = client.post(
+        "/api/mobile/login",
+        json={"username": username, "password": PASSWORD},
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
 def _seed_client_product(factory, serial="S6PROD001", *, status="Expédié"):
     from app.domain.models import Client, Product
 
@@ -165,6 +174,7 @@ def test_create_case_from_scan_is_atomic_and_moves_product_to_sav(mobile_client)
     assert body["case"]["rma_number"].startswith("RMA-")
     assert body["case"]["status"] == STATUS_OPEN
     assert body["item"]["serial"] == "S6PROD001"
+    assert "csrf_token" not in body
 
     db = factory()
     try:
@@ -235,6 +245,47 @@ def test_create_case_idempotence_replays_without_duplicate(mobile_client):
         db.close()
 
 
+def test_idempotent_replay_after_session_rotation_has_no_stale_csrf(mobile_client):
+    client, factory = mobile_client
+    username = "idem_relogin"
+    first_session = _login(client, factory, username=username)
+    client_id, _ = _seed_client_product(factory, "S6IDEMLOGIN1")
+    payload = {
+        "csrf_token": first_session["csrf_token"],
+        "client_id": client_id,
+        "serial": "S6IDEMLOGIN1",
+    }
+    headers = {"Idempotency-Key": IDEMPOTENCY_KEY}
+
+    first = client.post("/api/mobile/rma/cases", json=payload, headers=headers)
+    assert first.status_code == 201
+    assert "csrf_token" not in first.json()
+
+    assert client.post("/api/mobile/logout").status_code == 200
+    second_session = _login_existing(client, username)
+    assert second_session["csrf_token"] != first_session["csrf_token"]
+
+    replay = client.post(
+        "/api/mobile/rma/cases",
+        json={**payload, "csrf_token": second_session["csrf_token"]},
+        headers=headers,
+    )
+    assert replay.status_code == 201
+    assert replay.headers["X-Idempotent-Replayed"] == "true"
+    assert replay.text == first.text
+    assert "csrf_token" not in replay.json()
+
+    _seed_client_product(factory, "S6IDEMLOGIN2")
+    followup = client.post(
+        f"/api/mobile/rma/cases/{first.json()['case']['id']}/items",
+        json={
+            "csrf_token": second_session["csrf_token"],
+            "serial": "S6IDEMLOGIN2",
+        },
+    )
+    assert followup.status_code == 201
+
+
 def test_create_case_same_key_different_payload_is_409(mobile_client):
     client, factory = mobile_client
     csrf = _login(client, factory)["csrf_token"]
@@ -292,6 +343,8 @@ def test_add_item_is_idempotent_and_rejects_payload_mismatch(mobile_client):
     )
     assert first.status_code == replay.status_code == 201
     assert first.text == replay.text
+    assert "csrf_token" not in first.json()
+    assert "csrf_token" not in replay.json()
     assert replay.headers["X-Idempotent-Replayed"] == "true"
     assert mismatch.status_code == 409
     db = factory()
@@ -483,6 +536,72 @@ def test_resolve_rma_token_returns_case_and_french_status(mobile_client):
         "status_label": "Ouvert",
     }
     assert response.json().items() >= expected.items()
+
+
+def test_rma_case_detail_requires_view_permission(mobile_client):
+    client, factory = mobile_client
+    _login(
+        client,
+        factory,
+        username="detail_without_view",
+        role="mobile_without_rma_view",
+        permissions=("mobile.acces",),
+    )
+    response = client.get("/api/mobile/rma/cases/999")
+    assert response.status_code == 403
+
+
+def test_j8165_scan_opens_existing_case_and_exposes_items_for_receive(mobile_client):
+    from app.domain.models import RmaCase, RmaItem
+
+    client, factory = mobile_client
+    admin_session = _login(client, factory, username="j8165_admin")
+    created = _create_case(
+        client, factory, admin_session["csrf_token"], "S6J8165A"
+    ).json()
+    _seed_client_product(factory, "S6J8165B")
+    added = client.post(
+        f"/api/mobile/rma/cases/{created['case']['id']}/items",
+        json={"csrf_token": admin_session["csrf_token"], "serial": "S6J8165B"},
+    )
+    assert added.status_code == 201
+
+    db = factory()
+    try:
+        token = db.get(RmaCase, created["case"]["id"]).public_token
+    finally:
+        db.close()
+
+    assert client.post("/api/mobile/logout").status_code == 200
+    operator_session = _login(client, factory, username="j8165_operator", role="operateur")
+    resolved = client.get("/api/mobile/resolve-token", params={"token": token})
+    assert resolved.status_code == 200
+    assert resolved.json()["case_id"] == created["case"]["id"]
+
+    detail = client.get(f"/api/mobile/rma/cases/{resolved.json()['case_id']}")
+    assert detail.status_code == 200
+    assert detail.json()["csrf_token"] == operator_session["csrf_token"]
+    assert [item["serial"] for item in detail.json()["items"]] == ["S6J8165A", "S6J8165B"]
+    second_item = detail.json()["items"][1]
+
+    received = client.post(
+        (
+            f"/api/mobile/rma/cases/{resolved.json()['case_id']}"
+            f"/items/{second_item['id']}/receive"
+        ),
+        json={
+            "csrf_token": operator_session["csrf_token"],
+            "cosmetic_state": "Angle marqué",
+            "accessories": "Télécommande",
+        },
+    )
+    assert received.status_code == 200
+    db = factory()
+    try:
+        assert db.get(RmaItem, created["item"]["id"]).received_at is None
+        assert db.get(RmaItem, second_item["id"]).cosmetic_state == "Angle marqué"
+    finally:
+        db.close()
 
 
 def test_resolve_revoked_rma_token_is_404(mobile_client):

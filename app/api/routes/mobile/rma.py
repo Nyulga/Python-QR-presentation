@@ -168,6 +168,22 @@ async def mobile_rma_cases(
     }
 
 
+@router.get("/mobile/rma/cases/{case_id}", name="api_mobile_rma_case_detail")
+async def mobile_rma_case_detail(
+    case_id: int, request: Request, db: Session = Depends(get_db)
+):
+    """Détail nécessaire au parcours J8165 : dossier et produits réceptionnables."""
+    require_api_user(request, db, permission="rma.view")
+    repo = RmaRepository(db)
+    case = _case_or_404(repo, case_id)
+    return {
+        "status": "ok",
+        "case": _case_payload(case),
+        "items": [_item_payload(item) for item in repo.items_of(case.id)],
+        "csrf_token": csrf_token(request),
+    }
+
+
 @router.post("/mobile/rma/cases", name="api_mobile_rma_case_create")
 async def mobile_rma_case_create(request: Request, db: Session = Depends(get_db)):
     data = await request_data(request)
@@ -202,7 +218,6 @@ async def mobile_rma_case_create(request: Request, db: Session = Depends(get_db)
             "status": "ok",
             "case": _case_payload(case),
             "item": _item_payload(item),
-            "csrf_token": csrf_token(request),
         }
 
     try:
@@ -252,7 +267,6 @@ async def mobile_rma_item_add(
             "status": "ok",
             "case": _case_payload(case),
             "item": _item_payload(item),
-            "csrf_token": csrf_token(request),
         }
 
     try:
