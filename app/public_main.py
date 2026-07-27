@@ -57,6 +57,8 @@ from app.domain.public_mirror import (
     read_public_assets,
     read_public_bundle_by_token,
     read_public_product_by_token,
+    read_public_rma_by_token,
+    read_public_rma_comments,
     read_public_token_by_serial,
 )
 from app.domain.services.public_token import is_valid_public_token
@@ -101,6 +103,18 @@ GENERIC_SERIAL_NOT_FOUND = (
 # sur l'existence d'une série, et un message clair évite de bloquer un client
 # légitime dont le formulaire a expiré.
 CSRF_EXPIRED_MESSAGE = "Votre formulaire a expiré. Merci de réessayer."
+
+# Corps 404 UNIQUE de la consultation client SAV ``/r/{jeton}`` (lot S5).
+#
+# Le brief §3.4 distingue littéralement « Lien invalide. » (jeton malformé) et
+# « Dossier introuvable. » (jeton absent du miroir), puis exige à la phrase
+# suivante que les deux 404 soient INDISTINGUABLES d'un jeton simplement
+# inexistant, et le §5 impose « le même corps de réponse » pour les trois cas
+# (malformé / inexistant / révoqué). L'invariant l'emporte sur les libellés :
+# UN SEUL message, pour les trois. Sans quoi un tiers distinguerait « ce jeton a
+# existé » de « ce jeton n'a jamais existé » — soit une fuite d'existence, et le
+# cas RÉVOQUÉ deviendrait détectable de l'extérieur. Écart déclaré §9.
+RMA_PUBLIC_NOT_FOUND = "Dossier introuvable. Vérifiez le lien fourni par le service SAV."
 
 # Cookie CSRF anonyme dédié au formulaire de recherche public (double-soumission,
 # même primitive que le portail : le HTML est rendu par nous, un site tiers ne
@@ -516,6 +530,57 @@ async def product_show_by_token(request: Request, public_token: str):
         name="product/show.html",
         request=request,
         context=_public_context(request, serial, product),
+    )
+
+
+@app.get("/r/{public_token}", include_in_schema=False)
+async def rma_show_by_token(request: Request, public_token: str):
+    """Consultation client d'un dossier SAV par **jeton opaque** (lot S5).
+
+    Calquée sur ``product_show_by_token`` : rate-limit d'abord (429), format du
+    jeton ensuite (rejet tôt, avant toute requête), lecture miroir, rendu.
+
+    Trois issues négatives — jeton malformé, jeton inexistant, jeton RÉVOQUÉ —
+    rendent le MÊME 404 avec le MÊME corps (``RMA_PUBLIC_NOT_FOUND``) : aucune
+    fuite d'existence, rien qui distingue « révoqué » de « inconnu ». Un dossier
+    révoqué n'est plus dans le miroir (la projection ne le réinsère pas), il
+    tombe donc naturellement dans le cas « introuvable ».
+
+    Interrupteur ÉTEINT (défaut) = tables miroir vides = 404 pour tout jeton :
+    la page n'est pas « masquée », il n'y a simplement rien à lire.
+
+    Lecture seule : aucune écriture, aucun formulaire, aucun lien vers
+    l'intranet.
+    """
+    if not product_limiter.allow(_client_key(request)):
+        return PlainTextResponse("Trop de requetes. Reessaie plus tard.", status_code=429)
+
+    token = str(public_token or "").strip()
+    if not is_valid_public_token(token):
+        return PlainTextResponse(RMA_PUBLIC_NOT_FOUND, status_code=404)
+
+    case = read_public_rma_by_token(token)
+    if case is None:
+        return PlainTextResponse(RMA_PUBLIC_NOT_FOUND, status_code=404)
+
+    return templates.TemplateResponse(
+        name="rma/public_show.html",
+        request=request,
+        context={
+            "request": request,
+            "title": f"{settings.app_name} - Dossier SAV {case['rma_number']}",
+            "body_class": "public-product-page",
+            "csrf_token": "",
+            "path": route_path,
+            "ui_texts": {},
+            "inline_ui_edit_enabled": False,
+            "app_version": __version__,
+            "sync_status_label": "",
+            "user": None,
+            "role": "",
+            "case": case,
+            "comments": read_public_rma_comments(token),
+        },
     )
 
 

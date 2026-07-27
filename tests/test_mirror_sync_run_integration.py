@@ -55,6 +55,9 @@ _MIRROR_TABLES = (
     "mirror_public_bundles",
     "mirror_public_delivery_note_lines",
     "mirror_public_delivery_notes",
+    # Migration miroir 0005 (mission SAV/RMA, lot S5).
+    "mirror_public_rma_comments",
+    "mirror_public_rma_cases",
 )
 
 # Schéma miroir = baseline Alembic miroir (alembic/mirror/versions/0001). Depuis
@@ -120,6 +123,34 @@ _MIRROR_DDL = (
       synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       KEY idx_mirror_public_delivery_note_lines_note (delivery_note_id),
       KEY idx_mirror_public_delivery_note_lines_serial (normalized_serial)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    # Dossiers SAV consultables par jeton (migration miroir 0005, lot S5). Ces
+    # deux tables sont posées ici bien que ce fichier ne teste PAS le SAV : la
+    # synchro les touche à chaque passage (purge), et le schéma reproduit doit
+    # rester celui d'une base réellement migrée à head — c'est ce que vérifie
+    # ``test_recette_migration_c8``.
+    """
+    CREATE TABLE mirror_public_rma_cases (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      public_token VARCHAR(64) NOT NULL,
+      rma_number VARCHAR(20) NOT NULL,
+      status VARCHAR(100) NULL,
+      opened_at DATETIME NULL,
+      payload_json LONGTEXT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mirror_public_rma_cases_token (public_token)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    """,
+    """
+    CREATE TABLE mirror_public_rma_comments (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      public_token VARCHAR(64) NOT NULL,
+      created_at DATETIME NULL,
+      author_label VARCHAR(100) NULL,
+      content TEXT NULL,
+      synced_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_mirror_public_rma_comments_token (public_token)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     """,
 )

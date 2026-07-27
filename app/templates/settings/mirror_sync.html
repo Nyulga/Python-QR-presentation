@@ -229,6 +229,39 @@
             <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.delivery_note_help", "Opt-in : tant qu'aucune colonne n'est cochée, aucun bon de livraison n'est publié. Le client ne voit que les colonnes cochées, et uniquement les bons contenant au moins un de ses produits (prend effet à la prochaine synchronisation).") }}</p>
           </div>
 
+          {# ── Table : consultation client des dossiers SAV (lot S5) ── #}
+          <div class="mirror-table-card" data-mirror-table style="margin-top:24px">
+            <div class="mirror-table-head">
+              <span class="mirror-table-icon" style="--c: var(--danger);">SAV</span>
+              <span class="mirror-table-name">mirror_public_rma_cases</span>
+              <span class="ds-muted-sm">{{ ui_edit("mirror.table_rma", "Consultation client SAV") }}</span>
+              <span class="ds-badge mirror-count" data-mirror-count>—</span>
+            </div>
+            <div class="mirror-col-grid">
+              {# Interrupteur MAÎTRE : éteint, RIEN n'est copié et la page /r/… répond 404. #}
+              <label class="mirror-col is-sensitive" title="mirror_sync_settings.rma_public_enabled">
+                <span class="mirror-col-label">{{ ui_edit("mirror.rma_enabled", "Activer la consultation client") }}</span>
+                <input type="checkbox" class="toggle-input" name="rma_public_enabled" value="1"
+                       {% if sync_settings.rma_public_enabled %}checked{% endif %}>
+              </label>
+              {# Structure : toujours publiée quand l'interrupteur est allumé. #}
+              {% for key, label in rma_public_structure_fields.items() %}
+                <label class="mirror-col is-locked" title="rma_cases.{{ key }}">
+                  <span class="mirror-col-label">{{ label }}</span>
+                  <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+                </label>
+              {% endfor %}
+              {% for key, field in rma_public_fields.items() %}
+                <label class="mirror-col is-sensitive" title="{{ field.source }}">
+                  <span class="mirror-col-label">{{ field.label }}</span>
+                  <input type="checkbox" class="toggle-input" name="rma_public_fields[]" value="{{ key }}"
+                         {% if key in sync_settings.rma_public_fields %}checked{% endif %}>
+                </label>
+              {% endfor %}
+            </div>
+            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.rma_help", "Ce que voit le client en scannant le QR de l'étiquette SAV : le numéro de dossier, son statut et sa date d'ouverture, plus les seules cases cochées ci-dessus. Le diagnostic, l'intervention, le technicien, les pièces jointes, le journal et les commentaires internes ne sortent JAMAIS, quelle que soit la configuration. Décocher « Activer la consultation client » ne masque pas la page : cela EFFACE les données du miroir à la prochaine synchronisation, et le lien répond alors comme un lien inconnu.") }}</p>
+          </div>
+
         </div>
       </div>
 

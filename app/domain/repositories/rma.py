@@ -47,7 +47,7 @@ from app.domain.rma.constants import (
     DEFAULT_VISIBILITY,
     STATUS_DRAFT,
 )
-from app.domain.services.public_token import generate_public_token
+from app.domain.services.public_token import generate_public_token, is_valid_public_token
 
 
 class RmaRepository:
@@ -401,7 +401,24 @@ class RmaRepository:
         ).scalar_one_or_none()
 
     def find_by_public_token(self, public_token: str) -> RmaCase | None:
-        """Dossier par jeton public opaque, ou ``None`` (surface publique S5)."""
+        """Dossier par jeton public opaque, ou ``None`` (surface publique S5).
+
+        PIÈGE FERMÉ ICI (lot S5) — une comparaison SQLAlchemy avec ``None`` ne
+        compare pas, elle teste la NULLITÉ :
+
+        ``find_by_public_token(None)`` produirait
+        ``WHERE rma_cases.public_token IS NULL``, c'est-à-dire exactement
+        l'ensemble des dossiers **RÉVOQUÉS** (S4 passe le jeton à ``NULL`` à la
+        révocation). Un appel avec ``None`` inverserait donc la révocation, et
+        deux dossiers révoqués suffiraient à lever ``MultipleResultsFound`` →
+        500. Rien ne l'appelle ainsi aujourd'hui ; le lot qui ouvre la surface
+        publique est celui qui ferme la porte.
+
+        La garde REFUSE TÔT tout ce qui n'est pas un jeton bien formé — ``None``,
+        ``""`` et toute valeur fantaisiste — **avant** la moindre requête SQL.
+        """
+        if not is_valid_public_token(public_token):
+            return None
         return self.db.execute(
             select(RmaCase).where(RmaCase.public_token == public_token)
         ).scalar_one_or_none()

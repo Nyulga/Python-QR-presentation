@@ -297,6 +297,11 @@ def test_recette_mirror_chain_upgrade_head_matches_tests_hardcoded_schema(monkey
                 # Migration 0004 (mission « rattachement », Lot 3) : publication BL.
                 "mirror_public_delivery_notes",
                 "mirror_public_delivery_note_lines",
+                # Migration 0005 (mission SAV/RMA, lot S5) : consultation client
+                # d'un dossier par jeton. Créées VIDES — le lot part en
+                # production INACTIF (interrupteur éteint par défaut).
+                "mirror_public_rma_cases",
+                "mirror_public_rma_comments",
                 "alembic_version",
             }, tables
             # public_token (migration 0002) bien présent : preuve que les
