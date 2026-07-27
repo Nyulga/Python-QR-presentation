@@ -1,6 +1,6 @@
 """Consultation de l'historique Legacy — lecture seule (Lot 4C).
 
-Couche : présentation (intranet, **tous rôles connectés** — ``SCAN_ROLES``).
+Couche : présentation (intranet, gardé par la permission ``legacy.consulter``).
 Recherche paginée dans la base LEGACY dédiée (``legacy_engine()``), colonnes
 **dynamiques** par feuille (les valeurs viennent de ``data`` JSON), vue détail
 d'une ligne, et **signalement d'erreur** branché sur le système

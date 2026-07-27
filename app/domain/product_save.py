@@ -69,6 +69,12 @@ class ProductSaveCommand:
     date_fab_value: str
     ordre_fabrication_value: str
     commentaire: str
+    # ⚠️ Nom HISTORIQUE, conservé pour ne pas remuer le contrat de la commande :
+    # depuis 1.42.0 ce drapeau ne vient plus d'un NOM DE RÔLE mais de la
+    # permission ``produits.creer``, résolue par l'appelant — sur les DEUX
+    # chemins (web ``app/web/routes/admin.py`` et API mobile
+    # ``app/api/routes/product.py``). Lire « agit en administrateur des
+    # produits », jamais « porte le rôle admin ».
     is_admin: bool
     user: User
     # v2.31.0 : référence (version) choisie à l'affectation. None = non fournie

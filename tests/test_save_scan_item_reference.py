@@ -59,7 +59,12 @@ def test_save_scan_item_persists_reference_id_and_qc_rules_resolve(mariadb_engin
         db.commit()
 
         service = ProductImportService(
-            ProductRepository(db), CategoryRepository(db), ProductLogger(db)
+            ProductRepository(db), CategoryRepository(db), ProductLogger(db),
+            # 1.42.0 : « agit en administrateur des produits » est désormais un
+            # drapeau explicite (permission ``produits.creer``, résolue par
+            # l'appelant) et non plus une déduction du nom de rôle. L'utilisateur
+            # du scénario est admin → comportement inchangé.
+            can_create_products=True,
         )
         result = service.save_scan_item(
             {

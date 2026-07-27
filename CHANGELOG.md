@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.42.0
+## 1.43.0
 
 **feat(séries) : la génération automatique produit `IN-000001`, et les préfixes
 du parc historique démarrent dans un bloc réservé.** Aucune migration.
@@ -40,6 +40,82 @@ imprimées et collées.
   automatique de police), séries déjà en base, et préfixes libres — `NX`, `GLA`…
   gardent exactement le comportement d'avant.
 
+## 1.42.0
+
+**fix(rbac) : le RBAC jusqu'au bout + corbeille à permissions granulaires.**
+
+⚠️ **CHANGEMENT DE COMPORTEMENT — le rôle `admin` PERD deux capacités.** Les deux
+nouvelles permissions ne sont accordées à **aucun rôle** : le superadmin les
+détient par code, et personne d'autre tant que le PO ne les a pas cochées dans
+`/admin/roles`. Concrètement, après déploiement, un `admin` **ne peut plus** :
+
+- supprimer en masse par **préfixe** ou par **catégorie** (`produits.corbeille_masse`) ;
+- **vider définitivement** la corbeille (`produits.purger`).
+
+C'est **voulu** : ce sont les trois seules actions de l'écran capables de vider un
+catalogue entier sur une faute de frappe, ou de détruire sans recours. Le PO
+décide lui-même qui en hérite. **Réversible en deux clics** dans `/admin/roles`,
+sans redéploiement. L'`admin` conserve la suppression ciblée (numéro, plage) et la
+restauration, et ne gagne **aucun** droit par ce lot.
+
+**Aucune migration** (principale ni miroir) : le registre des permissions est du
+code, et ce lot n'accorde aucune permission à aucun rôle.
+
+### Le défaut corrigé
+
+Le PO a coché « Générer des numéros de série » (`series.generer`) sur le rôle
+`operateur`, s'est connecté… et la fonction n'est pas apparue. La route était bien
+gardée par la permission ; c'est le **lien** qui manquait, parce que `base.html`
+testait `user.role in ["superadmin", "admin"]`. Un rôle **sur mesure** ne l'aurait
+jamais vu, quoi qu'on y coche. Chaque contrôle de nom de rôle restant était un
+endroit où la promesse « une permission cochée produit la fonction » était fausse.
+
+- **Menus** (`base.html`) : « Générer » → `series.generer` ; « Facturation » →
+  `facturation.gerer` ; « Corbeille » → `produits.corbeille`. Tuile « Corbeille »
+  du tableau de bord alignée (elle menait à un 403 pour l'opérateur).
+- **Création de compte par l'API mobile** (`/api/mobile/users/save`) : le rôle est
+  validé contre la table `roles`, comme le fait déjà la route web — un rôle sur
+  mesure (« Manager ») est enfin accepté, un rôle inconnu reste refusé. Les gardes
+  d'autorité superadmin de `/users/save` y sont transposées (deux chemins, une
+  seule règle).
+- **Visibilité des widgets** (`PageModuleLayoutRepository`) : `MODULE_REQUIRED_ROLES`
+  → `MODULE_REQUIRED_PERMISSIONS`. Verdict identique pour les 3 rôles système.
+- **Création de produit par l'API mobile** (`/mobile/product/save`,
+  `/mobile/scan/save`, `/mobile/csv/import`) : `produits.creer` /
+  `referentiel.gerer` au lieu de `RolePolicy.is_admin`, alignés sur la route web.
+- **Garde-fou anti-rechute** : `tests/test_rbac_role_names_guard.py` échoue si un
+  nom de rôle non-superadmin réapparaît dans une condition d'accès (gabarits,
+  routes web et API), sur **plusieurs formes syntaxiques** (`==`, `!=`, `in [...]`,
+  `in (...)`, `in {...}`, `not in`, comparaison inversée, `ADMIN_ROLES`/`SCAN_ROLES`),
+  avec allowlist explicite et commentée. Les gardes d'autorité `superadmin`
+  (dernier superadmin, auto-enfermement, attribution du rôle) restent intactes.
+
+### Corbeille — trois niveaux au lieu d'un
+
+Les sept actions de `POST /serials/action` passaient **toutes** par
+`series.generer` : le droit de *générer* des numéros commandait le droit de les
+*détruire*, y compris définitivement. `produits.corbeille` existait mais ne gardait
+rien. La route vérifie désormais la permission **de l'action demandée** :
+
+| Action | Permission |
+|---|---|
+| `delete_serial`, `delete_plage` | `produits.corbeille` |
+| `restore_serial`, `restore_all` | `produits.corbeille` |
+| `delete_prefixe`, `delete_categorie` | `produits.corbeille_masse` *(nouvelle)* |
+| `empty_trash` | `produits.purger` *(nouvelle)* |
+| affichage de `/serials/manage` | `produits.corbeille` |
+
+L'écran dit la vérité : chaque bloc n'apparaît que si sa permission est détenue —
+jamais un bouton qui échoue, jamais un bouton caché dont la route resterait
+ouverte. Le libellé du vidage définitif dit maintenant qu'il est **irréversible**,
+contrairement à la mise en corbeille.
+
+### À faire par le PO après déploiement
+
+- Dans `/admin/roles`, décider qui obtient **`produits.corbeille_masse`** et
+  **`produits.purger`** — personne ne les a au départ, superadmin excepté.
+- Vérifier le défaut d'origine : cocher `series.generer` sur un rôle, se connecter
+  avec, constater que l'entrée « Générer » apparaît.
 ## 1.41.0
 
 **feat(logistique) : « bon de livraison » devient « packing list », et un produit

@@ -52,7 +52,10 @@ SYSTEM_ROLES: tuple[str, ...] = ("superadmin", "admin", "operateur")
 # voir docstring du module pour la justification du choix de granularité.
 ROUTE_MATRIX: list[tuple[str, str, str, str, dict[str, str] | None]] = [
     ("admin_dashboard", "scan.utiliser", "GET", "/admin", None),
-    ("shortcuts", "scan.utiliser", "GET", "/raccourcis", None),
+    # Entrée ``shortcuts`` (« /raccourcis ») RETIRÉE en 1.42.0 : le routeur
+    # ``app/web/routes/shortcuts.py`` n'est pas monté (module dormant, lien de menu
+    # retiré) — la route répond 404, jamais 403. Le cas était donc toujours vert
+    # quel que soit le RBAC : une ligne de matrice qui ne prouvait rien.
     ("manufacturing_finish", "scan.utiliser", "GET", "/fin-fabrication", None),
     ("facturation", "facturation.gerer", "GET", "/facturation", None),
     ("legacy_imports", "legacy.administrer", "GET", "/legacy/imports", None),
@@ -105,7 +108,26 @@ ROUTE_MATRIX: list[tuple[str, str, str, str, dict[str, str] | None]] = [
         {},
     ),
     ("referentiel_import", "produits.importer", "GET", "/products/references/import", None),
-    ("serials_manage", "series.generer", "GET", "/serials/manage", None),
+    # Corbeille (1.42.0) : la page et ses actions ne dépendent plus de
+    # ``series.generer`` (le droit de GÉNÉRER commandait celui de DÉTRUIRE) mais
+    # de trois permissions distinctes. Détail action par action dans
+    # ``tests/test_corbeille_permissions.py`` ; ici, un représentant par garde.
+    ("serials_manage", "produits.corbeille", "GET", "/serials/manage", None),
+    (
+        "serials_action_mass_delete",
+        "produits.corbeille_masse",
+        "POST",
+        "/serials/action",
+        {"action": "delete_prefixe", "delete_prefixe": "ZZ"},
+    ),
+    (
+        "serials_action_empty_trash",
+        "produits.purger",
+        "POST",
+        "/serials/action",
+        {"action": "empty_trash"},
+    ),
+    ("serials_generate", "series.generer", "GET", "/serials/generate", None),
     ("settings_public_sheet", "reglages.modifier", "GET", "/settings/public-product-sheet", None),
     ("settings_clients", "reglages.modifier", "GET", "/settings/clients", None),
     ("settings_mirror_sync", "reglages.systeme", "GET", "/settings/mirror-sync", None),
@@ -159,6 +181,41 @@ def _seed_user(factory, username: str, password: str, role: str) -> None:
     db = factory()
     try:
         db.add(User(username=username, password_hash=hash_password(password), role=role))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _seed_role(factory, name: str, permissions: tuple[str, ...]) -> None:
+    """Rôle SUR MESURE avec ses cases cochées (comme le ferait ``/admin/roles``)."""
+
+    from app.domain.models import Role, RolePermission
+
+    db = factory()
+    try:
+        role = Role(name=name, is_system=False)
+        db.add(role)
+        db.flush()
+        for permission in permissions:
+            db.add(RolePermission(role_id=role.id, permission=permission))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _grant_permission(factory, role_name: str, permission: str) -> None:
+    """Coche UNE permission sur un rôle EXISTANT — le geste du PO dans /admin/roles.
+
+    Distinct de ``_seed_role`` : ici le rôle est déjà là (rôle système amorcé avec
+    ses permissions par défaut) et on n'en change qu'une case.
+    """
+
+    from app.domain.models import Role, RolePermission
+
+    db = factory()
+    try:
+        role = db.query(Role).filter(Role.name == role_name).one()
+        db.add(RolePermission(role_id=role.id, permission=permission))
         db.commit()
     finally:
         db.close()
@@ -332,6 +389,151 @@ def test_custom_role_end_to_end_web_and_mobile(matrix_client):
     )
     assert mobile.status_code == 200
     assert set(mobile.json()["permissions"]) == {"logistique.expedier", "mobile.acces"}
+
+
+# --- LE DÉFAUT DU PO, reproduit puis verrouillé (1.42.0) ---------------------
+
+
+def test_operateur_with_series_generer_sees_the_menu_entry_and_reaches_the_page(
+    matrix_client,
+):
+    """Le scénario EXACT rapporté par le PO.
+
+    Il coche « Générer des numéros de série » (``series.generer``) sur le rôle
+    ``operateur``, se connecte avec un compte opérateur… et la fonction
+    n'apparaît pas. La route était bien gardée par la permission ; c'est le LIEN
+    qui manquait, parce que ``base.html`` testait
+    ``user.role in ["superadmin", "admin"]``.
+
+    Ce test échoue si le lien redevient conditionné au nom du rôle.
+    """
+    client, factory = matrix_client
+    # On coche UNE case sur le rôle système ``operateur`` déjà en place, exactement
+    # comme le PO l'a fait dans /admin/roles — le reste de ses droits est inchangé.
+    _grant_permission(factory, "operateur", "series.generer")
+    _seed_user(factory, "po_operateur", "Sup3r-Secret-Pwd!", "operateur")
+    assert _login_web(client, "po_operateur", "Sup3r-Secret-Pwd!")
+
+    html = client.get("/admin").text
+    assert 'href="/serials/generate"' in html, (
+        "series.generer cochée sur operateur : l'entrée de menu « Générer » doit "
+        "apparaître. C'est le défaut d'origine du lot 1.42.0."
+    )
+    assert client.get("/serials/generate", follow_redirects=False).status_code != 403
+
+
+def test_custom_role_with_series_generer_sees_the_menu_entry_and_reaches_the_page(
+    matrix_client,
+):
+    """Même chose pour un rôle SUR MESURE : c'est lui qui ne pouvait JAMAIS voir
+    l'entrée, quoi qu'on y coche."""
+    client, factory = matrix_client
+    _seed_role(factory, "generateur", ("scan.utiliser", "series.generer"))
+    _seed_user(factory, "u_generateur", "Sup3r-Secret-Pwd!", "generateur")
+    assert _login_web(client, "u_generateur", "Sup3r-Secret-Pwd!")
+
+    html = client.get("/admin").text
+    assert 'href="/serials/generate"' in html
+    assert client.get("/serials/generate", follow_redirects=False).status_code != 403
+    # ...et rien de plus : sans ``produits.corbeille``, ni lien ni page corbeille.
+    assert 'href="/serials/manage"' not in html
+    assert client.get("/serials/manage", follow_redirects=False).status_code == 403
+
+
+def test_custom_role_with_facturation_gerer_sees_the_menu_entry(matrix_client):
+    """Second contrôle en dur du même bloc : l'entrée « Facturation », dont la
+    permission ``facturation.gerer`` existait pourtant déjà."""
+    client, factory = matrix_client
+    _seed_role(factory, "comptable", ("scan.utiliser", "facturation.gerer"))
+    _seed_user(factory, "u_comptable", "Sup3r-Secret-Pwd!", "comptable")
+    assert _login_web(client, "u_comptable", "Sup3r-Secret-Pwd!")
+
+    assert 'href="/facturation"' in client.get("/admin").text
+    assert client.get("/facturation", follow_redirects=False).status_code != 403
+
+
+def test_operateur_menu_entries_unchanged_without_the_permissions(matrix_client):
+    """Non-régression symétrique : sans les permissions, ni lien ni accès —
+    l'opérateur par défaut voit exactement ce qu'il voyait avant."""
+    client, factory = matrix_client
+    _seed_user(factory, "ope_defaut", "Sup3r-Secret-Pwd!", "operateur")
+    assert _login_web(client, "ope_defaut", "Sup3r-Secret-Pwd!")
+
+    html = client.get("/admin").text
+    assert 'href="/serials/generate"' not in html
+    assert 'href="/facturation"' not in html
+    assert 'href="/serials/manage"' not in html
+    assert client.get("/serials/generate", follow_redirects=False).status_code == 403
+    assert client.get("/facturation", follow_redirects=False).status_code == 403
+
+
+# --- Création de compte par l'API mobile avec un rôle SUR MESURE (§2.1) -------
+
+
+def test_api_user_creation_accepts_a_custom_role(matrix_client):
+    """``/api/mobile/users/save`` validait le rôle contre ``SCAN_ROLES`` : le rôle
+    « Manager » du PO était refusé. Il est désormais validé contre la table
+    ``roles``, comme le fait déjà la route web."""
+    client, factory = matrix_client
+    _seed_role(factory, "Manager", ("scan.utiliser", "mobile.acces"))
+    _seed_user(factory, "api_super", "Sup3r-Secret-Pwd!", "superadmin")
+
+    login = client.post(
+        "/api/mobile/login", json={"username": "api_super", "password": "Sup3r-Secret-Pwd!"}
+    )
+    assert login.status_code == 200
+    csrf = login.json()["csrf_token"]
+
+    resp = client.post(
+        "/api/mobile/users/save",
+        json={
+            "csrf_token": csrf,
+            "username": "api_manager",
+            "password": "Sup3r-Secret-Pwd!",
+            "role": "Manager",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+
+    from app.domain.repositories import UserRepository
+
+    db = factory()
+    try:
+        created = UserRepository(db).find_by_username("api_manager")
+        assert created is not None, "Le compte au rôle sur mesure n'a pas été créé."
+        assert created.role == "Manager"
+    finally:
+        db.close()
+
+
+def test_api_user_creation_still_refuses_an_unknown_role(matrix_client):
+    """Un rôle inconnu reste refusé : c'est la table qui fait autorité, pas
+    l'absence de contrôle."""
+    client, factory = matrix_client
+    _seed_user(factory, "api_super2", "Sup3r-Secret-Pwd!", "superadmin")
+    login = client.post(
+        "/api/mobile/login", json={"username": "api_super2", "password": "Sup3r-Secret-Pwd!"}
+    )
+    assert login.status_code == 200
+
+    resp = client.post(
+        "/api/mobile/users/save",
+        json={
+            "csrf_token": login.json()["csrf_token"],
+            "username": "api_fantome",
+            "password": "Sup3r-Secret-Pwd!",
+            "role": "role_qui_nexiste_pas",
+        },
+    )
+    assert resp.status_code == 400
+
+    from app.domain.repositories import UserRepository
+
+    db = factory()
+    try:
+        assert UserRepository(db).find_by_username("api_fantome") is None
+    finally:
+        db.close()
 
 
 # --- Anti-lockout rejoué (R3) -------------------------------------------------

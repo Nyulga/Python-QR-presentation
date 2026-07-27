@@ -113,7 +113,7 @@
               <span>{{ ui_edit("nav.legacy_consult", "Historique Legacy") }}</span>
             </a>
 
-            {% if user.role in ["superadmin", "admin"] %}
+            {% if user_can("facturation.gerer") %}
             <a href="/facturation" class="nav-item {% if request.url.path.startswith('/facturation') %}active{% endif %}">
               <span class="nav-icon" aria-hidden="true">
                 <span class="material-symbols-rounded">receipt_long</span>
@@ -122,7 +122,7 @@
             </a>
             {% endif %}
 
-            {% if user.role in ["superadmin", "admin"] %}
+            {% if user_can("series.generer") %}
               <a href="/serials/generate" class="nav-item {% if request.url.path == '/serials/generate' %}active{% endif %}">
                 <span class="nav-icon nav-icon-generate" aria-hidden="true">
                   <span class="material-symbols-rounded">tag</span>
@@ -183,11 +183,14 @@
           {% endif %}
 
           {# --- DONNEES (par permission, RBAC Lot R4) --- #}
-          {% if user_can("series.generer") or user_can("reglages.systeme") or user_can("legacy.administrer") %}
+          {% if user_can("produits.corbeille") or user_can("reglages.systeme") or user_can("legacy.administrer") %}
             <div class="nav-group">
               <span class="nav-group-label">{{ ui_edit("nav.group_data", "DONNEES") }}</span>
 
-              {% if user_can("series.generer") %}
+              {# Corbeille : la page /serials/manage est gardée par ``produits.corbeille``
+                 depuis le lot 1.42.0 (avant : ``series.generer``, soit le droit de
+                 GÉNÉRER qui commandait le droit de SUPPRIMER). #}
+              {% if user_can("produits.corbeille") %}
                 <a href="/serials/manage" class="nav-item {% if request.url.path == '/serials/manage' %}active{% endif %}">
                   <span class="nav-icon nav-icon-trash" aria-hidden="true">
                     <span class="material-symbols-rounded">delete</span>
