@@ -67,7 +67,7 @@ PERMISSIONS_BY_DOMAIN: dict[str, tuple[Permission, ...]] = {
         Permission("fabrication.valider", "Valider une fiche de fin de fabrication"),
     ),
     "Logistique": (
-        Permission("logistique.expedier", "Préparer et expédier (bons de livraison)"),
+        Permission("logistique.expedier", "Préparer et expédier (packing lists)"),
         Permission("logistique.administrer", "Supprimer des éléments logistiques"),
     ),
     "Facturation": (

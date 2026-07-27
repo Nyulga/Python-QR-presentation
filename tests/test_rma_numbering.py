@@ -182,16 +182,16 @@ def test_le_registre_des_documents_existants_est_inchange():
 
 def test_le_format_des_numeros_existants_est_inchange(db):
     repo = DocumentCounterRepository(db)
-    assert repo.reserve_next_serial("delivery_note") == "BL000001"
+    assert repo.reserve_next_serial("delivery_note") == "PL000001"
     assert repo.reserve_next_serial("manufacturing_sheet") == "FAB000001"
     assert repo.reserve_next_serial("bundle") == "BDL000001"
 
 
 def test_compteurs_rma_et_documents_sont_independants(db):
     repo = DocumentCounterRepository(db)
-    assert repo.reserve_next_serial("delivery_note") == "BL000001"
+    assert repo.reserve_next_serial("delivery_note") == "PL000001"
     assert repo.reserve_next_rma_number(2026) == "RMA-2026-000001"
-    assert repo.reserve_next_serial("delivery_note") == "BL000002"
+    assert repo.reserve_next_serial("delivery_note") == "PL000002"
     assert repo.reserve_next_rma_number(2026) == "RMA-2026-000002"
 
 

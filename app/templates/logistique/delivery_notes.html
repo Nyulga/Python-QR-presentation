@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% set page_band_title_key = "delivery_notes.title" %}
-{% set page_band_title_default = "Bons de livraison" %}
+{% set page_band_title_default = "Packing lists" %}
 
 {% block content %}
 <div class="pg">
@@ -9,7 +9,7 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <p>{{ ui_help("delivery_notes.subtitle", "Bons de livraison créés à l'expédition. Recherche par numéro (BL…), commande, série produit ou auteur.") }}</p>
+      <p>{{ ui_help("delivery_notes.subtitle", "Packing lists créées à l'expédition. Recherche par numéro (PL…), commande, série produit ou auteur.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-green ds-btn-sm" href="/logistique">
@@ -48,7 +48,7 @@
       <table class="ds-table">
         <thead>
           <tr>
-            <th>{{ ui_edit("delivery_notes.col_serial", "Bon de livraison") }}</th>
+            <th>{{ ui_edit("delivery_notes.col_serial", "Packing list") }}</th>
             <th>{{ ui_edit("delivery_notes.col_order", "Commande") }}</th>
             <th>{{ ui_edit("delivery_notes.col_count", "Produits") }}</th>
             <th>{{ ui_edit("delivery_notes.col_bundles", "Bundles") }}</th>
@@ -73,7 +73,7 @@
                 </a>
                 {% if user_can("logistique.administrer") %}
                   <form method="post" action="/logistique/delivery-note/{{ note.serial }}/delete" style="display:inline"
-                        data-confirm="{{ ui_text('delivery_notes.delete_confirm', 'Supprimer ce bon de livraison ? (les produits ne sont pas modifiés)') }}">
+                        data-confirm="{{ ui_text('delivery_notes.delete_confirm', 'Supprimer cette packing list ? (les produits ne sont pas modifiés)') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button class="ds-btn ds-btn-red ds-btn-sm" type="submit">
                       <span class="material-symbols-rounded" aria-hidden="true">delete</span>
@@ -90,9 +90,9 @@
   {% else %}
     <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
       {% if query %}
-        {{ ui_edit("delivery_notes.empty_search", "Aucun bon de livraison ne correspond à cette recherche.") }}
+        {{ ui_edit("delivery_notes.empty_search", "Aucune packing list ne correspond à cette recherche.") }}
       {% else %}
-        {{ ui_edit("delivery_notes.empty", "Aucun bon de livraison pour le moment. Expédie une sélection depuis la Logistique pour en créer un.") }}
+        {{ ui_edit("delivery_notes.empty", "Aucune packing list pour le moment. Expédie une sélection depuis la Logistique pour en créer une.") }}
       {% endif %}
     </div>
   {% endif %}

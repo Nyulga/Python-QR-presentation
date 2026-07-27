@@ -303,7 +303,7 @@ def delivery_note_pdf(
     rows: list[dict[str, Any]],
     *,
     fields: list[dict[str, Any]] | None = None,
-    title: str = "Bon de livraison",
+    title: str = "Packing list",
     note_serial: str = "",
     order_number: str = "",
     bundle_serials: list[str] | None = None,
@@ -321,7 +321,7 @@ def delivery_note_pdf(
     bundle_serials = bundle_serials or []
     meta_lines: list[str] = []
     if note_serial:
-        meta_lines.append(f"Bon de livraison : {note_serial}")
+        meta_lines.append(f"Packing list : {note_serial}")
     if order_number:
         meta_lines.append(f"Commande : {order_number}")
     meta_lines.append(f"Produits expedies : {len(rows)}")
@@ -335,7 +335,7 @@ def delivery_note_pdf(
         columns=_delivery_columns(fields),
         title=title,
         meta_lines=meta_lines,
-        empty_message="Aucun produit dans ce bon de livraison.",
+        empty_message="Aucun produit dans cette packing list.",
     )
 
 
