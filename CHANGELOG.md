@@ -58,6 +58,99 @@ vers l'extérieur — le lot part donc en production **inactif** (décision PO d
 du **miroir** (`mirror-migrate upgrade`, build `--profile tools`). Cf. la note
 de livraison `docs/ai/BRIEF_SAV_RMA_S5.md` §9.
 
+## 1.39.0
+
+**fix(archive+rbac) : les rôles sur mesure deviennent utilisables — dérive de
+type dans la base d'archive, et gestion des rôles sans mot de passe.**
+
+Créer un rôle sur mesure était possible depuis la mission RBAC, mais **y
+affecter quelqu'un renvoyait une erreur 500** en production (incident
+`5907bebaed46`, journal des bugs #4, v1.37.0) :
+`(1265, "Data truncated for column 'role' at row 1")` sur un `INSERT INTO users`
+— alors que la table principale était parfaitement conforme (`varchar(50)` +
+FK vers `roles(name)`, migration `0021` bien appliquée).
+
+**Cause racine — une classe de défauts, pas un cas isolé.** L'ENUM survivait
+dans la **base d'archive append-only**, alimentée par des déclencheurs
+`AFTER INSERT/UPDATE/DELETE` posés sur la principale.
+`scripts/setup_archive_backup.py` recopiait les types à la création puis ne
+gérait plus que les colonnes **nouvelles** : il ne comparait jamais le type
+d'une colonne déjà présente. Toute migration qui **change un type** laissait
+donc l'archive en arrière, et l'ancien type faisait **échouer l'écriture dans la
+base principale**. Les deux seuls changements de type de tout l'historique
+étaient tous deux touchés, ce qu'ont confirmé les `SHOW CREATE TABLE` en
+production :
+
+- `0021` — `users.role` `enum(...)` → `varchar(50)` : le bug du jour ;
+- `0020` — `quality_control_rules.procedure_pdf` `BLOB` → `LONGBLOB` : archive
+  restée en `blob` (plafond 65 535 octets), donc **toute procédure QC en PDF de
+  plus de 64 Ko était rejetée ou tronquée** — défaut silencieux, corrigé ici.
+
+### Réconciliation des types de l'archive (`scripts/setup_archive_backup.py`)
+
+- **Jamais d'ENUM ni de SET dans l'archive**, à la création comme à la
+  réconciliation : ils deviennent `varchar(255)`. L'archive est un **journal
+  d'histoire** — elle doit accepter tout ce que la principale a accepté, y
+  compris des valeurs devenues invalides depuis. Un ENUM y est une bombe à
+  retardement à chaque évolution du vocabulaire (rôles, statuts…).
+- **Jamais de rétrécissement** : si la principale s'est rétrécie, la colonne
+  d'archive reste large et la divergence est **signalée** — la convertir
+  tronquerait de l'histoire déjà enregistrée.
+- **Idempotence stricte** : comparateur tolérant aux formes équivalentes
+  (`int(11)` ≡ `int`, casse, `character set` / `collate`) ; deux exécutions
+  consécutives ⇒ **aucun `ALTER`** (une réécriture inutile coûterait une table
+  d'archive entière à chaque déploiement).
+- **Compte-rendu explicite** : chaque colonne réconciliée
+  (`table.colonne : ancien -> nouveau`) et chaque divergence laissée en place
+  est nommée en sortie. Un déploiement qui répare silencieusement une base de
+  production est un déploiement qu'on ne sait pas auditer.
+- **Aucune migration Alembic** : l'archive n'est pas gouvernée par Alembic. La
+  réparation se fait en **rejouant `archive-setup`** avec l'image reconstruite
+  (`--profile tools` obligatoire).
+
+### Gestion des rôles (`/users`)
+
+- **Nouvelle action dédiée `POST /users/change-role`** (`utilisateurs.gerer`) :
+  changer un rôle **sans toucher au mot de passe**. Le formulaire unique de la
+  page exigeait un mot de passe : changer un rôle obligeait jusqu'ici à
+  réinitialiser celui de la personne. Dans la liste, la pastille de rôle devient
+  un sélecteur par ligne.
+- **`session_version` incrémentée** à chaque changement de rôle : sans cela, une
+  rétrogradation ne prenait effet qu'à la prochaine déconnexion — la personne
+  gardait ses anciens droits en séance.
+- **Gardes d'escalade** : rôle inconnu refusé ; **jamais son propre rôle**
+  (auto-enfermement) ; **dernier superadmin non rétrogradable** (rétrograder un
+  superadmin reste permis s'il en reste un autre) ; **seul un superadmin
+  attribue — ou modifie — le rôle superadmin**, sur les deux routes.
+- **Contournement fermé** : `/users/save` est un **upsert qui écrase le mot de
+  passe**. On pouvait donc reprendre un compte superadmin en le « recréant »,
+  alors que `/users/reset-password` l'interdit explicitement. Il refuse
+  désormais tout compte superadmin existant — deux chemins, une seule règle.
+- Changement de rôle **journalisé** (acteur, cible, ancien rôle, nouveau rôle ;
+  aucun mot de passe ni hachage).
+
+### Tests
+
+- `tests/test_archive_type_reconciliation.py` (**intégration**, MariaDB
+  testcontainers — ENUM, LONGBLOB et déclencheurs n'existent pas sous SQLite) :
+  l'incident reproduit **de bout en bout** depuis l'état réel des bases de
+  production, puis l'`INSERT` qui repasse ; le cas `BLOB → LONGBLOB` avec une
+  charge de 200 Ko relue intacte ; jamais d'ENUM ; pas de rétrécissement ;
+  idempotence ; non-régression de l'ajout de colonne.
+- `tests/test_users_change_role.py` (unitaire) : matrice CSRF/permission,
+  incrément de `session_version` vérifié explicitement, les quatre gardes, et le
+  mot de passe du superadmin **inchangé** après tentative de reprise.
+
+**Pourquoi ni les tests ni la validation au boot ne pouvaient l'attraper** : les
+tests rejouent les migrations depuis zéro (la conversion a donc toujours lieu)
+et **aucun banc de test ne posait les déclencheurs d'archive** ; la validation
+au démarrage ne compare que la révision Alembic et la **présence** des tables,
+jamais la forme des colonnes ni la base d'archive. La base annonçait
+« 0024 = head », le boot passait au vert.
+
+**Déploiement** : la correction n'a d'effet qu'après avoir **rejoué
+`archive-setup`** avec l'image reconstruite — build **`--profile tools`**
+obligatoire, sinon l'image reste périmée et ne corrige rien en silence.
 ## 1.38.0
 
 **feat(sav) : lot S4 — étiquette J8165 du dossier SAV et maîtrise du lien

@@ -101,7 +101,20 @@
   outline: none;
 }
 .users-reset-form input:focus { border-color: var(--info); }
-@media (max-width: 900px) { .users-grid { grid-template-columns: 1fr; } }
+/* Le sélecteur de rôle hérite du gabarit de champ de l'intranet
+   (`body:not(.login-page) select`, spécificité 0-3-1) : toute redéfinition de
+   hauteur, de padding ou de bordure ici serait INERTE — vérifié en styles
+   calculés. On ne pose donc que la mise en page, qui, elle, s'applique. */
+.users-role-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.users-role-form select { min-width: 0; }
+@media (max-width: 900px) {
+  .users-grid { grid-template-columns: 1fr; }
+  .users-role-form { flex-direction: column; align-items: stretch; }
+}
 
 /* ── Extrait de settings\public_product_sheet.html ─────────────────────────────────────────────────── */
 .pps-grid { display:grid; grid-template-columns:320px 1fr; gap:22px; align-items:start; }

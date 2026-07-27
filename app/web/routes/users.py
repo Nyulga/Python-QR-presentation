@@ -22,6 +22,7 @@ from app.domain.repositories import (
 from app.domain.services.permission_resolver import SUPERADMIN_ROLE
 
 from app.application.utilisateurs import (
+    changer_role_utilisateur,
     enregistrer_utilisateur,
     reinitialiser_mot_de_passe_utilisateur,
     supprimer_utilisateur,
@@ -74,17 +75,92 @@ async def users_save(request: Request, db: Session = Depends(get_db)):
             return redirect_to("/users", msg="Mot de passe trop faible : " + ", ".join(strength_errors))
         return redirect_to("/users", msg="Formulaire utilisateur incomplet.")
 
+    # Seul un superadmin ATTRIBUE le rôle superadmin. Sans conséquence tant que
+    # `utilisateurs.gerer` reste superadmin-only, mais le jour où la permission
+    # est déléguée, son porteur pourrait se fabriquer un superadmin.
+    if role == SUPERADMIN_ROLE and user.role != SUPERADMIN_ROLE:
+        return redirect_to("/users", msg="Seul un superadmin peut attribuer le role superadmin.")
+
+    # Ce formulaire fait un UPSERT : sur un compte existant il ÉCRASE le mot de
+    # passe. Le laisser viser un superadmin permettrait d'en reprendre le
+    # contrôle par « recréation », alors que /users/reset-password l'interdit
+    # explicitement. Deux chemins, une seule règle.
     existing = users_repository.find_by_username(username)
-    if (
-        existing is not None
-        and existing.role == SUPERADMIN_ROLE
-        and role != SUPERADMIN_ROLE
-        and users_repository.count_by_role(SUPERADMIN_ROLE) <= 1
-    ):
-        return redirect_to("/users", msg="Impossible de retrograder le dernier superadmin.")
+    if existing is not None and existing.role == SUPERADMIN_ROLE:
+        return redirect_to(
+            "/users",
+            msg=(
+                "Un compte superadmin ne se modifie pas depuis ce formulaire. "
+                "Utilise le changement de role dedie."
+            ),
+        )
 
     enregistrer_utilisateur(db, username, password, role)
     return redirect_to("/users", msg="Utilisateur cree / mis a jour.")
+
+
+@router.post("/users/change-role", name="users_change_role")
+async def users_change_role(request: Request, db: Session = Depends(get_db)):
+    """Change le rôle d'un compte SANS toucher à son mot de passe.
+
+    Le formulaire d'upsert exigeait un mot de passe : changer un rôle obligeait
+    donc à réinitialiser celui de la personne. Cette route dédiée porte les
+    quatre gardes d'escalade (rôle connu, jamais le sien, dernier superadmin,
+    attribution de superadmin réservée aux superadmins).
+    """
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="utilisateurs.gerer")
+    if isinstance(user, RedirectResponse):
+        return user
+
+    raw_target_user_id = str(form.get("user_id", "")).strip()
+    target_user_id = int(raw_target_user_id) if raw_target_user_id.isdigit() else 0
+    new_role = str(form.get("role", "")).strip()
+    if not target_user_id or not new_role:
+        return redirect_to("/users", msg="Formulaire de changement de role incomplet.")
+
+    users_repository = UserRepository(db)
+    if new_role not in {r.name for r in RoleRepository(db).all()}:
+        return redirect_to("/users", msg="Role inconnu.")
+
+    target = users_repository.find_by_id(target_user_id)
+    if target is None:
+        return redirect_to("/users", msg="Utilisateur introuvable.")
+    # Garde 2 — protection contre l'auto-enfermement : personne ne change son
+    # propre rôle, pas même un superadmin.
+    if target.id == user.id:
+        return redirect_to("/users", msg="Impossible de changer son propre role.")
+    # Garde 3 — anti-lockout, la plus parlante pour l'opérateur, donc évaluée
+    # avant les refus d'habilitation. Rétrograder un superadmin reste AUTORISÉ
+    # s'il en reste un autre : c'est un besoin explicite.
+    if (
+        target.role == SUPERADMIN_ROLE
+        and new_role != SUPERADMIN_ROLE
+        and users_repository.count_by_role(SUPERADMIN_ROLE) <= 1
+    ):
+        return redirect_to("/users", msg="Impossible de retrograder le dernier superadmin.")
+    # Garde 4bis (AJOUT au brief, cf. note de livraison) — symétrique de §5.3 :
+    # /users/save refuse désormais de TOUCHER un superadmin existant. Sans cette
+    # garde, le même acteur non-superadmin pourrait rétrograder un superadmin
+    # par cette route — la même incohérence « deux chemins, deux règles ».
+    # Rétrograder un superadmin reste possible POUR UN SUPERADMIN (garde 3).
+    if target.role == SUPERADMIN_ROLE and user.role != SUPERADMIN_ROLE:
+        return redirect_to("/users", msg="Seul un superadmin peut modifier le role d'un superadmin.")
+    # Garde 4 — mêmes clés maîtresses que /users/save.
+    if new_role == SUPERADMIN_ROLE and user.role != SUPERADMIN_ROLE:
+        return redirect_to("/users", msg="Seul un superadmin peut attribuer le role superadmin.")
+    if target.role == new_role:
+        return redirect_to("/users", msg=f"{target.username} porte deja le role {new_role}.")
+
+    previous_role = target.role
+    if not changer_role_utilisateur(db, target.id, new_role):
+        return redirect_to("/users", msg="Utilisateur introuvable.")
+    _logger.warning(
+        "role_changed actor=%s target=%s (id=%s) from=%s to=%s",
+        user.username, target.username, target.id, previous_role, new_role,
+    )
+    return redirect_to("/users", msg=f"Role de {target.username} change en {new_role}.")
 
 
 @router.post("/users/reset-password", name="users_reset_password")

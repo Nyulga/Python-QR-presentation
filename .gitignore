@@ -90,3 +90,9 @@ CLAUDE_TO_CODEX.md
 
 # --- Doc banc local (contient le mot de passe du banc) ---
 /docs/BANC-TEST-LOCAL.md
+
+# --- Documents de mission IA (briefs, cadrages, relais, notes de livraison) ---
+# Conserves EN LOCAL, jamais publies sur le depot distant (decision PO 2026-07-26).
+# Ils restent presents sur disque dans docs/ai/ : les executeurs les lisent par
+# chemin absolu, y compris depuis un worktree qui ne les a pas en suivi.
+/docs/ai/
