@@ -310,14 +310,15 @@ def test_aucun_commit_dans_le_repository():
     assert "db.commit" not in source
 
 
-def test_le_socle_reste_sans_route_ni_template():
+def test_les_references_api_rma_restent_confinees_au_contrat_mobile_s6():
     # Lot S1 : le socle était DORMANT (aucune couche ne le référençait). Lot S2 :
     # la couche APPLICATION (cas d'usage) l'active LÉGITIMEMENT. Lot S3a : la
     # couche WEB (routes ``app/web/routes/rma.py`` + templates ``app/templates/
-    # rma/``) l'expose LÉGITIMEMENT à son tour — c'est l'objet du lot. Reste
-    # interdit jusqu'à S6 : le contrat MOBILE (``app/api``). On ne surveille donc
-    # plus que ``api`` ici (écart S3a assumé, cf. brief §7 non-régression).
+    # rma/``) l'expose LÉGITIMEMENT. Lot S6 ouvre désormais DEUX points API :
+    # les routes mobiles dédiées et la résolution du jeton RMA. Toute autre
+    # référence API demeure une extension de surface non cadrée.
     racine = pathlib.Path(__file__).resolve().parents[1] / "app"
+    autorises = {"api/routes/mobile/rma.py", "api/routes/mobile/dashboard.py"}
     fautifs: list[str] = []
     for dossier in ("api",):
         base = racine / dossier
@@ -327,11 +328,14 @@ def test_le_socle_reste_sans_route_ni_template():
             if not fichier.is_file() or fichier.suffix not in {".py", ".html"}:
                 continue
             contenu = fichier.read_text(encoding="utf-8", errors="ignore")
-            if "domain.rma" in contenu or "RmaRepository" in contenu or "rma_cases" in contenu:
-                fautifs.append(str(fichier.relative_to(racine)))
+            relatif = fichier.relative_to(racine).as_posix()
+            references_rma = (
+                "domain.rma" in contenu or "RmaRepository" in contenu or "rma_cases" in contenu
+            )
+            if references_rma and relatif not in autorises:
+                fautifs.append(relatif)
     assert not fautifs, (
-        "aucune route/template API mobile ne doit référencer le module RMA avant S6, "
-        f"or : {fautifs}"
+        f"référence RMA hors des surfaces API autorisées par S6 : {fautifs}"
     )
 
 

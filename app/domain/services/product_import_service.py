@@ -214,7 +214,14 @@ class ProductImportService:
         }
 
 
-def scan_status_payload(product: Product | None, serial: str, user: User | None = None) -> dict[str, Any]:
+def scan_status_payload(
+    product: Product | None,
+    serial: str,
+    user: User | None = None,
+    *,
+    can_create_rma: bool = False,
+    can_edit_rma: bool = False,
+) -> dict[str, Any]:
     """Construit le payload de statut utilise par le scan web et mobile."""
 
     if product is None:
@@ -269,6 +276,16 @@ def scan_status_payload(product: Product | None, serial: str, user: User | None 
     # produit est en stock OU expédié, jamais les deux — on garde une LISTE.
     elif statut == FINISHED_MANUFACTURING_STATUS and emplacement == STOCK_LOCATION:
         response["secondary_actions"] = ["ship"]
+    # Lot S6 : gestes RMA additifs sur tout produit actif et affecté. Chaque
+    # action est annoncée seulement si le rôle possède la permission exacte de
+    # sa route ; elles s'ajoutent à return_sav/ship sans les écraser.
+    secondary_actions = list(response.get("secondary_actions", []))
+    if can_create_rma:
+        secondary_actions.append("rma_create_case")
+    if can_edit_rma:
+        secondary_actions.append("rma_add_to_case")
+    if secondary_actions:
+        response["secondary_actions"] = secondary_actions
     if user:
         response["user"] = user.username
     return response

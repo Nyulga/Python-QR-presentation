@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.44.0
+
+**feat(SAV mobile) : contrat serveur RMA pour l'app mobile (lot S6).** Aucune migration.
+
+Endpoints mobiles RMA (`/api/mobile/rma/...`) : liste paginée des dossiers actifs,
+détail, création (idempotente), ajout de produit (idempotent), réception, et pièce
+jointe photo (multipart, 8 Mo max). Le scan d'un produit affecté expose deux actions
+secondaires **additives** — `rma_create_case` et `rma_add_to_case` — annoncées
+uniquement si le rôle détient `rma.create` / `rma.edit` (alignées sur les permissions
+des routes). Le resolver de jeton mobile gère aussi les jetons de dossier RMA
+(étiquette J8165) ; la branche produit historique reste inchangée (rétrocompat APK).
+Nouvelles capacités annoncées : `rma.mobile`, `rma.attach_photo`. Garde anti-IDOR
+sur l'accès aux produits d'un dossier ; CSRF vérifié avant permission ; idempotence
+transactionnelle sur les créations.
+
 ## 1.43.0
 
 **feat(séries) : la génération automatique produit `IN-000001`, et les préfixes

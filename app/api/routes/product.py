@@ -118,7 +118,13 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
     if not serial:
         raise ApiError(400, "Aucun numero.")
     product = ProductRepository(db).find_any_by_serial(serial)
-    payload = scan_status_payload(product, serial, user)
+    payload = scan_status_payload(
+        product,
+        serial,
+        user,
+        can_create_rma=user_has_permission(request, db, user, "rma.create"),
+        can_edit_rma=user_has_permission(request, db, user, "rma.edit"),
+    )
     quality = QualityControlRepository(db).find_by_serial(serial)
     payload["quality_control"] = quality
     payload["quality_labels"] = QUALITY_RESULT_LABELS
