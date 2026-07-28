@@ -52,6 +52,21 @@ PERMISSIONS_BY_DOMAIN: dict[str, tuple[Permission, ...]] = {
         Permission("produits.creer", "Créer un produit (sans numéro de série)"),
         Permission("produits.modifier", "Modifier / renommer un produit"),
         Permission("produits.corbeille", "Mettre un produit à la corbeille"),
+        # Corbeille à granularité fine (1.42.0). Avant ce lot, les SEPT actions de
+        # ``/serials/action`` — y compris la suppression définitive — étaient
+        # gardées par ``series.generer`` : le droit de GÉNÉRER des numéros
+        # commandait le droit de les DÉTRUIRE. Trois niveaux désormais :
+        #   - ``produits.corbeille`` : ciblé (un numéro, une plage) + restauration ;
+        #   - ``produits.corbeille_masse`` : préfixe / catégorie, les deux seules
+        #     actions capables de vider un catalogue entier sur une faute de frappe ;
+        #   - ``produits.purger`` : la seule action IRRÉVERSIBLE de l'écran.
+        # Les deux nouvelles ne sont accordées à AUCUN rôle au seed (décision PO) :
+        # le superadmin les a par code, et le PO les distribue depuis /admin/roles.
+        Permission(
+            "produits.corbeille_masse",
+            "Mettre à la corbeille en masse (par préfixe ou catégorie)",
+        ),
+        Permission("produits.purger", "Vider définitivement la corbeille (irréversible)"),
         Permission("produits.importer", "Importer des produits (catalogue)"),
         Permission("produits.exporter", "Exporter des produits"),
     ),
@@ -67,7 +82,7 @@ PERMISSIONS_BY_DOMAIN: dict[str, tuple[Permission, ...]] = {
         Permission("fabrication.valider", "Valider une fiche de fin de fabrication"),
     ),
     "Logistique": (
-        Permission("logistique.expedier", "Préparer et expédier (bons de livraison)"),
+        Permission("logistique.expedier", "Préparer et expédier (packing lists)"),
         Permission("logistique.administrer", "Supprimer des éléments logistiques"),
     ),
     "Facturation": (

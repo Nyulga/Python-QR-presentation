@@ -25,7 +25,6 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.services.csv_parser import CsvParser
-from app.domain.services.role_policy import RolePolicy
 
 
 class ProductImportService:
@@ -37,12 +36,21 @@ class ProductImportService:
         categories: AbstractCategoryRepository,
         logger: AbstractProductLogger,
         alerts: AbstractProductAlertRepository | None = None,
+        *,
+        can_create_products: bool = False,
     ) -> None:
         self.products = products
         self.categories = categories
         self.logger = logger
         self.alerts = alerts
         self.parser = CsvParser()
+        # RBAC (1.42.0) : « agit en administrateur des produits » se décide sur la
+        # permission ``produits.creer``, résolue par l'APPELANT (couche
+        # présentation, seule à disposer du contexte de requête) — et non plus sur
+        # le NOM du rôle (``RolePolicy.is_admin`` → ``ADMIN_ROLES``), qui excluait
+        # tout rôle sur mesure. Défaut ``False`` = le moins permissif : un appelant
+        # qui omet le drapeau n'obtient PAS les droits d'administration.
+        self.can_create_products = can_create_products
 
     def parse_csv(self, csv_text: str, default_product: str = "") -> list[dict[str, str]]:
         return self.parser.parse(csv_text, default_product)
@@ -90,7 +98,6 @@ class ProductImportService:
         update_action: str | None = None,
     ) -> dict[str, Any]:
         serial = normalize_serial(item.get("serial", ""))
-        policy = RolePolicy(user.role)
 
         if not serial:
             return {"status": "rejected", "serial": "", "message": "Numero vide."}
@@ -145,7 +152,7 @@ class ProductImportService:
                 "serial": serial,
                 "message": "Alerte envoyee aux administrateurs. Aucun controle qualite demande.",
             }
-        if not policy.is_admin and product_name == UNASSIGNED_PRODUCT:
+        if not self.can_create_products and product_name == UNASSIGNED_PRODUCT:
             return {
                 "status": "rejected",
                 "serial": serial,
@@ -156,7 +163,7 @@ class ProductImportService:
         if status == FINISHED_MANUFACTURING_STATUS:
             status = QUALITY_IN_PROGRESS_STATUS
 
-        if policy.is_admin:
+        if self.can_create_products:
             self.products.upsert_admin(
                 {
                     "serial": serial,

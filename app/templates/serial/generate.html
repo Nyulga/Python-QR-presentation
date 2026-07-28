@@ -56,7 +56,7 @@
 
           <div class="gen-field">
             <label for="prefixeInput">{{ ui_edit("serial.prefix", "Préfixe") }} <span style="font-weight:400;opacity:.6;font-size:.85em">{{ ui_text("serial.optional", "(facultatif)") }}</span></label>
-            <input type="text" name="prefixe" id="prefixeInput" placeholder="{{ ui_text('serial.prefix_placeholder', 'Laisser vide pour une numérotation simple') }}">
+            <input type="text" name="prefixe" id="prefixeInput" placeholder="{{ ui_text('serial.prefix_placeholder', 'Laisser vide pour ' ~ default_serial_prefix ~ '000001') }}">
           </div>
 
           <div class="gen-field">

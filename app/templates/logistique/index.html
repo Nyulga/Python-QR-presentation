@@ -57,12 +57,12 @@
   {# ── En-tête ── #}
   <div class="ds-ph">
     <div>
-      <p>{{ ui_help("logistique.subtitle", "Produits et bundles disponibles en stock, prêts à être expédiés via un bon de livraison.") }}</p>
+      <p>{{ ui_help("logistique.subtitle", "Produits et bundles disponibles en stock, prêts à être expédiés via une packing list.") }}</p>
     </div>
     <div class="ds-ph-actions">
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bons-livraison">
         <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
-        {{ ui_edit("logistique.open_delivery_notes", "Bons de livraison") }}
+        {{ ui_edit("logistique.open_delivery_notes", "Packing lists") }}
       </a>
     </div>
   </div>
@@ -337,15 +337,15 @@
             {# Indicateur de complétude (live) #}
             <div class="logi-ready logi-ready-no" data-logi-ready></div>
 
-            {# Action unique : créer le bon de livraison (expédie produits + bundles) #}
+            {# Action unique : créer la packing list (expédie produits + bundles) #}
             <div class="logi-actions">
               <button class="ds-btn ds-btn-green" type="submit" form="logiForm" data-logi-submit
-                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Créer le bon de livraison et expédier la sélection ?') }}">
+                      data-confirm="{{ ui_text('logistique.ship_confirm', 'Créer la packing list et expédier la sélection ?') }}">
                 <span class="material-symbols-rounded" aria-hidden="true">receipt_long</span>
-                {{ ui_edit("logistique.create_delivery_note", "Créer un bon de livraison") }}
+                {{ ui_edit("logistique.create_delivery_note", "Créer une packing list") }}
               </button>
             </div>
-            <p class="logi-action-note">{{ ui_edit("logistique.action_note", "L'action enregistre d'abord les champs renseignés, puis passe les produits (et les bundles sélectionnés) en statut Expédié et génère le bon de livraison. Tous les champs affichés sont obligatoires.") }}</p>
+            <p class="logi-action-note">{{ ui_edit("logistique.action_note", "L'action enregistre d'abord les champs renseignés, puis passe les produits (et les bundles sélectionnés) en statut Expédié et génère la packing list. Tous les champs affichés sont obligatoires.") }}</p>
           </div>
         </div>
       {% endif %}

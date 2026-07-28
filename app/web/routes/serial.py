@@ -40,7 +40,7 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.services import build_public_token_url
-from app.domain.services.serial_service import MAX_SERIAL_LENGTH
+from app.domain.services.serial_service import DEFAULT_SERIAL_PREFIX, MAX_SERIAL_LENGTH
 
 from app.application.serials import (
     generer_numeros_serie,
@@ -121,6 +121,9 @@ async def serials_generate(
             # Plafond etiquette (lot R2) : affiche en aide de saisie, lu depuis
             # la constante metier pour ne jamais deriver de la regle appliquee.
             "max_serial_length": MAX_SERIAL_LENGTH,
+            # Meme principe : l'aide de saisie annonce le prefixe reellement
+            # applique quand le champ est laisse vide.
+            "default_serial_prefix": DEFAULT_SERIAL_PREFIX,
             "prefix": "",
             "width": width,
             "next_number_raw": "",
@@ -199,9 +202,29 @@ async def serials_generations(
     )
 
 
+# Corbeille (1.42.0) : chaque action de ``/serials/action`` porte SA permission.
+# Avant, les sept passaient par ``series.generer`` — le droit de générer des
+# numéros commandait celui de les détruire, y compris définitivement. Trois
+# niveaux : ciblé (numéro / plage) + restauration = ``produits.corbeille`` ;
+# masse (préfixe / catégorie) = ``produits.corbeille_masse`` ; vidage définitif,
+# seule action irréversible = ``produits.purger``.
+# Cette table est la SOURCE UNIQUE : la route la lit pour garder, le gabarit
+# ``serial/manage.html`` affiche chaque bloc sous la même permission. Une action
+# absente de la table est une action inconnue → refusée par le cas par défaut.
+SERIAL_ACTION_PERMISSIONS: dict[str, str] = {
+    "delete_serial": "produits.corbeille",
+    "delete_plage": "produits.corbeille",
+    "restore_serial": "produits.corbeille",
+    "restore_all": "produits.corbeille",
+    "delete_prefixe": "produits.corbeille_masse",
+    "delete_categorie": "produits.corbeille_masse",
+    "empty_trash": "produits.purger",
+}
+
+
 @router.get("/serials/manage", name="serials_manage")
 async def serials_manage(request: Request, msg: str = "", db: Session = Depends(get_db)):
-    user = require_web_user(request, db, permission="series.generer")
+    user = require_web_user(request, db, permission="produits.corbeille")
     if isinstance(user, RedirectResponse):
         return user
     products = ProductRepository(db)
@@ -225,13 +248,18 @@ async def serials_manage(request: Request, msg: str = "", db: Session = Depends(
 async def serials_action(request: Request, db: Session = Depends(get_db)):
     form = await request.form()
     verify_csrf(request, form)
-    user = require_web_user(request, db, permission="series.generer")
+    action = str(form.get("action", ""))
+    # La garde dépend de L'ACTION DEMANDÉE. Une action inconnue n'a pas de
+    # permission associée : on exige alors ``produits.corbeille`` (le socle de
+    # l'écran) avant de répondre « Action inconnue », plutôt que de laisser un
+    # anonyme sonder la route.
+    required_permission = SERIAL_ACTION_PERMISSIONS.get(action, "produits.corbeille")
+    user = require_web_user(request, db, permission=required_permission)
     if isinstance(user, RedirectResponse):
         return user
 
     products = ProductRepository(db)
     logger = ProductLogger(db)
-    action = str(form.get("action", ""))
 
     if action == "delete_serial":
         serial = normalize_serial(form.get("serial", ""))

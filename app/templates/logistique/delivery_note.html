@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% set page_band_title_key = "delivery_note.title" %}
-{% set page_band_title_default = "Bon de livraison" %}
+{% set page_band_title_default = "Packing list" %}
 
 {% block content %}
 <div class="pg">
@@ -19,7 +19,7 @@
       </a>
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/logistique/bons-livraison">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
-        {{ ui_edit("delivery_note.back", "Bons de livraison") }}
+        {{ ui_edit("delivery_note.back", "Packing lists") }}
       </a>
     </div>
   </div>
@@ -124,7 +124,7 @@
           {% endfor %}
         </div>
       {% else %}
-        <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("delivery_note.photos_empty", "Aucune photo pour ce bon de livraison.") }}</p>
+        <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px">{{ ui_edit("delivery_note.photos_empty", "Aucune photo pour cette packing list.") }}</p>
       {% endif %}
 
       <form method="post" action="/logistique/delivery-note/{{ note.serial }}/photos" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">

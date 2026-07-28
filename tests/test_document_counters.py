@@ -76,7 +76,7 @@ def _create_bundle(db, user, index: int) -> Bundle:
 _TYPES = {
     "delivery_note": (
         _create_delivery_note,
-        "BL",
+        "PL",
         lambda db, serial: DeliveryNoteRepository(db).delete(serial),
     ),
     "manufacturing_sheet": (
@@ -301,7 +301,7 @@ def test_migration_0022_seeds_from_max_and_is_reversible(monkeypatch):
             try:
                 serial = DocumentCounterRepository(db).reserve_next_serial("delivery_note")
                 db.commit()
-                assert serial == "BL000008"
+                assert serial == "PL000008"
             finally:
                 db.close()
 

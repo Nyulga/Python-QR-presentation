@@ -17,6 +17,12 @@ _EXPECTED_KEYS = frozenset(
         "produits.creer",
         "produits.modifier",
         "produits.corbeille",
+        # Corbeille à granularité fine (lot 1.42.0) : la suppression de MASSE
+        # (préfixe / catégorie) et le vidage DÉFINITIF sortent de
+        # ``produits.corbeille`` — et surtout de ``series.generer``, qui gardait
+        # jusqu'ici les sept actions de l'écran. Aucun rôle ne les reçoit au seed.
+        "produits.corbeille_masse",
+        "produits.purger",
         "produits.importer",
         "produits.exporter",
         "series.generer",
@@ -60,7 +66,7 @@ _EXPECTED_KEYS = frozenset(
 
 def test_all_permissions_matches_mission_list():
     assert perms.ALL_PERMISSIONS == _EXPECTED_KEYS
-    assert len(perms.ALL_PERMISSIONS) == 41
+    assert len(perms.ALL_PERMISSIONS) == 43
 
 
 def test_no_duplicate_permission_keys():

@@ -518,7 +518,7 @@ async def portal_delivery_notes(request: Request) -> Response:
         direction=request.query_params.get("dir", "asc"),
         page=_parse_page(request),
     )
-    context = _base_context(request, "Espace client - Bons de livraison")
+    context = _base_context(request, "Espace client - Packing lists")
     context.update(
         active_tab="delivery_notes",
         result=result,
@@ -565,7 +565,7 @@ async def portal_delivery_note_detail_view(request: Request, serial: str) -> Res
     if note is None:
         return RedirectResponse(GENERIC_NOT_FOUND_REDIRECT, status_code=303)
 
-    context = _base_context(request, f"Espace client - Bon de livraison {note.get('serial', '')}")
+    context = _base_context(request, f"Espace client - Packing list {note.get('serial', '')}")
     context.update(active_tab="delivery_notes", note=note)
     return templates.TemplateResponse(
         name="portal/delivery_note_detail.html", request=request, context=context

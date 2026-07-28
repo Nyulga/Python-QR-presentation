@@ -122,16 +122,16 @@ def test_repository_create_search_find_delete(factory):
         )
         db.commit()
 
-        assert note.serial == "BL000001"
+        assert note.serial == "PL000001"
         assert note.product_count == 1
         assert note.bundle_count == 1
 
         assert repo.search("CMD-9")
         assert repo.search("SN0001")  # série dans le snapshot
-        assert repo.search("BL000001")
+        assert repo.search("PL000001")
         assert repo.search("inexistant-zzz") == []
 
-        found = repo.find_by_serial("BL000001")
+        found = repo.find_by_serial("PL000001")
         assert found is not None
         assert found["order_number"] == "CMD-9"
         assert found["rows"][0]["bundle_serial"] == "BDL000001"
@@ -140,11 +140,11 @@ def test_repository_create_search_find_delete(factory):
 
         note2 = repo.create_from_entries(fields=fields, entries=entries, user=user)
         db.commit()
-        assert note2.serial == "BL000002"
+        assert note2.serial == "PL000002"
 
-        assert repo.delete("BL000001")["product_count"] == 1
+        assert repo.delete("PL000001")["product_count"] == 1
         db.commit()
-        assert repo.find_by_serial("BL000001") is None
+        assert repo.find_by_serial("PL000001") is None
     finally:
         db.close()
 
@@ -185,6 +185,52 @@ def test_bundle_stock_helpers(factory):
         stock = {b["serial"]: b for b in repo.stock_bundles()}
         assert "BDL000001" in stock and stock["BDL000001"]["count"] == 1
         assert "BDL000002" not in stock  # entièrement expédié
+    finally:
+        db.close()
+
+
+def test_stock_individuel_exclut_les_produits_en_bundle(factory):
+    """Un produit regroupé en bundle sort du stock INDIVIDUEL (v1.41.0).
+
+    Règle métier : il s'expédie par la ligne de son bundle, jamais à l'unité —
+    on ne peut plus expédier par erreur un produit qui appartient à un lot déjà
+    constitué. L'exclusion est AUTO-RÉPARATRICE : ``delete_bundle`` supprimant
+    le bundle en base, défaire le regroupement remet le produit au stock.
+    """
+    from app.domain.constants import FINISHED_MANUFACTURING_STATUS, STOCK_LOCATION
+    from app.domain.models import Product
+    from app.domain.repositories import BundleRepository, ProductRepository
+
+    _seed_user(factory)
+    user = _user(factory)
+    db = factory()
+    try:
+        for serial in ("PS0001", "PS0002"):
+            db.add(
+                Product(
+                    serial=serial,
+                    produit="T4",
+                    statut=FINISHED_MANUFACTURING_STATUS,
+                    emplacement=STOCK_LOCATION,
+                )
+            )
+        db.commit()
+        products = ProductRepository(db)
+        assert products.count_stock() == 2
+        assert {row["serial"] for row in products.stock_list()} == {"PS0001", "PS0002"}
+
+        BundleRepository(db).create_bundle(["PS0001"], "Palette 1", user)
+        db.commit()
+
+        # PS0001 est regroupé : il quitte le stock individuel, PS0002 reste libre.
+        assert products.count_stock() == 1
+        assert [row["serial"] for row in products.stock_list()] == ["PS0002"]
+
+        # Regroupement défait → le produit redevient expédiable à l'unité.
+        BundleRepository(db).delete_bundle("BDL000001")
+        db.commit()
+        assert products.count_stock() == 2
+        assert {row["serial"] for row in products.stock_list()} == {"PS0001", "PS0002"}
     finally:
         db.close()
 
@@ -361,7 +407,7 @@ def test_delivery_note_ships_products_and_bundles(client, factory):
         follow_redirects=False,
     )
     assert response.status_code in (302, 303), response.text
-    assert "/logistique/delivery-note/BL" in response.headers["location"]
+    assert "/logistique/delivery-note/PL" in response.headers["location"]
 
     db = factory()
     try:
@@ -369,7 +415,7 @@ def test_delivery_note_ships_products_and_bundles(client, factory):
         for sn in ("SL0001", "SL0002", "SL0003"):
             product = db.query(Product).filter(Product.serial == sn).one()
             assert product.statut == SHIPPED_STATUS, sn
-        note = DeliveryNoteRepository(db).find_by_serial("BL000001")
+        note = DeliveryNoteRepository(db).find_by_serial("PL000001")
         assert note is not None
         assert note["product_count"] == 3
         assert note["bundle_count"] == 1
@@ -381,8 +427,8 @@ def test_delivery_note_ships_products_and_bundles(client, factory):
 
 def test_delivery_note_pdf_download_is_reachable(client, factory):
     """BUG-8 (recette prod) : GET /logistique/delivery-note/{serial}.pdf ne doit PAS
-    être masqué par la route de détail {serial} (qui capturait « BL000001.pdf »
-    extension comprise → find_by_serial('BL000001.PDF') → « introuvable »). Le
+    être masqué par la route de détail {serial} (qui capturait « PL000001.pdf »
+    extension comprise → find_by_serial('PL000001.PDF') → « introuvable »). Le
     téléchargement doit renvoyer un vrai PDF."""
     from app.domain.repositories import DeliveryNoteRepository
 
@@ -407,7 +453,7 @@ def test_delivery_note_pdf_download_is_reachable(client, factory):
             order_number="CMD-1",
         )
         db.commit()
-        serial = note.serial  # BL000001
+        serial = note.serial  # PL000001
     finally:
         db.close()
 

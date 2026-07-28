@@ -197,12 +197,12 @@
             <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.bundle_order_number_help", "Si décoché, le numéro de commande n'est plus exposé sur la fiche bundle publique (prend effet à la prochaine synchronisation).") }}</p>
           </div>
 
-          {# ── Table : bons de livraison publics (Lot 3) ── #}
+          {# ── Table : packing lists publics (Lot 3) ── #}
           <div class="mirror-table-card" data-mirror-table style="margin-top:24px">
             <div class="mirror-table-head">
               <span class="mirror-table-icon" style="--c: var(--warn);">BL</span>
               <span class="mirror-table-name">mirror_public_delivery_notes</span>
-              <span class="ds-muted-sm">{{ ui_edit("mirror.table_delivery_notes", "Bons de livraison publics") }}</span>
+              <span class="ds-muted-sm">{{ ui_edit("mirror.table_delivery_notes", "Packing lists publiques") }}</span>
               <span class="ds-badge mirror-count" data-mirror-count>—</span>
             </div>
             <div class="mirror-col-grid">
@@ -226,7 +226,7 @@
                 </label>
               {% endfor %}
             </div>
-            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.delivery_note_help", "Opt-in : tant qu'aucune colonne n'est cochée, aucun bon de livraison n'est publié. Le client ne voit que les colonnes cochées, et uniquement les bons contenant au moins un de ses produits (prend effet à la prochaine synchronisation).") }}</p>
+            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.delivery_note_help", "Opt-in : tant qu'aucune colonne n'est cochée, aucune packing list n'est publiée. Le client ne voit que les colonnes cochées, et uniquement les packing lists contenant au moins un de ses produits (prend effet à la prochaine synchronisation).") }}</p>
           </div>
 
           {# ── Table : consultation client des dossiers SAV (lot S5) ── #}

@@ -269,14 +269,22 @@ def test_serial_sizes_measured_on_representative_serials():
 
     attendu = {
         "00001": 6.07,  # court : taille pleine
-        "0000001": 5.30,  # generation simple sans prefixe
+        "0000001": 5.30,  # ancienne generation simple sans prefixe (parc existant)
         "AA00001": 4.90,
+        "IN-000001": 4.45,  # generation automatique par defaut (9 caracteres)
+        "A900001": 5.10,  # prefixe du parc historique, bloc reserve (7 caracteres)
         "PRE0000001": 3.45,  # plafond de generation (10 caracteres)
     }
     for serial, size in attendu.items():
         obtenu = fit_font_size(serial, bold, g.SERIAL_MAX_WIDTH_PT, start)
         assert obtenu == pytest.approx(size, abs=1e-9), serial
         assert string_width(serial, bold, obtenu) <= g.SERIAL_MAX_WIDTH_PT
+
+    # Justification MESUREE du choix de 6 chiffres pour le prefixe par defaut :
+    # a 7 chiffres (``IN-0000001``, 10 caracteres = plafond) la police tombe a
+    # 3,95 pt, soit 11 % plus petite que les 4,45 pt de ``IN-000001``. Un cran
+    # sous le plafond se paie donc directement en lisibilite sur le papier.
+    assert fit_font_size("IN-0000001", bold, g.SERIAL_MAX_WIDTH_PT, start) < attendu["IN-000001"]
 
 
 def test_sheet_renders_with_short_long_and_legacy_serials():

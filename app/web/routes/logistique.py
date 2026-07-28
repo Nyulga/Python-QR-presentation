@@ -320,11 +320,11 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
         db, user, all_serials, order_number, note_fields, entries, bundles_meta, shipped_bundles
     )
     if result is None:
-        return redirect_to("/logistique", msg="Aucun produit expedie : bon de livraison non cree.")
+        return redirect_to("/logistique", msg="Aucun produit expedie : packing list non creee.")
     note_serial, count = result
     return redirect_to(
         f"/logistique/delivery-note/{note_serial}",
-        msg=f"Bon de livraison {note_serial} cree — {count} produit(s) expedie(s).",
+        msg=f"Packing list {note_serial} creee — {count} produit(s) expedie(s).",
     )
 
 
@@ -342,7 +342,7 @@ async def logistique_delivery_notes(
         request,
         "logistique/delivery_notes.html",
         {
-            "title": "Bons de livraison",
+            "title": "Packing lists",
             "user": user,
             "role": user.role,
             "message": msg,

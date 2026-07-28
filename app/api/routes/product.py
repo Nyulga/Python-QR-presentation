@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.auth import current_user, get_permission_resolver, require_api_user
+from app.core.auth import current_user, require_api_user, user_has_permission
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.rate_limit import RateLimiter
@@ -45,7 +45,7 @@ from app.domain.repositories import (
     product_dict,
 )
 from app.domain.quality_details import quality_overwrite_reason
-from app.domain.services import ProductImportService, RolePolicy, scan_status_payload
+from app.domain.services import ProductImportService, scan_status_payload
 from app.domain.services.mobile_cursor import decode_products_cursor, encode_products_cursor
 
 from app.application.product import (
@@ -118,13 +118,12 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
     if not serial:
         raise ApiError(400, "Aucun numero.")
     product = ProductRepository(db).find_any_by_serial(serial)
-    resolver = get_permission_resolver(request, db)
     payload = scan_status_payload(
         product,
         serial,
         user,
-        can_create_rma=resolver.has(user.role, "rma.create"),
-        can_edit_rma=resolver.has(user.role, "rma.edit"),
+        can_create_rma=user_has_permission(request, db, user, "rma.create"),
+        can_edit_rma=user_has_permission(request, db, user, "rma.edit"),
     )
     quality = QualityControlRepository(db).find_by_serial(serial)
     payload["quality_control"] = quality
@@ -210,6 +209,7 @@ async def mobile_scan_save(request: Request, db: Session = Depends(get_db)):
         CategoryRepository(db),
         ProductLogger(db),
         ProductAlertRepository(db),
+        can_create_products=user_has_permission(request, db, user, "produits.creer"),
     )
     saved, results = enregistrer_scans_mobiles(db, service, items, user)
     return {"saved": saved, "results": results, "csrf_token": csrf_token(request)}
@@ -229,6 +229,7 @@ async def mobile_csv_import(request: Request, db: Session = Depends(get_db)):
         CategoryRepository(db),
         ProductLogger(db),
         ProductAlertRepository(db),
+        can_create_products=user_has_permission(request, db, user, "produits.creer"),
     )
     items = service.parse_csv(csv_text)
     if not items:
@@ -255,8 +256,15 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
 
     old = products.find_active_by_serial(serial)
     old_snapshot = product_dict(old) if old else None
-    policy = RolePolicy(user.role)
-    if not old and not policy.is_admin:
+    # RBAC (1.42.0) : mêmes permissions que la route web équivalente
+    # (``app/web/routes/admin.py``) — créer un produit inconnu = ``produits.creer``,
+    # créer un sous-ensemble à la volée = ``referentiel.gerer``. Avant, ce chemin
+    # comparait un NOM DE RÔLE (``RolePolicy.is_admin`` → ``ADMIN_ROLES``) : un
+    # rôle sur mesure habilité restait bloqué. Verdict inchangé pour les 3 rôles
+    # système (admin détient les deux, l'opérateur aucune).
+    can_create_products = user_has_permission(request, db, user, "produits.creer")
+    can_manage_referentiel = user_has_permission(request, db, user, "referentiel.gerer")
+    if not old and not can_create_products:
         raise ApiError(403, "Numero inconnu. Un administrateur doit d'abord generer ou creer ce numero.")
 
     product_select = str(
@@ -275,7 +283,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     product_name, product_category_id = _selected_category(
         categories,
         product_select,
-        product_new if policy.is_admin else "",
+        product_new if can_manage_referentiel else "",
         requested_family_id,
     )
     selected_category = categories.category_by_id(product_category_id)
@@ -396,7 +404,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             date_fab_value=date_fab_value,
             ordre_fabrication_value=ordre_fabrication_value,
             commentaire=str(data.get("commentaire") or "").strip(),
-            is_admin=policy.is_admin,
+            is_admin=can_create_products,
             user=user,
             custom_form_values=custom_form_values,
         ),
