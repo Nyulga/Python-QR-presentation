@@ -390,25 +390,31 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             value = str(data.get(f"custom_field_{field_id}", "")).strip()
         custom_form_values[field_id] = value
 
-    result = enregistrer_produit(
-        db,
-        ProductSaveCommand(
-            serial=serial,
-            product_name=product_name,
-            product_category_id=product_category_id,
-            product_family_id=requested_family_id or None,
-            reference_id=reference_id,
-            status_value=status_value,
-            emplacement_value=emplacement_value,
-            client_value=client_value,
-            date_fab_value=date_fab_value,
-            ordre_fabrication_value=ordre_fabrication_value,
-            commentaire=str(data.get("commentaire") or "").strip(),
-            is_admin=can_create_products,
-            user=user,
-            custom_form_values=custom_form_values,
-        ),
-    )
+    # ANO-4 : la sauvegarde elle-même peut refuser (changement de type produit sur
+    # une série sortie de l'entreprise). Mêmes exception et code HTTP que le refus
+    # de mise en stock ci-dessus : l'APK 1.2.1 n'a aucun format nouveau à connaître.
+    try:
+        result = enregistrer_produit(
+            db,
+            ProductSaveCommand(
+                serial=serial,
+                product_name=product_name,
+                product_category_id=product_category_id,
+                product_family_id=requested_family_id or None,
+                reference_id=reference_id,
+                status_value=status_value,
+                emplacement_value=emplacement_value,
+                client_value=client_value,
+                date_fab_value=date_fab_value,
+                ordre_fabrication_value=ordre_fabrication_value,
+                commentaire=str(data.get("commentaire") or "").strip(),
+                is_admin=can_create_products,
+                user=user,
+                custom_form_values=custom_form_values,
+            ),
+        )
+    except ProductStockTransitionError as exc:
+        raise ApiError(409, exc.message) from None
     return mobile_product_payload(request, user, db, serial, result.message)
 
 

@@ -28,11 +28,14 @@ from sqlalchemy.orm import Session
 
 from app.domain.constants import (
     FINISHED_MANUFACTURING_STATUS,
+    PUBLIC_MIRROR_STATUSES,
+    QUALITY_IN_PROGRESS_STATUS,
     STOCK_LOCATION,
     UNASSIGNED_PRODUCT,
 )
 from app.domain.models import User
 from app.domain.repositories import (
+    ManufacturingSheetRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -48,6 +51,17 @@ class ProductStockTransitionError(Exception):
     def __init__(self, message: str) -> None:
         self.message = message
         super().__init__(message)
+
+
+class ProductChangeRefusedError(ProductStockTransitionError):
+    """Changement de type produit refusé : la série est déjà sortie de l'entreprise.
+
+    Hérite VOLONTAIREMENT de ``ProductStockTransitionError`` : les deux routes
+    (web ``/admin/save`` et mobile ``/api/mobile/product/save``) savent déjà
+    traduire cette exception dans leur format (redirection avec message /
+    ``ApiError`` 409). Le contrat mobile n'accueille donc AUCUN format nouveau —
+    seul le texte du message change (l'APK 1.2.1 n'est pas rebâtie pour ce lot).
+    """
 
 
 @dataclass
@@ -151,6 +165,31 @@ class ProductSaveService:
             )
         return status_value
 
+    @staticmethod
+    def _refuse_change_when_delivered(
+        command: ProductSaveCommand, old_snapshot: dict[str, Any]
+    ) -> None:
+        """Refuse le changement de type produit d'une série sortie de l'entreprise.
+
+        Périmètre du refus = ``PUBLIC_MIRROR_STATUSES`` (``Expédié`` et tout
+        l'aval). Ce n'est pas une liste réécrite à la main : ce sont EXACTEMENT
+        les statuts publiés au miroir public, donc ceux pour lesquels une fiche
+        publique existe déjà chez le client (étiquette collée, QR, packing list,
+        parfois un dossier SAV). Si le périmètre du miroir évolue, le refus suit
+        automatiquement. *On peut retoucher un produit encore chez nous ; on ne
+        réécrit pas ce qu'un client a reçu* — la réponse métier à un vrai besoin
+        est un NOUVEAU numéro de série, pas la réécriture de l'ancien.
+        """
+        statut = str(old_snapshot.get("statut") or "").strip()
+        if statut not in PUBLIC_MIRROR_STATUSES:
+            return
+        raise ProductChangeRefusedError(
+            f"Changement de produit refuse : la serie {command.serial} est au statut "
+            f"« {statut} », elle est sortie de l'entreprise et sa fiche publique "
+            "est deja chez le client. Creez un nouveau numero de serie pour "
+            f"« {command.product_name} »."
+        )
+
     def persist(self, command: ProductSaveCommand) -> ProductSaveResult:
         """Applique le cœur de sauvegarde produit, identique web et mobile (A09).
 
@@ -166,14 +205,44 @@ class ProductSaveService:
         old = products.find_active_by_serial(command.serial)
         old_snapshot = product_dict(old) if old else None
 
+        # --- ANO-4 : intégrité du statut au changement de type produit ---
+        # Le remplacement du sous-ensemble d'une série DÉJÀ affectée est décidé
+        # ICI, au même endroit que la réinitialisation QC ci-dessous : c'est le
+        # seul point par lequel les DEUX canaux (web et API mobile) passent
+        # obligatoirement. La garde de mise en stock ``resolve_stock_transition``
+        # ne peut pas le faire : elle est appelée DEPUIS les routes, donc AVANT
+        # cette méthode, et lit le contrôle qualité *encore valide* — celui que
+        # la sauvegarde en cours s'apprête à effacer (recette v1.43.0, ligne E4 :
+        # série expédiable avec un QC qui vient d'être invalidé).
+        previous_product = old_snapshot.get("produit") if old_snapshot else None
+        product_replaced = (
+            old_snapshot is not None
+            and previous_product not in (None, UNASSIGNED_PRODUCT)
+            and previous_product != command.product_name
+        )
+        status_value = command.status_value
+        emplacement_value = command.emplacement_value
+        detached_sheets: list[str] = []
+        if product_replaced:
+            self._refuse_change_when_delivered(command, old_snapshot)
+            # Rétrogradation en bloc : le QC est effacé plus bas, le statut et
+            # l'emplacement repartent en amont DANS LE MÊME UPSERT (pas de
+            # seconde écriture, donc pas de fenêtre où la série serait à la fois
+            # sans contrôle et en stock).
+            detached_sheets = ManufacturingSheetRepository(self.db).sheet_serials_for_product(
+                command.serial
+            )
+            status_value = QUALITY_IN_PROGRESS_STATUS
+            emplacement_value = ""
+
         data = {
             "serial": command.serial,
             "produit": command.product_name,
             "sous_ensemble_id": command.product_category_id,
             "reference_id": command.reference_id or None,
             "product_family_id": command.product_family_id or None,
-            "statut": command.status_value,
-            "emplacement": command.emplacement_value,
+            "statut": status_value,
+            "emplacement": emplacement_value,
             "ordre_fabrication": command.ordre_fabrication_value,
             "client": command.client_value,
             "date_fab": command.date_fab_value,
@@ -199,17 +268,45 @@ class ProductSaveService:
             else ({}, {}, False)
         )
 
-        previous_product = old_snapshot.get("produit") if old_snapshot else None
         if old_snapshot and previous_product == UNASSIGNED_PRODUCT:
             action = "assigned"
         else:
             action = "updated" if old_snapshot else "created"
         # Le type produit a changé : l'ancien contrôle qualité n'est plus valable.
+        # Condition INCHANGÉE (elle couvre AUSSI la première affectation, où la
+        # rétrogradation ci-dessus ne s'applique pas : il n'y a rien à faire
+        # retomber, les routes posent déjà « Contrôle qualité en cours »).
         if old_snapshot and previous_product != command.product_name:
             self.quality_controls.reset_for_serial(command.serial, command.user)
 
         logger = ProductLogger(self.db)
         logger.log(command.user, command.serial, action, old_snapshot, new)
+        if product_replaced:
+            logger.log(
+                command.user,
+                command.serial,
+                "produit_change_retrograde",
+                {
+                    "produit": previous_product,
+                    "statut": old_snapshot.get("statut"),
+                    "emplacement": old_snapshot.get("emplacement"),
+                    "fiches_fin_fabrication": detached_sheets,
+                },
+                {
+                    "produit": command.product_name,
+                    "statut": status_value,
+                    "emplacement": None,
+                    "controle_qualite": "reinitialise",
+                    # Aucune clé étrangère ne relie une fiche de fin de fabrication
+                    # à une série : la fiche reste intacte, consultable et opposable
+                    # pour l'ANCIEN produit — elle cesse simplement de valoir pour
+                    # cette série, et son numéro est consigné ici pour la retrouver.
+                    "fiches_fin_fabrication": "detachees (conservees, consultables)",
+                    "motif": (
+                        "Changement de type produit : la serie repart en controle qualite."
+                    ),
+                },
+            )
         # Verrouillage affectation : trace explicite d'un changement de sous-ensemble
         # ou de référence sur un produit DÉJÀ affecté (exigence PO — entrée dédiée,
         # filtrable, en plus du diff porté par le log ``updated`` générique).

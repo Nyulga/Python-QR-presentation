@@ -319,23 +319,29 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
         else:
             custom_form_values[field_id] = str(form.get(f"custom_field_{field_id}", "")).strip()
 
-    result = enregistrer_produit(
-        db,
-        ProductSaveCommand(
-            serial=serial,
-            product_name=product_name,
-            product_category_id=product_category_id,
-            product_family_id=product_family_id or None,
-            reference_id=reference_id,
-            status_value=status_value,
-            emplacement_value=emplacement_value,
-            client_value=client_value,
-            date_fab_value=date_fab_value,
-            ordre_fabrication_value=ordre_fabrication_value,
-            commentaire=str(form.get("commentaire", "")).strip(),
-            is_admin=can_create_products,
-            user=user,
-            custom_form_values=custom_form_values,
-        ),
-    )
+    # ANO-4 : la sauvegarde elle-même peut refuser (changement de type produit sur
+    # une série sortie de l'entreprise). Même traduction que le refus de mise en
+    # stock ci-dessus — ``ProductChangeRefusedError`` hérite de la même exception.
+    try:
+        result = enregistrer_produit(
+            db,
+            ProductSaveCommand(
+                serial=serial,
+                product_name=product_name,
+                product_category_id=product_category_id,
+                product_family_id=product_family_id or None,
+                reference_id=reference_id,
+                status_value=status_value,
+                emplacement_value=emplacement_value,
+                client_value=client_value,
+                date_fab_value=date_fab_value,
+                ordre_fabrication_value=ordre_fabrication_value,
+                commentaire=str(form.get("commentaire", "")).strip(),
+                is_admin=can_create_products,
+                user=user,
+                custom_form_values=custom_form_values,
+            ),
+        )
+    except ProductStockTransitionError as exc:
+        return redirect_to("/products/create", sn=serial, msg=exc.message)
     return redirect_to("/products/create", sn=serial, msg=result.message)

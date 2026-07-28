@@ -144,6 +144,33 @@ class ManufacturingSheetRepository:
             "rows": snapshot["rows"],
         }
 
+    def sheet_serials_for_product(self, serial: str) -> list[str]:
+        """Numeros des fiches de fin de fabrication qui CONTIENNENT ce produit.
+
+        Aucune cle etrangere ne relie une fiche a une serie : le lien vit dans le
+        snapshot fige ``rows_json``. On pre-filtre en SQL (``LIKE``) puis on
+        verifie l'egalite EXACTE du numero de serie ligne par ligne — un ``LIKE``
+        seul confondrait ``AA0001`` et ``AA00010``. Lecture seule : la fiche
+        n'est jamais modifiee (document fige et opposable).
+        """
+        clean = str(serial or "").strip()
+        if not clean:
+            return []
+        sheets = self.db.scalars(
+            select(ManufacturingSheet)
+            .where(ManufacturingSheet.rows_json.like(f"%{clean}%"))
+            .order_by(ManufacturingSheet.id.asc())
+        ).all()
+        matches: list[str] = []
+        for sheet in sheets:
+            rows = self._parse_snapshot(sheet)["rows"]
+            if any(
+                isinstance(row, dict) and str(row.get("serial") or "").strip() == clean
+                for row in rows
+            ):
+                matches.append(sheet.serial)
+        return matches
+
     def delete(self, serial: str) -> dict[str, Any] | None:
         sheet = self.db.scalar(
             select(ManufacturingSheet).where(
