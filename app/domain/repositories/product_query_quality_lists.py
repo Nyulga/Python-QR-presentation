@@ -62,6 +62,12 @@ class ProductQualityListsMixin(ProductQueryBaseMixin):
                 Product.produit.notlike("Article non cr%"),
                 Product.produit.notlike("Sous-ensemble non cr%"),
                 (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
+                # ANO-3 : un produit déclaré non conforme ne vit plus que dans
+                # « Contrôles non conformes ». L'exclusion porte sur le STATUT,
+                # jamais sur le résultat du contrôle : c'est l'axe exact sur
+                # lequel `non_conforming_filtered` inclut, donc les deux listes
+                # sont complémentaires et aucun produit ne devient invisible.
+                Product.statut != NON_CONFORMING_STATUS,
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
             .limit(clean_limit)
@@ -88,6 +94,8 @@ class ProductQualityListsMixin(ProductQueryBaseMixin):
                 self._quality_join(select(func.count()).select_from(Product)).where(
                     *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                     (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
+                    # ANO-3 : cf. `quality_candidates` — exclusion sur le STATUT.
+                    Product.statut != NON_CONFORMING_STATUS,
                 )
             )
             or 0
@@ -117,6 +125,8 @@ class ProductQualityListsMixin(ProductQueryBaseMixin):
             .where(
                 *self._quality_list_criteria(search, product_type, product_family_id, reference_id),
                 (QualityControl.id.is_(None)) | (QualityControl.resultat != QUALITY_OK),
+                # ANO-3 : cf. `quality_candidates` — exclusion sur le STATUT.
+                Product.statut != NON_CONFORMING_STATUS,
             )
             .order_by(Product.updated_at.desc(), Product.id.desc())
             .limit(safe_limit)

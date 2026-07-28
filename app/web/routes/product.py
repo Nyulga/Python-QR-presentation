@@ -508,7 +508,8 @@ async def product_attributes(
         request,
         "product/attributes.html",
         {
-            "title": "Personnalisation fiche produit interne",
+            # INS-4 : titre d'onglet aligne sur l'entree de menu et le bandeau.
+            "title": "References et fiche interne",
             "user": user,
             "role": user.role,
             "message": msg,
