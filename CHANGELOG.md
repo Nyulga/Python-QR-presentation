@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.45.0
+
+**fix(produits) : changer le type d'un produit ne laisse plus une série expédiable
+sans contrôle qualité (ANO-4).** Aucune migration.
+
+Défaut constaté en recette v1.43.0 : changer le produit d'une série déjà en fin de
+fabrication effaçait son contrôle qualité **sans toucher son statut ni son
+emplacement**. La série retombait dans « à traiter » tout en restant `Produit
+fabriqué` / `Stock`, visible en logistique — **on pouvait expédier un produit dont
+le contrôle venait d'être invalidé**. Sa fiche `FAB` restait par ailleurs attachée
+à l'ancien produit.
+
+La cause traversait deux fichiers, d'où son invisibilité : la garde de mise en
+stock (`resolve_stock_transition`) est appelée **depuis les routes**, donc avant
+la sauvegarde — elle lisait le contrôle qualité *encore valide*, celui que la même
+sauvegarde s'apprêtait à effacer.
+
+- **Une seule décision, dans `persist`** — le seul point par lequel les deux canaux
+  (web et API mobile) passent obligatoirement. Une garde recopiée dans chaque route
+  est une garde qu'on oublie à la troisième.
+- **Série encore dans l'entreprise : rétrogradation d'un bloc.** Contrôle qualité
+  effacé, statut ramené à « Contrôle qualité en cours », emplacement vidé — le tout
+  **dans le même upsert**, donc il n'existe aucun instant où la série serait à la
+  fois sans contrôle et en stock.
+- **Série sortie de l'entreprise : changement REFUSÉ.** Périmètre du refus =
+  `PUBLIC_MIRROR_STATUSES` (`Expédié` et tout l'aval) — ce ne sont pas des statuts
+  réécrits à la main, mais exactement ceux pour lesquels une fiche publique existe
+  déjà chez le client. *On peut retoucher un produit encore chez nous ; on ne
+  réécrit pas ce qu'un client a reçu* — la réponse métier est un nouveau numéro de
+  série.
+- **Contrat mobile inchangé** : `ProductChangeRefusedError` hérite de
+  `ProductStockTransitionError`, que les deux routes savaient déjà traduire
+  (redirection avec message / `ApiError` 409). L'APK 1.2.1 n'a aucun format nouveau
+  à connaître.
+- **La fiche de fin de fabrication n'est jamais touchée** : aucune clé étrangère ne
+  la relie à une série, elle reste un document figé et opposable. Son numéro est
+  consigné au journal, c'est par là qu'on retrouve quelle fiche a cessé de valoir.
+- **Journal** : la rétrogradation et le refus produisent chacun une entrée dédiée ;
+  le refus survit à la transaction annulée.
+
+⚠️ **Le correctif empêche de nouveaux cas, il ne répare pas les anciens** : les
+séries déjà dans ce double état y restent. Un inventaire des séries `Produit
+fabriqué`/`Stock` sans contrôle qualité OK est à faire côté production.
+
+⚠️ **Deux canaux échappent encore à la règle**, découverts et déclarés pendant ce
+lot, non corrigés ici : l'**import CSV** (`ProductImportService` écrit sans passer
+par `persist`) et les **bundles** (une série rétrogradée sort du stock libre mais
+pas de son bundle, et l'expédition par bundle ne re-contrôle aucun produit).
+
 ## 1.44.0
 
 **feat(SAV mobile) : contrat serveur RMA pour l'app mobile (lot S6).** Aucune migration.
