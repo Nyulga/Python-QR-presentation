@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.46.1
+
+**fix(étiquettes) : compensation de la dérive verticale d'impression de la planche
+L6008 (ANO-1).** Aucune migration.
+
+Défaut constaté à la **première impression physique du projet** (recette v1.43.0,
+ligne C5) : le contenu des étiquettes est décalé vers le bas d'environ 1 mm.
+
+**La mesure a corrigé le diagnostic initial.** Ce n'est pas un décalage uniforme —
+qu'un simple offset aurait corrigé — mais une **dérive progressive** : le contenu
+descend rangée après rangée, l'écart atteignant +1,0 mm sur la 26ᵉ. C'est une erreur
+d'**agrandissement** du moteur d'impression (avance papier), proportionnelle à la
+distance depuis le bord d'attaque. Conséquence pratique : la fonction « Image Shift »
+du pilote, qui ne fait que translater, **ne peut pas la corriger**.
+
+Ce n'est pas non plus un défaut du gabarit : la grille est calculée en flottants
+exacts (13,50 mm + rangée × 10 mm), l'erreur numérique est de l'ordre de 10⁻¹³ mm.
+
+- **Compensation par contraction de l'axe Y** (`L6008_V_SCALE`), appliquée dans
+  `cell_top_from_page_top_pt` — **le point de passage unique** de la grille
+  verticale. La rangée 0 ne bouge que de 0,05 mm, la rangée 26 remonte de 1,00 mm,
+  les intermédiaires au prorata.
+- **La hauteur de cellule n'est pas mise à l'échelle** : seules les *positions*
+  dérivent. L'étirement à l'intérieur d'une étiquette vaut 0,04 mm, négligeable.
+- Trois tests ajoutés : écart nul en haut de page, exactement la dérive mesurée en
+  bas, linéarité entre les deux, et la distance de référence vaut bien 273,50 mm.
+
+⚠️ **`L6008_V_DRIFT_MM` est propre à l'imprimante sur laquelle la mesure a été
+faite** (Konica bizhub C258), exactement comme `L6008_PRINT_OFFSET_Y_PT` avant lui.
+Sur une autre imprimante, la compensation serait inadaptée : remettre la constante à
+`0.0` restitue le gabarit Avery pur.
+
 ## 1.46.0
 
 **fix(qualité) : un produit non conforme sort de « à traiter » et ne vit plus que
