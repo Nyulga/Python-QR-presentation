@@ -108,6 +108,18 @@ PERMISSIONS_BY_DOMAIN: dict[str, tuple[Permission, ...]] = {
     "Legacy": (
         Permission("legacy.consulter", "Consulter la base Legacy"),
         Permission("legacy.administrer", "Administrer la base Legacy"),
+        # Lot « signaler et corriger une ligne Legacy ». UNE seule permission
+        # nouvelle : corriger une ligne et traiter la file des signalements sont
+        # la même responsabilité métier. Volontairement DISTINCTE de
+        # ``legacy.administrer`` (= importer / supprimer un jeu de données
+        # ENTIER) : corriger une cellule et détruire un classeur ne se confient
+        # pas aux mêmes personnes.
+        #
+        # Accordée à AUCUN rôle au seed (même règle que la corbeille en 1.42.0) :
+        # le superadmin la détient par code, le PO la distribue depuis
+        # /admin/roles. C'est lui qui décide qui peut faire diverger la base du
+        # classeur d'origine.
+        Permission("legacy.corriger", "Corriger une ligne Legacy et traiter les signalements"),
     ),
     # Mission SAV / RMA (lot S1). Vocabulaire ANGLAIS ``rma.*`` — contrairement
     # aux familles historiques, francophones — parce qu'il calque les valeurs

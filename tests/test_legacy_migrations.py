@@ -30,16 +30,52 @@ from conftest_mariadb import start_mariadb_container  # noqa: E402
 
 
 def test_legacy_chain_head_is_readable():
-    assert sv._script_head(_LEGACY_SCRIPTS) == "0001_legacy_initial_schema"
+    assert sv._script_head(_LEGACY_SCRIPTS) == "0002_legacy_corrections"
 
 
-def test_required_legacy_tables_covered_by_initial_revision():
-    """Chaque table exigée par le validateur est créée par la révision 0001."""
-    source = (_LEGACY_SCRIPTS / "versions" / "0001_legacy_initial_schema.py").read_text(
-        encoding="utf-8"
+def test_required_legacy_tables_covered_by_the_chain():
+    """Chaque table exigée par le validateur est créée par UNE révision de la chaîne.
+
+    Balaye toute la chaîne, plus seulement la révision initiale (le lot
+    « corriger une ligne Legacy » en ajoute deux en 0002) : sinon ce garde-fou
+    échouerait à chaque nouvelle table, ou serait figé sur un fichier et cesserait
+    de couvrir les suivantes.
+    """
+    sources = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((_LEGACY_SCRIPTS / "versions").glob("*.py"))
     )
     for table in sv.REQUIRED_LEGACY_TABLES:
-        assert f"CREATE TABLE {table}" in source, f"table absente du DDL : {table}"
+        assert f"CREATE TABLE {table}" in sources, f"table absente du DDL : {table}"
+
+
+def test_legacy_chain_revisions_form_a_single_line():
+    """La chaîne Legacy reste LINÉAIRE et fermée sur elle-même.
+
+    Deux défauts silencieux couverts ici : une révision qui déclarerait un
+    ``down_revision`` inconnu (chaîne cassée), et une révision dont le
+    ``down_revision`` serait ``None`` en plus de 0001 (deux racines = deux têtes,
+    et ``_script_head`` lèverait ou renverrait n'importe laquelle).
+    """
+    import re
+
+    revisions: dict[str, str | None] = {}
+    for path in sorted((_LEGACY_SCRIPTS / "versions").glob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        revision = re.search(r'^revision: str = "([^"]+)"', source, re.MULTILINE).group(1)
+        down = re.search(
+            r"^down_revision: str \| None = (None|\"[^\"]+\")", source, re.MULTILINE
+        ).group(1)
+        revisions[revision] = None if down == "None" else down.strip('"')
+
+    roots = [rev for rev, down in revisions.items() if down is None]
+    assert roots == ["0001_legacy_initial_schema"], f"racines inattendues : {roots}"
+    for revision, down in revisions.items():
+        assert down is None or down in revisions, (
+            f"{revision} référence un down_revision inconnu : {down!r}"
+        )
+    parents = [down for down in revisions.values() if down is not None]
+    assert len(parents) == len(set(parents)), "deux révisions partagent le même parent (branche)"
 
 
 def test_legacy_database_url_empty_when_not_configured():
