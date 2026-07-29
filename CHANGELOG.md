@@ -1,5 +1,64 @@
 # Changelog
 
+## 1.47.0
+
+**feat(logistique) : la packing list porte un code lisible par machine, et devient
+un document tourné vers le client.** Aucune migration, aucune dépendance ajoutée,
+aucune permission créée.
+
+Besoin d'origine : les ERP de nos clients scannaient l'ancien QR d'étiquette
+produit, qui contenait le numéro de série en clair. Depuis le passage au jeton
+opaque, un lecteur branché sur un champ « numéro de série » y reçoit une URL,
+inutilisable. La réponse est un **second code, sur la packing list** — le document
+que le client reçoit — et non une modification de l'étiquette : **aucun carton n'est
+à réétiqueter**, toutes les expéditions suivantes portent le code dès le
+déploiement.
+
+- **Le code encode UNIQUEMENT le numéro de série**, tel qu'il est stocké : pas
+  d'URL, pas de préfixe, pas de séparateur. Y mettre deux champs imposerait une
+  convention que l'ERP du client devrait connaître — c'est une négociation
+  commerciale, pas un choix technique.
+- **Un code par ligne produit**, bundle compris : chaque produit ayant déjà sa
+  ligne, aucun traitement particulier n'a été nécessaire.
+- **Format réglable** — `code128` (défaut), `qr`, ou aucun code — depuis la page
+  Packing lists, sous la permission « Modifier les réglages généraux ». Toute valeur
+  inconnue retombe sur le défaut **sans lever** : un PDF d'expédition ne doit jamais
+  échouer à cause d'un réglage.
+- **Le réglage est lu au rendu, jamais gelé** dans l'instantané : le contenu métier
+  d'un document reste figé, sa mise en forme suit le réglage courant. Changer d'avis
+  ne demande donc aucune migration de données.
+- **Le code passe sous la ligne, pour les deux formats** : un Code 128 encodant
+  `IN-000001` mesure 40,70 mm ; lui faire une colonne imposerait de rogner plus de
+  22 mm sur la désignation. Module 0,25 mm et barres de 8,0 mm (la règle usuelle
+  demande ≥ 6,11 mm) ; QR de 12,0 mm, dessiné avec la validation de taille de module
+  active.
+
+### Le document change de nature
+
+- **Les champs logistiques ne sont plus imprimés.** Ils restent saisis, contrôlés à
+  l'expédition et conservés dans l'instantané : ce sont des informations de
+  préparation interne. Le tableau se limite à `N° · Numéro de série · Référence ·
+  Désignation · Bundle`.
+- **Séparation par sous-ensemble** au lieu de la famille : chaque bloc porte son
+  titre, et le sous-ensemble quitte le tableau au lieu d'être répété sur chaque
+  ligne.
+- **L'en-tête porte le client et non l'auteur.** Le nom du client est figé dans
+  l'instantané à l'expédition, dans la couche application — donc les packing lists
+  créées depuis le mobile le portent aussi.
+
+⚠️ **Les packing lists émises AVANT ce lot n'ont pas de client dans leur instantané**
+et s'affichent sans cette ligne. Aucun repli sur la fiche produit courante n'a été
+ajouté : ce serait injecter une donnée vivante dans un document figé.
+
+✅ **Un défaut préexistant disparaît** : l'ancienne largeur de colonne imposait un
+plancher de 16 mm par champ logistique sans plafonner la somme — le tableau
+débordait la marge droite dès **3** champs et sortait de la page dès **4**. La
+largeur est désormais fixe (162 mm) et ne dépend d'aucun réglage.
+
+⚠️ **Aucune lecture optique n'est prouvée.** Les tests vérifient la valeur et la
+position transmises aux primitives de dessin, jamais les pixels produits : qu'un
+scanner lise le code sur papier reste à constater sur imprimante.
+
 ## 1.46.1
 
 **fix(étiquettes) : compensation de la dérive verticale d'impression de la planche
