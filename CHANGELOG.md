@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.46.0
+
+**fix(qualité) : un produit non conforme sort de « à traiter » et ne vit plus que
+dans « Contrôles non conformes » (ANO-3).** Aucune migration.
+
+Défaut constaté en recette v1.43.0 : un produit déclaré non conforme restait dans
+la liste « Contrôle qualité à traiter », qu'il polluait durablement. Le critère de
+cette liste est « pas de contrôle OK » — et un produit non conforme n'a pas de
+contrôle OK, donc il y restait.
+
+- **L'exclusion porte sur le STATUT, jamais sur le résultat du contrôle.** L'écran
+  « Contrôles non conformes » **inclut** sur `Product.statut` ; exclure « à traiter »
+  sur un autre axe aurait créé des produits absents des **deux** listes — donc
+  invisibles. En excluant sur l'axe exact qui inclut, les deux listes sont des
+  **complémentaires**, par construction. Un test le vérifie comme une propriété.
+- **Les deux canaux changent** (web et API mobile), et **aucun produit ne devient
+  inaccessible** : la route mobile n'applique le critère qu'en l'absence de numéro ;
+  avec `?sn=` ou `?sns=` elle passe par `active_by_serials`, qui l'ignore. Un non
+  conforme reste donc atteignable **en le scannant**. Aucun lot mobile requis.
+- **Retour à conforme** (comportement existant, désormais verrouillé par un test) :
+  un nouveau contrôle OK sur un produit non conforme le fait repasser en conforme,
+  et l'historique append-only **conserve les deux passages**.
+- **Écran « Contrôles non conformes »** : ajout du lien **Historique** par ligne, aux
+  mêmes clés que les deux autres écrans qualité. Le bouton de re-contrôle existait
+  déjà.
+- **Report du lot 1.45.0 — un libellé qui mentait** : les messages de suppression
+  d'historique QC annonçaient « statut(s) remis en **fin de fabrication** » alors que
+  le code remet en **« Contrôle qualité en cours »**. Corrigé aux **deux** endroits,
+  et le statut est désormais **interpolé depuis la constante** : le message ne peut
+  plus diverger du code.
+- **Renommage** de « Personnalisation fiche produit interne » en **« Références et
+  fiche interne »** : la page héberge la gestion des références, que l'ancien libellé
+  masquait (confusion constatée en recette). Cinq endroits alignés, dont le titre
+  d'onglet du navigateur. Le bandeau de page bascule sur la clé `attributes.title`
+  (déjà au registre, inutilisée) au lieu de `catalog.title`, **partagée par quatre
+  écrans**. Aucune route, aucun nom de gabarit, aucune clé nouvelle.
+
+⚠️ **Si le libellé de cette page a déjà été personnalisé à l'écran**, la valeur
+stockée continue de gagner sur le nouveau défaut : rétablir le défaut depuis le mode
+personnalisation sur les clés `nav.attributes` et `attributes.title`.
+
+⚠️ **Asymétrie constatée, non corrigée** : l'avertissement de réécriture d'un
+contrôle qualité n'existe que sur le **canal mobile**. Le chemin web écrase sans
+prévenir — l'historique en garde la trace, mais l'opérateur n'est pas averti.
+
 ## 1.45.0
 
 **fix(produits) : changer le type d'un produit ne laisse plus une série expédiable
