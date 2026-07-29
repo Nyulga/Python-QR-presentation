@@ -42,6 +42,40 @@
     {% endif %}
   </form>
 
+  {# ── Réglage du document (visible avec « Modifier les réglages généraux ») ── #}
+  {% if user_can("reglages.modifier") %}
+    <div class="ds-panel" style="margin-bottom:18px;padding:16px">
+      <h2 style="margin:0 0 6px;font-size:15px">
+        {{ ui_edit("delivery_notes.code_setting_title", "Réglage du document") }}
+      </h2>
+      <p style="margin:0 0 12px;color:var(--text-muted);font-size:13px">
+        {{ ui_help("delivery_notes.code_setting_help", "Code lisible par machine imprimé sous chaque ligne produit de la packing list. Il contient le seul numéro de série : un lecteur branché sur le champ « numéro de série » d'un ERP y entre le stock directement. Le réglage s'applique à l'ouverture du PDF, y compris pour les packing lists déjà émises.") }}
+      </p>
+      <form method="post" action="/logistique/bons-livraison/code-format"
+            style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="packing_list_code_format">
+          {{ ui_edit("delivery_notes.code_setting_label", "Format du code") }}
+        </label>
+        <select id="packing_list_code_format" name="packing_list_code_format" style="min-width:220px">
+          <option value="code128" {% if packing_list_code_format == "code128" %}selected{% endif %}>
+            {{ ui_edit("delivery_notes.code_format_code128", "Code 128 — standard logistique (par défaut)") }}
+          </option>
+          <option value="qr" {% if packing_list_code_format == "qr" %}selected{% endif %}>
+            {{ ui_edit("delivery_notes.code_format_qr", "QR") }}
+          </option>
+          <option value="none" {% if packing_list_code_format == "none" %}selected{% endif %}>
+            {{ ui_edit("delivery_notes.code_format_none", "Aucun code") }}
+          </option>
+        </select>
+        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("delivery_notes.code_setting_save", "Enregistrer") }}
+        </button>
+      </form>
+    </div>
+  {% endif %}
+
   {# ── Liste ── #}
   {% if notes %}
     <div class="ds-panel">

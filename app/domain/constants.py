@@ -64,6 +64,39 @@ DELIVERY_NOTE_SERIAL_PREFIX = "PL"
 # Prefixe du numero de serie d'un bundle logistique (regroupement de produits).
 BUNDLE_SERIAL_PREFIX = "BDL"
 
+# --- Code lisible par machine de la packing list ----------------------------
+# Les ERP de nos clients entrent leur stock en scannant un code qui contient LE
+# SEUL numero de serie. L'ancien QR d'etiquette produit le faisait ; depuis le
+# LOT 4 il porte une URL a jeton opaque, inexploitable par un lecteur branche sur
+# un champ "numero de serie". Le code machine est donc pose sur la PACKING LIST
+# (le document que le client recoit), sans toucher a l'etiquette produit.
+#
+# Vocabulaire du reglage, defini ICI (module sans dependance) pour que la route
+# web, le repository et le generateur PDF partagent la meme liste sans importer
+# reportlab.
+PACKING_LIST_CODE_FORMAT_SETTING = "packing_list_code_format"
+PACKING_LIST_CODE_QR = "qr"
+PACKING_LIST_CODE_128 = "code128"
+PACKING_LIST_CODE_NONE = "none"
+PACKING_LIST_CODE_FORMATS = (PACKING_LIST_CODE_QR, PACKING_LIST_CODE_128, PACKING_LIST_CODE_NONE)
+# Defaut : le CODE 128 (decision PO du 2026-07-29). C'est le standard que les ERP
+# logistiques attendent, et le reglage n'ayant jamais ete pose en production,
+# c'est cette valeur qui s'applique au deploiement — sans qu'aucun clic ne soit
+# necessaire. Le QR reste disponible en un clic pour un client qui le prefere.
+PACKING_LIST_CODE_DEFAULT = PACKING_LIST_CODE_128
+
+
+def normalize_packing_list_code_format(value: object) -> str:
+    """Format de code retenu pour ``value``, avec repli SILENCIEUX sur le defaut.
+
+    Une valeur absente, vide ou inconnue (base editee a la main, reglage jamais
+    pose) rend le defaut : un PDF d'expedition ne doit JAMAIS echouer a cause
+    d'un reglage de presentation.
+    """
+
+    candidate = str(value or "").strip().lower()
+    return candidate if candidate in PACKING_LIST_CODE_FORMATS else PACKING_LIST_CODE_DEFAULT
+
 # RBAC : plus AUCUNE décision d'accès ne compare ces tuples. Les guards de routes
 # sont passés aux permissions (Lot R2), l'affichage web au helper ``user_can``
 # (Lot R4), et le lot 1.42.0 a fini le travail — validation du rôle côté API

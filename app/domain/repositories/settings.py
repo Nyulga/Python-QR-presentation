@@ -16,6 +16,10 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.orm import Session
 
+from app.domain.constants import (
+    PACKING_LIST_CODE_FORMAT_SETTING,
+    normalize_packing_list_code_format,
+)
 from app.domain.models import (
     AppSetting,
     User,
@@ -70,6 +74,28 @@ class AppSettingRepository(
 
     def set_public_base_url(self, value: str, user: User) -> None:
         self.set(self.PUBLIC_BASE_URL, str(value or "").strip().rstrip("/"), user)
+
+    def packing_list_code_format(self) -> str:
+        """Format du code machine de la packing list (``qr``/``code128``/``none``).
+
+        Rendu NORMALISE : réglage absent ou valeur inconnue (base éditée à la
+        main) → le défaut, jamais une exception.
+        """
+
+        return normalize_packing_list_code_format(self.get(PACKING_LIST_CODE_FORMAT_SETTING, ""))
+
+    def set_packing_list_code_format(self, value: str, user: User) -> None:
+        """Enregistre le format demandé, en refusant silencieusement l'inconnu.
+
+        La normalisation à l'écriture garde la base propre ; celle de la lecture
+        reste le filet de sécurité (base éditée hors application).
+        """
+
+        self.set(
+            PACKING_LIST_CODE_FORMAT_SETTING,
+            normalize_packing_list_code_format(value),
+            user,
+        )
 
     def set(self, key: str, value: str, user: User | None) -> None:
         clean_value = value.strip()[: self.MAX_SETTING_LENGTH]

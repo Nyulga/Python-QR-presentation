@@ -241,15 +241,23 @@ def test_stock_individuel_exclut_les_produits_en_bundle(factory):
 
 
 def test_delivery_pdf_has_bundle_and_reference_columns():
+    """Colonnes de la packing list : les informations de base, et rien d'autre.
+
+    Décision PO du 2026-07-29 (lot « codes série ») : le document que le client
+    reçoit ne porte plus que le numéro de ligne, la série, la référence, la
+    désignation et le bundle d'origine — plus le code lisible par machine. Les
+    champs LOGISTIQUES restent saisis, contrôlés et conservés dans l'instantané,
+    mais ne sont plus imprimés ; le SOUS-ENSEMBLE quitte le tableau pour devenir
+    le titre du bloc qui sépare les produits. Verrouillé plus finement dans
+    ``tests/test_packing_list_codes.py``.
+    """
     from app.domain.labels.documents import _delivery_columns
 
     keys = [c[0] for c in _delivery_columns([])]
-    assert "reference_code" in keys
-    assert "reference_designation" in keys
-    assert "bundle_serial" in keys
-    # une colonne par champ logistique
+    assert keys == ["index", "serial", "reference_code", "reference_designation", "bundle_serial"]
+    # plus AUCUNE colonne par champ logistique
     with_field = [c[0] for c in _delivery_columns([{"id": 7, "label": "Transporteur"}])]
-    assert "v_7" in with_field
+    assert with_field == keys
 
 
 # --------------------------------------------------------------------------

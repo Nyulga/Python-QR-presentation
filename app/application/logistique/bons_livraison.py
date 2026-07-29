@@ -50,6 +50,18 @@ def finaliser_bon_livraison(
     ``commit`` en cas de succès, ``rollback`` si le bon n'est pas créé.
     """
     products = ProductRepository(db)
+    # Le NOM DU CLIENT figure en tête de la packing list : on le fige dans
+    # l'instantané, comme le reste du document. Enrichi ICI et non dans les
+    # routes, pour que les deux surfaces qui créent un document (web et mobile)
+    # en bénéficient sans se dupliquer. Lecture AVANT expédition, dans l'esprit
+    # « instantané pris avant l'action ». Produit sans client renseigné → chaîne
+    # vide, et l'en-tête n'affiche simplement pas la ligne.
+    client_by_serial = {
+        str(row.get("serial") or ""): str(row.get("client") or "")
+        for row in products.active_by_serials(all_serials)
+    }
+    for entry in entries:
+        entry.setdefault("client", client_by_serial.get(str(entry.get("serial") or ""), ""))
     # v2.66.0 (#4) : recopie du n° de commande sur les produits expédiés.
     count = products.ship(all_serials, user, order_number=order_number)
     note = DeliveryNoteRepository(db).create_from_entries(
