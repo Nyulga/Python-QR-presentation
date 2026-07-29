@@ -57,6 +57,13 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
     # n'est pas plus digne de confiance que ce qui traîne en base.
     rma_public_enabled = str(form.get("rma_public_enabled", "")).strip() == "1"
     rma_public_fields = [str(value) for value in form.getlist("rma_public_fields[]")]
+    # R-2 (lot G) : surface publique du formulaire de demande ``/sav``. INTERRUPTEUR
+    # DISTINCT de ``rma_public_enabled`` ci-dessus — celui-là gouverne la COPIE des
+    # dossiers vers le miroir, celui-ci l'accès ANONYME au formulaire d'entrée.
+    # Même convention de case (absente du POST = décochée) : la case rendue porte
+    # la valeur EFFECTIVE, donc enregistrer la page sans y toucher conserve le
+    # comportement en cours au lieu de le refermer par surprise.
+    public_sav_enabled = str(form.get("public_sav_enabled", "")).strip() == "1"
     datasets = ["public_product_sheet"]
     settings_repo.set_public_product_sheet_settings(
         selected_fields,
@@ -76,6 +83,9 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
         rma_public_enabled=rma_public_enabled,
         rma_public_fields=rma_public_fields,
     )
+    # À partir de cette écriture, la base PRIME sur ``APSYS_PUBLIC_SAV_ENABLED``
+    # pour cette surface (règle documentée dans ``public_sav_enabled``).
+    settings_repo.set_public_sav_enabled(public_sav_enabled, user)
     message = "Configuration de synchronisation enregistree."
     if str(form.get("run_now", "")).strip() == "1":
         result = service.run(datasets)
@@ -110,6 +120,7 @@ def enregistrer_sync_miroir(db: Session, form, user) -> str:  # type: ignore[no-
             # Journalise les champs RETENUS (après liste blanche), pas la saisie
             # brute : c'est ce qui sortira réellement au miroir.
             "rma_public_fields": saved_sync["rma_public_fields"],
+            "public_sav_enabled": public_sav_enabled,
         },
     )
     db.commit()

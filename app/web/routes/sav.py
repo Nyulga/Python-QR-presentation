@@ -20,6 +20,7 @@ from app.core.security import (
 )
 from app.core.templating import render, route_path
 from app.domain.repositories import (
+    AppSettingRepository,
     ProductLogger,
     ProductRepository,
     SavRepository,
@@ -38,6 +39,19 @@ _EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
 _PHONE_RE = re.compile(r"[0-9 +().\-]{0,50}")
 
 
+def _sav_surface_enabled(db: Session, app_settings: Settings) -> bool:
+    """Le formulaire public ``/sav`` est-il ouvert sans connexion ? (R-2, lot G)
+
+    Lit la valeur EFFECTIVE : reglage en base s'il a ete enregistre une fois,
+    sinon repli sur la variable d'environnement. Sans ce passage par le
+    repository, la case cochee dans les Reglages ne changerait rien — un
+    interrupteur d'interface qui ne commande rien est pire que pas
+    d'interrupteur. Regle de precedence : ``AppSettingRepository.public_sav_enabled``.
+    """
+
+    return AppSettingRepository(db).public_sav_enabled(app_settings.public_sav_enabled)
+
+
 @router.get("/sav", name="sav")
 async def sav_form(
     request: Request,
@@ -45,7 +59,7 @@ async def sav_form(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
-    if _public_feature_requires_login(settings.public_sav_enabled, settings.require_authentication) and not current_user(request, db):
+    if _public_feature_requires_login(_sav_surface_enabled(db, settings), settings.require_authentication) and not current_user(request, db):
         _remember_login_redirect(request, route_path("/sav", sn=normalize_serial(sn)))
         return redirect_to("/")
     return render(request, "sav/form.html", {"title": "Demande SAV", "serial": normalize_serial(sn)})
@@ -57,7 +71,7 @@ async def sav_submit(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
-    if _public_feature_requires_login(settings.public_sav_enabled, settings.require_authentication) and not current_user(request, db):
+    if _public_feature_requires_login(_sav_surface_enabled(db, settings), settings.require_authentication) and not current_user(request, db):
         record_security_event("sav_public_disabled", request=request, message="Soumission SAV refusee (surface publique desactivee).")
         raise HTTPException(status_code=401, detail="Connexion requise.")
 
