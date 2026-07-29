@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
-{% set page_band_title_key = "catalog.title" %}
-{% set page_band_title_default = "Référentiel produits" %}
+{# INS-4 : titre propre à la page. « catalog.title » (Référentiel produits) est
+   partagé avec 3 autres écrans : le renommer ici aurait renommé les leurs. La
+   clé « attributes.title » existait déjà au registre, inutilisée. #}
+{% set page_band_title_key = "attributes.title" %}
+{% set page_band_title_default = "Références et fiche interne" %}
 {% set page_band_subtitle_key = "attributes.intro_internal" %}
 {% set page_band_subtitle_default = "Fiche interne — champs affichés & ordre." %}
 {% set page_band_family_select = True %}

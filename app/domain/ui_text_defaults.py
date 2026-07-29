@@ -30,7 +30,10 @@ UI_TEXT_GROUPS = [
         ("nav.manufacturing_finish", "Fin fabrication"),
         ("nav.products", "Produits"),
         ("nav.catalog", "Referentiel produits"),
-        ("nav.attributes", "Personnalisation fiche produit interne"),
+        # INS-4 : l'entrée héberge la gestion des RÉFÉRENCES autant que les champs
+        # de la fiche interne ; l'ancien libellé « Personnalisation fiche produit
+        # interne » masquait les références (confusion constatée en recette).
+        ("nav.attributes", "References et fiche interne"),
         ("nav.quality_settings", "Regles QC"),
         ("nav.mirror_sync", "Sync SQL"),
         ("nav.public_product_sheet", "Fiche publique"),
@@ -131,7 +134,8 @@ UI_TEXT_GROUPS = [
         ("products.previous", "Precedent"),
         ("products.next", "Suivant"),
         ("products.table_fields_title", "Colonnes visibles du tableau"),
-        ("products.table_fields_help", "Choisis uniquement quelles informations deja existantes doivent apparaitre dans cette liste. Les elements de fiche se creent dans l'onglet Personnalisation fiche produit interne."),
+        # INS-4 : renvoie vers l'onglet renomme.
+        ("products.table_fields_help", "Choisis uniquement quelles informations deja existantes doivent apparaitre dans cette liste. Les elements de fiche se creent dans l'onglet References et fiche interne."),
         ("products.customize_badge", "Personnalisation"),
         ("products.visible_column", "Colonne visible"),
         ("products.hidden_column", "Hors tableau"),
@@ -247,14 +251,17 @@ UI_TEXT_GROUPS = [
         ("quality.delete_history_one", "Supprimer historique QC"),
         ("quality.delete_history_one_confirm", "Supprimer l historique QC de ce produit ?"),
     ]),
-    ("Personnalisation fiche produit interne", [
+    # INS-4 : nom du GROUPE dans l'ecran de personnalisation — il designe la meme
+    # page, il suit donc le meme renommage (affichage seul, jamais une cle).
+    ("References et fiche interne", [
         # v2.1.1 : libelles de la liste unifiee « Informations de la fiche produit »
         # (fusion des anciens blocs « Champs fixes » + « Classes »). Ce dictionnaire
         # est la SOURCE DE VERITE : un libelle present ici gagne TOUJOURS sur la valeur
         # de repli du template (ui_edit). On liste donc toutes les cles de la page pour
         # qu'aucun ancien libelle ne reapparaisse. Non accentue comme tout le fichier
         # (ASCII pur -> aucun risque de mojibake d'encodage).
-        ("attributes.title", "Personnalisation fiche produit interne"),
+        # INS-4 : titre de la page (bandeau) aligne sur l'entree de menu.
+        ("attributes.title", "References et fiche interne"),
         ("attributes.subtitle", "Definis les informations qui composent la fiche produit interne. L'affichage en colonnes du tableau se regle dans l'onglet Produits."),
         ("attributes.preview_title", "Apercu de la fiche interne"),
         ("attributes.preview_live", "Mise a jour immediate"),

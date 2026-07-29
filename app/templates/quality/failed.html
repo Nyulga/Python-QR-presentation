@@ -73,6 +73,7 @@
               <th>{{ ui_edit("quality.article_type", "Sous-ensemble") }}</th>
               <th>{{ ui_edit("quality.updated_at", "QC le") }}</th>
               <th>{{ ui_edit("quality.updated_by", "QC par") }}</th>
+              <th>{{ ui_edit("quality.history", "Historique") }}</th>
               <th>{{ ui_edit("quality.action", "Action") }}</th>
             </tr>
           </thead>
@@ -84,6 +85,11 @@
                 <td>{{ product.produit }}</td>
                 <td style="font-size:12.5px;color:var(--text-muted);white-space:nowrap">{{ product.quality_updated_at | local_datetime if product.quality_updated_at else "" }}</td>
                 <td style="font-size:12.5px;color:var(--text-muted)">{{ product.quality_updated_by or "" }}</td>
+                {# Historique : même cible que quality/index.html et quality/passed.html
+                   (/products/history affiche l'historique QC append-only ET les logs). #}
+                <td><a class="ds-btn ds-btn-ghost ds-btn-sm" href="{{ path('/products/history', sn=product.serial) }}">{{ ui_edit("dashboard.history", "Historique") }}</a></td>
+                {# Re-contrôle : la vue ciblée /quality?sn= passe par active_by_serials,
+                   qui ignore le critère qualité — aucun nouveau chemin d'enregistrement. #}
                 <td><a class="ds-btn ds-btn-red ds-btn-sm" href="{{ path('/quality', sn=product.serial) }}">{{ ui_edit("dashboard.control", "Contrôler") }}</a></td>
               </tr>
             {% endfor %}

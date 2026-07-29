@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.core.templating import render
 from app.domain.constants import (
+    QUALITY_IN_PROGRESS_STATUS,
     QUALITY_OK,
     QUALITY_PENDING,
     QUALITY_RESULT_LABELS,
@@ -300,9 +301,13 @@ async def quality_history_delete(request: Request, db: Session = Depends(get_db)
         deleted_controls, deleted_logs, reset_status = supprimer_tout_historique_qualite(db, user)
         request.session["quality_pending_serials"] = []
         request.session["quality_message"] = (
+            # Report LOT A : le message annonçait « fin de fabrication » alors que
+            # `reset_all_quality_statuses` remet en QUALITY_IN_PROGRESS_STATUS.
+            # Le code est juste, c'est le message qui mentait — on nomme le statut
+            # réel, depuis la constante, pour qu'il ne puisse plus diverger.
             "Historique QC supprime pour tous les produits : "
             f"{deleted_controls} fiche(s) QC, {deleted_logs} log(s) QC, "
-            f"{reset_status} statut(s) remis en fin de fabrication."
+            f"{reset_status} statut(s) remis en « {QUALITY_IN_PROGRESS_STATUS} »."
         )
         return redirect_to("/quality")
 
@@ -318,8 +323,11 @@ async def quality_history_delete(request: Request, db: Session = Depends(get_db)
 
     deleted_controls, deleted_logs, reset_status = supprimer_historique_qualite_serials(db, user, serials)
     message = (
+        # Même correction que ci-dessus : `supprimer_historique_qualite_serials`
+        # remet lui aussi les statuts en QUALITY_IN_PROGRESS_STATUS.
         f"Historique QC supprime pour {len(serials)} produit(s) : "
-        f"{deleted_controls} fiche(s) QC, {deleted_logs} log(s) QC, {reset_status} statut(s) remis en fin de fabrication."
+        f"{deleted_controls} fiche(s) QC, {deleted_logs} log(s) QC, "
+        f"{reset_status} statut(s) remis en « {QUALITY_IN_PROGRESS_STATUS} »."
     )
     if str(form.get("redirect_to", "")).strip() == "/products/create":
         return redirect_to("/products/create", sn=normalize_serial(form.get("return_serial", serials[0])), msg=message)
