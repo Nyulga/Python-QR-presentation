@@ -56,9 +56,52 @@ def test_no_cumulative_drift_across_columns_and_rows():
     x0, _ = v.expected_qr_origin_pt(0, 0)
     x6, _ = v.expected_qr_origin_pt(6, 0)
     assert (x6 - x0) == pytest.approx(6 * g.L6008_STEP_X_PT, abs=1e-6)
+    # En Y : 26 pas EXACTS eux aussi, mais au pas compense (cf. L6008_V_SCALE).
+    # L'invariant teste ici reste l'absence d'arrondi cumule, pas la valeur du pas.
     _, y0 = v.expected_qr_origin_pt(0, 0)
     _, y26 = v.expected_qr_origin_pt(0, 26)
-    assert (y0 - y26) == pytest.approx(26 * g.L6008_STEP_Y_PT, abs=1e-6)
+    assert (y0 - y26) == pytest.approx(26 * g.L6008_STEP_Y_PT * g.L6008_V_SCALE, abs=1e-6)
+
+
+def test_vertical_magnification_compensation():
+    """La grille remonte de la derive mesuree, proportionnellement a la rangee.
+
+    L'imprimante etire la planche dans le sens d'avance papier : le contenu part
+    +1,0 mm trop bas sur la derniere rangee. On contracte donc l'axe Y du meme
+    facteur. Verification de bout en bout : ecart nul en haut de page, exactement
+    la derive mesuree en bas, et lineaire entre les deux.
+    """
+    drift_mm = g.L6008_V_DRIFT_MM
+    assert drift_mm > 0  # sinon la compensation est desactivee : test caduc
+
+    def raw_top_pt(row: int) -> float:
+        """Position non compensee (gabarit Avery pur)."""
+        return g.L6008_TOP_MARGIN_PT + row * g.L6008_STEP_Y_PT
+
+    # Derniere rangee : remontee EXACTEMENT egale a la derive mesuree.
+    gained_last_mm = (raw_top_pt(26) - g.cell_top_from_page_top_pt(26)) / g.MM
+    assert gained_last_mm == pytest.approx(drift_mm, abs=1e-9)
+
+    # Haut de page : quasi immobile (0,05 mm), le gabarit n'est pas deforme la ou
+    # il etait deja bon.
+    gained_first_mm = (raw_top_pt(0) - g.cell_top_from_page_top_pt(0)) / g.MM
+    assert gained_first_mm == pytest.approx(
+        drift_mm * g.AVERY_L6008_MM["top_margin"] / g.L6008_V_DRIFT_REF_MM, abs=1e-9
+    )
+    assert gained_first_mm < 0.1
+
+    # Milieu de planche : correction proportionnelle (~la moitie), pas un saut.
+    gained_mid_mm = (raw_top_pt(13) - g.cell_top_from_page_top_pt(13)) / g.MM
+    assert gained_first_mm < gained_mid_mm < gained_last_mm
+    assert gained_mid_mm == pytest.approx(drift_mm * raw_top_pt(13) / raw_top_pt(26), abs=1e-9)
+
+
+def test_vertical_compensation_reference_matches_last_row():
+    # La distance de reference doit bien etre celle du bord haut de la rangee 26.
+    assert g.L6008_V_DRIFT_REF_MM == pytest.approx(273.50, abs=1e-9)
+    assert g.L6008_V_DRIFT_REF_MM == pytest.approx(
+        (g.L6008_TOP_MARGIN_PT + 26 * g.L6008_STEP_Y_PT) / g.MM, abs=1e-9
+    )
 
 
 def test_print_registration_offset_calibrated():

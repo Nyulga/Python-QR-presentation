@@ -79,6 +79,37 @@ L6008_CONTENT_X_SHIFT_PT: float = 0.0
 L6008_PRINT_OFFSET_X_PT: float = 0.0
 L6008_PRINT_OFFSET_Y_PT: float = -0.5 * MM  # contenu descendu de 0,5 mm
 
+# --- Correction de MAGNIFICATION verticale (derive progressive) ---
+# A NE PAS confondre avec l'offset ci-dessus. Symptome mesure a l'impression
+# (Konica bizhub C258, 2026-07-28) : le contenu ne se decale pas d'un bloc, il
+# descend PROGRESSIVEMENT rangee apres rangee, l'ecart atteignant +1,0 mm sur la
+# derniere (rangee 26). C'est une erreur d'agrandissement du moteur (avance
+# papier), pas un decalage : elle est PROPORTIONNELLE a la distance depuis le
+# bord d'attaque (haut de page). Consequence pratique : la fonction
+# "Image Shift" du pilote, qui ne fait que TRANSLATER, ne peut pas la corriger.
+# Ce n'est pas non plus un defaut de la grille : celle-ci est calculee en
+# flottants exacts (13,50 mm + row * 10 mm), l'erreur numerique est ~1e-13 mm.
+#
+# Compensation : on contracte tout l'axe Y du gabarit du meme facteur, applique
+# dans ``cell_top_from_page_top_pt`` (point de passage unique de la grille
+# verticale). La rangee 0 ne bouge que de 0,05 mm, la rangee 26 remonte de
+# 1,00 mm, les rangees intermediaires au prorata.
+# La hauteur de cellule n'est PAS mise a l'echelle : seules les POSITIONS
+# derivent (l'etirement a l'interieur d'une etiquette vaut 0,04 mm, negligeable).
+#
+# /!\ Facteur propre a CETTE imprimante, comme L6008_PRINT_OFFSET_Y_PT :
+# remettre L6008_V_DRIFT_MM a 0.0 pour retrouver le gabarit Avery pur.
+# Signe : positif = le contenu imprime part TROP BAS en fin de planche.
+L6008_V_DRIFT_MM: float = 1.0
+# Distance de reference sur laquelle cette derive a ete mesuree : du haut de page
+# au bord haut de la derniere rangee (13,50 + 26 x 10 = 273,50 mm).
+L6008_V_DRIFT_REF_MM: float = (
+    AVERY_L6008_MM["top_margin"]
+    + (AVERY_L6008_MM["rows"] - 1) * AVERY_L6008_MM["vertical_pitch"]
+)
+# Facteur applique aux ordonnees mesurees depuis le HAUT de page (~0,996344).
+L6008_V_SCALE: float = 1.0 - L6008_V_DRIFT_MM / L6008_V_DRIFT_REF_MM
+
 # --- Boite QR (variable) ---
 # Carre blanc + QR vectoriel de 30,625 pt (10,80 mm). La boite depasse la cellule
 # (10 mm) : c'est le cadre blanc, transparent a l'impression, donc sans gene
@@ -185,8 +216,14 @@ def cell_left_pt(col: int) -> float:
 
 
 def cell_top_from_page_top_pt(row: int) -> float:
-    """Distance entre le haut de page et le bord HAUT de la cellule ``row``."""
-    return L6008_TOP_MARGIN_PT + row * L6008_STEP_Y_PT
+    """Distance entre le haut de page et le bord HAUT de la cellule ``row``.
+
+    Le resultat est contracte par ``L6008_V_SCALE`` : compensation de la
+    magnification verticale de l'imprimante (cf. la section dediee plus haut).
+    C'est le SEUL point ou la grille verticale est produite, donc le seul endroit
+    a corriger.
+    """
+    return (L6008_TOP_MARGIN_PT + row * L6008_STEP_Y_PT) * L6008_V_SCALE
 
 
 def cell_bottom_pt(row: int, page_height_pt: float = PAGE_HEIGHT_PT) -> float:
