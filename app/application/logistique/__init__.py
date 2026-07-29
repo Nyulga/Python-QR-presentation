@@ -31,12 +31,16 @@ from app.application.logistique.photos_bon_livraison import (
     ajouter_photo_bon_livraison,
     supprimer_photo_bon_livraison,
 )
+from app.application.logistique.reglage_document import (
+    enregistrer_format_code_packing_list,
+)
 
 __all__ = [
     "ajouter_photo_bon_livraison",
     "appliquer_et_valider_champs_logistique",
     "appliquer_et_valider_champs_logistique_mobile",
     "enregistrer_champs_logistique",
+    "enregistrer_format_code_packing_list",
     "expedier_produits",
     "finaliser_bon_livraison",
     "supprimer_photo_bon_livraison",

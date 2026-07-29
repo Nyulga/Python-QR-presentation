@@ -14,6 +14,7 @@ from app.application.logistique import (
     ajouter_photo_bon_livraison,
     appliquer_et_valider_champs_logistique,
     enregistrer_champs_logistique,
+    enregistrer_format_code_packing_list,
     expedier_produits,
     finaliser_bon_livraison,
     logistique_displayed_custom_fields,
@@ -28,6 +29,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import normalize_serial, verify_csrf
 from app.core.templating import render
+from app.domain.constants import PACKING_LIST_CODE_FORMATS
 from app.domain.labels import bundle_label_pdf, delivery_note_pdf
 from app.domain.repositories import (
     AppSettingRepository,
@@ -228,14 +230,14 @@ async def logistique_fields_save(request: Request, db: Session = Depends(get_db)
 
 @router.post("/logistique/delivery-note/create", name="logistique_delivery_note_create")
 async def logistique_delivery_note_create(request: Request, db: Session = Depends(get_db)):
-    """Expédie des produits et/ou des bundles entiers via un **bon de livraison** (v2.52.0).
+    """Expédie des produits et/ou des bundles entiers via une **packing list** (v2.52.0).
 
     Remplace l'ancienne création de bundle en logistique. On sélectionne des
     produits libres (``serial[]``) et/ou des bundles (``bundle_serial[]``) ; les
     bundles sont dépliés en leurs produits expédiables (statut ≠ « Expédié »).
     Après application + contrôle des champs logistique obligatoires (mêmes règles
-    que l'expédition), tous les produits sont expédiés et un bon de livraison
-    (snapshot PDF, numéro BL…) est créé.
+    que l'expédition), tous les produits sont expédiés et une packing list
+    (snapshot PDF, numéro PL…) est créée.
     """
     form = await request.form()
     verify_csrf(request, form)
@@ -332,7 +334,13 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
 async def logistique_delivery_notes(
     request: Request, q: str = "", msg: str = "", db: Session = Depends(get_db)
 ):
-    """Consultation / recherche des bons de livraison."""
+    """Consultation / recherche des packing lists.
+
+    Porte aussi le bloc « Réglage du document » (format du code machine) : le
+    réglage vit là où vivent les documents qu'il gouverne. La PAGE reste gardée
+    par ``logistique.expedier`` ; le bloc ne s'affiche que pour
+    ``reglages.modifier`` (gabarit) et son enregistrement a sa propre route.
+    """
     user = require_web_user(request, db, permission="logistique.expedier")
     if isinstance(user, RedirectResponse):
         return user
@@ -348,17 +356,38 @@ async def logistique_delivery_notes(
             "message": msg,
             "query": search_query,
             "notes": notes,
+            "packing_list_code_format": AppSettingRepository(db).packing_list_code_format(),
+            "packing_list_code_formats": PACKING_LIST_CODE_FORMATS,
         },
+    )
+
+
+@router.post("/logistique/bons-livraison/code-format", name="logistique_packing_list_code_format")
+async def logistique_packing_list_code_format(request: Request, db: Session = Depends(get_db)):
+    """Enregistre le format du code machine imprimé sur les packing lists.
+
+    Garde ``reglages.modifier`` (et non ``logistique.expedier``) : c'est un
+    réglage, pas une opération d'expédition. Le refus vaut aussi en soumission
+    directe, le masquage du bloc n'étant qu'un confort d'affichage.
+    """
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="reglages.modifier")
+    if isinstance(user, RedirectResponse):
+        return user
+    value = enregistrer_format_code_packing_list(db, form, user)
+    return redirect_to(
+        "/logistique/bons-livraison", msg=f"Reglage du document enregistre ({value})."
     )
 
 
 @router.get("/logistique/delivery-note/{serial}.pdf", name="logistique_delivery_note_pdf")
 async def logistique_delivery_note_pdf(request: Request, serial: str, db: Session = Depends(get_db)):
-    """Régénère le PDF d'un bon de livraison à partir de son instantané figé.
+    """Régénère le PDF d'une packing list à partir de son instantané figé.
 
     ⚠️ Déclarée AVANT la route de détail ``{serial}`` : sinon cette dernière
-    capture « BL000001.pdf » (extension comprise, ``{serial}`` matche tout sauf
-    « / ») et le téléchargement PDF répond « Bon de livraison introuvable »
+    capture « PL000001.pdf » (extension comprise, ``{serial}`` matche tout sauf
+    « / ») et le téléchargement PDF répond « Packing list introuvable »
     (recette prod BUG-8). Starlette matche les routes dans l'ordre de déclaration.
     """
     user = require_web_user(request, db, permission="logistique.expedier")
@@ -367,9 +396,14 @@ async def logistique_delivery_note_pdf(request: Request, serial: str, db: Sessio
     clean = normalize_serial(serial)
     note = DeliveryNoteRepository(db).find_by_serial(clean)
     if note is None:
-        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+        return redirect_to("/logistique/bons-livraison", msg="Packing list introuvable.")
     created_at = note.get("created_at")
     generated_at = created_at.strftime("%d/%m/%Y %H:%M") if hasattr(created_at, "strftime") else ""
+    # Le format du code machine est LU AU RENDU, jamais gelé dans l'instantané :
+    # le CONTENU métier (produits, champs, auteur, date) reste figé et opposable,
+    # sa MISE EN FORME ne l'est pas. Le PO peut donc changer de format en un clic
+    # sans réémettre de document ni migrer de données ; la contrepartie assumée
+    # est que rouvrir une ancienne packing list la rend au format courant.
     pdf_bytes = delivery_note_pdf(
         note["rows"],
         fields=note["fields"],
@@ -378,8 +412,9 @@ async def logistique_delivery_note_pdf(request: Request, serial: str, db: Sessio
         bundle_serials=[b["serial"] for b in note.get("bundles", [])],
         generated_by=note.get("created_by") or "",
         generated_at=generated_at,
+        code_format=AppSettingRepository(db).packing_list_code_format(),
     )
-    filename = f"bon-livraison-{note['serial']}.pdf"
+    filename = f"packing-list-{note['serial']}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -397,12 +432,12 @@ async def logistique_delivery_note(
     repo = DeliveryNoteRepository(db)
     note = repo.find_by_serial(normalize_serial(serial))
     if note is None:
-        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+        return redirect_to("/logistique/bons-livraison", msg="Packing list introuvable.")
     return render(
         request,
         "logistique/delivery_note.html",
         {
-            "title": f"Bon de livraison {note['serial']}",
+            "title": f"Packing list {note['serial']}",
             "user": user,
             "role": user.role,
             "message": msg,
@@ -432,7 +467,7 @@ async def logistique_delivery_note_photo(
 async def logistique_delivery_note_photo_add(
     request: Request, serial: str, db: Session = Depends(get_db)
 ):
-    """Ajoute une (ou plusieurs) photo(s) d'emballage à un bon de livraison (web)."""
+    """Ajoute une (ou plusieurs) photo(s) d'emballage à une packing list (web)."""
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, permission="logistique.expedier")
@@ -441,7 +476,7 @@ async def logistique_delivery_note_photo_add(
     clean = normalize_serial(serial)
     note = DeliveryNoteRepository(db).find_by_serial(clean)
     if note is None:
-        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
+        return redirect_to("/logistique/bons-livraison", msg="Packing list introuvable.")
     uploads = [u for u in form.getlist("photo") if getattr(u, "filename", "")]
     if not uploads:
         return redirect_to(f"/logistique/delivery-note/{clean}", msg="Aucune photo fournie.")
@@ -471,7 +506,7 @@ async def logistique_delivery_note_photo_add(
 async def logistique_delivery_note_photo_delete(
     request: Request, photo_id: int, db: Session = Depends(get_db)
 ):
-    """Supprime une photo d'emballage (retour vers le bon de livraison)."""
+    """Supprime une photo d'emballage (retour vers la packing list)."""
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, permission="logistique.expedier")
@@ -493,8 +528,8 @@ async def logistique_delivery_note_delete(request: Request, serial: str, db: Ses
         return user
     info = supprimer_bon_livraison(db, user, serial)
     if info is None:
-        return redirect_to("/logistique/bons-livraison", msg="Bon de livraison introuvable.")
-    return redirect_to("/logistique/bons-livraison", msg=f"Bon de livraison {info['serial']} supprime.")
+        return redirect_to("/logistique/bons-livraison", msg="Packing list introuvable.")
+    return redirect_to("/logistique/bons-livraison", msg=f"Packing list {info['serial']} supprimee.")
 
 
 @router.get("/logistique/bundle/{serial}", name="logistique_bundle")
