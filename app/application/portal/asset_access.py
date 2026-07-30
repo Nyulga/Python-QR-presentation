@@ -22,6 +22,7 @@ from app.domain.portal.entities import PortalAssetAccess
 from app.domain.portal.errors import AccessNotFoundError
 from app.domain.portal.ports import PortalAssetAccessRepositoryPort
 from app.domain.portal.rules import (
+    ASSET_TYPE_PRODUCT,
     ASSET_TYPES,
     EVENT_ASSET_GRANTED,
     EVENT_ASSET_REVOKED,
@@ -125,6 +126,20 @@ class PortalAssetAccessService:
             user_agent_hash=user_agent_hash,
         )
         return row if authorized else None
+
+    def list_products(self, organization_id: int) -> list[PortalAssetAccess]:
+        """Droits PRODUIT actifs de l'entreprise — sélecteur du dépôt SAV (S8).
+
+        Pas d'audit : lister ses PROPRES produits n'est pas une tentative
+        d'accès (même choix que ``PortalCatalogService.list_products``, qui lit
+        la même source). La série y figure en clair, comme sur la fiche : c'est
+        le matériel du client, affiché à son propriétaire.
+        """
+        return [
+            row
+            for row in self._access.list_for_organization(organization_id, active_only=True)
+            if row.asset_type == ASSET_TYPE_PRODUCT
+        ]
 
     # ------------------------------------------------------------- côté ADMIN
 

@@ -132,3 +132,23 @@ class DemandeNotFoundError(RmaDomainError):
     def __init__(self, demande_id: object) -> None:
         self.demande_id = demande_id
         super().__init__(f"Demande SAV introuvable : {demande_id!r}.")
+
+
+class DemandeAlreadyConvertedError(RmaDomainError):
+    """Cette demande a DÉJÀ produit un dossier SAV (garde anti-double-conversion).
+
+    Une même demande ne doit jamais produire DEUX dossiers — y compris sur
+    double-clic ou double soumission (lot S8, garde reportée de S7). La
+    vérification a lieu SOUS LE VERROU de la ligne ``demandes_sav``
+    (``SavRepository.get_for_update``), dans la transaction de conversion : la
+    seconde tentative constate le dossier existant et lève cette erreur, que la
+    route traduit en message — jamais un second dossier, jamais un 500.
+
+    Porte le numéro du dossier existant : l'opérateur doit pouvoir y aller
+    directement plutôt que de chercher ce qui s'est passé.
+    """
+
+    def __init__(self, demande_id: object, rma_number: str) -> None:
+        self.demande_id = demande_id
+        self.rma_number = rma_number
+        super().__init__(f"Cette demande a déjà été convertie en dossier {rma_number}.")

@@ -96,12 +96,17 @@
               </span>
               <span>{{ ui_edit("nav.rma", "SAV") }}</span>
             </a>
-            {# Lot S3b : demandes du formulaire public /sav, à convertir en dossiers. #}
+            {# Lot S3b : demandes client, à convertir en dossiers (lot S8 : le
+               canal d'entrée est l'espace client authentifié). Le compteur suit
+               le motif de bug_unresolved_count ci-dessous. #}
             <a href="/sav/demandes" class="nav-item {% if request.url.path.startswith('/sav/demandes') %}active{% endif %}">
               <span class="nav-icon" aria-hidden="true">
                 <span class="material-symbols-rounded">inbox</span>
               </span>
               <span>{{ ui_edit("nav.rma_demandes", "Demandes SAV") }}</span>
+              {% if sav_demandes_pending_count > 0 %}
+                <span class="nav-badge-count" aria-label="{{ sav_demandes_pending_count }} demande(s) SAV non traitee(s)">{{ sav_demandes_pending_count }}</span>
+              {% endif %}
             </a>
             {% endif %}
 
@@ -112,6 +117,21 @@
               </span>
               <span>{{ ui_edit("nav.legacy_consult", "Historique Legacy") }}</span>
             </a>
+
+            {# File de travail des corrections Legacy : même motif que « Demandes SAV »
+               (badge des signalements à traiter). Gouvernée par la PERMISSION
+               ``legacy.corriger``, jamais par un nom de rôle. #}
+            {% if user_can("legacy.corriger") %}
+            <a href="/legacy/corrections" class="nav-item {% if request.url.path.startswith('/legacy/corrections') %}active{% endif %}">
+              <span class="nav-icon nav-icon-products" aria-hidden="true">
+                <span class="material-symbols-rounded">edit_note</span>
+              </span>
+              <span>{{ ui_edit("nav.legacy_corrections", "Corrections Legacy") }}</span>
+              {% if legacy_pending_reports_count > 0 %}
+                <span class="nav-badge-count" aria-label="{{ legacy_pending_reports_count }} signalement(s) Legacy a traiter">{{ legacy_pending_reports_count }}</span>
+              {% endif %}
+            </a>
+            {% endif %}
 
             {% if user_can("facturation.gerer") %}
             <a href="/facturation" class="nav-item {% if request.url.path.startswith('/facturation') %}active{% endif %}">
@@ -209,7 +229,10 @@
               {% endif %}
 
               {% if user_can("legacy.administrer") %}
-                <a href="/legacy/imports" class="nav-item {% if request.url.path.startswith('/legacy') %}active{% endif %}">
+                {# `startswith('/legacy')` avant ce lot : allumait aussi cette entrée
+                   sur /legacy et /legacy/corrections, soit deux entrées actives à la
+                   fois. Resserré sur son propre chemin. #}
+                <a href="/legacy/imports" class="nav-item {% if request.url.path.startswith('/legacy/imports') %}active{% endif %}">
                   <span class="nav-icon nav-icon-trash" aria-hidden="true">
                     <span class="material-symbols-rounded">database</span>
                   </span>

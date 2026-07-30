@@ -75,6 +75,26 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7ter :
    vérifier la consultation et le signalement, puis dérouler le scénario terrain
    complet ci-dessous avant d'importer les classeurs réels du PO.
 
+### 2bis. Mise à jour d'une base Legacy DÉJÀ en service
+
+Cas d'une nouvelle révision Legacy (ex. `0002_legacy_corrections`) sur une base
+Legacy déjà configurée et peuplée. **L'ordre n'est pas celui qu'on croit** :
+`app/main.py` valide au démarrage que la base Legacy est à `head` et **refuse de
+démarrer** sinon (`app/core/schema_validation.py`, `REQUIRED_LEGACY_TABLES`).
+Migrer *après* avoir relancé l'intranet laisserait donc celui-ci mort entre les
+deux étapes.
+
+```bash
+docker compose build                                  # 1. images (app + legacy-migrate)
+docker compose run --rm legacy-migrate upgrade         # 2. DDL Legacy AVANT le démarrage
+docker compose run --rm legacy-migrate validate-schema # 3. contrôle lecture seule
+docker compose up -d                                  # 4. seulement maintenant
+```
+
+Sauvegarde de `apsys_qr_legacy` préalable obligatoire (§5 Rollback). Une révision
+qui ajoute seulement des tables et une colonne NULLABLE ne réécrit aucune donnée
+existante, mais la sauvegarde reste la seule porte de sortie d'un `downgrade`.
+
 ## 3. Scénario de validation terrain (bout en bout)
 
 ### 3a. Import catalogue (Lot 4A — création de références)
@@ -152,8 +172,18 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7ter :
   d'analyse (« coupée à la ligne N »), jamais silencieuse — le superadmin doit
   comparer avec Excel avant de valider un import potentiellement tronqué.
 - Le signalement d'erreur ne permet aucune injection de contexte : le contexte
-  (n° de série, référence, jeu de données, feuille) est relu **en base** depuis
+  (n° de série, jeu de données, feuille) est relu **en base** depuis
   l'identifiant de la ligne, jamais accepté depuis un champ caché du formulaire.
+- **Corriger une ligne** exige la permission dédiée `legacy.corriger`, gardée sur
+  la ROUTE autant que sur les boutons (une soumission directe d'URL par un simple
+  lecteur est refusée en 403, pas seulement privée de bouton). Cette permission
+  n'est accordée à **aucun rôle** au déploiement : le superadmin la détient par
+  code, le PO la distribue depuis `/admin/roles`. Elle est distincte de
+  `legacy.administrer`, qui est le droit de détruire un jeu de données entier.
+- Une correction ne peut viser qu'une colonne **réellement présente** dans la
+  ligne ou dans les entêtes de sa feuille : un formulaire ne peut pas inventer de
+  colonne. Et aucune correction n'est jamais supprimée (pas de route de
+  suppression d'historique), même logique que le journal d'un dossier SAV.
 - Le contenu d'un fichier en attente de validation (flux d'import en 2 temps)
   est stocké **dans la base Legacy elle-même** (table `legacy_upload_staging`,
   colonne `LONGBLOB`), jamais sur le système de fichiers — compatible avec un
@@ -163,11 +193,13 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7ter :
 
 | Composant | Procédure de retour arrière |
 |---|---|
-| Migration base Legacy | `docker compose run --rm legacy-migrate` n'expose pas de commande `downgrade` en CLI de routine ; la révision `0001_legacy_initial_schema.downgrade()` supprime les 3 tables (`legacy_imports`, `legacy_rows`, `legacy_upload_staging` — DROP). **Sauvegarde préalable obligatoire** — l'historique importé n'est pas recréable automatiquement (il faudrait ré-importer chaque classeur). |
+| Migration base Legacy | `docker compose run --rm legacy-migrate` n'expose pas de commande `downgrade` en CLI de routine (actions disponibles : `current`, `history`, `upgrade`, `stamp`, `validate-schema`) : un retour arrière se joue avec `alembic` en visant `script_location = alembic/legacy`. `0002_legacy_corrections.downgrade()` supprime `legacy_row_corrections` + `legacy_error_reports` et retire `legacy_rows.original_fingerprint` ; `0001_legacy_initial_schema.downgrade()` supprime les 3 tables d'origine (`legacy_imports`, `legacy_rows`, `legacy_upload_staging` — DROP). **Sauvegarde préalable obligatoire** — l'historique importé n'est pas recréable automatiquement (il faudrait ré-importer chaque classeur). ⚠️ Redescendre sous `0002` **perd les valeurs d'origine archivées** : les lignes `legacy_rows` gardent leurs valeurs CORRIGÉES et plus rien ne dit ce que disait le classeur. |
 | Application intranet | Redéployer l'image précédente (tag Git antérieur à cette mission) ; la base Legacy neuve reste inerte tant qu'aucun code ne la lit — aucune casse rétroactive sur la base principale. |
 | Désactivation SANS rollback | Vider `APSYS_LEGACY_DB_*` dans `.env` et redéployer : la fonctionnalité redevient invisible (menu « Historique Legacy » disparaît, section Administration → Import Legacy affiche un état neutre) SANS supprimer les données — réversible dans les deux sens. **Solution recommandée** si un problème est détecté après ouverture : plus rapide et moins risqué qu'une migration `downgrade`. |
 | Import erroné (mauvaises feuilles sélectionnées) | Superadmin : « Remplacer » ce jeu de données avec le bon fichier/la bonne sélection de feuilles (ne touche QUE ce jeu, P2) — ou « Supprimer » puis ré-importer si le nom doit changer aussi. |
-| Signalement erroné/spam | Traité comme n'importe quel signalement du journal des bugs existant : superadmin → Administration → Signalements utilisateurs → marquer traité/rejeté. Aucune procédure spécifique Legacy. |
+| Signalement erroné/spam | Depuis la révision `0002`, les signalements Legacy vont dans leur propre file (table `legacy_error_reports`), plus dans le journal des bugs : rôle portant `legacy.corriger` → menu « Corrections Legacy » → marquer traité, ou rejeter **avec motif** (obligatoire). ⚠️ Les signalements déposés AVANT ce lot restent dans le journal des bugs et n'apparaissent pas dans la nouvelle file — aucune reprise d'historique n'a été faite, volontairement. |
+| Correction erronée sur une ligne | On ne supprime jamais une correction : on la corrige à son tour (nouvelle entrée, la précédente passe `superseded`) — pour revenir à la valeur du classeur, corriger la colonne avec cette valeur. L'historique complet reste visible sur la fiche de la ligne. |
+| Corrections non réappliquées après une réimportation | Le message de fin de remplacement annonce le nombre de corrections `orphaned` ; la liste et le motif de chacune sont dans « Corrections Legacy ». Elles ne sont **jamais** supprimées et ne se réappliquent **jamais** d'elles-mêmes : c'est une décision humaine. |
 
 ## 6. Dépannage courant
 

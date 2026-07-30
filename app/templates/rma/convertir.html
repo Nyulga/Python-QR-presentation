@@ -46,6 +46,30 @@
       </div>
       <p class="ds-muted-sm" style="margin:12px 0 4px">Problème déclaré</p>
       <p style="margin:0;word-break:break-word">{{ demande.probleme }}</p>
+
+      {# ── Photos jointes par le client (lot S8) ──────────────────────────
+         Servies depuis la base PORTAIL : elles ne rejoignent le dossier, en
+         pièces jointes, qu'à la conversion (aucune table de la base principale
+         ne peut porter une pièce jointe de demande, et créer un dossier plus
+         tôt violerait D9). Elles sont là pour que la DÉCISION soit prise avec
+         les preuves sous les yeux. #}
+      {% if portal_photos %}
+        <p class="ds-muted-sm" style="margin:16px 0 4px">
+          Photos fournies par le client ({{ portal_photos | length }}) — elles seront
+          attachées au dossier à la conversion
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          {% for photo in portal_photos %}
+            <a href="/sav/demandes/{{ demande.id }}/photos/{{ photo.id }}"
+               target="_blank" rel="noopener noreferrer"
+               title="{{ photo.original_filename or 'photo' }} — {{ photo.size_bytes }} octets">
+              <img src="/sav/demandes/{{ demande.id }}/photos/{{ photo.id }}"
+                   alt="Photo fournie par le client"
+                   style="max-height:120px;border-radius:6px;display:block">
+            </a>
+          {% endfor %}
+        </div>
+      {% endif %}
     </div>
   </div>
 

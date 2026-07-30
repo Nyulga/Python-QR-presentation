@@ -13,6 +13,21 @@
     color: var(--on-dark);
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   }
+  /* Marqueur « corrigé » : discret mais NET (décision D5) — quelqu'un rouvrira le
+     classeur dans deux ans et doit voir tout de suite quelles cellules divergent. */
+  .legacy-corrected-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    padding: 1px 7px; border-radius: 999px;
+    background: var(--gold-100, #f6e6c3); color: var(--navy-900, #06182f);
+    border: 1px solid var(--gold-400, #d3a94f);
+  }
+  .legacy-corrected-tag .material-symbols-rounded { font-size: 14px; }
+  .legacy-origin {
+    display: block; margin-top: 4px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .legacy-origin del { opacity: .85; }
 </style>
 {%- endblock -%}
 
@@ -24,6 +39,12 @@
       <p>{{ ui_help("legacy_detail.subtitle", "Détail d'une ligne de l'historique Legacy (toutes les colonnes du fichier d'origine).") }}</p>
     </div>
     <div class="ds-ph-actions">
+      {% if user_can("legacy.corriger") %}
+        <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy/corrections">
+          <span class="material-symbols-rounded" aria-hidden="true">edit_note</span>
+          {{ ui_edit("legacy_detail.corrections_queue", "Corrections Legacy") }}
+        </a>
+      {% endif %}
       <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy">
         <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
         {{ ui_edit("legacy_detail.back", "Retour à l'historique") }}
@@ -35,6 +56,20 @@
     <div class="pg-alert-ok" style="margin:0 0 18px">
       <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
       {{ message }}
+    </div>
+  {% endif %}
+  {% if error %}
+    <div class="ds-alert ds-alert-error" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  {# ── Divergence assumée avec le classeur d'origine (décision PO, D5) ── #}
+  {% if corrections %}
+    <div class="ds-alert ds-alert-info" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">difference</span>
+      <span>{{ ui_text("legacy_detail.diverges", "Certaines valeurs de cette ligne ont été corrigées dans l'application : elles diffèrent VOLONTAIREMENT du classeur Excel d'origine. La valeur du classeur est rappelée sous chaque cellule corrigée.") }}</span>
     </div>
   {% endif %}
 
@@ -49,17 +84,100 @@
       <table class="pg-table legacy-detail-table">
         <tbody>
           {% for col in columns %}
+            {% set corr = corrections.get(col) %}
             <tr>
-              <th style="width:38%;text-align:left">{{ col }}</th>
-              <td>{{ row.data.get(col, "") }}</td>
+              <th style="width:32%;text-align:left">{{ col }}</th>
+              <td>
+                {{ row.data.get(col, "") }}
+                {% if corr %}
+                  <span class="legacy-corrected-tag">
+                    <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                    {{ ui_text("legacy_detail.corrected_tag", "corrigé") }}
+                  </span>
+                  <span class="legacy-origin">
+                    {{ ui_text("legacy_detail.origin_label", "Classeur d'origine :") }}
+                    <del>{{ corr.original_value or "(vide)" }}</del>
+                    — {{ corr.corrected_by_username or "?" }}
+                    {% if corr.corrected_at %}, {{ corr.corrected_at | local_datetime }}{% endif %}
+                  </span>
+                {% endif %}
+              </td>
+              {% if user_can("legacy.corriger") %}
+                <td style="width:34%">
+                  <form method="post" action="/legacy/rows/{{ row.id }}/correct"
+                        style="display:flex;gap:6px;align-items:center">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="column" value="{{ col }}">
+                    <input type="hidden" name="return_page" value="/legacy/rows/{{ row.id }}">
+                    <input type="text" name="value" value="{{ row.data.get(col, '') }}"
+                           maxlength="1000" style="flex:1"
+                           aria-label="{{ ui_text('legacy_detail.correct_value_label', 'Valeur corrigée pour') }} {{ col }}">
+                    <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+                      {{ ui_edit("legacy_detail.correct_submit", "Corriger") }}
+                    </button>
+                  </form>
+                </td>
+              {% endif %}
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    {% if user_can("legacy.corriger") %}
+      <div class="ds-panel-body">
+        <p style="font-size:12px;color:var(--text-muted);margin:0">
+          {{ ui_help("legacy_detail.correct_hint", "Toutes les colonnes du classeur sont corrigeables. La valeur d'origine n'est jamais perdue, et la correction est réappliquée automatiquement si le classeur est réimporté à l'identique.") }}
+        </p>
+      </div>
+    {% endif %}
   </div>
 
-  {# ── Signaler une erreur → journal des bugs existant (tous rôles connectés) ── #}
+  {# ── Historique des corrections : jamais effacé (même logique que le journal SAV) ── #}
+  {% if correction_history %}
+    <div class="ds-panel">
+      <div class="ds-panel-head">
+        <span class="ds-panel-head-title">{{ ui_edit("legacy_detail.history_title", "Historique des corrections") }}</span>
+      </div>
+      <div class="pg-table-wrap">
+        <table class="pg-table">
+          <thead>
+            <tr>
+              <th>{{ ui_edit("legacy_detail.history_col", "Colonne") }}</th>
+              <th>{{ ui_edit("legacy_detail.history_origin", "Valeur du classeur") }}</th>
+              <th>{{ ui_edit("legacy_detail.history_corrected", "Valeur corrigée") }}</th>
+              <th>{{ ui_edit("legacy_detail.history_author", "Auteur") }}</th>
+              <th>{{ ui_edit("legacy_detail.history_date", "Date") }}</th>
+              <th>{{ ui_edit("legacy_detail.history_status", "État") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for corr in correction_history %}
+              <tr>
+                <td>{{ corr.column_name }}</td>
+                <td>{{ corr.original_value or "(vide)" }}</td>
+                <td><strong>{{ corr.corrected_value or "(vide)" }}</strong></td>
+                <td>{{ corr.corrected_by_username or "" }}</td>
+                <td>{% if corr.corrected_at %}{{ corr.corrected_at | local_datetime }}{% endif %}</td>
+                <td>
+                  {{ correction_status_labels.get(corr.status, corr.status) }}
+                  {% if corr.orphan_reason %}
+                    <span class="legacy-origin">{{ orphan_reason_labels.get(corr.orphan_reason, corr.orphan_reason) }}</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="ds-panel-body">
+        <p style="font-size:12px;color:var(--text-muted);margin:0">
+          {{ ui_help("legacy_detail.history_hint", "Une correction ne s'efface pas : on la corrige à son tour, et la trace précédente reste ici.") }}
+        </p>
+      </div>
+    </div>
+  {% endif %}
+
+  {# ── Signaler une erreur → file « Corrections Legacy » (tous les lecteurs) ── #}
   <div class="ds-panel">
     <div class="ds-panel-head">
       <span class="ds-panel-head-title">{{ ui_edit("legacy_detail.report_title", "Signaler une erreur sur ce produit") }}</span>
@@ -79,7 +197,7 @@
           {{ ui_edit("legacy_detail.report_submit", "Signaler l'erreur") }}
         </button>
         <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">
-          {{ ui_help("legacy_detail.report_hint", "Votre signalement est transmis à l'administrateur avec le contexte du produit (jeu de données, n° de série, référence).") }}
+          {{ ui_help("legacy_detail.report_hint", "Votre signalement rejoint la file « Corrections Legacy » avec le contexte du produit (jeu de données, feuille, n° de série). Une personne habilitée viendra corriger la ligne.") }}
         </p>
       </form>
     </div>

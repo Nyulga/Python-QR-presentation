@@ -52,6 +52,7 @@ from app.application.rma import (
     assign_case,
     cancel_case,
     close_case,
+    collect_portal_sav_requests,
     convert_demande_to_case,
     create_case,
     delete_attachment,
@@ -63,8 +64,14 @@ from app.application.rma import (
     remove_item,
     reopen_case,
     revoke_public_token,
+    transfer_portal_photos_to_case,
     transition_status,
     update_case,
+)
+from app.application.rma.portal_intake import (
+    portal_photo_content,
+    portal_photo_counts,
+    portal_photos_for_demande,
 )
 from app.core.auth import user_has_permission
 from app.core.config import get_settings
@@ -824,10 +831,29 @@ async def rma_demandes(
     msg: str = "",
     db: Session = Depends(get_db),
 ):
-    """Liste paginée des demandes du formulaire public ``/sav`` (filtre statut)."""
+    """Liste paginée des demandes SAV (filtre statut), boîte relevée à l'ouverture.
+
+    Lot S8 — la RELÈVE de la boîte aux lettres portail est déclenchée ICI, à
+    l'ouverture de l'écran. Deux déclencheurs coexistent (le second est la boucle
+    de fond de ``app/main.py``), pour deux besoins distincts :
+
+    - ICI : l'opérateur qui ouvre sa boîte voit l'état FRAIS, sans attendre le
+      prochain passage de la boucle ;
+    - la boucle de fond : le COMPTEUR du menu (P-3) reste significatif pour
+      quelqu'un qui n'ouvre jamais cet écran.
+
+    Les deux appellent le MÊME cas d'usage idempotent : les déclencher en même
+    temps ne duplique rien (verrou de ligne côté portail). Relever une boîte
+    n'est PAS créer un dossier — D9 est intact (aucun ``RmaCase`` n'est créé).
+
+    Best-effort : le cas d'usage avale ses propres pannes (portail non configuré
+    ou injoignable = état neutre), l'écran s'affiche dans tous les cas.
+    """
     user = require_web_user(request, db, permission="rma.view")
     if isinstance(user, RedirectResponse):
         return user
+
+    collect_portal_sav_requests(db)
 
     statut_filter = statut if statut in _DEMANDE_STATUSES else ""
     repo = SavRepository(db)
@@ -852,6 +878,9 @@ async def rma_demandes(
             "statut_filter": statut_filter,
             "statuts": _DEMANDE_STATUSES,
             "statut_labels": _DEMANDE_STATUS_LABELS,
+            # Photos jointes par le client (lot S8) : UNE requête portail pour
+            # toute la page. Vide si le portail n'est pas configuré.
+            "photo_counts": portal_photo_counts([d.id for d in demandes]),
         },
     )
 
@@ -885,6 +914,51 @@ async def rma_demande_convert_form(
             "priority_labels": constants.PRIORITY_LABELS,
             "default_priority": constants.DEFAULT_PRIORITY,
             "statut_labels": _DEMANDE_STATUS_LABELS,
+            # Lot S8 : les photos jointes par le client, lues DEPUIS LA BASE
+            # PORTAIL (elles n'entrent dans la base principale qu'à la
+            # conversion, faute de dossier auquel les rattacher avant). L'humain
+            # qui décide voit les preuves avant de convertir.
+            "portal_photos": portal_photos_for_demande(demande_id),
+        },
+    )
+
+
+@router.get(
+    "/sav/demandes/{demande_id}/photos/{photo_id}", name="rma_demande_photo"
+)
+async def rma_demande_photo(
+    request: Request, demande_id: int, photo_id: int, db: Session = Depends(get_db)
+):
+    """Sert une photo jointe par le client, LUE DANS LA BASE PORTAIL (lot S8).
+
+    Ces photos n'entrent dans la base principale qu'à la CONVERSION (aucune table
+    de la base principale ne peut porter une pièce jointe de ``demandes_sav``, et
+    créer un dossier plus tôt violerait D9) : avant cela, l'unique façon de les
+    montrer à l'humain qui décide est de les servir depuis la boîte portail.
+
+    ANTI-IDOR : la demande de l'URL fait partie du critère de lecture — une photo
+    d'une AUTRE demande, ou inexistante, renvoie 404 sans distinguer les deux cas.
+
+    Le ``media_type`` servi est celui STOCKÉ (déduit des magic bytes au dépôt),
+    jamais deviné depuis le nom de fichier ; le nom est ré-assaini pour l'en-tête
+    (défense en profondeur) et ``nosniff`` interdit toute réinterprétation par le
+    navigateur. ``inline`` assumé : l'intérêt d'une photo de panne est d'être
+    REGARDÉE dans l'écran de décision.
+    """
+    user = require_web_user(request, db, permission="rma.view")
+    if isinstance(user, RedirectResponse):
+        return user
+    photo = portal_photo_content(demande_id, photo_id)
+    if photo is None or not photo.content:
+        return Response(status_code=404)
+    return Response(
+        content=photo.content,
+        media_type=photo.content_type,
+        headers={
+            "Content-Disposition": (
+                f'inline; filename="{_safe_download_name(photo.original_filename, photo.id)}"'
+            ),
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -919,8 +993,21 @@ async def rma_demande_convert(
             priority=str(form.get("priority") or constants.DEFAULT_PRIORITY).strip(),
         )
     except RmaDomainError as exc:
+        # Couvre aussi ``DemandeAlreadyConvertedError`` (garde anti-double-
+        # conversion, lot S8) : un double-clic revient sur l'écran avec « déjà
+        # convertie en dossier RMA-… », jamais un second dossier, jamais un 500.
         return redirect_to(convert_path, msg=str(exc))
-    return redirect_to(_detail_path(case.id), msg=f"Demande convertie en dossier {case.rma_number}.")
+
+    # Photos du client → pièces jointes du dossier (lot S8). APRÈS la conversion :
+    # c'est le premier instant où un dossier existe (D9 interdit d'en créer un
+    # avant). Idempotent et best-effort — une photo qui ne passe pas ne défait pas
+    # une conversion réussie, elle reste consultable côté demande.
+    attached = transfer_portal_photos_to_case(db, user, case, demande_id)
+    suffix = f" {attached} photo(s) client attachée(s)." if attached else ""
+    return redirect_to(
+        _detail_path(case.id),
+        msg=f"Demande convertie en dossier {case.rma_number}.{suffix}",
+    )
 
 
 # ===========================================================================

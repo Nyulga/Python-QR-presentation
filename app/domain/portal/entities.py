@@ -123,6 +123,83 @@ class PortalOrganizationClient:
 
 
 @dataclass(frozen=True, slots=True)
+class PortalSavRequestPhoto:
+    """Photo jointe à une demande SAV client (table ``portal_sav_request_photos``).
+
+    ``content_type`` est le type CONSTATÉ par signature (magic bytes) au dépôt,
+    jamais celui annoncé par le client. ``content`` n'est chargé que par les
+    lectures qui en ont besoin (relève/affichage intranet) : les listes le
+    laissent à ``None`` pour ne pas trimballer des mégaoctets inutiles.
+
+    ``transferred_at`` marque la recopie de la photo en pièce jointe du dossier
+    RMA, À LA CONVERSION (une demande client ne crée aucun dossier — D9 — donc
+    aucune pièce jointe ne peut exister avant ce geste humain).
+    """
+
+    id: int
+    request_id: int
+    content_type: str
+    size_bytes: int
+    original_filename: str | None = None
+    content: bytes | None = None
+    transferred_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PortalSavRequestDraft:
+    """Demande SAV VALIDÉE, prête à être déposée (table ``portal_sav_requests``).
+
+    Objet de transfert produit par le cas d'usage de dépôt après TOUS ses
+    contrôles (rattachement du produit à l'entreprise vérifié côté serveur
+    depuis la session, champs bornés, photos reniflées). Le repository ne
+    revalide rien : il écrit.
+    """
+
+    public_key: str
+    organization_id: int
+    account_id: int
+    portal_asset_id: str
+    normalized_serial: str
+    contact_name: str
+    contact_email: str
+    contact_phone: str | None
+    problem_description: str
+    submitted_at: datetime
+    photos: tuple[PortalSavRequestPhoto, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PortalSavRequest:
+    """Demande SAV déposée depuis l'espace client (table ``portal_sav_requests``).
+
+    ⛔ D9 : cette entité ne porte NI numéro RMA, NI statut d'avancement métier —
+    seulement son état de RELÈVE (``pending``/``collected``). Le client n'en voit
+    jamais rien : après dépôt, le portail affiche « Demande reçue » et rien de
+    plus (décision PO P-2).
+
+    ``collected_demande_id`` référence ``demandes_sav.id`` de la base PRINCIPALE
+    (aucune FK inter-bases).
+    """
+
+    id: int
+    public_key: str
+    organization_id: int
+    account_id: int
+    portal_asset_id: str
+    normalized_serial: str
+    contact_name: str
+    contact_email: str
+    contact_phone: str | None
+    problem_description: str
+    photo_count: int
+    collect_state: str
+    submitted_at: datetime
+    collected_at: datetime | None = None
+    collected_demande_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class PortalAuditEvent:
     """Événement d'audit portail (table ``portal_audit_logs``).
 

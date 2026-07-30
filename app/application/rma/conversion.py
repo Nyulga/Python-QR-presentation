@@ -9,6 +9,23 @@ Atomicité : création du dossier + ajout de l'item (série de la demande) + bas
 du statut de la demande vivent dans UNE seule transaction (via les « cœurs » sans
 transaction ``create_case_core`` / ``add_item_core``). Un échec ne laisse ni
 dossier orphelin, ni demande à moitié convertie.
+
+Lot S8 — GARDE ANTI-DOUBLE-CONVERSION (reportée de S7) : la demande est
+VERROUILLÉE en base (``SELECT … FOR UPDATE``) au début de la transaction, puis on
+vérifie — **par une lecture elle aussi verrouillante** — qu'aucun dossier ne la
+référence déjà. Deux conversions concurrentes de la même demande (double-clic,
+double soumission, deux onglets) se sérialisent sur ce verrou : la première crée
+le dossier, la seconde lève ``DemandeAlreadyConvertedError``. La colonne
+``rma_cases.demande_sav_id`` n'étant pas UNIQUE (aucune migration de la chaîne
+principale n'est autorisée dans le lot S8), c'est cette garde applicative — et
+non la base — qui tient l'invariant « une demande, au plus un dossier ».
+
+⚠️ Les DEUX lectures doivent verrouiller. Le verrou seul ne suffit pas : sous
+REPEATABLE READ, une lecture non verrouillante sert l'instantané établi à la
+première lecture cohérente de la transaction (déjà faite par la route), donc
+ANTÉRIEUR au commit du concurrent — le second appelant ne verrait pas le dossier
+et en créerait un autre. Constaté pour de vrai par le test de concurrence de ce
+lot (8 dossiers au lieu d'un) ; cf. ``RmaRepository.find_by_demande_sav_id``.
 """
 
 from __future__ import annotations
@@ -22,7 +39,7 @@ from app.domain.models import RmaCase, User
 from app.domain.repositories.rma import RmaRepository
 from app.domain.repositories.sav import SavRepository
 from app.domain.rma.constants import DEFAULT_PRIORITY, ORIGIN_PUBLIC_FORM, STATUS_OPEN
-from app.domain.rma.errors import DemandeNotFoundError
+from app.domain.rma.errors import DemandeAlreadyConvertedError, DemandeNotFoundError
 
 # Statut de la demande après conversion (vocabulaire ENUM de ``demandes_sav``).
 _DEMANDE_IN_PROGRESS = "en_cours"
@@ -53,19 +70,36 @@ def convert_demande_to_case(
     Renseigne ``demande_sav_id``, marque la demande ``en_cours``, émet
     ``EVENT_CASE_CREATED`` (métadonnées : demande d'origine).
 
-    Lève ``DemandeNotFoundError`` si la demande n'existe pas.
+    Lève ``DemandeNotFoundError`` si la demande n'existe pas, et
+    ``DemandeAlreadyConvertedError`` si elle a DÉJÀ produit un dossier (garde
+    anti-double-conversion, lot S8 — voir l'en-tête du module).
     """
     sav_repo = SavRepository(db)
-    demande = sav_repo.get(demande_id)
-    if demande is None:
-        raise DemandeNotFoundError(demande_id)
-
-    serial = str(demande.serial or "").strip()
-    probleme = demande.probleme
-    contact = _contact_from_demande(demande)
     rma_repo = RmaRepository(db)
 
     with transaction(db):
+        # Verrou de ligne D'ABORD : tout ce qui suit (contrôle « déjà
+        # converti », création, bascule du statut) doit se passer sous ce verrou,
+        # sinon deux conversions simultanées liraient toutes deux « pas encore
+        # converti » avant que l'une n'écrive.
+        demande = sav_repo.get_for_update(demande_id)
+        if demande is None:
+            raise DemandeNotFoundError(demande_id)
+
+        # ``for_update=True`` OBLIGATOIRE : sous REPEATABLE READ, une lecture non
+        # verrouillante servirait l'instantané établi AVANT la conversion (la
+        # route a déjà lu l'utilisateur et le client) et ne verrait pas le
+        # dossier que le concurrent vient de commiter → second dossier. Défaut
+        # réel, constaté par le test de concurrence du lot S8. Détail complet :
+        # ``RmaRepository.find_by_demande_sav_id``.
+        existing = rma_repo.find_by_demande_sav_id(demande_id, for_update=True)
+        if existing is not None:
+            raise DemandeAlreadyConvertedError(demande_id, existing.rma_number)
+
+        serial = str(demande.serial or "").strip()
+        probleme = demande.probleme
+        contact = _contact_from_demande(demande)
+
         case = create_case_core(
             db,
             user,
