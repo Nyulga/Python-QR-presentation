@@ -23,6 +23,9 @@ from app.domain.portal.entities import (
     PortalAuditEvent,
     PortalOrganization,
     PortalOrganizationClient,
+    PortalSavRequest,
+    PortalSavRequestDraft,
+    PortalSavRequestPhoto,
     PortalSession,
 )
 
@@ -446,6 +449,146 @@ class FakeOrganizationClientRepository:
         if row is None or not row["is_active"] or row["organization_id"] != organization_id:
             return False
         row["is_active"] = False
+        return True
+
+
+class FakeSavRequestSequence(Exception):
+    """Panne INJECTÉE dans la relève (tests d'idempotence) — jamais en prod."""
+
+
+class FakeSavRequestRepository:
+    """Boîte aux lettres SAV en mémoire (lot S8).
+
+    Reflète EXACTEMENT la sémantique de
+    ``app/domain/portal_repositories/portal_sav_requests.py`` :
+    - ``deposit`` écrit la demande ET ses photos en un bloc ;
+    - ``collect_one`` ne relève QUE ce qui est ``pending`` (idempotence), et
+      n'écrit le marquage qu'APRÈS le retour de ``persist_to_intranet`` — si
+      celui-ci lève, RIEN n'est marqué (équivalent du rollback de la transaction
+      portail réelle, verrou compris) ;
+    - ``mark_photo_transferred`` est idempotent (``False`` si déjà marquée).
+    La preuve de sérialisation sous concurrence réelle vit côté SQL
+    (``tests/test_portal_sav_intake_mariadb.py``) : un fake synchrone ne peut pas
+    la produire.
+    """
+
+    def __init__(self) -> None:
+        self.rows: dict[int, dict] = {}
+        self.photos: dict[int, dict] = {}
+        self._seq = 0
+        self._photo_seq = 0
+        #: exception à lever au PROCHAIN appel de ``mark`` interne (injection).
+        self.fail_marking_once = False
+
+    def _entity(self, row: dict) -> PortalSavRequest:
+        return PortalSavRequest(**row)
+
+    def _photo_entity(self, row: dict, *, with_content: bool) -> PortalSavRequestPhoto:
+        return PortalSavRequestPhoto(
+            id=row["id"],
+            request_id=row["request_id"],
+            content_type=row["content_type"],
+            size_bytes=row["size_bytes"],
+            original_filename=row["original_filename"],
+            content=row["content"] if with_content else None,
+            transferred_at=row["transferred_at"],
+            created_at=row["created_at"],
+        )
+
+    # ---------------------------------------------------------- côté PUBLIC
+
+    def count_submitted_since(self, account_id, *, since):
+        return sum(
+            1
+            for row in self.rows.values()
+            if row["account_id"] == account_id and row["submitted_at"] >= since
+        )
+
+    def deposit(self, draft: PortalSavRequestDraft) -> PortalSavRequest:
+        self._seq += 1
+        row = {
+            "id": self._seq,
+            "public_key": draft.public_key,
+            "organization_id": draft.organization_id,
+            "account_id": draft.account_id,
+            "portal_asset_id": draft.portal_asset_id,
+            "normalized_serial": draft.normalized_serial,
+            "contact_name": draft.contact_name,
+            "contact_email": draft.contact_email,
+            "contact_phone": draft.contact_phone,
+            "problem_description": draft.problem_description,
+            "photo_count": len(draft.photos),
+            "collect_state": "pending",
+            "submitted_at": draft.submitted_at,
+            "collected_at": None,
+            "collected_demande_id": None,
+        }
+        self.rows[self._seq] = row
+        for photo in draft.photos:
+            self._photo_seq += 1
+            self.photos[self._photo_seq] = {
+                "id": self._photo_seq,
+                "request_id": self._seq,
+                "content": photo.content or b"",
+                "content_type": photo.content_type,
+                "size_bytes": photo.size_bytes,
+                "original_filename": photo.original_filename,
+                "transferred_at": None,
+                "created_at": draft.submitted_at,
+            }
+        return self._entity(row)
+
+    # --------------------------------------------------------- côté INTRANET
+
+    def claim_next_pending(self, *, limit):
+        pending = [row for row in self.rows.values() if row["collect_state"] == "pending"]
+        pending.sort(key=lambda row: row["id"])
+        return [self._entity(row) for row in pending[: max(1, int(limit))]]
+
+    def collect_one(self, request_id, *, persist_to_intranet):
+        row = self.rows.get(request_id)
+        if row is None or row["collect_state"] != "pending":
+            return None
+        demande_id = int(persist_to_intranet(self._entity(row)))
+        if self.fail_marking_once:
+            # Simule la mort du processus ENTRE l'écriture principale (déjà
+            # commitée par persist_to_intranet) et le marquage portail.
+            self.fail_marking_once = False
+            raise FakeSavRequestSequence("marquage interrompu")
+        row["collect_state"] = "collected"
+        row["collected_at"] = datetime(2026, 7, 29, 12, 0, 0)
+        row["collected_demande_id"] = demande_id
+        return self._entity(row)
+
+    def get_by_demande_id(self, demande_id):
+        for row in self.rows.values():
+            if row["collected_demande_id"] == demande_id:
+                return self._entity(row)
+        return None
+
+    def photo_counts_by_demande_ids(self, demande_ids):
+        wanted = {int(value) for value in demande_ids if value}
+        return {
+            int(row["collected_demande_id"]): int(row["photo_count"])
+            for row in self.rows.values()
+            if row["collected_demande_id"] in wanted
+        }
+
+    def photos_of(self, request_id, *, with_content, pending_transfer_only=False):
+        rows = [
+            row
+            for row in self.photos.values()
+            if row["request_id"] == request_id
+            and (not pending_transfer_only or row["transferred_at"] is None)
+        ]
+        rows.sort(key=lambda row: row["id"])
+        return [self._photo_entity(row, with_content=with_content) for row in rows]
+
+    def mark_photo_transferred(self, photo_id, *, at):
+        row = self.photos.get(photo_id)
+        if row is None or row["transferred_at"] is not None:
+            return False
+        row["transferred_at"] = at
         return True
 
 

@@ -26,6 +26,7 @@ from app.application.portal.asset_access import PortalAssetAccessService
 from app.application.portal.audit import PortalAuditService
 from app.application.portal.authentication import PortalAuthenticationService
 from app.application.portal.catalog import PortalCatalogService
+from app.application.portal.sav_requests import PortalSavRequestService
 from app.application.portal.sessions import PortalSessionService
 from app.core.rate_limit import RateLimiter
 from app.portal_web import composition
@@ -35,6 +36,7 @@ from portal_fakes import (
     FakeAssetAccessRepository,
     FakeAuditRepository,
     FakeOrganizationRepository,
+    FakeSavRequestRepository,
     FakeSessionRepository,
     MutableClock,
     fake_hash,
@@ -62,6 +64,12 @@ def make_web_env(
     delivery_notes_list_ip_attempts: int = 120,
     delivery_note_detail_session_attempts: int = 60,
     delivery_note_detail_ip_attempts: int = 120,
+    # Canal SAV client (lot S8) : mêmes défauts que la configuration réelle.
+    sav_session_attempts: int = 5,
+    sav_ip_attempts: int = 10,
+    sav_max_photos: int = 4,
+    sav_photo_max_bytes: int = 8 * 1024 * 1024,
+    sav_daily_quota: int = 5,
     inactivity_seconds: int = 1800,
     absolute_seconds: int = 28800,
     force_change: bool = False,
@@ -100,6 +108,7 @@ def make_web_env(
         force_password_change=False,
     )
     access_repo = FakeAssetAccessRepository()
+    sav_repo = FakeSavRequestRepository()
     catalog = PortalCatalogService(
         access_repo,
         read_products=read_products or (lambda serials: []),
@@ -138,6 +147,16 @@ def make_web_env(
         delivery_note_detail_session_limiter=RateLimiter(delivery_note_detail_session_attempts, 600),
         delivery_note_detail_ip_limiter=RateLimiter(delivery_note_detail_ip_attempts, 600),
         catalog=catalog,
+        sav_requests=PortalSavRequestService(
+            sav_repo,
+            audit,
+            max_photos=sav_max_photos,
+            photo_max_bytes=sav_photo_max_bytes,
+            daily_quota=sav_daily_quota,
+            clock=clock.now,
+        ),
+        sav_session_limiter=RateLimiter(sav_session_attempts, 600),
+        sav_ip_limiter=RateLimiter(sav_ip_attempts, 600),
         # Lecteurs miroir factices : aucune fiche par défaut (les tests du Lot 4
         # injectent les leurs) — le miroir réel n'est jamais touché ici.
         read_product=read_product or (lambda serial: None),
@@ -149,6 +168,8 @@ def make_web_env(
         organizations=organizations,
         accounts=accounts,
         sessions_repo=sessions_repo,
+        access_repo=access_repo,
+        sav_repo=sav_repo,
         services=services,
         organization=organization,
         account=account,

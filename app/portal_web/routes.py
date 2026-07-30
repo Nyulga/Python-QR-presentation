@@ -33,6 +33,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_request_id
 from app.core.templating import route_path, templates
 from app.domain.portal.entities import PasswordChangeOutcome, SessionContext
+from app.domain.portal.errors import SavRequestRejectedError
 from app.domain.portal.rules import ASSET_TYPE_BUNDLE, normalize_username
 from app.portal_web.composition import PortalWebServices, get_portal_web_services
 from app.portal_web.fiche import (
@@ -75,9 +76,15 @@ def _unavailable() -> PlainTextResponse:
 
 
 def _base_context(request: Request, title: str) -> dict:
-    """Contexte minimal attendu par ``base.html`` (chrome intranet désactivé)."""
+    """Contexte minimal attendu par ``base.html`` (chrome intranet désactivé).
+
+    Porte aussi ``sav_enabled`` (lot S8) : la navigation d'onglets partagée
+    n'affiche « Demande SAV » que si le canal est ouvert — sinon la route
+    répondrait 404 et le lien serait mort.
+    """
 
     return {
+        "sav_enabled": get_settings().portal_sav_enabled,
         "request": request,
         "title": title,
         "body_class": "public-product-page portal-page",
@@ -570,6 +577,233 @@ async def portal_delivery_note_detail_view(request: Request, serial: str) -> Res
     return templates.TemplateResponse(
         name="portal/delivery_note_detail.html", request=request, context=context
     )
+
+
+# ---------------------------------------------------------------------------
+# Canal d'entrée SAV (lot S8) — dépôt d'une demande par un client AUTHENTIFIÉ
+#
+# ⛔ Décision PO D9, la promesse centrale du lot : ce formulaire dépose une
+# demande dans une BOÎTE AUX LETTRES (base portail). Il ne crée aucun dossier
+# SAV, aucun numéro ``RMA-AAAA-XXXXXX``, et n'appelle AUCUNE route ni API de
+# l'intranet. C'est l'intranet qui viendra relever la boîte, puis un humain qui
+# décidera de convertir.
+#
+# Après dépôt (décision PO P-2), la page dit « Demande reçue » et RIEN de plus :
+# ni statut, ni numéro, ni historique. Le client ne doit rien apprendre de
+# l'organisation interne du SAV.
+#
+# ⚠️ C'est la SEULE surface de l'application publique qui accepte un fichier :
+# plafond de corps DÉDIÉ (``BodyLimitMiddleware(path_overrides=…)`` posé dans
+# ``app/public_main.py``), lecture BORNÉE fichier par fichier ici, et toutes les
+# validations de contenu dans le cas d'usage.
+# ---------------------------------------------------------------------------
+
+SAV_NO_PRODUCT_MESSAGE = (
+    "Aucun produit n'est rattaché à votre espace client pour le moment."
+)
+
+
+def _text_field(form, name: str) -> str:
+    """Valeur TEXTE d'un champ de formulaire multipart, ``""`` sinon.
+
+    Un client peut envoyer n'importe quel champ comme FICHIER : ``form.get()``
+    renverrait alors un ``UploadFile``, dont un ``str()`` naïf donnerait une
+    représentation Python (« <starlette.datastructures.UploadFile … > ») assez
+    courte pour passer les contrôles de longueur et finir stockée en base. On
+    n'accepte donc que les valeurs réellement textuelles.
+    """
+
+    value = form.get(name)
+    return value if isinstance(value, str) else ""
+
+
+def _sav_services() -> PortalWebServices | None:
+    """Services du portail si le canal SAV est OUVERT, ``None`` sinon.
+
+    Deux conditions, un seul résultat : portail configuré (comme toute route
+    ``/client*``) ET interrupteur ``APSYS_PORTAL_SAV_ENABLED`` à ON (brief §8 —
+    le PO décide QUAND ouvrir le canal). Canal fermé = 404 neutre, comme si la
+    fonctionnalité n'était pas déployée.
+    """
+
+    services = get_portal_web_services()
+    if services is None or not get_settings().portal_sav_enabled:
+        return None
+    return services
+
+
+def _render_sav(
+    request: Request,
+    settings: Settings,
+    services: PortalWebServices,
+    context_session: SessionContext,
+    *,
+    error: str | None = None,
+    received: bool = False,
+    status_code: int = 200,
+) -> Response:
+    """Rend le formulaire de dépôt (ou l'accusé « Demande reçue » seul).
+
+    Le sélecteur ne propose QUE les produits de l'entreprise du compte connecté,
+    désignés par leur identifiant OPAQUE — la série n'est jamais une clé
+    acceptée en entrée. Le rattachement est de toute façon REVÉRIFIÉ au POST à
+    partir de la session : ce sélecteur est une commodité, pas un contrôle.
+
+    ⚠️ La liste est COMPLÈTE, jamais tronquée : un client ne doit pas se voir
+    refuser une demande sur un produit qui lui appartient parce qu'il sort d'un
+    top-N silencieux. Le revers est déclaré dans la note de livraison : au-delà de
+    quelques centaines de produits, ce `<select>` devient lourd et un sélecteur
+    avec recherche serait nécessaire.
+    """
+
+    products = sorted(
+        services.assets.list_products(context_session.account.organization_id),
+        key=lambda row: row.normalized_serial,
+    )
+    context = _base_context(request, "Espace client - Demande SAV")
+    context.update(
+        active_tab="sav",
+        account_username=context_session.account.username_normalized,
+        csrf_form_token=session_csrf_token(
+            settings.secret_key, read_session_token(request, settings)
+        ),
+        products=[
+            {"portal_asset_id": row.portal_asset_id, "serial": row.normalized_serial}
+            for row in products
+        ],
+        max_photos=settings.portal_sav_max_photos,
+        max_photo_mb=settings.portal_sav_photo_max_bytes // (1024 * 1024),
+        error=error,
+        received=received,
+        no_product_message=SAV_NO_PRODUCT_MESSAGE if not products else None,
+    )
+    return templates.TemplateResponse(
+        name="portal/sav.html", request=request, context=context, status_code=status_code
+    )
+
+
+@router.get("/client/sav")
+async def portal_sav_form(request: Request) -> Response:
+    """Formulaire de demande SAV (session obligatoire ; 404 si canal fermé)."""
+
+    services = _sav_services()
+    if services is None:
+        return _unavailable()
+    settings = get_settings()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+    return _render_sav(
+        request,
+        settings,
+        services,
+        context_session,
+        received=request.query_params.get("recu") == "1",
+    )
+
+
+@router.post("/client/sav")
+async def portal_sav_submit(request: Request) -> Response:
+    """Dépose la demande : limiteurs → CSRF → lecture bornée → cas d'usage → PRG.
+
+    Aucune validation de contenu ici (SRP) : le cas d'usage
+    ``PortalSavRequestService.submit`` porte le rattachement, les bornes de
+    saisie, le quota et le contrôle des photos SUR LEUR CONTENU RÉEL. La seule
+    précaution prise ici est la LECTURE BORNÉE de chaque fichier — ne jamais
+    charger en mémoire un flux entrant sans plafond.
+    """
+
+    services = _sav_services()
+    if services is None:
+        return _unavailable()
+    settings = get_settings()
+    context_session = _current_context(request, services)
+    if context_session is None:
+        return _redirect_login()
+    if context_session.account.force_password_change:
+        return RedirectResponse("/client/password", status_code=303)
+
+    # Limiteurs AVANT toute lecture du corps (spec §11) : un martèlement ne doit
+    # pas même faire parser 37 Mo de multipart. Le refus ne dit ni le seuil ni
+    # le compteur, et ne contient aucune donnée saisie par le client.
+    if not (
+        services.sav_session_limiter.allow(context_session.session.token_hash)
+        and services.sav_ip_limiter.allow(client_ip(request))
+    ):
+        logger.info(
+            "Dépôt SAV portail rate-limité (compte id=%s).", context_session.account.id
+        )
+        return _render_sav(
+            request,
+            settings,
+            services,
+            context_session,
+            error=RATE_LIMIT_MESSAGE,
+            status_code=429,
+        )
+
+    form = await request.form()
+    token = read_session_token(request, settings)
+    if not session_csrf_ok(settings.secret_key, token, _text_field(form, "csrf_token")):
+        return _render_sav(
+            request,
+            settings,
+            services,
+            context_session,
+            error=CSRF_ERROR_MESSAGE,
+            status_code=403,
+        )
+
+    # LECTURE BORNÉE : au plus « plafond + 1 » octets par fichier. Le « + 1 »
+    # garde une photo pile au plafond distinguable d'une photo trop grosse, que
+    # le cas d'usage refusera. Les emplacements laissés vides par le navigateur
+    # sont ignorés (contenu nul), pas comptés comme des photos.
+    read_cap = settings.portal_sav_photo_max_bytes + 1
+    photos: list[tuple[bytes, str | None]] = []
+    for upload in form.getlist("photos"):
+        if not hasattr(upload, "read"):
+            continue
+        content = await upload.read(read_cap)
+        if content:
+            photos.append((content, getattr(upload, "filename", "") or None))
+
+    # ÉTANCHÉITÉ : le droit est résolu À PARTIR DE LA SESSION (organisation du
+    # compte connecté) — jamais à partir d'un identifiant seul. Un identifiant
+    # forcé, révoqué ou d'une AUTRE entreprise renvoie ``None``, indistinguable
+    # d'un identifiant inconnu.
+    ip_hash, user_agent_hash = client_fingerprints(request, settings)
+    access = services.assets.authorize_view(
+        context_session.account.organization_id,
+        _text_field(form, "portal_asset_id"),
+        account_id=context_session.account.id,
+        ip_hash=ip_hash,
+        user_agent_hash=user_agent_hash,
+        request_id=get_request_id(),
+    )
+
+    try:
+        services.sav_requests.submit(
+            context_session.account,
+            access,
+            contact_name=_text_field(form, "contact_name"),
+            contact_email=_text_field(form, "contact_email"),
+            contact_phone=_text_field(form, "contact_phone"),
+            problem=_text_field(form, "probleme"),
+            photos=photos,
+            ip_hash=ip_hash,
+            user_agent_hash=user_agent_hash,
+            request_id=get_request_id(),
+        )
+    except SavRequestRejectedError as exc:
+        return _render_sav(
+            request, settings, services, context_session, error=str(exc), status_code=200
+        )
+
+    # POST/Redirect/GET : « Demande reçue » et rien d'autre (P-2). Aucun
+    # identifiant de demande, aucun statut, aucun numéro dans l'URL ni la page.
+    return RedirectResponse("/client/sav?recu=1", status_code=303)
 
 
 # ---------------------------------------------------------------------------

@@ -63,6 +63,14 @@ class BodyLimitMiddleware:
     ``max_bytes`` : plafond en octets. Les requêtes sans corps (GET, HEAD…) ne
     sont pas affectées (aucun octet compté).
 
+    ``path_overrides`` (mission SAV lot S8) : plafonds PLUS ÉLEVÉS pour des
+    chemins nommément désignés, appliqués par préfixe exact ou sous-chemin
+    (``/client/sav`` couvre ``/client/sav`` et ``/client/sav/…``). Sert le seul
+    endroit de l'application PUBLIQUE qui accepte un upload — le dépôt d'une
+    demande SAV avec photos — sans relever le plafond global, qui doit rester
+    bas pour tout le reste de la surface publique. La correspondance la plus
+    LONGUE gagne (jamais d'ordre de déclaration implicite).
+
     ``log_events`` (durcissement C7 point 10) : journalise chaque 413 dans le
     mini-Sentry existant (``record_system_event``, table ``error_logs``,
     catégorie ``security``) avec méthode + route — regroupé par catégorie
@@ -73,18 +81,41 @@ class BodyLimitMiddleware:
     active explicitement ce paramètre.
     """
 
-    def __init__(self, app: ASGIApp, *, max_bytes: int, log_events: bool = False) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        max_bytes: int,
+        log_events: bool = False,
+        path_overrides: dict[str, int] | None = None,
+    ) -> None:
         self.app = app
         self.max_bytes = int(max_bytes)
         self.log_events = log_events
+        self.path_overrides = {
+            str(prefix): int(value) for prefix, value in (path_overrides or {}).items()
+        }
+
+    def limit_for(self, path: str) -> int:
+        """Plafond applicable à ce chemin (correspondance la plus LONGUE)."""
+        if not self.path_overrides:
+            return self.max_bytes
+        cleaned = str(path or "")
+        best_prefix = ""
+        for prefix in self.path_overrides:
+            if cleaned == prefix or cleaned.startswith(prefix + "/"):
+                if len(prefix) > len(best_prefix):
+                    best_prefix = prefix
+        return self.path_overrides[best_prefix] if best_prefix else self.max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        max_bytes = self.limit_for(str(scope.get("path", "") or ""))
         declared = _content_length(scope)
-        if declared is not None and declared > self.max_bytes:
+        if declared is not None and declared > max_bytes:
             await self._reject(scope, send)
             return
 
@@ -96,7 +127,7 @@ class BodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.max_bytes:
+                if seen > max_bytes:
                     raise _BodyTooLarge()
             return message
 

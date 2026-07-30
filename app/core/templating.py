@@ -173,6 +173,34 @@ def _load_bug_unresolved_count() -> int:
         return 0
 
 
+def _load_sav_demandes_pending_count() -> int:
+    """Nombre de demandes SAV NON TRAITÉES (statut ``nouvelle``) — badge du menu.
+
+    Décision PO P-3 (lot S8) : l'entrée « Demandes SAV » porte un compteur, sur
+    le MÊME motif que ``bug_unresolved_count`` ci-dessus. « Non traitée » =
+    statut ``nouvelle`` : dès qu'une demande est convertie en dossier (ou
+    annulée), elle sort du compteur.
+
+    Compte les demandes DÉJÀ RELEVÉES dans la base principale — pas celles qui
+    dorment encore dans la boîte portail : ce badge est rendu sur CHAQUE page, il
+    ne doit jamais interroger une seconde base. Sa fraîcheur vient de la relève
+    (boucle de fond toutes les ``portal_sav_intake_interval_minutes`` minutes, et
+    à l'ouverture de l'écran ``/sav/demandes``). Toute erreur retombe sur 0 : un
+    badge ne casse jamais un rendu.
+    """
+    try:
+        from app.core.database import SessionLocal
+        from app.domain.repositories.sav import SavRepository
+
+        db = SessionLocal()
+        try:
+            return SavRepository(db).count(statut="nouvelle")
+        finally:
+            db.close()
+    except Exception:
+        return 0
+
+
 def _load_legacy_pending_reports_count() -> int:
     """Signalements Legacy à traiter, pour le badge de menu (motif ``bug_unresolved_count``).
 
@@ -263,6 +291,16 @@ def render(request: Request, template_name: str, context: dict | None = None):
         base_context.setdefault("bug_unresolved_count", _load_bug_unresolved_count())
     else:
         base_context.setdefault("bug_unresolved_count", 0)
+    # Compteur du menu « Demandes SAV » (P-3, lot S8) : chargé UNIQUEMENT pour
+    # qui voit l'entrée (``rma.view``) — même conditionnement que le badge des
+    # bugs, donc aucune requête supplémentaire pour un rôle qui n'y a pas droit.
+    if "rma.view" in user_permissions:
+        base_context.setdefault(
+            "sav_demandes_pending_count", _load_sav_demandes_pending_count()
+        )
+    else:
+        base_context.setdefault("sav_demandes_pending_count", 0)
+
     # Badge « Corrections Legacy » : chargé UNIQUEMENT pour qui détient la
     # permission, comme le badge des bugs — pas de requête Legacy sur chaque page
     # rendue pour un rôle qui n'a rien à en faire.

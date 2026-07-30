@@ -232,11 +232,20 @@ async def portal_cache_headers_middleware(request: Request, call_next):
 
 
 # Durcissement C2 : plafond global de corps HTTP, EN DERNIER (middleware le plus
-# externe). L'app publique n'a AUCUN upload (QR, formulaire SAV, portail) → un
-# plafond bas suffit et coupe tôt tout corps anormalement gros.
+# externe). Le plafond GLOBAL reste bas (QR, recherche publique, connexion
+# portail : aucun corps volumineux légitime) et coupe tôt tout corps anormal.
 # `log_events` explicitement OMIS (défaut False, durcissement C7 point 10) :
 # l'app publique ne doit JAMAIS écrire dans la base principale (isolation F3).
-app.add_middleware(BodyLimitMiddleware, max_bytes=settings.public_max_request_body_bytes)
+#
+# EXCEPTION UNIQUE (mission SAV lot S8) : `POST /client/sav` est le seul endroit
+# de l'app publique où un tiers dépose du binaire (jusqu'à 4 photos de 8 Mo,
+# décision PO P-1). Il reçoit un plafond DÉDIÉ par `path_overrides` plutôt que
+# de relever le plafond global — le reste de la surface publique garde 1 Mo.
+app.add_middleware(
+    BodyLimitMiddleware,
+    max_bytes=settings.public_max_request_body_bytes,
+    path_overrides={"/client/sav": settings.portal_sav_max_request_body_bytes},
+)
 
 
 @app.exception_handler(Exception)

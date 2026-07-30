@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.50.0
+
+**feat(sav) : le client dépose sa demande de SAV depuis son espace portail —
+S8, dernier lot fonctionnel de la mission SAV.** UNE migration, **chaîne
+portail uniquement** (révision 0003 : 2 tables).
+
+Décision D9, tenue de bout en bout et verrouillée par test : **une demande
+client ne crée JAMAIS un dossier ni un numéro RMA** — elle arrive dans la boîte
+« Demandes SAV », et c'est un humain qui convertit.
+
+- **Le portail dépose** (`/client/sav`, compte authentifié obligatoire) dans la
+  base portail — boîte aux lettres. Étanchéité : le produit doit appartenir à
+  l'organisation du compte, vérifié en session, jamais depuis le formulaire.
+  Jusqu'à 4 photos de 8 Mo, format vérifié sur le **contenu réel**, lecture
+  bornée, quota 5/24 h par compte, rate-limit. Le client voit « Demande
+  reçue » **et rien d'autre**.
+- **L'intranet relève** (boucle de fond toutes les 5 min + à l'ouverture de
+  l'écran) et recopie dans la boîte principale. Aucune API du public vers
+  l'intranet : le geste part de l'intérieur. Relève **at-least-once** avec
+  déduplication : une demande ne peut ni se perdre en silence, ni se dupliquer
+  (prouvé sous 6 relèves concurrentes sur MariaDB réelle).
+- **Garde anti-double-conversion** (reportée de S7) : deux conversions
+  simultanées de la même demande donnent UN dossier (prouvé sous 8 threads).
+  Le test a d'ailleurs pris en flagrant délit une première version de la
+  garde — lecture non verrouillante sous REPEATABLE READ, 8 dossiers créés —
+  corrigée en rendant verrouillante la lecture qui décide.
+- **Compteur au menu** sur « Demandes SAV », interrupteur
+  `APSYS_PORTAL_SAV_ENABLED` (le canal peut rester fermé), aucun mail (lot
+  séparé).
+
+⚠️ **Déploiement — trois gestes obligatoires, dans cet ordre** :
+`portal-migrate upgrade` → **les deux `GRANT`** pour `apsys_portal_public` sur
+les nouvelles tables (**sans eux, l'application publique ENTIÈRE refuse de
+démarrer** — tables masquées dans `information_schema`, incident du
+2026-07-21 ; instructions dans `database/provisioning/01_create_accounts.sql.example`
+§7b) → `up -d`. Et passer le proxy DSM public à `client_max_body_size 40m;`
+(premier upload de la surface publique — à 1m, les photos meurent en 413 avant
+d'atteindre l'application).
+
 ## 1.49.0
 
 **feat(legacy) : signaler et corriger une ligne Legacy — et la correction

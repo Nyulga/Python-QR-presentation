@@ -47,3 +47,20 @@ class AccessNotFoundError(PortalDomainError):
 class ClientMappingNotFoundError(PortalDomainError):
     """Le rattachement client visé n'existe pas, est déjà inactif, ou
     appartient à une AUTRE entreprise (retrait d'un id inconnu)."""
+
+
+class SavRequestRejectedError(PortalDomainError):
+    """Dépôt d'une demande SAV client REFUSÉ (lot S8).
+
+    ⚠️ Exception à la note ci-dessus : ce refus-là EST rendu au client, parce
+    qu'un formulaire doit dire pourquoi il n'a pas abouti. Le message reste
+    donc GÉNÉRIQUE et n'apprend rien de l'organisation interne du SAV (décision
+    PO P-2) : « produit non rattaché à votre entreprise » et « produit inconnu »
+    portent volontairement le MÊME texte (anti-énumération, comme la recherche).
+    Le motif technique voyage à part, pour l'audit seulement.
+    """
+
+    def __init__(self, message: str, *, reason: str = "invalid") -> None:
+        #: motif TECHNIQUE, pour l'audit portail uniquement — jamais affiché.
+        self.reason = reason
+        super().__init__(message)

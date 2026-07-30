@@ -150,6 +150,11 @@ _PROTECTED_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/client/assets/00000000-0000-4000-8000-000000000000"),
     ("GET", "/client/password"),
     ("POST", "/client/password"),
+    # Canal SAV client (lot S8) : le dépôt d'une demande exige une session
+    # portail valide — c'est la décision D9 (canal AUTHENTIFIÉ, pas de
+    # formulaire public anonyme).
+    ("GET", "/client/sav"),
+    ("POST", "/client/sav"),
 )
 
 
