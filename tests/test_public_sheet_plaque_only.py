@@ -82,6 +82,24 @@ def test_renders_without_payload_key():
     assert "Plaque signalétique" in html
 
 
+def test_content_container_keeps_its_stacking_above_the_hero_arc():
+    """ANO-5 — le conteneur de contenu doit porter ``position:relative;z-index:2``.
+
+    L'arc décoratif du hero est ``position:absolute; bottom:-90px`` : il descend de
+    90 px dans la zone de contenu, qui ne commence qu'à 40 px. Sans empilement sur
+    le conteneur, l'arc peignait par-dessus les 50 px du haut de la plaque, soit son
+    bandeau de titre entier (recouvrement mesuré : 50 px, identique en 375 px et en
+    1280 px). Les enfants du hero portent déjà ce même empilement.
+
+    LIMITE : ce test ne prouve PAS que l'affichage est correct — il ne mesure rien.
+    Il garantit seulement qu'une régression future qui retirerait l'attribut sera vue.
+    La preuve visuelle est la mesure navigateur (``getBoundingClientRect`` +
+    ``elementFromPoint``) consignée dans ``docs/ai/NOTE_LIVRAISON_LOT_D.md``.
+    """
+    html = _render(_product(with_payload=True))
+    assert "display:grid;gap:30px;position:relative;z-index:2;" in html
+
+
 def test_media_and_sav_blocks_still_render():
     assets = {
         "photo": {"url": "/p.jpg", "title": "Photo"},
