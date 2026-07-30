@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.47.1
+
+**fix(fiche publique) : la plaque signalétique n'est plus rognée en haut (ANO-5).**
+Aucune migration.
+
+Défaut constaté en recette v1.43.0 (ligne H2), identique sur mobile et sur PC :
+le bandeau de titre « Plaque signalétique » était invisible. Ce n'était pas un
+rognage mais un **recouvrement** : l'arc décoratif du hero descend de 90 px dans
+la zone de contenu, qui ne commence qu'à 40 px — il peignait par-dessus les
+50 premiers pixels de la plaque, soit son bandeau entier, quelle que soit la
+largeur d'écran.
+
+- **Correctif d'une ligne** : le conteneur de contenu reçoit l'empilement que
+  les enfants du hero portaient déjà (`position:relative;z-index:2`).
+- **Le dessin validé est préservé** : l'arc n'a pas bougé d'un pixel, la courbe
+  crème et le filet doré habillent toujours la transition — seul l'ordre de
+  peinture change. Mesuré au pixel avant/après, en 375 px et en 1280 px.
+- La fiche **interne** est inchangée, prouvé octet à octet (même gabarit,
+  branche distincte).
+
 ## 1.47.0
 
 **feat(logistique) : la packing list porte un code lisible par machine, et devient
