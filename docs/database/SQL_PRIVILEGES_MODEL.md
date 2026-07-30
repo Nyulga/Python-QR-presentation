@@ -14,8 +14,8 @@ explicitement (service `migrate` / `mirror-migrate`).
 | `apsys_qr_public_reader` | Application publique (`apsys-qr-public`) | miroir | `SELECT` uniquement |
 | `apsys_qr_archive_admin` | Services `archive-setup` / `archive-restore` | principale + archive + restore | `SELECT, TRIGGER` sur `apsys_qr` ; `SELECT, INSERT, CREATE, ALTER, INDEX` sur `apsys_qr_archive` ; droits de restauration sur `apsys_qr_restored` |
 | `apsys_qr_backup` | Service `apsys-backup` (dump SQL quotidien) | principale + archive + miroir + portail + legacy | `SELECT` sur les cinq bases — **aucun DDL, aucune écriture** |
-| `apsys_portal_public` | Application publique (`apsys-qr-public`) — portail client | portail | Moindre privilège **par table** : `SELECT` organisations/comptes/droits ; `SELECT, UPDATE` comptes ; `SELECT, INSERT, UPDATE, DELETE` sessions ; `INSERT` seul sur l'audit ; `SELECT` sur `alembic_version` (validation de schéma au boot) — **aucun DDL, aucun accès principale/miroir** |
-| `apsys_portal_admin` | Intranet (`apsys-qr`) — section « Accès clients » (superadmin) | portail | `SELECT, INSERT, UPDATE, DELETE` sur la base portail — **aucun DDL** |
+| `apsys_portal_public` | Application publique (`apsys-qr-public`) — portail client | portail | Moindre privilège **par table** : `SELECT` organisations/droits ; `SELECT, UPDATE` comptes ; `SELECT, INSERT, UPDATE, DELETE` sessions ; `INSERT` seul sur l'audit ; **`SELECT, INSERT` sur `portal_sav_requests` et `INSERT` seul sur `portal_sav_request_photos`** (canal SAV client, lot S8) ; `SELECT` sur `alembic_version` (validation de schéma au boot) — **aucun DDL, aucun accès principale/miroir** |
+| `apsys_portal_admin` | Intranet (`apsys-qr`) — section « Accès clients » (superadmin) + **relève des demandes SAV client** (lot S8) | portail | `SELECT, INSERT, UPDATE, DELETE` sur la base portail — **aucun DDL** |
 | `apsys_portal_migrator` | Service `portal-migrate` | portail | DDL complet + DML sur la base portail uniquement (identifiants via `.env.portal-migrate`) |
 | `apsys_legacy_app` | Intranet (`apsys-qr`) — import + consultation Legacy (mission « import/export ») | legacy | `SELECT, INSERT, UPDATE, DELETE` sur la base Legacy — **aucun DDL**. INTRANET UNIQUEMENT : l'application publique n'y accède jamais, un seul compte applicatif suffit |
 | `apsys_legacy_migrator` | Service `legacy-migrate` | legacy | DDL complet + DML sur la base Legacy uniquement (identifiants via `.env.legacy-migrate`) |
@@ -48,6 +48,13 @@ explicitement (service `migrate` / `mirror-migrate`).
    ni toucher aux droits d'accès (`portal_asset_access` en lecture seule) : ces
    écritures passent exclusivement par l'intranet (`apsys_portal_admin`).
    L'audit portail est append-only côté public (`INSERT` sans `SELECT`).
+   **Canal SAV client (lot S8)** : la base portail sert de BOÎTE AUX LETTRES —
+   le public y DÉPOSE une demande (`INSERT` sur `portal_sav_requests`, plus
+   `SELECT` pour compter son quota quotidien) et ses photos (`INSERT` seul :
+   il ne relit jamais ce qu'il a déposé, décision PO P-2). La RELÈVE vers
+   `demandes_sav` (base principale) et le marquage `collected` sont faits par
+   l'**intranet** avec `apsys_portal_admin` : aucune requête ne va du public
+   vers l'intranet, et le public ne reçoit AUCUN droit sur la base principale.
 7. **Angle mort des grants par table** : pour un compte dont TOUS les droits
    sont posés table par table (à ce jour, seul `apsys_portal_public` —
    les autres comptes ont des grants par base, non concernés), MariaDB masque

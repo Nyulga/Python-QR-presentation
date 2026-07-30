@@ -86,6 +86,18 @@ GRANT SELECT, UPDATE ON apsys_qr_portal.portal_accounts TO 'apsys_portal_public'
 GRANT SELECT, INSERT, UPDATE, DELETE ON apsys_qr_portal.portal_sessions TO 'apsys_portal_public'@'%';
 GRANT SELECT ON apsys_qr_portal.portal_asset_access TO 'apsys_portal_public'@'%';
 GRANT INSERT ON apsys_qr_portal.portal_audit_logs TO 'apsys_portal_public'@'%';
+--     Canal SAV client (mission SAV lot S8, migration portail 0003) : le
+--     portail DÉPOSE une demande (INSERT) et compte les demandes déjà déposées
+--     par le compte sur 24 h pour appliquer son quota (SELECT) ; il ne relit
+--     JAMAIS une photo déposée (décision PO P-2 : « Demande reçue » et rien
+--     d'autre), d'où INSERT SEUL sur les photos — même patron append-only que
+--     portal_audit_logs. Aucun UPDATE ni DELETE : la RELÈVE et le marquage
+--     `collected` sont faits par l'INTRANET (apsys_portal_admin, §7c).
+--     ⚠️ Ces deux tables figurent dans REQUIRED_PORTAL_TABLES : SANS ces deux
+--     GRANT, MariaDB les masque dans information_schema pour ce compte à droits
+--     par table et l'application PUBLIQUE REFUSE DE DÉMARRER (leçon 2026-07-21).
+GRANT SELECT, INSERT ON apsys_qr_portal.portal_sav_requests TO 'apsys_portal_public'@'%';
+GRANT INSERT ON apsys_qr_portal.portal_sav_request_photos TO 'apsys_portal_public'@'%';
 -- alembic_version : indispensable à la validation de schéma au démarrage
 -- (app/core/schema_validation.py lit information_schema.tables puis
 -- version_num). Sans ce grant, MariaDB masque la table dans

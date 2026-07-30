@@ -377,12 +377,19 @@ métier), ou il laisse passer plus que l'application n'accepte.
       de conf nginx associé → `client_max_body_size 100m;` (= le plafond
       applicatif intranet, qui doit dépasser le plus gros upload légitime : vidéo
       d'asset public 80 Mo, import Legacy 30 Mo, PDF procédure 20 Mo, photo 8 Mo).
-- [ ] **Règle publique** (`<domaine-public>` → `localhost:8081`) : l'app publique
-      n'a **aucun upload** → `client_max_body_size 1m;` (aligné sur
-      `APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES`), coupe tôt tout corps anormal.
+- [ ] **Règle publique** (`<domaine-public>` → `localhost:8081`) : depuis le lot
+      SAV **S8**, l'app publique a **un seul upload** — le dépôt d'une demande de
+      SAV depuis l'espace client (`POST /client/sav`, jusqu'à 4 photos de 8 Mo).
+      → `client_max_body_size 40m;` (doit être ≥
+      `APSYS_PORTAL_SAV_MAX_REQUEST_BODY_BYTES`, défaut **37 Mo**).
+      ⚠️ Laisser `1m` ici FAIT ÉCHOUER le dépôt : le client reçoit un 413 **du
+      proxy**, sans message métier, et la demande n'arrive jamais. L'application,
+      elle, plafonne déjà par route : 1 Mo partout
+      (`APSYS_PUBLIC_MAX_REQUEST_BODY_BYTES`) **sauf** `/client/sav`.
 - [ ] Après changement : rejouer un import Legacy réel (classeur de recette) et un
-      upload de photo depuis l'APK → doivent **passer** ; un fichier volontairement
-      trop gros → **413 propre** (JSON côté API, page côté web).
+      upload de photo depuis l'APK → doivent **passer** ; un dépôt SAV portail avec
+      4 photos réelles → doit **passer** ; un fichier volontairement trop gros →
+      **413 propre** (JSON côté API, page côté web).
 
 > Repère réseau (exemple, **jamais l'IP réelle du NAS**) : si un proxy amont
 > ré-écrit vers le NAS, il pointe une adresse LAN du type `192.168.0.10` — valeur

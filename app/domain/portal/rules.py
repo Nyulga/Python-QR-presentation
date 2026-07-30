@@ -68,9 +68,64 @@ EVENT_ASSET_AUTO_GRANT_AMBIGUOUS = "asset_access.auto_grant_ambiguous"
 # l'auto-grant tracera les droits qu'elle produit à la synchro suivante.
 EVENT_CLIENT_MAPPING_ADDED = "client_mapping.added"
 EVENT_CLIENT_MAPPING_REMOVED = "client_mapping.removed"
+# Canal SAV client (lot S8). ``sav_request.submitted`` = dépôt accepté ;
+# ``sav_request.denied`` = refus (produit non rattaché, quota, photo invalide) —
+# jamais le motif détaillé côté client, seulement dans l'audit.
+EVENT_SAV_REQUEST_SUBMITTED = "sav_request.submitted"
+EVENT_SAV_REQUEST_DENIED = "sav_request.denied"
 
 OUTCOME_SUCCESS = "success"
 OUTCOME_DENIED = "denied"
+
+# --- Canal SAV client : états de RELÈVE (colonne ``collect_state``) ---------
+# ⛔ D9 : ce vocabulaire décrit UNIQUEMENT le transit portail → intranet. Il ne
+# décrit AUCUN avancement métier (pas de « en cours », pas de « réparé ») : le
+# cycle de vie d'un dossier SAV commence à la conversion, décidée par un humain.
+COLLECT_STATE_PENDING = "pending"
+COLLECT_STATE_COLLECTED = "collected"
+COLLECT_STATES: tuple[str, ...] = (COLLECT_STATE_PENDING, COLLECT_STATE_COLLECTED)
+
+# Nom de fichier fourni par un TIERS : on ne garde que la feuille du chemin
+# (``/`` comme ``\``, pour ne pas dépendre de l'OS) et un jeu de caractères
+# borné. Le contenu vivant en base, aucune traversée de répertoire n'est
+# possible par construction ; ce nettoyage protège les usages d'AFFICHAGE et
+# d'en-tête ``Content-Disposition`` (injection de CR/LF, guillemets, ``..``).
+_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9._-]+")
+
+# Coordonnées de contact d'une demande SAV client. MÊMES expressions que le
+# formulaire historique ``app/web/routes/sav.py`` (RFC 5321 pratique) : la
+# demande sera recopiée telle quelle dans ``demandes_sav``, elle doit donc
+# passer les mêmes contrôles — sinon le portail accepterait une saisie que
+# l'intranet refuse.
+_CONTACT_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
+_CONTACT_PHONE_RE = re.compile(r"[0-9 +().\-]{0,50}")
+
+
+def is_valid_contact_email(value: str) -> bool:
+    """Adresse de contact acceptable pour une demande SAV (déjà trimée)."""
+
+    return bool(_CONTACT_EMAIL_RE.fullmatch(value))
+
+
+def is_valid_contact_phone(value: str) -> bool:
+    """Téléphone de contact acceptable (vide = accepté, la colonne est nullable)."""
+
+    return bool(_CONTACT_PHONE_RE.fullmatch(value))
+
+
+def sanitize_upload_filename(raw: object, *, max_length: int = 200) -> str | None:
+    """Nom de fichier ASSAINI, ou ``None`` s'il ne reste rien d'exploitable.
+
+    Même règle que ``app.application.rma.attachments._clean_filename`` (dossiers
+    SAV) : chemin retiré, caractères hors ``[A-Za-z0-9._-]`` remplacés par un
+    tiret, tirets de bord retirés, longueur bornée. Le nom nettoyé n'est JAMAIS
+    réutilisé tel quel comme chemin — il ne sert qu'à l'affichage et à
+    ``filename*=UTF-8''…`` (lui-même ré-encodé par ``quote``).
+    """
+
+    leaf = str(raw or "").split("/")[-1].split("\\")[-1].strip()
+    cleaned = _UNSAFE_FILENAME_CHARS.sub("-", leaf).strip("-.")
+    return cleaned[:max_length] or None
 
 # Identifiant client : minuscules/chiffres + . _ - , 3 à 100 caractères,
 # commence par un alphanumérique. Normalisé AVANT validation.

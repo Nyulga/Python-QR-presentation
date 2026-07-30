@@ -127,6 +127,44 @@ class Settings(BaseSettings):
     portal_session_inactivity_seconds: int = 30 * 60
     portal_session_absolute_seconds: int = 8 * 60 * 60
     # ------------------------------------------------------------------
+    # Canal d'entrée SAV du portail client (mission SAV/RMA, lot S8).
+    # Un client AUTHENTIFIÉ dépose une demande sur un produit de SON
+    # entreprise ; l'intranet la relève et la recopie dans ``demandes_sav``.
+    # ⛔ Décision PO D9 : le dépôt ne crée JAMAIS de dossier ni de numéro RMA.
+    #
+    # ``portal_sav_enabled`` est l'interrupteur demandé par le PO (brief §8) :
+    # le lot est livré FONCTIONNEL (défaut True) ; poser
+    # ``APSYS_PORTAL_SAV_ENABLED=false`` éteint le canal — les routes
+    # ``/client/sav`` répondent alors 404, comme si la fonctionnalité n'était
+    # pas déployée, sans toucher au reste du portail.
+    # ------------------------------------------------------------------
+    portal_sav_enabled: bool = True
+    # Photos (décision PO P-1) : plusieurs par demande, plafonds ci-dessous.
+    # 8 Mo est aligné sur ``rma_attachment_max_bytes`` (une photo de dossier
+    # SAV) : ce sont les mêmes images, elles finiront dans la même table.
+    portal_sav_max_photos: int = 4
+    portal_sav_photo_max_bytes: int = 8 * 1024 * 1024
+    # ⚠️ Plafond de corps HTTP DÉDIÉ à ``POST /client/sav`` : le plafond global
+    # de l'app publique (``public_max_request_body_bytes``, 1 Mo) est calibré
+    # « aucun upload » et couperait 4 photos de 8 Mo en 413. Marge de 10 % pour
+    # l'enrobage multipart (frontières, en-têtes, champs texte).
+    # Le reverse proxy NAS doit poser un ``client_max_body_size`` au moins égal
+    # (cf. docs/PROD_CHECKLIST.md §10.1) — sinon le refus vient de lui, en amont.
+    portal_sav_max_request_body_bytes: int = 37 * 1024 * 1024
+    # Quota par COMPTE sur 24 h glissantes (compté en base : survit au
+    # redémarrage du conteneur), doublé d'un rate-limit en mémoire par session
+    # et par IP (même patron que les autres surfaces du portail).
+    portal_sav_daily_quota_per_account: int = 5
+    portal_sav_session_attempts: int = 5
+    portal_sav_session_window_seconds: int = 10 * 60
+    portal_sav_ip_attempts: int = 10
+    portal_sav_ip_window_seconds: int = 10 * 60
+    # Relève intranet : taille du lot traité par passage et période de la boucle
+    # de fond. 0 (ou négatif) sur l'intervalle = boucle de fond DÉSACTIVÉE (la
+    # relève à l'ouverture de l'écran ``/sav/demandes`` reste active).
+    portal_sav_intake_batch_size: int = 50
+    portal_sav_intake_interval_minutes: float = 5.0
+    # ------------------------------------------------------------------
     # Base LEGACY (mission « import/export », Lot 4B) : base MariaDB DÉDIÉE
     # apsys_qr_legacy hébergeant l'HISTORIQUE des anciens numéros de série
     # (fichiers Excel importés), séparée de la principale, du miroir et du

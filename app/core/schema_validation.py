@@ -102,6 +102,16 @@ REQUIRED_MIRROR_TABLES: frozenset[str] = frozenset(
 # échouer à tort la validation de schéma au démarrage de l'app publique. Le
 # contrôle de révision (alembic_version, désormais SELECT-able par le public)
 # suffit à garantir que la migration 0002 est bien appliquée.
+#
+# ``portal_sav_requests`` / ``portal_sav_request_photos`` (migration 0003,
+# mission SAV/RMA lot S8) SONT exigées, à l'inverse : elles sont ÉCRITES par
+# l'application publique (dépôt d'une demande de SAV depuis l'espace client) et
+# reçoivent donc un GRANT explicite pour ``apsys_portal_public``
+# (``SELECT, INSERT`` sur la demande — le SELECT sert le quota par compte —,
+# ``INSERT`` seul sur les photos, même patron append-only que
+# ``portal_audit_logs``). Les deux vont ENSEMBLE : exiger l'une sans son GRANT
+# recréerait l'angle mort du 2026-07-21 et bloquerait le démarrage public. Cf.
+# ``database/provisioning/01_create_accounts.sql.example`` §7b.
 REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
     {
         "portal_organizations",
@@ -109,6 +119,8 @@ REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
         "portal_sessions",
         "portal_asset_access",
         "portal_audit_logs",
+        "portal_sav_requests",
+        "portal_sav_request_photos",
     }
 )
 

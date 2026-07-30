@@ -32,14 +32,19 @@ async def _echo(request):
     return PlainTextResponse(f"got {len(body)}")
 
 
-def _limited_app(max_bytes: int) -> Starlette:
+def _limited_app(max_bytes: int, path_overrides: dict[str, int] | None = None) -> Starlette:
     app = Starlette(
         routes=[
             Route("/echo", _echo, methods=["POST"]),
             Route("/api/echo", _echo, methods=["POST"]),
+            Route("/client/sav", _echo, methods=["POST"]),
+            Route("/client/sav/detail", _echo, methods=["POST"]),
+            Route("/client/savoir", _echo, methods=["POST"]),
         ]
     )
-    app.add_middleware(BodyLimitMiddleware, max_bytes=max_bytes)
+    app.add_middleware(
+        BodyLimitMiddleware, max_bytes=max_bytes, path_overrides=path_overrides
+    )
     return app
 
 
@@ -63,6 +68,59 @@ def test_body_under_cap_passes():
     resp = client.post("/echo", content=b"x" * 500)
     assert resp.status_code == 200
     assert resp.text == "got 500"
+
+
+def test_path_override_releve_le_plafond_pour_le_seul_chemin_designe():
+    """Lot S8 : ``POST /client/sav`` est le SEUL upload de l'app publique.
+
+    Il reçoit un plafond DÉDIÉ (4 photos × 8 Mo) sans que le plafond global de la
+    surface publique — calibré « aucun upload » — soit relevé pour autant.
+    """
+    client = TestClient(_limited_app(1000, {"/client/sav": 5000}))
+    # Le chemin désigné accepte au-delà du plafond global…
+    assert client.post("/client/sav", content=b"x" * 3000).status_code == 200
+    # …et ses sous-chemins aussi (préfixe de segment)…
+    assert client.post("/client/sav/detail", content=b"x" * 3000).status_code == 200
+    # …mais il garde SON propre plafond.
+    assert client.post("/client/sav", content=b"x" * 6000).status_code == 413
+    # Tout le reste reste au plafond global, y compris un chemin dont le nom
+    # COMMENCE par la même chaîne sans être un sous-chemin (« /client/savoir »).
+    assert client.post("/echo", content=b"x" * 3000).status_code == 413
+    assert client.post("/client/savoir", content=b"x" * 3000).status_code == 413
+
+
+def test_path_override_compte_aussi_le_flux_reel():
+    """Le plafond dédié borne le FLUX, pas seulement le ``Content-Length``."""
+
+    def stream():
+        for _ in range(60):
+            yield b"x" * 100  # 6000 octets, en morceaux, sans Content-Length
+
+    client = TestClient(_limited_app(1000, {"/client/sav": 5000}))
+    assert client.post("/client/sav", content=stream()).status_code == 413
+
+
+def test_app_publique_pose_le_plafond_dedie_du_depot_sav():
+    """Le câblage réel : ``app.public_main`` déclare bien l'exception /client/sav."""
+    from app.core.body_limit import BodyLimitMiddleware as Middleware
+
+    public_main = importlib.import_module("app.public_main")
+    settings = get_settings()
+    declared = [
+        middleware
+        for middleware in public_main.app.user_middleware
+        if middleware.cls is Middleware
+    ]
+    assert declared, "BodyLimitMiddleware absent de l'app publique"
+    overrides = declared[0].kwargs["path_overrides"]
+    assert overrides == {"/client/sav": settings.portal_sav_max_request_body_bytes}
+    # Le plafond dédié doit tenir 4 photos de 8 Mo + l'enrobage multipart.
+    assert (
+        settings.portal_sav_max_request_body_bytes
+        > settings.portal_sav_max_photos * settings.portal_sav_photo_max_bytes
+    )
+    # …et le plafond GLOBAL de l'app publique reste bas.
+    assert settings.public_max_request_body_bytes <= 1 * 1024 * 1024
 
 
 def test_chunked_body_without_content_length_rejected():

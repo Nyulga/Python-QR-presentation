@@ -38,6 +38,12 @@ from app.application.rma.items import (
     remove_item,
 )
 from app.application.rma.mobile import add_mobile_item, create_mobile_case_with_item
+from app.application.rma.portal_intake import (
+    PortalIntakeSummary,
+    collect_portal_sav_requests,
+    run_portal_sav_intake_once,
+    transfer_portal_photos_to_case,
+)
 from app.application.rma.public_token import (
     record_label_printed,
     regenerate_public_token,
@@ -45,6 +51,7 @@ from app.application.rma.public_token import (
 )
 
 __all__ = [
+    "PortalIntakeSummary",
     "add_attachment",
     "add_comment",
     "add_item",
@@ -52,6 +59,7 @@ __all__ = [
     "assign_case",
     "cancel_case",
     "close_case",
+    "collect_portal_sav_requests",
     "convert_demande_to_case",
     "create_case",
     "create_mobile_case_with_item",
@@ -64,6 +72,8 @@ __all__ = [
     "remove_item",
     "reopen_case",
     "revoke_public_token",
+    "run_portal_sav_intake_once",
+    "transfer_portal_photos_to_case",
     "transition_status",
     "update_case",
 ]

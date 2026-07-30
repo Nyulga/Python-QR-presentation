@@ -1,0 +1,95 @@
+{# =========================================================================
+   Portail client — DÉPÔT D'UNE DEMANDE SAV (/client/sav), session obligatoire.
+   Lot S8.
+
+   ⛔ Décision PO D9 + P-2 : cette page dépose une demande dans une boîte aux
+   lettres. APRÈS DÉPÔT ELLE N'AFFICHE QUE « Demande reçue » — jamais un statut,
+   jamais un numéro de dossier, jamais un historique d'avancement. Ne pas y
+   ajouter de suivi : le client ne doit rien apprendre de l'organisation
+   interne du SAV.
+
+   Contexte : products (liste [{portal_asset_id, serial}] — identifiants
+   OPAQUES, la série n'est jamais une clé acceptée en entrée), max_photos,
+   max_photo_mb, csrf_form_token (jeton lié à la session), error, received,
+   no_product_message, sav_enabled.
+   ========================================================================= #}
+{% extends "base.html" %}
+{% import "portal/_nav.html" as nav %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/pages/public.css?v=2.0.2">
+<link rel="stylesheet" href="/static/css/pages/portal-catalog.css?v=1.1.0">
+{% endblock %}
+
+{% block content %}
+<main class="shell public-product-shell public-home-shell">
+  <section class="public-product-panel">
+    <article class="product-sheet">
+      <header class="product-hero">
+        <div class="product-hero-top">
+          <img class="public-product-logo" src="/static/icons/innled-logo-white.png" alt="Innled">
+          <span class="product-version-badge">v{{ app_version }}</span>
+        </div>
+        <p class="product-kicker">ESPACE CLIENT</p>
+        <h1>Demande de SAV</h1>
+      </header>
+
+      {{ nav.portal_nav("sav", sav_enabled) }}
+
+      <div class="product-sheet-body">
+        {% if received %}
+          {# P-2 : « Demande reçue », et RIEN de plus. #}
+          <p class="alert success public-search-feedback">Demande re&ccedil;ue.</p>
+          <p class="muted public-search-help">
+            Notre service technique la prendra en charge. Vous serez recontact&eacute;
+            par votre interlocuteur habituel.
+          </p>
+        {% endif %}
+        {% if error %}
+          <p class="alert error public-search-feedback">{{ error }}</p>
+        {% endif %}
+
+        {% if no_product_message %}
+          <p class="alert error public-search-feedback">{{ no_product_message }}</p>
+        {% else %}
+        <form class="public-search-form" method="post" action="/client/sav"
+              enctype="multipart/form-data" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="{{ csrf_form_token }}">
+
+          <label for="sav-product">Produit concern&eacute;</label>
+          <select id="sav-product" name="portal_asset_id" required>
+            <option value="">&mdash; Choisissez un produit &mdash;</option>
+            {% for product in products %}
+              <option value="{{ product.portal_asset_id }}">{{ product.serial }}</option>
+            {% endfor %}
+          </select>
+
+          <label for="sav-nom">Votre nom</label>
+          <input id="sav-nom" name="contact_name" maxlength="150" required>
+
+          <label for="sav-email">Votre adresse e-mail</label>
+          <input id="sav-email" name="contact_email" type="email" maxlength="190" required>
+
+          <label for="sav-tel">Votre t&eacute;l&eacute;phone (facultatif)</label>
+          <input id="sav-tel" name="contact_phone" maxlength="50">
+
+          <label for="sav-probleme">D&eacute;crivez le probl&egrave;me</label>
+          <textarea id="sav-probleme" name="probleme" rows="6" minlength="10"
+                    maxlength="2000" required></textarea>
+
+          <label for="sav-photos">
+            Photos (facultatif &mdash; {{ max_photos }} au maximum, {{ max_photo_mb }} Mo chacune)
+          </label>
+          <input id="sav-photos" name="photos" type="file" accept="image/*" multiple>
+
+          <button class="btn public-search-button" type="submit">Envoyer la demande</button>
+        </form>
+        <p class="muted public-search-help">
+          Seuls les produits rattach&eacute;s &agrave; votre entreprise peuvent faire
+          l'objet d'une demande.
+        </p>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+</main>
+{% endblock %}

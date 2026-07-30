@@ -114,6 +114,12 @@ async def lifespan(app: FastAPI):
     tasks = [asyncio.create_task(_mirror_sync_loop())]
     if settings.backup_watchdog_max_age_hours > 0:
         tasks.append(asyncio.create_task(_backup_watchdog_loop()))
+    # Releve de la boite aux lettres SAV du portail (lot S8). Second declencheur
+    # de la MEME releve idempotente que l'ouverture de /sav/demandes : sans lui,
+    # le compteur du menu (P-3) resterait muet pour qui n'ouvre jamais l'ecran.
+    # Intervalle <= 0 = boucle DESACTIVEE (la releve a l'ecran suffit alors).
+    if settings.portal_sav_intake_interval_minutes > 0:
+        tasks.append(asyncio.create_task(_portal_sav_intake_loop()))
     yield
     for task in tasks:
         task.cancel()
@@ -265,6 +271,29 @@ async def _mirror_sync_loop() -> None:
     await asyncio.sleep(60)
     while True:
         await asyncio.to_thread(_run_mirror_sync_once)
+        await asyncio.sleep(interval_seconds)
+
+
+async def _portal_sav_intake_loop() -> None:
+    """Releve periodiquement la boite aux lettres SAV du portail (lot S8).
+
+    ⛔ D9 : relever une boite n'est PAS creer un dossier. Cette boucle recopie
+    des demandes client dans ``demandes_sav`` au statut ``nouvelle`` ; aucun
+    ``RmaCase`` n'est jamais cree ici (verrouille par un test explicite).
+
+    Meme cas d'usage IDEMPOTENT que l'ouverture de l'ecran ``/sav/demandes`` :
+    les deux declencheurs peuvent tomber en meme temps sans rien dupliquer (le
+    verrou de ligne cote portail les serialise). Portail non configure = passage
+    a vide silencieux. Plancher a 60 s pour ne jamais boucler serre.
+    """
+    from app.application.rma.portal_intake import run_portal_sav_intake_once
+
+    interval_seconds = max(60, int(settings.portal_sav_intake_interval_minutes * 60))
+    # Premier passage apres 60 s : laisse le demarrage se terminer (validation de
+    # schema, pool de connexions) avant de solliciter deux bases.
+    await asyncio.sleep(60)
+    while True:
+        await asyncio.to_thread(run_portal_sav_intake_once)
         await asyncio.sleep(interval_seconds)
 
 

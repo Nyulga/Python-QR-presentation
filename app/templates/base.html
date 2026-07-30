@@ -96,12 +96,17 @@
               </span>
               <span>{{ ui_edit("nav.rma", "SAV") }}</span>
             </a>
-            {# Lot S3b : demandes du formulaire public /sav, à convertir en dossiers. #}
+            {# Lot S3b : demandes client, à convertir en dossiers (lot S8 : le
+               canal d'entrée est l'espace client authentifié). Le compteur suit
+               le motif de bug_unresolved_count ci-dessous. #}
             <a href="/sav/demandes" class="nav-item {% if request.url.path.startswith('/sav/demandes') %}active{% endif %}">
               <span class="nav-icon" aria-hidden="true">
                 <span class="material-symbols-rounded">inbox</span>
               </span>
               <span>{{ ui_edit("nav.rma_demandes", "Demandes SAV") }}</span>
+              {% if sav_demandes_pending_count > 0 %}
+                <span class="nav-badge-count" aria-label="{{ sav_demandes_pending_count }} demande(s) SAV non traitee(s)">{{ sav_demandes_pending_count }}</span>
+              {% endif %}
             </a>
             {% endif %}
 

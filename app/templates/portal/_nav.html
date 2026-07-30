@@ -1,11 +1,18 @@
 {# =========================================================================
    Portail client — navigation d'onglets partagée (home / products /
-   delivery_notes). Lot 4. ``active`` = "home" | "products" | "delivery_notes".
+   delivery_notes / sav). Lot 4, étendu au lot S8.
+   ``active`` = "home" | "products" | "delivery_notes" | "sav".
+   L'onglet « Demande SAV » n'apparaît que si ``sav_enabled`` est vrai
+   (interrupteur APSYS_PORTAL_SAV_ENABLED, injecté par les routes /client*) :
+   canal fermé = 404 sur la route, donc jamais de lien mort dans le menu.
    ========================================================================= #}
-{% macro portal_nav(active) %}
+{% macro portal_nav(active, sav_enabled=False) %}
 <nav class="portal-nav" aria-label="Espace client">
   <a href="/client" class="portal-nav-link{{ ' active' if active == 'home' else '' }}">Accueil</a>
   <a href="/client/products" class="portal-nav-link{{ ' active' if active == 'products' else '' }}">Produits</a>
   <a href="/client/delivery-notes" class="portal-nav-link{{ ' active' if active == 'delivery_notes' else '' }}">Packing lists</a>
+  {% if sav_enabled %}
+  <a href="/client/sav" class="portal-nav-link{{ ' active' if active == 'sav' else '' }}">Demande SAV</a>
+  {% endif %}
 </nav>
 {% endmacro %}

@@ -11,9 +11,11 @@
   <div class="ds-ph">
     <div>
       <p>
-        Demandes reçues par le formulaire public <code>/sav</code>. Une demande se
-        convertit en dossier SAV (décision PO D2 : le formulaire reste le canal
-        d'entrée client, le dossier RMA porte le traitement).
+        Demandes reçues des clients. Depuis le lot S8, le canal d'entrée est
+        l'<strong>espace client authentifié</strong> : les demandes y sont déposées,
+        relevées automatiquement à l'ouverture de cet écran, et <strong>aucune ne
+        crée de dossier</strong> tant que personne n'a cliqué sur « Convertir »
+        (décision PO D9). Le dossier SAV porte ensuite le traitement.
       </p>
     </div>
     <div class="ds-ph-actions">
@@ -65,6 +67,7 @@
               <th>Demandeur</th>
               <th>Contact</th>
               <th>Problème</th>
+              <th>Photos</th>
               <th>Statut</th>
               <th></th>
             </tr>
@@ -79,6 +82,17 @@
                   {{ demande.email }}{% if demande.telephone %}<br>{{ demande.telephone }}{% endif %}
                 </td>
                 <td class="ds-muted-sm" style="word-break:break-word">{{ demande.probleme }}</td>
+                {# Lot S8 : photos jointes par le client, encore stockées dans la
+                   base portail (elles rejoignent le dossier à la conversion). #}
+                <td class="ds-muted-sm" style="white-space:nowrap">
+                  {% set photos = photo_counts.get(demande.id, 0) %}
+                  {% if photos %}
+                    <span class="material-symbols-rounded" aria-hidden="true">photo_library</span>
+                    {{ photos }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
                 <td>{{ rma.demande_status_chip(demande.statut, statut_labels) }}</td>
                 <td>
                   {% if user_can("rma.create") %}

@@ -63,6 +63,21 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
    exécutés qu'APRÈS l'étape 4 (MariaDB refuse un grant par table sur une
    table inexistante, ERROR 1146) : jouer le `CREATE USER` et les grants par
    base maintenant, puis rejouer le bloc §7b une fois la migration passée.
+
+   ⚠️⚠️ **Lot SAV S8 (migration portail 0003)** — le §7b comporte DEUX GRANT
+   supplémentaires, sur des tables ÉCRITES par l'app publique ET exigées par
+   `REQUIRED_PORTAL_TABLES`. **Les oublier FAIT ÉCHOUER LE DÉPLOIEMENT** :
+   l'application publique refuse de démarrer sur « [portail] Tables manquantes :
+   portal_sav_request_photos, portal_sav_requests » — une table sans GRANT public
+   est masquée dans `information_schema` pour un compte à droits par table (leçon
+   du 2026-07-21). À jouer APRÈS `portal-migrate upgrade` :
+   ```sql
+   GRANT SELECT, INSERT ON apsys_qr_portal.portal_sav_requests
+     TO 'apsys_portal_public'@'%';
+   GRANT INSERT ON apsys_qr_portal.portal_sav_request_photos
+     TO 'apsys_portal_public'@'%';
+   FLUSH PRIVILEGES;
+   ```
 4. **Migrer les DEUX chaînes concernées, dans cet ordre** (mission
    « rattachement », 2026-07-22 — la migration portail 0002 pose la table de
    rattachement, la migration miroir 0004 pose les tables BL ; aucune

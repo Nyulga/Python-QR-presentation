@@ -25,6 +25,7 @@ from app.application.portal.asset_access import PortalAssetAccessService
 from app.application.portal.audit import PortalAuditService
 from app.application.portal.authentication import PortalAuthenticationService
 from app.application.portal.catalog import PortalCatalogService
+from app.application.portal.sav_requests import PortalSavRequestService
 from app.application.portal.sessions import PortalSessionService
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimiter
@@ -42,6 +43,7 @@ from app.domain.portal_repositories.portal_accounts import SqlPortalAccountRepos
 from app.domain.portal_repositories.portal_asset_access import SqlPortalAssetAccessRepository
 from app.domain.portal_repositories.portal_audit import SqlPortalAuditRepository
 from app.domain.portal_repositories.portal_organizations import SqlPortalOrganizationRepository
+from app.domain.portal_repositories.portal_sav_requests import SqlPortalSavRequestRepository
 from app.domain.portal_repositories.portal_sessions import SqlPortalSessionRepository
 
 
@@ -72,6 +74,11 @@ class PortalWebServices:
     # Catalogue Produits / BL (Lot 4) : agrège les droits d'accès + les
     # lecteurs miroir ci-dessous (tri/filtre/pagination serveur).
     catalog: PortalCatalogService
+    # Canal SAV client (lot S8) : dépôt d'une demande dans la boîte aux lettres
+    # portail. ⛔ D9 — ce service ne crée aucun dossier ni numéro RMA.
+    sav_requests: PortalSavRequestService
+    sav_session_limiter: RateLimiter
+    sav_ip_limiter: RateLimiter
     # Lecteurs de fiches MIROIR (Lot 4) : la fiche portail réutilise les données
     # de la fiche QR publique. Injectables (tests / évolutions) ; par défaut,
     # les lecteurs réels de app/domain/public_mirror.py. La résolution se fait
@@ -158,6 +165,19 @@ def build_portal_web_services(engine: Engine, settings: Settings) -> PortalWebSe
             settings.portal_delivery_note_detail_ip_window_seconds,
         ),
         catalog=catalog,
+        sav_requests=PortalSavRequestService(
+            SqlPortalSavRequestRepository(engine),
+            audit,
+            max_photos=settings.portal_sav_max_photos,
+            photo_max_bytes=settings.portal_sav_photo_max_bytes,
+            daily_quota=settings.portal_sav_daily_quota_per_account,
+        ),
+        sav_session_limiter=RateLimiter(
+            settings.portal_sav_session_attempts, settings.portal_sav_session_window_seconds
+        ),
+        sav_ip_limiter=RateLimiter(
+            settings.portal_sav_ip_attempts, settings.portal_sav_ip_window_seconds
+        ),
     )
 
 

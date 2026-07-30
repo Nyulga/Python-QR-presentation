@@ -21,6 +21,7 @@ pas — le refus générique est une règle centrale du portail.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -30,6 +31,9 @@ from app.domain.portal.entities import (
     PortalAuditEvent,
     PortalOrganization,
     PortalOrganizationClient,
+    PortalSavRequest,
+    PortalSavRequestDraft,
+    PortalSavRequestPhoto,
     PortalSession,
 )
 
@@ -274,6 +278,96 @@ class PortalOrganizationClientRepositoryPort(Protocol):
     def deactivate(self, mapping_id: int, *, organization_id: int) -> bool:
         """Désactive un rattachement ; False si inconnu, déjà inactif, ou
         appartenant à une AUTRE entreprise (appartenance vérifiée en base)."""
+        ...
+
+
+class PortalSavRequestRepositoryPort(Protocol):
+    """Persistance de la BOÎTE AUX LETTRES SAV du portail (lot S8).
+
+    Deux consommateurs, deux comptes SQL, deux jeux de méthodes :
+
+    - l'application PUBLIQUE (``apsys_portal_public``) n'appelle que
+      ``count_submitted_since`` (quota par compte) et ``deposit`` — elle n'a en
+      base que ``SELECT, INSERT`` sur ``portal_sav_requests`` et ``INSERT`` sur
+      ``portal_sav_request_photos`` ;
+    - l'INTRANET (``apsys_portal_admin``) appelle les méthodes de RELÈVE, qui
+      exigent UPDATE.
+
+    ⛔ D9 : aucune méthode ne crée, ne nomme ni ne numérote un dossier RMA. Ce
+    port ne connaît que le transit portail → intranet.
+    """
+
+    def count_submitted_since(self, account_id: int, *, since: datetime) -> int:
+        """Nombre de demandes déposées par ce compte depuis ``since`` (quota)."""
+        ...
+
+    def deposit(self, draft: PortalSavRequestDraft) -> PortalSavRequest:
+        """Écrit la demande ET ses photos dans UNE SEULE transaction.
+
+        Atomique par construction : une demande n'existe jamais sans les photos
+        que le client a jointes (ni l'inverse). L'implémentation ne revalide
+        rien — le cas d'usage a déjà borné, reniflé et assaini.
+        """
+        ...
+
+    def claim_next_pending(self, *, limit: int) -> list[PortalSavRequest]:
+        """Demandes ``pending`` les plus anciennes, à relever (intranet).
+
+        Lecture seule et SANS verrou : le verrou est posé demande par demande
+        par ``collect_one`` (une transaction par demande, cf. son contrat).
+        """
+        ...
+
+    def collect_one(
+        self,
+        request_id: int,
+        *,
+        persist_to_intranet: Callable[[PortalSavRequest], int],
+    ) -> PortalSavRequest | None:
+        """RELÈVE d'UNE demande — une seule transaction portail par demande.
+
+        Déroulé imposé à l'implémentation (deux bases, donc AUCUNE transaction
+        distribuée possible — le contrat ci-dessous est l'arbitrage) :
+
+        1. verrouiller la ligne (``SELECT … FOR UPDATE``) : deux relèves
+           concurrentes se sérialisent, une seule relève la demande ;
+        2. si la demande a disparu ou est déjà ``collected`` → ``None``, sans
+           rien appeler (relance idempotente) ;
+        3. appeler ``persist_to_intranet(request)`` — c'est LUI qui écrit dans
+           ``demandes_sav`` (base PRINCIPALE) et valide SA transaction ; il
+           renvoie l'identifiant de la ligne créée **ou retrouvée** ;
+        4. marquer la demande ``collected`` et commiter la transaction portail.
+
+        Si (3) lève, la transaction portail est annulée : la demande reste
+        ``pending`` et sera retentée. Si le processus meurt ENTRE (3) et (4),
+        la ligne intranet existe et la demande reste ``pending`` : c'est à
+        ``persist_to_intranet`` d'être idempotent (il retrouve alors sa propre
+        ligne au lieu d'en créer une seconde). Choix ASSUMÉ : jamais de perte
+        silencieuse d'une demande client, quitte à retenter.
+        """
+        ...
+
+    def get_by_demande_id(self, demande_id: int) -> PortalSavRequest | None:
+        """Demande relevée dont la ligne intranet porte cet identifiant."""
+        ...
+
+    def photo_counts_by_demande_ids(self, demande_ids: list[int]) -> dict[int, int]:
+        """``demandes_sav.id -> nombre de photos`` — UNE requête pour la liste.
+
+        Sert la colonne « photos » de l'écran ``/sav/demandes`` sans une requête
+        par ligne. Une demande qui n'est pas issue du portail est simplement
+        absente du résultat.
+        """
+        ...
+
+    def photos_of(
+        self, request_id: int, *, with_content: bool, pending_transfer_only: bool = False
+    ) -> list[PortalSavRequestPhoto]:
+        """Photos d'une demande. ``with_content=False`` ne charge aucun binaire."""
+        ...
+
+    def mark_photo_transferred(self, photo_id: int, *, at: datetime) -> bool:
+        """Marque une photo recopiée en pièce jointe du dossier (idempotent)."""
         ...
 
 

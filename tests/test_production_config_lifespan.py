@@ -52,6 +52,13 @@ def _settings(*, is_production: bool, **overrides) -> SimpleNamespace:
         # Watchdog sauvegardes (v1.24.0) : 0 = désactivé — hors périmètre de
         # ces tests (couvert par test_backup_watchdog.py), aucune tâche créée.
         backup_watchdog_max_age_hours=0.0,
+        # Relève SAV portail (lot S8) : 0 = boucle de fond DÉSACTIVÉE — même
+        # raison et même patron que le watchdog ci-dessus (hors périmètre de ces
+        # tests, couvert par tests/test_portal_sav_intake*.py), aucune tâche
+        # créée. Attribut OBLIGATOIRE ici : ``app.main.lifespan`` le lit pour
+        # décider s'il démarre la boucle, et ce faux ``settings`` doit porter
+        # tout ce que le lifespan consulte.
+        portal_sav_intake_interval_minutes=0.0,
     )
     base.update(overrides)
     return SimpleNamespace(**base)

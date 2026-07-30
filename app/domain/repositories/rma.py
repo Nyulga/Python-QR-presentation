@@ -407,6 +407,56 @@ class RmaRepository:
             select(RmaCase).where(RmaCase.rma_number == rma_number)
         ).scalar_one_or_none()
 
+    def find_by_demande_sav_id(
+        self, demande_sav_id: int, *, for_update: bool = False
+    ) -> RmaCase | None:
+        """Dossier DÉJÀ issu de cette demande ``demandes_sav``, ou ``None``.
+
+        Garde anti-double-conversion (lot S8, reportée de S7) : ``demande_sav_id``
+        n'est pas UNIQUE en base (aucune migration de la chaîne principale n'est
+        autorisée dans ce lot), c'est donc le cas d'usage de conversion qui
+        vérifie ici, SOUS LE VERROU de la demande (``SavRepository
+        .get_for_update``), qu'aucun dossier n'existe déjà.
+
+        ⚠️⚠️ ``for_update=True`` EST INDISPENSABLE À LA GARDE, et ce n'est pas
+        une précaution décorative — c'est un défaut RÉEL, trouvé par le test de
+        concurrence de ce lot (8 dossiers créés au lieu d'un) :
+
+        MariaDB/InnoDB est en **REPEATABLE READ**. Une lecture NON verrouillante
+        sert l'instantané (« read view ») établi à la PREMIÈRE lecture cohérente
+        de la transaction — donc, dans une requête web, AVANT la conversion (la
+        route a déjà lu l'utilisateur et le client). Le concurrent qui obtient
+        enfin le verrou de la demande lirait alors un instantané ANTÉRIEUR au
+        commit du gagnant : il ne verrait pas le dossier fraîchement créé et en
+        créerait un second. Une lecture VERROUILLANTE, elle, est une « current
+        read » : elle voit le dernier état commité, quel que soit l'instantané.
+        L'index de la clé étrangère ``demande_sav_id`` (créé d'office par InnoDB)
+        borne le verrou à la valeur visée — aucun balayage complet de table.
+
+        Le paramètre reste optionnel (défaut ``False``) pour les lectures
+        purement informatives, qui n'ont pas à verrouiller.
+
+        ``.limit(1)`` volontaire plutôt que ``scalar_one_or_none`` : si une base
+        historique portait déjà deux dossiers pour une même demande (état
+        antérieur à cette garde), la lecture ne doit pas exploser en 500 — elle
+        doit constater « déjà converti » et refuser.
+        """
+        statement = (
+            select(RmaCase)
+            .where(RmaCase.demande_sav_id == demande_sav_id)
+            .order_by(RmaCase.id.asc())
+            .limit(1)
+        )
+        if for_update:
+            # ``populate_existing`` : si un dossier de cette demande traînait déjà
+            # dans l'identity map (chargé plus tôt dans la requête), l'ORM
+            # renverrait l'objet mémorisé SANS rafraîchir ses attributs — la
+            # « current read » serait alors annulée côté Python.
+            statement = statement.with_for_update().execution_options(
+                populate_existing=True
+            )
+        return self.db.scalar(statement)
+
     def find_by_public_token(self, public_token: str) -> RmaCase | None:
         """Dossier par jeton public opaque, ou ``None`` (surface publique S5).
 
