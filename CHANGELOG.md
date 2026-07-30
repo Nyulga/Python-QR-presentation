@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.49.0
+
+**feat(legacy) : signaler et corriger une ligne Legacy — et la correction
+survit aux réimportations.** UNE migration, **chaîne Legacy uniquement**
+(révision 0002 : 2 tables + 1 colonne nullable ; aucun changement de type).
+
+Avant ce lot, aucune ligne Legacy n'était modifiable — pas même par un
+superadmin — et le signalement n'écrivait qu'au journal des bugs : il ne
+changeait rien pour le lecteur suivant.
+
+- **Signaler** reste ouvert à tout lecteur (`legacy.consulter`), mais entre
+  désormais dans une **file de travail dédiée** (`/legacy/corrections`) avec
+  compteur au menu — plus dans le journal des bugs. Contexte relu en base,
+  jamais pris au formulaire.
+- **Corriger** exige la permission nouvelle **`legacy.corriger`**, accordée à
+  **aucun rôle** au déploiement (le superadmin l'a par code ; à distribuer
+  dans `/admin/roles`). Distincte de `legacy.administrer` : corriger une
+  cellule et détruire un classeur ne se confient pas aux mêmes personnes.
+- **La valeur corrigée s'écrit dans la ligne** (la recherche trouve la ligne
+  par sa valeur corrigée) ; **l'original est conservé** dans l'historique de
+  correction, jamais supprimable. Marqueur « corrigé » sur la fiche, avec
+  valeur d'origine, auteur et date.
+- **Réimportation** : les corrections sont réappliquées dans la même
+  transaction, rattachées par (jeu de données, feuille, n° de série du
+  classeur, colonne) — jamais par l'identifiant de ligne, détruit à chaque
+  réimport — avec repli sur une **empreinte de contenu** pour les lignes sans
+  numéro. Quatre issues possibles, toutes visibles : réappliquée, **résorbée**
+  (le classeur porte déjà la valeur), **orpheline** (ligne disparue, valeur
+  source changée, colonne disparue, ou correspondance ambiguë — avec le motif),
+  remplacée. **Aucune correction n'est jamais supprimée en silence.**
+- Verrou de ligne pendant une correction (`FOR UPDATE`) : une réimportation
+  concurrente ne peut pas faire disparaître la ligne entre lecture et écriture.
+
+⚠️ **Déploiement : `legacy-migrate upgrade` AVANT `up -d`** — l'intranet refuse
+de démarrer si la base Legacy n'est pas à jour. Séquence documentée dans
+`docs/database/LEGACY_DB_OPERATIONS.md` §2bis.
+
 ## 1.48.0
 
 **fix(intégrité) : plus aucun canal n'échappe à la règle du changement de type
