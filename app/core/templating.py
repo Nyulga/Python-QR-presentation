@@ -173,6 +173,28 @@ def _load_bug_unresolved_count() -> int:
         return 0
 
 
+def _load_legacy_pending_reports_count() -> int:
+    """Signalements Legacy à traiter, pour le badge de menu (motif ``bug_unresolved_count``).
+
+    Lit la base LEGACY dédiée. Tout échec retombe sur 0 : base Legacy non
+    configurée (fonctionnalité éteinte, cas NORMAL), non migrée, ou indisponible —
+    un badge de menu ne doit jamais casser le rendu d'une page.
+    """
+    try:
+        from app.application.legacy import pending_reports_count
+        from app.domain.legacy_db import legacy_engine
+        from app.domain.legacy_repositories.legacy_corrections import (
+            SqlLegacyCorrectionRepository,
+        )
+
+        engine = legacy_engine()
+        if engine is None:
+            return 0
+        return pending_reports_count(SqlLegacyCorrectionRepository(engine))
+    except Exception:
+        return 0
+
+
 def _load_sync_status_label() -> str:
     try:
         from app.core.database import SessionLocal
@@ -241,4 +263,13 @@ def render(request: Request, template_name: str, context: dict | None = None):
         base_context.setdefault("bug_unresolved_count", _load_bug_unresolved_count())
     else:
         base_context.setdefault("bug_unresolved_count", 0)
+    # Badge « Corrections Legacy » : chargé UNIQUEMENT pour qui détient la
+    # permission, comme le badge des bugs — pas de requête Legacy sur chaque page
+    # rendue pour un rôle qui n'a rien à en faire.
+    if "legacy.corriger" in user_permissions:
+        base_context.setdefault(
+            "legacy_pending_reports_count", _load_legacy_pending_reports_count()
+        )
+    else:
+        base_context.setdefault("legacy_pending_reports_count", 0)
     return templates.TemplateResponse(name=template_name, request=request, context=base_context)

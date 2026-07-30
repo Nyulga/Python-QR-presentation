@@ -416,6 +416,9 @@ def legacy_url():
 def _clean(legacy_url):
     engine = create_engine(legacy_url, pool_pre_ping=True)
     with engine.begin() as conn:
+        # Corrections et signalements d'abord (FK vers legacy_imports).
+        conn.execute(text("DELETE FROM legacy_row_corrections"))
+        conn.execute(text("DELETE FROM legacy_error_reports"))
         conn.execute(text("DELETE FROM legacy_rows"))
         conn.execute(text("DELETE FROM legacy_imports"))
         conn.execute(text("DELETE FROM legacy_upload_staging"))
@@ -480,12 +483,17 @@ def test_replace_touches_only_target(legacy_repo):
     a = _import(legacy_repo, "JeuA", _wb_bytes({"S": [["Serial"], ["a1"], ["a2"]]}), ["S"])
     b = _import(legacy_repo, "JeuB", _wb_bytes({"S": [["Serial"], ["b1"]]}), ["S"])
 
+    # ``replace_selected_sheets`` renvoie désormais le BILAN de réapplication des
+    # corrections (lot « corriger une ligne Legacy ») au lieu d'un booléen : None
+    # signifie « jeu de données inconnu ». Ici aucune correction n'existe, donc
+    # tous les compteurs sont à zéro.
     ok = replace_selected_sheets(
         legacy_repo, a.id, filename="new.xlsx", imported_by_username="sup",
         file_bytes=_wb_bytes({"S2": [["Serial", "Extra"], ["a9", "z"]]}), selected_sheets=["S2"],
         max_rows=1000, empty_row_run=100,
     )
-    assert ok is True
+    assert ok is not None
+    assert (ok.reapplied, ok.orphaned, ok.resorbed) == (0, 0, 0)
     a_after = legacy_repo.get_import(a.id)
     assert a_after.row_count == 1
     assert set(a_after.headers) == {"S2"}

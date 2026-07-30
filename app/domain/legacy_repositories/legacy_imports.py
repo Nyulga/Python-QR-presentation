@@ -8,7 +8,9 @@ avec la chaîne ``alembic/legacy``). Ne lit ni n'écrit JAMAIS la base principal
 Contrat transactionnel : chaque méthode d'écriture ouvre SA transaction
 (``engine.begin()``) — un import (métadonnées + lignes) est atomique ; un
 remplacement (suppression des anciennes lignes + insertion des nouvelles +
-mise à jour des métadonnées) l'est aussi et ne touche QUE le jeu de données visé.
+mise à jour des métadonnées + RÉAPPLICATION DES CORRECTIONS) l'est aussi et ne
+touche QUE le jeu de données visé. Si la réapplication échoue, la réimportation
+entière est annulée : on ne laisse jamais un jeu de données à moitié corrigé.
 """
 
 from __future__ import annotations
@@ -19,7 +21,14 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from app.domain.legacy.entities import LegacyImport, LegacyRow, LegacyStagedUpload
+from app.domain.legacy.corrections import row_fingerprint
+from app.domain.legacy.entities import (
+    LegacyImport,
+    LegacyReapplyReport,
+    LegacyRow,
+    LegacyStagedUpload,
+)
+from app.domain.legacy_repositories.legacy_corrections import reapply_corrections
 
 # Insertion des lignes par paquets (executemany) pour ne pas construire une
 # requête géante ni tout garder en mémoire côté driver sur un gros fichier.
@@ -27,9 +36,19 @@ _ROWS_CHUNK = 500
 
 _INSERT_ROW = text(
     """
-    INSERT INTO legacy_rows (import_id, sheet, serial, reference, designation, client, data)
-    VALUES (:import_id, :sheet, :serial, :reference, :designation, :client, :data)
+    INSERT INTO legacy_rows
+      (import_id, sheet, serial, reference, designation, client, data, original_fingerprint)
+    VALUES (:import_id, :sheet, :serial, :reference, :designation, :client, :data,
+            :original_fingerprint)
     """
+)
+
+# Colonnes d'une ligne Legacy lues par ce repository. ``original_fingerprint``
+# (révision Legacy 0002) est l'empreinte du contenu DU CLASSEUR, posée à
+# l'insertion et jamais recalculée ensuite : c'est la clé de rattachement des
+# corrections pour les lignes SANS numéro de série.
+_ROW_COLUMNS = (
+    "id, import_id, sheet, serial, reference, designation, client, data, original_fingerprint"
 )
 
 
@@ -39,15 +58,23 @@ def _headers_json(headers: dict[str, list[str]]) -> str:
 
 
 def _row_params(import_id: int, row: dict[str, Any]) -> dict[str, Any]:
-    """Convertit une ligne préparée (application) en paramètres SQL."""
+    """Convertit une ligne préparée (application) en paramètres SQL.
+
+    ``original_fingerprint`` est calculée ICI, au moment de l'insertion : le
+    ``data`` inséré est par construction le contenu du classeur (aucune correction
+    n'y a encore été appliquée), donc l'empreinte est bien celle de l'original.
+    """
+    sheet = row.get("sheet") or None
+    data = row.get("data") or {}
     return {
         "import_id": import_id,
-        "sheet": (row.get("sheet") or None),
+        "sheet": sheet,
         "serial": (row.get("serial") or None),
         "reference": (row.get("reference") or None),
         "designation": (row.get("designation") or None),
         "client": (row.get("client") or None),
-        "data": json.dumps(row.get("data") or {}, ensure_ascii=False),
+        "data": json.dumps(data, ensure_ascii=False),
+        "original_fingerprint": row_fingerprint(sheet, data),
     }
 
 
@@ -90,6 +117,7 @@ def _map_row(row: Any) -> LegacyRow:
         designation=row["designation"],
         client=row["client"],
         data=data,
+        original_fingerprint=row["original_fingerprint"],
     )
 
 
@@ -153,17 +181,26 @@ class SqlLegacyImportRepository:
         imported_by_username: str | None,
         headers: dict[str, list[str]],
         rows: list[dict[str, Any]],
-    ) -> bool:
+    ) -> LegacyReapplyReport | None:
         """Remplace le contenu d'UN jeu de données (nom conservé), atomiquement.
 
-        Ne touche QUE le jeu de données visé (P2). False si l'id est inconnu.
+        Ne touche QUE le jeu de données visé (P2). ``None`` si l'id est inconnu ;
+        sinon le **bilan de la réapplication des corrections** (décision D1) —
+        combien ont été reposées, combien sont devenues orphelines, combien se sont
+        résorbées. L'appelant DOIT afficher le nombre d'orphelines : une
+        réimportation qui perd des corrections en silence est exactement le défaut
+        que ce lot corrige.
+
+        ⚠️ La réapplication se fait dans CETTE transaction, après la réinsertion
+        des lignes : si elle échoue, le ``DELETE`` + ``INSERT`` sont annulés avec
+        elle et le jeu de données reste dans son état d'avant.
         """
         with self._engine.begin() as conn:
             exists = conn.execute(
                 text("SELECT id FROM legacy_imports WHERE id = :id"), {"id": import_id}
             ).first()
             if exists is None:
-                return False
+                return None
             conn.execute(
                 text("DELETE FROM legacy_rows WHERE import_id = :id"), {"id": import_id}
             )
@@ -188,7 +225,8 @@ class SqlLegacyImportRepository:
                 },
             )
             self._insert_rows(conn, import_id, rows)
-        return True
+            report = reapply_corrections(conn, import_id, headers)
+        return report
 
     def delete_import(self, import_id: int) -> bool:
         """Supprime un jeu de données (ses lignes partent en cascade). False si inconnu."""
@@ -229,7 +267,8 @@ class SqlLegacyImportRepository:
             rows = conn.execute(
                 text(
                     """
-                    SELECT id, import_id, sheet, serial, reference, designation, client, data
+                    SELECT id, import_id, sheet, serial, reference, designation, client,
+                           data, original_fingerprint
                     FROM legacy_rows
                     WHERE import_id = :id
                     ORDER BY id ASC
@@ -287,7 +326,7 @@ class SqlLegacyImportRepository:
         with self._engine.connect() as conn:
             rows = conn.execute(
                 text(
-                    "SELECT id, import_id, sheet, serial, reference, designation, client, data "
+                    f"SELECT {_ROW_COLUMNS} "  # nosec B608 — liste de colonnes constante
                     f"FROM legacy_rows WHERE {where} "  # nosec B608 — clause interne, valeurs paramétrées
                     "ORDER BY id ASC LIMIT :limit OFFSET :offset"
                 ),
@@ -300,7 +339,7 @@ class SqlLegacyImportRepository:
         with self._engine.connect() as conn:
             row = conn.execute(
                 text(
-                    "SELECT id, import_id, sheet, serial, reference, designation, client, data "
+                    f"SELECT {_ROW_COLUMNS} "  # nosec B608 — liste de colonnes constante
                     "FROM legacy_rows WHERE id = :id"
                 ),
                 {"id": int(row_id or 0)},
