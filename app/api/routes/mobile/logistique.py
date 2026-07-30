@@ -39,6 +39,7 @@ from app.domain.repositories import (
     ProductRepository,
     ReferenceRepository,
 )
+from app.domain.shipping_eligibility import preparer_expedition
 
 router = APIRouter()
 
@@ -103,11 +104,17 @@ async def mobile_ship(request: Request, db: Session = Depends(get_db)):
     bundle_repo = BundleRepository(db)
     loose = _mobile_serials(data.get("serials"))
     selected_bundles = _mobile_serials(data.get("bundle_serials"))
-    serial_bundle: dict[str, str] = {}
-    for bundle_serial in selected_bundles:
-        for serial in bundle_repo.product_serials(bundle_serial):
-            serial_bundle.setdefault(serial, bundle_serial)
-    all_serials = list(dict.fromkeys(loose + list(serial_bundle.keys())))
+    # LOT H / D-4 : même dépliage re-contrôlé que le canal web
+    # (``/logistique/delivery-note/create``) — un seul critère, un seul verdict, un
+    # seul code (``app/domain/shipping_eligibility.py``). Le refus emprunte le
+    # format d'erreur métier EXISTANT de cette route (HTTP 200 + ``status=error``,
+    # piège contractuel volontaire) : aucun format nouveau, donc aucun impact sur
+    # l'APK 1.2.1 en production.
+    preparation = preparer_expedition(db, loose, selected_bundles)
+    if not preparation.ok:
+        return _mobile_logistique_error(request, preparation.message())
+    serial_bundle = preparation.serial_bundle
+    all_serials = preparation.all_serials
     if not all_serials:
         return _mobile_logistique_error(request, "Aucun produit ou bundle selectionne.")
     order_number = _order_number_from_data(data)

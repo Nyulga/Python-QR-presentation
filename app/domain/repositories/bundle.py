@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
-from app.domain.constants import BUNDLE_SERIAL_PREFIX
+from app.domain.constants import (
+    BUNDLE_SERIAL_PREFIX,
+    NON_CONFORMING_STATUS,
+    SHIPPED_STATUS,
+)
 from app.domain.models import Bundle, BundleItem, Category, Product, ProductFamily, utc_now
 from app.domain.repositories.document_counter import DocumentCounterRepository
 
@@ -66,15 +70,72 @@ class BundleRepository:
         ).scalars()
         return [str(s or "").strip() for s in rows if str(s or "").strip()]
 
+    def remove_product(self, product_serial: str) -> list[str]:
+        """Retire un produit de TOUS ses bundles ; les bundles SURVIVENT.
+
+        LOT H / ANO-7 (D-1) : appelé quand une série change d'identité et se fait
+        rétrograder (``ProductSaveService.persist``). Seul le LIEN
+        (``bundle_items``) disparaît — le bundle, son numéro, son jeton public et
+        son étiquette restent, **même s'il ne contient plus rien** : un bundle vide
+        cesse d'être proposé à l'expédition (``stock_bundles``), il n'est pas
+        supprimé. ``func.trim`` des deux côtés : même convention de comparaison que
+        ``stock_bundles`` et ``_not_bundled_criterion``.
+
+        Retour : les numéros de bundle quittés (triés, sans doublon), pour que
+        l'appelant journalise la sortie. Liste vide = le produit n'était dans aucun
+        bundle (cas de très loin le plus fréquent).
+        """
+        clean = str(product_serial or "").strip()
+        if not clean:
+            return []
+        rows = self.db.execute(
+            select(BundleItem.id, Bundle.serial)
+            .join(Bundle, Bundle.id == BundleItem.bundle_id)
+            .where(func.trim(BundleItem.product_serial) == func.trim(clean))
+        ).all()
+        if not rows:
+            return []
+        self.db.query(BundleItem).filter(
+            BundleItem.id.in_([int(item_id) for item_id, _ in rows])
+        ).delete(synchronize_session=False)
+        self.db.flush()
+        return sorted({str(bundle_serial) for _, bundle_serial in rows})
+
+    def _non_conforming_item_exists(self):
+        """Critère corrélé : ce bundle contient (au moins) un produit non conforme.
+
+        LOT H / troisième trou (D-3). Le stock INDIVIDUEL exclut les non conformes
+        depuis v2.29.1 (``count_stock`` / ``stock_list``) ; ``stock_bundles`` ne le
+        faisait pas — un produit non conforme était bloqué seul et expédiable en
+        bundle. Choix retenu (déclaré dans la note de livraison) : c'est le BUNDLE
+        ENTIER qui disparaît de la liste, pas seulement l'élément. Un bundle est un
+        COLIS : le produit non conforme est physiquement dedans, l'écarter de la
+        liste sans bloquer le colis le laisserait sortir sans trace.
+        """
+        return exists(
+            select(1)
+            .select_from(BundleItem)
+            .join(Product, func.trim(Product.serial) == func.trim(BundleItem.product_serial))
+            .where(
+                BundleItem.bundle_id == Bundle.id,
+                Product.deleted_at.is_(None),
+                Product.statut == NON_CONFORMING_STATUS,
+            )
+            .correlate(Bundle)
+        )
+
     def stock_bundles(self, limit: int = 200) -> list[dict[str, Any]]:
         """Bundles **expédiables** : au moins un produit non encore expédié.
 
         Sert au sélecteur de bundles du bon de livraison en Logistique (v2.52.0).
         Renvoie serial, label et le nombre de produits en attente d'expédition
-        (statut ≠ « Expédié »). Les bundles entièrement expédiés sont exclus.
-        """
-        from app.domain.constants import SHIPPED_STATUS
+        (statut ≠ « Expédié »). Les bundles entièrement expédiés sont exclus, ainsi
+        que les bundles VIDES (aucune ligne à compter — c'est ce qui rend une série
+        sortie de son bundle définitivement non expédiable, cf. ``remove_product``).
 
+        LOT H / D-3 : un bundle contenant un produit NON CONFORME est exclu EN
+        ENTIER (cf. ``_non_conforming_item_exists``).
+        """
         safe_limit = max(1, min(int(limit or 200), 500))
         shippable = (
             select(BundleItem.bundle_id, func.count().label("n"))
@@ -89,7 +150,7 @@ class BundleRepository:
         rows = self.db.execute(
             select(Bundle.serial, Bundle.label, shippable.c.n)
             .join(shippable, shippable.c.bundle_id == Bundle.id)
-            .where(shippable.c.n > 0)
+            .where(shippable.c.n > 0, ~self._non_conforming_item_exists())
             .order_by(Bundle.id.desc())
             .limit(safe_limit)
         ).all()
