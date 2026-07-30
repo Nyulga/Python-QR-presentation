@@ -18,7 +18,15 @@ from app.domain.models import Base
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # ``disable_existing_loggers=False`` est OBLIGATOIRE : le defaut de
+    # ``fileConfig`` vaut True, ce qui DESACTIVE tous les loggers deja crees
+    # (ceux de l'application, instancies a l'import) des qu'une migration est
+    # jouee. En suite complete, le premier test touchant Alembic eteignait ainsi
+    # les journaux pour TOUT le reste de la session — un diagnostic a l'aveugle.
+    # Cf. les contournements historiques de tests/test_permission_resolver.py et
+    # tests/test_users_change_role.py, et le garde-fou
+    # tests/test_alembic_logging_guard.py qui verrouille les QUATRE environnements.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # URL resolue depuis la configuration applicative (env / .env)
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

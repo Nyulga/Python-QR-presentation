@@ -43,6 +43,11 @@ class AppSettingRepository(
 
     PUBLIC_BASE_URL = "public_base_url_override"
 
+    # R-2 (lot G) : remontee de ``settings.public_sav_enabled`` dans les Reglages.
+    # Suffixe ``_override`` comme PUBLIC_BASE_URL : le nom dit que la valeur
+    # PRIME sur celle de l'environnement une fois ecrite.
+    PUBLIC_SAV_ENABLED = "public_sav_enabled_override"
+
     DEFAULT_HOME_MESSAGE = "Bienvenue sur l'intranet Innled. Connecte-toi pour suivre les produits du jour."
 
     # LOT 4 (anti-énumération) : le lien QR public encode désormais le jeton
@@ -74,6 +79,37 @@ class AppSettingRepository(
 
     def set_public_base_url(self, value: str, user: User) -> None:
         self.set(self.PUBLIC_BASE_URL, str(value or "").strip().rstrip("/"), user)
+
+    def public_sav_enabled(self, env_fallback: bool = False) -> bool:
+        """Le formulaire public ``/sav`` est-il accessible SANS connexion ? (R-2)
+
+        Meme regle que ``public_base_url`` ci-dessus, et elle est ECRITE parce que
+        deux sources de verite sans regle est un defaut en soi :
+
+          **la valeur en base GAGNE des qu'elle a ete ecrite une fois** ; la
+          variable d'environnement (``APSYS_PUBLIC_SAV_ENABLED``) ne sert que de
+          valeur INITIALE, tant qu'aucun enregistrement des Reglages n'a eu lieu.
+
+        Tri-etat volontaire : le reglage absent (ou vide) veut dire « jamais
+        renseigne » et non « decoche ». Sans cela, il serait impossible de
+        distinguer une installation neuve — qui doit suivre son ``.env`` — d'une
+        installation ou le responsable a deliberement decoche la case.
+
+        ⚠️ Cet interrupteur ne gouverne PAS la copie vers le miroir : celle-ci
+        depend de ``rma_public_enabled`` (cf. ``mirror_sync_settings``). Les deux
+        sont distincts, cf. section 10 de docs/SAV_RMA.md.
+        """
+
+        stored = str(self.get(self.PUBLIC_SAV_ENABLED, "") or "").strip()
+        if not stored:
+            return bool(env_fallback)
+        return stored == "1"
+
+    def set_public_sav_enabled(self, value: bool, user: User) -> None:
+        """Ecrit l'interrupteur en base. A partir de cet appel, l'environnement
+        n'est plus consulte pour cette surface (cf. ``public_sav_enabled``)."""
+
+        self.set(self.PUBLIC_SAV_ENABLED, "1" if value else "0", user)
 
     def packing_list_code_format(self) -> str:
         """Format du code machine de la packing list (``qr``/``code128``/``none``).

@@ -225,6 +225,14 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             # donc pas être coché, même par une écriture directe en base.
             "rma_public_fields": AppSettingRepository.RMA_PUBLIC_FIELDS,
             "rma_public_structure_fields": AppSettingRepository.RMA_PUBLIC_STRUCTURE_FIELDS,
+            # R-2 (lot G) : valeur EFFECTIVE de la surface publique ``/sav``
+            # (base si elle a été enregistrée une fois, sinon environnement). La
+            # case doit refléter ce qui s'applique VRAIMENT, sinon enregistrer la
+            # page refermerait la surface par surprise.
+            "public_sav_enabled": settings_repo.public_sav_enabled(
+                settings.public_sav_enabled
+            ),
+            "public_sav_enabled_env": settings.public_sav_enabled,
             "custom_fields": ProductFieldRepository(db).active_fields(),
             # Colonnes logistiques dynamiques cochables pour les BL (Lot 3) :
             # exactement les champs qui figurent dans le snapshot d'un bon

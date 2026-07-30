@@ -262,6 +262,27 @@
             <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.rma_help", "Ce que voit le client en scannant le QR de l'étiquette SAV : le numéro de dossier, son statut et sa date d'ouverture, plus les seules cases cochées ci-dessus. Le diagnostic, l'intervention, le technicien, les pièces jointes, le journal et les commentaires internes ne sortent JAMAIS, quelle que soit la configuration. Décocher « Activer la consultation client » ne masque pas la page : cela EFFACE les données du miroir à la prochaine synchronisation, et le lien répond alors comme un lien inconnu.") }}</p>
           </div>
 
+          {# ── Surface publique du formulaire de demande SAV (R-2, lot G) ──
+             CARTE SÉPARÉE À DESSEIN : cet interrupteur n'a RIEN à voir avec la
+             copie vers le miroir ci-dessus. Il commande l'accès ANONYME au
+             formulaire d'entrée /sav. Les confondre est l'erreur classique. #}
+          <div class="mirror-table-card" style="margin-top:24px">
+            <div class="mirror-table-head">
+              <span class="mirror-table-icon" style="--c: var(--danger);">/sav</span>
+              <span class="mirror-table-name">{{ ui_edit("mirror.public_sav_title", "Surface publique SAV") }}</span>
+              <span class="ds-muted-sm">{{ ui_edit("mirror.public_sav_sub", "Formulaire de demande") }}</span>
+            </div>
+            <div class="mirror-col-grid">
+              <label class="mirror-col is-sensitive" title="public_sav_enabled_override">
+                <span class="mirror-col-label">{{ ui_edit("mirror.public_sav_enabled", "Ouvrir le formulaire /sav sans connexion") }}</span>
+                <input type="checkbox" class="toggle-input" name="public_sav_enabled" value="1"
+                       {% if public_sav_enabled %}checked{% endif %}>
+              </label>
+            </div>
+            <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.public_sav_help", "Décoché, le formulaire de demande SAV exige une connexion : un visiteur anonyme est renvoyé vers l'accueil et sa soumission est refusée. Cet interrupteur ne touche NI la consultation client par QR ci-dessus, NI la copie vers le miroir. Il existe aussi comme variable d'environnement (APSYS_PUBLIC_SAV_ENABLED) : dès le premier enregistrement de cette page, c'est la valeur cochée ici qui s'applique et l'environnement n'est plus consulté.") }}</p>
+            <p class="muted" style="font-size:12px;margin:4px 14px 0">{{ ui_edit("mirror.public_sav_env", "Valeur de l'environnement") }} : <strong>{% if public_sav_enabled_env %}ouvert{% else %}fermé{% endif %}</strong></p>
+          </div>
+
         </div>
       </div>
 

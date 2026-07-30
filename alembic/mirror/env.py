@@ -22,7 +22,10 @@ from app.core.config import get_settings
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # ``disable_existing_loggers=False`` OBLIGATOIRE — meme piege que
+    # ``alembic/env.py`` : le defaut True eteint les loggers deja crees des
+    # qu'une migration est jouee. Verrouille par tests/test_alembic_logging_guard.py.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 _mirror_url = str(get_settings().mirror_database_url or "").strip()
 if not _mirror_url:

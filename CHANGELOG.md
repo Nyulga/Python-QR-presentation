@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.51.0
+
+**docs(sav) : le mode d'emploi français du module SAV — et une documentation qui
+ne peut plus mentir.** Dernier lot de la mission SAV (S7). Aucune migration.
+
+- **`docs/SAV_RMA.md`** : matrice des 12 statuts et de leurs transitions, les
+  7 résolutions de clôture, la carte des permissions `rma.*` et leurs défauts
+  par rôle, le cycle de vie en schéma, les procédures pas à pas (réception,
+  diagnostic, clôture, réouverture, lien public, étiquette), ce qui est installé
+  mais éteint, et ce qui n'a jamais été vérifié.
+- **Le garde-fou** : un test compare les trois tableaux du document au code,
+  dans les deux sens, avec des messages qui nomment le coupable. Détection
+  prouvée par cinq mutations. Si la machine à états évolue sans la
+  documentation, la suite échoue.
+- **R-3** — jouer une migration n'éteint plus les journaux : les quatre
+  environnements Alembic passent `disable_existing_loggers=False`, avec un test
+  qui échouait avant le correctif et un garde qui couvre tout `env.py` futur.
+- **R-2** — l'accès sans connexion au formulaire `/sav` devient un réglage
+  cochable (Sync SQL → « Surface publique SAV », sous `reglages.systeme`).
+  La valeur en base gagne dès qu'elle a été écrite une fois ; l'environnement
+  ne sert que d'amorçage. À ne pas confondre avec la copie des dossiers vers le
+  miroir, déjà cochable depuis la v1.44.0.
+- **R-1 (défaut opérateur `rma.view_internal_comments`) : volontairement NON
+  appliqué.** Le registre des défauts n'est consommé que par les fixtures de
+  test — l'appliquer n'aurait rien changé en production. Le solder exige une
+  migration de données, hors périmètre : arbitrage ouvert. **En attendant, la
+  case reste à cocher à la main sur le rôle opérateur.**
+- La section « comment une demande arrive dans la boîte » a été mise à jour au
+  merge pour décrire les deux canaux (portail S8 + formulaire public).
+
+Signalé sans correction, documenté tel quel : `rma.export` ne garde aucune
+surface ; `rma.add_comments` permet de supprimer le commentaire de n'importe
+qui ; un même produit peut être dans deux dossiers actifs (comportement assumé
+du code) ; le lien public relève de `rma.edit`.
+
 ## 1.50.0
 
 **feat(sav) : le client dépose sa demande de SAV depuis son espace portail —
