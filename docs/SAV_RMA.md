@@ -399,52 +399,67 @@ joue aucun rôle ici.
 ---
 
 <!-- =========================================================================
-     SECTION REMPLAÇABLE — voir la note de livraison du lot G.
-     Le lot S8 livre le canal d'entrée client (dépôt depuis le portail
-     authentifié, relève par l'intranet). Cette section 8, et elle seule,
-     décrit ce qui alimente la boîte « Demandes SAV ». Elle est à remplacer
-     intégralement au merge de S8, sans toucher au reste du document.
+     SECTION REMPLAÇABLE — bornes conservées (test : le coordinateur garde le repère).
+     Remplacée au merge de S8 (v1.50.0, 2026-07-30) par le coordinateur, comme
+     prévu par la note de livraison du lot G. Elle décrit désormais les DEUX
+     canaux d'alimentation de la boîte « Demandes SAV ».
      ========================================================================= -->
 
 ## 8. Comment une demande arrive dans la boîte « Demandes SAV »
 
-> **⚠️ Section en cours d'évolution.** Le canal d'entrée client est en cours de
-> livraison par un lot parallèle (S8 : dépôt d'une demande depuis le portail client
-> authentifié, relève par l'intranet). Ce qui suit décrit l'état installé sur `main` au
-> **2026-07-30** et **rien d'autre** : ne rien déduire ici du fonctionnement futur du
-> portail.
+Deux canaux alimentent la boîte. Dans les deux cas, la règle est la même et elle est
+verrouillée par test : **une demande ne devient JAMAIS un dossier toute seule** — le
+numéro RMA n'est attribué qu'au clic humain de conversion.
 
-### L'état installé aujourd'hui
+### Canal 1 — l'espace client du portail (depuis v1.50.0)
 
-Un seul canal alimente la boîte : le **formulaire public `/sav`**.
+Le client **connecté à son espace portail** ouvre l'onglet SAV (`/client/sav`) et dépose
+une demande sur **un produit de son organisation** (le rattachement est vérifié côté
+serveur, à partir de sa session — jamais du formulaire).
 
-1. Le client ouvre `/sav` (éventuellement pré-rempli avec son numéro de série via
-   `/sav?sn=...`).
+- il peut joindre **jusqu'à 4 photos de 8 Mo** ; le format est vérifié sur le contenu
+  réel du fichier, pas sur son extension ;
+- il est plafonné à **5 demandes par 24 heures** ;
+- après dépôt, il voit **« Demande reçue » et rien d'autre** : ni numéro, ni statut,
+  ni avancement (décision PO).
+
+La demande est d'abord écrite dans la **base portail** (boîte aux lettres). L'intranet
+la **relève** — automatiquement toutes les 5 minutes, et à chaque ouverture de l'écran
+« Demandes SAV » — puis la recopie dans la boîte principale avec ses photos. Aucune
+requête ne va du public vers l'intranet : c'est l'intranet qui vient chercher. Une
+demande relevée ne peut ni se perdre ni se dupliquer (relève verrouillée, reprise sur
+panne).
+
+Le canal peut être fermé par l'exploitant (`APSYS_PORTAL_SAV_ENABLED=false` : l'onglet
+disparaît et la page répond 404).
+
+### Canal 2 — le formulaire public `/sav` (historique)
+
+1. Le visiteur ouvre `/sav` (éventuellement pré-rempli via `/sav?sn=...`).
 2. Il saisit numéro de série, nom, e-mail, téléphone (optionnel) et description du
    problème (10 caractères minimum).
 3. Le serveur vérifie que le **numéro de série existe** — sinon la demande est refusée.
-4. La demande est enregistrée dans `demandes_sav` au statut **« Nouvelle »**.
+4. La demande est enregistrée dans la boîte au statut **« Nouvelle »**.
 
-Ce formulaire est protégé par un plafond de **5 demandes par tranche de 10 minutes et
-par adresse IP**, et par un champ piège invisible : un robot qui le remplit est refusé
-et l'incident est journalisé.
-
-⚠️ **Ce formulaire n'est pas forcément ouvert au public.** Son accès sans connexion
-dépend de l'interrupteur décrit en section 10. Fermé, `/sav` renvoie le visiteur
-anonyme vers l'accueil (et refuse la soumission avec un code 401).
+Plafond de **5 demandes par tranche de 10 minutes et par adresse IP**, champ piège
+invisible contre les robots. ⚠️ **Ce formulaire n'est pas forcément ouvert au public** :
+son accès sans connexion dépend de l'interrupteur décrit en section 10. Fermé, `/sav`
+renvoie le visiteur anonyme vers l'accueil (et refuse la soumission avec un code 401).
 
 ### Relever la boîte et convertir
 
 1. Ouvrir **SAV → Demandes** (`/sav/demandes`). La liste est paginée par 50 et filtrable
-   par statut : **Nouvelle**, **En cours**, **Terminée**, **Annulée**.
+   par statut : **Nouvelle**, **En cours**, **Terminée**, **Annulée**. L'entrée de menu
+   porte un **compteur** des demandes non traitées.
 2. Sur la demande à traiter, cliquer sur **Convertir**.
 3. Choisir le **client** du référentiel auquel rattacher la demande. C'est un choix
-   humain et il est obligatoire : une demande publique ne porte qu'un nom et un e-mail
-   libres, jamais un client identifié.
+   humain et il est obligatoire : une demande ne porte qu'un nom et un e-mail libres,
+   jamais un client identifié.
 4. Choisir la **priorité** du futur dossier.
 5. Cliquer sur **Convertir en dossier SAV**. En un seul geste indivisible : le dossier SAV
-   est créé (origine « Formulaire public SAV »), le produit du numéro de série y est
-   attaché, et la demande d'origine bascule en **« En cours »**.
+   est créé, le produit du numéro de série y est attaché, et la demande d'origine bascule
+   en **« En cours »**. Deux conversions simultanées de la même demande donnent **un
+   seul** dossier — la seconde est refusée proprement.
 6. On arrive directement sur le dossier créé.
 
 Le dossier garde un lien vers la demande dont il est issu ; la demande n'est jamais
@@ -452,15 +467,12 @@ supprimée.
 
 *Permissions : `rma.view` pour relever la boîte, `rma.create` pour convertir.*
 
-### Ce qui n'existe pas aujourd'hui
+### Ce qui n'existe pas
 
-- Aucune **notification** : personne n'est averti qu'une demande est arrivée. La boîte
-  se relève à la main.
+- Aucune **notification** (mail ou autre) : le compteur du menu est le seul signal.
+  L'envoi de mail est un lot ultérieur, décidé mais non commencé.
 - Aucune **conversion automatique** : toute demande devient un dossier par décision
   humaine, jamais autrement.
-- Aucun **dépôt depuis le portail client authentifié** : c'est précisément ce que le lot
-  S8 livre. Tant qu'il n'est pas fusionné, le formulaire public `/sav` est le seul
-  canal d'entrée.
 
 <!-- FIN DE LA SECTION REMPLAÇABLE (section 8) -->
 
