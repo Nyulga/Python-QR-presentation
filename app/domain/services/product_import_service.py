@@ -22,6 +22,7 @@ from app.domain.repositories import (
     AbstractProductAlertRepository,
     AbstractProductLogger,
     AbstractProductRepository,
+    QualityControlRepository,
     product_dict,
 )
 from app.domain.services.csv_parser import CsvParser
@@ -90,6 +91,77 @@ class ProductImportService:
             "results": results,
         }
 
+    def _resolve_product(self, item: dict[str, Any]) -> tuple[str, int | None, int | None]:
+        """Résout la cible d'une ligne : ``(nom du produit, sous-ensemble, famille)``.
+
+        Extrait de ``save_scan_item`` sans changement de logique (LOT H) : la
+        résolution y est désormais nécessaire DEUX fois — une fois pour écrire, une
+        fois pour savoir si une ligne refusée changerait l'identité de la série.
+        Lecture pure (``resolve_category`` ne crée rien), donc appelable avant les
+        gardes sans effet de bord.
+        """
+        raw_category_id = (
+            item.get("sous_ensemble_id")
+            or item.get("product_category_id")
+            or item.get("category_id")
+        )
+        try:
+            category_id = int(str(raw_category_id or "0").strip() or "0")
+        except ValueError:
+            category_id = 0
+        category = self.categories.resolve_category(
+            category_id, str(item.get("produit", "")).strip()
+        )
+        product_name = str(category["nom"] if category else item.get("produit", "")).strip()
+        if not category:
+            return product_name, None, None
+        return product_name, int(category["id"]), int(category["family_id"] or 0) or None
+
+    def _refus_integrite(
+        self, serial: str, old, item: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Motif de refus quand la ligne réécrirait l'identité d'une série livrée.
+
+        LOT H / ANO-6 (D-2). L'import est soumis à la MÊME règle que les canaux web
+        et mobile : elle n'est pas recopiée ici, elle est APPELÉE
+        (``refuse_product_change_when_delivered``, source unique dans
+        ``app/domain/product_save.py``). Seule la TRADUCTION du refus est propre à
+        ce canal : pas d'exception qui remonte, une **ligne rejetée avec son motif**
+        — un import de 500 lignes ne doit pas échouer en entier pour une machine
+        livrée (les autres lignes continuent, cf. ``import_items``).
+
+        ⚠️ Cette ligne était DÉJÀ rejetée avant ce lot, par la garde « Produit deja
+        affecte » ci-dessous (antérieure au lot 1.45.0) : le jeu des lignes
+        acceptées est donc RIGOUREUSEMENT inchangé. Ce qui change est le motif
+        remonté — et le fait que la règle d'intégrité soit désormais réellement
+        appliquée sur ce canal, le jour où cette garde-là bougerait.
+        Renvoie ``None`` si la règle ne refuse pas (l'appelant garde alors son
+        message historique).
+        """
+        # Import PARESSEUX, comme ailleurs dans ce package : ``app.domain.product_save``
+        # importe ``app.domain.repositories``, dont l'``__init__`` importe à son tour
+        # ``app.domain.services`` (via ``repositories/rma.py``) — donc ce module. Un
+        # import au niveau module refermerait ce cycle sur un ``product_save``
+        # partiellement initialisé.
+        from app.domain.product_save import (
+            ProductChangeRefusedError,
+            product_identity_changed,
+            refuse_product_change_when_delivered,
+        )
+
+        product_name, _, _ = self._resolve_product(item)
+        if not product_name or is_missing_article_choice(product_name):
+            return None
+        if not product_identity_changed(old.produit, product_name):
+            return None
+        try:
+            refuse_product_change_when_delivered(
+                serial=serial, product_name=product_name, statut=old.statut
+            )
+        except ProductChangeRefusedError as refus:
+            return {"status": "rejected", "serial": serial, "message": refus.message}
+        return None
+
     def save_scan_item(
         self,
         item: dict[str, Any],
@@ -112,24 +184,16 @@ class ProductImportService:
                 "message": "Numero dans la corbeille. Restaure-le avant modification.",
             }
         if old and old.produit != UNASSIGNED_PRODUCT:
-            return {"status": "rejected", "serial": serial, "message": "Produit deja affecte."}
+            # LOT H / D-2 : refus MOTIVÉ quand la ligne réécrirait l'identité d'une
+            # série sortie de l'entreprise ; sinon, message historique inchangé.
+            return self._refus_integrite(serial, old, item) or {
+                "status": "rejected",
+                "serial": serial,
+                "message": "Produit deja affecte.",
+            }
 
-        raw_category_id = (
-            item.get("sous_ensemble_id")
-            or item.get("product_category_id")
-            or item.get("category_id")
-        )
-        try:
-            category_id = int(str(raw_category_id or "0").strip() or "0")
-        except ValueError:
-            category_id = 0
-        category = self.categories.resolve_category(category_id, str(item.get("produit", "")).strip())
-        product_name = str(category["nom"] if category else item.get("produit", "")).strip()
-        resolved_category_id = int(category["id"]) if category else None
-        resolved_family_id = None
-        if category:
-            candidate_family_id = int(category["family_id"] or 0)
-            resolved_family_id = candidate_family_id or None
+        previous_product = old_snapshot.get("produit") if old_snapshot else None
+        product_name, resolved_category_id, resolved_family_id = self._resolve_product(item)
         if not product_name:
             return {"status": "rejected", "serial": serial, "message": "Produit requis."}
         if is_missing_article_choice(product_name):
@@ -204,6 +268,17 @@ class ProductImportService:
         self.products.db.flush()
         self.products.db.expire_all()
         new = self.products.find_active_by_serial(serial)
+        # LOT H / D-2 : le type produit d'une série DÉJÀ EN BASE vient de changer
+        # (ici forcément « non affecté » → affecté : tout le reste est rejeté
+        # ci-dessus) ⇒ son contrôle qualité repart de zéro. Condition IDENTIQUE à
+        # celle de ``ProductSaveService.persist`` — c'était la seule divergence de
+        # comportement réellement atteignable entre l'import et les deux autres
+        # canaux. ``previous_product`` est lu sur le SNAPSHOT d'avant écriture :
+        # ``old`` a été expiré par le ``expire_all`` ci-dessus et porterait déjà la
+        # nouvelle valeur. Série créée par cet import (pas de ``old_snapshot``) :
+        # rien à réinitialiser, aucune ligne de contrôle n'est créée.
+        if old_snapshot and previous_product != product_name:
+            QualityControlRepository(self.products.db).reset_for_serial(serial, user)
         action = update_action if old and update_action else create_action
         self.logger.log(user, serial, action, old_snapshot, new)
         return {
