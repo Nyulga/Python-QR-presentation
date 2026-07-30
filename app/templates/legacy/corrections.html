@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "legacy_corrections.title" %}
+{% set page_band_title_default = "Corrections Legacy" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/products.css?v=2.21.7">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("legacy_corrections.subtitle", "File des erreurs signalées sur l'historique Legacy, et suivi des corrections qu'une réimportation n'a pas pu reposer.") }}</p>
+    </div>
+    <div class="ds-ph-actions">
+      <a class="ds-btn ds-btn-ghost ds-btn-sm" href="/legacy">
+        <span class="material-symbols-rounded" aria-hidden="true">history</span>
+        {{ ui_edit("legacy_corrections.back", "Historique Legacy") }}
+      </a>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="pg-alert-ok" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      {{ message }}
+    </div>
+  {% endif %}
+  {% if error %}
+    <div class="ds-alert ds-alert-error" style="margin:0 0 18px">
+      <span class="material-symbols-rounded" aria-hidden="true">error</span>
+      <span>{{ error }}</span>
+    </div>
+  {% endif %}
+
+  {% if not legacy_enabled %}
+    {# Convention Legacy : non configurée = fonctionnalité éteinte, état NEUTRE,
+       jamais une erreur — et le démarrage de l'intranet n'est pas affecté. #}
+    <div class="ds-alert ds-alert-info">
+      <span class="material-symbols-rounded" aria-hidden="true">info</span>
+      <span>{{ ui_text("legacy_corrections.disabled", "Base Legacy non configurée. Il n'y a aucun signalement ni aucune correction à traiter.") }}</span>
+    </div>
+  {% else %}
+
+    {# ── Corrections non réappliquées : le point à ne JAMAIS perdre de vue ── #}
+    {% if unreapplied %}
+      <div class="ds-panel">
+        <div class="ds-panel-head">
+          <span class="ds-panel-head-title">
+            {{ ui_edit("legacy_corrections.unreapplied_title", "Corrections à réexaminer") }}
+            <span class="pg-results-badge">{{ orphaned_count }} {{ ui_text("legacy_corrections.orphaned_suffix", "non réappliquée(s)") }}</span>
+          </span>
+        </div>
+        <div class="ds-panel-body">
+          <p style="font-size:13px;margin:0 0 10px">
+            {% if orphaned_count %}
+              <strong>{{ orphaned_count }} {{ ui_text("legacy_corrections.orphaned_sentence", "correction(s) n'ont pas pu être réappliquées après une réimportation.") }}</strong>
+            {% endif %}
+            {{ ui_help("legacy_corrections.unreapplied_hint", "Aucune correction n'est jamais supprimée : celles qui ne retrouvent plus leur ligne, ou dont la valeur d'origine a changé dans le classeur, sont listées ici avec leur motif. Celles marquées « résorbée » n'ont plus lieu d'être, le classeur portant désormais la bonne valeur.") }}
+          </p>
+        </div>
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th>{{ ui_edit("legacy_corrections.col_dataset", "Jeu de données") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_sheet", "Feuille") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_serial", "N° de série") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_column", "Colonne") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_origin", "Valeur du classeur") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_corrected", "Valeur corrigée") }}</th>
+                <th>{{ ui_edit("legacy_corrections.col_state", "État et motif") }}</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for corr in unreapplied %}
+                <tr>
+                  <td>{{ dataset_names.get(corr.import_id, "#" ~ corr.import_id) }}</td>
+                  <td>{{ corr.sheet or "" }}</td>
+                  <td>{{ corr.match_serial or ui_text("legacy_corrections.no_serial", "(sans n° — rattachée par empreinte)") }}</td>
+                  <td>{{ corr.column_name }}</td>
+                  <td>{{ corr.original_value or "(vide)" }}</td>
+                  <td><strong>{{ corr.corrected_value or "(vide)" }}</strong></td>
+                  <td>
+                    {% if corr.status == "orphaned" %}
+                      <span class="pg-chip pg-chip-warn">{{ correction_status_labels.get(corr.status, corr.status) }}</span>
+                    {% else %}
+                      <span class="pg-chip pg-chip-gray">{{ correction_status_labels.get(corr.status, corr.status) }}</span>
+                    {% endif %}
+                    {% if corr.orphan_reason %}
+                      <span style="display:block;font-size:12px;color:var(--text-muted);margin-top:4px">
+                        {{ orphan_reason_labels.get(corr.orphan_reason, corr.orphan_reason) }}
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td style="white-space:nowrap;text-align:right">
+                    <a class="ds-btn ds-btn-ghost ds-btn-sm"
+                       href="{{ target_url(corr.import_id, corr.sheet, corr.match_serial, None) }}">
+                      {{ ui_edit("legacy_corrections.open_row", "Voir la ligne") }}
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    {# ── Filtre par état des signalements ── #}
+    <form method="get" action="/legacy/corrections" class="pg-toolbar"
+          style="margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="pg-toolbar-field">
+        <label for="legacyReportStatus">{{ ui_edit("legacy_corrections.status_filter", "État du signalement") }}</label>
+        <select id="legacyReportStatus" name="status">
+          <option value="">{{ ui_text("legacy_corrections.status_all", "Tous les états") }}</option>
+          {% for key, label in report_status_labels.items() %}
+            <option value="{{ key }}" {% if key == status_filter %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="pg-toolbar-actions">
+        <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">filter_alt</span>
+          {{ ui_edit("legacy_corrections.filter", "Filtrer") }}
+        </button>
+        <span class="pg-results-badge">{{ pending_count }} {{ ui_text("legacy_corrections.pending_suffix", "à traiter") }} / {{ total_count }}</span>
+      </div>
+    </form>
+
+    {# ── File des signalements ── #}
+    {% if reports %}
+      {% for report in reports %}
+        <div class="ds-panel">
+          <div class="ds-panel-head">
+            <span class="ds-panel-head-title">
+              #{{ report.id }} — {{ dataset_names.get(report.import_id, "#" ~ report.import_id) }}
+              {% if report.sheet %}<span style="font-weight:600;color:var(--text-muted)"> / {{ report.sheet }}</span>{% endif %}
+              {% if report.serial %} — {{ report.serial }}{% endif %}
+              {% if report.status == "pending" %}
+                <span class="pg-chip pg-chip-warn">{{ report_status_labels.get(report.status) }}</span>
+              {% elif report.status == "treated" %}
+                <span class="pg-chip pg-chip-ok">{{ report_status_labels.get(report.status) }}</span>
+              {% else %}
+                <span class="pg-chip pg-chip-gray">{{ report_status_labels.get(report.status) }}</span>
+              {% endif %}
+            </span>
+          </div>
+          <div class="ds-panel-body">
+            <p style="margin:0 0 8px;white-space:pre-wrap">{{ report.description }}</p>
+            <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px">
+              {{ ui_text("legacy_corrections.reported_by", "Signalé par") }}
+              {{ report.reported_by_username or "?" }}
+              {% if report.reported_at %}, {{ report.reported_at | local_datetime }}{% endif %}
+              {% if report.treated_by_username %}
+                · {{ ui_text("legacy_corrections.treated_by", "traité par") }}
+                {{ report.treated_by_username }}
+                {% if report.treated_at %}, {{ report.treated_at | local_datetime }}{% endif %}
+              {% endif %}
+            </p>
+            {% if report.resolution_note %}
+              <p style="font-size:13px;margin:0 0 12px">
+                <strong>{{ ui_text("legacy_corrections.note_label", "Motif / suite donnée :") }}</strong>
+                {{ report.resolution_note }}
+              </p>
+            {% endif %}
+
+            <a class="ds-btn ds-btn-ghost ds-btn-sm"
+               href="{{ target_url(report.import_id, report.sheet, report.serial, report.row_id) }}">
+              <span class="material-symbols-rounded" aria-hidden="true">open_in_new</span>
+              {{ ui_edit("legacy_corrections.open_row", "Voir la ligne") }}
+            </a>
+            {% if not report.serial %}
+              {# Sans n° de série, le seul lien possible est l'identifiant de ligne,
+                 qui ne survit pas à une réimportation : on le DIT plutôt que de
+                 laisser croire à un lien fiable. #}
+              <span style="display:block;font-size:12px;color:var(--text-muted);margin-top:6px">
+                {{ ui_text("legacy_corrections.stale_link", "Ligne sans n° de série : ce lien direct peut être périmé si le classeur a été réimporté depuis le signalement.") }}
+              </span>
+            {% endif %}
+
+            {% if report.status == "pending" %}
+              <form method="post" action="/legacy/corrections/{{ report.id }}/treat"
+                    style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="ds-field" style="flex:1;min-width:240px;margin:0">
+                  <label for="note{{ report.id }}">{{ ui_edit("legacy_corrections.note_input", "Motif (obligatoire pour un rejet)") }}</label>
+                  <input id="note{{ report.id }}" type="text" name="resolution_note" maxlength="2000"
+                         placeholder="{{ ui_text('legacy_corrections.note_placeholder', 'Ex : client corrigé sur la ligne — ou : le classeur est juste, erreur de lecture.') }}">
+                </div>
+                <button class="ds-btn ds-btn-blue ds-btn-sm" type="submit" name="status" value="treated">
+                  <span class="material-symbols-rounded" aria-hidden="true">check</span>
+                  {{ ui_edit("legacy_corrections.mark_treated", "Marquer traité") }}
+                </button>
+                <button class="ds-btn ds-btn-ghost ds-btn-sm" type="submit" name="status" value="rejected">
+                  <span class="material-symbols-rounded" aria-hidden="true">close</span>
+                  {{ ui_edit("legacy_corrections.mark_rejected", "Rejeter (avec motif)") }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="pg-empty" style="padding:30px;text-align:center;color:var(--text-muted)">
+        {% if status_filter %}
+          {{ ui_edit("legacy_corrections.empty_filtered", "Aucun signalement dans cet état.") }}
+        {% else %}
+          {{ ui_edit("legacy_corrections.empty", "Aucun signalement pour le moment.") }}
+        {% endif %}
+      </div>
+    {% endif %}
+
+  {% endif %}
+
+</div>
+{% endblock %}

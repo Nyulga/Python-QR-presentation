@@ -190,16 +190,37 @@ async def legacy_imports_confirm(request: Request, db: Session = Depends(get_db)
     replace_id = filter_int(form.get("replace_id", 0))
     try:
         if replace_id:
-            replaced = replace_selected_sheets(
+            report = replace_selected_sheets(
                 repo, replace_id, filename=staged.filename,
                 imported_by_username=user.username, file_bytes=staged.content,
                 selected_sheets=selected, max_rows=settings.legacy_max_rows_per_sheet,
                 empty_row_run=settings.legacy_empty_row_run,
             )
-            if not replaced:
+            if report is None:
                 return redirect_to("/legacy/imports", err="Jeu de données introuvable.")
             repo.delete_staged_upload(token)
-            return redirect_to("/legacy/imports", msg="Jeu de données remplacé.")
+            # Une réimportation qui perdrait des corrections en silence est
+            # exactement le défaut que ce lot corrige : le bilan est ANNONCÉ, et
+            # les orphelines sont consultables dans /legacy/corrections.
+            message = "Jeu de données remplacé."
+            if report.reapplied:
+                message += f" {report.reapplied} correction(s) réappliquée(s)."
+            if report.resorbed:
+                message += (
+                    f" {report.resorbed} correction(s) résorbée(s) "
+                    "(le classeur porte désormais la valeur corrigée)."
+                )
+            if report.orphaned:
+                return redirect_to(
+                    "/legacy/imports",
+                    msg=message,
+                    err=(
+                        f"{report.orphaned} correction(s) n'ont pas pu être "
+                        "réappliquée(s) : elles sont conservées et détaillées dans "
+                        "« Corrections Legacy »."
+                    ),
+                )
+            return redirect_to("/legacy/imports", msg=message)
 
         created = import_selected_sheets(
             repo, name=staged.name, filename=staged.filename,

@@ -17,36 +17,26 @@ dans le parseur (générique) : elle vit ici.
 from __future__ import annotations
 
 import logging
-import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.security import normalize_serial
-from app.domain.legacy.entities import LegacyImport
+from app.domain.legacy.columns import INDEXED_FIELD_MAX, SHEET_MAX, resolve_field_keys
+from app.domain.legacy.entities import LegacyImport, LegacyReapplyReport
 from app.domain.legacy_repositories.legacy_imports import SqlLegacyImportRepository
 from app.domain.services import ExcelParser
 
 _logger = logging.getLogger(__name__)
 
-# Alias d'entêtes reconnus pour les champs INDEXÉS. Comparaison sur l'entête
-# normalisée (repli accents + symboles, cf. _normalize). `SN/Base` -> `sn_base`,
-# `Serial Number` -> `serial_number`. Les n° secondaires (`SN/Cell1..3` ->
-# `sn_cell1`…) ne sont PAS des alias : ils restent dans ``data`` (annexe #5).
-_SERIAL_ALIASES = (
-    "serial", "serial_number", "sn", "sn_base", "sn_plate",
-    "numero", "numero_serie", "numero_de_serie", "n_serie", "no_serie",
-)
-_REFERENCE_ALIASES = ("reference", "ref", "code")
-_DESIGNATION_ALIASES = ("designation", "libelle", "description")
-# Amendement 2026-07-16 (préparation Mission E) : client extrait + indexé.
-_CLIENT_ALIASES = ("client", "customer", "entreprise", "societe", "raison_sociale")
-
-_SERIAL_MAX = 190
-_REFERENCE_MAX = 190
-_DESIGNATION_MAX = 255
-_CLIENT_MAX = 190
-_SHEET_MAX = 190
+# Le rapprochement entête de classeur -> colonne INDEXÉE vit désormais dans le
+# domaine (``app/domain/legacy/columns.py``) : la réapplication des corrections
+# après réimportation en a besoin elle aussi, et elle s'exécute dans la couche
+# infrastructure, qui ne peut pas dépendre de la couche application.
+_SERIAL_MAX = INDEXED_FIELD_MAX["serial"]
+_REFERENCE_MAX = INDEXED_FIELD_MAX["reference"]
+_DESIGNATION_MAX = INDEXED_FIELD_MAX["designation"]
+_CLIENT_MAX = INDEXED_FIELD_MAX["client"]
+_SHEET_MAX = SHEET_MAX
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,35 +53,6 @@ class SheetAnalysis:
     truncated_at: int = 0      # n° de ligne physique où la coupure a eu lieu
 
 
-def _normalize(header: str) -> str:
-    """Normalise une entête pour le RAPPROCHEMENT d'alias (repli accents/symboles).
-
-    Replie les accents et écrase toute suite de caractères non alphanumériques en
-    « _ », pour reconnaître « N° Série », « SN/Base », « Référence n° », etc. Ne
-    sert QU'au remplissage des colonnes indexées."""
-    folded = unicodedata.normalize("NFKD", str(header or "")).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "_", folded.strip().lower()).strip("_")
-
-
-def _resolve_field_keys(headers: list[str]) -> dict[str, str | None]:
-    """Associe serial/reference/designation/client à l'entête ORIGINALE (1re gagne)."""
-    resolved: dict[str, str | None] = {
-        "serial": None, "reference": None, "designation": None, "client": None,
-    }
-    aliases = {
-        "serial": _SERIAL_ALIASES,
-        "reference": _REFERENCE_ALIASES,
-        "designation": _DESIGNATION_ALIASES,
-        "client": _CLIENT_ALIASES,
-    }
-    for header in headers:
-        norm = _normalize(header)
-        for field_name, field_aliases in aliases.items():
-            if resolved[field_name] is None and norm in field_aliases:
-                resolved[field_name] = header
-    return resolved
-
-
 def _prepare_sheet_rows(
     sheet: str, headers: list[str], rows: list[dict[str, str]]
 ) -> list[dict[str, Any]]:
@@ -100,7 +61,7 @@ def _prepare_sheet_rows(
     Le n° de série indexé est NORMALISÉ (``normalize_serial``) ; la valeur
     ORIGINALE (et les n° secondaires) restent dans ``data``.
     """
-    keys = _resolve_field_keys(headers)
+    keys = resolve_field_keys(headers)
     serial_key, reference_key, designation_key, client_key = (
         keys["serial"], keys["reference"], keys["designation"], keys["client"],
     )
@@ -139,7 +100,7 @@ def analyze_workbook(
         result = parser.read_sheet(
             file_bytes, name, max_rows=max_rows, empty_row_run=empty_row_run
         )
-        serial_column = _resolve_field_keys(result.headers)["serial"] if result.headers else None
+        serial_column = resolve_field_keys(result.headers)["serial"] if result.headers else None
         analyses.append(
             SheetAnalysis(
                 name=name,
@@ -216,24 +177,30 @@ def replace_selected_sheets(
     selected_sheets: list[str],
     max_rows: int,
     empty_row_run: int,
-) -> bool:
-    """Remplace le contenu d'UN jeu de données par les feuilles retenues (P2)."""
+) -> LegacyReapplyReport | None:
+    """Remplace le contenu d'UN jeu de données par les feuilles retenues (P2).
+
+    ``None`` si l'id est inconnu ; sinon le bilan de réapplication des corrections
+    (décision D1) — à afficher, notamment le nombre d'orphelines.
+    """
     headers_by_sheet, rows = _build_payload(
         file_bytes, selected_sheets, max_rows=max_rows, empty_row_run=empty_row_run
     )
-    replaced = repo.replace_import(
+    report = repo.replace_import(
         import_id,
         filename=filename,
         imported_by_username=imported_by_username,
         headers=headers_by_sheet,
         rows=rows,
     )
-    if replaced:
+    if report is not None:
         _logger.info(
-            "legacy_import_replaced id=%s filename=%r sheets=%s rows=%s by=%s",
+            "legacy_import_replaced id=%s filename=%r sheets=%s rows=%s by=%s "
+            "corrections_reappliquees=%s orphelines=%s resorbees=%s",
             import_id, filename, list(headers_by_sheet), len(rows), imported_by_username,
+            report.reapplied, report.orphaned, report.resorbed,
         )
-    return replaced
+    return report
 
 
 def delete_legacy_dataset(

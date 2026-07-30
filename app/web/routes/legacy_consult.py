@@ -1,16 +1,24 @@
-"""Consultation de l'historique Legacy — lecture seule (Lot 4C).
+"""Consultation de l'historique Legacy + signalement et correction d'une ligne.
 
-Couche : présentation (intranet, gardé par la permission ``legacy.consulter``).
-Recherche paginée dans la base LEGACY dédiée (``legacy_engine()``), colonnes
-**dynamiques** par feuille (les valeurs viennent de ``data`` JSON), vue détail
-d'une ligne, et **signalement d'erreur** branché sur le système
-``user_bug_reports`` EXISTANT (aucune table ni page de traitement créée ici — le
-superadmin traite dans ``/admin/user-bug-reports``).
+Couche : présentation (intranet). Recherche paginée dans la base LEGACY dédiée
+(``legacy_engine()``), colonnes **dynamiques** par feuille (les valeurs viennent
+de ``data`` JSON), vue détail d'une ligne.
 
-Séparé de ``legacy_admin.py`` (écriture superadmin) : ce module ne fait QUE de la
-lecture Legacy + un signalement (qui écrit dans la base PRINCIPALE via le service
-de bug report, jamais dans la base Legacy). Si la base Legacy n'est pas
-configurée, la page affiche un état neutre.
+Trois niveaux de droits sur ce module, et ils sont distincts exprès :
+
+- ``legacy.consulter`` : recherche, détail, **et signalement d'erreur**. C'est la
+  demande du PO — le simple opérateur doit pouvoir signaler ;
+- ``legacy.corriger`` : poser une valeur corrigée sur une ligne. Gardé sur la
+  ROUTE autant que sur le bouton : un opérateur qui poste l'URL à la main est
+  refusé, pas seulement privé de bouton ;
+- ``legacy.administrer`` (``legacy_admin.py``) : importer / supprimer un jeu de
+  données ENTIER. Rien à voir avec corriger une cellule.
+
+Depuis le lot « signaler et corriger une ligne Legacy », un signalement n'écrit
+plus dans le journal des bugs de la base principale mais dans
+``legacy_error_reports`` (base Legacy), et il est traité dans l'écran dédié
+``/legacy/corrections``. Si la base Legacy n'est pas configurée, les pages
+affichent un état neutre — jamais une erreur.
 """
 
 from __future__ import annotations
@@ -19,12 +27,26 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
-from app.application.journaux import signaler_bug
+from app.application.legacy import (
+    correct_row_value,
+    corrections_by_column,
+    report_row_error,
+    row_corrections,
+)
 from app.core.database import get_db
-from app.core.logging import get_request_id
 from app.core.security import safe_redirect_target, verify_csrf
 from app.core.templating import render
+from app.domain.legacy.corrections import (
+    CORRECTION_STATUS_LABELS,
+    ORPHAN_REASON_LABELS,
+)
 from app.domain.legacy_db import legacy_engine
+from app.domain.legacy_repositories.legacy_corrections import (
+    CORRECTION_OK,
+    CORRECTION_UNCHANGED,
+    CORRECTION_UNKNOWN_COLUMN,
+    SqlLegacyCorrectionRepository,
+)
 from app.domain.legacy_repositories.legacy_imports import SqlLegacyImportRepository
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import filter_int, redirect_to
@@ -40,6 +62,11 @@ _BASE_COLUMNS = ["serial", "reference", "designation", "client", "sheet", "datas
 def _repo() -> SqlLegacyImportRepository | None:
     engine = legacy_engine()
     return SqlLegacyImportRepository(engine) if engine is not None else None
+
+
+def _corrections_repo() -> SqlLegacyCorrectionRepository | None:
+    engine = legacy_engine()
+    return SqlLegacyCorrectionRepository(engine) if engine is not None else None
 
 
 @router.get("/legacy", name="legacy_consult")
@@ -126,14 +153,21 @@ async def legacy_consult(
 
 @router.get("/legacy/rows/{row_id}", name="legacy_row_detail")
 async def legacy_row_detail(
-    request: Request, row_id: int, msg: str = "", db: Session = Depends(get_db)
+    request: Request, row_id: int, msg: str = "", err: str = "", db: Session = Depends(get_db)
 ):
-    """Détail d'une ligne Legacy (toutes ses colonnes) + signalement d'erreur."""
+    """Détail d'une ligne Legacy : toutes ses colonnes, ses corrections, signalement.
+
+    Chaque colonne corrigée affiche la valeur COURANTE, un marqueur « corrigé », et
+    la valeur d'origine du classeur avec son auteur et sa date (décision D5). La
+    page dit explicitement que cette valeur diffère volontairement du classeur :
+    quelqu'un rouvrira le fichier dans deux ans et doit comprendre pourquoi.
+    """
     user = require_web_user(request, db, permission="legacy.consulter")
     if isinstance(user, RedirectResponse):
         return user
     repo = _repo()
-    if repo is None:
+    corrections_repo = _corrections_repo()
+    if repo is None or corrections_repo is None:
         return redirect_to("/legacy", err="Base Legacy non configurée.")
     row = repo.get_row(row_id)
     if row is None:
@@ -144,6 +178,7 @@ async def legacy_row_detail(
     ordered = list(dataset.headers.get(row.sheet, [])) if dataset else []
     extra = [k for k in row.data if k not in ordered]
     columns = ordered + extra
+    history = row_corrections(corrections_repo, row)
     return render(
         request,
         "legacy/row_detail.html",
@@ -151,16 +186,26 @@ async def legacy_row_detail(
             "title": "Ligne Legacy",
             "user": user,
             "message": msg,
+            "error": err,
             "row": row,
             "columns": columns,
             "dataset_name": dataset.name if dataset else "",
+            "corrections": corrections_by_column(history),
+            "correction_history": history,
+            "correction_status_labels": CORRECTION_STATUS_LABELS,
+            "orphan_reason_labels": ORPHAN_REASON_LABELS,
         },
     )
 
 
 @router.post("/legacy/report-error", name="legacy_report_error")
 async def legacy_report_error(request: Request, db: Session = Depends(get_db)):
-    """Signale une erreur sur une ligne Legacy → journal des bugs EXISTANT (P4)."""
+    """Signale une erreur sur une ligne Legacy → file ``legacy_error_reports``.
+
+    Ouvert à tout lecteur (``legacy.consulter``). Le contexte (jeu de données,
+    feuille, n° de série) est RELU EN BASE depuis ``row_id`` — jamais pris dans le
+    formulaire, qu'un client pourrait forger.
+    """
     form = await request.form()
     verify_csrf(request, form)
     user = require_web_user(request, db, permission="legacy.consulter")
@@ -169,36 +214,65 @@ async def legacy_report_error(request: Request, db: Session = Depends(get_db)):
 
     row_id = filter_int(form.get("row_id", 0))
     return_page = safe_redirect_target(form.get("return_page"), "/legacy")
-    description = str(form.get("description", "")).strip()
+    description = str(form.get("description", "")).strip()[:2000]
     if not description:
         return redirect_to(return_page, msg="Merci de decrire l'erreur constatee.")
 
-    # Contexte du produit legacy (jeu de données, n° de série, référence, feuille)
-    # relu EN BASE depuis row_id — jamais depuis le formulaire (un client ne peut
-    # pas forger un contexte mensonger dans le signalement).
     repo = _repo()
-    row = repo.get_row(row_id) if repo else None
-    if row is None:
+    corrections_repo = _corrections_repo()
+    if repo is None or corrections_repo is None:
+        return redirect_to("/legacy", err="Base Legacy non configurée.")
+    report_id = report_row_error(
+        repo,
+        corrections_repo,
+        row_id=row_id,
+        description=description,
+        reported_by_username=user.username,
+    )
+    if report_id is None:
         return redirect_to("/legacy", err="Ligne introuvable.")
-    dataset = repo.get_import(row.import_id)
-    serial = row.serial or ""
-    reference = row.reference or ""
-    dataset_name = dataset.name if dataset else ""
-    sheet = row.sheet or ""
-    context = (
-        f"[Historique Legacy] Signalement sur la ligne #{row_id} — "
-        f"jeu de données « {dataset_name} », feuille « {sheet} », "
-        f"n° de série « {serial} », référence « {reference} ». "
-        f"Erreur signalée : {description}"
-    )
-    signaler_bug(
-        db,
-        user_id=user.id,
-        username=user.username,
-        page=return_page,
-        request_id=get_request_id(),
-        what_was_doing=context,
-        what_was_expected="",
-        what_was_obtained="",
-    )
     return redirect_to(return_page, msg="Merci, votre signalement a ete enregistre.")
+
+
+@router.post("/legacy/rows/{row_id}/correct", name="legacy_row_correct")
+async def legacy_row_correct(request: Request, row_id: int, db: Session = Depends(get_db)):
+    """Corrige UNE colonne d'une ligne Legacy (permission ``legacy.corriger``).
+
+    La valeur corrigée est écrite dans ``legacy_rows`` — colonne indexée comprise
+    quand c'est un champ indexé — pour que la recherche existante retrouve la ligne
+    par sa valeur CORRIGÉE. La valeur d'origine du classeur part dans
+    ``legacy_row_corrections`` : elle n'est jamais perdue.
+    """
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="legacy.corriger")
+    if isinstance(user, RedirectResponse):
+        return user
+
+    corrections_repo = _corrections_repo()
+    if corrections_repo is None:
+        return redirect_to("/legacy", err="Base Legacy non configurée.")
+
+    return_page = safe_redirect_target(form.get("return_page"), f"/legacy/rows/{row_id}")
+    column_name = str(form.get("column", "")).strip()[:255]
+    new_value = str(form.get("value", ""))
+    report_id = filter_int(form.get("report_id", 0)) or None
+
+    code, _correction_id = correct_row_value(
+        corrections_repo,
+        row_id=row_id,
+        column_name=column_name,
+        new_value=new_value,
+        acting_username=user.username,
+        report_id=report_id,
+    )
+    if code == CORRECTION_OK:
+        return redirect_to(
+            return_page,
+            msg=f"Colonne « {column_name} » corrigée. La valeur d'origine est conservée.",
+        )
+    if code == CORRECTION_UNCHANGED:
+        return redirect_to(return_page, err="La valeur proposée est déjà celle enregistrée.")
+    if code == CORRECTION_UNKNOWN_COLUMN:
+        return redirect_to(return_page, err="Colonne inconnue pour cette ligne.")
+    return redirect_to("/legacy", err="Ligne introuvable.")

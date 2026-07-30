@@ -41,6 +41,7 @@ from app.domain.repositories import (
     ReferenceRepository,
     TableColumnLayoutRepository,
 )
+from app.domain.shipping_eligibility import preparer_expedition
 
 from app.application.reference_labels import attach_reference_labels
 from app.web.routes.access_control import require_web_user
@@ -193,6 +194,14 @@ async def logistique_ship(request: Request, db: Session = Depends(get_db)):
     order_number = order_number_from_form(form)
     if not order_number:
         return redirect_to("/logistique", msg="Numero de commande obligatoire avant de expedier.")
+    # LOT H / D-4 : même garde d'éligibilité que les deux routes de bon de livraison.
+    # Cette route n'a plus de formulaire dans les gabarits depuis v2.52.0 (remplacée
+    # par la packing list) mais elle reste MONTÉE, donc atteignable par POST : c'est
+    # exactement le « chemin qu'on n'a pas vu » que la garde doit rattraper. Placée
+    # AVANT l'application des champs logistique, pour ne rien écrire d'un lot refusé.
+    preparation = preparer_expedition(db, serials, [])
+    if not preparation.ok:
+        return redirect_to("/logistique", msg=preparation.message())
     # Application + contrôle des champs logistique obligatoires (couche application ;
     # rollback interne si un champ manque).
     validation = appliquer_et_valider_champs_logistique(db, form, user, serials)
@@ -254,11 +263,15 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
     selected_bundles = list(
         dict.fromkeys(normalize_serial(v) for v in form.getlist("bundle_serial[]") if normalize_serial(v))
     )
-    serial_bundle: dict[str, str] = {}
-    for bundle_serial in selected_bundles:
-        for serial in bundle_repo.product_serials(bundle_serial):
-            serial_bundle.setdefault(serial, bundle_serial)
-    all_serials = list(dict.fromkeys(loose + list(serial_bundle.keys())))
+    # LOT H / D-4 : le dépliage RE-CONTRÔLE chaque produit — ceux des bundles comme
+    # les produits libres cochés — au lieu de faire confiance à la sélection reçue.
+    # Chemin commun avec ``/mobile/ship`` : même critère, même verdict, une seule
+    # implémentation (``app/domain/shipping_eligibility.py``).
+    preparation = preparer_expedition(db, loose, selected_bundles)
+    if not preparation.ok:
+        return redirect_to("/logistique", msg=preparation.message())
+    serial_bundle = preparation.serial_bundle
+    all_serials = preparation.all_serials
     if not all_serials:
         return redirect_to(
             "/logistique", msg="Selectionne au moins un produit ou un bundle avant d'expedier."

@@ -44,6 +44,12 @@ _EXPECTED_KEYS = frozenset(
         "mobile.acces",
         "legacy.consulter",
         "legacy.administrer",
+        # Lot « signaler et corriger une ligne Legacy » : UNE permission nouvelle,
+        # accordée à AUCUN rôle au seed (le superadmin l'a par code, le PO la
+        # distribue depuis /admin/roles). Volontairement distincte de
+        # ``legacy.administrer``, qui est le droit de détruire un jeu de données
+        # entier — pas celui de corriger une cellule.
+        "legacy.corriger",
         # Mission SAV / RMA, lot S1 (migration 0024) — les 15 clés du domaine.
         "rma.view",
         "rma.create",
@@ -66,7 +72,7 @@ _EXPECTED_KEYS = frozenset(
 
 def test_all_permissions_matches_mission_list():
     assert perms.ALL_PERMISSIONS == _EXPECTED_KEYS
-    assert len(perms.ALL_PERMISSIONS) == 43
+    assert len(perms.ALL_PERMISSIONS) == 44
 
 
 def test_no_duplicate_permission_keys():

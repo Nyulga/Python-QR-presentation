@@ -126,11 +126,22 @@ REQUIRED_PORTAL_TABLES: frozenset[str] = frozenset(
 
 # Tables que le schéma LEGACY DOIT contenir (base apsys_qr_legacy, chaîne
 # alembic/legacy — mission « import/export », Lot 4B).
+#
+# ``legacy_error_reports`` / ``legacy_row_corrections`` (révision Legacy 0002, lot
+# « signaler et corriger une ligne Legacy ») : exigées comme les autres. Démarrer
+# sans elles laisserait la consultation Legacy en place mais ferait échouer tout
+# signalement — un opérateur croirait signaler dans le vide.
+#
+# ⚠️ Séquence de déploiement OBLIGATOIRE : build -> `legacy-migrate upgrade` ->
+# `up -d`. La validation ci-dessous contrôle aussi que la base est à HEAD :
+# migrer après `up -d` laisserait l'intranet refuser de démarrer entre les deux.
 REQUIRED_LEGACY_TABLES: frozenset[str] = frozenset(
     {
         "legacy_imports",
         "legacy_rows",
         "legacy_upload_staging",
+        "legacy_error_reports",
+        "legacy_row_corrections",
     }
 )
 

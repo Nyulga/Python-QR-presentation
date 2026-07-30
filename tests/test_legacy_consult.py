@@ -90,6 +90,11 @@ def legacy_url():
 def _clean(legacy_url):
     engine = create_engine(legacy_url, pool_pre_ping=True)
     with engine.begin() as conn:
+        # Corrections et signalements d'abord (FK vers legacy_imports) : la cascade
+        # les emporterait de toute façon, mais un nettoyage explicite ne dépend pas
+        # de l'ordre des DELETE ni du moteur.
+        conn.execute(text("DELETE FROM legacy_row_corrections"))
+        conn.execute(text("DELETE FROM legacy_error_reports"))
         conn.execute(text("DELETE FROM legacy_rows"))
         conn.execute(text("DELETE FROM legacy_imports"))
         conn.execute(text("DELETE FROM legacy_upload_staging"))
@@ -508,7 +513,23 @@ def test_pagination_hostile_page_values_never_yield_unpaginated_response(client,
     assert non_numeric.status_code == 422
 
 
-def test_operator_can_report_error_creates_bug_report(client, legacy_url):
+def _reports_repo(legacy_url):
+    from app.domain.legacy_repositories.legacy_corrections import (
+        SqlLegacyCorrectionRepository,
+    )
+
+    return SqlLegacyCorrectionRepository(create_engine(legacy_url, pool_pre_ping=True))
+
+
+def test_operator_can_report_error_creates_legacy_report(client, legacy_url):
+    """Le signalement écrit désormais dans la FILE Legacy, plus dans le journal des bugs.
+
+    Réécriture de ``test_operator_can_report_error_creates_bug_report`` (lot
+    « signaler et corriger une ligne Legacy ») : écrire dans le journal des bugs
+    ne changeait rien pour le lecteur suivant — la ligne fausse restait affichée,
+    indiscernable d'une ligne juste. Le DROIT de signaler est inchangé
+    (``legacy.consulter``, donc l'opérateur), seule la destination change.
+    """
     from app.domain.repositories.user_bug_report import UserBugReportRepository
 
     tc, factory = client
@@ -522,34 +543,41 @@ def test_operator_can_report_error_creates_bug_report(client, legacy_url):
     resp = tc.post(
         "/legacy/report-error",
         data={
-            "csrf_token": token, "row_id": row_id, "serial": "AA001", "reference": "TPN52",
-            "dataset_name": "Archive 2024", "sheet": "TP458B",
+            "csrf_token": token, "row_id": row_id,
             "description": "Le client indiqué est faux.", "return_page": f"/legacy/rows/{row_id}",
         },
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    # Un signalement a bien été créé dans le système EXISTANT (base principale).
+
+    repo = _reports_repo(legacy_url)
+    reports = repo.list_reports()
+    assert len(reports) == 1
+    assert reports[0].status == "pending"
+    assert reports[0].description == "Le client indiqué est faux."
+    assert reports[0].reported_by_username == "op"
+
+    # ...et RIEN dans le journal des bugs de la base principale : c'est le point
+    # du lot, le signalement en sort.
     db = factory()
     try:
-        assert UserBugReportRepository(db).count() == 1
+        assert UserBugReportRepository(db).count() == 0
     finally:
         db.close()
 
 
 def test_report_error_ignores_forged_context_reads_it_from_db(client, legacy_url):
-    """Signalement d'erreur (audit C6, surface 7) : le contexte (n° de série,
-    référence, jeu de données, feuille) qui atterrit dans le rapport vient
-    TOUJOURS d'une relecture en base par ``row_id`` — jamais des champs
-    ``serial``/``reference``/``dataset_name``/``sheet`` du formulaire, qu'un
-    client pourrait forger. Un attaquant ne peut donc pas injecter un faux
-    contexte dans un signalement légitime."""
-    from app.domain.repositories.user_bug_report import UserBugReportRepository
+    """Signalement d'erreur (audit C6, surface 7) : le contexte (jeu de données,
+    feuille, n° de série) enregistré vient TOUJOURS d'une relecture en base par
+    ``row_id`` — jamais des champs du formulaire, qu'un client pourrait forger.
 
+    Durcissement CONSERVÉ par le lot « corriger une ligne Legacy » : seule la
+    destination du signalement change (file Legacy au lieu du journal des bugs),
+    pas la façon dont le contexte est établi."""
     tc, factory = client
     _seed_user(factory, "op", "operateur")
     _login(tc, "op")
-    _seed_dataset(legacy_url)
+    created = _seed_dataset(legacy_url)
     row_id = int(re.search(r"/legacy/rows/(\d+)", tc.get("/legacy").text).group(1))
     detail = tc.get(f"/legacy/rows/{row_id}")
     token = re.search(r'name="csrf_token" value="([^"]+)"', detail.text).group(1)
@@ -562,6 +590,7 @@ def test_report_error_ignores_forged_context_reads_it_from_db(client, legacy_url
             # Contexte FORGÉ : ne correspond à AUCUNE valeur réelle de la ligne.
             "serial": "INJECTED-FAKE-SERIAL",
             "reference": "INJECTED-FAKE-REF",
+            "import_id": "999999",
             "dataset_name": "Faux jeu de données",
             "sheet": "FeuilleForgee",
             "description": "Description légitime de l'erreur.",
@@ -571,23 +600,19 @@ def test_report_error_ignores_forged_context_reads_it_from_db(client, legacy_url
     )
     assert resp.status_code == 200
 
-    db = factory()
-    try:
-        reports = UserBugReportRepository(db).list_recent(limit=1)
-        assert len(reports) == 1
-        context = reports[0]["what_was_doing"]
-        # La valeur RÉELLE (relue en base, AA001/TPN52/Archive 2024/TP458B) est
-        # bien présente...
-        assert "AA001" in context
-        assert "TPN52" in context
-        assert "Archive 2024" in context
-        # ...et AUCUNE valeur forgée du formulaire n'a été reprise telle quelle.
-        assert "INJECTED-FAKE-SERIAL" not in context
-        assert "INJECTED-FAKE-REF" not in context
-        assert "Faux jeu de données" not in context
-        assert "FeuilleForgee" not in context
-    finally:
-        db.close()
+    reports = _reports_repo(legacy_url).list_reports()
+    assert len(reports) == 1
+    report = reports[0]
+    # Contexte RELU en base : le vrai jeu de données, la vraie feuille, le vrai n°.
+    assert report.import_id == created.id
+    assert report.sheet == "TP458B"
+    assert report.serial == "AA001"
+    # AUCUNE valeur forgée du formulaire n'a été reprise.
+    assert report.serial != "INJECTED-FAKE-SERIAL"
+    assert report.sheet != "FeuilleForgee"
+    assert report.import_id != 999999
+    # La description, elle, est bien celle saisie (c'est le seul champ libre).
+    assert report.description == "Description légitime de l'erreur."
 
 
 def test_operator_report_requires_description(client, legacy_url):
@@ -606,13 +631,7 @@ def test_operator_report_requires_description(client, legacy_url):
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    from app.domain.repositories.user_bug_report import UserBugReportRepository
-
-    db = factory()
-    try:
-        assert UserBugReportRepository(db).count() == 0  # rien créé sans description
-    finally:
-        db.close()
+    assert _reports_repo(legacy_url).count_reports() == 0  # rien créé sans description
 
 
 def test_operator_cannot_write_legacy(client, legacy_url):

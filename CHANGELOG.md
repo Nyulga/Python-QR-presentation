@@ -1,5 +1,106 @@
 # Changelog
 
+## 1.49.0
+
+**feat(legacy) : signaler et corriger une ligne Legacy — et la correction
+survit aux réimportations.** UNE migration, **chaîne Legacy uniquement**
+(révision 0002 : 2 tables + 1 colonne nullable ; aucun changement de type).
+
+Avant ce lot, aucune ligne Legacy n'était modifiable — pas même par un
+superadmin — et le signalement n'écrivait qu'au journal des bugs : il ne
+changeait rien pour le lecteur suivant.
+
+- **Signaler** reste ouvert à tout lecteur (`legacy.consulter`), mais entre
+  désormais dans une **file de travail dédiée** (`/legacy/corrections`) avec
+  compteur au menu — plus dans le journal des bugs. Contexte relu en base,
+  jamais pris au formulaire.
+- **Corriger** exige la permission nouvelle **`legacy.corriger`**, accordée à
+  **aucun rôle** au déploiement (le superadmin l'a par code ; à distribuer
+  dans `/admin/roles`). Distincte de `legacy.administrer` : corriger une
+  cellule et détruire un classeur ne se confient pas aux mêmes personnes.
+- **La valeur corrigée s'écrit dans la ligne** (la recherche trouve la ligne
+  par sa valeur corrigée) ; **l'original est conservé** dans l'historique de
+  correction, jamais supprimable. Marqueur « corrigé » sur la fiche, avec
+  valeur d'origine, auteur et date.
+- **Réimportation** : les corrections sont réappliquées dans la même
+  transaction, rattachées par (jeu de données, feuille, n° de série du
+  classeur, colonne) — jamais par l'identifiant de ligne, détruit à chaque
+  réimport — avec repli sur une **empreinte de contenu** pour les lignes sans
+  numéro. Quatre issues possibles, toutes visibles : réappliquée, **résorbée**
+  (le classeur porte déjà la valeur), **orpheline** (ligne disparue, valeur
+  source changée, colonne disparue, ou correspondance ambiguë — avec le motif),
+  remplacée. **Aucune correction n'est jamais supprimée en silence.**
+- Verrou de ligne pendant une correction (`FOR UPDATE`) : une réimportation
+  concurrente ne peut pas faire disparaître la ligne entre lecture et écriture.
+
+⚠️ **Déploiement : `legacy-migrate upgrade` AVANT `up -d`** — l'intranet refuse
+de démarrer si la base Legacy n'est pas à jour. Séquence documentée dans
+`docs/database/LEGACY_DB_OPERATIONS.md` §2bis.
+
+## 1.48.0
+
+**fix(intégrité) : plus aucun canal n'échappe à la règle du changement de type
+produit — et un produit non conforme n'est plus expédiable via un bundle.**
+Aucune migration.
+
+Suite du lot 1.45.0, dont la règle (rétrogradation en amont d'« Expédié »,
+refus au-delà) ne couvrait que la sauvegarde web et mobile. Trois chemins
+restaient à part :
+
+- **Import CSV** : la règle est extraite en **source unique**
+  (`refuse_product_change_when_delivered`) et appelée par l'import. Une ligne
+  visant une série déjà affectée est rejetée avec **le motif métier** (statut,
+  fiche déjà chez le client) au lieu du générique « Produit deja affecte » ;
+  l'import **continue** sur les autres lignes. La réinitialisation du contrôle
+  qualité à l'affectation est alignée sur les autres canaux. À noter : une
+  garde historique (v1.19.5) refusait déjà toute réaffectation par import — ce
+  lot motive le refus et pose une défense en profondeur, il ne ferme pas une
+  faille ouverte.
+- **Bundles** : une série qui change d'identité **sort de son bundle**
+  (décision PO). Le bundle survit, même vide (il cesse simplement d'être
+  proposé) ; la sortie est journalisée **des deux côtés** — sur la série et
+  sur le colis, pour qu'on comprenne pourquoi un colis annoncé à quatre pièces
+  n'en contient plus que trois.
+- **Non conformes** (trou découvert au cadrage) : le stock individuel excluait
+  les produits non conformes depuis v2.29.1, mais **pas la liste des
+  bundles** : un produit non conforme restait expédiable dans un colis. Le
+  **bundle entier** est désormais bloqué — écarter le seul élément aurait fait
+  partir le carton avec la pièce non conforme dedans, sans trace. L'opérateur
+  ouvre le colis, régularise ou retire la pièce ; le bundle redevient
+  expédiable seul.
+- **Défense en profondeur** : une garde d'éligibilité unique
+  (`shipping_eligibility`) est franchie par les **trois** routes d'expédition
+  (packing list web, mobile, et l'ancienne route `/logistique/ship`, toujours
+  montée bien que plus aucun écran ne poste dessus), pour les produits de
+  bundles comme pour les numéros libres. Un refus **vide le lot entier** :
+  aucune expédition partielle silencieuse. Le refus emprunte les formats
+  existants — l'APK 1.2.1 n'a rien de nouveau à connaître.
+
+⚠️ **Deux requêtes de diagnostic** (fournies et testées, lecture seule) restent
+à exécuter sur la base de production : compter les séries déjà incohérentes et
+les bundles contenant un non conforme — ces derniers **disparaîtront de la
+liste des expédiables dès le déploiement**.
+
+## 1.47.1
+
+**fix(fiche publique) : la plaque signalétique n'est plus rognée en haut (ANO-5).**
+Aucune migration.
+
+Défaut constaté en recette v1.43.0 (ligne H2), identique sur mobile et sur PC :
+le bandeau de titre « Plaque signalétique » était invisible. Ce n'était pas un
+rognage mais un **recouvrement** : l'arc décoratif du hero descend de 90 px dans
+la zone de contenu, qui ne commence qu'à 40 px — il peignait par-dessus les
+50 premiers pixels de la plaque, soit son bandeau entier, quelle que soit la
+largeur d'écran.
+
+- **Correctif d'une ligne** : le conteneur de contenu reçoit l'empilement que
+  les enfants du hero portaient déjà (`position:relative;z-index:2`).
+- **Le dessin validé est préservé** : l'arc n'a pas bougé d'un pixel, la courbe
+  crème et le filet doré habillent toujours la transition — seul l'ordre de
+  peinture change. Mesuré au pixel avant/après, en 375 px et en 1280 px.
+- La fiche **interne** est inchangée, prouvé octet à octet (même gabarit,
+  branche distincte).
+
 ## 1.47.0
 
 **feat(logistique) : la packing list porte un code lisible par machine, et devient
