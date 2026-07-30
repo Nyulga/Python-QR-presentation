@@ -35,6 +35,7 @@ from app.domain.constants import (
 )
 from app.domain.models import User
 from app.domain.repositories import (
+    BundleRepository,
     ManufacturingSheetRepository,
     ProductFieldRepository,
     ProductLogger,
@@ -62,6 +63,58 @@ class ProductChangeRefusedError(ProductStockTransitionError):
     ``ApiError`` 409). Le contrat mobile n'accueille donc AUCUN format nouveau —
     seul le texte du message change (l'APK 1.2.1 n'est pas rebâtie pour ce lot).
     """
+
+
+# ───────────────────── La règle d'intégrité, source UNIQUE ────────────────────
+#
+# LOT H : la règle posée par le lot 1.45.0 vivait dans ``persist`` seul, donc
+# seuls les canaux qui passent par ``persist`` l'appliquaient. Elle est extraite
+# ICI, au niveau module, en deux fonctions PURES (aucune écriture, aucune
+# session) : ``persist`` ci-dessous les appelle, l'import CSV
+# (``app/domain/services/product_import_service.py``) les appelle aussi.
+# Personne ne la recopie — il n'existe qu'un seul endroit où le prédicat et le
+# refus sont écrits. Le comportement de ``persist`` est INCHANGÉ : ces fonctions
+# contiennent mot pour mot la condition et le message qui y étaient.
+
+
+def product_identity_changed(previous_product: str | None, new_product: str) -> bool:
+    """Vrai si l'écriture REMPLACE le type produit d'une série déjà affectée.
+
+    Une PREMIÈRE affectation (produit précédent absent, ou « non affecté ») n'est
+    pas un remplacement : il n'y a pas d'identité à faire retomber. C'est la
+    frontière exacte entre « on affecte » et « on réécrit », et elle doit être la
+    même sur tous les canaux — d'où cette fonction unique.
+    """
+    return previous_product not in (None, UNASSIGNED_PRODUCT) and previous_product != new_product
+
+
+def refuse_product_change_when_delivered(
+    *, serial: str, product_name: str, statut: str | None
+) -> None:
+    """Refuse le changement de type produit d'une série sortie de l'entreprise.
+
+    Périmètre du refus = ``PUBLIC_MIRROR_STATUSES`` (``Expédié`` et tout l'aval).
+    Ce n'est pas une liste réécrite à la main : ce sont EXACTEMENT les statuts
+    publiés au miroir public, donc ceux pour lesquels une fiche publique existe
+    déjà chez le client (étiquette collée, QR, packing list, parfois un dossier
+    SAV). Si le périmètre du miroir évolue, le refus suit automatiquement. *On
+    peut retoucher un produit encore chez nous ; on ne réécrit pas ce qu'un
+    client a reçu* — la réponse métier à un vrai besoin est un NOUVEAU numéro de
+    série, pas la réécriture de l'ancien.
+
+    Ne lève QUE ``ProductChangeRefusedError``, et n'écrit rien : l'appelant reste
+    libre de traduire le refus dans son format (409 mobile, message web,
+    ligne rejetée d'un rapport d'import).
+    """
+    current = str(statut or "").strip()
+    if current not in PUBLIC_MIRROR_STATUSES:
+        return
+    raise ProductChangeRefusedError(
+        f"Changement de produit refuse : la serie {serial} est au statut "
+        f"« {current} », elle est sortie de l'entreprise et sa fiche publique "
+        "est deja chez le client. Creez un nouveau numero de serie pour "
+        f"« {product_name} »."
+    )
 
 
 @dataclass
@@ -169,25 +222,17 @@ class ProductSaveService:
     def _refuse_change_when_delivered(
         command: ProductSaveCommand, old_snapshot: dict[str, Any]
     ) -> None:
-        """Refuse le changement de type produit d'une série sortie de l'entreprise.
+        """Applique la règle de refus à une ``ProductSaveCommand``.
 
-        Périmètre du refus = ``PUBLIC_MIRROR_STATUSES`` (``Expédié`` et tout
-        l'aval). Ce n'est pas une liste réécrite à la main : ce sont EXACTEMENT
-        les statuts publiés au miroir public, donc ceux pour lesquels une fiche
-        publique existe déjà chez le client (étiquette collée, QR, packing list,
-        parfois un dossier SAV). Si le périmètre du miroir évolue, le refus suit
-        automatiquement. *On peut retoucher un produit encore chez nous ; on ne
-        réécrit pas ce qu'un client a reçu* — la réponse métier à un vrai besoin
-        est un NOUVEAU numéro de série, pas la réécriture de l'ancien.
+        Simple adaptateur : la règle elle-même (périmètre et message) vit dans
+        ``refuse_product_change_when_delivered`` au niveau module, seul endroit
+        où elle est écrite — cf. sa docstring. Ce point d'entrée est conservé
+        parce que ``persist`` raisonne en commande, pas en champs isolés.
         """
-        statut = str(old_snapshot.get("statut") or "").strip()
-        if statut not in PUBLIC_MIRROR_STATUSES:
-            return
-        raise ProductChangeRefusedError(
-            f"Changement de produit refuse : la serie {command.serial} est au statut "
-            f"« {statut} », elle est sortie de l'entreprise et sa fiche publique "
-            "est deja chez le client. Creez un nouveau numero de serie pour "
-            f"« {command.product_name} »."
+        refuse_product_change_when_delivered(
+            serial=command.serial,
+            product_name=command.product_name,
+            statut=old_snapshot.get("statut"),
         )
 
     def persist(self, command: ProductSaveCommand) -> ProductSaveResult:
@@ -215,14 +260,13 @@ class ProductSaveService:
         # la sauvegarde en cours s'apprête à effacer (recette v1.43.0, ligne E4 :
         # série expédiable avec un QC qui vient d'être invalidé).
         previous_product = old_snapshot.get("produit") if old_snapshot else None
-        product_replaced = (
-            old_snapshot is not None
-            and previous_product not in (None, UNASSIGNED_PRODUCT)
-            and previous_product != command.product_name
+        product_replaced = old_snapshot is not None and product_identity_changed(
+            previous_product, command.product_name
         )
         status_value = command.status_value
         emplacement_value = command.emplacement_value
         detached_sheets: list[str] = []
+        left_bundles: list[str] = []
         if product_replaced:
             self._refuse_change_when_delivered(command, old_snapshot)
             # Rétrogradation en bloc : le QC est effacé plus bas, le statut et
@@ -232,6 +276,15 @@ class ProductSaveService:
             detached_sheets = ManufacturingSheetRepository(self.db).sheet_serials_for_product(
                 command.serial
             )
+            # LOT H / ANO-7 (D-1, décision PO du 2026-07-29) : la série vient de
+            # changer d'identité, elle SORT de son (ses) bundle(s). Sans cela elle
+            # sortait du stock individuel (rétrogradée) mais restait dans son colis,
+            # donc expédiable par le bundle : la rétrogradation n'était vraie que
+            # sur la moitié du chemin. Le BUNDLE SURVIT — jamais supprimé, même
+            # devenu vide (un bundle vide cesse simplement d'être proposé à
+            # l'expédition, cf. ``BundleRepository.stock_bundles``). La sortie est
+            # journalisée plus bas, des DEUX côtés (série et bundle).
+            left_bundles = BundleRepository(self.db).remove_product(command.serial)
             status_value = QUALITY_IN_PROGRESS_STATUS
             emplacement_value = ""
 
@@ -291,12 +344,17 @@ class ProductSaveService:
                     "statut": old_snapshot.get("statut"),
                     "emplacement": old_snapshot.get("emplacement"),
                     "fiches_fin_fabrication": detached_sheets,
+                    "bundles": left_bundles,
                 },
                 {
                     "produit": command.product_name,
                     "statut": status_value,
                     "emplacement": None,
                     "controle_qualite": "reinitialise",
+                    # LOT H : le colis, lui, reste — c'est la série qui en sort.
+                    "bundles": (
+                        "serie retiree (bundles conserves)" if left_bundles else "aucun"
+                    ),
                     # Aucune clé étrangère ne relie une fiche de fin de fabrication
                     # à une série : la fiche reste intacte, consultable et opposable
                     # pour l'ANCIEN produit — elle cesse simplement de valoir pour
@@ -307,6 +365,26 @@ class ProductSaveService:
                     ),
                 },
             )
+            # LOT H (D-1) : une entrée PAR BUNDLE, portée par le numéro de BUNDLE
+            # — parce que l'enquête part du colis (« la packing list annonçait
+            # quatre pièces, il n'y en a plus que trois »), pas de la série qu'on
+            # ne connaît justement plus. Même convention que ``bundle_created`` /
+            # ``bundle_deleted`` (journal produit indexé sur le numéro de bundle).
+            for bundle_serial in left_bundles:
+                logger.log(
+                    command.user,
+                    bundle_serial,
+                    "bundle_item_retire",
+                    {"serie": command.serial, "produit": previous_product},
+                    {
+                        "serie": command.serial,
+                        "produit": command.product_name,
+                        "motif": (
+                            "Changement de type produit : la serie a change d'identite, "
+                            "elle est sortie du bundle. Le bundle est conserve."
+                        ),
+                    },
+                )
         # Verrouillage affectation : trace explicite d'un changement de sous-ensemble
         # ou de référence sur un produit DÉJÀ affecté (exigence PO — entrée dédiée,
         # filtrable, en plus du diff porté par le log ``updated`` générique).

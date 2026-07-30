@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.48.0
+
+**fix(intégrité) : plus aucun canal n'échappe à la règle du changement de type
+produit — et un produit non conforme n'est plus expédiable via un bundle.**
+Aucune migration.
+
+Suite du lot 1.45.0, dont la règle (rétrogradation en amont d'« Expédié »,
+refus au-delà) ne couvrait que la sauvegarde web et mobile. Trois chemins
+restaient à part :
+
+- **Import CSV** : la règle est extraite en **source unique**
+  (`refuse_product_change_when_delivered`) et appelée par l'import. Une ligne
+  visant une série déjà affectée est rejetée avec **le motif métier** (statut,
+  fiche déjà chez le client) au lieu du générique « Produit deja affecte » ;
+  l'import **continue** sur les autres lignes. La réinitialisation du contrôle
+  qualité à l'affectation est alignée sur les autres canaux. À noter : une
+  garde historique (v1.19.5) refusait déjà toute réaffectation par import — ce
+  lot motive le refus et pose une défense en profondeur, il ne ferme pas une
+  faille ouverte.
+- **Bundles** : une série qui change d'identité **sort de son bundle**
+  (décision PO). Le bundle survit, même vide (il cesse simplement d'être
+  proposé) ; la sortie est journalisée **des deux côtés** — sur la série et
+  sur le colis, pour qu'on comprenne pourquoi un colis annoncé à quatre pièces
+  n'en contient plus que trois.
+- **Non conformes** (trou découvert au cadrage) : le stock individuel excluait
+  les produits non conformes depuis v2.29.1, mais **pas la liste des
+  bundles** : un produit non conforme restait expédiable dans un colis. Le
+  **bundle entier** est désormais bloqué — écarter le seul élément aurait fait
+  partir le carton avec la pièce non conforme dedans, sans trace. L'opérateur
+  ouvre le colis, régularise ou retire la pièce ; le bundle redevient
+  expédiable seul.
+- **Défense en profondeur** : une garde d'éligibilité unique
+  (`shipping_eligibility`) est franchie par les **trois** routes d'expédition
+  (packing list web, mobile, et l'ancienne route `/logistique/ship`, toujours
+  montée bien que plus aucun écran ne poste dessus), pour les produits de
+  bundles comme pour les numéros libres. Un refus **vide le lot entier** :
+  aucune expédition partielle silencieuse. Le refus emprunte les formats
+  existants — l'APK 1.2.1 n'a rien de nouveau à connaître.
+
+⚠️ **Deux requêtes de diagnostic** (fournies et testées, lecture seule) restent
+à exécuter sur la base de production : compter les séries déjà incohérentes et
+les bundles contenant un non conforme — ces derniers **disparaîtront de la
+liste des expédiables dès le déploiement**.
+
 ## 1.47.1
 
 **fix(fiche publique) : la plaque signalétique n'est plus rognée en haut (ANO-5).**
