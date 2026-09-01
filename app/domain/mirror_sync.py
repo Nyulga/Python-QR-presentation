@@ -25,6 +25,10 @@ from app.domain.repositories.app_setting_mirror_sync import (
     RMA_PUBLIC_COMMENT_AUTHOR_LABEL,
     RMA_PUBLIC_FIELDS,
 )
+from app.domain.repositories.reference_publication import (
+    SURFACE_BUNDLE,
+    ReferencePublicationRepository,
+)
 from app.domain.rma.constants import (
     VISIBILITY_CUSTOMER,
     resolution_label,
@@ -433,6 +437,14 @@ class MirrorSyncService:
     def _lookup_bundle_products(
         self, serial_keys: list[str], *, include_deleted: bool
     ) -> list[dict[str, Any]]:
+        """Lignes produit des membres de bundles (par lot de séries normalisées).
+
+        ``product_id`` et ``reference_id`` (lot P3) sont des clés CÔTÉ SOURCE :
+        elles résolvent la politique de publication de la référence du membre et
+        ses valeurs de champs personnalisés. Elles ne figurent JAMAIS dans le
+        payload public — la construction des items (``_sync_public_bundles``) ne
+        recopie que des clés en liste blanche.
+        """
         if not serial_keys:
             return []
         params = {f"serial_{index}": serial for index, serial in enumerate(serial_keys)}
@@ -442,6 +454,8 @@ class MirrorSyncService:
             f"""
             SELECT
               p.serial,
+              p.id AS product_id,
+              p.reference_id,
               p.public_token,
               p.product_family_id,
               f.name AS product_family,
@@ -508,21 +522,20 @@ class MirrorSyncService:
     def _sync_public_bundles(self, target) -> int:
         app_settings = AppSettingRepository(self.source_db)
         public_settings = app_settings.public_product_sheet_settings()
-        bundle_fields = self.clean_public_bundle_fields(public_settings.get("bundle_fields", []))
+        # Lot P3 : la liste GLOBALE ``bundle_fields`` ne fait plus autorité —
+        # chaque item suit la politique « bundle » de SA référence (repository
+        # P1). La clé de réglage et son UI restent en place jusqu'au lot P5.
+        # ``bundle_show_order_number`` reste GLOBAL : propriété du DOCUMENT
+        # bundle, pas des références (déménagera aussi au P5).
         show_order_number = bool(public_settings.get("bundle_show_order_number", True))
-        visible_fields = [
-            {
-                "key": field,
-                "label": self.PUBLIC_BUNDLE_FIELDS[field]["label"],
-                "source": self.PUBLIC_BUNDLE_FIELDS[field]["source"],
-                "sensitive": bool(self.PUBLIC_BUNDLE_FIELDS[field].get("sensitive")),
-            }
-            for field in bundle_fields
-        ]
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
         bundles = self._rows("SELECT id, serial, public_token, label FROM bundles ORDER BY id")
-        rows: list[dict[str, Any]] = []
+
+        # Passe 1 — membres ÉLIGIBLES de chaque bundle (filtre statut), pour
+        # connaître toutes les références présentes AVANT de charger leurs
+        # politiques en un seul lot de requêtes (pas de N+1).
+        eligible_items_by_bundle: dict[int, list[dict[str, Any]]] = {}
         for bundle in bundles:
             bundle_items = self._rows(
                 """
@@ -549,11 +562,92 @@ class MirrorSyncService:
                 if str(product_values.get("statut") or "") not in PUBLIC_MIRROR_STATUSES:
                     continue
                 items.append({"product_serial": product_serial, **product_values})
+            eligible_items_by_bundle[int(bundle["id"])] = items
+
+        # Politiques « bundle » de TOUTES les références présentes, chargées en
+        # une fois (repository P1, id inconnu → jeu minimal sûr §18 + journal).
+        ref_publication = ReferencePublicationRepository(self.source_db)
+        reference_ids = {
+            int(item["reference_id"])
+            for items in eligible_items_by_bundle.values()
+            for item in items
+            if item.get("reference_id")
+        }
+        policies = ref_publication.allowed_fields_by_reference(reference_ids, SURFACE_BUNDLE)
+
+        safe_mode_fields: set[str] | None = None
+
+        def allowed_fields_of(item: dict[str, Any]) -> set[str]:
+            reference_id = int(item.get("reference_id") or 0)
+            if reference_id:
+                return policies[reference_id]
+            # Membre SANS référence (§18) : jeu minimal sûr + journal système
+            # dédupliqué — l'appel unitaire court-circuite (zéro SQL). JAMAIS le
+            # réglage global : il ne fait plus autorité et pourrait sur-publier.
+            # Mémoïsé par run : UN événement journalisé, pas un par membre.
+            nonlocal safe_mode_fields
+            if safe_mode_fields is None:
+                safe_mode_fields = ref_publication.allowed_fields(None, SURFACE_BUNDLE)
+            return safe_mode_fields
+
+        # §12 — champs personnalisés publiés en bundle (capacité nouvelle) :
+        # descripteurs (libellés, ordre ``sort_order`` puis id, actifs seulement)
+        # et valeurs chargés UNE fois pour tout le run.
+        published_custom_ids: set[int] = set()
+        for allowed in policies.values():
+            for key in allowed:
+                if key.startswith("custom:"):
+                    try:
+                        published_custom_ids.add(int(key.split(":", 1)[1]))
+                    except (TypeError, ValueError):
+                        continue
+        custom_descriptors = self._bundle_custom_field_descriptors(published_custom_ids)
+        member_product_ids = {
+            int(item["product_id"])
+            for items in eligible_items_by_bundle.values()
+            for item in items
+            if item.get("product_id")
+        }
+        custom_values = self._bundle_custom_values(
+            member_product_ids, [field_id for field_id, _ in custom_descriptors]
+        )
+
+        # Passe 2 — payloads. Un item ne contient QUE les clés autorisées par la
+        # politique de SA référence (+ ``public_token``, structurel) : la valeur
+        # d'un champ non publié est ABSENTE du payload SQL — le « — » d'une
+        # colonne publiée par une AUTRE référence est l'affaire du gabarit.
+        rows: list[dict[str, Any]] = []
+        for bundle in bundles:
+            items = eligible_items_by_bundle.get(int(bundle["id"]), [])
             family_ids = sorted(
                 {int(item["product_family_id"]) for item in items if item.get("product_family_id")}
             )
+            allowed_by_item = [allowed_fields_of(item) for item in items]
+            published_union: set[str] = set().union(*allowed_by_item) if allowed_by_item else set()
+            # ``visible_fields`` = UNION ORDONNÉE des champs effectivement
+            # publics des références de CE bundle : ordre canonique de
+            # ``PUBLIC_BUNDLE_FIELDS``, puis les customs (``sort_order``, id).
+            # Un champ publié par AUCUNE référence du bundle n'y figure pas ;
+            # ``sensitive`` reste exclu (défense en profondeur — la liste
+            # blanche serveur P1 refuse déjà ces clés à l'écriture).
+            visible_fields = [
+                {
+                    "key": field,
+                    "label": self.PUBLIC_BUNDLE_FIELDS[field]["label"],
+                    "source": self.PUBLIC_BUNDLE_FIELDS[field]["source"],
+                    "sensitive": False,
+                }
+                for field in self.PUBLIC_BUNDLE_FIELDS
+                if field in published_union
+                and not self.PUBLIC_BUNDLE_FIELDS[field].get("sensitive")
+            ]
+            visible_fields.extend(
+                descriptor
+                for field_id, descriptor in custom_descriptors
+                if f"custom:{field_id}" in published_union
+            )
             public_items: list[dict[str, Any]] = []
-            for item in items:
+            for item, allowed in zip(items, allowed_by_item):
                 quality_progress = ""
                 if item.get("completed_steps") is not None and item.get("total_steps") is not None:
                     quality_progress = (
@@ -574,15 +668,24 @@ class MirrorSyncService:
                     "quality_updated_at": str(item.get("quality_updated_at") or ""),
                     "commentaire": item.get("commentaire") or "",
                 }
-                public_items.append({
-                    **{key: str(item_values.get(key) or "") for key in bundle_fields},
-                    # Jeton opaque du produit (LOT 4) : transmis systematiquement, comme
-                    # product_serial, pour que le gabarit puisse lier vers la fiche
-                    # publique du membre (/p/{public_token}) sans dependre des colonnes
-                    # choisies par l'admin pour l'affichage. Vide (jamais None) si le
-                    # produit n'a pas encore ete backfille.
-                    "public_token": str(item.get("public_token") or ""),
-                })
+                public_item = {
+                    key: str(item_values.get(key) or "")
+                    for key in self.PUBLIC_BUNDLE_FIELDS
+                    if key in allowed and not self.PUBLIC_BUNDLE_FIELDS[key].get("sensitive")
+                }
+                product_id = int(item.get("product_id") or 0)
+                for field_id, _descriptor in custom_descriptors:
+                    if f"custom:{field_id}" in allowed:
+                        public_item[f"custom_{field_id}"] = custom_values.get(
+                            (product_id, field_id), ""
+                        )
+                # Jeton opaque du produit (LOT 4) : transmis systematiquement pour
+                # que le gabarit puisse lier vers la fiche publique du membre
+                # (/p/{public_token}) sans dependre des colonnes publiées par sa
+                # référence. Vide (jamais None) si le produit n'a pas encore ete
+                # backfille.
+                public_item["public_token"] = str(item.get("public_token") or "")
+                public_items.append(public_item)
 
             payload = {
                 "serial": bundle["serial"],
@@ -608,6 +711,71 @@ class MirrorSyncService:
             ["id", "serial", "public_token", "label", "payload_json"],
             rows,
         )
+
+    def _bundle_custom_field_descriptors(
+        self, custom_field_ids: set[int]
+    ) -> list[tuple[int, dict[str, Any]]]:
+        """Descripteurs des champs personnalisés publiés en bundle (§12, lot P3).
+
+        Patron du chemin produit (``_visible_field_descriptors``) adapté
+        LOCALEMENT à la section bundle : champs ACTIFS uniquement, ordre
+        ``sort_order`` puis ``id``. Un ``custom:<id>`` de politique pointant un
+        champ désactivé/supprimé est ignoré (ni colonne, ni valeur).
+        """
+        if not custom_field_ids:
+            return []
+        descriptors: list[tuple[int, dict[str, Any]]] = []
+        for row in self._rows(
+            """
+            SELECT id, label
+            FROM product_custom_fields
+            WHERE is_active = 1
+            ORDER BY sort_order, id
+            """
+        ):
+            field_id = int(row["id"])
+            if field_id in custom_field_ids:
+                descriptors.append(
+                    (
+                        field_id,
+                        {
+                            "key": f"custom_{field_id}",
+                            "label": row["label"],
+                            "source": f"product_custom_field_values.field_id={field_id}",
+                            "sensitive": False,
+                        },
+                    )
+                )
+        return descriptors
+
+    def _bundle_custom_values(
+        self, product_ids: set[int], custom_field_ids: list[int]
+    ) -> dict[tuple[int, int], str]:
+        """Valeurs des champs personnalisés des membres de bundles, en UNE requête.
+
+        Clé ``(product_id, field_id)``. Contrairement à
+        ``_custom_values_for_public_sheet`` (chemin produit), pas de filtre
+        ``deleted_at`` : l'éligibilité d'un membre est déjà tranchée par la
+        section bundle (rattrapage ``include_deleted`` compris, filtre statut).
+        """
+        if not product_ids or not custom_field_ids:
+            return {}
+        field_list = ", ".join(str(int(value)) for value in custom_field_ids)
+        product_list = ", ".join(str(int(value)) for value in product_ids)
+        rows = self._rows(
+            f"""
+            SELECT v.product_id, v.field_id, v.value
+            FROM product_custom_field_values v
+            JOIN product_custom_fields f ON f.id = v.field_id
+            WHERE v.field_id IN ({field_list})
+              AND v.product_id IN ({product_list})
+              AND f.is_active = 1
+            """  # nosec B608 — listes construites par str(int(v)) : entiers uniquement
+        )
+        return {
+            (int(row["product_id"]), int(row["field_id"])): self._public_value(row.get("value"))
+            for row in rows
+        }
 
     def _sync_public_delivery_notes(self, target) -> int:
         """Publie les bons de livraison au miroir selon la liste blanche BL (Lot 3).
