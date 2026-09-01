@@ -145,6 +145,16 @@ class ReferenceRepository:
         )
         self.db.add(ref)
         self.db.flush()
+        # Gouvernance publication (lot P1) : toute référence naît avec sa
+        # politique de publication EXPLICITE (lignes en base, §17) — les
+        # références antérieures ont reçu la leur par la migration 0025.
+        # Import différé : le package ``repositories`` importe ce module avant
+        # ``reference_publication`` (ordre d'initialisation).
+        from app.domain.repositories.reference_publication import (
+            ReferencePublicationRepository,
+        )
+
+        ReferencePublicationRepository(self.db).create_default_policy(ref.id)
         return self._to_dict(ref)
 
     def update(self, reference_id: int, code: str, designation: str) -> bool:
