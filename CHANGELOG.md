@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.52.0
+
+**feat(gouvernance) : le socle « la référence décide ce qui est public » — posé,
+migré, dormant.** Lot P1 de la mission gouvernance des données publiques par
+référence. Migration principale **0025**.
+
+- **Nouvelle table `reference_publication_fields`** : une ligne = « cette
+  référence publie cette clé sur cette surface » (`product_sheet`, `bundle`).
+  L'absence de ligne = champ interne : un champ ajouté demain ne devient jamais
+  public tout seul.
+- **Reprise automatique (§16)** : chaque référence existante reçoit la politique
+  équivalente à la publication EFFECTIVE d'aujourd'hui (défauts et filtrage
+  serveur de la sync répliqués en copies figées, verrouillées par un test qui
+  casse si le code canonique bouge). Aucun changement visible côté clients —
+  prouvé par la suite complète sans modifier un test existant.
+- **`ReferencePublicationRepository`** : liste blanche serveur par surface
+  (deny-list `sensitive` infranchissable, `client` cochable — décision PO),
+  remplacement atomique, `custom:<id>` validés par portée réelle (global /
+  sous-ensemble parent / référence), mode sûr §18 (référence inconnue → jeu
+  minimal + événement système), défauts §17 centralisés et branchés sur la
+  création de références (saisie et imports).
+- **Rien n'est branché** : sync miroir, plaque, bundles et écrans lisent la
+  config globale comme avant. La bascule des consommateurs arrive aux lots
+  P2 (fiche/plaque) et P3 (bundles).
+
+Suite complète : 2364 tests, 0 échec (2346 existants intacts + 18 nouveaux).
+
 ## 1.51.0
 
 **docs(sav) : le mode d'emploi français du module SAV — et une documentation qui
