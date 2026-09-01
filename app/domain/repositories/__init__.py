@@ -24,6 +24,10 @@ from app.domain.repositories.client import ClientRepository
 from app.domain.repositories.delivery_note import DeliveryNoteRepository
 from app.domain.repositories.nameplate import NameplateRepository
 from app.domain.repositories.reference import ReferenceRepository
+from app.domain.repositories.reference_publication import (
+    DEFAULT_REFERENCE_PUBLICATION,
+    ReferencePublicationRepository,
+)
 from app.domain.repositories.role import RoleRepository
 from app.domain.repositories.error_log import ErrorLogRepository
 from app.domain.repositories.idempotency import IdempotencyRepository
@@ -78,6 +82,8 @@ __all__ = [
     "QualityControlRepository",
     "QualityControlRuleRepository",
     "NameplateRepository",
+    "DEFAULT_REFERENCE_PUBLICATION",
+    "ReferencePublicationRepository",
     "ReferenceRepository",
     "RmaRepository",
     "RoleRepository",
