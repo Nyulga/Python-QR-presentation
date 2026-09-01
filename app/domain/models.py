@@ -201,6 +201,40 @@ class ReferenceNameplateSpec(Base):
     )
 
 
+class ReferencePublicationField(Base):
+    """Politique de publication publique d'une référence (gouvernance, lot P1).
+
+    Une ligne = « la référence ``reference_id`` publie la clé ``field_key`` sur
+    la surface ``surface`` » (surfaces initiales : ``product_sheet`` — fiche
+    publique/QR — et ``bundle``). Règle structurelle voulue : l'ABSENCE de ligne
+    = champ interne. Un champ ajouté dans une version future ne devient donc
+    JAMAIS public automatiquement — il faut une ligne explicite par référence.
+
+    Socle DORMANT dans ce lot : aucun consommateur (sync miroir, plaque,
+    bundles, écrans) ne lit cette table — bascule aux lots P2/P3. Accès via
+    ``ReferencePublicationRepository`` (liste blanche serveur, remplacement
+    atomique par surface, défauts centralisés).
+    """
+
+    __tablename__ = "reference_publication_fields"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reference_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("product_references.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    surface: Mapped[str] = mapped_column(String(30), nullable=False)
+    field_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "reference_id", "surface", "field_key", name="uq_reference_publication_fields_key"
+        ),
+    )
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 
