@@ -135,3 +135,43 @@ def test_bundle_member_link_falls_back_to_plain_text_without_token(public_client
     assert "AA0001" in resp.text
     assert 'href="/p/' not in resp.text
     assert "/product?sn=" not in resp.text
+
+
+def test_bundle_item_incomplet_affiche_un_tiret_sans_erreur(public_client, monkeypatch):
+    """Lot P3 : une colonne publiée par une référence mais pas par une autre est
+    ABSENTE de l'item du second membre — la cellule s'affiche « - » (aucune
+    erreur 500, aucune valeur inventée, jamais de lien vide vers /p/)."""
+    import app.public_main as public_main
+
+    bundle = {
+        "serial": "BDL000001",
+        "label": "",
+        "items": [
+            {"product_serial": "AA0001", "statut": "Expédié", "public_token": "Xk7Qm2Lp9Rt4"},
+            # Sa référence ne publie NI la série NI le statut : clés absentes.
+            {"product_serial": "", "public_token": "Yk7Qm2Lp9Rt4"},
+        ],
+        "family_ids": [],
+        "visible_fields": [
+            {"key": "product_serial", "label": "Numero de serie"},
+            {"key": "statut", "label": "Statut"},
+        ],
+        "synced_at": None,
+    }
+    monkeypatch.setattr(public_main, "read_public_bundle_by_token", lambda token: bundle)
+
+    resp = public_client.get("/b/Zx9Qm2Lp9Rt4Zz", follow_redirects=False)
+
+    assert resp.status_code == 200
+    assert "AA0001" in resp.text
+    assert 'href="/p/Xk7Qm2Lp9Rt4"' in resp.text
+    # Le membre sans série publiée : « - » en cellule, pas un lien vide.
+    assert 'href="/p/Yk7Qm2Lp9Rt4"' not in resp.text
+    import re
+
+    cells = [
+        re.sub(r"\s+", " ", cell).strip()
+        for cell in re.findall(r"<td>(.*?)</td>", resp.text, flags=re.S)
+    ]
+    # Deux cellules « - » : la série ET le statut du membre incomplet.
+    assert cells.count("-") == 2, cells
