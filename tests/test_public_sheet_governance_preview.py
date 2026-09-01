@@ -1,10 +1,15 @@
-"""Mission Sync SQL gouvernance publication (Lot 2) — rendu UI + aperçu représentatif.
+"""Gouvernance de publication — rendu UI + aperçu représentatif (§20, lot P2).
 
 SQLite en mémoire (pas de MariaDB requis) : couvre le rendu des 2 cases sur
-l'écran Sync SQL, la note près de la plaque, et l'aperçu enrichi
-(``_public_sheet_preview_rows``) qui doit refléter EXACTEMENT ce que le Lot 1
-publierait (réf/désignation, plaque contrainte, mention SAV — présentes ou
-absentes selon les 2 réglages).
+l'écran Sync SQL (UI globale conservée jusqu'au lot P5), la note près de la
+plaque, et l'aperçu enrichi (``_public_sheet_preview_rows``) qui doit refléter
+EXACTEMENT ce que la synchro publierait pour le produit échantillon —
+c'est-à-dire, depuis le lot P2, la politique ``product_sheet`` de SA RÉFÉRENCE
+(réf/désignation gouvernées par leurs clés, plaque contrainte au plan, mention
+SAV par ``sav_contact``), résolue par le MÊME ``sheet_publication_plan`` que la
+synchro réelle. Évolution CONSCIENTE des tests d'aperçu (brief P2 §3) : les
+anciens réglages globaux ``publish_reference``/``publish_sav_contact`` ne
+gouvernent plus l'aperçu — la politique de la référence oui.
 """
 
 from __future__ import annotations
@@ -61,10 +66,22 @@ def client(factory):
         main.app.dependency_overrides.pop(get_db, None)
 
 
+_DEFAULT_SHEET_POLICY = (
+    "serial",
+    "product_family",
+    "sous_ensemble",
+    "reference_code",
+    "reference_designation",
+)
+
+
 def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplate=None,
-          client_email_sav=None):
+          client_email_sav=None, sheet_policy=_DEFAULT_SHEET_POLICY):
     """Utilisateur + famille/sous-ensemble/référence + 1 produit échantillon.
 
+    ``sheet_policy`` = politique ``product_sheet`` de la référence (lot P2 —
+    c'est ELLE qui gouverne l'aperçu ; défaut = jeu §17). Les 2 flags globaux ne
+    servent plus qu'au rendu de l'écran Sync SQL (cases à cocher, note plaque).
     Écriture DIRECTE en base (pas via ``AppSettingRepository.set``, incompatible
     SQLite — ``ON DUPLICATE KEY UPDATE`` est un dialecte MySQL) : c'est le POST
     réel qui est couvert par ``test_settings_mirror_sync_publish_flags.py``
@@ -72,6 +89,7 @@ def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplat
     """
     from app.core.security import hash_password
     from app.domain.models import AppSetting, Category, Client, Product, ProductFamily, Reference, User
+    from app.domain.repositories import ReferencePublicationRepository
 
     db = factory()
     try:
@@ -91,6 +109,9 @@ def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplat
         )
         db.add(ref)
         db.flush()
+        ReferencePublicationRepository(db).replace_surface(
+            ref.id, "product_sheet", list(sheet_policy), None
+        )
         product = Product(
             serial="AA-GOV-1", product_family_id=family.id, sous_ensemble_id=category.id,
             produit="Sous-ensemble A", statut="Stock", reference_id=ref.id,
@@ -198,20 +219,22 @@ def test_public_product_sheet_page_shows_constraint_note_with_allowed_fields(cli
 
 
 # ---------------------------------------------------------------------------
-# Aperçu représentatif — réf/désignation
+# Aperçu représentatif — réf/désignation (gouvernées par la politique de la
+# référence depuis le lot P2, plus par ``publish_reference``)
 # ---------------------------------------------------------------------------
 
 
-def test_preview_includes_reference_when_publish_reference_true(client, factory):
-    _seed(factory, publish_reference=True)
+def test_preview_includes_reference_when_policy_publishes_it(client, factory):
+    _seed(factory)  # politique par défaut §17 : reference_code + designation publiés
     _login(client)
     page = client.get("/settings/public-product-sheet")
     assert "REF-GOV" in page.text
     assert "Designation Gov" in page.text
 
 
-def test_preview_excludes_reference_when_publish_reference_false(client, factory):
-    _seed(factory, publish_reference=False)
+def test_preview_excludes_reference_when_policy_forbids_it(client, factory):
+    # Le flag global reste True : c'est bien la POLITIQUE qui gouverne l'aperçu.
+    _seed(factory, publish_reference=True, sheet_policy=("serial",))
     _login(client)
     page = client.get("/settings/public-product-sheet")
     assert "REF-GOV" not in page.text
@@ -219,75 +242,74 @@ def test_preview_excludes_reference_when_publish_reference_false(client, factory
 
 
 # ---------------------------------------------------------------------------
-# Aperçu représentatif — contact SAV
+# Aperçu représentatif — contact SAV (clé ``sav_contact`` de la politique)
 # ---------------------------------------------------------------------------
 
 
-def test_preview_includes_sav_when_publish_sav_contact_true(client, factory):
-    _seed(factory, publish_sav_contact=True, client_email_sav="sav@kaiser.example")
+def test_preview_includes_sav_when_policy_has_sav_contact(client, factory):
+    _seed(
+        factory,
+        client_email_sav="sav@kaiser.example",
+        sheet_policy=(*_DEFAULT_SHEET_POLICY, "sav_contact"),
+    )
     _login(client)
     page = client.get("/settings/public-product-sheet")
     assert "sav@kaiser.example" in page.text
 
 
-def test_preview_excludes_sav_when_publish_sav_contact_false(client, factory):
-    """R4, côté aperçu : décoché → le mail n'apparaît PAS (retrait réel, pas masqué)."""
-    _seed(factory, publish_sav_contact=False, client_email_sav="sav@kaiser.example")
+def test_preview_excludes_sav_when_policy_lacks_sav_contact(client, factory):
+    """R4, côté aperçu : ``sav_contact`` absent de la politique (c'est le défaut
+    §17) → le mail n'apparaît PAS, même avec le flag global coché (retrait réel,
+    pas masqué)."""
+    _seed(factory, publish_sav_contact=True, client_email_sav="sav@kaiser.example")
     _login(client)
     page = client.get("/settings/public-product-sheet")
     assert "sav@kaiser.example" not in page.text
 
 
 # ---------------------------------------------------------------------------
-# Aperçu représentatif — plaque contrainte à la sync
+# Aperçu représentatif — plaque contrainte à la politique de la référence
 # ---------------------------------------------------------------------------
 
 
-def test_preview_nameplate_field_hidden_when_not_in_sync_fields(client, factory):
-    """"client" non coché dans les champs Sync SQL → ligne plaque absente de l'aperçu."""
+def _set_sample_client(factory, value="Kaiser"):
+    """Le produit doit porter un client pour que la ligne ait une valeur si autorisée."""
+    from app.domain.models import Product
+
+    db = factory()
+    try:
+        db.query(Product).filter_by(serial="AA-GOV-1").update({"client": value})
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_preview_nameplate_field_hidden_when_policy_forbids_it(client, factory):
+    """"client" absent de la politique de la référence → ligne plaque absente de
+    l'aperçu (l'ex-sélection globale de champs ne gouverne plus)."""
     _seed(
         factory,
         nameplate=_NAMEPLATE_WITH_CLIENT_FIELD,
         client_email_sav=None,
+        sheet_policy=("serial",),
     )
-    from app.domain.models import AppSetting
-
-    db = factory()
-    try:
-        # "fields" ne contient PAS "client" (seul "serial" sera forcé côté clean).
-        db.query(AppSetting).filter_by(setting_key="public_product_sheet_settings").update(
-            {"setting_value": json.dumps({"fields": []})}
-        )
-        # Le produit doit porter un client pour que la ligne ait une valeur si autorisée.
-        from app.domain.models import Product
-
-        db.query(Product).filter_by(serial="AA-GOV-1").update({"client": "Kaiser"})
-        db.commit()
-    finally:
-        db.close()
+    _set_sample_client(factory)
     _login(client)
 
     page = client.get("/settings/public-product-sheet")
     assert "Plaque · Client" not in page.text
+    # Le n° de série reste sur la plaque (serial structurel, toujours publié).
+    assert "Plaque · N° série" in page.text
 
 
-def test_preview_nameplate_field_shown_when_selected_in_sync_fields(client, factory):
+def test_preview_nameplate_field_shown_when_policy_publishes_it(client, factory):
     _seed(
         factory,
         nameplate=_NAMEPLATE_WITH_CLIENT_FIELD,
         client_email_sav=None,
+        sheet_policy=("serial", "client"),
     )
-    from app.domain.models import AppSetting, Product
-
-    db = factory()
-    try:
-        db.query(AppSetting).filter_by(setting_key="public_product_sheet_settings").update(
-            {"setting_value": json.dumps({"fields": ["client"]})}
-        )
-        db.query(Product).filter_by(serial="AA-GOV-1").update({"client": "Kaiser"})
-        db.commit()
-    finally:
-        db.close()
+    _set_sample_client(factory)
     _login(client)
 
     page = client.get("/settings/public-product-sheet")
