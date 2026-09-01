@@ -39,11 +39,16 @@ _SOURCE_TABLES = (
     "bundles",
     "controles_qualite",
     "delivery_notes",
+    # Valeurs AVANT champs (lot P2 : les tests de politique par référence en créent).
+    "product_custom_field_values",
     "product_custom_fields",
     "Serial_Number",
     # Mission Sync SQL gouvernance publication (Lot 1) : nettoyées elles aussi
     # pour ne pas polluer les tests réf/SAV/plaque suivants.
     "reference_nameplate_specs",
+    # Politiques de publication par référence (lot P1/P2) : purgées AVANT les
+    # références (FOREIGN_KEY_CHECKS=0 désactive aussi le CASCADE côté MySQL).
+    "reference_publication_fields",
     "product_references",
     "clients",
     "sous_ensemble_produit",
@@ -244,7 +249,11 @@ def test_run_syncs_active_product_sheet(sync_env):
     assert row is not None
     assert row["serial"] == "AA0001"
     assert row["product_family"] == "Muza"
-    assert row["statut"] == "Expédié"
+    # Lot P2 (évolution consciente) : produit SANS référence → publication
+    # minimale sûre §18 (serial/produit/sous-ensemble/réf/désignation). Le
+    # statut n'en fait pas partie : colonne miroir vide (avant le lot, la
+    # sélection GLOBALE par défaut publiait "statut").
+    assert row["statut"] is None
     # LOT 4 : le jeton opaque est publié et le lien QR l'encode — le numéro de
     # série n'apparaît PLUS dans l'URL (anti-énumération).
     assert row["public_token"] == "Xk7Qm2Lp9Rt4"
@@ -574,22 +583,21 @@ def test_run_delivery_notes_idempotent(sync_env):
 
 
 # ---------------------------------------------------------------------------
-# Mission Sync SQL gouvernance publication — publish_reference / publish_sav_contact
-# + plaque signalétique contrainte à la sync (Lot 1, chemin miroir réel).
+# Gouvernance de publication PAR RÉFÉRENCE (lot P2) — réf/désignation, contact
+# SAV et plaque signalétique gouvernés par la politique ``product_sheet`` de la
+# référence du produit (chemin miroir réel). Évolution CONSCIENTE des anciens
+# tests ``publish_reference``/``publish_sav_contact`` : ces réglages globaux ne
+# font plus autorité pour les produits (brief P2) — la couverture équivalente
+# est reprise ci-dessous, clé par clé, au niveau de la politique.
 # ---------------------------------------------------------------------------
 
 
-def _set_publish_flags(session, *, publish_reference=True, publish_sav_contact=True, fields=None):
-    """Configure les 2 réglages de la mission (+ champs sync optionnels)."""
-    from app.domain.repositories import AppSettingRepository
+def _set_sheet_policy(session, reference_id, keys):
+    """Pose la politique ``product_sheet`` d'une référence (validation serveur P1)."""
+    from app.domain.repositories import ReferencePublicationRepository
 
-    AppSettingRepository(session).set_public_product_sheet_settings(
-        fields or [],
-        [],
-        [],
-        None,
-        publish_reference=publish_reference,
-        publish_sav_contact=publish_sav_contact,
+    ReferencePublicationRepository(session).replace_surface(
+        reference_id, "product_sheet", list(keys), None
     )
 
 
@@ -615,38 +623,50 @@ def _payload_of(engine):
     return json.loads(raw), raw
 
 
-def test_characterization_defaults_on_payload_identical_to_legacy(sync_env):
-    """R1/caractérisation : RIEN décoché (défauts) → comportement bit-à-bit
-    identique à avant la mission — réf/désignation + SAV toujours présents dès
-    lors que le produit en porte, sans qu'aucun réglage n'ait été touché."""
+def test_default_reference_policy_publishes_identity_without_sav(sync_env):
+    """Caractérisation post-P2 : une référence créée par le REPOSITORY (politique
+    par défaut §17) publie l'identité (serial/produit/sous-ensemble/réf/
+    désignation) mais PAS le contact SAV (``sav_contact`` n'est pas dans le jeu
+    par défaut — tout le reste est interne tant qu'un admin ne coche pas).
+
+    Remplace consciemment l'ancienne caractérisation « défauts globaux ⇒
+    comportement legacy » : depuis le lot P2 la config globale ne gouverne plus
+    les produits ; l'équivalence de reprise legacy est verrouillée par la
+    migration 0025 (MIG-1, lot P1), pas par la sync."""
     service, session, engine = sync_env
-    from app.domain.repositories import ClientRepository
+    from app.domain.repositories import ClientRepository, ReferenceRepository
 
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
-    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
-    product.reference_id = ref.id
+    ref = ReferenceRepository(session).add(category.id, "REF-1", "Designation Un")
+    product.reference_id = ref["id"]
     product.client = "Kaiser"
     ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
-    session.commit()  # aucune ligne app_settings créée : défauts purs
+    session.commit()  # aucune ligne app_settings : seule la politique par défaut joue
 
     result = service.run(["public_product_sheet"])
     assert result["status"] == "ok", result
 
-    payload, _ = _payload_of(engine)
+    payload, raw = _payload_of(engine)
     keys = {item["key"] for item in payload}
-    assert {"reference_code", "reference_designation", "_sav_email", "_sav_title"} <= keys
+    assert {"serial", "product_family", "sous_ensemble", "reference_code", "reference_designation"} <= keys
     assert next(i for i in payload if i["key"] == "reference_code")["value"] == "REF-1"
     assert next(i for i in payload if i["key"] == "reference_designation")["value"] == "Designation Un"
-    assert next(i for i in payload if i["key"] == "_sav_email")["value"] == "sav@kaiser.example"
+    # ``sav_contact`` hors du défaut §17 → contact réellement absent du miroir.
+    assert "_sav_email" not in keys
+    assert "sav@kaiser.example" not in raw
 
 
-def test_publish_reference_false_removes_reference_from_payload(sync_env):
+def test_policy_without_reference_keys_removes_reference_from_payload(sync_env):
+    """La politique de la référence ne porte pas ``reference_code``/
+    ``reference_designation`` → identité de la référence ABSENTE du payload
+    (remplace l'ancien test ``publish_reference=False``, réglage global qui ne
+    gouverne plus)."""
     service, session, engine = sync_env
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
     product.reference_id = ref.id
     session.commit()
-    _set_publish_flags(session, publish_reference=False)
+    _set_sheet_policy(session, ref.id, ["serial"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -660,14 +680,14 @@ def test_publish_reference_false_removes_reference_from_payload(sync_env):
     assert "Designation Un" not in raw
 
 
-def test_publish_reference_true_keeps_reference_in_payload(sync_env):
-    """Symétrique : coché explicitement (pas seulement par défaut) → présent."""
+def test_policy_with_reference_keys_keeps_reference_in_payload(sync_env):
+    """Symétrique : les 2 clés posées explicitement dans la politique → présentes."""
     service, session, engine = sync_env
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     ref = _seed_reference(session, category.id, family.id, code="REF-2", designation="Designation Deux")
     product.reference_id = ref.id
     session.commit()
-    _set_publish_flags(session, publish_reference=True)
+    _set_sheet_policy(session, ref.id, ["serial", "reference_code", "reference_designation"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -677,17 +697,20 @@ def test_publish_reference_true_keeps_reference_in_payload(sync_env):
     assert {"reference_code", "reference_designation"} <= keys
 
 
-def test_publish_sav_contact_false_removes_sav_from_payload(sync_env):
-    """R4 — décoché → ``_sav_email``/``_sav_title`` RÉELLEMENT retirés du
-    payload miroir (pas seulement masqués côté lecture/affichage)."""
+def test_policy_without_sav_contact_removes_sav_from_payload(sync_env):
+    """R4 — ``sav_contact`` absent de la politique → ``_sav_email``/``_sav_title``
+    RÉELLEMENT retirés du payload miroir (pas seulement masqués côté lecture).
+    Remplace l'ancien test ``publish_sav_contact=False`` (réglage global)."""
     service, session, engine = sync_env
     from app.domain.repositories import ClientRepository
 
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
     product.client = "Kaiser"
     ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
     session.commit()
-    _set_publish_flags(session, publish_sav_contact=False)
+    _set_sheet_policy(session, ref.id, ["serial", "client"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -700,15 +723,17 @@ def test_publish_sav_contact_false_removes_sav_from_payload(sync_env):
     assert "sav@kaiser.example" not in raw
 
 
-def test_publish_sav_contact_true_keeps_sav_in_payload(sync_env):
+def test_policy_with_sav_contact_keeps_sav_in_payload(sync_env):
     service, session, engine = sync_env
     from app.domain.repositories import ClientRepository
 
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
     product.client = "Kaiser"
     ClientRepository(session).create({"nom": "Kaiser", "email_sav": "sav@kaiser.example"})
     session.commit()
-    _set_publish_flags(session, publish_sav_contact=True)
+    _set_sheet_policy(session, ref.id, ["serial", "sav_contact"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -718,30 +743,36 @@ def test_publish_sav_contact_true_keeps_sav_in_payload(sync_env):
     assert {"_sav_email", "_sav_title"} <= keys
 
 
-def test_nameplate_field_line_dropped_when_not_selected_in_sync(sync_env):
-    """Plaque contrainte à la sync : ligne ``field=client`` NON publiée au
-    miroir si ``client`` n'est pas coché dans les champs de la Sync SQL."""
+_NAMEPLATE_SERIAL_CLIENT_TEMPLATE = {
+    "enabled": True,
+    "made_in_france": True,
+    "sections": [
+        {
+            "title": "Identification",
+            "rows": [
+                {"label": "N° série", "kind": "field", "value": "serial"},
+                {"label": "Client", "kind": "field", "value": "client"},
+            ],
+        },
+    ],
+}
+
+
+def test_nameplate_field_line_dropped_when_policy_forbids_it(sync_env):
+    """Plaque contrainte à la politique de la référence (lot P2) : ligne
+    ``field=client`` NON publiée au miroir si ``client`` n'est pas dans la
+    politique ``product_sheet`` de la référence du produit (remplace l'ancienne
+    contrainte par les champs cochés de la Sync SQL)."""
     service, session, engine = sync_env
     from app.domain.repositories import NameplateRepository
 
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
     product.client = "Kaiser"
     session.commit()
-    template = {
-        "enabled": True,
-        "made_in_france": True,
-        "sections": [
-            {
-                "title": "Identification",
-                "rows": [
-                    {"label": "N° série", "kind": "field", "value": "serial"},
-                    {"label": "Client", "kind": "field", "value": "client"},
-                ],
-            },
-        ],
-    }
-    NameplateRepository(session).set_template(template, None)
-    _set_publish_flags(session, fields=[])  # "client" absent → non autorisé
+    NameplateRepository(session).set_template(_NAMEPLATE_SERIAL_CLIENT_TEMPLATE, None)
+    _set_sheet_policy(session, ref.id, ["serial"])  # "client" absent → interdit
     session.commit()
 
     result = service.run(["public_product_sheet"])
@@ -751,34 +782,23 @@ def test_nameplate_field_line_dropped_when_not_selected_in_sync(sync_env):
     nameplate_item = next(i for i in payload if i["key"] == "_nameplate")
     nameplate = json.loads(nameplate_item["value"])
     labels = [row["label"] for sec in nameplate["sections"] for row in sec["rows"]]
-    assert "N° série" in labels  # "serial" toujours forcé dans la sélection
-    assert "Client" not in labels  # "client" non coché → ligne absente
+    assert "N° série" in labels  # "serial" structurel, toujours publié
+    assert "Client" not in labels  # "client" hors politique → ligne absente
     assert "Kaiser" not in nameplate_item["value"]
 
 
-def test_nameplate_field_line_emitted_when_selected_in_sync(sync_env):
-    """Symétrique : ``client`` coché dans la Sync SQL → la ligne apparaît."""
+def test_nameplate_field_line_emitted_when_policy_publishes_it(sync_env):
+    """Symétrique : ``client`` dans la politique de la référence → la ligne apparaît."""
     service, session, engine = sync_env
     from app.domain.repositories import NameplateRepository
 
     family, category, product = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
+    ref = _seed_reference(session, category.id, family.id, code="REF-1", designation="Designation Un")
+    product.reference_id = ref.id
     product.client = "Kaiser"
     session.commit()
-    template = {
-        "enabled": True,
-        "made_in_france": True,
-        "sections": [
-            {
-                "title": "Identification",
-                "rows": [
-                    {"label": "N° série", "kind": "field", "value": "serial"},
-                    {"label": "Client", "kind": "field", "value": "client"},
-                ],
-            },
-        ],
-    }
-    NameplateRepository(session).set_template(template, None)
-    _set_publish_flags(session, fields=["client"])
+    NameplateRepository(session).set_template(_NAMEPLATE_SERIAL_CLIENT_TEMPLATE, None)
+    _set_sheet_policy(session, ref.id, ["serial", "client"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
