@@ -42,6 +42,12 @@ PRODUCT_FIELD_LABELS: dict[str, str] = {
 }
 _ROW_KINDS = ("text", "field", "specs")
 
+# Pseudo-champ gouvernant les lignes ``specs`` sur le chemin MIROIR (lot P2) :
+# une politique de publication qui le contient autorise les specs « Conformité »
+# de la référence sur la plaque publique. Même clé que la politique par
+# référence (``reference_publication_fields``) — jamais un champ produit.
+NAMEPLATE_SPECS_FIELD_KEY = "nameplate_specs"
+
 
 def _default_template() -> list[dict[str, Any]]:
     """Gabarit de départ (modifiable ensuite entièrement) reproduisant le design."""
@@ -287,12 +293,14 @@ class NameplateRepository:
         Les lignes à valeur vide sont conservées (le template décide de l'affichage) ;
         les sections sans aucune ligne résolue sont retirées.
 
-        ``allowed_fields`` (mission Sync SQL gouvernance publication) : liste
-        blanche optionnelle des clés ``field`` autorisées, appliquée UNIQUEMENT
-        sur le chemin miroir (contrainte à la sélection de la synchro). Défaut
-        ``None`` = **aucune contrainte** — la fiche produit interne (qui n'appelle
-        cette méthode qu'avec les 3 premiers arguments) n'est jamais affectée.
-        Les lignes ``text``/``specs`` restent libres, jamais filtrées ici.
+        ``allowed_fields`` (gouvernance de publication) : liste blanche
+        optionnelle des clés autorisées, appliquée UNIQUEMENT sur le chemin
+        miroir. Défaut ``None`` = **aucune contrainte** — la fiche produit
+        interne (qui n'appelle cette méthode qu'avec les 3 premiers arguments)
+        n'est jamais affectée. Les lignes ``field`` sont filtrées par leur clé
+        produit ; les lignes ``specs`` par le pseudo-champ
+        ``NAMEPLATE_SPECS_FIELD_KEY`` de la politique de la référence (lot P2).
+        Les lignes ``text`` (identité fabricant) restent libres, jamais filtrées.
         """
         resolved: list[dict[str, Any]] = []
         for sec in sections:
@@ -300,6 +308,11 @@ class NameplateRepository:
             for r in sec.get("rows") or []:
                 kind = r.get("kind")
                 if kind == "specs":
+                    if (
+                        allowed_fields is not None
+                        and NAMEPLATE_SPECS_FIELD_KEY not in allowed_fields
+                    ):
+                        continue
                     for spec in reference_specs:
                         if str(spec.get("label") or "").strip():
                             rows_out.append(

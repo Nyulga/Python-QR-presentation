@@ -126,6 +126,36 @@ class ReferencePublicationRepository:
         ).all()
         return set(rows)
 
+    def policies_by_reference_ids(
+        self, reference_ids: list[int], surface: str
+    ) -> dict[int, list[str]]:
+        """Politiques d'une surface pour un LOT de références, en UNE requête.
+
+        Patron ``specs_by_reference_ids`` (chargement groupé de la sync miroir,
+        lot P2 — jamais de N+1 dans la boucle produits). Ordre STABLE par
+        référence (id croissant = ordre d'insertion, comme ``policy``). Une
+        référence absente du résultat n'a AUCUNE ligne pour la surface : tout
+        interne — la confidentialité gagne. Ce n'est PAS le mode sûr §18, qui
+        ne concerne que les produits SANS référence valide (``allowed_fields``
+        avec id None/inconnu).
+        """
+        self._require_surface(surface)
+        clean = [int(value) for value in reference_ids if value]
+        if not clean:
+            return {}
+        rows = self.db.scalars(
+            select(ReferencePublicationField)
+            .where(
+                ReferencePublicationField.reference_id.in_(clean),
+                ReferencePublicationField.surface == surface,
+            )
+            .order_by(ReferencePublicationField.id.asc())
+        ).all()
+        out: dict[int, list[str]] = {}
+        for row in rows:
+            out.setdefault(int(row.reference_id), []).append(row.field_key)
+        return out
+
     # ── Écriture ────────────────────────────────────────────────────────────
     def replace_surface(
         self,
