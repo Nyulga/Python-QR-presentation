@@ -186,8 +186,10 @@ def test_replace_surface_rejects_sensitive_unknown_and_bad_surface(db_session):
     with pytest.raises(ValueError, match="mot_de_passe"):
         repo.replace_surface(ref["id"], "product_sheet", ["mot_de_passe"], None)
     # Une clé fiche n'est pas une clé bundle (listes par surface).
-    with pytest.raises(ValueError, match="reference_code"):
-        repo.replace_surface(ref["id"], "bundle", ["reference_code"], None)
+    # NB lot P3b : ``reference_code`` (l'ex-exemple ici) est DEVENUE une clé
+    # bundle légitime — ``sav_contact`` reste propre à la fiche.
+    with pytest.raises(ValueError, match="sav_contact"):
+        repo.replace_surface(ref["id"], "bundle", ["sav_contact"], None)
     with pytest.raises(ValueError, match="Surface"):
         repo.replace_surface(ref["id"], "plaque", ["serial"], None)
     with pytest.raises(ValueError, match="Référence inconnue"):
@@ -320,11 +322,50 @@ def test_migration_frozen_lists_match_canonical_code():
         for key, meta in MirrorSyncService.PUBLIC_FIELDS.items()
         if not meta.get("sensitive")
     }
-    assert set(migration._BUNDLE_ALLOWED) == {
+    # Côté bundle, l'égalité stricte avec le code vivant est VOLONTAIREMENT
+    # rompue depuis le lot P3b : ``reference_code`` / ``reference_designation``
+    # sont nées APRÈS 0025 — l'ancienne config globale ``bundle_fields`` n'a
+    # jamais pu les contenir, la migration reproduit l'état de SON époque et ne
+    # bouge pas. Les littéraux figés ci-dessous = « état au moment de 0025 » ;
+    # toute NOUVELLE clé canonique s'ajoute à ``_POST_0025_BUNDLE_KEYS`` en
+    # conscience (jamais en retouchant 0025). Ces clés post-0025 n'existent
+    # dans AUCUNE politique migrée : publication par cochage explicite seul.
+    frozen_0025_bundle_allowed = {
+        "product_serial",
+        "product_family",
+        "sous_ensemble",
+        "ordre_fabrication",
+        "statut",
+        "emplacement",
+        "client",
+        "date_fab",
+        "quality_resultat",
+        "quality_progress",
+        "quality_updated_at",
+    }
+    post_0025_bundle_keys = {"reference_code", "reference_designation"}  # lot P3b
+    assert set(migration._BUNDLE_ALLOWED) == frozen_0025_bundle_allowed
+    assert {
         key
         for key, meta in MirrorSyncService.PUBLIC_BUNDLE_FIELDS.items()
         if not meta.get("sensitive")
-    }
+    } == frozen_0025_bundle_allowed | post_0025_bundle_keys
+
+
+def test_migration_0025_ne_reprend_jamais_les_cles_post_0025():
+    """Reprise 0025 (lot P3b) : même si une config ``bundle_fields`` contenait
+    les clés post-0025 (impossible historiquement, défense en profondeur), le
+    filtrage figé de la migration ne les reprendrait JAMAIS dans une politique
+    migrée — elles n'arrivent que par cochage explicite via le repository P1."""
+    migration = _load_migration_0025()
+
+    keys = migration._clean_selected(
+        ["product_serial", "reference_code", "reference_designation", "statut"],
+        migration._BUNDLE_ALLOWED,
+        "product_serial",
+        migration._DEFAULT_BUNDLE_FIELDS,
+    )
+    assert keys == ["product_serial", "statut"]
 
 
 def test_migration_head_is_0025():
