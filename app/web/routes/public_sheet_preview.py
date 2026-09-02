@@ -1,9 +1,16 @@
-"""Aperçu de la fiche publique (configuration des champs exposés au miroir public).
+"""Aperçu de la fiche publique (gouvernance de publication PAR RÉFÉRENCE).
 
 Couche : présentation. Construit un aperçu des lignes de la fiche publique à partir
 d'un produit échantillon, sans injecter de HTML ni de champ libre utilisateur.
 Utilisé par la page de réglages du miroir public. Extrait de l'ancien ``common.py``
 (nom vague, §14).
+
+Lot P2 (§20) : l'aperçu consomme le MÊME résolveur que la synchro réelle —
+``MirrorSyncService.sheet_publication_plan`` sur la politique ``product_sheet``
+de la référence du produit échantillon, puis ``resolve_sections`` pour la
+plaque. Jamais une copie des règles : ce module ne fait que présenter le plan.
+La config globale (``fields``/``publish_*`` de ``public_product_sheet_settings``)
+ne fait plus autorité pour les produits ; son écran reste en place (lot P5).
 """
 
 from __future__ import annotations
@@ -16,12 +23,15 @@ from app.core.dates import format_local_datetime
 from app.domain.constants import QUALITY_RESULT_LABELS
 from app.domain.mirror_sync import MirrorSyncService
 from app.domain.repositories import (
+    DEFAULT_REFERENCE_PUBLICATION,
     ClientRepository,
     NameplateRepository,
     ProductFieldRepository,
     ProductRepository,
     QualityControlRepository,
+    ReferencePublicationRepository,
 )
+from app.domain.repositories.reference_publication import SURFACE_PRODUCT_SHEET
 
 
 def _public_preview_value(value: Any, fallback: str = "") -> str:
@@ -32,26 +42,23 @@ def _public_preview_value(value: Any, fallback: str = "") -> str:
 
 def _public_sheet_preview_rows(
     db: Session,
-    selected_fields: list[str],
-    selected_custom_field_ids: list[int],
     product_family_id: int = 0,
-    *,
-    publish_reference: bool = True,
-    publish_sav_contact: bool = True,
 ) -> list[dict[str, Any]]:
     """Construit un apercu sans injecter de HTML ni de champs libres utilisateur.
 
-    Mission Sync SQL gouvernance publication (Lot 2) : l'aperçu doit être
-    « vraiment représentatif de la sortie » — étendu pour inclure, EXACTEMENT
-    selon les mêmes règles que la synchro réelle (``mirror_sync.py``) :
-    Référence + Désignation (si ``publish_reference`` et le produit en porte),
-    la plaque signalétique résolue et CONTRAINTE aux mêmes champs autorisés
-    (si activée), et une mention du contact SAV (si ``publish_sav_contact`` et
-    le client a un distributeur SAV configuré).
+    « Vraiment représentatif de la sortie » : les lignes marquées ``selected``
+    sont EXACTEMENT celles que la synchro publierait pour le produit échantillon
+    — champs produit, champs personnalisés (``custom:<id>`` applicables à sa
+    référence), Référence + Désignation, plaque signalétique résolue et
+    contrainte, mention du contact SAV — selon le plan de la politique
+    ``product_sheet`` de SA référence (même résolveur que ``mirror_sync``, §20).
+    Sans référence (ou sans produit), l'aperçu montre le jeu minimal sûr /
+    défaut §17 (``DEFAULT_REFERENCE_PUBLICATION``) sans journaliser d'événement
+    système : l'aperçu est une lecture d'écran, pas une publication (§18 reste
+    porté par la synchro réelle).
     """
 
     products = ProductRepository(db)
-    field_repo = ProductFieldRepository(db)
     sample_product = None
     first_row = products.active_list(limit=1, product_family_id=product_family_id)
     if first_row:
@@ -61,6 +68,18 @@ def _public_sheet_preview_rows(
         if sample_product
         else None
     )
+    reference_id = int(sample_product.get("reference_id") or 0) if sample_product else 0
+    if reference_id:
+        policy_keys = ReferencePublicationRepository(db).policy(reference_id).get(
+            SURFACE_PRODUCT_SHEET, []
+        )
+    else:
+        policy_keys = list(DEFAULT_REFERENCE_PUBLICATION[SURFACE_PRODUCT_SHEET])
+    plan = MirrorSyncService.sheet_publication_plan(policy_keys)
+    selected_set = set(plan["fields"])
+    selected_custom_set = set(plan["custom_ids"])
+
+    field_repo = ProductFieldRepository(db)
     custom_values = field_repo.values_for_product(int(sample_product["id"])) if sample_product else {}
     quality_progress = ""
     if quality:
@@ -84,7 +103,6 @@ def _public_sheet_preview_rows(
     }
 
     rows: list[dict[str, Any]] = []
-    selected_set = set(selected_fields)
     for key, meta in MirrorSyncService.PUBLIC_FIELDS.items():
         rows.append(
             {
@@ -98,8 +116,13 @@ def _public_sheet_preview_rows(
             }
         )
 
-    selected_custom_set = {int(value) for value in selected_custom_field_ids}
-    for field in field_repo.active_fields():
+    # Champs personnalisés APPLICABLES au produit échantillon (global +
+    # sous-ensemble parent + référence — même résolution que la validation P1
+    # et que la revalidation de la synchro).
+    for field in field_repo.active_fields(
+        category_id=sample_product.get("sous_ensemble_id") if sample_product else None,
+        reference_id=reference_id or None,
+    ):
         field_id = int(field["id"])
         rows.append(
             {
@@ -116,12 +139,13 @@ def _public_sheet_preview_rows(
             }
         )
 
-    # Référence + Désignation : mêmes règles que la synchro réelle
-    # (``publish_reference`` + le produit doit porter une référence).
-    if publish_reference and sample_product:
+    # Référence + Désignation : gouvernées par LEURS clés dans la politique de
+    # la référence (mêmes règles que la synchro réelle — le produit doit en
+    # porter une).
+    if sample_product:
         ref_code = str(sample_product.get("reference_code") or "").strip()
         ref_designation = str(sample_product.get("reference_designation") or "").strip()
-        if ref_code:
+        if plan["publish_reference_code"] and ref_code:
             rows.append(
                 {
                     "key": "reference_code",
@@ -133,7 +157,7 @@ def _public_sheet_preview_rows(
                     "required": False,
                 }
             )
-        if ref_designation:
+        if plan["publish_reference_designation"] and ref_designation:
             rows.append(
                 {
                     "key": "reference_designation",
@@ -146,16 +170,14 @@ def _public_sheet_preview_rows(
                 }
             )
 
-    # Plaque signalétique résolue, CONTRAINTE aux mêmes champs autorisés que le
-    # chemin miroir (allowed_fields) — représentative de ce que la synchro
-    # publierait réellement pour ce produit échantillon.
+    # Plaque signalétique résolue, CONTRAINTE au plan de la référence comme sur
+    # le chemin miroir (lignes ``field`` par les champs publiés, lignes
+    # ``specs`` par le pseudo-champ ``nameplate_specs``) — représentative de ce
+    # que la synchro publierait réellement pour ce produit échantillon.
     if sample_product:
         nameplate_repo = NameplateRepository(db)
         nameplate_template = nameplate_repo.template()
         if nameplate_template["enabled"]:
-            allowed_nameplate_fields = set(selected_fields) | (
-                {"reference_code", "reference_designation"} if publish_reference else set()
-            )
             product_values = {
                 "serial": sample_product.get("serial"),
                 "product_family": sample_product.get("product_family"),
@@ -171,7 +193,7 @@ def _public_sheet_preview_rows(
                 nameplate_template["sections"],
                 product_values,
                 reference_specs,
-                allowed_fields=allowed_nameplate_fields,
+                allowed_fields=plan["nameplate_allowed"],
             )
             for section in resolved_sections:
                 for row in section["rows"]:
@@ -188,9 +210,10 @@ def _public_sheet_preview_rows(
                     )
 
     # Contact SAV : même index que la synchro réelle (client ACTIF avec un
-    # distributeur configuré) — décoché ⇒ rien n'est ajouté (représentatif de
-    # R4, le retrait réel, pas un simple masquage à l'affichage).
-    if publish_sav_contact and sample_product:
+    # distributeur configuré) — ``sav_contact`` absent de la politique de la
+    # référence ⇒ rien n'est ajouté (représentatif de R4, le retrait réel, pas
+    # un simple masquage à l'affichage).
+    if plan["publish_sav_contact"] and sample_product:
         client_sav = ClientRepository(db).sav_index().get(
             ClientRepository.normalize(sample_product.get("client") or "")
         )

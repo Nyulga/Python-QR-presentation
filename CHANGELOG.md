@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.53.0
+
+**feat(gouvernance) : la fiche publique et la plaque obéissent à la référence.**
+Lot P2 de la mission gouvernance par référence. Aucune migration.
+
+- **`sheet_publication_plan`** : le résolveur unique politique → plan de
+  publication, consommé par la synchro ET par l'aperçu des réglages (§20) —
+  jamais une copie. Deny-list `sensitive` toujours infranchissable, `serial` et
+  `public_token` structurels.
+- **Sync produit par référence** : politiques chargées en une requête par run,
+  champs/customs/contact SAV/identité référence gouvernés par la politique de la
+  référence de CHAQUE produit ; `visible_fields_json` devient par produit ;
+  produit sans référence → publication minimale sûre + événement système (§18),
+  jamais de repli sur la config globale.
+- **Plaque signalétique** : liste blanche par référence dans la boucle ; les
+  lignes `specs` sont gouvernées par le pseudo-champ `nameplate_specs` ; la
+  fiche interne reste strictement non contrainte.
+- **§9** : un champ `mandatory` du gabarit interdit par la référence déclenche
+  une alerte système nommant référence et champ — la valeur n'est jamais
+  publiée, la confidentialité gagne.
+- La sélection globale de l'écran Sync SQL n'a PLUS d'effet sur les produits
+  (les bundles suivent au lot P3 ; l'écran sera nettoyé au lot P5).
+
+Tests : REF-1..5, §9, §18, PORTAL-1 ; suite complète 2373, 0 échec.
+
 ## 1.52.0
 
 **feat(gouvernance) : le socle « la référence décide ce qui est public » — posé,

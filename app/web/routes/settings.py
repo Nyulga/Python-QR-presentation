@@ -240,11 +240,9 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             # l'expédition), pour que l'offre de cases colle aux données réelles.
             "delivery_note_custom_fields": logistique_displayed_custom_fields(db),
             "public_sheet_settings": public_sheet_settings,
-            "public_preview_rows": _public_sheet_preview_rows(
-                db, selected_fields, selected_custom_ids, selected_family_id,
-                publish_reference=public_sheet_settings["publish_reference"],
-                publish_sav_contact=public_sheet_settings["publish_sav_contact"],
-            ),
+            # Aperçu gouverné par la politique de la référence du produit
+            # échantillon (lot P2, §20) — plus par la sélection globale.
+            "public_preview_rows": _public_sheet_preview_rows(db, selected_family_id),
             # Aperçu du lien QR public : exemple de jeton opaque (LOT 4), le
             # numéro de série n'apparaît plus dans l'URL.
             "qr_preview_url": build_public_token_url(
@@ -297,14 +295,14 @@ async def settings_public_product_sheet(
     settings_repo = AppSettingRepository(db)
     public_sheet_settings = settings_repo.public_product_sheet_settings()
     selected_fields = service.clean_public_fields(public_sheet_settings.get("fields", []))
-    selected_custom_ids = service.clean_custom_field_ids(public_sheet_settings.get("custom_field_ids", []))
     selected_bundle_fields = service.clean_public_bundle_fields(
         public_sheet_settings.get("bundle_fields", [])
     )
     public_sheet_settings["bundle_fields"] = selected_bundle_fields
-    # Mission Sync SQL gouvernance publication : la note « champs autorisés »
-    # (près de la plaque) doit refléter la MÊME liste blanche que le chemin
-    # miroir (serial forcé, champs inconnus retirés) — pas le JSON brut.
+    # Note « champs autorisés » près de la plaque : liste blanche serveur
+    # appliquée au JSON brut (serial forcé, champs inconnus retirés). Depuis le
+    # lot P2 cette sélection GLOBALE n'a plus autorité sur les produits (la
+    # politique par référence gouverne) — l'écran reste en place jusqu'au lot P5.
     public_sheet_settings["fields"] = selected_fields
     return render(
         request,
@@ -328,11 +326,9 @@ async def settings_public_product_sheet(
             "selected_family_id": selected_family_id,
             "selected_family": selected_family,
             "public_assets": PublicAssetManager(settings).statuses(selected_family_id),
-            "public_preview_rows": _public_sheet_preview_rows(
-                db, selected_fields, selected_custom_ids, selected_family_id,
-                publish_reference=public_sheet_settings["publish_reference"],
-                publish_sav_contact=public_sheet_settings["publish_sav_contact"],
-            ),
+            # Aperçu gouverné par la politique de la référence du produit
+            # échantillon (lot P2, §20) — plus par la sélection globale.
+            "public_preview_rows": _public_sheet_preview_rows(db, selected_family_id),
             # Mission Sync SQL gouvernance publication : note « champs
             # actuellement autorisés » près de l'éditeur de plaque.
             "public_sheet_settings": public_sheet_settings,

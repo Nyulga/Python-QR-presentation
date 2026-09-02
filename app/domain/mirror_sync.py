@@ -20,7 +20,16 @@ from app.core.logging import record_system_event
 from app.core.security import normalize_serial
 from app.domain.constants import PUBLIC_MIRROR_STATUSES
 from app.domain.public_assets import build_mirror_engine
-from app.domain.repositories import AppSettingRepository, ClientRepository, NameplateRepository
+from app.domain.repositories import (
+    DEFAULT_REFERENCE_PUBLICATION,
+    AppSettingRepository,
+    ClientRepository,
+    NameplateRepository,
+    ProductFieldRepository,
+    ReferencePublicationRepository,
+)
+from app.domain.repositories.nameplate import NAMEPLATE_SPECS_FIELD_KEY
+from app.domain.repositories.reference_publication import SURFACE_PRODUCT_SHEET
 from app.domain.repositories.app_setting_mirror_sync import (
     RMA_PUBLIC_COMMENT_AUTHOR_LABEL,
     RMA_PUBLIC_FIELDS,
@@ -1150,16 +1159,24 @@ class MirrorSyncService:
 
     @staticmethod
     def _alert_unsynced_mandatory_fields(
-        sections: list[dict[str, Any]], allowed_fields: set[str]
+        sections: list[dict[str, Any]],
+        allowed_fields: set[str],
+        reference_code: str = "",
     ) -> None:
-        """Alerte mini-Sentry : champ « obligatoire » non publié par la Sync SQL (D4).
+        """Alerte mini-Sentry : champ « obligatoire » non publié (D4, §9 lot P2).
 
-        Parcourt les lignes ``field`` marquées ``mandatory`` du gabarit global et,
-        pour chaque clé absente de ``allowed_fields`` (donc filtrée à l'affichage
-        par ``resolve_sections``), lève UN événement système regroupé par clé
-        (``dedup_key`` par champ, pas par produit). Les lignes ``text`` (identité
-        fabricant) ne sont jamais concernées. N'altère aucun affichage : Sync SQL
-        reste l'autorité, ``mandatory`` ne fait qu'alerter ici.
+        Parcourt les lignes ``field`` marquées ``mandatory`` du gabarit global
+        et, pour chaque clé absente de ``allowed_fields`` (donc filtrée à
+        l'affichage par ``resolve_sections``), lève UN événement système. Depuis
+        le lot P2 l'alerte est PAR RÉFÉRENCE : ``allowed_fields`` vient de la
+        politique de publication de ``reference_code`` et le message nomme la
+        référence et le champ (``dedup_key`` par couple référence+champ, jamais
+        par produit). ``reference_code`` vide = groupe des produits SANS
+        référence (publication minimale sûre §18) — format d'événement
+        historique conservé. Les lignes ``text`` (identité fabricant) ne sont
+        jamais concernées. N'altère aucun affichage : la politique de la
+        référence reste l'autorité, ``mandatory`` ne fait qu'alerter ici — la
+        confidentialité gagne toujours, la valeur n'est JAMAIS publiée.
         """
         alerted: set[str] = set()
         for sec in sections or []:
@@ -1170,39 +1187,164 @@ class MirrorSyncService:
                 if not key or key in allowed_fields or key in alerted:
                     continue
                 alerted.add(key)
+                if reference_code:
+                    message = (
+                        f"Champ obligatoire « {key} » interdit par la politique de "
+                        f"publication de la référence « {reference_code} » : la "
+                        "plaque publique ne l'affichera pas pour ses produits."
+                    )
+                    metadata = {
+                        "field": key,
+                        "reference_code": reference_code,
+                        "dataset": "public_product_sheet",
+                    }
+                    dedup_key = f"nameplate_mandatory_unsynced|{reference_code}|{key}"
+                else:
+                    message = (
+                        f"Champ obligatoire « {key} » non publié (produits sans "
+                        "référence, publication minimale sûre) : la plaque "
+                        "publique ne l'affichera pas."
+                    )
+                    metadata = {"field": key, "dataset": "public_product_sheet"}
+                    dedup_key = f"nameplate_mandatory_unsynced|{key}"
                 record_system_event(
                     "system",
-                    (
-                        f"Champ obligatoire « {key} » non publié par la Sync SQL : "
-                        "la plaque publique ne l'affichera pas."
-                    ),
+                    message,
                     severity="warning",
-                    metadata={"field": key, "dataset": "public_product_sheet"},
-                    dedup_key=f"nameplate_mandatory_unsynced|{key}",
+                    metadata=metadata,
+                    dedup_key=dedup_key,
                 )
+
+    @classmethod
+    def sheet_publication_plan(cls, policy_keys: Sequence[str]) -> dict[str, Any]:
+        """Plan de publication d'une fiche produit depuis les clés ``product_sheet``
+        de la politique de SA référence (lot P2).
+
+        LE résolveur unique de la gouvernance par référence : consommé par la
+        synchro miroir ET par l'aperçu des réglages (§20 — même code, jamais une
+        copie). Ne décide rien : traduit une politique (liste de clés) en plan
+        d'exécution :
+
+        - ``fields`` : champs produit publiés, ordonnés comme la politique,
+          repassés par ``clean_public_fields`` (liste blanche serveur, clés
+          ``sensitive`` exclues quoi qu'il arrive, ``serial`` structurel forcé) ;
+        - ``custom_ids`` : ids des clés ``custom:<id>`` (ordre politique) — la
+          revalidation d'applicabilité à la référence reste à la charge de
+          l'appelant (elle demande la base) ;
+        - ``publish_reference_code`` / ``publish_reference_designation`` /
+          ``publish_sav_contact`` : pseudo-clés de la fiche, gouvernées une à
+          une (l'ex-réglage global ``publish_reference``/``publish_sav_contact``
+          ne fait plus autorité pour les produits) ;
+        - ``nameplate_allowed`` : liste blanche de ``resolve_sections`` pour la
+          plaque publique — champs produit publiés + pseudo-clés référence +
+          ``nameplate_specs`` (lignes ``specs``) si la politique les porte.
+        """
+        keys = [str(key or "").strip() for key in policy_keys]
+        keys = [key for key in keys if key]
+        key_set = set(keys)
+        fields = cls.clean_public_fields(keys)
+        custom_ids: list[int] = []
+        for key in keys:
+            if not key.startswith("custom:"):
+                continue
+            try:
+                field_id = int(key.split(":", 1)[1])
+            except (TypeError, ValueError):
+                field_id = 0
+            if field_id > 0 and field_id not in custom_ids:
+                custom_ids.append(field_id)
+        return {
+            "fields": fields,
+            "custom_ids": custom_ids,
+            "publish_reference_code": "reference_code" in key_set,
+            "publish_reference_designation": "reference_designation" in key_set,
+            "publish_sav_contact": "sav_contact" in key_set,
+            "nameplate_allowed": set(fields)
+            | (
+                {"reference_code", "reference_designation", NAMEPLATE_SPECS_FIELD_KEY}
+                & key_set
+            ),
+        }
+
+    @classmethod
+    def _sheet_visible_descriptors(
+        cls, plan: dict[str, Any], custom_descriptors: dict[int, dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Descripteurs de colonnes (``visible_fields_json``) pour UN plan.
+
+        Depuis le lot P2 ils sont PAR PRODUIT (politique de sa référence), plus
+        par run. ``custom_descriptors`` est le catalogue groupé chargé une fois
+        (``_custom_field_descriptors``) — ordre global (sort_order, id) conservé
+        pour les champs personnalisés, comme avant le lot.
+        """
+        descriptors = [
+            {
+                "key": field,
+                "label": cls.PUBLIC_FIELDS[field]["label"],
+                "source": cls.PUBLIC_FIELDS[field]["source"],
+                "sensitive": bool(cls.PUBLIC_FIELDS[field].get("sensitive")),
+            }
+            for field in plan["fields"]
+        ]
+        wanted = set(plan["custom_ids"])
+        descriptors.extend(
+            descriptor
+            for field_id, descriptor in custom_descriptors.items()
+            if field_id in wanted
+        )
+        return descriptors
+
+    def _custom_field_descriptors(
+        self, custom_field_ids: Sequence[int]
+    ) -> dict[int, dict[str, Any]]:
+        """Descripteurs des champs personnalisés ACTIFS demandés, en UNE requête.
+
+        Dict ordonné par (sort_order, id) — l'ordre d'insertion sert d'ordre
+        d'affichage stable pour ``_sheet_visible_descriptors``. Un id inactif ou
+        inexistant est simplement absent (jamais publié).
+        """
+        wanted = {int(value) for value in custom_field_ids if value}
+        if not wanted:
+            return {}
+        descriptors: dict[int, dict[str, Any]] = {}
+        for row in self._rows(
+            """
+            SELECT id, field_key, label
+            FROM product_custom_fields
+            WHERE is_active = 1
+            ORDER BY sort_order, id
+            """
+        ):
+            field_id = int(row["id"])
+            if field_id in wanted:
+                descriptors[field_id] = {
+                    "key": f"custom_{field_id}",
+                    "label": row["label"],
+                    "source": f"product_custom_field_values.field_id={field_id}",
+                    "sensitive": False,
+                }
+        return descriptors
+
+    @staticmethod
+    def _custom_entry_field_id(entry: dict[str, Any]) -> int:
+        """Id porté par une entrée de payload ``custom_<id>`` — 0 si malformée."""
+        key = str(entry.get("key") or "")
+        try:
+            return int(key.rsplit("_", 1)[1])
+        except (IndexError, TypeError, ValueError):
+            return 0
 
     def _sync_public_product_sheets(self, target) -> int:
         # Schéma miroir créé par 'mirror-migrate upgrade' (alembic/mirror) :
         # plus aucun DDL ici (mission prod — pas de DDL au runtime).
         app_settings = AppSettingRepository(self.source_db)
-        public_settings = app_settings.public_product_sheet_settings()
-        selected_fields = self.clean_public_fields(public_settings.get("fields", []))
-        selected_custom_ids = self.clean_custom_field_ids(public_settings.get("custom_field_ids", []))
-        # Mission Sync SQL gouvernance publication : 2 réglages cochables, PAR
-        # DÉFAUT ACTIVÉS (R1/R2 — clé absente du JSON → True, aucune fiche
-        # publique ne change au déploiement tant que rien n'est décoché).
-        publish_reference = bool(public_settings.get("publish_reference", True))
-        publish_sav_contact = bool(public_settings.get("publish_sav_contact", True))
-        # Plaque signalétique contrainte à la sync (mission Sync SQL) : une ligne
-        # ``field`` n'est publiée au miroir que si le champ correspondant est
-        # coché dans la Sync SQL (``selected_fields``) — réf/désignation suivent
-        # ``publish_reference`` séparément puisqu'elles ne sont pas dans
-        # ``selected_fields`` (liste blanche dédiée, cf. mission §Lot 1).
-        allowed_nameplate_fields = set(selected_fields) | (
-            {"reference_code", "reference_designation"} if publish_reference else set()
-        )
-        visible_field_descriptors = self._visible_field_descriptors(selected_fields, selected_custom_ids)
-        visible_fields_json = json.dumps(visible_field_descriptors, ensure_ascii=False)
+        # Gouvernance PAR RÉFÉRENCE (lot P2) : la config globale
+        # ``public_product_sheet_settings`` (fields, custom_field_ids,
+        # publish_reference, publish_sav_contact) ne fait PLUS autorité pour les
+        # produits — chaque produit publie selon la politique ``product_sheet``
+        # de SA référence (``reference_publication_fields``, lot P1), résolue en
+        # plan par ``sheet_publication_plan``. Les clés globales et leur écran
+        # restent en place (retrait au lot P5).
         qr_template = app_settings.qr_url_template()
         # Filtre d'éligibilité statut (v1.32.0) : seuls les produits « Expédié et
         # aval » (PUBLIC_MIRROR_STATUSES) sont copiés au miroir — décision PO
@@ -1225,6 +1367,7 @@ class MirrorSyncService:
               COALESCE(c.nom, p.produit) AS sous_ensemble,
               r.code AS reference_code,
               r.designation AS reference_designation,
+              r.sous_ensemble_id AS reference_sous_ensemble_id,
               p.statut,
               p.client,
               p.date_fab,
@@ -1253,7 +1396,77 @@ class MirrorSyncService:
             {"serial": str(row.get("serial") or ""), "client": str(row.get("client") or "")}
             for row in rows
         ]
-        custom_values = self._custom_values_for_public_sheet(selected_custom_ids)
+        # ── Politiques de publication PAR RÉFÉRENCE (lot P2) ────────────────
+        # Chargement groupé (patron ``specs_by_reference_ids``) : les politiques
+        # ``product_sheet`` de TOUTES les références du lot en UNE requête,
+        # résolues en un plan par référence — jamais de requête dans la boucle
+        # produits. Référence sans ligne = tout interne (seul ``serial`` reste,
+        # structurel) : la confidentialité gagne.
+        publication_repo = ReferencePublicationRepository(self.source_db)
+        reference_rows: dict[int, dict[str, Any]] = {}
+        for row in rows:
+            reference_id = int(row.get("reference_id") or 0)
+            if reference_id and reference_id not in reference_rows:
+                reference_rows[reference_id] = row
+        policies = publication_repo.policies_by_reference_ids(
+            list(reference_rows), SURFACE_PRODUCT_SHEET
+        )
+        plans: dict[int, dict[str, Any]] = {
+            reference_id: self.sheet_publication_plan(policies.get(reference_id, []))
+            for reference_id in reference_rows
+        }
+        # Mode sûr §18 : produit sans référence valide → jeu MINIMAL SÛR du
+        # repository P1 (jamais de repli sur la config globale) + UN événement
+        # système journalisé (``allowed_fields(None)`` porte l'événement, la
+        # constante porte l'ordre d'affichage).
+        safe_plan: dict[str, Any] | None = None
+        if any(not row.get("reference_id") for row in rows):
+            safe_allowed = publication_repo.allowed_fields(None, SURFACE_PRODUCT_SHEET)
+            safe_plan = self.sheet_publication_plan(
+                [
+                    key
+                    for key in DEFAULT_REFERENCE_PUBLICATION[SURFACE_PRODUCT_SHEET]
+                    if key in safe_allowed
+                ]
+            )
+        # Champs personnalisés ``custom:<id>`` : applicabilité REVALIDÉE à la
+        # référence au moment de la synchro (même résolution que la validation
+        # d'écriture du lot P1 — ``ProductFieldRepository.active_fields`` :
+        # global / sous-ensemble parent / référence). Une requête par référence
+        # DISTINCTE publiant des customs, hors boucle produits.
+        field_repo = ProductFieldRepository(self.source_db)
+        for reference_id, plan in plans.items():
+            if not plan["custom_ids"]:
+                continue
+            reference_row = reference_rows[reference_id]
+            applicable_ids = {
+                int(field["id"])
+                for field in field_repo.active_fields(
+                    category_id=reference_row.get("reference_sous_ensemble_id"),
+                    reference_id=reference_id,
+                )
+            }
+            plan["custom_ids"] = [
+                field_id for field_id in plan["custom_ids"] if field_id in applicable_ids
+            ]
+        # Valeurs et descripteurs chargés UNE fois pour l'union des customs
+        # publiés, puis filtrés PAR produit selon le plan de sa référence.
+        union_custom_ids: list[int] = []
+        for plan in plans.values():
+            for field_id in plan["custom_ids"]:
+                if field_id not in union_custom_ids:
+                    union_custom_ids.append(field_id)
+        custom_values = self._custom_values_for_public_sheet(union_custom_ids)
+        custom_descriptors = self._custom_field_descriptors(union_custom_ids)
+        all_plans = list(plans.values())
+        if safe_plan is not None:
+            all_plans.append(safe_plan)
+        for plan in all_plans:
+            plan["visible_fields_json"] = json.dumps(
+                self._sheet_visible_descriptors(plan, custom_descriptors),
+                ensure_ascii=False,
+            )
+            plan["custom_id_set"] = set(plan["custom_ids"])
         # Distributeur SAV du client (v2.60.0) : index chargé une fois. Résolu par
         # produit pour router le bouton SAV public sans jamais exposer le client.
         client_repo = ClientRepository(self.source_db)
@@ -1266,19 +1479,35 @@ class MirrorSyncService:
         nameplate_template = nameplate_repo.template()
         nameplate_specs_by_ref: dict[int, list[dict[str, Any]]] = {}
         if nameplate_template["enabled"]:
-            ref_ids = [int(r["reference_id"]) for r in rows if r.get("reference_id")]
-            nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(list(set(ref_ids)))
-            # Mission fiche-plaque unique (D4) : alerte GLOBALE, UNE fois par run
-            # (le gabarit et ``allowed_nameplate_fields`` sont globaux). Une ligne
-            # ``field`` marquée « obligatoire » mais NON publiée par la Sync SQL ne
-            # s'affichera JAMAIS (Sync SQL gagne, invariant inviolable) : on ne force
-            # pas l'affichage, on prévient l'admin. Appel côté intranet (isolation
-            # F3 — jamais depuis ``public_main``).
-            self._alert_unsynced_mandatory_fields(
-                nameplate_template["sections"], allowed_nameplate_fields
+            nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(
+                list(reference_rows)
             )
+            # §9 (lot P2) : l'alerte D4 devient PAR RÉFÉRENCE — une ligne
+            # ``field`` marquée « obligatoire » mais interdite par la politique
+            # d'une référence ne s'affichera JAMAIS pour ses produits (la
+            # confidentialité gagne, invariant inviolable) : on ne force pas
+            # l'affichage, on prévient l'admin en nommant référence et champ.
+            # UNE passe par référence distincte du lot (jamais par produit),
+            # plus une pour le groupe « sans référence » (mode sûr §18). Appel
+            # côté intranet (isolation F3 — jamais depuis ``public_main``).
+            for reference_id, plan in plans.items():
+                self._alert_unsynced_mandatory_fields(
+                    nameplate_template["sections"],
+                    plan["nameplate_allowed"],
+                    reference_code=str(
+                        reference_rows[reference_id].get("reference_code") or ""
+                    ),
+                )
+            if safe_plan is not None:
+                self._alert_unsynced_mandatory_fields(
+                    nameplate_template["sections"], safe_plan["nameplate_allowed"]
+                )
         mirror_rows: list[dict[str, Any]] = []
         for row in rows:
+            # Plan de SA référence ; sans référence → plan minimal sûr (§18),
+            # calculé plus haut (jamais None quand on arrive ici).
+            reference_id = int(row.get("reference_id") or 0)
+            plan = plans[reference_id] if reference_id else safe_plan
             quality_progress = ""
             if row.get("total_steps"):
                 quality_progress = f"{int(row.get('completed_steps') or 0)} / {int(row.get('total_steps') or 0)} etapes"
@@ -1322,7 +1551,7 @@ class MirrorSyncService:
                 "quality_progress": quality_progress,
                 "quality_updated_at": row.get("quality_updated_at"),
             }
-            for field in selected_fields:
+            for field in plan["fields"]:
                 if field in clean_row:
                     clean_row[field] = value_by_field.get(field)
                 payload.append(
@@ -1333,13 +1562,14 @@ class MirrorSyncService:
                         "source": self.PUBLIC_FIELDS[field]["source"],
                     }
                 )
-            # Référence + désignation : exposées sur la fiche publique si
-            # ``publish_reference`` (mission Sync SQL gouvernance publication —
-            # cochable, ON par défaut ; auparavant TOUJOURS forcées). Affichées
-            # seulement si le produit porte une référence.
+            # Référence + désignation : gouvernées par LEURS clés dans la
+            # politique de la référence (``reference_code`` /
+            # ``reference_designation`` — lot P2 ; l'ex-réglage global
+            # ``publish_reference`` ne fait plus autorité). Affichées seulement
+            # si le produit porte une référence.
             ref_code = str(row.get("reference_code") or "").strip()
             ref_designation = str(row.get("reference_designation") or "").strip()
-            if publish_reference and ref_code:
+            if plan["publish_reference_code"] and ref_code:
                 payload.append(
                     {
                         "key": "reference_code",
@@ -1348,7 +1578,7 @@ class MirrorSyncService:
                         "source": "product_references.code",
                     }
                 )
-            if publish_reference and ref_designation:
+            if plan["publish_reference_designation"] and ref_designation:
                 payload.append(
                     {
                         "key": "reference_designation",
@@ -1357,22 +1587,33 @@ class MirrorSyncService:
                         "source": "product_references.designation",
                     }
                 )
-            custom_payload = custom_values.get(int(row["id"]), [])
+            # Champs personnalisés : valeurs chargées pour l'UNION des customs
+            # publiés, filtrées ici sur la politique de LA référence du produit
+            # (``custom:<id>``) — aucune fuite croisée entre références.
+            custom_payload = [
+                entry
+                for entry in custom_values.get(int(row["id"]), [])
+                if self._custom_entry_field_id(entry) in plan["custom_id_set"]
+            ]
             payload.extend(custom_payload)
             # Entrées « méta » (clé préfixée « _ ») : jamais affichées comme champ,
             # extraites côté lecture pour router le bouton SAV vers le client.
-            # ``publish_sav_contact`` (mission Sync SQL) : décoché → RIEN n'est
+            # ``sav_contact`` absent de la politique de la référence (lot P2 —
+            # remplace l'ex-réglage global ``publish_sav_contact``) → RIEN n'est
             # ajouté au payload (R4 — retrait réel, pas un masquage à l'affichage).
             client_sav = (
                 sav_index.get(ClientRepository.normalize(row.get("client") or ""))
-                if publish_sav_contact
+                if plan["publish_sav_contact"]
                 else None
             )
             if client_sav is not None:
                 payload.append({"key": "_sav_email", "label": "", "value": client_sav.email_sav, "source": ""})
                 payload.append({"key": "_sav_title", "label": "", "value": client_sav.nom, "source": ""})
             # #6 plaque signalétique : gabarit global RÉSOLU pour ce produit
-            # (text / field / specs-par-référence), publié si la plaque est activée.
+            # (text / field / specs-par-référence), publié si la plaque est
+            # activée. La liste blanche est celle du plan de SA référence (lot
+            # P2) : lignes ``field`` filtrées par les champs publiés, lignes
+            # ``specs`` par le pseudo-champ ``nameplate_specs`` de la politique.
             if nameplate_template["enabled"]:
                 product_values = {
                     "serial": row.get("serial"),
@@ -1387,8 +1628,8 @@ class MirrorSyncService:
                 resolved_sections = NameplateRepository.resolve_sections(
                     nameplate_template["sections"],
                     product_values,
-                    nameplate_specs_by_ref.get(int(row.get("reference_id") or 0), []),
-                    allowed_fields=allowed_nameplate_fields,
+                    nameplate_specs_by_ref.get(reference_id, []),
+                    allowed_fields=plan["nameplate_allowed"],
                 )
                 nameplate_block = {
                     "sections": resolved_sections,
@@ -1402,7 +1643,9 @@ class MirrorSyncService:
                 })
             clean_row["custom_values_json"] = json.dumps(custom_payload, ensure_ascii=False)
             clean_row["payload_json"] = json.dumps(payload, ensure_ascii=False)
-            clean_row["visible_fields_json"] = visible_fields_json
+            # Descripteurs PAR PRODUIT depuis le lot P2 (politique de sa
+            # référence) — sérialisés une fois par plan, plus par run.
+            clean_row["visible_fields_json"] = plan["visible_fields_json"]
             mirror_rows.append(clean_row)
 
         return self._replace_rows(
@@ -1431,36 +1674,6 @@ class MirrorSyncService:
             ],
             mirror_rows,
         )
-
-    def _visible_field_descriptors(self, fields: list[str], custom_field_ids: list[int]) -> list[dict[str, Any]]:
-        descriptors = [
-            {
-                "key": field,
-                "label": self.PUBLIC_FIELDS[field]["label"],
-                "source": self.PUBLIC_FIELDS[field]["source"],
-                "sensitive": bool(self.PUBLIC_FIELDS[field].get("sensitive")),
-            }
-            for field in fields
-        ]
-        if custom_field_ids:
-            for row in self._rows(
-                """
-                SELECT id, field_key, label
-                FROM product_custom_fields
-                WHERE is_active = 1
-                ORDER BY sort_order, id
-                """
-            ):
-                if int(row["id"]) in custom_field_ids:
-                    descriptors.append(
-                        {
-                            "key": f"custom_{row['id']}",
-                            "label": row["label"],
-                            "source": f"product_custom_field_values.field_id={row['id']}",
-                            "sensitive": False,
-                        }
-                    )
-        return descriptors
 
     def _custom_values_for_public_sheet(self, custom_field_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
         if not custom_field_ids:

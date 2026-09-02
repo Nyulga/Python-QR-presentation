@@ -113,10 +113,18 @@ def test_resolve_sections_allowed_fields_none_explicit_matches_default():
     assert default_call == explicit_none
 
 
-def test_resolve_sections_allowed_fields_constrains_field_rows_only():
-    """``allowed_fields`` (chemin miroir) filtre UNIQUEMENT les lignes ``field`` ;
-    ``text`` et ``specs`` restent toujours libres (mission Sync SQL §2)."""
+def test_resolve_sections_allowed_fields_constrains_field_and_specs_rows():
+    """``allowed_fields`` (chemin miroir) filtre les lignes ``field`` par leur clé
+    produit ET, depuis le lot P2, les lignes ``specs`` par le pseudo-champ
+    ``nameplate_specs`` de la politique de la référence ; seules les lignes
+    ``text`` (identité fabricant) restent toujours libres.
+
+    Évolution CONSCIENTE (brief P2 §2) : avant le lot, les specs n'étaient
+    jamais filtrées sur le chemin miroir — elles sont désormais gouvernées.
+    Le chemin interne (``allowed_fields=None``) reste couvert plus haut,
+    inchangé."""
     from app.domain.repositories import NameplateRepository
+    from app.domain.repositories.nameplate import NAMEPLATE_SPECS_FIELD_KEY
 
     sections = [
         {
@@ -135,17 +143,27 @@ def test_resolve_sections_allowed_fields_constrains_field_rows_only():
     product_values = {"serial": "AA0057", "client": "Kaiser"}
     reference_specs = [{"label": "Alimentation", "value": "230 V"}]
 
+    # Politique sans ``nameplate_specs`` → les specs disparaissent du miroir.
     resolved = NameplateRepository.resolve_sections(
         sections, product_values, reference_specs, allowed_fields={"serial"}
     )
-
     labels_by_section = {sec["title"]: [row["label"] for row in sec["rows"]] for sec in resolved}
     # text : jamais filtré.
     assert labels_by_section["Identité"] == ["Fabricant"]
     # field : seul "serial" est dans allowed_fields → "client" disparaît.
     assert labels_by_section["Identification"] == ["N° série"]
-    # specs : jamais filtré.
-    assert labels_by_section["Conformité"] == ["Alimentation"]
+    # specs : non autorisées par la politique → section entière retirée.
+    assert "Conformité" not in labels_by_section
+
+    # Politique avec ``nameplate_specs`` → les specs sont publiées.
+    resolved_with_specs = NameplateRepository.resolve_sections(
+        sections,
+        product_values,
+        reference_specs,
+        allowed_fields={"serial", NAMEPLATE_SPECS_FIELD_KEY},
+    )
+    specs_section = next(s for s in resolved_with_specs if s["title"] == "Conformité")
+    assert specs_section["rows"] == [{"label": "Alimentation", "value": "230 V"}]
 
 
 def test_resolve_sections_drops_empty_section():
