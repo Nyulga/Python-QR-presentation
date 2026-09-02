@@ -40,8 +40,9 @@ SURFACES: tuple[str, ...] = (SURFACE_PRODUCT_SHEET, SURFACE_BUNDLE)
 # Pseudo-clés propres à la fiche publique, hors liste blanche produit de la
 # sync : identité de la référence (2 clés, ex-réglage ``publish_reference``),
 # contact SAV (ex-réglage ``publish_sav_contact``) et lignes « specs » de la
-# plaque signalétique (ex-``enabled`` du gabarit).
-_SHEET_EXTRA_KEYS: tuple[str, ...] = (
+# plaque signalétique (ex-``enabled`` du gabarit). PUBLIQUE depuis le lot P4 :
+# la matrice « Publication publique » des cartes référence s'y construit.
+SHEET_EXTRA_KEYS: tuple[str, ...] = (
     "reference_code",
     "reference_designation",
     "sav_contact",
@@ -326,6 +327,19 @@ class ReferencePublicationRepository:
                 )
         self.db.flush()
 
+    # ── Exposition UI (lot P4) ──────────────────────────────────────────────
+    @classmethod
+    def publishable_field_keys(cls, surface: str) -> set[str]:
+        """Clés cochables de ``surface`` — exposition PUBLIQUE de la liste blanche.
+
+        Même source que la validation de ``replace_surface`` (lot P4) : la
+        matrice « Publication publique » des cartes référence se construit
+        dessus, jamais sur une copie — une clé qui n'y est pas est soit
+        « Interne uniquement » (``sensitive``), soit inconnue.
+        """
+        cls._require_surface(surface)
+        return cls._server_whitelist(surface)
+
     # ── Internes ────────────────────────────────────────────────────────────
     @staticmethod
     def _require_surface(surface: str) -> None:
@@ -352,7 +366,7 @@ class ReferencePublicationRepository:
                 for key, meta in MirrorSyncService.PUBLIC_FIELDS.items()
                 if not meta.get("sensitive")
             }
-            return base | set(_SHEET_EXTRA_KEYS)
+            return base | set(SHEET_EXTRA_KEYS)
         return {
             key
             for key, meta in MirrorSyncService.PUBLIC_BUNDLE_FIELDS.items()
