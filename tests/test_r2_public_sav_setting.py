@@ -178,14 +178,16 @@ class _FormStub:
     [({"public_sav_enabled": "1"}, True), ({}, False)],
     ids=["case cochée", "case absente du POST = décochée"],
 )
-def test_enregistrer_sync_miroir_persiste_l_interrupteur(monkeypatch, soumis, attendu):
-    """Le cas d'usage des Réglages appelle bien ``set_public_sav_enabled``.
+def test_enregistrer_reglages_sav_persiste_l_interrupteur(monkeypatch, soumis, attendu):
+    """Le cas d'usage de l'écran Réglages SAV appelle bien ``set_public_sav_enabled``.
 
-    Tout le reste du cas d'usage (miroir, fiche publique, journal, commit) est
-    neutralisé : on prouve le CÂBLAGE de R-2, pas le comportement du miroir.
+    Lot P5 : l'interrupteur a déménagé de ``enregistrer_sync_miroir`` (écran
+    Sync SQL) vers ``enregistrer_reglages_sav`` (écran Réglages SAV) — mêmes
+    assertions, nouvel emplacement. Tout le reste du cas d'usage (bloc miroir
+    SAV, journal, commit) est neutralisé : on prouve le CÂBLAGE de R-2.
     """
 
-    from app.application.settings import fiche_publique
+    from app.application.settings import reglages_sav
 
     captured: list[bool] = []
 
@@ -193,25 +195,15 @@ def test_enregistrer_sync_miroir_persiste_l_interrupteur(monkeypatch, soumis, at
         def __init__(self, db) -> None:  # noqa: ANN001
             pass
 
-        def set_public_product_sheet_settings(self, *a, **k):
-            return None
+        def mirror_sync_settings(self):
+            # L'infrastructure relue pour être repassée telle quelle au setter.
+            return {"enabled": False, "datasets": ["public_product_sheet"]}
 
         def set_mirror_sync_settings(self, *a, **k):
             return {"rma_public_fields": []}
 
         def set_public_sav_enabled(self, value, user):  # noqa: ANN001
             captured.append(value)
-
-    class _ServiceStub:
-        def __init__(self, *a, **k) -> None:
-            pass
-
-        def clean_public_fields(self, values):
-            return []
-
-        clean_custom_field_ids = clean_public_fields
-        clean_public_bundle_fields = clean_public_fields
-        clean_public_delivery_note_fields = clean_public_fields
 
     class _LoggerStub:
         def __init__(self, db) -> None:  # noqa: ANN001
@@ -224,14 +216,13 @@ def test_enregistrer_sync_miroir_persiste_l_interrupteur(monkeypatch, soumis, at
         def commit(self):
             return None
 
-    monkeypatch.setattr(fiche_publique, "AppSettingRepository", _RepoStub)
-    monkeypatch.setattr(fiche_publique, "MirrorSyncService", _ServiceStub)
-    monkeypatch.setattr(fiche_publique, "ProductLogger", _LoggerStub)
+    monkeypatch.setattr(reglages_sav, "AppSettingRepository", _RepoStub)
+    monkeypatch.setattr(reglages_sav, "ProductLogger", _LoggerStub)
 
-    fiche_publique.enregistrer_sync_miroir(_DbStub(), _FormStub(soumis), None)
+    reglages_sav.enregistrer_reglages_sav(_DbStub(), _FormStub(soumis), None)
 
     assert captured == [attendu], (
-        "``enregistrer_sync_miroir`` doit persister l'interrupteur soumis "
+        "``enregistrer_reglages_sav`` doit persister l'interrupteur soumis "
         f"(attendu {attendu}, capturé {captured})."
     )
 
@@ -381,14 +372,15 @@ def test_la_soumission_publique_suit_aussi_la_valeur_en_base(client, factory):
 @pytest.mark.slow
 def test_un_role_sans_reglages_systeme_ne_peut_pas_ouvrir_la_page(client, factory):
     """``admin`` détient ``reglages.modifier`` mais PAS ``reglages.systeme`` au
-    seed : la page qui porte l'interrupteur lui est fermée."""
+    seed : la page qui porte l'interrupteur (Réglages SAV depuis le lot P5,
+    permission CONSERVÉE au déménagement) lui est fermée."""
 
     _seed_users(factory)
     _login(client, "adm")
-    response = client.get("/settings/mirror-sync", follow_redirects=False)
+    response = client.get("/settings/sav", follow_redirects=False)
     assert response.status_code != 200, (
         "Un rôle sans ``reglages.systeme`` ne doit pas obtenir la page des "
-        f"réglages système — reçu {response.status_code}."
+        f"réglages SAV — reçu {response.status_code}."
     )
 
 
@@ -411,12 +403,12 @@ def test_un_role_sans_reglages_systeme_est_refuse_en_soumission_directe(client, 
     token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
     response = client.post(
-        "/settings/mirror-sync",
-        data={"csrf_token": token, "public_sav_enabled": "1", "enabled": "1"},
+        "/settings/sav",
+        data={"csrf_token": token, "public_sav_enabled": "1", "rma_public_enabled": "1"},
         follow_redirects=False,
     )
     assert response.status_code != 303, (
-        "Un POST direct sur les réglages système par un rôle sans "
+        "Un POST direct sur les réglages SAV par un rôle sans "
         f"``reglages.systeme`` doit être refusé — reçu {response.status_code}."
     )
 
@@ -440,8 +432,8 @@ def test_un_superadmin_ouvre_la_page_et_y_voit_l_interrupteur(client, factory):
 
     _seed_users(factory)
     _login(client, "sup")
-    response = client.get("/settings/mirror-sync")
+    response = client.get("/settings/sav")
     assert response.status_code == 200, response.status_code
     assert 'name="public_sav_enabled"' in response.text, (
-        "L'interrupteur R-2 doit être rendu dans la page des réglages système."
+        "L'interrupteur R-2 doit être rendu dans la page Réglages SAV."
     )

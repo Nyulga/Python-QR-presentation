@@ -300,31 +300,71 @@ def _load_migration_0025():
     return module
 
 
+# ÉTAT AU MOMENT DE 0025 (lot P1), FIGÉ EN LITTÉRAUX DE TEST — décision
+# consciente du lot P5. Ce verrou comparait les copies de la migration au code
+# VIVANT (défauts globaux + listes blanches). Or le lot P5 retire ``fields`` et
+# ``bundle_fields`` des défauts globaux (l'autorité est passée aux politiques
+# par référence, lots P2/P3) : le code vivant ne peut plus servir de référence.
+# La migration 0025 est ÉCRITE et rejouable : ce qu'elle attendait ne changera
+# plus jamais — on le fige donc ici, en littéraux, hors de portée de toute
+# évolution future du code applicatif. Si une liste blanche vivante doit
+# évoluer (ex. nouvelles clés bundle), c'est une NOUVELLE migration de données
+# qui portera ses propres copies, pas une réécriture de 0025.
+_FROZEN_0025_DEFAULT_FIELDS = ["serial", "product_family", "sous_ensemble", "statut"]
+_FROZEN_0025_DEFAULT_BUNDLE_FIELDS = [
+    "product_serial",
+    "product_family",
+    "sous_ensemble",
+    "ordre_fabrication",
+    "statut",
+    "emplacement",
+    "date_fab",
+]
+# Listes blanches (clés NON sensibles) telles que 0025 les connaissait :
+# PUBLIC_FIELDS / PUBLIC_BUNDLE_FIELDS du lot P1, moins ``commentaire``
+# (sensitive) dans les deux cas.
+_FROZEN_0025_SHEET_ALLOWED = {
+    "serial",
+    "product_family",
+    "sous_ensemble",
+    "statut",
+    "client",
+    "date_fab",
+    "created_at",
+    "updated_at",
+    "quality_resultat",
+    "quality_progress",
+    "quality_updated_at",
+}
+_FROZEN_0025_BUNDLE_ALLOWED = {
+    "product_serial",
+    "product_family",
+    "sous_ensemble",
+    "ordre_fabrication",
+    "statut",
+    "emplacement",
+    "client",
+    "date_fab",
+    "quality_resultat",
+    "quality_progress",
+    "quality_updated_at",
+}
+
+
 def test_migration_frozen_lists_match_canonical_code():
-    """Les copies FIGÉES de 0025 ne divergent pas du code canonique vivant.
+    """Les copies FIGÉES de 0025 restent ce que 0025 a réellement rejoué.
 
-    Même rôle que le verrou seed↔registre de la migration 0024 : si une liste
-    blanche ou un défaut bouge côté application, ce test casse et force une
-    décision consciente (nouvelle migration de données ou divergence assumée).
+    Même rôle que le verrou seed↔registre de la migration 0024, mais la
+    référence est désormais un JEU DE LITTÉRAUX DE TEST (bloc ci-dessus) et
+    plus le code vivant : toute retouche des copies de la migration 0025 casse
+    ici et force une décision consciente.
     """
-    from app.domain.mirror_sync import MirrorSyncService
-    from app.domain.repositories.settings import AppSettingRepository
-
     migration = _load_migration_0025()
-    defaults = AppSettingRepository.DEFAULT_PUBLIC_PRODUCT_SHEET_SETTINGS
 
-    assert list(migration._DEFAULT_FIELDS) == list(defaults["fields"])
-    assert list(migration._DEFAULT_BUNDLE_FIELDS) == list(defaults["bundle_fields"])
-    assert set(migration._SHEET_ALLOWED) == {
-        key
-        for key, meta in MirrorSyncService.PUBLIC_FIELDS.items()
-        if not meta.get("sensitive")
-    }
-    assert set(migration._BUNDLE_ALLOWED) == {
-        key
-        for key, meta in MirrorSyncService.PUBLIC_BUNDLE_FIELDS.items()
-        if not meta.get("sensitive")
-    }
+    assert list(migration._DEFAULT_FIELDS) == _FROZEN_0025_DEFAULT_FIELDS
+    assert list(migration._DEFAULT_BUNDLE_FIELDS) == _FROZEN_0025_DEFAULT_BUNDLE_FIELDS
+    assert set(migration._SHEET_ALLOWED) == _FROZEN_0025_SHEET_ALLOWED
+    assert set(migration._BUNDLE_ALLOWED) == _FROZEN_0025_BUNDLE_ALLOWED
 
 
 def test_migration_head_is_0025():

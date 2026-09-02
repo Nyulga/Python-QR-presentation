@@ -1,22 +1,23 @@
-"""Gouvernance de publication — rendu UI + aperçu représentatif (§20, lot P2).
+"""Gouvernance de publication — rendu UI + aperçu représentatif (§20, lots P2/P5).
 
-SQLite en mémoire (pas de MariaDB requis) : couvre le rendu des 2 cases sur
-l'écran Sync SQL (UI globale conservée jusqu'au lot P5), la note près de la
-plaque, et l'aperçu enrichi (``_public_sheet_preview_rows``) qui doit refléter
-EXACTEMENT ce que la synchro publierait pour le produit échantillon —
-c'est-à-dire, depuis le lot P2, la politique ``product_sheet`` de SA RÉFÉRENCE
-(réf/désignation gouvernées par leurs clés, plaque contrainte au plan, mention
-SAV par ``sav_contact``), résolue par le MÊME ``sheet_publication_plan`` que la
-synchro réelle. Évolution CONSCIENTE des tests d'aperçu (brief P2 §3) : les
-anciens réglages globaux ``publish_reference``/``publish_sav_contact`` ne
-gouvernent plus l'aperçu — la politique de la référence oui.
+SQLite en mémoire (pas de MariaDB requis) : couvre le rendu de l'écran Sync SQL
+DEVENU PUREMENT TECHNIQUE (lot P5, §14 — plus AUCUNE case de champ métier), la
+note près de la plaque, et l'aperçu enrichi (``_public_sheet_preview_rows``)
+qui doit refléter EXACTEMENT ce que la synchro publierait pour le produit
+échantillon — c'est-à-dire, depuis le lot P2, la politique ``product_sheet``
+de SA RÉFÉRENCE (réf/désignation gouvernées par leurs clés, plaque contrainte
+au plan, mention SAV par ``sav_contact``), résolue par le MÊME
+``sheet_publication_plan`` que la synchro réelle. Évolution CONSCIENTE au lot
+P5 : les 2 tests « rendu des cases publish_* sur Sync SQL » deviennent le test
+de CONTENU inverse — l'écran ne rend plus aucune case de choix métier (elles
+n'ont pas déménagé : les clés globales sont obsolètes, l'autorité est aux
+politiques par référence).
 """
 
 from __future__ import annotations
 
 import importlib
 import json
-import re
 
 import pytest
 from starlette.testclient import TestClient
@@ -80,12 +81,15 @@ def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplat
     """Utilisateur + famille/sous-ensemble/référence + 1 produit échantillon.
 
     ``sheet_policy`` = politique ``product_sheet`` de la référence (lot P2 —
-    c'est ELLE qui gouverne l'aperçu ; défaut = jeu §17). Les 2 flags globaux ne
-    servent plus qu'au rendu de l'écran Sync SQL (cases à cocher, note plaque).
+    c'est ELLE qui gouverne l'aperçu ; défaut = jeu §17). Les 2 flags globaux
+    sont OBSOLÈTES depuis le lot P5 : les semer ici reproduit un JSON pré-P5 en
+    base et prouve au passage que la lecture reste tolérante (aucun rendu ne
+    doit s'en servir ni planter dessus).
     Écriture DIRECTE en base (pas via ``AppSettingRepository.set``, incompatible
     SQLite — ``ON DUPLICATE KEY UPDATE`` est un dialecte MySQL) : c'est le POST
-    réel qui est couvert par ``test_settings_mirror_sync_publish_flags.py``
-    (MariaDB). Ici on ne teste QUE le rendu GET (lecture seule, ``self.get``).
+    réel qui est couvert par ``test_settings_sav_flags.py`` /
+    ``test_settings_logistique_flags.py`` (MariaDB). Ici on ne teste QUE le
+    rendu GET (lecture seule, ``self.get``).
     """
     from app.core.security import hash_password
     from app.domain.models import AppSetting, Category, Client, Product, ProductFamily, Reference, User
@@ -161,26 +165,51 @@ _NAMEPLATE_WITH_CLIENT_FIELD = {
 
 
 # ---------------------------------------------------------------------------
-# Rendu des 2 cases sur l'écran Sync SQL
+# Écran Sync SQL purement technique (lot P5, §14) — test de CONTENU obligatoire
 # ---------------------------------------------------------------------------
 
+# Tous les noms de champs de formulaire « métier » que l'écran fourre-tout
+# portait avant le lot P5. AUCUN ne doit être rendu : les choix de visibilité
+# vivent par référence (carte Référence), sur Réglages SAV et sur Réglages
+# Logistique.
+_BUSINESS_FORM_FIELDS = (
+    'name="public_fields[]"',
+    'name="public_custom_field_ids[]"',
+    'name="public_bundle_fields[]"',
+    'name="bundle_show_order_number"',
+    'name="public_delivery_note_fields[]"',
+    'name="public_delivery_note_custom_field_ids[]"',
+    'name="publish_reference"',
+    'name="publish_sav_contact"',
+    'name="rma_public_enabled"',
+    'name="rma_public_fields[]"',
+    'name="public_sav_enabled"',
+)
 
-def test_mirror_sync_page_reflects_publish_flags_state(client, factory):
+
+def test_mirror_sync_page_renders_no_business_field_choice(client, factory):
+    """L'écran Sync SQL ne rend PLUS aucune case de champ métier — même avec un
+    JSON pré-P5 complet en base (les vieilles clés ne ressuscitent pas l'UI).
+    Seule l'infrastructure reste : activation + synchroniser maintenant."""
     _seed(factory, publish_reference=False, publish_sav_contact=True)
     _login(client)
 
     page = client.get("/settings/mirror-sync")
     assert page.status_code == 200
     html = page.text
-    ref_checkbox = re.search(r'name="publish_reference"[^>]*>', html).group(0)
-    sav_checkbox = re.search(r'name="publish_sav_contact"[^>]*>', html).group(0)
-    assert "checked" not in ref_checkbox  # décoché
-    assert "checked" in sav_checkbox  # coché (défaut / explicite True)
+    for marker in _BUSINESS_FORM_FIELDS:
+        assert marker not in html, (
+            f"L'écran Sync SQL ne doit plus rendre {marker} : ce choix métier a "
+            "quitté l'écran au lot P5 (§14 — Sync SQL transporte, il ne décide pas)."
+        )
+    # L'infrastructure, elle, est bien là.
+    assert 'name="enabled"' in html
+    assert 'name="run_now"' in html
 
 
-def test_mirror_sync_page_defaults_both_checked_when_no_settings(client, factory):
-    """R1/R2 côté rendu : aucune ligne app_settings du tout → les 2 cases
-    apparaissent COCHÉES (défaut True, jamais de régression visuelle)."""
+def test_mirror_sync_page_renders_without_any_settings_row(client, factory):
+    """Install neuve (aucune ligne app_settings) : la page technique se rend
+    sans erreur — l'état affiche « Jamais lancé »."""
     from app.core.security import hash_password
     from app.domain.models import User
 
@@ -194,11 +223,7 @@ def test_mirror_sync_page_defaults_both_checked_when_no_settings(client, factory
 
     page = client.get("/settings/mirror-sync")
     assert page.status_code == 200
-    html = page.text
-    ref_checkbox = re.search(r'name="publish_reference"[^>]*>', html).group(0)
-    sav_checkbox = re.search(r'name="publish_sav_contact"[^>]*>', html).group(0)
-    assert "checked" in ref_checkbox
-    assert "checked" in sav_checkbox
+    assert "Jamais lancé" in page.text
 
 
 # ---------------------------------------------------------------------------
@@ -206,16 +231,18 @@ def test_mirror_sync_page_defaults_both_checked_when_no_settings(client, factory
 # ---------------------------------------------------------------------------
 
 
-def test_public_product_sheet_page_shows_constraint_note_with_allowed_fields(client, factory):
+def test_public_product_sheet_page_shows_reference_policy_note(client, factory):
+    """Lot P5 : la note près de la plaque pointe la politique PAR RÉFÉRENCE —
+    plus la sélection globale de l'ex-écran Sync SQL (clés obsolètes)."""
     _seed(factory, publish_reference=True)
     _login(client)
 
     page = client.get("/settings/public-product-sheet")
     assert page.status_code == 200
-    assert "n&#39;est publiée sur la fiche publique que si ce champ est coché" in page.text or \
-        "n'est publiée sur la fiche publique que si ce champ est coché" in page.text
-    # publish_reference=True → mention explicite dans la note.
-    assert "reference_code" in page.text
+    assert "que si ce champ est public dans la politique de publication de la référence" in page.text
+    # Et plus AUCUNE liste « champs actuellement autorisés » issue de la
+    # sélection globale obsolète.
+    assert "Champs actuellement autorisés" not in page.text
 
 
 # ---------------------------------------------------------------------------

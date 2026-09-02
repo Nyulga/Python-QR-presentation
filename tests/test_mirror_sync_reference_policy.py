@@ -396,8 +396,13 @@ def test_s18_product_without_reference_gets_safe_minimum_and_logs(sync_env, spy_
 
     _seed_family_and_product(session, serial="AA0001", statut="Expédié")
     # Config globale volontairement bavarde : elle ne doit PLUS rien gouverner.
-    AppSettingRepository(session).set_public_product_sheet_settings(
-        ["serial", "statut", "client"], [], [], None
+    # Lot P5 : l'ex-setter n'écrit plus ces clés obsolètes — on sème le JSON
+    # PRÉ-P5 brut (ce qui traîne réellement dans une base existante), ce qui
+    # prouve au passage la tolérance de lecture.
+    AppSettingRepository(session).set(
+        AppSettingRepository.PUBLIC_PRODUCT_SHEET_SETTINGS,
+        '{"fields": ["serial", "statut", "client"], "custom_field_ids": [], "bundle_fields": []}',
+        None,
     )
     session.commit()
 

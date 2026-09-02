@@ -366,13 +366,13 @@ def test_run_errors_without_mirror_database():
 
 
 def _set_delivery_note_whitelist(session, *, fields, custom_ids=None):
-    """Configure la liste blanche BL (opt-in). ``user=None`` accepté par set()."""
+    """Configure la liste blanche BL (opt-in). ``user=None`` accepté par set().
+
+    Lot P5 : passe par le setter des DOCUMENTS publics (l'ex-setter 9 clés a
+    disparu avec la sélection globale obsolète)."""
     from app.domain.repositories import AppSettingRepository
 
-    AppSettingRepository(session).set_public_product_sheet_settings(
-        [],
-        [],
-        [],
+    AppSettingRepository(session).set_public_document_settings(
         None,
         delivery_note_fields=fields,
         delivery_note_custom_field_ids=custom_ids or [],

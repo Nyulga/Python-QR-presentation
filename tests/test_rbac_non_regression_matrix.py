@@ -131,6 +131,10 @@ ROUTE_MATRIX: list[tuple[str, str, str, str, dict[str, str] | None]] = [
     ("settings_public_sheet", "reglages.modifier", "GET", "/settings/public-product-sheet", None),
     ("settings_clients", "reglages.modifier", "GET", "/settings/clients", None),
     ("settings_mirror_sync", "reglages.systeme", "GET", "/settings/mirror-sync", None),
+    # Lot P5 : les réglages SAV et Logistique déménagent de l'écran Sync SQL —
+    # permission CONSERVÉE à l'identique (déménagement, pas de redistribution).
+    ("settings_sav", "reglages.systeme", "GET", "/settings/sav", None),
+    ("settings_logistique", "reglages.systeme", "GET", "/settings/logistique", None),
     ("settings_interface", "reglages.systeme", "GET", "/settings/interface", None),
     ("users_page", "utilisateurs.gerer", "GET", "/users", None),
     ("roles_page", "roles.gerer", "GET", "/admin/roles", None),
