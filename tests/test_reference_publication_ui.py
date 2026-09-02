@@ -471,3 +471,30 @@ def test_matrix_checkable_keys_equal_server_whitelist(client, factory):
         )
         fixed_rendered = {key for key in rendered if not key.startswith("custom:")}
         assert fixed_rendered == ReferencePublicationRepository.publishable_field_keys(surface)
+
+
+def test_matrix_pairs_reference_identity_on_single_rows():
+    """Suture P3b (merge 1.56.0) : depuis que ``reference_code`` /
+    ``reference_designation`` existent aussi côté bundle, la matrice les rend
+    sur UNE ligne appariée (cellules fiche ET bundle), jamais deux lignes
+    « Référence ». Les pseudo-clés sans équivalent bundle restent N/A."""
+    from app.application.catalogue.publication import _matrix_rows
+
+    rows = _matrix_rows(["reference_code"], ["reference_designation"], [])
+    by_label: dict[str, list[dict]] = {}
+    for row in rows:
+        by_label.setdefault(row["label"], []).append(row)
+
+    for key, label in (("reference_code", "Référence"), ("reference_designation", "Désignation")):
+        assert len(by_label[label]) == 1, f"deux lignes pour {label!r}"
+        row = by_label[label][0]
+        assert row["sheet"] is not None and row["sheet"]["key"] == key
+        assert row["bundle"] is not None and row["bundle"]["key"] == key
+    # État initial : la politique gouverne chaque surface indépendamment.
+    assert by_label["Référence"][0]["sheet"]["checked"] is True
+    assert by_label["Référence"][0]["bundle"]["checked"] is False
+    assert by_label["Désignation"][0]["sheet"]["checked"] is False
+    assert by_label["Désignation"][0]["bundle"]["checked"] is True
+    # Les pseudo-clés sans clé bundle restent N/A côté bundle.
+    assert by_label["Contact SAV"][0]["bundle"] is None
+    assert by_label["Plaque signalétique — lignes Conformité"][0]["bundle"] is None

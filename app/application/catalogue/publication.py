@@ -89,7 +89,13 @@ def _matrix_rows(
         }
 
     rows: list[dict[str, Any]] = []
-    paired_bundle_keys: set[str] = set()
+    # Suture P3b (merge 1.56.0) : les pseudo-clés fiche qui existent AUSSI côté
+    # bundle depuis le micro-lot P3b (identité de la référence) s'apparient sur
+    # UNE ligne « Référence »/« Désignation » — réservées ici pour que la boucle
+    # des clés bundle-seules ne les rende pas une seconde fois.
+    paired_bundle_keys: set[str] = {
+        key for key in SHEET_EXTRA_KEYS if key in bundle_meta
+    }
     for key, meta in sheet_meta.items():
         bundle_key = _SHEET_TO_BUNDLE.get(key, key)
         bundle_field = bundle_meta.get(bundle_key)
@@ -113,11 +119,14 @@ def _matrix_rows(
             }
         )
     for key in SHEET_EXTRA_KEYS:
+        # specs / SAV : pas de clé bundle → N/A ; identité référence : cochable
+        # côté bundle depuis le micro-lot P3b (ligne appariée, cf. suture).
+        bundle_field = bundle_meta.get(key)
         rows.append(
             {
                 "label": _pseudo_key_label(key),
                 "sheet": _cell(key, {}, checked_sheet),
-                "bundle": None,  # specs / SAV / identité référence : pas de clé bundle → N/A
+                "bundle": _cell(key if bundle_field else None, bundle_field, checked_bundle),
             }
         )
     for field in custom_fields:
