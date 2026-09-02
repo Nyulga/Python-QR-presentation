@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.54.0
+
+**feat(gouvernance) : le bundle respecte la politique de chaque référence qui le
+compose.** Lot P3 de la mission gouvernance par référence. Aucune migration.
+
+- **Payload par item** : chaque membre d'un bundle n'expose que les clés
+  autorisées par la politique `bundle` de SA référence (+ jeton public,
+  structurel). La valeur d'un champ non publié est ABSENTE du JSON miroir —
+  le « - » affiché est l'affaire du gabarit, pas un masquage de données.
+- **`visible_fields` par bundle** : union ordonnée des champs effectivement
+  publics des références présentes ; un champ que personne ne publie n'a plus
+  de colonne ; une liste vide est un état légitime (le repli « 4 colonnes
+  historiques » ne joue plus que sur un payload d'héritage).
+- **Champs personnalisés dans les bundles** (capacité NOUVELLE, §12) :
+  publiables par référence, indépendamment de la fiche publique.
+- **Membre sans référence** : publication minimale sûre + événement système
+  (§18) — jamais le réglage global. Plus aucun lien public vide quand la
+  colonne série est publiée par une autre référence du bundle.
+- Chargeur groupé `allowed_fields_by_reference` (2 requêtes fixes par run).
+
+Preuve croisée post-merge P2+P3 : 51 tests d'intégration MariaDB verts sur
+l'arbre assemblé. Suite complète du lot : 2376, 0 échec.
+
 ## 1.53.0
 
 **feat(gouvernance) : la fiche publique et la plaque obéissent à la référence.**
