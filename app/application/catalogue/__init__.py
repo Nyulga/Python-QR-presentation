@@ -19,6 +19,10 @@ from app.application.catalogue.categories import (
     supprimer_categorie,
     supprimer_famille,
 )
+from app.application.catalogue.publication import (
+    enregistrer_publication_reference,
+    publication_par_reference,
+)
 from app.application.catalogue.references import (
     archiver_reference,
     enregistrer_references,
@@ -33,8 +37,10 @@ __all__ = [
     "enregistrer_attributs_systeme",
     "enregistrer_categories",
     "enregistrer_classes_attributs",
+    "enregistrer_publication_reference",
     "enregistrer_references",
     "importer_references_catalogue",
+    "publication_par_reference",
     "supprimer_categorie",
     "supprimer_classe_attribut",
     "supprimer_famille",

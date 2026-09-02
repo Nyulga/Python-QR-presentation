@@ -1141,6 +1141,60 @@ def test_bundle_item_suit_la_politique_de_sa_reference(sync_env):
     assert item_b["public_token"] == "Bbb7Qm2Lp9Rt"
 
 
+def test_bundle_cles_reference_suivent_la_politique_de_sa_reference(sync_env):
+    """P3b-1 : A publie ``reference_code`` + ``reference_designation`` en
+    bundle, B non → l'item A porte code + désignation, l'item B AUCUNE des deux
+    clés dans le JSON brut (ni leurs valeurs) ; ``visible_fields`` porte les
+    deux colonnes (union), insérées à l'ordre canonique (après le serial)."""
+    service, session, engine = sync_env
+    _product_a, _product_b, ref_a, ref_b = _seed_bundle_two_members(session)
+    _set_bundle_policy(
+        session,
+        ref_a["id"],
+        ["product_serial", "reference_code", "reference_designation"],
+    )
+    _set_bundle_policy(session, ref_b["id"], ["product_serial"])
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    raw, payload = _bundle_payload(engine)
+    item_a, item_b = payload["items"]
+    assert item_a["reference_code"] == "REF-A"
+    assert item_a["reference_designation"] == "Désignation REF-A"
+    assert "reference_code" not in item_b
+    assert "reference_designation" not in item_b
+    # La valeur de B (code ET désignation, « REF-B » couvre les deux) est
+    # absente du JSON brut, pas seulement masquée à l'affichage.
+    assert "REF-B" not in raw
+    assert [field["key"] for field in payload["visible_fields"]] == [
+        "product_serial",
+        "reference_code",
+        "reference_designation",
+    ]
+
+
+def test_bundle_sans_publication_reference_aucune_colonne(sync_env):
+    """P3b-2 : bundle dont AUCUNE référence ne publie les clés référence →
+    ni colonne dans ``visible_fields``, ni clé/valeur dans le JSON brut."""
+    service, session, engine = sync_env
+    _product_a, _product_b, ref_a, ref_b = _seed_bundle_two_members(session)
+    _set_bundle_policy(session, ref_a["id"], ["product_serial"])
+    _set_bundle_policy(session, ref_b["id"], ["product_serial"])
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    raw, payload = _bundle_payload(engine)
+    assert [field["key"] for field in payload["visible_fields"]] == ["product_serial"]
+    assert "reference_code" not in raw
+    assert "reference_designation" not in raw
+    assert "REF-A" not in raw
+    assert "REF-B" not in raw
+
+
 def test_bundle_membre_sans_reference_mode_sur_et_journal(sync_env, monkeypatch):
     """BUNDLE-3 (§18) : membre sans référence valide → item minimal sûr (jeu
     ``DEFAULT_REFERENCE_PUBLICATION['bundle']`` + jeton structurel), jamais le
