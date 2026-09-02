@@ -39,12 +39,17 @@ _SOURCE_TABLES = (
     "bundles",
     "controles_qualite",
     "delivery_notes",
-    # Valeurs AVANT champs (lot P2 : les tests de politique par référence en créent).
+    # Valeurs AVANT champs et produits (lots P2/P3 : les tests de politique en
+    # créent ; FK CASCADE neutralisées par ``FOREIGN_KEY_CHECKS=0`` au nettoyage).
     "product_custom_field_values",
     "product_custom_fields",
     "Serial_Number",
     # Mission Sync SQL gouvernance publication (Lot 1) : nettoyées elles aussi
-    # pour ne pas polluer les tests réf/SAV/plaque suivants.
+    # pour ne pas polluer les tests réf/SAV/plaque suivants. Lot P3 : les
+    # politiques par référence AVANT ``product_references`` (FK CASCADE — mais
+    # ``FOREIGN_KEY_CHECKS=0`` pendant le nettoyage : la cascade ne joue pas,
+    # sans le DELETE explicite les politiques fuiteraient d'un test à l'autre).
+    "reference_publication_fields",
     "reference_nameplate_specs",
     # Politiques de publication par référence (lot P1/P2) : purgées AVANT les
     # références (FOREIGN_KEY_CHECKS=0 désactive aussi le CASCADE côté MySQL).
@@ -1037,3 +1042,197 @@ def test_run_bundle_all_upstream_members_publishes_empty(sync_env):
         ).scalar()
     assert json.loads(raw)["items"] == []
     assert "WIP001" not in raw
+
+
+# ---------------------------------------------------------------------------
+# Gouvernance de publication PAR RÉFÉRENCE — canal bundle (lot P3)
+# ---------------------------------------------------------------------------
+
+
+def _make_reference(session, category_id: int, code: str) -> dict:
+    from app.domain.repositories import ReferenceRepository
+
+    ref = ReferenceRepository(session).add(category_id, code, f"Désignation {code}")
+    assert ref is not None
+    return ref
+
+
+def _set_bundle_policy(session, reference_id: int, fields: list[str]) -> None:
+    from app.domain.repositories import ReferencePublicationRepository
+
+    ReferencePublicationRepository(session).replace_surface(
+        reference_id, "bundle", fields, None
+    )
+
+
+def _seed_bundle_two_members(session):
+    """Bundle de deux membres éligibles A+B, chacun rattaché à SA référence.
+
+    B porte un statut et un emplacement DISTINCTIFS (« Installé », « Zone 51 »)
+    pour que l'absence de leur VALEUR soit vérifiable sur le JSON brut.
+    """
+    from app.domain.models import Bundle, BundleItem, Product
+
+    family, category, product_a = _seed_family_and_product(
+        session, serial="AA0001", statut="Expédié", public_token="Aaa7Qm2Lp9Rt"
+    )
+    product_b = Product(
+        serial="BB0001",
+        public_token="Bbb7Qm2Lp9Rt",
+        product_family_id=family.id,
+        sous_ensemble_id=category.id,
+        produit="Caisson Muza",
+        statut="Installé",
+        emplacement="Zone 51",
+    )
+    session.add(product_b)
+    session.flush()
+    ref_a = _make_reference(session, category.id, "REF-A")
+    ref_b = _make_reference(session, category.id, "REF-B")
+    product_a.reference_id = ref_a["id"]
+    product_b.reference_id = ref_b["id"]
+    bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
+    session.add(bundle)
+    session.flush()
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="AA0001"))
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="BB0001"))
+    return product_a, product_b, ref_a, ref_b
+
+
+def _bundle_payload(engine) -> tuple[str, dict]:
+    with engine.connect() as conn:
+        raw = conn.execute(text("SELECT payload_json FROM mirror_public_bundles")).scalar()
+    return raw, json.loads(raw)
+
+
+def test_bundle_item_suit_la_politique_de_sa_reference(sync_env):
+    """BUNDLE-1 + BUNDLE-2 : A publie ``statut``, B non → la VALEUR de B est
+    absente du ``payload_json`` en base miroir (JSON brut, pas le HTML) ;
+    ``visible_fields`` = union ordonnée, sans les champs qu'aucune référence du
+    bundle ne publie ; les clés côté source ne fuient jamais."""
+    service, session, engine = sync_env
+    _product_a, _product_b, ref_a, ref_b = _seed_bundle_two_members(session)
+    _set_bundle_policy(session, ref_a["id"], ["product_serial", "statut"])
+    _set_bundle_policy(session, ref_b["id"], ["product_serial"])
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    raw, payload = _bundle_payload(engine)
+    item_a, item_b = payload["items"]
+    assert item_a["product_serial"] == "AA0001"
+    assert item_a["statut"] == "Expédié"
+    assert item_b["product_serial"] == "BB0001"
+    # BUNDLE-1 : la clé ET la valeur du statut de B sont absentes du JSON brut.
+    assert "statut" not in item_b
+    assert "Installé" not in raw
+    # BUNDLE-2 : union ordonnée (ordre canonique PUBLIC_BUNDLE_FIELDS) ; un
+    # champ publié par AUCUNE référence (emplacement) n'a NI colonne NI valeur.
+    assert [field["key"] for field in payload["visible_fields"]] == [
+        "product_serial",
+        "statut",
+    ]
+    assert "Zone 51" not in raw
+    # Les clés de résolution côté source ne fuient jamais dans le miroir.
+    assert "reference_id" not in raw
+    assert "product_id" not in raw
+    # Le jeton opaque du membre reste structurel (lien /p/{token} du gabarit).
+    assert item_b["public_token"] == "Bbb7Qm2Lp9Rt"
+
+
+def test_bundle_membre_sans_reference_mode_sur_et_journal(sync_env, monkeypatch):
+    """BUNDLE-3 (§18) : membre sans référence valide → item minimal sûr (jeu
+    ``DEFAULT_REFERENCE_PUBLICATION['bundle']`` + jeton structurel), jamais le
+    réglage global, et UN événement système journalisé."""
+    from app.domain.models import Bundle, BundleItem
+    from app.domain.repositories import DEFAULT_REFERENCE_PUBLICATION
+    from app.domain.repositories import reference_publication as rp_module
+
+    events: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(
+        rp_module, "record_system_event", lambda *a, **k: events.append((a, k))
+    )
+    service, session, engine = sync_env
+    # Produit volontairement SANS reference_id (le seed historique n'en pose pas).
+    _seed_family_and_product(
+        session, serial="AA0001", statut="Expédié", public_token="Aaa7Qm2Lp9Rt"
+    )
+    bundle = Bundle(serial="BND-0001", label="CMD-001", public_token="Bdl7Qm2Lp9Rt")
+    session.add(bundle)
+    session.flush()
+    session.add(BundleItem(bundle_id=bundle.id, product_serial="AA0001"))
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    _raw, payload = _bundle_payload(engine)
+    (item,) = payload["items"]
+    assert set(item) == set(DEFAULT_REFERENCE_PUBLICATION["bundle"]) | {"public_token"}
+    assert item["product_serial"] == "AA0001"
+    assert [field["key"] for field in payload["visible_fields"]] == list(
+        DEFAULT_REFERENCE_PUBLICATION["bundle"]
+    )
+    assert any(
+        kwargs.get("dedup_key") == "reference_publication_unknown|bundle"
+        for _args, kwargs in events
+    )
+
+
+def test_bundle_champ_personnalise_par_reference(sync_env):
+    """§12 (capacité nouvelle) : ``custom:<id>`` publié en bundle par A, pas
+    par B → valeur présente pour A seulement (clé ``custom_<id>``, libellé en
+    colonne) ; surfaces indépendantes (B le publie en FICHE, pas en bundle)."""
+    from app.domain.models import ProductCustomField, ProductCustomFieldValue
+    from app.domain.repositories import ReferencePublicationRepository
+
+    service, session, engine = sync_env
+    product_a, product_b, ref_a, ref_b = _seed_bundle_two_members(session)
+    field = ProductCustomField(field_key="voltage", label="Tension", sort_order=1)
+    session.add(field)
+    session.flush()
+    session.add(ProductCustomFieldValue(product_id=product_a.id, field_id=field.id, value="230V"))
+    session.add(ProductCustomFieldValue(product_id=product_b.id, field_id=field.id, value="115V"))
+    _set_bundle_policy(session, ref_a["id"], ["product_serial", f"custom:{field.id}"])
+    _set_bundle_policy(session, ref_b["id"], ["product_serial"])
+    # Indépendance des surfaces : B publie ce champ sur sa FICHE publique —
+    # cela ne doit rien publier côté bundle.
+    ReferencePublicationRepository(session).replace_surface(
+        ref_b["id"], "product_sheet", ["serial", f"custom:{field.id}"], None
+    )
+    session.commit()
+
+    result = service.run(["public_product_sheet"])
+    assert result["status"] == "ok", result
+
+    raw, payload = _bundle_payload(engine)
+    item_a, item_b = payload["items"]
+    assert item_a[f"custom_{field.id}"] == "230V"
+    assert f"custom_{field.id}" not in item_b
+    assert "115V" not in raw
+    # La colonne custom porte son libellé et vient APRÈS les champs fixes.
+    assert payload["visible_fields"][-1]["key"] == f"custom_{field.id}"
+    assert payload["visible_fields"][-1]["label"] == "Tension"
+
+
+def test_bundle_decocher_un_champ_purge_sa_valeur_au_resync(sync_env):
+    """REF-2 (variante bundle) : décocher ``statut`` pour la référence → re-sync
+    → la valeur a DISPARU du payload (purge structurelle DELETE+INSERT §19)."""
+    service, session, engine = sync_env
+    _product_a, _product_b, ref_a, ref_b = _seed_bundle_two_members(session)
+    _set_bundle_policy(session, ref_a["id"], ["product_serial", "statut"])
+    _set_bundle_policy(session, ref_b["id"], ["product_serial"])
+    session.commit()
+
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    _raw, payload = _bundle_payload(engine)
+    assert payload["items"][0]["statut"] == "Expédié"
+
+    _set_bundle_policy(session, ref_a["id"], ["product_serial"])
+    session.commit()
+    assert service.run(["public_product_sheet"])["status"] == "ok"
+    raw, payload = _bundle_payload(engine)
+    assert "statut" not in payload["items"][0]
+    assert "Expédié" not in raw
+    assert "statut" not in [field["key"] for field in payload["visible_fields"]]

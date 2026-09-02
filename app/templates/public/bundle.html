@@ -66,9 +66,13 @@
                              — la série ne doit pas finir dans une URL (spec §8). LOT 4 :
                              hors portail, la série route vers /p/{public_token} du membre
                              quand ce jeton est disponible (sinon repli texte, cf. ci-dessous). #}
-                          {% if field_key == "product_serial" and not portal_view and item.public_token %}
+                          {# Lot P3 : la colonne peut être publiée par une AUTRE
+                             référence du bundle — clé absente de CET item (valeur
+                             vide) → « - » comme les autres cellules, jamais un
+                             lien vide. #}
+                          {% if field_key == "product_serial" and value and not portal_view and item.public_token %}
                             <a class="serial-link" href="/p/{{ item.public_token }}">{{ value }}</a>
-                          {% elif field_key == "product_serial" %}
+                          {% elif field_key == "product_serial" and value %}
                             <strong>{{ value }}</strong>
                           {% else %}
                             {{ value or "-" }}

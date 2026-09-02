@@ -23,6 +23,8 @@ Socle DORMANT dans ce lot : aucun consommateur (sync miroir, plaque, bundles,
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -125,6 +127,68 @@ class ReferencePublicationRepository:
             )
         ).all()
         return set(rows)
+
+    def allowed_fields_by_reference(
+        self, reference_ids: Iterable[int], surface: str
+    ) -> dict[int, set[str]]:
+        """Version GROUPÉE de ``allowed_fields`` pour les consommateurs par lot.
+
+        La sync miroir traite des centaines de produits/membres par run : deux
+        requêtes quel que soit le nombre de références (existence, puis
+        politiques) — jamais de N+1 dans les boucles de synchronisation
+        (bundles P3, fiches P2). Sémantique STRICTEMENT alignée sur
+        ``allowed_fields`` :
+
+        - id inconnu → jeu MINIMAL SÛR (§18) + UN événement système (même
+          ``dedup_key`` que le chemin unitaire, ids fautifs en métadonnées) ;
+        - référence existante sans ligne pour la surface → ensemble VIDE (tout
+          interne — la confidentialité gagne, ce n'est pas le mode sûr) ;
+        - les valeurs None/0 de l'entrée sont ignorées : un consommateur gère
+          ses éléments SANS référence via ``allowed_fields(None, surface)``
+          (zéro SQL — court-circuit —, même journal).
+
+        Résultat : une entrée par id NON NUL distinct de ``reference_ids``.
+        """
+        self._require_surface(surface)
+        clean_ids = {int(value) for value in reference_ids if value}
+        if not clean_ids:
+            return {}
+        existing_ids = set(
+            self.db.scalars(select(Reference.id).where(Reference.id.in_(clean_ids))).all()
+        )
+        unknown_ids = clean_ids - existing_ids
+        if unknown_ids:
+            record_system_event(
+                "system",
+                (
+                    f"Politique de publication demandée pour {len(unknown_ids)} "
+                    f"référence(s) inconnue(s) (surface « {surface} ») : publication "
+                    "minimale sûre appliquée."
+                ),
+                severity="warning",
+                metadata={
+                    "reference_ids": sorted(unknown_ids),
+                    "surface": surface,
+                    "dataset": "reference_publication",
+                },
+                dedup_key=f"reference_publication_unknown|{surface}",
+            )
+        result: dict[int, set[str]] = {
+            ref_id: set(DEFAULT_REFERENCE_PUBLICATION[surface]) for ref_id in unknown_ids
+        }
+        result.update({ref_id: set() for ref_id in existing_ids})
+        rows = self.db.execute(
+            select(
+                ReferencePublicationField.reference_id,
+                ReferencePublicationField.field_key,
+            ).where(
+                ReferencePublicationField.reference_id.in_(existing_ids),
+                ReferencePublicationField.surface == surface,
+            )
+        ).all() if existing_ids else []
+        for ref_id, field_key in rows:
+            result[int(ref_id)].add(field_key)
+        return result
 
     def policies_by_reference_ids(
         self, reference_ids: list[int], surface: str

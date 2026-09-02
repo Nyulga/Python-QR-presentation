@@ -243,7 +243,11 @@ def _map_public_bundle_row(row: Any, serial_fallback: str = "") -> dict[str, Any
     family_ids = [int(value) for value in payload.get("family_ids", []) if str(value).isdigit()]
     raw_visible_fields = payload.get("visible_fields", [])
     visible_fields = [field for field in raw_visible_fields if isinstance(field, dict)]
-    if not visible_fields:
+    if not visible_fields and "visible_fields" not in payload:
+        # Payload d'HÉRITAGE (antérieur à la clé) : colonnes historiques par
+        # défaut. Depuis le lot P3 la clé est TOUJOURS écrite par la synchro —
+        # une liste VIDE est un état légitime (aucune référence du bundle ne
+        # publie de champ) et ne doit PAS réinjecter de colonnes.
         visible_fields = [
             {"key": "product_serial", "label": "Numero de serie"},
             {"key": "product_family", "label": "Produit"},
