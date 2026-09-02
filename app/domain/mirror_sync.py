@@ -126,6 +126,17 @@ class MirrorSyncService:
             "label": "Sous-ensemble",
             "source": "sous_ensemble_produit.nom / Serial_Number.produit",
         },
+        # Lot P3b : identité de la RÉFÉRENCE du membre — mêmes sources que la
+        # fiche produit publique. Post-0025 : absentes de toute politique migrée,
+        # publiées uniquement par cochage explicite (bloc identité, opt-in).
+        "reference_code": {
+            "label": "Référence",
+            "source": "product_references.code",
+        },
+        "reference_designation": {
+            "label": "Désignation",
+            "source": "product_references.designation",
+        },
         "ordre_fabrication": {
             "label": "Ordre de fabrication",
             "source": "Serial_Number.ordre_fabrication",
@@ -467,6 +478,8 @@ class MirrorSyncService:
               p.public_token,
               p.product_family_id,
               f.name AS product_family,
+              r.code AS reference_code,
+              r.designation AS reference_designation,
               p.produit AS product_name,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
               p.statut,
@@ -482,6 +495,7 @@ class MirrorSyncService:
             FROM Serial_Number p
             LEFT JOIN product_families f ON f.id = p.product_family_id
             LEFT JOIN sous_ensemble_produit c ON c.id = p.sous_ensemble_id
+            LEFT JOIN product_references r ON r.id = p.reference_id
             LEFT JOIN controles_qualite q
               ON UPPER(TRIM(q.serial)) = UPPER(TRIM(p.serial))
             WHERE UPPER(TRIM(p.serial)) IN ({placeholders})
@@ -666,6 +680,8 @@ class MirrorSyncService:
                     "product_serial": item.get("product_serial") or "",
                     "product_family": item.get("product_family") or item.get("product_name") or "",
                     "sous_ensemble": item.get("sous_ensemble") or item.get("product_name") or "",
+                    "reference_code": item.get("reference_code") or "",
+                    "reference_designation": item.get("reference_designation") or "",
                     "ordre_fabrication": item.get("ordre_fabrication") or "",
                     "statut": item.get("statut") or "",
                     "emplacement": item.get("emplacement") or "",
