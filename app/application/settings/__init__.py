@@ -13,9 +13,11 @@ from app.application.settings.fiche_publique import (
     enregistrer_assets_fiche_publique,
     enregistrer_identite_plaque,
     enregistrer_specs_plaque_reference,
-    enregistrer_sync_miroir,
     enregistrer_url_publique,
 )
+from app.application.settings.reglages_logistique import enregistrer_reglages_logistique
+from app.application.settings.reglages_sav import enregistrer_reglages_sav
+from app.application.settings.sync_miroir import enregistrer_sync_miroir
 from app.application.settings.interface import (
     enregistrer_message_accueil,
     enregistrer_textes_interface,
@@ -35,6 +37,8 @@ __all__ = [
     "enregistrer_identite_plaque",
     "enregistrer_message_accueil",
     "enregistrer_regles_qc",
+    "enregistrer_reglages_logistique",
+    "enregistrer_reglages_sav",
     "enregistrer_specs_plaque_reference",
     "enregistrer_sync_miroir",
     "enregistrer_textes_interface",

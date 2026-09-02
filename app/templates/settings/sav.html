@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "sav_settings.title" %}
+{% set page_band_title_default = "Réglages SAV" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  {# ── Écran créé au lot P5 (§14) : les deux interrupteurs SAV déménagés depuis
+     l'écran Sync SQL, qui ne porte plus aucun choix métier. Les clés ui « mirror.* »
+     des textes déplacés sont CONSERVÉES pour que les personnalisations existantes
+     survivent au déménagement. Permission : reglages.systeme (identique). #}
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("sav_settings.subtitle", "Ce que le module SAV rend visible à l'extérieur : la consultation client des dossiers (QR de l'étiquette SAV) et le formulaire public de demande /sav.") }}</p>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <form method="post" action="/settings/sav">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="ds-stack" style="max-width:760px">
+
+      {# ── Consultation client des dossiers SAV (lot S5) ── #}
+      <div class="mirror-table-card" data-mirror-table>
+        <div class="mirror-table-head">
+          <span class="mirror-table-icon" style="--c: var(--danger);">SAV</span>
+          <span class="mirror-table-name">mirror_public_rma_cases</span>
+          <span class="ds-muted-sm">{{ ui_edit("mirror.table_rma", "Consultation client SAV") }}</span>
+        </div>
+        <div class="mirror-col-grid">
+          {# Interrupteur MAÎTRE : éteint, RIEN n'est copié et la page /r/… répond 404. #}
+          <label class="mirror-col is-sensitive" title="mirror_sync_settings.rma_public_enabled">
+            <span class="mirror-col-label">{{ ui_edit("mirror.rma_enabled", "Activer la consultation client") }}</span>
+            <input type="checkbox" class="toggle-input" name="rma_public_enabled" value="1"
+                   {% if sync_settings.rma_public_enabled %}checked{% endif %}>
+          </label>
+          {# Structure : toujours publiée quand l'interrupteur est allumé. #}
+          {% for key, label in rma_public_structure_fields.items() %}
+            <label class="mirror-col is-locked" title="rma_cases.{{ key }}">
+              <span class="mirror-col-label">{{ label }}</span>
+              <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+            </label>
+          {% endfor %}
+          {% for key, field in rma_public_fields.items() %}
+            <label class="mirror-col is-sensitive" title="{{ field.source }}">
+              <span class="mirror-col-label">{{ field.label }}</span>
+              <input type="checkbox" class="toggle-input" name="rma_public_fields[]" value="{{ key }}"
+                     {% if key in sync_settings.rma_public_fields %}checked{% endif %}>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.rma_help", "Ce que voit le client en scannant le QR de l'étiquette SAV : le numéro de dossier, son statut et sa date d'ouverture, plus les seules cases cochées ci-dessus. Le diagnostic, l'intervention, le technicien, les pièces jointes, le journal et les commentaires internes ne sortent JAMAIS, quelle que soit la configuration. Décocher « Activer la consultation client » ne masque pas la page : cela EFFACE les données du miroir à la prochaine synchronisation, et le lien répond alors comme un lien inconnu.") }}</p>
+      </div>
+
+      {# ── Surface publique du formulaire de demande SAV (R-2, lot G) ──
+         CARTE SÉPARÉE À DESSEIN : cet interrupteur n'a RIEN à voir avec la
+         copie vers le miroir ci-dessus. Il commande l'accès ANONYME au
+         formulaire d'entrée /sav. Les confondre est l'erreur classique. #}
+      <div class="mirror-table-card">
+        <div class="mirror-table-head">
+          <span class="mirror-table-icon" style="--c: var(--danger);">/sav</span>
+          <span class="mirror-table-name">{{ ui_edit("mirror.public_sav_title", "Surface publique SAV") }}</span>
+          <span class="ds-muted-sm">{{ ui_edit("mirror.public_sav_sub", "Formulaire de demande") }}</span>
+        </div>
+        <div class="mirror-col-grid">
+          <label class="mirror-col is-sensitive" title="public_sav_enabled_override">
+            <span class="mirror-col-label">{{ ui_edit("mirror.public_sav_enabled", "Ouvrir le formulaire /sav sans connexion") }}</span>
+            <input type="checkbox" class="toggle-input" name="public_sav_enabled" value="1"
+                   {% if public_sav_enabled %}checked{% endif %}>
+          </label>
+        </div>
+        <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.public_sav_help", "Décoché, le formulaire de demande SAV exige une connexion : un visiteur anonyme est renvoyé vers l'accueil et sa soumission est refusée. Cet interrupteur ne touche NI la consultation client par QR ci-dessus, NI la copie vers le miroir. Il existe aussi comme variable d'environnement (APSYS_PUBLIC_SAV_ENABLED) : dès le premier enregistrement de cette page, c'est la valeur cochée ici qui s'applique et l'environnement n'est plus consulté.") }}</p>
+        <p class="muted" style="font-size:12px;margin:4px 14px 0">{{ ui_edit("mirror.public_sav_env", "Valeur de l'environnement") }} : <strong>{% if public_sav_enabled_env %}ouvert{% else %}fermé{% endif %}</strong></p>
+      </div>
+
+      <p class="muted" style="font-size:12px;margin:0">{{ ui_help("sav_settings.sync_note", "Une modification prend effet à la prochaine synchronisation (écran Sync SQL, « Synchroniser maintenant »).") }}</p>
+
+      <div>
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("sav_settings.save", "Enregistrer") }}
+        </button>
+      </div>
+
+    </div>
+  </form>
+
+</div>{# /pg #}
+{% endblock %}
