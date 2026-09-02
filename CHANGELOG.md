@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.55.0
+
+**feat(gouvernance) : la référence de chaque membre peut s'afficher dans les
+bundles publics.** Micro-lot P3b (décision PO du 2026-09-02). Aucune migration.
+
+- Deux nouvelles données publiables en bundle : **Référence** (code) et
+  **Désignation** — par référence, comme tout le reste, et **internes par
+  défaut partout** : rien ne change tant qu'un administrateur ne coche pas.
+- La migration 0025 est intouchée : aucune politique migrée ne porte ces clés
+  (elles sont nées après) — le test-verrou documente l'écart en littéraux figés.
+- La matrice de publication (lot P4) les proposera automatiquement.
+
+Revue : 21 unitaires + 9 intégration bundle MariaDB rejoués, zéro skip.
+
 ## 1.54.0
 
 **feat(gouvernance) : le bundle respecte la politique de chaque référence qui le
