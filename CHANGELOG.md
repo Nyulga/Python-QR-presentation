@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.56.0
+
+**feat(gouvernance) : la matrice « Publication publique » dans chaque carte
+référence.** Lot P4. Aucune migration.
+
+- Chaque référence se configure dans « Références et fiche interne » : matrice
+  Donnée × (Visible sur la fiche publique · Visible dans les bundles), champs
+  personnalisés applicables inclus, champs sensibles « 🔒 Toujours interne »
+  (non rendus ET refusés serveur — POST forgés testés en HTTP), identité du
+  produit cochée-verrouillée (l'interface dit la vérité du résolveur).
+- Enregistrement atomique des deux surfaces (tout ou rien), permission
+  `produits.modifier`, journal produit.
+- Aperçu « Fiche publique » / « Bundle » branché sur LE résolveur de la
+  synchronisation (jamais une copie) — ce que vous voyez est ce qui part.
+- Suture P3b : « Référence » et « Désignation » sur une seule ligne appariée
+  fiche ↔ bundle.
+
+Revue : 16/16 tests UI + 29 gardes rejoués, zones interdites vierges au diff.
+
 ## 1.55.0
 
 **feat(gouvernance) : la référence de chaque membre peut s'afficher dans les
