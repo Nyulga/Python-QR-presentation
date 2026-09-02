@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.57.0
+
+**feat(gouvernance) : Sync SQL ne décide plus rien — il transporte.** Lot P5,
+dernier lot de la mission gouvernance par référence. Aucune migration.
+
+- **Écran Sync SQL purement technique** : base miroir (lecture seule),
+  activation, « Synchroniser maintenant », dernière synchronisation et
+  compteurs. Plus aucun choix de champ métier.
+- **Nouvel écran Réglages SAV** : copie des dossiers SAV au miroir
+  (`rma_public_enabled` + champs) et accès public au formulaire `/sav` —
+  déménagés depuis Sync SQL, permissions inchangées.
+- **Réglages Logistique** : colonnes publiques des bons de livraison et
+  affichage du n° de commande des bundles publics.
+- Les clés globales obsolètes (`fields`, `custom_field_ids`, `bundle_fields`,
+  `publish_reference`, `publish_sav_contact`) ne sont plus jamais écrites ;
+  les configurations existantes se relisent sans erreur (lecture tolérante,
+  aucune purge en base).
+- Documentation à jour (SAV_RMA §9/10, architecture miroir, PROD_CHECKLIST,
+  opérations portail) — garde-fou doc↔code vert.
+
+**La mission « la référence décide ce qui est public » est COMPLÈTE**
+(P1→P5 + P3b, versions 1.52.0 → 1.57.0).
+
 ## 1.56.0
 
 **feat(gouvernance) : la matrice « Publication publique » dans chaque carte
