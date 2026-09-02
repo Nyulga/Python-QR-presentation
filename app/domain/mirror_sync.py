@@ -29,14 +29,13 @@ from app.domain.repositories import (
     ReferencePublicationRepository,
 )
 from app.domain.repositories.nameplate import NAMEPLATE_SPECS_FIELD_KEY
-from app.domain.repositories.reference_publication import SURFACE_PRODUCT_SHEET
+from app.domain.repositories.reference_publication import (
+    SURFACE_BUNDLE,
+    SURFACE_PRODUCT_SHEET,
+)
 from app.domain.repositories.app_setting_mirror_sync import (
     RMA_PUBLIC_COMMENT_AUTHOR_LABEL,
     RMA_PUBLIC_FIELDS,
-)
-from app.domain.repositories.reference_publication import (
-    SURFACE_BUNDLE,
-    ReferencePublicationRepository,
 )
 from app.domain.rma.constants import (
     VISIBILITY_CUSTOMER,
