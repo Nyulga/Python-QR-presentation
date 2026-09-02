@@ -39,6 +39,7 @@ from app.domain.repositories import (
 from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import RolePolicy
 
+from app.application.catalogue import publication_par_reference
 from app.application.product import (
     enregistrer_colonnes_produits,
     mettre_produit_corbeille,
@@ -461,6 +462,24 @@ async def product_attributes(
         (r for r in sub_references if int(r["id"]) == selected_reference_id), None
     )
 
+    # Publication publique par référence (lot P4) : matrice + aperçu de chaque
+    # carte, construits côté serveur (listes blanches + politique). Champs
+    # personnalisés APPLICABLES à une référence = ACTIFS parmi globaux + communs
+    # du sous-ensemble + propres à la référence — même périmètre que la
+    # validation serveur (``ProductFieldRepository.active_fields``), composé ici
+    # depuis les listes déjà chargées (zéro requête supplémentaire, pas de N+1).
+    active_shared_fields = [
+        f for f in [*global_fields, *specific_fields] if f.get("is_active")
+    ]
+    publication_customs_by_reference = {
+        int(r["id"]): active_shared_fields
+        + [f for f in reference_fields_by_id.get(int(r["id"]), []) if f.get("is_active")]
+        for r in sub_references
+    }
+    publication_by_reference = publication_par_reference(
+        db, list(ref_ids), publication_customs_by_reference
+    )
+
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
     # ligne selon la bascule « afficher sur la fiche ».
@@ -530,6 +549,7 @@ async def product_attributes(
             "specific_attribute_classes": specific_fields,
             "reference_fields_by_id": reference_fields_by_id,
             "nameplate_specs_by_reference": nameplate_specs_by_reference,
+            "publication_by_reference": publication_by_reference,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
