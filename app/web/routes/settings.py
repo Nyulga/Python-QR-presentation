@@ -16,6 +16,8 @@ from app.application.settings import (
     enregistrer_identite_plaque,
     enregistrer_message_accueil,
     enregistrer_regles_qc,
+    enregistrer_reglages_logistique,
+    enregistrer_reglages_sav,
     enregistrer_sync_miroir,
     enregistrer_textes_interface,
     enregistrer_url_publique,
@@ -38,7 +40,6 @@ from app.domain.repositories import (
     CategoryRepository,
     ClientRepository,
     NameplateRepository,
-    ProductFieldRepository,
     QualityControlRuleRepository,
     ReferenceRepository,
 )
@@ -183,31 +184,14 @@ async def settings_product_fields(
 
 @router.get("/settings/mirror-sync", name="settings_mirror_sync")
 async def settings_mirror_sync(request: Request, msg: str = "", db: Session = Depends(get_db)):
+    """Écran Sync SQL purement TECHNIQUE (lot P5, §14) : cible, activation,
+    « Synchroniser maintenant », état + compteurs. Plus aucun choix métier de
+    visibilité ici — par référence (carte Référence), Réglages SAV, Réglages
+    Logistique."""
     user = require_web_user(request, db, permission="reglages.systeme")
     if isinstance(user, RedirectResponse):
         return user
     settings_repo = AppSettingRepository(db)
-    sync_settings = settings_repo.mirror_sync_settings()
-    public_sheet_settings = settings_repo.public_product_sheet_settings()
-    service = MirrorSyncService(db, settings)
-    selected_fields = service.clean_public_fields(public_sheet_settings.get("fields", []))
-    selected_custom_ids = service.clean_custom_field_ids(public_sheet_settings.get("custom_field_ids", []))
-    selected_bundle_fields = service.clean_public_bundle_fields(
-        public_sheet_settings.get("bundle_fields", [])
-    )
-    selected_delivery_note_fields = service.clean_public_delivery_note_fields(
-        public_sheet_settings.get("delivery_note_fields", [])
-    )
-    public_sheet_settings["fields"] = selected_fields
-    public_sheet_settings["custom_field_ids"] = selected_custom_ids
-    public_sheet_settings["bundle_fields"] = selected_bundle_fields
-    public_sheet_settings["delivery_note_fields"] = selected_delivery_note_fields
-    # v2.1.2 : la page Sync SQL est globale (pas de selecteur de famille). On resout
-    # la famille par defaut pour l'apercu de la fiche publique. Sans ca, selected_family_id
-    # n'etait pas defini -> NameError 500 sur GET /settings/mirror-sync (cf. journal des bugs).
-    selected_family_id = resolve_rules_family_context(
-        CategoryRepository(db), 0
-    )["rules_selected_family_id"]
     return render(
         request,
         "settings/mirror_sync.html",
@@ -216,33 +200,7 @@ async def settings_mirror_sync(request: Request, msg: str = "", db: Session = De
             "user": user,
             "role": user.role,
             "message": msg,
-            "sync_settings": sync_settings,
-            "public_fields": MirrorSyncService.PUBLIC_FIELDS,
-            "public_bundle_fields": MirrorSyncService.PUBLIC_BUNDLE_FIELDS,
-            "public_delivery_note_fields": MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS,
-            # Consultation client SAV (lot S5) : la liste blanche EN DUR est la
-            # SEULE source des cases affichées — un champ absent du code ne peut
-            # donc pas être coché, même par une écriture directe en base.
-            "rma_public_fields": AppSettingRepository.RMA_PUBLIC_FIELDS,
-            "rma_public_structure_fields": AppSettingRepository.RMA_PUBLIC_STRUCTURE_FIELDS,
-            # R-2 (lot G) : valeur EFFECTIVE de la surface publique ``/sav``
-            # (base si elle a été enregistrée une fois, sinon environnement). La
-            # case doit refléter ce qui s'applique VRAIMENT, sinon enregistrer la
-            # page refermerait la surface par surprise.
-            "public_sav_enabled": settings_repo.public_sav_enabled(
-                settings.public_sav_enabled
-            ),
-            "public_sav_enabled_env": settings.public_sav_enabled,
-            "custom_fields": ProductFieldRepository(db).active_fields(),
-            # Colonnes logistiques dynamiques cochables pour les BL (Lot 3) :
-            # exactement les champs qui figurent dans le snapshot d'un bon
-            # (champs « logistique » affichés — mêmes que ceux capturés à
-            # l'expédition), pour que l'offre de cases colle aux données réelles.
-            "delivery_note_custom_fields": logistique_displayed_custom_fields(db),
-            "public_sheet_settings": public_sheet_settings,
-            # Aperçu gouverné par la politique de la référence du produit
-            # échantillon (lot P2, §20) — plus par la sélection globale.
-            "public_preview_rows": _public_sheet_preview_rows(db, selected_family_id),
+            "sync_settings": settings_repo.mirror_sync_settings(),
             # Aperçu du lien QR public : exemple de jeton opaque (LOT 4), le
             # numéro de série n'apparaît plus dans l'URL.
             "qr_preview_url": build_public_token_url(
@@ -276,6 +234,91 @@ async def settings_mirror_sync_save(request: Request, db: Session = Depends(get_
     return redirect_to("/settings/mirror-sync", msg=message)
 
 
+@router.get("/settings/sav", name="settings_sav")
+async def settings_sav(request: Request, msg: str = "", db: Session = Depends(get_db)):
+    """Écran Réglages SAV (lot P5) : consultation client SAV (copie miroir) +
+    surface publique du formulaire ``/sav``. Permission ``reglages.systeme``
+    CONSERVÉE à l'identique (déménagement d'écran, pas de redistribution)."""
+    user = require_web_user(request, db, permission="reglages.systeme")
+    if isinstance(user, RedirectResponse):
+        return user
+    settings_repo = AppSettingRepository(db)
+    return render(
+        request,
+        "settings/sav.html",
+        {
+            "title": "Réglages SAV",
+            "user": user,
+            "role": user.role,
+            "message": msg,
+            "sync_settings": settings_repo.mirror_sync_settings(),
+            # Consultation client SAV (lot S5) : la liste blanche EN DUR est la
+            # SEULE source des cases affichées — un champ absent du code ne peut
+            # donc pas être coché, même par une écriture directe en base.
+            "rma_public_fields": AppSettingRepository.RMA_PUBLIC_FIELDS,
+            "rma_public_structure_fields": AppSettingRepository.RMA_PUBLIC_STRUCTURE_FIELDS,
+            # R-2 (lot G) : valeur EFFECTIVE de la surface publique ``/sav``
+            # (base si elle a été enregistrée une fois, sinon environnement). La
+            # case doit refléter ce qui s'applique VRAIMENT, sinon enregistrer la
+            # page refermerait la surface par surprise.
+            "public_sav_enabled": settings_repo.public_sav_enabled(
+                settings.public_sav_enabled
+            ),
+            "public_sav_enabled_env": settings.public_sav_enabled,
+        },
+    )
+
+
+@router.post("/settings/sav", name="settings_sav_save")
+async def settings_sav_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="reglages.systeme")
+    if isinstance(user, RedirectResponse):
+        return user
+    message = enregistrer_reglages_sav(db, form, user)
+    return redirect_to("/settings/sav", msg=message)
+
+
+@router.get("/settings/logistique", name="settings_logistique")
+async def settings_logistique(request: Request, msg: str = "", db: Session = Depends(get_db)):
+    """Écran Réglages Logistique (lot P5) : colonnes publiques des bons de
+    livraison + n° de commande du bundle public. Permission ``reglages.systeme``
+    CONSERVÉE à l'identique (déménagement d'écran, pas de redistribution)."""
+    user = require_web_user(request, db, permission="reglages.systeme")
+    if isinstance(user, RedirectResponse):
+        return user
+    settings_repo = AppSettingRepository(db)
+    return render(
+        request,
+        "settings/logistique.html",
+        {
+            "title": "Réglages Logistique",
+            "user": user,
+            "role": user.role,
+            "message": msg,
+            "public_delivery_note_fields": MirrorSyncService.PUBLIC_DELIVERY_NOTE_FIELDS,
+            # Colonnes logistiques dynamiques cochables pour les BL (Lot 3) :
+            # exactement les champs qui figurent dans le snapshot d'un bon
+            # (champs « logistique » affichés — mêmes que ceux capturés à
+            # l'expédition), pour que l'offre de cases colle aux données réelles.
+            "delivery_note_custom_fields": logistique_displayed_custom_fields(db),
+            "public_sheet_settings": settings_repo.public_product_sheet_settings(),
+        },
+    )
+
+
+@router.post("/settings/logistique", name="settings_logistique_save")
+async def settings_logistique_save(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+    verify_csrf(request, form)
+    user = require_web_user(request, db, permission="reglages.systeme")
+    if isinstance(user, RedirectResponse):
+        return user
+    message = enregistrer_reglages_logistique(db, form, user)
+    return redirect_to("/settings/logistique", msg=message)
+
+
 @router.get("/settings/public-product-sheet", name="settings_public_product_sheet")
 async def settings_public_product_sheet(
     request: Request,
@@ -291,19 +334,7 @@ async def settings_public_product_sheet(
     selected_family_id = rules_ctx["rules_selected_family_id"]
     selected_family = rules_ctx["rules_selected_family"]
     families = rules_ctx["rules_families"]
-    service = MirrorSyncService(db, settings)
     settings_repo = AppSettingRepository(db)
-    public_sheet_settings = settings_repo.public_product_sheet_settings()
-    selected_fields = service.clean_public_fields(public_sheet_settings.get("fields", []))
-    selected_bundle_fields = service.clean_public_bundle_fields(
-        public_sheet_settings.get("bundle_fields", [])
-    )
-    public_sheet_settings["bundle_fields"] = selected_bundle_fields
-    # Note « champs autorisés » près de la plaque : liste blanche serveur
-    # appliquée au JSON brut (serial forcé, champs inconnus retirés). Depuis le
-    # lot P2 cette sélection GLOBALE n'a plus autorité sur les produits (la
-    # politique par référence gouverne) — l'écran reste en place jusqu'au lot P5.
-    public_sheet_settings["fields"] = selected_fields
     return render(
         request,
         "settings/public_product_sheet.html",
@@ -329,9 +360,6 @@ async def settings_public_product_sheet(
             # Aperçu gouverné par la politique de la référence du produit
             # échantillon (lot P2, §20) — plus par la sélection globale.
             "public_preview_rows": _public_sheet_preview_rows(db, selected_family_id),
-            # Mission Sync SQL gouvernance publication : note « champs
-            # actuellement autorisés » près de l'éditeur de plaque.
-            "public_sheet_settings": public_sheet_settings,
             "nameplate_template": NameplateRepository(db).template(),
             "nameplate_field_options": PRODUCT_FIELD_LABELS,
             "mirror_configured": bool(settings.mirror_database_url),

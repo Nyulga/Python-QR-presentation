@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% set page_band_title_key = "logistique_settings.title" %}
+{% set page_band_title_default = "Réglages Logistique" %}
+
+{%- block head -%}
+<link rel="stylesheet" href="/static/css/pages/settings.css?v=2.0.1">
+{%- endblock -%}
+
+{% block content %}
+<div class="pg">
+
+  {# ── Écran créé au lot P5 (§14) : réglages des DOCUMENTS logistiques publics,
+     déménagés depuis l'écran Sync SQL. Les clés ui « mirror.* » des textes
+     déplacés sont CONSERVÉES pour que les personnalisations existantes
+     survivent. Permission : reglages.systeme (identique). #}
+  <div class="ds-ph">
+    <div>
+      <p>{{ ui_help("logistique_settings.subtitle", "Ce que les documents logistiques rendent visible à l'extérieur : colonnes des packing lists publiques et en-tête du bundle public.") }}</p>
+    </div>
+  </div>
+
+  {% if message %}
+    <div class="ds-alert ds-alert-success">
+      <span class="material-symbols-rounded" aria-hidden="true">check_circle</span>
+      <span>{{ message }}</span>
+    </div>
+  {% endif %}
+
+  <form method="post" action="/settings/logistique">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="ds-stack" style="max-width:760px">
+
+      {# ── Packing lists publiques (Lot 3) ── #}
+      <div class="mirror-table-card" data-mirror-table>
+        <div class="mirror-table-head">
+          <span class="mirror-table-icon" style="--c: var(--warn);">BL</span>
+          <span class="mirror-table-name">mirror_public_delivery_notes</span>
+          <span class="ds-muted-sm">{{ ui_edit("mirror.table_delivery_notes", "Packing lists publiques") }}</span>
+        </div>
+        <div class="mirror-col-grid">
+          {# Le n° de BL est toujours publié (identité du document, sur le papier client). #}
+          <label class="mirror-col is-locked" title="delivery_notes.serial">
+            <span class="mirror-col-label">{{ ui_edit("mirror.delivery_note_serial", "Numéro de bon (BL)") }}</span>
+            <span class="ds-badge mirror-lock">🔒 {{ ui_edit("mirror.key_badge", "Clé") }}</span>
+          </label>
+          {% for key, field in public_delivery_note_fields.items() %}
+            <label class="mirror-col {% if field.sensitive %}is-sensitive{% endif %}" title="{{ field.source }}">
+              <span class="mirror-col-label">{{ field.label }}</span>
+              <input type="checkbox" class="toggle-input" name="public_delivery_note_fields[]" value="{{ key }}"
+                     {% if key in public_sheet_settings.delivery_note_fields %}checked{% endif %}>
+            </label>
+          {% endfor %}
+          {% for field in delivery_note_custom_fields %}
+            <label class="mirror-col" title="logistique · product_custom_field_values.field_id={{ field.id }}">
+              <span class="mirror-col-label">{{ field.label }}</span>
+              <input type="checkbox" class="toggle-input" name="public_delivery_note_custom_field_ids[]" value="{{ field.id }}"
+                     {% if field.id in public_sheet_settings.delivery_note_custom_field_ids %}checked{% endif %}>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.delivery_note_help", "Opt-in : tant qu'aucune colonne n'est cochée, aucune packing list n'est publiée. Le client ne voit que les colonnes cochées, et uniquement les packing lists contenant au moins un de ses produits (prend effet à la prochaine synchronisation).") }}</p>
+      </div>
+
+      {# ── Bundle public — propriété du DOCUMENT (§13), pas des références :
+         les colonnes produit du bundle suivent la politique de chaque
+         référence membre (carte Référence, lot P3). #}
+      <div class="mirror-table-card" data-mirror-table>
+        <div class="mirror-table-head">
+          <span class="mirror-table-icon" style="--c: var(--info);">BDL</span>
+          <span class="mirror-table-name">mirror_public_bundles</span>
+          <span class="ds-muted-sm">{{ ui_edit("mirror.table_bundles", "Bundle public") }}</span>
+        </div>
+        <div class="mirror-col-grid">
+          <label class="mirror-col is-sensitive" title="bundles.label">
+            <span class="mirror-col-label">{{ ui_edit("mirror.bundle_order_number", "Bundle public — afficher le n° de commande") }}</span>
+            <input type="checkbox" class="toggle-input" name="bundle_show_order_number" value="1"
+                   {% if public_sheet_settings.bundle_show_order_number %}checked{% endif %}>
+          </label>
+        </div>
+        <p class="muted" style="font-size:12px;margin:8px 14px 0">{{ ui_help("mirror.bundle_order_number_help", "Si décoché, le numéro de commande n'est plus exposé sur la fiche bundle publique (prend effet à la prochaine synchronisation). Les colonnes produit du bundle, elles, suivent la politique de publication de chaque référence membre (carte Référence).") }}</p>
+      </div>
+
+      <p class="muted" style="font-size:12px;margin:0">{{ ui_help("logistique_settings.sync_note", "Une modification prend effet à la prochaine synchronisation (écran Sync SQL, « Synchroniser maintenant »).") }}</p>
+
+      <div>
+        <button class="ds-btn ds-btn-gold" type="submit">
+          <span class="material-symbols-rounded" aria-hidden="true">save</span>
+          {{ ui_edit("logistique_settings.save", "Enregistrer") }}
+        </button>
+      </div>
+
+    </div>
+  </form>
+
+</div>{# /pg #}
+{% endblock %}

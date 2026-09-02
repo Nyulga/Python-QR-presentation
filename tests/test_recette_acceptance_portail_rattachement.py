@@ -371,19 +371,21 @@ def _seed_delivery_note(
 
 
 def _run_real_mirror_sync(client) -> str:
-    """POST /settings/mirror-sync (liste blanche minimale + run_now) — synchro
-    RÉELLE (produits + BL + auto-grant portail, cf. ``enregistrer_sync_miroir``)."""
-    sync_csrf = _extract_csrf(client.get("/settings/mirror-sync").text)
+    """Configure les BL publics puis lance la synchro RÉELLE — par les DEUX
+    écrans du lot P5 : la liste blanche BL se règle sur Réglages Logistique,
+    l'écran Sync SQL (purement technique) ne porte plus que activation +
+    « Synchroniser maintenant ». La fiche produit, elle, suit la politique PAR
+    RÉFÉRENCE (lots P1/P2) — plus aucune sélection globale à soumettre ; la
+    colonne sensible « commentaire » reste infranchissable côté serveur (F7,
+    deny-list du repository des politiques), preuve plus bas."""
+    logi_csrf = _extract_csrf(client.get("/settings/logistique").text)
     resp = client.post(
-        "/settings/mirror-sync",
+        "/settings/logistique",
         data={
-            "csrf_token": sync_csrf,
-            "enabled": "1",
-            "run_now": "1",
-            # Colonne "commentaire" volontairement soumise : sensible, DOIT être
-            # rejetée côté serveur (F7) même sélectionnée — preuve ci-dessous.
-            "public_fields[]": ["serial", "product_family", "statut", "commentaire"],
-            "public_bundle_fields[]": [],
+            "csrf_token": logi_csrf,
+            # ``bundle_show_order_number`` volontairement ABSENT (= décoché),
+            # comme dans l'ancien POST fourre-tout : aucun bundle dans ce
+            # parcours, l'état reproduit est celui d'avant le lot P5.
             "public_delivery_note_fields[]": [
                 "order_number",
                 "product_count",
@@ -391,6 +393,13 @@ def _run_real_mirror_sync(client) -> str:
                 "reference_code",
             ],
         },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    sync_csrf = _extract_csrf(client.get("/settings/mirror-sync").text)
+    resp = client.post(
+        "/settings/mirror-sync",
+        data={"csrf_token": sync_csrf, "enabled": "1", "run_now": "1"},
         follow_redirects=False,
     )
     assert resp.status_code == 303

@@ -89,6 +89,17 @@
               <span>{{ ui_edit("nav.logistique", "Logistique") }}</span>
             </a>
 
+            {# Lot P5 : réglages des documents logistiques publics (déménagés de
+               Sync SQL). Permission CONSERVÉE : reglages.systeme. #}
+            {% if user_can("reglages.systeme") %}
+            <a href="/settings/logistique" class="nav-item {% if request.url.path == '/settings/logistique' %}active{% endif %}">
+              <span class="nav-icon nav-icon-logistique" aria-hidden="true">
+                <span class="material-symbols-rounded">tune</span>
+              </span>
+              <span>{{ ui_edit("nav.logistique_settings", "Réglages Logistique") }}</span>
+            </a>
+            {% endif %}
+
             {% if user_can("rma.view") %}
             <a href="/sav/dossiers" class="nav-item {% if request.url.path.startswith('/sav/dossiers') %}active{% endif %}">
               <span class="nav-icon" aria-hidden="true">
@@ -107,6 +118,18 @@
               {% if sav_demandes_pending_count > 0 %}
                 <span class="nav-badge-count" aria-label="{{ sav_demandes_pending_count }} demande(s) SAV non traitee(s)">{{ sav_demandes_pending_count }}</span>
               {% endif %}
+            </a>
+            {% endif %}
+
+            {# Lot P5 : réglages SAV (consultation client + surface /sav),
+               déménagés de Sync SQL. Permission CONSERVÉE : reglages.systeme
+               (hors garde rma.view — c'est un réglage système, pas une vue SAV). #}
+            {% if user_can("reglages.systeme") %}
+            <a href="/settings/sav" class="nav-item {% if request.url.path == '/settings/sav' %}active{% endif %}">
+              <span class="nav-icon" aria-hidden="true">
+                <span class="material-symbols-rounded">tune</span>
+              </span>
+              <span>{{ ui_edit("nav.sav_settings", "Réglages SAV") }}</span>
             </a>
             {% endif %}
 
