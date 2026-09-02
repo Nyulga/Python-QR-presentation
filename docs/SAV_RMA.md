@@ -496,11 +496,14 @@ désigne rien.
 
 ### Comment l'allumer
 
-1. Aller dans **Réglages → Sync SQL** (permission `reglages.systeme`).
+1. Aller dans **Réglages SAV** (entrée de navigation sous SAV, permission
+   `reglages.systeme` — écran créé au lot P5, les réglages y ont déménagé depuis
+   l'écran Sync SQL qui ne porte plus que la mécanique de synchronisation).
 2. Dans le bloc de consultation client SAV, cocher l'interrupteur maître.
 3. Cocher les champs optionnels que l'on accepte de publier (tous décochés par défaut ;
    voir la section 7 pour ce qui est publiable et ce qui ne l'est jamais).
-4. Enregistrer, puis lancer une synchronisation.
+4. Enregistrer, puis lancer une synchronisation (écran **Sync SQL**,
+   « Synchroniser maintenant »).
 5. Vérifier qu'un dossier apparaît bien en scannant le QR d'une étiquette.
 
 **Prérequis technique** : la migration de la base miroir doit avoir été jouée. Sans
@@ -527,7 +530,7 @@ l'accès **sans connexion** au formulaire public `/sav` (section 8).
 |---|---|---|
 | Ce qu'il commande | l'accès anonyme au **formulaire de demande** `/sav` | la **recopie des dossiers** vers la base miroir |
 | Éteint, alors… | `/sav` exige une connexion (401 en soumission) | les tables miroir du SAV sont **vides**, le QR client renvoie 404 |
-| Où le régler | **Réglages → Sync SQL**, bloc « Surface publique SAV » | **Réglages → Sync SQL**, bloc consultation client SAV |
+| Où le régler | **Réglages SAV**, bloc « Surface publique SAV » | **Réglages SAV**, bloc consultation client SAV |
 
 Les deux sont **éteints par défaut** et exigent la permission `reglages.systeme`.
 
@@ -552,7 +555,7 @@ Conséquences à connaître :
 
 - Au premier démarrage d'une installation neuve, aucune valeur n'existe en base : c'est
   l'environnement qui décide, et son défaut est **fermé**.
-- **Dès le premier enregistrement de la page Sync SQL**, une valeur existe en base et
+- **Dès le premier enregistrement de la page Réglages SAV**, une valeur existe en base et
   c'est elle qui décide pour toujours. Modifier le `.env` ensuite n'a plus d'effet sur
   cette surface. La case affichée reflète toujours l'état **effectif**, donc enregistrer
   la page sans y toucher conserve le comportement en cours.

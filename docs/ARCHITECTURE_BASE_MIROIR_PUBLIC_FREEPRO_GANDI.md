@@ -15,8 +15,17 @@ la base intranet APSYS QR.
 - Ne jamais exposer la base principale `apsys_qr` au site public.
 - Les QR codes doivent pointer vers un site public qui lit uniquement la base
   miroir.
-- La base miroir ne contient que les champs coches par le superadmin dans
-  `Sync SQL`.
+- La base miroir ne contient que les donnees explicitement publiees (mission
+  gouvernance par reference, lots P1-P5) :
+  - fiches produit et colonnes des bundles : la **politique de publication de
+    la reference** du produit (carte Reference, onglet References et fiche
+    interne) — plus aucune selection globale ;
+  - dossiers SAV : interrupteur + champs coches dans **Reglages SAV** ;
+  - packing lists et en-tete bundle (n° de commande) : colonnes cochees dans
+    **Reglages Logistique** ;
+  - l'ecran `Sync SQL` est purement technique : cible, activation,
+    « Synchroniser maintenant », etat et compteurs — il ne decide rien, il
+    transporte.
 - Les comptes SQL doivent etre separes :
   - `apsys_qr` : application intranet vers base principale.
   - `apsys_qr_mirror` : synchronisation intranet vers base miroir.

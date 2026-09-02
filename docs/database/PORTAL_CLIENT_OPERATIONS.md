@@ -102,7 +102,8 @@ Séquence complète référencée depuis `docs/PROD_CHECKLIST.md` §7bis :
    la base portail n'est pas migrée à `head` (règle F6 étendue, même logique
    que pour le miroir). Redéployer aussi l'intranet (`apsys-qr`) pour activer
    la section Administration → Accès clients (dont le rattachement de fiches
-   client, §3bis) et l'écran « Sync SQL » (réglage BL, §3ter).
+   client, §3bis) et l'écran « Réglages Logistique » (réglage BL, §3ter —
+   déménagé de « Sync SQL » au lot P5).
 7. **Vérifier les QR existants** (`/p/{token}`, `/b/{token}`) — non-régression
    critique : cette mission n'y touche pas, mais la vérifier reste la première
    preuve qu'un déploiement n'a rien cassé.
@@ -173,8 +174,8 @@ bloc « Fiches client rattachées » :
   manuelle n'est jamais réactivée par la synchro suivante.
 - **Effet différé** : un rattachement ne pose aucun droit tout seul — il ne
   produit d'effet qu'à la **prochaine synchro miroir réussie** (automatique,
-  ou déclenchée manuellement depuis Réglages → Sync SQL → « Enregistrer et
-  synchroniser maintenant », lien présent sur la fiche entreprise). Un échec
+  ou déclenchée manuellement depuis Réglages → Sync SQL →
+  « Synchroniser maintenant », lien présent sur la fiche entreprise). Un échec
   de synchro ne pose aucun droit (pas de synchro partielle).
 - **Événement système** : chaque synchro qui pose au moins un droit produit
   un événement `system` (catégorie, niveau info) avec le décompte de droits
@@ -222,8 +223,8 @@ en trop exposerait les produits d'un client à une entreprise tierce.
 
 ## 3ter. Réglage de publication des bons de livraison (BL)
 
-Réglages → Sync SQL, bloc dédié aux bons de livraison (même principe que la
-fiche publique produit/bundle) :
+Écran **Réglages Logistique** (déménagé de Sync SQL au lot P5), bloc dédié aux
+bons de livraison :
 
 - **Opt-in strict, défaut = rien de coché** : tant qu'aucune case n'est
   cochée (ni colonne fixe, ni champ logistique dynamique), **aucun BL n'est
@@ -289,7 +290,7 @@ fiche publique produit/bundle) :
 | Client bloqué après plusieurs échecs de connexion | Verrouillage anti-bruteforce (5 échecs / 15 min, en mémoire) | Attendre l'expiration du verrou, ou superadmin → réinitialiser le mot de passe (lève aussi le verrou) |
 | Recherche client toujours « introuvable » après une attribution fraîche | Cache navigateur/proxy improbable (en-têtes `no-store` déjà posés) ; plus probable : série mal saisie à l'attribution, ou fiche miroir pas encore synchronisée pour un produit tout juste créé | Vérifier la synchro miroir (Réglages intranet → « Synchroniser maintenant ») puis retester |
 | Un produit rattaché par son client n'apparaît **toujours pas** côté client après une synchro réussie | (a) Orthographe du nom de client en base ≠ orthographe rattachée (la normalisation gère casse/espaces, pas les fautes de frappe/abréviations différentes) ; (b) le rattachement vient d'être créé mais aucune synchro n'a encore tourné depuis ; (c) le droit a été révoqué manuellement (la synchro ne le réactive JAMAIS, décision PO §2.3) | Vérifier le nom exact du client sur la fiche produit vs. le(s) nom(s) rattachés (§3bis) ; relancer une synchro manuelle ; si révoqué intentionnellement, le re-poser à la main (Accès clients) plutôt que via un nouveau rattachement |
-| Onglet Bons de livraison vide pour TOUS les clients | Liste blanche BL entièrement vide (§3ter) — comportement attendu, opt-in strict | Cocher au moins une colonne dans Réglages → Sync SQL, section BL, puis synchroniser |
+| Onglet Bons de livraison vide pour TOUS les clients | Liste blanche BL entièrement vide (§3ter) — comportement attendu, opt-in strict | Cocher au moins une colonne dans Réglages Logistique, section BL, puis synchroniser |
 | Onglet Bons de livraison vide pour UN client en particulier (d'autres clients voient les leurs) | Aucun produit de ce client n'apparaît encore dans un BL publié (le BL n'est visible que si ≥1 de ses lignes porte un produit accessible à l'entreprise) — pas un bug, c'est le filtrage multi-tenant attendu | Vérifier qu'un produit du client a bien été expédié dans un BL ET que ce client a bien un droit actif sur au moins un produit de ce BL |
 | Log « Auto-grant portail post-synchro indisponible : passage ignoré » | Best-effort STRICT (la synchro miroir ne doit jamais échouer à cause du portail) — cause possible : base portail temporairement injoignable, ou conflit de verrou (gap-lock MariaDB théorique entre deux synchros simultanées, cf. revue Lot 1) | Isolé et rare : la synchro suivante répare seule (idempotence), aucune action requise. **Si ce warning apparaît de façon RÉPÉTÉE** (plusieurs synchros de suite), vérifier la connectivité/l'état de la base portail — signal d'un problème sous-jacent, pas un bruit normal |
 | `docker compose run --rm mirror-migrate upgrade` échoue sur la révision 0004 alors que 0001-0003 sont déjà passées | Image `mirror-migrate` non reconstruite après avoir tiré le code de cette mission (piège §2 étape 2 ci-dessus) | `docker compose build` (toutes les images) puis relancer `mirror-migrate upgrade` |

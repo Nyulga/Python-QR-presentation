@@ -255,7 +255,8 @@ et l'auto-grant post-synchro (aucune étape de déploiement supplémentaire —
 même commande `portal-migrate upgrade`, même compte SQL). Elle ajoute aussi la
 publication des **bons de livraison au miroir** (migration **miroir 0004** —
 voir §7 ci-dessus, `mirror-migrate upgrade` couvre déjà cette révision) et un
-réglage opt-in (Sync SQL) sans lequel rien n'est publié. Détail complet
+réglage opt-in (écran **Réglages Logistique** depuis le lot P5 — historiquement
+sur Sync SQL) sans lequel rien n'est publié. Détail complet
 (exploitation du rattachement, réglage BL, dépannage dédié) :
 **`docs/database/PORTAL_CLIENT_OPERATIONS.md`** §3bis/§3ter/§6.
 
