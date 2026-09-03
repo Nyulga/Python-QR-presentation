@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 — VERSION OFFICIELLE 1.0 (renumérotation depuis 1.57.0)
+
+**Décision PO du 2026-09-03 : l'application passe officiellement en version 1.0
+pour son lancement.** Aucun changement de code — ce numéro RENOMME l'état exact
+de la 1.57.0 (mission « gouvernance par référence » complète, suite 2417/0/0).
+
+⚠️ Lecture de l'historique : c'est la TROISIÈME entrée « 1.0.0 » de ce fichier
+(lancement initial de l'ancienne numérotation, renumérotation « fresh install »
+de 2026-07, et celle-ci). Les entrées 1.1.0 → 1.57.0 ci-dessous décrivent les
+versions ANTÉRIEURES à ce lancement officiel. La numérotation repart d'ici :
+prochaine évolution = 1.1.0.
+
 ## 1.57.0
 
 **feat(gouvernance) : Sync SQL ne décide plus rien — il transporte.** Lot P5,
