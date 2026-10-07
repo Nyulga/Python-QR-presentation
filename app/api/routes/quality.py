@@ -70,9 +70,14 @@ async def mobile_quality(
     serials = [row["serial"] for row in rows]
     quality_by_serial = quality_controls.find_by_serials(serials)
     quality_rules_by_product = quality_rules.active_by_product_ids(rows)
+    # Plan par produit via sa clé SÉRIE (exacte par produit : les clés
+    # sous-ensemble/nom sont partagées et mélangent les références).
     quality_plan_by_serial = {
         row["serial"]: QualityControlRuleRepository.quality_plan(
-            quality_rules_by_product.get(row.get("sous_ensemble_id") or row["produit"], []),
+            quality_rules_by_product.get(
+                row["serial"],
+                quality_rules_by_product.get(row.get("sous_ensemble_id") or row["produit"], []),
+            ),
             quality_by_serial.get(row["serial"]),
         )
         for row in rows
