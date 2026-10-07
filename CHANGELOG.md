@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0 — 2026-10-07
+
+**fix(qc) : les règles de contrôle qualité PAR RÉFÉRENCE sont respectées
+partout.** Première évolution après le lancement officiel 1.0.0 (⚠️ une
+ancienne entrée « 1.1.0 » existe plus bas dans la numérotation antérieure —
+celle-ci est bien celle de la nouvelle numérotation). Aucune migration,
+aucune donnée touchée. PR #93.
+
+- **Files QC (web, API, accueil mobile)** : chaque produit affiche la
+  checklist de SA référence. Avant, deux produits du même sous-ensemble avec
+  des références différentes recevaient tous la checklist (et les PDF de
+  procédure) d'une seule référence — le dictionnaire interne écrasait les
+  règles entre références. Clé par numéro de série ajoutée, clés historiques
+  conservées (contrat JSON de l'APK inchangé).
+- **Scan mobile** : les contrôles propres à la référence apparaissent au scan
+  (ils étaient comptés à l'enregistrement mais absents de l'affichage → des
+  produits restaient « à contrôler » alors que tout était coché à l'écran).
+  Après mise à jour, des produits « faussement verts » peuvent légitimement
+  réapparaître dans les files QC : contrôles de référence jamais faits.
+- **Verrou de mise en stock** : un contrôle BLOQUANT scopé référence non fait
+  ou KO refuse désormais la mise en stock (web ET mobile). Le verrou joue à la
+  transition : les produits déjà en stock ne sont pas re-contrôlés.
+
 ## 1.0.0 — VERSION OFFICIELLE 1.0 (renumérotation depuis 1.57.0)
 
 **Décision PO du 2026-09-03 : l'application passe officiellement en version 1.0
