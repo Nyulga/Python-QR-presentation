@@ -33,6 +33,9 @@ def _old(**kwargs):
     base = {
         "sous_ensemble_id": 1,
         "product_family_id": 1,
+        # Comme le vrai Product : le verrou de mise en stock lit désormais la
+        # référence effective (correctif « règles QC par référence »).
+        "reference_id": None,
         "statut": FINISHED_MANUFACTURING_STATUS,
         "date_fab": "2026-06-01",
         "ordre_fabrication": "OF-1",

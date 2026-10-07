@@ -295,6 +295,7 @@ async def admin_save(request: Request, db: Session = Depends(get_db)):
             date_fab_value=date_fab_value,
             ordre_fabrication_value=ordre_fabrication_value,
             old=old,
+            reference_id=reference_id,
         )
     except ProductStockTransitionError as exc:
         return redirect_to("/products/create", sn=serial, msg=exc.message)

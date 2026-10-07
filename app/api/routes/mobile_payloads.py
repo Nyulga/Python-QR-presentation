@@ -188,10 +188,15 @@ def mobile_product_payload(
             "finished_manufacturing_status": FINISHED_MANUFACTURING_STATUS,
             "manufacturing_sheet_status": MANUFACTURING_SHEET_STATUS,
             "quality_rules_by_product": rules_by_product,
+            # Plan lu par la clé SÉRIE (exacte par produit : les clés
+            # sous-ensemble/nom sont partagées et mélangent les références).
             "quality_plan": QualityControlRuleRepository.quality_plan(
                 rules_by_product.get(
-                    product.sous_ensemble_id or product.produit,
-                    [],
+                    product.serial,
+                    rules_by_product.get(
+                        product.sous_ensemble_id or product.produit,
+                        [],
+                    ),
                 ) if product else [],
                 quality,
             ) if product and product.produit != UNASSIGNED_PRODUCT else None,

@@ -159,6 +159,7 @@ async def mobile_scan_check(request: Request, sn: str = "", db: Session = Depend
             product.sous_ensemble_id,
             product.product_family_id,
             product.produit,
+            reference_id=product.reference_id,
         )
         plan = QualityControlRuleRepository.quality_plan(rules, quality)
         payload["quality_rules"] = plan["current_rules"]
@@ -327,6 +328,18 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     date_fab_value = str(data.get("date_fab") or "").strip()
     ordre_fabrication_value = str(data.get("ordre_fabrication") or "").strip()
 
+    # Référence du produit : fournie par le client si présente (cascade APK M20),
+    # sinon on conserve celle déjà affectée — sans quoi le save mobile effacerait la
+    # référence. Deux niveaux (v2.33.0). Résolue AVANT la validation stock : le
+    # verrou de mise en stock doit compter les contrôles propres à la référence.
+    raw_reference_id = data.get("reference_id")
+    reference_id = (
+        int(raw_reference_id)
+        if isinstance(raw_reference_id, int)
+        or (isinstance(raw_reference_id, str) and raw_reference_id.isdigit())
+        else None
+    ) or (old.reference_id if old else None)
+
     # A09 : validation stock partagée web/mobile (cf. app/domain/product_save.py).
     try:
         status_value = ProductSaveService(db).resolve_stock_transition(
@@ -339,6 +352,7 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
             date_fab_value=date_fab_value,
             ordre_fabrication_value=ordre_fabrication_value,
             old=old,
+            reference_id=reference_id,
         )
     except ProductStockTransitionError as exc:
         raise ApiError(409, exc.message) from None
@@ -346,16 +360,6 @@ async def mobile_product_save(request: Request, db: Session = Depends(get_db)):
     field_repo = ProductFieldRepository(db)
     custom_payload = data.get("custom_fields")
     custom_form_values: dict[int, str] = {}
-    # Référence du produit : fournie par le client si présente (cascade APK M20),
-    # sinon on conserve celle déjà affectée — sans quoi le save mobile effacerait la
-    # référence. Deux niveaux (v2.33.0).
-    raw_reference_id = data.get("reference_id")
-    reference_id = (
-        int(raw_reference_id)
-        if isinstance(raw_reference_id, int)
-        or (isinstance(raw_reference_id, str) and raw_reference_id.isdigit())
-        else None
-    ) or (old.reference_id if old else None)
     # Point c (référence OBLIGATOIRE à l'affectation — activé PO 2026-07-03) : un
     # produit affecté à un sous-ensemble qui a au moins une référence ACTIVE doit
     # porter une référence de ce sous-ensemble. Backward-safe : on n'exige rien si

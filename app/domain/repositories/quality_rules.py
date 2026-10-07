@@ -158,6 +158,15 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             if sous_ensemble_id:
                 rules_by_product[int(sous_ensemble_id)] = rules
             rules_by_product[product_name] = rules
+            # Les clés sous-ensemble / nom sont PARTAGÉES entre produits : deux
+            # produits du même sous-ensemble avec des références différentes s'y
+            # écrasent mutuellement (le dernier gagne). La clé par numéro de
+            # série est la seule exacte par produit ; les clés historiques sont
+            # conservées pour le contrat JSON existant (fallback APK
+            # ``qualityRulesByProduct[produit]``).
+            serial = str(product.get("serial") or "").strip()
+            if serial:
+                rules_by_product[serial] = rules
         return rules_by_product
 
     def all_configured_grouped(self) -> dict[str, list[dict[str, Any]]]:
@@ -359,6 +368,7 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
         product_family_id: int | None,
         quality: dict[str, Any] | None,
         product_name: str = "",
+        reference_id: int | None = None,
     ) -> bool:
         clean_product = str(product_name or "").strip()
         if (
@@ -367,7 +377,9 @@ class QualityControlRuleRepository(QualityRuleScopeMixin):
             or is_missing_article_choice(clean_product)
         ):
             return False
-        rules = self.active_for_product_ids(sous_ensemble_id, product_family_id, clean_product)
+        rules = self.active_for_product_ids(
+            sous_ensemble_id, product_family_id, clean_product, reference_id
+        )
         if not rules:
             return True  # aucun QC configuré = QC OK, le produit passe (v2.64.0)
         plan = self.quality_plan(rules, quality)

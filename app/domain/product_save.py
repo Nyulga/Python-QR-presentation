@@ -179,6 +179,7 @@ class ProductSaveService:
         date_fab_value: str,
         ordre_fabrication_value: str,
         old,
+        reference_id: int | None = None,
     ) -> str:
         """Valide une éventuelle mise en stock et renvoie le statut effectif.
 
@@ -196,11 +197,16 @@ class ProductSaveService:
             return status_value
 
         quality = self.quality_controls.find_by_serial(serial)
+        # La référence EFFECTIVE suit la même règle que sous-ensemble/famille :
+        # valeur en cours d'affectation si le flux la porte, sinon celle déjà
+        # affectée — sans elle, les contrôles bloquants PROPRES à la référence
+        # ne comptaient pas dans le verrou de mise en stock.
         if not QualityControlRuleRepository(self.db).product_ready_for_stock_ids(
             product_category_id or (old.sous_ensemble_id if old else None),
             product_family_id or (old.product_family_id if old else None),
             quality,
             product_name,
+            reference_id or (old.reference_id if old else None),
         ):
             raise ProductStockTransitionError(
                 "Stock refuse : tous les controles qualite doivent etre termines et OK."
