@@ -71,6 +71,8 @@ def _login(mobile_client, session_factory, username="mobile_ref", password="Sup3
 
 
 def _seed_reference(session_factory, *, category_id, category_name, code, designation, is_active=True):
+    from conftest import commercial_ref_id
+
     from app.domain.models import Category, Reference
 
     db = session_factory()
@@ -83,6 +85,9 @@ def _seed_reference(session_factory, *, category_id, category_name, code, design
                 sous_ensemble_id=category_id,
                 code=code,
                 designation=designation,
+                # v1.2.0 : lien commercial NOT NULL (le contrat mobile, lui,
+                # reste 100 % article — aucune modification APK).
+                commercial_reference_id=commercial_ref_id(db, code, designation),
                 is_active=is_active,
             )
         )
