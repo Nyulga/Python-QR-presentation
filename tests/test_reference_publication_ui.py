@@ -1,8 +1,10 @@
 """UI « Publication publique » par référence COMMERCIALE — tests HTTP.
 
-v1.2.0 : la matrice (lot P4 d'origine) a déménagé sur les cartes de la fenêtre
-/products/commercial-references ; la politique vit sur la COMMERCIALE (chaque
-article créé par ``ReferenceRepository.add`` auto-crée la sienne au même code).
+v1.2.0 : la politique vit sur la COMMERCIALE (chaque article créé par
+``ReferenceRepository.add`` auto-crée la sienne au même code). Correctif UI
+v1.2.1 : la matrice vit sur les cartes référence ARTICLE de
+/products/attributes (plus de fenêtre dédiée) mais lit/écrit la commerciale
+liée (POST ``/products/commercial-references/publication`` conservé).
 
 Couverture :
 - GET : la matrice de chaque carte commerciale reflète la politique EXISTANTE
@@ -160,8 +162,13 @@ def _csrf(client, path: str = "/admin") -> str:
     return re.search(r'name="csrf_token"\s+value="([^"]+)"', page.text).group(1)
 
 
-def _window_page(client) -> str:
-    page = client.get("/products/commercial-references")
+def _window_page(client, seed) -> str:
+    # Correctif UI v1.2.1 : la matrice vit sur les cartes article de
+    # /products/attributes (la fenêtre dédiée a été supprimée).
+    page = client.get(
+        "/products/attributes",
+        params={"product_family_id": seed["family_id"], "category_id": seed["category_a_id"]},
+    )
     assert page.status_code == 200, page.text
     return page.text
 
@@ -248,7 +255,7 @@ def test_matrix_reflects_existing_policy(client, factory):
     _set_policy(factory, seed["com_a_id"], "bundle", ["product_serial", "client"])
     _login(client)
 
-    form = _publication_form(_window_page(client), seed["com_a_id"])
+    form = _publication_form(_window_page(client, seed), seed["com_a_id"])
     assert "checked" in _checkbox(form, "sheet_field", "statut")
     assert "checked" not in _checkbox(form, "sheet_field", "date_fab")
     assert "checked" in _checkbox(form, "bundle_field", "client")
@@ -261,7 +268,7 @@ def test_matrix_locks_sensitive_fields_and_never_submits_them(client, factory):
     seed = _seed(factory)
     _login(client)
 
-    form = _publication_form(_window_page(client), seed["com_a_id"])
+    form = _publication_form(_window_page(client, seed), seed["com_a_id"])
     # ``commentaire`` (sensitive, deny-list absolue) : verrou affiché, AUCUN input.
     assert "Toujours interne" in form
     assert _checkbox(form, "sheet_field", "commentaire") is None
@@ -272,7 +279,7 @@ def test_matrix_locks_sensitive_fields_and_never_submits_them(client, factory):
 def test_matrix_lists_only_custom_fields_applicable_to_the_reference(client, factory):
     seed = _seed(factory)
     _login(client)
-    html = _window_page(client)
+    html = _window_page(client, seed)
 
     form_a = _publication_form(html, seed["com_a_id"])
     for field_id in (seed["global_field_id"], seed["cat_a_field_id"], seed["ref_a_field_id"]):
@@ -377,9 +384,13 @@ def test_post_requires_produits_modifier(client, factory):
 
 
 def test_get_requires_produits_modifier(client, factory):
-    _seed(factory)
+    seed = _seed(factory)
     _login(client, "pub_oper")
-    page = client.get("/products/commercial-references", follow_redirects=False)
+    page = client.get(
+        "/products/attributes",
+        params={"product_family_id": seed["family_id"], "category_id": seed["category_a_id"]},
+        follow_redirects=False,
+    )
     assert page.status_code == 403
 
 
@@ -425,7 +436,7 @@ def test_sheet_preview_matches_sheet_publication_plan(client, factory, policy_sh
     _set_policy(factory, seed["com_a_id"], "product_sheet", policy)
     _login(client)
 
-    html = _window_page(client)
+    html = _window_page(client, seed)
     applicable = {seed["global_field_id"], seed["cat_a_field_id"], seed["ref_a_field_id"]}
     assert _preview_keys(html, "sheet", seed["com_a_id"]) == _expected_sheet_panel_keys(
         policy, applicable
@@ -444,7 +455,7 @@ def test_bundle_preview_shows_effectively_publishable_keys_with_canonical_order(
     )
     _login(client)
 
-    html = _window_page(client)
+    html = _window_page(client, seed)
     assert _preview_keys(html, "bundle", seed["com_a_id"]) == [
         "product_serial",
         "statut",
@@ -466,7 +477,7 @@ def test_matrix_checkable_keys_equal_server_whitelist(client, factory):
 
     seed = _seed(factory)
     _login(client)
-    form = _publication_form(_window_page(client), seed["com_a_id"])
+    form = _publication_form(_window_page(client, seed), seed["com_a_id"])
 
     for input_name, surface in (("sheet_field", "product_sheet"), ("bundle_field", "bundle")):
         rendered = set(

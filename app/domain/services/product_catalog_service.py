@@ -124,18 +124,22 @@ class ProductCatalogService:
     def save_product_references(self, form: Any, user: User) -> dict[str, Any]:
         """Ajoute / renomme des références ARTICLE sous un sous-ensemble (référentiel).
 
-        Formulaire attendu :
+        Formulaire attendu (correctif UI v1.2.1 — 4 champs par carte) :
           - ajout : ``reference_category_id`` + ``new_reference_code`` +
-            ``new_reference_designation`` [+ ``new_reference_commercial_id``] ;
-          - renommage : ``reference_id[]`` + ``reference_code_<id>`` +
-            ``reference_designation_<id>`` [+ ``reference_commercial_id_<id>``].
-        Un code en doublon (unicité globale) est ignoré silencieusement : la
-        référence existante n'est pas écrasée (``ReferenceRepository.add`` renvoie None).
+            ``new_reference_designation`` [+ ``new_reference_commercial_code`` +
+            ``new_reference_commercial_designation``] ;
+          - édition : ``reference_id[]`` + ``reference_code_<id>`` +
+            ``reference_designation_<id>`` [+ ``reference_commercial_code_<id>`` +
+            ``reference_commercial_designation_<id>``].
+        Un code article en doublon (unicité globale) est ignoré silencieusement :
+        la référence existante n'est pas écrasée (``add`` renvoie None).
 
-        v1.2.0 : le lien « Référence commerciale » est OBLIGATOIRE — select du
-        catalogue commercial actif ; laissé vide à la CRÉATION, une commerciale
-        est auto-créée (ou réutilisée) au même code (comportement migration).
-        À l'édition, un select vide/absent laisse le lien inchangé.
+        Champs commerciaux : code saisi → ``get_or_create`` par code (re-liaison,
+        partage possible) ; désignation saisie → mise à jour de la désignation de
+        la commerciale LIÉE (identité publique commune) ; vides à la création →
+        auto-création au même code/désignation que l'article ; vides à l'édition
+        → inchangés (le lien obligatoire n'est jamais vidé). Détail des règles :
+        ``ReferenceRepository.add`` / ``set_commercial_identity``.
         """
         result: dict[str, Any] = {"new_reference": False, "renamed": 0}
         if self.references is None:
@@ -146,10 +150,15 @@ class ProductCatalogService:
                 continue
             code = str(form.get(f"reference_code_{ref_id}", "")).strip()
             designation = str(form.get(f"reference_designation_{ref_id}", "")).strip()
-            commercial_id = self._to_int(form.get(f"reference_commercial_id_{ref_id}", "0"))
-            if code and self.references.update(
-                ref_id, code, designation, commercial_reference_id=commercial_id or None
-            ):
+            if not code:
+                continue
+            renamed = self.references.update(ref_id, code, designation)
+            commercial_changed = self.references.set_commercial_identity(
+                ref_id,
+                str(form.get(f"reference_commercial_code_{ref_id}", "")).strip(),
+                str(form.get(f"reference_commercial_designation_{ref_id}", "")).strip(),
+            )
+            if renamed or commercial_changed:
                 result["renamed"] += 1
         new_code = str(form.get("new_reference_code", "")).strip()
         category_id = self._to_int(form.get("reference_category_id", "0"))
@@ -158,10 +167,10 @@ class ProductCatalogService:
                 category_id,
                 new_code,
                 str(form.get("new_reference_designation", "")).strip(),
-                commercial_reference_id=self._to_int(
-                    form.get("new_reference_commercial_id", "0")
-                )
-                or None,
+                commercial_code=str(form.get("new_reference_commercial_code", "")).strip(),
+                commercial_designation=str(
+                    form.get("new_reference_commercial_designation", "")
+                ).strip(),
             )
             result["new_reference"] = bool(created)
         self.logger.log(user, "*", "product_references_updated", None, result)

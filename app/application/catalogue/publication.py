@@ -209,6 +209,48 @@ def _preview_bundle(
     return rows
 
 
+def champs_perso_applicables_par_commerciale(
+    db: Session, commercial_ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Champs personnalisés APPLICABLES à chaque commerciale (pour la matrice).
+
+    Même périmètre que la validation serveur de ``replace_surface`` côté
+    commercial : l'union des champs actifs applicables aux articles liés
+    (``_applicable_custom_ids`` — réutilisé, jamais dupliqué) ; les libellés
+    sont résolus ici pour l'affichage. Correctif UI v1.2.1 : extrait de la
+    fenêtre dédiée (supprimée) pour servir les cartes de /products/attributes.
+    """
+    from sqlalchemy import select
+
+    from app.domain.models import Reference
+    from app.domain.repositories.product_field import ProductFieldRepository
+
+    field_repo = ProductFieldRepository(db)
+    articles_by_commercial: dict[int, list[Reference]] = {cid: [] for cid in commercial_ids}
+    if commercial_ids:
+        for article in db.scalars(
+            select(Reference).where(Reference.commercial_reference_id.in_(commercial_ids))
+        ).all():
+            articles_by_commercial.setdefault(
+                int(article.commercial_reference_id), []
+            ).append(article)
+    global_fields = list(field_repo.active_fields())
+    result: dict[int, list[dict[str, Any]]] = {}
+    for cid in commercial_ids:
+        articles = articles_by_commercial.get(cid, [])
+        if not articles:
+            result[cid] = list(global_fields)
+            continue
+        seen: dict[int, dict[str, Any]] = {}
+        for article in articles:
+            for field in field_repo.active_fields(
+                category_id=article.sous_ensemble_id, reference_id=article.id
+            ):
+                seen.setdefault(int(field["id"]), field)
+        result[cid] = list(seen.values())
+    return result
+
+
 def publication_par_commerciale(
     db: Session,
     reference_ids: list[int],

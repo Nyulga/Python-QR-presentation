@@ -34,8 +34,6 @@ UI_TEXT_GROUPS = [
         # de la fiche interne ; l'ancien libellé « Personnalisation fiche produit
         # interne » masquait les références (confusion constatée en recette).
         ("nav.attributes", "References et fiche interne"),
-        # v1.2.0 : catalogue des références commerciales (identité publique).
-        ("nav.commercial_references", "References commerciales"),
         ("nav.quality_settings", "Regles QC"),
         ("nav.mirror_sync", "Sync SQL"),
         ("nav.public_product_sheet", "Fiche publique"),

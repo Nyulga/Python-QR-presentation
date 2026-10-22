@@ -118,6 +118,8 @@ class ReferenceRepository:
         designation: str = "",
         family_id: int | None = None,
         commercial_reference_id: int | None = None,
+        commercial_code: str = "",
+        commercial_designation: str = "",
     ) -> dict[str, Any] | None:
         """Crée une référence ARTICLE sous un sous-ensemble.
 
@@ -127,11 +129,19 @@ class ReferenceRepository:
         produit/famille demandé au niveau catalogue).
 
         v1.2.0 : tout article pointe OBLIGATOIREMENT vers une référence
-        COMMERCIALE. ``commercial_reference_id`` absent/inconnu → auto-création
-        (ou réutilisation) d'une commerciale au MÊME code (comportement du seed
-        de la migration 0026). La politique de publication par défaut (§17)
-        naît avec la COMMERCIALE (``CommercialReferenceRepository.add``), plus
-        avec l'article — les surfaces publiques suivent la commerciale.
+        COMMERCIALE. La politique de publication par défaut (§17) naît avec la
+        COMMERCIALE (``CommercialReferenceRepository.add``), plus avec l'article
+        — les surfaces publiques suivent la commerciale. Résolution du lien :
+
+        - ``commercial_reference_id`` connu → lien direct (import, re-liaison) ;
+        - sinon ``commercial_code`` saisi (correctif UI v1.2.1, formulaire
+          4 champs) → ``get_or_create`` par code : une commerciale existante est
+          RE-LIÉE (partage voulu), et une ``commercial_designation`` saisie met
+          à jour la désignation de la commerciale liée (identité publique
+          commune) ;
+        - sinon → auto-création (ou réutilisation) au MÊME code que l'article,
+          désignation commerciale saisie ou, à défaut, celle de l'article
+          (comportement du seed de la migration 0026).
 
         Renvoie la référence créée (dict), ou ``None`` si entrée vide/doublon.
         """
@@ -146,6 +156,7 @@ class ReferenceRepository:
             if family_id
             else self.db.scalar(select(Category.family_id).where(Category.id == clean_sous))
         )
+        clean_designation = str(designation or "").strip()[:255]
         # Import différé : le package ``repositories`` importe ce module avant
         # les modules commerciaux (ordre d'initialisation).
         from app.domain.repositories.commercial_reference import (
@@ -153,23 +164,81 @@ class ReferenceRepository:
         )
 
         commercials = CommercialReferenceRepository(self.db)
+        clean_com_code = str(commercial_code or "").strip()[:80]
+        clean_com_designation = str(commercial_designation or "").strip()[:255]
         commercial = commercials.by_id(commercial_reference_id)
         if commercial is None:
             commercial = commercials.get_or_create(
-                clean_code, str(designation or "").strip()[:255]
+                clean_com_code or clean_code,
+                clean_com_designation or clean_designation,
             )
+            if (
+                commercial is not None
+                and clean_com_designation
+                and commercial["designation"] != clean_com_designation
+            ):
+                # Commerciale EXISTANTE re-liée + désignation saisie : l'identité
+                # publique commune est mise à jour (règle du correctif UI).
+                commercials.update(
+                    int(commercial["id"]), commercial["code"], clean_com_designation
+                )
+                commercial = commercials.by_id(int(commercial["id"]))
         if commercial is None:
             return None
         ref = Reference(
             sous_ensemble_id=clean_sous,
             family_id=resolved_family,
             code=clean_code,
-            designation=str(designation or "").strip()[:255],
+            designation=clean_designation,
             commercial_reference_id=int(commercial["id"]),
         )
         self.db.add(ref)
         self.db.flush()
         return self._to_dict(ref)
+
+    def set_commercial_identity(
+        self, reference_id: int, commercial_code: str, commercial_designation: str
+    ) -> bool:
+        """Applique l'identité commerciale SAISIE sur la carte article (v1.2.1).
+
+        Règles arbitrées (correctif UI — formulaire 4 champs) :
+        - ``commercial_code`` saisi et différent du code de la commerciale liée
+          → ``get_or_create`` par code + RE-LIAISON (jamais un renommage de la
+          commerciale précédente ; devenue orpheline, elle RESTE en base) ;
+        - ``commercial_designation`` saisie → met à jour la désignation de la
+          commerciale LIÉE après résolution (identité publique commune : vaut
+          pour tous les articles qui la partagent) ;
+        - champ vide = inchangé (le lien obligatoire n'est jamais vidé).
+
+        Renvoie ``True`` si quelque chose a changé (lien ou désignation).
+        """
+        ref = self.db.get(Reference, int(reference_id or 0))
+        if ref is None:
+            return False
+        from app.domain.repositories.commercial_reference import (
+            CommercialReferenceRepository,
+        )
+
+        commercials = CommercialReferenceRepository(self.db)
+        linked = commercials.by_id(ref.commercial_reference_id)
+        if linked is None:  # lien cassé : impossible via le schéma (FK RESTRICT)
+            return False
+        changed = False
+        clean_com_code = str(commercial_code or "").strip()[:80]
+        clean_com_designation = str(commercial_designation or "").strip()[:255]
+        if clean_com_code and clean_com_code != linked["code"]:
+            target = commercials.get_or_create(clean_com_code, clean_com_designation)
+            if target is None:
+                return False
+            ref.commercial_reference_id = int(target["id"])
+            ref.updated_at = utc_now()
+            self.db.flush()
+            linked = target
+            changed = True
+        if clean_com_designation and linked["designation"] != clean_com_designation:
+            if commercials.update(int(linked["id"]), linked["code"], clean_com_designation):
+                changed = True
+        return changed
 
     def update(
         self,
