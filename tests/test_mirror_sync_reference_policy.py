@@ -193,7 +193,9 @@ _NAMEPLATE_TEMPLATE_FULL = {
 
 
 def _seed_two_products_with_nameplate(session):
-    from app.domain.models import ReferenceNameplateSpec
+    # v1.2.0 : les specs « Conformité » vivent sur la référence COMMERCIALE
+    # (table commerciale) — posées sur la commerciale liée de chaque article.
+    from app.domain.models import CommercialReferenceNameplateSpec
     from app.domain.repositories import NameplateRepository
 
     family, category, product_a = _seed_family_and_product(session, serial="AA0001", statut="Expédié")
@@ -203,8 +205,14 @@ def _seed_two_products_with_nameplate(session):
     product_a.client = "Kaiser"
     _add_product(session, family, category, serial="BB0002", reference=ref_b, client="Kaiser")
     session.add_all([
-        ReferenceNameplateSpec(reference_id=ref_a.id, label="Alimentation", value="230 V ~ 50 Hz", sort_order=1),
-        ReferenceNameplateSpec(reference_id=ref_b.id, label="Alimentation", value="115 V ~ 60 Hz", sort_order=1),
+        CommercialReferenceNameplateSpec(
+            reference_id=ref_a.commercial_reference_id,
+            label="Alimentation", value="230 V ~ 50 Hz", sort_order=1,
+        ),
+        CommercialReferenceNameplateSpec(
+            reference_id=ref_b.commercial_reference_id,
+            label="Alimentation", value="115 V ~ 60 Hz", sort_order=1,
+        ),
     ])
     NameplateRepository(session).set_template(_NAMEPLATE_TEMPLATE_FULL, None)
     return ref_a, ref_b
@@ -414,7 +422,7 @@ def test_s18_product_without_reference_gets_safe_minimum_and_logs(sync_env, spy_
     assert "statut" not in keys  # la sélection globale n'a pas gouverné
     assert "client" not in keys
     # Événement §18 journalisé par le repository (mode sûr), une seule fois.
-    safe_events = [c for c in spy_policy_events if c["dedup_key"] == "reference_publication_unknown|product_sheet"]
+    safe_events = [c for c in spy_policy_events if c["dedup_key"] == "commercial_reference_publication_unknown|product_sheet"]
     assert len(safe_events) == 1
     assert safe_events[0]["severity"] == "warning"
 

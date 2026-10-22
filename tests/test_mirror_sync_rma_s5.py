@@ -32,6 +32,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
+from conftest import commercial_ref_id
 
 pytest_plugins = ["conftest_mariadb"]
 
@@ -242,6 +243,8 @@ def _seed_case(
         family_id=family.id,
         code="REF-1",
         designation="Tete T4 CCT",
+        # v1.2.0 : la désignation RMA publique vient de la COMMERCIALE.
+        commercial_reference_id=commercial_ref_id(session, "REF-1", "Tete T4 CCT"),
     )
     session.add(reference)
     session.flush()

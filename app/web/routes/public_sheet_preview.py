@@ -7,10 +7,11 @@ Utilisé par la page de réglages du miroir public. Extrait de l'ancien ``common
 
 Lot P2 (§20) : l'aperçu consomme le MÊME résolveur que la synchro réelle —
 ``MirrorSyncService.sheet_publication_plan`` sur la politique ``product_sheet``
-de la référence du produit échantillon, puis ``resolve_sections`` pour la
-plaque. Jamais une copie des règles : ce module ne fait que présenter le plan.
-La config globale (``fields``/``publish_*`` de ``public_product_sheet_settings``)
-ne fait plus autorité pour les produits ; son écran reste en place (lot P5).
+de la référence COMMERCIALE du produit échantillon (v1.2.0 : produit → article
+→ commerciale), puis ``resolve_sections`` pour la plaque. Jamais une copie des
+règles : ce module ne fait que présenter le plan. La config globale
+(``fields``/``publish_*`` de ``public_product_sheet_settings``) ne fait plus
+autorité pour les produits ; son écran reste en place (lot P5).
 """
 
 from __future__ import annotations
@@ -25,11 +26,12 @@ from app.domain.mirror_sync import MirrorSyncService
 from app.domain.repositories import (
     DEFAULT_REFERENCE_PUBLICATION,
     ClientRepository,
+    CommercialReferencePublicationRepository,
+    CommercialReferenceRepository,
     NameplateRepository,
     ProductFieldRepository,
     ProductRepository,
     QualityControlRepository,
-    ReferencePublicationRepository,
 )
 from app.domain.repositories.reference_publication import SURFACE_PRODUCT_SHEET
 
@@ -69,9 +71,18 @@ def _public_sheet_preview_rows(
         else None
     )
     reference_id = int(sample_product.get("reference_id") or 0) if sample_product else 0
-    if reference_id:
-        policy_keys = ReferencePublicationRepository(db).policy(reference_id).get(
-            SURFACE_PRODUCT_SHEET, []
+    # v1.2.0 : la politique, l'identité publiée et les specs de plaque viennent
+    # de la référence COMMERCIALE liée à l'article du produit échantillon.
+    commercial = (
+        CommercialReferenceRepository(db).by_article_reference_id(reference_id)
+        if reference_id
+        else None
+    )
+    if commercial is not None:
+        policy_keys = (
+            CommercialReferencePublicationRepository(db)
+            .policy(int(commercial["id"]))
+            .get(SURFACE_PRODUCT_SHEET, [])
         )
     else:
         policy_keys = list(DEFAULT_REFERENCE_PUBLICATION[SURFACE_PRODUCT_SHEET])
@@ -139,19 +150,19 @@ def _public_sheet_preview_rows(
             }
         )
 
-    # Référence + Désignation : gouvernées par LEURS clés dans la politique de
-    # la référence (mêmes règles que la synchro réelle — le produit doit en
-    # porter une).
-    if sample_product:
-        ref_code = str(sample_product.get("reference_code") or "").strip()
-        ref_designation = str(sample_product.get("reference_designation") or "").strip()
+    # Référence + Désignation : identité de la COMMERCIALE (v1.2.0), gouvernée
+    # par LEURS clés dans la politique de la commerciale (mêmes règles que la
+    # synchro réelle — le produit doit porter une référence).
+    if sample_product and commercial is not None:
+        ref_code = str(commercial.get("code") or "").strip()
+        ref_designation = str(commercial.get("designation") or "").strip()
         if plan["publish_reference_code"] and ref_code:
             rows.append(
                 {
                     "key": "reference_code",
                     "label": "Référence",
                     "value": ref_code,
-                    "source": "product_references.code",
+                    "source": "commercial_references.code",
                     "selected": True,
                     "sensitive": False,
                     "required": False,
@@ -163,7 +174,7 @@ def _public_sheet_preview_rows(
                     "key": "reference_designation",
                     "label": "Désignation",
                     "value": ref_designation,
-                    "source": "product_references.designation",
+                    "source": "commercial_references.designation",
                     "selected": True,
                     "sensitive": False,
                     "required": False,
@@ -182,13 +193,16 @@ def _public_sheet_preview_rows(
                 "serial": sample_product.get("serial"),
                 "product_family": sample_product.get("product_family"),
                 "sous_ensemble": sample_product.get("produit"),
-                "reference_code": sample_product.get("reference_code"),
-                "reference_designation": sample_product.get("reference_designation"),
+                # v1.2.0 : la plaque publique affiche l'identité COMMERCIALE.
+                "reference_code": (commercial or {}).get("code"),
+                "reference_designation": (commercial or {}).get("designation"),
                 "statut": sample_product.get("statut"),
                 "date_fab": sample_product.get("date_fab"),
                 "client": sample_product.get("client"),
             }
-            reference_specs = nameplate_repo.specs_for_reference(sample_product.get("reference_id"))
+            reference_specs = nameplate_repo.specs_for_commercial_reference(
+                (commercial or {}).get("id")
+            )
             resolved_sections = NameplateRepository.resolve_sections(
                 nameplate_template["sections"],
                 product_values,

@@ -24,9 +24,9 @@ from app.domain.repositories import (
     DEFAULT_REFERENCE_PUBLICATION,
     AppSettingRepository,
     ClientRepository,
+    CommercialReferencePublicationRepository,
     NameplateRepository,
     ProductFieldRepository,
-    ReferencePublicationRepository,
 )
 from app.domain.repositories.nameplate import NAMEPLATE_SPECS_FIELD_KEY
 from app.domain.repositories.reference_publication import (
@@ -458,11 +458,14 @@ class MirrorSyncService:
     ) -> list[dict[str, Any]]:
         """Lignes produit des membres de bundles (par lot de séries normalisées).
 
-        ``product_id`` et ``reference_id`` (lot P3) sont des clés CÔTÉ SOURCE :
-        elles résolvent la politique de publication de la référence du membre et
-        ses valeurs de champs personnalisés. Elles ne figurent JAMAIS dans le
-        payload public — la construction des items (``_sync_public_bundles``) ne
-        recopie que des clés en liste blanche.
+        ``product_id``, ``reference_id`` et ``commercial_reference_id`` (lot P3,
+        v1.2.0) sont des clés CÔTÉ SOURCE : elles résolvent la politique de
+        publication de la référence COMMERCIALE du membre (produit → article →
+        commerciale) et ses valeurs de champs personnalisés. Elles ne figurent
+        JAMAIS dans le payload public — la construction des items
+        (``_sync_public_bundles``) ne recopie que des clés en liste blanche.
+        ``reference_code``/``reference_designation`` = identité COMMERCIALE
+        (mission v1.2.0 : les surfaces publiques affichent la commerciale).
         """
         if not serial_keys:
             return []
@@ -475,11 +478,12 @@ class MirrorSyncService:
               p.serial,
               p.id AS product_id,
               p.reference_id,
+              r.commercial_reference_id,
               p.public_token,
               p.product_family_id,
               f.name AS product_family,
-              r.code AS reference_code,
-              r.designation AS reference_designation,
+              cr.code AS reference_code,
+              cr.designation AS reference_designation,
               p.produit AS product_name,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
               p.statut,
@@ -496,6 +500,7 @@ class MirrorSyncService:
             LEFT JOIN product_families f ON f.id = p.product_family_id
             LEFT JOIN sous_ensemble_produit c ON c.id = p.sous_ensemble_id
             LEFT JOIN product_references r ON r.id = p.reference_id
+            LEFT JOIN commercial_references cr ON cr.id = r.commercial_reference_id
             LEFT JOIN controles_qualite q
               ON UPPER(TRIM(q.serial)) = UPPER(TRIM(p.serial))
             WHERE UPPER(TRIM(p.serial)) IN ({placeholders})
@@ -586,27 +591,29 @@ class MirrorSyncService:
                 items.append({"product_serial": product_serial, **product_values})
             eligible_items_by_bundle[int(bundle["id"])] = items
 
-        # Politiques « bundle » de TOUTES les références présentes, chargées en
-        # une fois (repository P1, id inconnu → jeu minimal sûr §18 + journal).
-        ref_publication = ReferencePublicationRepository(self.source_db)
+        # Politiques « bundle » de TOUTES les références COMMERCIALES présentes
+        # (v1.2.0 : produit → article → commerciale), chargées en une fois
+        # (repository commercial, id inconnu → jeu minimal sûr §18 + journal).
+        ref_publication = CommercialReferencePublicationRepository(self.source_db)
         reference_ids = {
-            int(item["reference_id"])
+            int(item["commercial_reference_id"])
             for items in eligible_items_by_bundle.values()
             for item in items
-            if item.get("reference_id")
+            if item.get("commercial_reference_id")
         }
         policies = ref_publication.allowed_fields_by_reference(reference_ids, SURFACE_BUNDLE)
 
         safe_mode_fields: set[str] | None = None
 
         def allowed_fields_of(item: dict[str, Any]) -> set[str]:
-            reference_id = int(item.get("reference_id") or 0)
-            if reference_id:
-                return policies[reference_id]
-            # Membre SANS référence (§18) : jeu minimal sûr + journal système
-            # dédupliqué — l'appel unitaire court-circuite (zéro SQL). JAMAIS le
-            # réglage global : il ne fait plus autorité et pourrait sur-publier.
-            # Mémoïsé par run : UN événement journalisé, pas un par membre.
+            commercial_id = int(item.get("commercial_reference_id") or 0)
+            if commercial_id:
+                return policies[commercial_id]
+            # Membre SANS référence — donc sans commerciale — (§18) : jeu
+            # minimal sûr + journal système dédupliqué — l'appel unitaire
+            # court-circuite (zéro SQL). JAMAIS le réglage global : il ne fait
+            # plus autorité et pourrait sur-publier. Mémoïsé par run : UN
+            # événement journalisé, pas un par membre.
             nonlocal safe_mode_fields
             if safe_mode_fields is None:
                 safe_mode_fields = ref_publication.allowed_fields(None, SURFACE_BUNDLE)
@@ -1113,8 +1120,9 @@ class MirrorSyncService:
         Ne SELECT que les trois colonnes potentiellement publiables : diagnostic,
         intervention, résultat, technicien, état esthétique et accessoires ne
         sont même pas lus (exclusion structurelle, pas filtrage a posteriori).
-        La désignation vient de la référence catalogue, à défaut du libellé
-        produit de la fiche.
+        La désignation vient de la référence COMMERCIALE (surface publique,
+        v1.2.0 : produit → article → commerciale), à défaut du libellé produit
+        de la fiche.
         """
         if not case_ids:
             return {}
@@ -1125,10 +1133,11 @@ class MirrorSyncService:
             SELECT i.rma_case_id,
                    i.serial_normalized,
                    i.declared_fault,
-                   COALESCE(r.designation, p.produit) AS designation
+                   COALESCE(cr.designation, p.produit) AS designation
             FROM rma_items i
             LEFT JOIN Serial_Number p ON p.id = i.product_id
             LEFT JOIN product_references r ON r.id = p.reference_id
+            LEFT JOIN commercial_references cr ON cr.id = r.commercial_reference_id
             WHERE i.rma_case_id IN ({placeholders})
             ORDER BY i.id
             """,  # nosec B608 — placeholders = ":case_N" (paramètres SQLAlchemy liés)
@@ -1186,7 +1195,9 @@ class MirrorSyncService:
         le lot P2 l'alerte est PAR RÉFÉRENCE : ``allowed_fields`` vient de la
         politique de publication de ``reference_code`` et le message nomme la
         référence et le champ (``dedup_key`` par couple référence+champ, jamais
-        par produit). ``reference_code`` vide = groupe des produits SANS
+        par produit). v1.2.0 : ``reference_code`` est le code COMMERCIAL (la
+        politique et la plaque suivent la commerciale — message et ``dedup_key``
+        le nomment donc). ``reference_code`` vide = groupe des produits SANS
         référence (publication minimale sûre §18) — format d'événement
         historique conservé. Les lignes ``text`` (identité fabricant) ne sont
         jamais concernées. N'altère aucun affichage : la politique de la
@@ -1370,6 +1381,9 @@ class MirrorSyncService:
             f"mstatut_{index}": statut for index, statut in enumerate(PUBLIC_MIRROR_STATUSES)
         }
         status_placeholders = ", ".join(f":{name}" for name in status_params)
+        # v1.2.0 : ``reference_code``/``reference_designation`` = identité de la
+        # référence COMMERCIALE (produit → article → commerciale) — les surfaces
+        # publiques n'affichent plus l'identité article.
         rows = self._rows(
             f"""
             SELECT
@@ -1378,10 +1392,11 @@ class MirrorSyncService:
               p.public_token,
               p.product_family_id,
               p.reference_id,
+              r.commercial_reference_id,
               f.name AS product_family,
               COALESCE(c.nom, p.produit) AS sous_ensemble,
-              r.code AS reference_code,
-              r.designation AS reference_designation,
+              cr.code AS reference_code,
+              cr.designation AS reference_designation,
               r.sous_ensemble_id AS reference_sous_ensemble_id,
               p.statut,
               p.client,
@@ -1397,6 +1412,7 @@ class MirrorSyncService:
             LEFT JOIN product_families f ON f.id = p.product_family_id
             LEFT JOIN sous_ensemble_produit c ON c.id = p.sous_ensemble_id
             LEFT JOIN product_references r ON r.id = p.reference_id
+            LEFT JOIN commercial_references cr ON cr.id = r.commercial_reference_id
             LEFT JOIN controles_qualite q ON q.serial = p.serial
             WHERE p.deleted_at IS NULL
               AND p.statut IN ({status_placeholders})
@@ -1411,23 +1427,32 @@ class MirrorSyncService:
             {"serial": str(row.get("serial") or ""), "client": str(row.get("client") or "")}
             for row in rows
         ]
-        # ── Politiques de publication PAR RÉFÉRENCE (lot P2) ────────────────
+        # ── Politiques de publication PAR RÉFÉRENCE COMMERCIALE (v1.2.0) ────
         # Chargement groupé (patron ``specs_by_reference_ids``) : les politiques
-        # ``product_sheet`` de TOUTES les références du lot en UNE requête,
-        # résolues en un plan par référence — jamais de requête dans la boucle
-        # produits. Référence sans ligne = tout interne (seul ``serial`` reste,
-        # structurel) : la confidentialité gagne.
-        publication_repo = ReferencePublicationRepository(self.source_db)
+        # ``product_sheet`` de TOUTES les commerciales du lot en UNE requête,
+        # résolues en un plan PAR ARTICLE (les plans restent indexés par
+        # référence article : la revalidation des ``custom:<id>`` et les specs
+        # dépendent du produit, donc de son article) — jamais de requête dans
+        # la boucle produits. Commerciale sans ligne = tout interne (seul
+        # ``serial`` reste, structurel) : la confidentialité gagne.
+        publication_repo = CommercialReferencePublicationRepository(self.source_db)
         reference_rows: dict[int, dict[str, Any]] = {}
         for row in rows:
             reference_id = int(row.get("reference_id") or 0)
             if reference_id and reference_id not in reference_rows:
                 reference_rows[reference_id] = row
+        commercial_by_article: dict[int, int] = {
+            reference_id: int(row.get("commercial_reference_id") or 0)
+            for reference_id, row in reference_rows.items()
+        }
         policies = publication_repo.policies_by_reference_ids(
-            list(reference_rows), SURFACE_PRODUCT_SHEET
+            sorted({cid for cid in commercial_by_article.values() if cid}),
+            SURFACE_PRODUCT_SHEET,
         )
         plans: dict[int, dict[str, Any]] = {
-            reference_id: self.sheet_publication_plan(policies.get(reference_id, []))
+            reference_id: self.sheet_publication_plan(
+                policies.get(commercial_by_article[reference_id], [])
+            )
             for reference_id in reference_rows
         }
         # Mode sûr §18 : produit sans référence valide → jeu MINIMAL SÛR du
@@ -1494,9 +1519,16 @@ class MirrorSyncService:
         nameplate_template = nameplate_repo.template()
         nameplate_specs_by_ref: dict[int, list[dict[str, Any]]] = {}
         if nameplate_template["enabled"]:
-            nameplate_specs_by_ref = nameplate_repo.specs_by_reference_ids(
-                list(reference_rows)
+            # v1.2.0 : les specs « Conformité » vivent sur la COMMERCIALE —
+            # chargées par commerciale puis projetées par ARTICLE (clé de la
+            # boucle produits, inchangée).
+            specs_by_commercial = nameplate_repo.specs_by_commercial_reference_ids(
+                sorted({cid for cid in commercial_by_article.values() if cid})
             )
+            nameplate_specs_by_ref = {
+                reference_id: specs_by_commercial.get(commercial_id, [])
+                for reference_id, commercial_id in commercial_by_article.items()
+            }
             # §9 (lot P2) : l'alerte D4 devient PAR RÉFÉRENCE — une ligne
             # ``field`` marquée « obligatoire » mais interdite par la politique
             # d'une référence ne s'affichera JAMAIS pour ses produits (la
@@ -1577,11 +1609,11 @@ class MirrorSyncService:
                         "source": self.PUBLIC_FIELDS[field]["source"],
                     }
                 )
-            # Référence + désignation : gouvernées par LEURS clés dans la
-            # politique de la référence (``reference_code`` /
-            # ``reference_designation`` — lot P2 ; l'ex-réglage global
-            # ``publish_reference`` ne fait plus autorité). Affichées seulement
-            # si le produit porte une référence.
+            # Référence + désignation : identité de la COMMERCIALE (v1.2.0),
+            # gouvernée par LEURS clés dans la politique de la commerciale
+            # (``reference_code`` / ``reference_designation`` — lot P2 ;
+            # l'ex-réglage global ``publish_reference`` ne fait plus autorité).
+            # Affichées seulement si le produit porte une référence.
             ref_code = str(row.get("reference_code") or "").strip()
             ref_designation = str(row.get("reference_designation") or "").strip()
             if plan["publish_reference_code"] and ref_code:
@@ -1590,7 +1622,7 @@ class MirrorSyncService:
                         "key": "reference_code",
                         "label": "Référence",
                         "value": ref_code,
-                        "source": "product_references.code",
+                        "source": "commercial_references.code",
                     }
                 )
             if plan["publish_reference_designation"] and ref_designation:
@@ -1599,7 +1631,7 @@ class MirrorSyncService:
                         "key": "reference_designation",
                         "label": "Désignation",
                         "value": ref_designation,
-                        "source": "product_references.designation",
+                        "source": "commercial_references.designation",
                     }
                 )
             # Champs personnalisés : valeurs chargées pour l'UNION des customs

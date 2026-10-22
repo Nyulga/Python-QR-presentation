@@ -54,7 +54,12 @@ _SOURCE_TABLES = (
     # Politiques de publication par référence (lot P1/P2) : purgées AVANT les
     # références (FOREIGN_KEY_CHECKS=0 désactive aussi le CASCADE côté MySQL).
     "reference_publication_fields",
+    # v1.2.0 : satellites commerciaux + catalogue commercial (après les
+    # articles qui le référencent — FK RESTRICT, neutralisée au nettoyage).
+    "commercial_reference_publication_fields",
+    "commercial_reference_nameplate_specs",
     "product_references",
+    "commercial_references",
     "clients",
     "sous_ensemble_produit",
     "product_families",
@@ -598,22 +603,32 @@ def test_run_delivery_notes_idempotent(sync_env):
 
 
 def _set_sheet_policy(session, reference_id, keys):
-    """Pose la politique ``product_sheet`` d'une référence (validation serveur P1)."""
-    from app.domain.repositories import ReferencePublicationRepository
+    """Pose la politique ``product_sheet`` de la COMMERCIALE de l'article donné.
 
-    ReferencePublicationRepository(session).replace_surface(
-        reference_id, "product_sheet", list(keys), None
+    v1.2.0 : les surfaces publiques suivent la politique de la référence
+    COMMERCIALE (produit → article → commerciale) — l'aide prend toujours l'id
+    ARTICLE (les scénarios raisonnent par produit) et résout la commerciale liée.
+    """
+    from app.domain.models import Reference
+    from app.domain.repositories import CommercialReferencePublicationRepository
+
+    article = session.get(Reference, int(reference_id))
+    CommercialReferencePublicationRepository(session).replace_surface(
+        article.commercial_reference_id, "product_sheet", list(keys), None
     )
 
 
 def _seed_reference(session, sous_ensemble_id, family_id, *, code, designation):
+    """Article + sa COMMERCIALE copie au même code (comportement migration 0026)."""
     from app.domain.models import Reference
+    from conftest import commercial_ref_id
 
     ref = Reference(
         sous_ensemble_id=sous_ensemble_id,
         family_id=family_id,
         code=code,
         designation=designation,
+        commercial_reference_id=commercial_ref_id(session, code, designation),
     )
     session.add(ref)
     session.flush()
@@ -1058,10 +1073,13 @@ def _make_reference(session, category_id: int, code: str) -> dict:
 
 
 def _set_bundle_policy(session, reference_id: int, fields: list[str]) -> None:
-    from app.domain.repositories import ReferencePublicationRepository
+    """Pose la politique ``bundle`` de la COMMERCIALE de l'article donné (v1.2.0)."""
+    from app.domain.models import Reference
+    from app.domain.repositories import CommercialReferencePublicationRepository
 
-    ReferencePublicationRepository(session).replace_surface(
-        reference_id, "bundle", fields, None
+    article = session.get(Reference, int(reference_id))
+    CommercialReferencePublicationRepository(session).replace_surface(
+        article.commercial_reference_id, "bundle", fields, None
     )
 
 
@@ -1229,7 +1247,7 @@ def test_bundle_membre_sans_reference_mode_sur_et_journal(sync_env, monkeypatch)
         DEFAULT_REFERENCE_PUBLICATION["bundle"]
     )
     assert any(
-        kwargs.get("dedup_key") == "reference_publication_unknown|bundle"
+        kwargs.get("dedup_key") == "commercial_reference_publication_unknown|bundle"
         for _args, kwargs in events
     )
 
@@ -1239,7 +1257,6 @@ def test_bundle_champ_personnalise_par_reference(sync_env):
     par B → valeur présente pour A seulement (clé ``custom_<id>``, libellé en
     colonne) ; surfaces indépendantes (B le publie en FICHE, pas en bundle)."""
     from app.domain.models import ProductCustomField, ProductCustomFieldValue
-    from app.domain.repositories import ReferencePublicationRepository
 
     service, session, engine = sync_env
     product_a, product_b, ref_a, ref_b = _seed_bundle_two_members(session)
@@ -1252,9 +1269,7 @@ def test_bundle_champ_personnalise_par_reference(sync_env):
     _set_bundle_policy(session, ref_b["id"], ["product_serial"])
     # Indépendance des surfaces : B publie ce champ sur sa FICHE publique —
     # cela ne doit rien publier côté bundle.
-    ReferencePublicationRepository(session).replace_surface(
-        ref_b["id"], "product_sheet", ["serial", f"custom:{field.id}"], None
-    )
+    _set_sheet_policy(session, ref_b["id"], ["serial", f"custom:{field.id}"])
     session.commit()
 
     result = service.run(["public_product_sheet"])
