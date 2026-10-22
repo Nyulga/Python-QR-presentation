@@ -85,18 +85,38 @@ def spy_system_events(monkeypatch):
 
 
 def test_reference_add_creates_default_policy_rows(db_session):
+    """v1.2.0 : la politique par défaut (§17) naît sur la COMMERCIALE auto-créée
+    au même code — l'article, lui, ne reçoit plus de politique (lecture publique
+    abandonnée côté article)."""
+    from app.domain.repositories import (
+        CommercialReferencePublicationRepository,
+        CommercialReferenceRepository,
+    )
+
     _, category_id = _make_catalog(db_session)
     ref = _make_reference(db_session, category_id)
 
-    policy = ReferencePublicationRepository(db_session).policy(ref["id"])
+    commercial = CommercialReferenceRepository(db_session).by_code("TPN52")
+    assert commercial is not None
+    assert ref["commercial_reference_id"] == commercial["id"]
+    policy = CommercialReferencePublicationRepository(db_session).policy(commercial["id"])
     assert policy == {
         "product_sheet": list(DEFAULT_REFERENCE_PUBLICATION["product_sheet"]),
         "bundle": list(DEFAULT_REFERENCE_PUBLICATION["bundle"]),
+    }
+    # L'article n'a plus de politique propre : aucune ligne article créée.
+    assert ReferencePublicationRepository(db_session).policy(ref["id"]) == {
+        "product_sheet": [],
+        "bundle": [],
     }
 
 
 def test_catalog_import_creates_default_policy_rows(db_session):
     from app.application.catalogue.references_import import importer_references_catalogue
+    from app.domain.repositories import (
+        CommercialReferencePublicationRepository,
+        CommercialReferenceRepository,
+    )
 
     _, category_id = _make_catalog(db_session)
     user = _make_user(db_session)
@@ -107,8 +127,11 @@ def test_catalog_import_creates_default_policy_rows(db_session):
     )
     assert [row["code"] for row in summary["created"]] == ["IMP01"]
 
-    created_id = ReferenceRepository(db_session).by_code("IMP01")["id"]
-    policy = ReferencePublicationRepository(db_session).policy(created_id)
+    # v1.2.0 : l'import auto-crée la commerciale au même code ; les défauts §17
+    # sont posés sur ELLE (les surfaces publiques lisent la commerciale).
+    commercial = CommercialReferenceRepository(db_session).by_code("IMP01")
+    assert commercial is not None
+    policy = CommercialReferencePublicationRepository(db_session).policy(commercial["id"])
     assert policy["product_sheet"] == list(DEFAULT_REFERENCE_PUBLICATION["product_sheet"])
     assert policy["bundle"] == list(DEFAULT_REFERENCE_PUBLICATION["bundle"])
 
@@ -270,6 +293,9 @@ def test_replace_surface_replaces_atomically_and_keeps_order(db_session):
     ref = _make_reference(db_session, category_id)
     repo = ReferencePublicationRepository(db_session)
 
+    # v1.2.0 : l'article naît SANS politique (les défauts vivent sur la
+    # commerciale) — on en pose une sur le bundle pour vérifier l'isolation.
+    repo.replace_surface(ref["id"], "bundle", list(DEFAULT_REFERENCE_PUBLICATION["bundle"]), None)
     first = ["statut", "serial", "date_fab"]
     assert repo.replace_surface(ref["id"], "product_sheet", first, None) == first
     assert repo.policy(ref["id"])["product_sheet"] == first
@@ -400,7 +426,7 @@ def test_migration_0025_ne_reprend_jamais_les_cles_post_0025():
     assert keys == ["product_serial", "statut"]
 
 
-def test_migration_head_is_0025():
+def test_migration_head_is_0026():
     from app.core import schema_validation as sv
 
-    assert sv._script_head(_ROOT / "alembic") == "0025_reference_publication"
+    assert sv._script_head(_ROOT / "alembic") == "0026_commercial_references"

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.domain.models import User
 from app.domain.repositories import (
     CategoryRepository,
+    CommercialReferenceRepository,
     ProductLogger,
     ReferenceRepository,
 )
@@ -31,6 +32,19 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "sous_ensemble": ("sous_ensemble", "sous_ensembles", "categorie", "category", "subassembly"),
     "reference": ("reference", "référence", "ref", "code"),
     "designation": ("designation", "désignation", "libelle", "libellé", "description"),
+    # v1.2.0 : colonnes OPTIONNELLES du lien commercial. Absentes ou vides →
+    # auto-création d'une commerciale au même code (comportement migration).
+    "reference_commerciale": (
+        "reference_commerciale",
+        "référence_commerciale",
+        "ref_commerciale",
+        "commercial_reference",
+    ),
+    "designation_commerciale": (
+        "designation_commerciale",
+        "désignation_commerciale",
+        "commercial_designation",
+    ),
 }
 
 
@@ -53,9 +67,16 @@ def importer_references_catalogue(
     catalogue n'est PAS modifiée (sa désignation existante est conservée) ; un
     code en double dans le fichier lui-même est rejeté après sa première
     occurrence.
+
+    v1.2.0 : colonnes OPTIONNELLES « reference_commerciale » /
+    « designation_commerciale ». Présentes → la commerciale est retrouvée (par
+    code, jamais modifiée) ou créée, puis liée à l'article. Absentes ou vides →
+    auto-création d'une commerciale au même code que l'article (comportement du
+    seed de la migration 0026, porté par ``ReferenceRepository.add``).
     """
     categories = CategoryRepository(db)
     references = ReferenceRepository(db)
+    commercials = CommercialReferenceRepository(db)
     logger = ProductLogger(db)
 
     # Résolution nom -> sous-ensemble (le nom de sous-ensemble est unique au
@@ -99,8 +120,32 @@ def importer_references_catalogue(
             already_present.append({"line": line_no, "code": code, "sous_ensemble": category["nom"]})
             continue
 
+        # Lien commercial : colonne présente → retrouver/créer la commerciale au
+        # code demandé ; absente/vide → None, ``references.add`` auto-crée au
+        # même code que l'article.
+        commercial_code = _first(row, _ALIASES["reference_commerciale"])
+        commercial_id: int | None = None
+        if commercial_code:
+            commercial = commercials.get_or_create(
+                commercial_code, _first(row, _ALIASES["designation_commerciale"])
+            )
+            if commercial is None:
+                rejected.append(
+                    {
+                        "line": line_no,
+                        "code": code,
+                        "reason": f"Référence commerciale « {commercial_code} » invalide.",
+                    }
+                )
+                continue
+            commercial_id = int(commercial["id"])
+
         created_ref = references.add(
-            int(category["id"]), code, designation, category.get("family_id")
+            int(category["id"]),
+            code,
+            designation,
+            category.get("family_id"),
+            commercial_reference_id=commercial_id,
         )
         if created_ref is None:
             # Filet de sécurité (entrée invalide détectée tardivement par le repo).

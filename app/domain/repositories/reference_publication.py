@@ -70,7 +70,25 @@ DEFAULT_REFERENCE_PUBLICATION: dict[str, tuple[str, ...]] = {
 
 
 class ReferencePublicationRepository:
-    """Lecture / remplacement atomique de la politique de publication d'une référence."""
+    """Lecture / remplacement atomique de la politique de publication d'une référence.
+
+    v1.2.0 : la logique (lecture groupée, remplacement atomique, liste blanche
+    serveur, défauts §17, mode sûr §18) est PARAMÉTRÉE par les attributs de
+    classe ci-dessous pour être partagée avec le catalogue COMMERCIAL
+    (``CommercialReferencePublicationRepository`` — même colonne ``reference_id``
+    dans les deux tables satellites, seule la table visée change). Les surfaces
+    publiques lisent désormais la politique de la COMMERCIALE ; cette classe
+    article reste la base commune (et l'accès aux données historiques, conservées).
+    """
+
+    # Paramétrage article/commercial (v1.2.0) — surchargé par la déclinaison
+    # commerciale : modèle de lignes, modèle de référence, libellé humain des
+    # messages et préfixe des événements système (dataset + dedup_key).
+    _FIELD_MODEL: type = ReferencePublicationField
+    _REF_MODEL: type = Reference
+    _REF_LABEL = "référence"
+    _EVENT_PREFIX = "reference_publication"
+    _LOG_ACTION = "reference_publication_updated"
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -84,10 +102,11 @@ class ReferencePublicationRepository:
         toujours présentes dans le résultat (liste vide = tout interne).
         """
         result: dict[str, list[str]] = {surface: [] for surface in SURFACES}
+        model = self._FIELD_MODEL
         rows = self.db.scalars(
-            select(ReferencePublicationField)
-            .where(ReferencePublicationField.reference_id == int(reference_id or 0))
-            .order_by(ReferencePublicationField.id.asc())
+            select(model)
+            .where(model.reference_id == int(reference_id or 0))
+            .order_by(model.id.asc())
         ).all()
         for row in rows:
             result.setdefault(row.surface, []).append(row.field_key)
@@ -104,27 +123,28 @@ class ReferencePublicationRepository:
         """
         self._require_surface(surface)
         clean_id = int(reference_id or 0)
-        if not clean_id or self.db.get(Reference, clean_id) is None:
+        if not clean_id or self.db.get(self._REF_MODEL, clean_id) is None:
             record_system_event(
                 "system",
                 (
-                    f"Politique de publication demandée pour une référence inconnue "
-                    f"(id={reference_id!r}, surface « {surface} ») : publication "
-                    "minimale sûre appliquée."
+                    f"Politique de publication demandée pour une {self._REF_LABEL} "
+                    f"inconnue (id={reference_id!r}, surface « {surface} ») : "
+                    "publication minimale sûre appliquée."
                 ),
                 severity="warning",
                 metadata={
                     "reference_id": reference_id,
                     "surface": surface,
-                    "dataset": "reference_publication",
+                    "dataset": self._EVENT_PREFIX,
                 },
-                dedup_key=f"reference_publication_unknown|{surface}",
+                dedup_key=f"{self._EVENT_PREFIX}_unknown|{surface}",
             )
             return set(DEFAULT_REFERENCE_PUBLICATION[surface])
+        model = self._FIELD_MODEL
         rows = self.db.scalars(
-            select(ReferencePublicationField.field_key).where(
-                ReferencePublicationField.reference_id == clean_id,
-                ReferencePublicationField.surface == surface,
+            select(model.field_key).where(
+                model.reference_id == clean_id,
+                model.surface == surface,
             )
         ).all()
         return set(rows)
@@ -154,8 +174,9 @@ class ReferencePublicationRepository:
         clean_ids = {int(value) for value in reference_ids if value}
         if not clean_ids:
             return {}
+        ref_model = self._REF_MODEL
         existing_ids = set(
-            self.db.scalars(select(Reference.id).where(Reference.id.in_(clean_ids))).all()
+            self.db.scalars(select(ref_model.id).where(ref_model.id.in_(clean_ids))).all()
         )
         unknown_ids = clean_ids - existing_ids
         if unknown_ids:
@@ -163,28 +184,29 @@ class ReferencePublicationRepository:
                 "system",
                 (
                     f"Politique de publication demandée pour {len(unknown_ids)} "
-                    f"référence(s) inconnue(s) (surface « {surface} ») : publication "
-                    "minimale sûre appliquée."
+                    f"{self._REF_LABEL}(s) inconnue(s) (surface « {surface} ») : "
+                    "publication minimale sûre appliquée."
                 ),
                 severity="warning",
                 metadata={
                     "reference_ids": sorted(unknown_ids),
                     "surface": surface,
-                    "dataset": "reference_publication",
+                    "dataset": self._EVENT_PREFIX,
                 },
-                dedup_key=f"reference_publication_unknown|{surface}",
+                dedup_key=f"{self._EVENT_PREFIX}_unknown|{surface}",
             )
         result: dict[int, set[str]] = {
             ref_id: set(DEFAULT_REFERENCE_PUBLICATION[surface]) for ref_id in unknown_ids
         }
         result.update({ref_id: set() for ref_id in existing_ids})
+        model = self._FIELD_MODEL
         rows = self.db.execute(
             select(
-                ReferencePublicationField.reference_id,
-                ReferencePublicationField.field_key,
+                model.reference_id,
+                model.field_key,
             ).where(
-                ReferencePublicationField.reference_id.in_(existing_ids),
-                ReferencePublicationField.surface == surface,
+                model.reference_id.in_(existing_ids),
+                model.surface == surface,
             )
         ).all() if existing_ids else []
         for ref_id, field_key in rows:
@@ -208,13 +230,14 @@ class ReferencePublicationRepository:
         clean = [int(value) for value in reference_ids if value]
         if not clean:
             return {}
+        model = self._FIELD_MODEL
         rows = self.db.scalars(
-            select(ReferencePublicationField)
+            select(model)
             .where(
-                ReferencePublicationField.reference_id.in_(clean),
-                ReferencePublicationField.surface == surface,
+                model.reference_id.in_(clean),
+                model.surface == surface,
             )
-            .order_by(ReferencePublicationField.id.asc())
+            .order_by(model.id.asc())
         ).all()
         out: dict[int, list[str]] = {}
         for row in rows:
@@ -238,9 +261,9 @@ class ReferencePublicationRepository:
         appartient à l'appelant. Renvoie la liste nettoyée effectivement posée.
         """
         self._require_surface(surface)
-        reference = self.db.get(Reference, int(reference_id or 0))
+        reference = self.db.get(self._REF_MODEL, int(reference_id or 0))
         if reference is None:
-            raise ValueError(f"Référence inconnue : {reference_id!r}.")
+            raise ValueError(f"{self._REF_LABEL.capitalize()} inconnue : {reference_id!r}.")
 
         clean_keys: list[str] = []
         for value in field_keys:
@@ -265,17 +288,18 @@ class ReferencePublicationRepository:
                 f"sensible, ou champ personnalisé inapplicable) : {', '.join(invalid)}."
             )
 
+        model = self._FIELD_MODEL
         old_keys = self.policy(reference.id).get(surface, [])
         self.db.execute(
-            delete(ReferencePublicationField).where(
-                ReferencePublicationField.reference_id == reference.id,
-                ReferencePublicationField.surface == surface,
+            delete(model).where(
+                model.reference_id == reference.id,
+                model.surface == surface,
             )
         )
         now = utc_now()
         for key in clean_keys:
             self.db.add(
-                ReferencePublicationField(
+                model(
                     reference_id=reference.id,
                     surface=surface,
                     field_key=key,
@@ -286,7 +310,7 @@ class ReferencePublicationRepository:
         ProductLogger(self.db).log(
             user,
             "*",
-            "reference_publication_updated",
+            self._LOG_ACTION,
             {"reference_id": reference.id, "surface": surface, "fields": old_keys},
             {"reference_id": reference.id, "surface": surface, "fields": clean_keys},
         )
@@ -304,12 +328,11 @@ class ReferencePublicationRepository:
         clean_id = int(reference_id or 0)
         if not clean_id:
             return
+        model = self._FIELD_MODEL
         existing = {
             (row.surface, row.field_key)
             for row in self.db.scalars(
-                select(ReferencePublicationField).where(
-                    ReferencePublicationField.reference_id == clean_id
-                )
+                select(model).where(model.reference_id == clean_id)
             ).all()
         }
         now = utc_now()
@@ -318,7 +341,7 @@ class ReferencePublicationRepository:
                 if (surface, key) in existing:
                     continue
                 self.db.add(
-                    ReferencePublicationField(
+                    model(
                         reference_id=clean_id,
                         surface=surface,
                         field_key=key,

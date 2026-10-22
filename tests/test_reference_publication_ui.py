@@ -1,16 +1,21 @@
-"""UI « Publication publique » par référence (lot P4) — tests HTTP.
+"""UI « Publication publique » par référence COMMERCIALE — tests HTTP.
 
-Couverture (brief P4) :
-- GET : la matrice de chaque carte référence reflète la politique EXISTANTE
+v1.2.0 : la matrice (lot P4 d'origine) a déménagé sur les cartes de la fenêtre
+/products/commercial-references ; la politique vit sur la COMMERCIALE (chaque
+article créé par ``ReferenceRepository.add`` auto-crée la sienne au même code).
+
+Couverture :
+- GET : la matrice de chaque carte commerciale reflète la politique EXISTANTE
   (cases cochées/décochées), les champs ``sensitive`` sont rendus verrouillés
   (« Toujours interne », jamais un input soumis), et les champs personnalisés
-  listés sont ceux APPLICABLES à LA référence (global + sous-ensemble parent +
-  la référence elle-même) — pas ceux d'une autre référence, pas les inactifs.
+  listés sont ceux APPLICABLES à LA commerciale (union des articles liés :
+  global + sous-ensemble parent + l'article lui-même) — pas ceux d'une autre,
+  pas les inactifs.
 - POST heureux : les DEUX surfaces sont remplacées dans le même POST, la
-  relecture est conforme, le journal produit ``reference_publication_updated``
-  est émis.
+  relecture est conforme, le journal produit
+  ``commercial_reference_publication_updated`` est émis.
 - SEC-1 rejoué au niveau HTTP : 3 POST forgés (clé ``commentaire``, clé
-  inconnue, ``custom:<id>`` d'une autre référence) sont REFUSÉS via TestClient
+  inconnue, ``custom:<id>`` d'une autre commerciale) sont REFUSÉS via TestClient
   et la politique reste STRICTEMENT inchangée en base (message propre, pas de 500).
 - Permission : sans ``produits.modifier`` → 403, politique intacte.
 - Aperçu (§20) : pour une politique donnée, le panneau « Fiche publique » du
@@ -128,6 +133,10 @@ def _seed(factory) -> dict:
             "ref_a_id": ref_a["id"],
             "ref_b_id": ref_b["id"],
             "ref_c_id": ref_c["id"],
+            # v1.2.0 : commerciales auto-créées au même code par ``refs.add``.
+            "com_a_id": ref_a["commercial_reference_id"],
+            "com_b_id": ref_b["commercial_reference_id"],
+            "com_c_id": ref_c["commercial_reference_id"],
             "global_field_id": f_global.id,
             "inactive_field_id": f_inactive.id,
             "cat_a_field_id": f_cat_a.id,
@@ -151,25 +160,24 @@ def _csrf(client, path: str = "/admin") -> str:
     return re.search(r'name="csrf_token"\s+value="([^"]+)"', page.text).group(1)
 
 
-def _attributes_page(client, seed) -> str:
-    page = client.get(
-        "/products/attributes",
-        params={"product_family_id": seed["family_id"], "category_id": seed["category_a_id"]},
-    )
+def _window_page(client) -> str:
+    page = client.get("/products/commercial-references")
     assert page.status_code == 200, page.text
     return page.text
 
 
-def _publication_form(html: str, reference_id: int) -> str:
-    """Bloc du formulaire « Publication publique » de LA référence demandée."""
+def _publication_form(html: str, commercial_id: int) -> str:
+    """Bloc du formulaire « Publication publique » de LA commerciale demandée."""
     for match in re.finditer(
-        r'<form method="post" action="/products/references/publication".*?</form>',
+        r'<form method="post" action="/products/commercial-references/publication".*?</form>',
         html,
         re.DOTALL,
     ):
-        if f'name="reference_id" value="{reference_id}"' in match.group(0):
+        if f'name="commercial_id" value="{commercial_id}"' in match.group(0):
             return match.group(0)
-    raise AssertionError(f"Formulaire de publication introuvable pour la référence {reference_id}.")
+    raise AssertionError(
+        f"Formulaire de publication introuvable pour la commerciale {commercial_id}."
+    )
 
 
 def _checkbox(form_html: str, input_name: str, key: str) -> str | None:
@@ -191,36 +199,35 @@ def _preview_keys(html: str, surface: str, reference_id: int) -> list[str]:
     return re.findall(r'data-pub-key="([^"]+)"', match.group(0))
 
 
-def _policy(factory, reference_id: int) -> dict[str, list[str]]:
-    from app.domain.repositories import ReferencePublicationRepository
+def _policy(factory, commercial_id: int) -> dict[str, list[str]]:
+    from app.domain.repositories import CommercialReferencePublicationRepository
 
     db = factory()
     try:
-        return ReferencePublicationRepository(db).policy(reference_id)
+        return CommercialReferencePublicationRepository(db).policy(commercial_id)
     finally:
         db.close()
 
 
-def _set_policy(factory, reference_id: int, surface: str, keys: list[str]) -> None:
-    from app.domain.repositories import ReferencePublicationRepository
+def _set_policy(factory, commercial_id: int, surface: str, keys: list[str]) -> None:
+    from app.domain.repositories import CommercialReferencePublicationRepository
 
     db = factory()
     try:
-        ReferencePublicationRepository(db).replace_surface(reference_id, surface, keys, None)
+        CommercialReferencePublicationRepository(db).replace_surface(
+            commercial_id, surface, keys, None
+        )
         db.commit()
     finally:
         db.close()
 
 
-def _post_publication(client, seed, reference_id: int, sheet: list[str], bundle: list[str], *, csrf_path: str = "/admin"):
+def _post_publication(client, seed, commercial_id: int, sheet: list[str], bundle: list[str], *, csrf_path: str = "/admin"):
     return client.post(
-        "/products/references/publication",
+        "/products/commercial-references/publication",
         data={
             "csrf_token": _csrf(client, csrf_path),
-            "redirect_to": "/products/attributes",
-            "product_family_id": str(seed["family_id"]),
-            "category_id": str(seed["category_a_id"]),
-            "reference_id": str(reference_id),
+            "commercial_id": str(commercial_id),
             "sheet_field[]": sheet,
             "bundle_field[]": bundle,
         },
@@ -237,11 +244,11 @@ def test_matrix_reflects_existing_policy(client, factory):
     seed = _seed(factory)
     # Politique explicite : « statut » publié sur la fiche, « client » dans les
     # bundles — ni l'un ni l'autre sur l'autre surface.
-    _set_policy(factory, seed["ref_a_id"], "product_sheet", ["serial", "statut"])
-    _set_policy(factory, seed["ref_a_id"], "bundle", ["product_serial", "client"])
+    _set_policy(factory, seed["com_a_id"], "product_sheet", ["serial", "statut"])
+    _set_policy(factory, seed["com_a_id"], "bundle", ["product_serial", "client"])
     _login(client)
 
-    form = _publication_form(_attributes_page(client, seed), seed["ref_a_id"])
+    form = _publication_form(_window_page(client), seed["com_a_id"])
     assert "checked" in _checkbox(form, "sheet_field", "statut")
     assert "checked" not in _checkbox(form, "sheet_field", "date_fab")
     assert "checked" in _checkbox(form, "bundle_field", "client")
@@ -254,7 +261,7 @@ def test_matrix_locks_sensitive_fields_and_never_submits_them(client, factory):
     seed = _seed(factory)
     _login(client)
 
-    form = _publication_form(_attributes_page(client, seed), seed["ref_a_id"])
+    form = _publication_form(_window_page(client), seed["com_a_id"])
     # ``commentaire`` (sensitive, deny-list absolue) : verrou affiché, AUCUN input.
     assert "Toujours interne" in form
     assert _checkbox(form, "sheet_field", "commentaire") is None
@@ -265,9 +272,9 @@ def test_matrix_locks_sensitive_fields_and_never_submits_them(client, factory):
 def test_matrix_lists_only_custom_fields_applicable_to_the_reference(client, factory):
     seed = _seed(factory)
     _login(client)
-    html = _attributes_page(client, seed)
+    html = _window_page(client)
 
-    form_a = _publication_form(html, seed["ref_a_id"])
+    form_a = _publication_form(html, seed["com_a_id"])
     for field_id in (seed["global_field_id"], seed["cat_a_field_id"], seed["ref_a_field_id"]):
         assert f'value="custom:{field_id}"' in form_a, f"custom:{field_id} attendu sur la référence A"
     # Ni le champ d'une AUTRE référence, ni le champ global inactif.
@@ -275,7 +282,7 @@ def test_matrix_lists_only_custom_fields_applicable_to_the_reference(client, fac
     assert f'value="custom:{seed["inactive_field_id"]}"' not in form_a
 
     # La référence B (même sous-ensemble) n'hérite PAS du champ propre à A.
-    form_b = _publication_form(html, seed["ref_b_id"])
+    form_b = _publication_form(html, seed["com_b_id"])
     assert f'value="custom:{seed["ref_a_field_id"]}"' not in form_b
     assert f'value="custom:{seed["global_field_id"]}"' in form_b
 
@@ -291,10 +298,10 @@ def test_post_replaces_both_surfaces_and_logs(client, factory):
 
     sheet = ["serial", "statut", "reference_code", f"custom:{seed['global_field_id']}"]
     bundle = ["product_serial", "date_fab", f"custom:{seed['cat_a_field_id']}"]
-    resp = _post_publication(client, seed, seed["ref_a_id"], sheet, bundle)
+    resp = _post_publication(client, seed, seed["com_a_id"], sheet, bundle)
     assert resp.status_code == 303, resp.text
 
-    policy = _policy(factory, seed["ref_a_id"])
+    policy = _policy(factory, seed["com_a_id"])
     assert policy["product_sheet"] == sheet
     assert policy["bundle"] == bundle
 
@@ -305,7 +312,7 @@ def test_post_replaces_both_surfaces_and_logs(client, factory):
         actions = [
             row.action
             for row in db.query(ProductLog).order_by(ProductLog.id.asc()).all()
-            if row.action == "reference_publication_updated"
+            if row.action == "commercial_reference_publication_updated"
         ]
     finally:
         db.close()
@@ -329,15 +336,15 @@ def test_forged_post_is_refused_and_changes_nothing(client, factory, forged_key_
         "foreign_custom": f"custom:{seed['ref_c_field_id']}",
     }[forged_key_name]
     _login(client)
-    before = _policy(factory, seed["ref_a_id"])
+    before = _policy(factory, seed["com_a_id"])
 
     resp = _post_publication(
-        client, seed, seed["ref_a_id"], ["serial", forged_key], ["product_serial"]
+        client, seed, seed["com_a_id"], ["serial", forged_key], ["product_serial"]
     )
     # Message propre (redirection avec msg), jamais un 500.
     assert resp.status_code == 303, resp.text
     assert "refus" in resp.headers["location"].lower()
-    assert _policy(factory, seed["ref_a_id"]) == before
+    assert _policy(factory, seed["com_a_id"]) == before
 
 
 def test_forged_bundle_surface_is_refused_atomically_with_sheet(client, factory):
@@ -345,13 +352,13 @@ def test_forged_bundle_surface_is_refused_atomically_with_sheet(client, factory)
     (rollback des deux surfaces : le POST est atomique)."""
     seed = _seed(factory)
     _login(client)
-    before = _policy(factory, seed["ref_a_id"])
+    before = _policy(factory, seed["com_a_id"])
 
     resp = _post_publication(
-        client, seed, seed["ref_a_id"], ["serial", "statut"], ["product_serial", "commentaire"]
+        client, seed, seed["com_a_id"], ["serial", "statut"], ["product_serial", "commentaire"]
     )
     assert resp.status_code == 303, resp.text
-    assert _policy(factory, seed["ref_a_id"]) == before
+    assert _policy(factory, seed["com_a_id"]) == before
 
 
 # ---------------------------------------------------------------------------
@@ -362,21 +369,17 @@ def test_forged_bundle_surface_is_refused_atomically_with_sheet(client, factory)
 def test_post_requires_produits_modifier(client, factory):
     seed = _seed(factory)
     _login(client, "pub_oper")
-    before = _policy(factory, seed["ref_a_id"])
+    before = _policy(factory, seed["com_a_id"])
 
-    resp = _post_publication(client, seed, seed["ref_a_id"], ["serial", "statut"], ["product_serial"])
+    resp = _post_publication(client, seed, seed["com_a_id"], ["serial", "statut"], ["product_serial"])
     assert resp.status_code == 403, resp.text
-    assert _policy(factory, seed["ref_a_id"]) == before
+    assert _policy(factory, seed["com_a_id"]) == before
 
 
 def test_get_requires_produits_modifier(client, factory):
-    seed = _seed(factory)
+    _seed(factory)
     _login(client, "pub_oper")
-    page = client.get(
-        "/products/attributes",
-        params={"product_family_id": seed["family_id"], "category_id": seed["category_a_id"]},
-        follow_redirects=False,
-    )
+    page = client.get("/products/commercial-references", follow_redirects=False)
     assert page.status_code == 403
 
 
@@ -419,12 +422,12 @@ def _expected_sheet_panel_keys(policy_sheet: list[str], applicable_ids: set[int]
 def test_sheet_preview_matches_sheet_publication_plan(client, factory, policy_sheet):
     seed = _seed(factory)
     policy = [*policy_sheet, f"custom:{seed['global_field_id']}"]
-    _set_policy(factory, seed["ref_a_id"], "product_sheet", policy)
+    _set_policy(factory, seed["com_a_id"], "product_sheet", policy)
     _login(client)
 
-    html = _attributes_page(client, seed)
+    html = _window_page(client)
     applicable = {seed["global_field_id"], seed["cat_a_field_id"], seed["ref_a_field_id"]}
-    assert _preview_keys(html, "sheet", seed["ref_a_id"]) == _expected_sheet_panel_keys(
+    assert _preview_keys(html, "sheet", seed["com_a_id"]) == _expected_sheet_panel_keys(
         policy, applicable
     )
 
@@ -435,14 +438,14 @@ def test_bundle_preview_shows_effectively_publishable_keys_with_canonical_order(
     # CANONIQUE de PUBLIC_BUNDLE_FIELDS (même construction que visible_fields).
     _set_policy(
         factory,
-        seed["ref_a_id"],
+        seed["com_a_id"],
         "bundle",
         ["client", "product_serial", f"custom:{seed['global_field_id']}", "statut"],
     )
     _login(client)
 
-    html = _attributes_page(client, seed)
-    assert _preview_keys(html, "bundle", seed["ref_a_id"]) == [
+    html = _window_page(client)
+    assert _preview_keys(html, "bundle", seed["com_a_id"]) == [
         "product_serial",
         "statut",
         "client",
@@ -459,18 +462,20 @@ def test_matrix_checkable_keys_equal_server_whitelist(client, factory):
     """Chaque clé de la liste blanche serveur a sa case (ou son champ caché
     ``required``) dans le formulaire, et le formulaire n'invente AUCUNE clé fixe
     hors liste blanche — la matrice et ``replace_surface`` ne peuvent pas dériver."""
-    from app.domain.repositories import ReferencePublicationRepository
+    from app.domain.repositories import CommercialReferencePublicationRepository
 
     seed = _seed(factory)
     _login(client)
-    form = _publication_form(_attributes_page(client, seed), seed["ref_a_id"])
+    form = _publication_form(_window_page(client), seed["com_a_id"])
 
     for input_name, surface in (("sheet_field", "product_sheet"), ("bundle_field", "bundle")):
         rendered = set(
             re.findall(rf'name="{input_name}\[\]" value="([^"]+)"', form)
         )
         fixed_rendered = {key for key in rendered if not key.startswith("custom:")}
-        assert fixed_rendered == ReferencePublicationRepository.publishable_field_keys(surface)
+        assert fixed_rendered == CommercialReferencePublicationRepository.publishable_field_keys(
+            surface
+        )
 
 
 def test_matrix_pairs_reference_identity_on_single_rows():

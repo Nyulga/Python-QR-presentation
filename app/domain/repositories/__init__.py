@@ -22,6 +22,10 @@ from app.domain.repositories.base import (
 from app.domain.repositories.category import CategoryRepository
 from app.domain.repositories.client import ClientRepository
 from app.domain.repositories.delivery_note import DeliveryNoteRepository
+from app.domain.repositories.commercial_reference import CommercialReferenceRepository
+from app.domain.repositories.commercial_reference_publication import (
+    CommercialReferencePublicationRepository,
+)
 from app.domain.repositories.nameplate import NameplateRepository
 from app.domain.repositories.reference import ReferenceRepository
 from app.domain.repositories.reference_publication import (
@@ -69,6 +73,8 @@ __all__ = [
     "AppSettingRepository",
     "CategoryRepository",
     "ClientRepository",
+    "CommercialReferencePublicationRepository",
+    "CommercialReferenceRepository",
     "DeliveryNoteRepository",
     "DocumentCounterRepository",
     "ErrorLogRepository",

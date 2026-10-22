@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -75,6 +76,7 @@ def _seed_user_category_and_field(session_factory):
             sous_ensemble_id=category.id,
             code="A09REF",
             designation="Capteur A09 standard",
+            commercial_reference_id=commercial_ref_id(db, "A09REF"),
             is_active=True,
         )
         db.add(reference)

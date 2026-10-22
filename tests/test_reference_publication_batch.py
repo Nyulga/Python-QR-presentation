@@ -57,6 +57,10 @@ def test_batch_aligne_sur_l_unitaire(db_session):
     ref_c = _make_reference(db_session, category_id, "REF-C")
     repo.replace_surface(ref_a["id"], "bundle", ["product_serial", "statut"], None)
     repo.replace_surface(ref_b["id"], "bundle", [], None)
+    # v1.2.0 : la création d'un ARTICLE ne pose plus de politique article (les
+    # défauts §17 naissent sur la COMMERCIALE) — la 3e situation « défauts »
+    # est posée explicitement pour garder la couverture du repo de base.
+    repo.create_default_policy(ref_c["id"])
 
     result = repo.allowed_fields_by_reference(
         [ref_a["id"], ref_b["id"], ref_c["id"]], "bundle"
@@ -77,6 +81,9 @@ def test_batch_id_inconnu_jeu_minimal_sur_et_journal(db_session, spy_system_even
     _, category_id = _make_catalog(db_session)
     repo = ReferencePublicationRepository(db_session)
     ref = _make_reference(db_session, category_id, "REF-A")
+    # v1.2.0 : défauts posés explicitement (ils naissent sur la COMMERCIALE à
+    # la création — le repo article reste testé pour lui-même).
+    repo.create_default_policy(ref["id"])
 
     result = repo.allowed_fields_by_reference([ref["id"], 99_999], "bundle")
 

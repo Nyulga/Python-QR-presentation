@@ -199,3 +199,27 @@ def db_session(sqlite_session_factory):
     session = sqlite_session_factory()
     yield session
     session.close()
+
+
+def commercial_ref_id(db, code: str, designation: str = "") -> int:
+    """Id d'une référence COMMERCIALE au ``code`` donné (créée si absente).
+
+    v1.2.0 : ``product_references.commercial_reference_id`` est NOT NULL — les
+    tests qui construisent ``Reference(...)`` directement (sans passer par
+    ``ReferenceRepository.add``, qui auto-crée la commerciale) fournissent le
+    lien via cette aide partagée. Réutilise une commerciale existante au même
+    code (unicité du catalogue commercial).
+    """
+    from sqlalchemy import select
+
+    from app.domain.models import CommercialReference
+
+    existing = db.scalar(
+        select(CommercialReference).where(CommercialReference.code == str(code))
+    )
+    if existing is not None:
+        return int(existing.id)
+    commercial = CommercialReference(code=str(code), designation=str(designation or ""))
+    db.add(commercial)
+    db.flush()
+    return int(commercial.id)

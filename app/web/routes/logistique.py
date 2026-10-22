@@ -43,6 +43,7 @@ from app.domain.repositories import (
 )
 from app.domain.shipping_eligibility import preparer_expedition
 
+from app.application.commercial_reference_labels import attach_commercial_reference_labels
 from app.application.reference_labels import attach_reference_labels
 from app.web.routes.access_control import require_web_user
 from app.web.routes.routing import filter_int, redirect_to
@@ -298,7 +299,11 @@ async def logistique_delivery_note_create(request: Request, db: Session = Depend
     note_fields = logistique_displayed_custom_fields(db)
     field_ids = [int(f["id"]) for f in note_fields]
     rows_by_serial = {row["serial"]: row for row in products.active_by_serials(all_serials)}
-    attach_reference_labels(db, list(rows_by_serial.values()))
+    # v1.2.0 : la packing list / le bon de livraison sont des surfaces PUBLIQUES —
+    # les colonnes Réf/Désignation de l'instantané portent l'identité de la
+    # référence COMMERCIALE (produit → article → commerciale). Les tableaux
+    # internes de la page (liste logistique) restent ARTICLE.
+    attach_commercial_reference_labels(db, list(rows_by_serial.values()))
     entries: list[dict[str, object]] = []
     for serial in all_serials:
         row = rows_by_serial.get(serial)

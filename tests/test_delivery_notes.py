@@ -19,6 +19,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.config import get_settings
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -290,7 +291,8 @@ def test_batch_specific_fields_surface_when_filtered_by_reference(client, factor
         cat = Category(nom="Tête T4")
         db.add(cat)
         db.flush()
-        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True)
+        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True,
+                        commercial_reference_id=commercial_ref_id(db, "TP458N"))
         db.add(ref)
         db.flush()
         logi_field = ProductCustomField(
@@ -342,7 +344,8 @@ def test_logistique_specific_fields_prerendered_and_tagged_for_live(client, fact
         cat = Category(nom="Tête T4")
         db.add(cat)
         db.flush()
-        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True)
+        ref = Reference(sous_ensemble_id=cat.id, code="TP458N", designation="LED", is_active=True,
+                        commercial_reference_id=commercial_ref_id(db, "TP458N"))
         db.add(ref)
         db.flush()
         field = ProductCustomField(

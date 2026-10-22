@@ -257,10 +257,10 @@
             {%- set inactive_count = sub_refs | rejectattr('is_active') | list | length -%}
             <div class="isp-sep"></div>
             <div class="isp-head">
-              <span class="isp-head__title">{{ ui_edit("attributes.references_title", "Références") }} <span style="font-weight:600;color:var(--isp-muted2)">(versions)</span></span>
+              <span class="isp-head__title">{{ ui_edit("attributes.references_title", "Références article") }} <span style="font-weight:600;color:var(--isp-muted2)">(versions)</span></span>
               <span class="isp-pill isp-pill--ref">{{ ui_edit("rules.scope_reference", "Par référence") }}</span>
             </div>
-            <p class="isp-hint">{{ ui_help("attributes.references_hint", "Chaque référence = un code + sa désignation, avec ses propres informations spécifiques. Clique une carte pour la voir dans l'aperçu.") }}</p>
+            <p class="isp-hint">{{ ui_help("attributes.references_hint", "Chaque référence article = un code + sa désignation internes, avec ses propres informations spécifiques, et pointe vers SA référence commerciale (identité publique). Clique une carte pour la voir dans l'aperçu.") }}</p>
 
             <form method="post" action="/products/references" class="isp-newref">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -268,10 +268,18 @@
               <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
               <input type="hidden" name="reference_category_id" value="{{ selected_subset_id }}">
               <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
-              <div class="isp-newref__title">+ {{ ui_text("attributes.new_reference", "Nouvelle référence") }}</div>
+              <div class="isp-newref__title">+ {{ ui_text("attributes.new_reference", "Nouvelle référence article") }}</div>
               <div class="isp-newref__row">
                 <input class="isp-refinput mono" name="new_reference_code" maxlength="80" placeholder="{{ ui_text('attributes.add_reference_code', 'Code (ex : TPN452)') }}">
                 <input class="isp-refinput" name="new_reference_designation" maxlength="255" placeholder="{{ ui_text('attributes.add_reference_designation', 'Désignation (ex : TÊTE T4 CCT HF)') }}">
+                {# v1.2.0 : lien commercial OBLIGATOIRE — vide = auto-création
+                   d'une commerciale au même code (comportement migration). #}
+                <select class="isp-refinput" name="new_reference_commercial_id" aria-label="{{ ui_text('attributes.commercial_reference', 'Référence commerciale') }}">
+                  <option value="">{{ ui_text("attributes.commercial_auto", "Réf. commerciale : créer au même code") }}</option>
+                  {% for com in commercial_catalog if com.is_active %}
+                    <option value="{{ com.id }}">{{ com.code }}{% if com.designation %} — {{ com.designation }}{% endif %}</option>
+                  {% endfor %}
+                </select>
                 <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit">{{ ui_edit("attributes.add_reference", "Ajouter la référence") }}</button>
               </div>
             </form>
@@ -308,6 +316,17 @@
                   <input class="isp-refdesig" form="refrename-{{ ref.id }}" name="reference_designation_{{ ref.id }}" value="{{ ref.designation }}" maxlength="255" placeholder="{{ ui_text('attributes.reference_designation_ph', 'Désignation…') }}" aria-label="{{ ui_text('attributes.reference_designation_aria', 'Désignation') }}">
                   {% if not ref.is_active %}<span class="isp-refbadge-off">{{ ui_text("attributes.reference_inactive", "DÉSACTIVÉE") }}</span>{% endif %}
                   <button type="button" class="isp-refcount-chip" data-isp-ref-toggle>{{ rfields | length }} info <span class="material-symbols-rounded" aria-hidden="true">expand_more</span></button>
+                </div>
+                {# v1.2.0 : lien OBLIGATOIRE vers la référence commerciale (identité
+                   publique). Catalogue actif + la commerciale liée même inactive
+                   (sinon le formulaire perdrait le lien courant). #}
+                <div style="display:flex;align-items:center;gap:8px;margin:6px 0 2px;flex-wrap:wrap">
+                  <span class="isp-reffields__label" style="margin:0">{{ ui_text("attributes.commercial_reference", "Référence commerciale") }} :</span>
+                  <select form="refrename-{{ ref.id }}" name="reference_commercial_id_{{ ref.id }}" required aria-label="{{ ui_text('attributes.commercial_reference', 'Référence commerciale') }}" style="background:var(--isp-input);border:1px solid var(--isp-border);border-radius:9px;padding:6px 10px">
+                    {% for com in commercial_catalog if com.is_active or com.id == ref.commercial_reference_id %}
+                      <option value="{{ com.id }}"{% if com.id == ref.commercial_reference_id %} selected{% endif %}>{{ com.code }}{% if com.designation %} — {{ com.designation }}{% endif %}{% if not com.is_active %} ({{ ui_text("attributes.reference_deactivated", "Désactivée") }}){% endif %}</option>
+                    {% endfor %}
+                  </select>
                 </div>
                 <div class="isp-refcard__body" data-isp-ref-body{% if not rfields %} hidden{% endif %}>
                   {# Un seul formulaire par référence : édite ses informations (libellé,
@@ -391,112 +410,10 @@
                     </div>
                   </form>
 
-                  {# ═══ #6 Plaque signalétique — specs « Conformité » (par référence) ═══ #}
-                  <div class="isp-sep" style="margin:16px 0 10px"></div>
-                  <form method="post" action="/products/references/nameplate" data-nameplate-form>
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="redirect_to" value="/products/attributes">
-                    <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
-                    <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
-                    <input type="hidden" name="reference_id" value="{{ ref.id }}">
-
-                    <div class="isp-reffields__label" style="margin-bottom:8px">{{ ui_text("nameplate.reference_specs_label", "Plaque signalétique — Conformité (fiche publique) :") }}</div>
-                    <div class="isp-optlist" data-nameplate-rows>
-                      {% for spec in nameplate_specs_by_reference.get(ref.id, []) %}
-                        <div class="isp-optrow" data-nameplate-row>
-                          <input class="isp-optinput" name="spec_label[]" value="{{ spec.label }}" maxlength="80" placeholder="{{ ui_text('nameplate.spec_label_ph', 'Libellé (ex : Alimentation)') }}" style="max-width:180px">
-                          <input class="isp-optinput" name="spec_value[]" value="{{ spec.value }}" maxlength="255" placeholder="{{ ui_text('nameplate.spec_value_ph', 'Valeur (ex : 230 V ~ 50 Hz)') }}">
-                          <button type="button" class="isp-pill-x" data-nameplate-remove aria-label="{{ ui_text('catalog.delete_button', 'Supprimer') }}">×</button>
-                        </div>
-                      {% endfor %}
-                    </div>
-                    <div class="isp-optadd">
-                      <button type="button" class="isp-btn isp-btn--dashed isp-btn--sm" data-nameplate-add>+ {{ ui_text("nameplate.add_spec", "ligne de spécification") }}</button>
-                    </div>
-                    <p class="isp-opt-hint">{{ ui_help("nameplate.spec_hint", "Ex : Alimentation, Puissance, Classe électrique, Indice IP. Aucune ligne = section Conformité masquée sur la fiche publique.") }}</p>
-                    <div class="isp-editactions">
-                      <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit">{{ ui_edit('nameplate.save_specs', 'Enregistrer les specs plaque') }}</button>
-                    </div>
-                  </form>
-
-                  {# ═══ Publication publique de cette référence (lot P4, §20-21) ═══
-                     Matrice construite CÔTÉ SERVEUR (listes blanches + politique de
-                     LA référence) ; l'aperçu est résolu par sheet_publication_plan —
-                     le même résolveur que la sync, jamais une copie. #}
-                  {%- set pub = publication_by_reference.get(ref.id) -%}
-                  {% if pub %}
-                  <div class="isp-sep" style="margin:16px 0 10px"></div>
-                  <form method="post" action="/products/references/publication" data-pub-form>
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="redirect_to" value="/products/attributes">
-                    <input type="hidden" name="product_family_id" value="{{ selected_subset.family_id or '' }}">
-                    <input type="hidden" name="category_id" value="{{ selected_subset_id }}">
-                    <input type="hidden" name="reference_id" value="{{ ref.id }}">
-
-                    <div class="isp-reffields__label" style="margin-bottom:4px">{{ ui_text("publication.section_title", "Publication publique de cette référence :") }}</div>
-                    <p class="isp-opt-hint" style="margin:0 0 8px">{{ ui_help("publication.section_hint", "Coche ce que cette référence rend visible sur la fiche publique (QR) et dans les bundles. Tout le reste est « Interne uniquement ».") }}</p>
-
-                    <div style="overflow-x:auto">
-                      <table data-pub-matrix style="width:100%;border-collapse:collapse;font-size:.92em">
-                        <thead>
-                          <tr style="color:var(--isp-muted2)">
-                            <th style="text-align:left;padding:4px 8px;font-weight:600">{{ ui_text("publication.col_data", "Donnée") }}</th>
-                            <th style="text-align:center;padding:4px 8px;font-weight:600">{{ ui_text("publication.col_sheet", "Visible sur la fiche publique") }}</th>
-                            <th style="text-align:center;padding:4px 8px;font-weight:600">{{ ui_text("publication.col_bundle", "Visible dans les bundles") }}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {% for row in pub.rows %}
-                          <tr style="border-top:1px solid var(--isp-border)">
-                            <td style="padding:3px 8px">{{ row.label }}{% if row.is_custom %} <span class="isp-optcount">· {{ ui_text("publication.custom_tag", "champ personnalisé") }}</span>{% endif %}</td>
-                            {% for cell, input_name in ((row.sheet, 'sheet_field[]'), (row.bundle, 'bundle_field[]')) %}
-                            <td style="text-align:center;padding:3px 8px">
-                              {% if cell is none %}
-                                <span class="isp-optcount" title="{{ ui_text('publication.not_applicable_title', 'Cette donnée n existe pas sur cette surface') }}">{{ ui_text("publication.not_applicable", "N/A") }}</span>
-                              {% elif cell.locked %}
-                                <span data-pub-locked title="{{ ui_text('publication.locked_title', 'Donnée sensible : jamais publiée, refusée par le serveur') }}">🔒 {{ ui_text("publication.locked", "Toujours interne") }}</span>
-                              {% elif cell.required %}
-                                <input type="checkbox" checked disabled title="{{ ui_text('publication.required_title', 'Identité du produit : toujours publiée') }}">
-                                <input type="hidden" name="{{ input_name }}" value="{{ cell.key }}">
-                              {% else %}
-                                <input type="checkbox" name="{{ input_name }}" value="{{ cell.key }}"{% if cell.checked %} checked{% endif %} aria-label="{{ row.label }}">
-                              {% endif %}
-                            </td>
-                            {% endfor %}
-                          </tr>
-                          {% endfor %}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div class="isp-editactions">
-                      <button class="isp-btn isp-btn--gold isp-btn--sm" type="submit">{{ ui_edit('publication.save', 'Enregistrer la publication publique') }}</button>
-                    </div>
-                  </form>
-
-                  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
-                    <div style="flex:1;min-width:190px;border:1px solid var(--isp-border);border-radius:9px;padding:8px 11px" data-pub-preview="sheet" data-reference="{{ ref.id }}">
-                      <div class="isp-reffields__label" style="margin-bottom:6px">{{ ui_text("publication.preview_sheet_title", "Aperçu — Fiche publique (QR)") }}</div>
-                      <ul style="margin:0;padding-left:18px">
-                        {% for item in pub.preview_sheet %}
-                          <li data-pub-key="{{ item.key }}">{{ item.label }}</li>
-                        {% else %}
-                          <li class="isp-optcount">{{ ui_text("publication.preview_empty", "Aucune donnée publiée — tout est interne uniquement.") }}</li>
-                        {% endfor %}
-                      </ul>
-                    </div>
-                    <div style="flex:1;min-width:190px;border:1px solid var(--isp-border);border-radius:9px;padding:8px 11px" data-pub-preview="bundle" data-reference="{{ ref.id }}">
-                      <div class="isp-reffields__label" style="margin-bottom:6px">{{ ui_text("publication.preview_bundle_title", "Aperçu — Bundle") }}</div>
-                      <ul style="margin:0;padding-left:18px">
-                        {% for item in pub.preview_bundle %}
-                          <li data-pub-key="{{ item.key }}">{{ item.label }}</li>
-                        {% else %}
-                          <li class="isp-optcount">{{ ui_text("publication.preview_empty", "Aucune donnée publiée — tout est interne uniquement.") }}</li>
-                        {% endfor %}
-                      </ul>
-                    </div>
-                  </div>
-                  <p class="isp-opt-hint" style="margin-top:6px">{{ ui_help("publication.preview_hint", "L'aperçu montre ce que cette référence publie avec la configuration ENREGISTRÉE — enregistre la matrice pour le mettre à jour.") }}</p>
-                  {% endif %}
+                  {# v1.2.0 : les sections « Plaque signalétique » et « Publication
+                     publique » ont déménagé sur la carte de la référence COMMERCIALE
+                     (fenêtre /products/commercial-references). La carte article
+                     reste 100 % interne. #}
                 </div>
                 <div class="isp-refcard__foot">
                   {% if ref.id == selected_reference_id %}

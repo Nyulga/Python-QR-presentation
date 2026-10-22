@@ -14,6 +14,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.config import get_settings
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -77,6 +78,7 @@ def _seed(factory):
             family_id=family.id,
             code="REF-001",
             designation="Variante lumineuse",
+            commercial_reference_id=commercial_ref_id(db, "REF-001"),
             is_active=True,
             sort_order=1,
         )

@@ -44,6 +44,7 @@ class ReferenceRepository:
             "family_id": ref.family_id,
             "code": ref.code,
             "designation": ref.designation or "",
+            "commercial_reference_id": ref.commercial_reference_id,
             "is_active": bool(ref.is_active),
             "sort_order": ref.sort_order,
         }
@@ -116,13 +117,21 @@ class ReferenceRepository:
         code: str,
         designation: str = "",
         family_id: int | None = None,
+        commercial_reference_id: int | None = None,
     ) -> dict[str, Any] | None:
-        """Crée une référence sous un sous-ensemble.
+        """Crée une référence ARTICLE sous un sous-ensemble.
 
         Le ``code`` est unique dans tout le catalogue : un doublon renvoie
         ``None`` (création refusée, pas d'écrasement silencieux). ``family_id``
         est déduit du sous-ensemble s'il n'est pas fourni (lien explicite vers le
         produit/famille demandé au niveau catalogue).
+
+        v1.2.0 : tout article pointe OBLIGATOIREMENT vers une référence
+        COMMERCIALE. ``commercial_reference_id`` absent/inconnu → auto-création
+        (ou réutilisation) d'une commerciale au MÊME code (comportement du seed
+        de la migration 0026). La politique de publication par défaut (§17)
+        naît avec la COMMERCIALE (``CommercialReferenceRepository.add``), plus
+        avec l'article — les surfaces publiques suivent la commerciale.
 
         Renvoie la référence créée (dict), ou ``None`` si entrée vide/doublon.
         """
@@ -137,32 +146,47 @@ class ReferenceRepository:
             if family_id
             else self.db.scalar(select(Category.family_id).where(Category.id == clean_sous))
         )
+        # Import différé : le package ``repositories`` importe ce module avant
+        # les modules commerciaux (ordre d'initialisation).
+        from app.domain.repositories.commercial_reference import (
+            CommercialReferenceRepository,
+        )
+
+        commercials = CommercialReferenceRepository(self.db)
+        commercial = commercials.by_id(commercial_reference_id)
+        if commercial is None:
+            commercial = commercials.get_or_create(
+                clean_code, str(designation or "").strip()[:255]
+            )
+        if commercial is None:
+            return None
         ref = Reference(
             sous_ensemble_id=clean_sous,
             family_id=resolved_family,
             code=clean_code,
             designation=str(designation or "").strip()[:255],
+            commercial_reference_id=int(commercial["id"]),
         )
         self.db.add(ref)
         self.db.flush()
-        # Gouvernance publication (lot P1) : toute référence naît avec sa
-        # politique de publication EXPLICITE (lignes en base, §17) — les
-        # références antérieures ont reçu la leur par la migration 0025.
-        # Import différé : le package ``repositories`` importe ce module avant
-        # ``reference_publication`` (ordre d'initialisation).
-        from app.domain.repositories.reference_publication import (
-            ReferencePublicationRepository,
-        )
-
-        ReferencePublicationRepository(self.db).create_default_policy(ref.id)
         return self._to_dict(ref)
 
-    def update(self, reference_id: int, code: str, designation: str) -> bool:
-        """Renomme/édite une référence (code + désignation).
+    def update(
+        self,
+        reference_id: int,
+        code: str,
+        designation: str,
+        commercial_reference_id: int | None = None,
+    ) -> bool:
+        """Renomme/édite une référence (code + désignation [+ lien commercial]).
 
         Un ``code`` déjà porté par une AUTRE référence fait échouer (``False``)
         pour préserver l'unicité globale. La propagation de la désignation sur les
         produits rattachés est câblée dans un lot ultérieur (affectation).
+
+        v1.2.0 : ``commercial_reference_id`` (optionnel) re-lie l'article à une
+        AUTRE commerciale EXISTANTE ; ``None``/0 = lien inchangé (le lien est
+        obligatoire, il ne peut jamais être vidé). Un id inconnu fait échouer.
         """
         ref = self.db.get(Reference, int(reference_id or 0))
         if ref is None:
@@ -177,6 +201,17 @@ class ReferenceRepository:
         )
         if duplicate:
             return False
+        if commercial_reference_id:
+            from app.domain.repositories.commercial_reference import (
+                CommercialReferenceRepository,
+            )
+
+            commercial = CommercialReferenceRepository(self.db).by_id(
+                int(commercial_reference_id)
+            )
+            if commercial is None:
+                return False
+            ref.commercial_reference_id = int(commercial["id"])
         ref.code = clean_code
         ref.designation = str(designation or "").strip()[:255]
         ref.updated_at = utc_now()

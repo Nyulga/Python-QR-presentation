@@ -12,7 +12,7 @@ from app.application.settings.clients import enregistrer_client
 from app.application.settings.fiche_publique import (
     enregistrer_assets_fiche_publique,
     enregistrer_identite_plaque,
-    enregistrer_specs_plaque_reference,
+    enregistrer_specs_plaque_commerciale,
     enregistrer_url_publique,
 )
 from app.application.settings.reglages_logistique import enregistrer_reglages_logistique
@@ -39,7 +39,7 @@ __all__ = [
     "enregistrer_regles_qc",
     "enregistrer_reglages_logistique",
     "enregistrer_reglages_sav",
-    "enregistrer_specs_plaque_reference",
+    "enregistrer_specs_plaque_commerciale",
     "enregistrer_sync_miroir",
     "enregistrer_textes_interface",
     "enregistrer_url_publique",

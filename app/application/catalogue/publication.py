@@ -1,19 +1,21 @@
-"""Cas d'usage : publication publique PAR RÉFÉRENCE — matrice + aperçu (lot P4).
+"""Cas d'usage : publication publique PAR RÉFÉRENCE COMMERCIALE — matrice + aperçu.
 
-Couche : application. Module métier : catalogue — références (3e niveau).
-L'utilisateur configure une RÈGLE MÉTIER sur la référence (« Publication
-publique » — §21 : « Visible sur la fiche publique », « Visible dans les
-bundles », « Interne uniquement ») ; jamais du SQL.
+Couche : application. Module métier : catalogue — références commerciales
+(mission v1.2.0 : la politique de publication suit la COMMERCIALE, plus
+l'article — lot P4 d'origine déménagé avec la section). L'utilisateur configure
+une RÈGLE MÉTIER sur la commerciale (« Publication publique » — §21 : « Visible
+sur la fiche publique », « Visible dans les bundles », « Interne uniquement ») ;
+jamais du SQL.
 
 Trois responsabilités :
-- ``publication_par_reference`` : construit CÔTÉ SERVEUR, pour chaque carte
-  référence de /products/attributes, les lignes de la matrice (depuis les
-  listes blanches de la sync miroir — jamais en dur dans le gabarit) et
+- ``publication_par_commerciale`` : construit CÔTÉ SERVEUR, pour chaque carte de
+  la fenêtre /products/commercial-references, les lignes de la matrice (depuis
+  les listes blanches de la sync miroir — jamais en dur dans le gabarit) et
   l'aperçu 2 panneaux. L'aperçu fiche passe par
   ``MirrorSyncService.sheet_publication_plan`` — LE même résolveur que la
   synchro (§20), jamais une copie ; il ne journalise pas (§18 — précédent
   posé au lot P2 : pures lectures, ``record_system_event`` réservé à la sync).
-- ``enregistrer_publication_reference`` : POST par référence → remplacement
+- ``enregistrer_publication_commerciale`` : POST par commerciale → remplacement
   atomique des DEUX surfaces (``replace_surface``), commit si tout passe,
   rollback complet sinon (une ``ValueError`` du repository = message propre,
   jamais un 500, politique STRICTEMENT inchangée).
@@ -28,12 +30,14 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.domain.mirror_sync import MirrorSyncService
+from app.domain.repositories.commercial_reference_publication import (
+    CommercialReferencePublicationRepository,
+)
 from app.domain.repositories.nameplate import PRODUCT_FIELD_LABELS
 from app.domain.repositories.reference_publication import (
     SHEET_EXTRA_KEYS,
     SURFACE_BUNDLE,
     SURFACE_PRODUCT_SHEET,
-    ReferencePublicationRepository,
 )
 
 # Libellés des pseudo-clés fiche absentes de ``PRODUCT_FIELD_LABELS``
@@ -205,21 +209,21 @@ def _preview_bundle(
     return rows
 
 
-def publication_par_reference(
+def publication_par_commerciale(
     db: Session,
     reference_ids: list[int],
     custom_fields_by_reference: dict[int, list[dict[str, Any]]],
 ) -> dict[int, dict[str, Any]]:
-    """Matrice + aperçu de CHAQUE référence d'un sous-ensemble (GET, lot P4).
+    """Matrice + aperçu de CHAQUE référence COMMERCIALE de la fenêtre (GET).
 
     ``custom_fields_by_reference`` = champs personnalisés ACTIFS applicables à
-    chaque référence (global + communs du sous-ensemble + propres à la
-    référence — même périmètre que la validation serveur de
-    ``replace_surface``). Chargement GROUPÉ des politiques (2 requêtes quel que
-    soit le nombre de références — jamais de N+1 dans la boucle des cartes).
+    chaque commerciale (union des articles liés — même périmètre que la
+    validation serveur de ``replace_surface``). Chargement GROUPÉ des politiques
+    (2 requêtes quel que soit le nombre de commerciales — jamais de N+1 dans la
+    boucle des cartes).
     """
     clean_ids = [int(value) for value in reference_ids if value]
-    repo = ReferencePublicationRepository(db)
+    repo = CommercialReferencePublicationRepository(db)
     sheet_policies = repo.policies_by_reference_ids(clean_ids, SURFACE_PRODUCT_SHEET)
     bundle_policies = repo.policies_by_reference_ids(clean_ids, SURFACE_BUNDLE)
     result: dict[int, dict[str, Any]] = {}
@@ -239,33 +243,35 @@ def publication_par_reference(
     return result
 
 
-def enregistrer_publication_reference(
-    db: Session, form: Any, user: Any, reference_id: int
+def enregistrer_publication_commerciale(
+    db: Session, form: Any, user: Any, commercial_reference_id: int
 ) -> tuple[bool, str]:
-    """POST par référence : remplace la politique des DEUX surfaces, atomiquement.
+    """POST par commerciale : remplace la politique des DEUX surfaces, atomiquement.
 
     Les deux listes voyagent dans le MÊME formulaire (``sheet_field[]`` /
     ``bundle_field[]``). Toute clé refusée par la liste blanche serveur
     (inconnue, ``sensitive``, ``custom:<id>`` inapplicable — SEC-1) fait
     échouer le POST ENTIER : rollback, politique inchangée sur les deux
     surfaces, message d'erreur propre (jamais de 500). Sinon commit ; le
-    journal produit ``reference_publication_updated`` est émis par le
-    repository (une entrée par surface).
+    journal produit ``commercial_reference_publication_updated`` est émis par
+    le repository (une entrée par surface).
     """
     sheet_keys = [str(value) for value in form.getlist("sheet_field[]")]
     bundle_keys = [str(value) for value in form.getlist("bundle_field[]")]
-    repo = ReferencePublicationRepository(db)
+    repo = CommercialReferencePublicationRepository(db)
     try:
         clean_sheet = repo.replace_surface(
-            reference_id, SURFACE_PRODUCT_SHEET, sheet_keys, user
+            commercial_reference_id, SURFACE_PRODUCT_SHEET, sheet_keys, user
         )
-        clean_bundle = repo.replace_surface(reference_id, SURFACE_BUNDLE, bundle_keys, user)
+        clean_bundle = repo.replace_surface(
+            commercial_reference_id, SURFACE_BUNDLE, bundle_keys, user
+        )
     except ValueError as exc:
         db.rollback()
         return False, f"Publication publique refusée : {exc}"
     db.commit()
     return True, (
-        "Publication publique de la référence mise à jour : "
+        "Publication publique de la référence commerciale mise à jour : "
         f"{len(clean_sheet)} donnée(s) visible(s) sur la fiche publique, "
         f"{len(clean_bundle)} dans les bundles."
     )

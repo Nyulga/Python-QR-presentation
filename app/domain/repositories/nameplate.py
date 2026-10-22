@@ -6,11 +6,14 @@ La plaque est **entièrement personnalisable** depuis l'app (rien codé en dur) 
   **sections** (titre libre) → **lignes**. Chaque ligne a un ``kind`` :
     - ``text``  : texte fixe (même valeur pour tous les produits) ;
     - ``field`` : valeur AUTO d'un champ produit (``value`` = clé, ex. ``serial``) ;
-    - ``specs`` : se déploie en autant de lignes que la référence du produit a de
-      **specs** (portée PAR RÉFÉRENCE, table ``reference_nameplate_specs``).
+    - ``specs`` : se déploie en autant de lignes que la référence COMMERCIALE du
+      produit a de **specs** (portée par référence commerciale, table
+      ``commercial_reference_nameplate_specs`` — v1.2.0).
   + interrupteurs ``enabled`` (afficher la plaque) et ``made_in_france``.
-- **Specs « Conformité » PAR RÉFÉRENCE** (libellé + valeur) → table
-  ``reference_nameplate_specs`` (éditées dans la carte Référence).
+- **Specs « Conformité » PAR RÉFÉRENCE COMMERCIALE** (libellé + valeur) → table
+  ``commercial_reference_nameplate_specs`` (éditées dans la carte de la fenêtre
+  « Références commerciales » ; l'ancienne table article reste en base, données
+  conservées, lecture abandonnée).
 
 La transaction (commit) est portée par la couche application appelante.
 """
@@ -23,7 +26,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.domain.models import AppSetting, ReferenceNameplateSpec
+from app.domain.models import AppSetting, CommercialReferenceNameplateSpec
 
 _IDENTITY_KEY = "nameplate_identity"  # ancien format (rétro-compat lecture)
 _TEMPLATE_KEY = "nameplate_template"
@@ -335,28 +338,40 @@ class NameplateRepository:
                 resolved.append({"title": str(sec.get("title") or ""), "rows": rows_out})
         return resolved
 
-    # ── Specs Conformité par référence (table dédiée) ───────────────────────
-    def specs_for_reference(self, reference_id: int | None) -> list[dict[str, Any]]:
-        if not reference_id:
+    # ── Specs Conformité par référence COMMERCIALE (table dédiée) ───────────
+    # v1.2.0 : la plaque est publique → les specs suivent la référence
+    # COMMERCIALE (``commercial_reference_nameplate_specs``). L'ancienne table
+    # article ``reference_nameplate_specs`` RESTE en base (données conservées,
+    # copiées par la migration 0026) mais n'est plus lue par personne.
+    def specs_for_commercial_reference(
+        self, commercial_reference_id: int | None
+    ) -> list[dict[str, Any]]:
+        if not commercial_reference_id:
             return []
         rows = self.db.scalars(
-            select(ReferenceNameplateSpec)
-            .where(ReferenceNameplateSpec.reference_id == reference_id)
-            .order_by(ReferenceNameplateSpec.sort_order, ReferenceNameplateSpec.id)
+            select(CommercialReferenceNameplateSpec)
+            .where(CommercialReferenceNameplateSpec.reference_id == commercial_reference_id)
+            .order_by(
+                CommercialReferenceNameplateSpec.sort_order,
+                CommercialReferenceNameplateSpec.id,
+            )
         ).all()
         return [{"id": r.id, "label": r.label, "value": r.value or ""} for r in rows]
 
-    def specs_by_reference_ids(
-        self, reference_ids: list[int]
+    def specs_by_commercial_reference_ids(
+        self, commercial_reference_ids: list[int]
     ) -> dict[int, list[dict[str, Any]]]:
-        """Specs groupées par référence (pour la synchro miroir en un accès)."""
-        clean = [int(r) for r in reference_ids if r]
+        """Specs groupées par référence commerciale (synchro miroir en un accès)."""
+        clean = [int(r) for r in commercial_reference_ids if r]
         if not clean:
             return {}
         rows = self.db.scalars(
-            select(ReferenceNameplateSpec)
-            .where(ReferenceNameplateSpec.reference_id.in_(clean))
-            .order_by(ReferenceNameplateSpec.sort_order, ReferenceNameplateSpec.id)
+            select(CommercialReferenceNameplateSpec)
+            .where(CommercialReferenceNameplateSpec.reference_id.in_(clean))
+            .order_by(
+                CommercialReferenceNameplateSpec.sort_order,
+                CommercialReferenceNameplateSpec.id,
+            )
         ).all()
         out: dict[int, list[dict[str, Any]]] = {}
         for r in rows:
@@ -365,14 +380,16 @@ class NameplateRepository:
             )
         return out
 
-    def replace_specs(self, reference_id: int, rows: list[dict[str, Any]]) -> int:
-        """Remplace toutes les lignes de la référence (delete + insert). Sans commit.
+    def replace_commercial_specs(
+        self, commercial_reference_id: int, rows: list[dict[str, Any]]
+    ) -> int:
+        """Remplace toutes les lignes de la commerciale (delete + insert). Sans commit.
 
         ``rows`` : liste ``{label, value}`` dans l'ordre voulu ; les lignes sans
         libellé sont ignorées. Retour : nombre de lignes conservées."""
         self.db.execute(
-            delete(ReferenceNameplateSpec).where(
-                ReferenceNameplateSpec.reference_id == reference_id
+            delete(CommercialReferenceNameplateSpec).where(
+                CommercialReferenceNameplateSpec.reference_id == commercial_reference_id
             )
         )
         kept = 0
@@ -382,8 +399,11 @@ class NameplateRepository:
                 continue
             value = str(raw.get("value") or "").strip()[:255] or None
             self.db.add(
-                ReferenceNameplateSpec(
-                    reference_id=reference_id, label=label, value=value, sort_order=index
+                CommercialReferenceNameplateSpec(
+                    reference_id=commercial_reference_id,
+                    label=label,
+                    value=value,
+                    sort_order=index,
                 )
             )
             kept += 1

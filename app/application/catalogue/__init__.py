@@ -19,9 +19,14 @@ from app.application.catalogue.categories import (
     supprimer_categorie,
     supprimer_famille,
 )
+from app.application.catalogue.commercial_references import (
+    archiver_reference_commerciale,
+    enregistrer_references_commerciales,
+    supprimer_reference_commerciale,
+)
 from app.application.catalogue.publication import (
-    enregistrer_publication_reference,
-    publication_par_reference,
+    enregistrer_publication_commerciale,
+    publication_par_commerciale,
 )
 from app.application.catalogue.references import (
     archiver_reference,
@@ -34,15 +39,18 @@ from app.application.catalogue.selection_categorie import _selected_category
 __all__ = [
     "_selected_category",
     "archiver_reference",
+    "archiver_reference_commerciale",
     "enregistrer_attributs_systeme",
     "enregistrer_categories",
     "enregistrer_classes_attributs",
-    "enregistrer_publication_reference",
+    "enregistrer_publication_commerciale",
     "enregistrer_references",
+    "enregistrer_references_commerciales",
     "importer_references_catalogue",
-    "publication_par_reference",
+    "publication_par_commerciale",
     "supprimer_categorie",
     "supprimer_classe_attribut",
     "supprimer_famille",
     "supprimer_reference",
+    "supprimer_reference_commerciale",
 ]

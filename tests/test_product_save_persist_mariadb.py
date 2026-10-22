@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from app.domain.constants import QUALITY_OK, QUALITY_PENDING, UNASSIGNED_PRODUCT
 from app.domain.models import Category, Product, ProductLog, QualityControl, Reference, User
 from app.domain.product_save import ProductSaveCommand, ProductSaveService
+from conftest import commercial_ref_id
 
 pytest_plugins = ["conftest_mariadb"]
 
@@ -123,8 +124,10 @@ def test_persist_logs_affectation_modifiee_when_reference_changes(mariadb_sessio
     category = Category(nom=f"Tete T4 {tag}")
     mariadb_session.add(category)
     mariadb_session.flush()
-    ref_a = Reference(sous_ensemble_id=category.id, code=f"TPN-A-{tag}", designation="Version A")
-    ref_b = Reference(sous_ensemble_id=category.id, code=f"TPN-B-{tag}", designation="Version B")
+    ref_a = Reference(sous_ensemble_id=category.id, code=f"TPN-A-{tag}", designation="Version A",
+                      commercial_reference_id=commercial_ref_id(mariadb_session, f"TPN-A-{tag}"))
+    ref_b = Reference(sous_ensemble_id=category.id, code=f"TPN-B-{tag}", designation="Version B",
+                      commercial_reference_id=commercial_ref_id(mariadb_session, f"TPN-B-{tag}"))
     mariadb_session.add_all([ref_a, ref_b])
     mariadb_session.flush()
 

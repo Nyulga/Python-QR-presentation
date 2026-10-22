@@ -20,6 +20,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.config import get_settings
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -108,10 +109,12 @@ def _seed_catalog(factory):
         ref_tpn = Reference(
             sous_ensemble_id=cat_tete.id, family_id=fam_a.id, code="TPN52",
             designation="Tete T4 CCT",
+            commercial_reference_id=commercial_ref_id(db, "TPN52"),
         )
         ref_ral = Reference(
             sous_ensemble_id=cat_rallonge.id, family_id=fam_b.id, code="RAL10",
             designation="Rallonge courte",
+            commercial_reference_id=commercial_ref_id(db, "RAL10"),
         )
         db.add_all([ref_tpn, ref_ral])
         db.flush()

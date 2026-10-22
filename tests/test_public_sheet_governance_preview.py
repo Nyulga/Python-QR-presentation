@@ -23,6 +23,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.config import get_settings
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -93,7 +94,7 @@ def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplat
     """
     from app.core.security import hash_password
     from app.domain.models import AppSetting, Category, Client, Product, ProductFamily, Reference, User
-    from app.domain.repositories import ReferencePublicationRepository
+    from app.domain.repositories import CommercialReferencePublicationRepository
 
     db = factory()
     try:
@@ -110,11 +111,13 @@ def _seed(factory, *, publish_reference=True, publish_sav_contact=True, nameplat
         ref = Reference(
             sous_ensemble_id=category.id, family_id=family.id,
             code="REF-GOV", designation="Designation Gov",
+            commercial_reference_id=commercial_ref_id(db, "REF-GOV", "Designation Gov"),
         )
         db.add(ref)
         db.flush()
-        ReferencePublicationRepository(db).replace_surface(
-            ref.id, "product_sheet", list(sheet_policy), None
+        # v1.2.0 : l'aperçu suit la politique de la référence COMMERCIALE liée.
+        CommercialReferencePublicationRepository(db).replace_surface(
+            ref.commercial_reference_id, "product_sheet", list(sheet_policy), None
         )
         product = Product(
             serial="AA-GOV-1", product_family_id=family.id, sous_ensemble_id=category.id,
