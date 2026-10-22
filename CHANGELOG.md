@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.1 — 2026-10-22
+
+**fix(ui) : les références commerciales se gèrent sur « Références et fiche
+interne », sans page dédiée.** Retour PO sur la 1.2.0, le jour même. PR #95.
+Aucune migration, aucun changement de fond : article = interne partout,
+commerciale = surfaces publiques seulement.
+
+- La fenêtre « Références commerciales » disparaît (page + entrée de menu).
+- À la création d'une référence : **4 cases** — Réf article + Désignation
+  article // Réf commerciale + Désignation commerciale (champs commerciaux
+  vides → commerciale créée au même code).
+- Chaque carte référence article édite les 4 valeurs : saisir un code
+  commercial existant RELIE l'article à cette commerciale (partage entre
+  articles) ; modifier la désignation commerciale met à jour l'identité
+  publique commune (hint « partagée par N » sur les cartes concernées).
+- Les sections « Plaque signalétique » et « Publication publique » reviennent
+  sur la carte article et pilotent la référence commerciale liée.
+
 ## 1.2.0 — 2026-10-22
 
 **feat(catalogue) : dédoublement des références — ARTICLE (interne) /
