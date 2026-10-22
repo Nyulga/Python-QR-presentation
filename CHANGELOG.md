@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.0 — 2026-10-22
+
+**feat(catalogue) : dédoublement des références — ARTICLE (interne) /
+COMMERCIALE (publique).** Décision PO du 2026-10-21. PR #94, migration
+**0026 purement additive** (aucune donnée existante modifiée ni supprimée).
+
+- **Référence article** = l'ancien catalogue de références, renommé à l'écran :
+  toujours portée par le produit et utilisée par TOUT l'interne (files et
+  règles de contrôle qualité, scan mobile, verrou de mise en stock, fiche de
+  fin de fabrication, tableaux, exports, étiquettes). Aucune modification de
+  l'application mobile.
+- **Référence commerciale** = NOUVEAU catalogue plat, géré dans la nouvelle
+  fenêtre « Références commerciales » ; chaque référence article pointe
+  obligatoirement vers sa commerciale (plusieurs articles peuvent partager la
+  même). Les sections « Plaque signalétique » et « Publication publique »
+  déménagent de la carte article vers la carte commerciale.
+- **Surfaces publiques basculées sur la commerciale** : fiche publique et
+  plaque (miroir), packing list et bon de livraison, désignation RMA du
+  portail, aperçu intranet.
+- **À la migration** : chaque référence existante est COPIÉE en commerciale
+  (code, désignation, publication, plaque) et liée — rien ne change
+  visuellement tant que les liens ne sont pas édités. Relancer une
+  synchronisation après le déploiement pour rafraîchir le miroir.
+- Import catalogue : colonnes optionnelles `reference_commerciale` /
+  `designation_commerciale` (absentes → commerciale auto-créée au même code).
+  Le modèle Excel d'import est à mettre à jour.
+
 ## 1.1.0 — 2026-10-07
 
 **fix(qc) : les règles de contrôle qualité PAR RÉFÉRENCE sont respectées
