@@ -99,16 +99,24 @@ def seed_reference_data(session: Session) -> dict[str, int]:
             summary["links_set"] += 1
         categories_by_name[nom] = category
 
+    # v1.2.0 : chaque référence article exige sa référence COMMERCIALE — le seed
+    # suit le comportement de la migration 0026 (commerciale au même code,
+    # réutilisée si déjà présente, politique de publication par défaut incluse).
+    from app.domain.repositories.commercial_reference import CommercialReferenceRepository
+
+    commercials = CommercialReferenceRepository(session)
     for nom, (code, designation) in _REFERENCES.items():
         if session.scalar(select(Reference.id).where(Reference.code == code)):
             continue
         category = categories_by_name[nom]
+        commercial = commercials.get_or_create(code, designation)
         session.add(
             Reference(
                 sous_ensemble_id=category.id,
                 family_id=category.family_id,
                 code=code,
                 designation=designation,
+                commercial_reference_id=int(commercial["id"]),
             )
         )
         summary["references_created"] += 1

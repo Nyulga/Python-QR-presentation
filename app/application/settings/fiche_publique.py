@@ -79,12 +79,18 @@ def enregistrer_identite_plaque(  # type: ignore[no-untyped-def]
     db.commit()
 
 
-def enregistrer_specs_plaque_reference(db: Session, form, user, reference_id: int) -> int:
-    """Remplace les lignes « Conformité » de plaque signalétique d'une référence (#6).
+def enregistrer_specs_plaque_commerciale(
+    db: Session, form, user, commercial_reference_id: int
+) -> int:
+    """Remplace les lignes « Conformité » de plaque d'une référence COMMERCIALE (#6).
 
-    ``form`` porte des listes parallèles ``spec_label[]`` / ``spec_value[]`` (une
-    entrée par ligne, dans l'ordre d'affichage voulu). Les lignes sans libellé
-    sont ignorées. Retour : nombre de lignes conservées. Commit en fin de cas d'usage.
+    v1.2.0 : la plaque est publique, ses specs suivent la référence commerciale
+    (section déménagée de la carte article vers la fenêtre « Références
+    commerciales » ; les anciennes lignes article restent en base, lecture
+    abandonnée). ``form`` porte des listes parallèles ``spec_label[]`` /
+    ``spec_value[]`` (une entrée par ligne, dans l'ordre d'affichage voulu). Les
+    lignes sans libellé sont ignorées. Retour : nombre de lignes conservées.
+    Commit en fin de cas d'usage.
     """
     labels = form.getlist("spec_label[]")
     values = form.getlist("spec_value[]")
@@ -93,9 +99,13 @@ def enregistrer_specs_plaque_reference(db: Session, form, user, reference_id: in
         for i, label in enumerate(labels)
     ]
     repo = NameplateRepository(db)
-    kept = repo.replace_specs(reference_id, rows)
+    kept = repo.replace_commercial_specs(commercial_reference_id, rows)
     ProductLogger(db).log(
-        user, "*", "nameplate_specs_updated", None, {"reference_id": reference_id, "count": kept}
+        user,
+        "*",
+        "commercial_nameplate_specs_updated",
+        None,
+        {"commercial_reference_id": commercial_reference_id, "count": kept},
     )
     db.commit()
     return kept

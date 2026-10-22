@@ -11,6 +11,7 @@ from fastapi import APIRouter
 from app.web.routes import (
     admin,
     auth,
+    commercial_references,
     facturation,
     home,
     legacy_admin,
@@ -40,6 +41,7 @@ router.include_router(home.router)
 router.include_router(auth.router)
 router.include_router(product.router)
 router.include_router(referentiel.router)
+router.include_router(commercial_references.router)
 router.include_router(admin.router)
 router.include_router(settings.router)
 router.include_router(quality.router)

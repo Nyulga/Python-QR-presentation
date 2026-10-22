@@ -129,8 +129,40 @@ class Category(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class CommercialReference(Base):
+    """Référence COMMERCIALE : catalogue PLAT des identités publiques (v1.2.0).
+
+    Dédoublement du catalogue (décision PO 2026-10-21) : la référence historique
+    (``product_references``) devient la référence ARTICLE (interne : QC, scan,
+    fin de fab, tableaux, exports, étiquettes) ; chaque article pointe
+    OBLIGATOIREMENT vers SA référence commerciale (``Reference.commercial_reference_id``),
+    éventuellement partagée par plusieurs articles. Seules les surfaces PUBLIQUES
+    (fiche publique/QR, plaque signalétique, packing list, bon de livraison)
+    lisent le code/la désignation de la commerciale et sa politique de
+    publication/plaque. Catalogue plat : PAS de rattachement sous-ensemble/famille.
+    """
+
+    __tablename__ = "commercial_references"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    designation: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="", server_default=text("''")
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("1")
+    )
+    sort_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class Reference(Base):
-    """Référence (version) d'un sous-ensemble : un code court + sa désignation claire.
+    """Référence ARTICLE (version) d'un sous-ensemble : un code court + sa désignation claire.
 
     3e niveau du catalogue produit, sous le sous-ensemble. Un sous-ensemble
     (ex. « Tête ») peut exister en plusieurs versions référencées : chaque
@@ -144,6 +176,11 @@ class Reference(Base):
     jointure. ``code`` est unique dans tout le catalogue. ``is_active`` archive
     une référence (la retire des menus de saisie) sans détruire l'historique des
     produits qui la portent déjà.
+
+    v1.2.0 (références article/commerciales) : chaque référence article pointe
+    OBLIGATOIREMENT vers sa référence commerciale (``commercial_reference_id``,
+    backfillée par la migration 0026 — copie au même code). Tout l'interne
+    continue de lire CE catalogue ; les surfaces publiques lisent la commerciale.
     """
 
     __tablename__ = "product_references"
@@ -161,6 +198,14 @@ class Reference(Base):
     code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     designation: Mapped[str] = mapped_column(
         String(255), nullable=False, default="", server_default=text("''")
+    )
+    # v1.2.0 : lien OBLIGATOIRE article → commerciale. RESTRICT : une commerciale
+    # liée à au moins un article ne peut pas être supprimée (garde-fou schéma,
+    # doublé par ``CommercialReferenceRepository.delete_unused``).
+    commercial_reference_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("commercial_references.id", ondelete="RESTRICT"),
+        nullable=False,
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("1")
@@ -231,6 +276,70 @@ class ReferencePublicationField(Base):
     __table_args__ = (
         UniqueConstraint(
             "reference_id", "surface", "field_key", name="uq_reference_publication_fields_key"
+        ),
+    )
+
+
+class CommercialReferenceNameplateSpec(Base):
+    """Lignes « Conformité » de plaque signalétique d'une référence COMMERCIALE (v1.2.0).
+
+    Calquée sur ``ReferenceNameplateSpec`` (dont la table RESTE en place, données
+    conservées, lecture abandonnée) : la plaque est publique, elle suit donc la
+    référence commerciale. ``reference_id`` pointe ``commercial_references.id``
+    (même nom de colonne que le satellite article — la table porte la portée).
+    """
+
+    __tablename__ = "commercial_reference_nameplate_specs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reference_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("commercial_references.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    value: Mapped[str | None] = mapped_column(String(255))
+    sort_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+
+class CommercialReferencePublicationField(Base):
+    """Politique de publication publique d'une référence COMMERCIALE (v1.2.0).
+
+    Calquée sur ``ReferencePublicationField`` (dont la table RESTE en place,
+    données conservées, lecture abandonnée) : les surfaces publiques
+    (``product_sheet``, ``bundle``) suivent désormais la politique de la
+    commerciale liée à l'article du produit. Mêmes règles structurelles :
+    l'ABSENCE de ligne = champ interne, liste blanche côté serveur.
+    ``reference_id`` pointe ``commercial_references.id``.
+    """
+
+    __tablename__ = "commercial_reference_publication_fields"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reference_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("commercial_references.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    surface: Mapped[str] = mapped_column(String(30), nullable=False)
+    field_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "reference_id",
+            "surface",
+            "field_key",
+            name="uq_commercial_reference_publication_fields_key",
         ),
     )
 

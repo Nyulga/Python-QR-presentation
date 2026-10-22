@@ -27,7 +27,6 @@ from app.domain.repositories import (
     AppSettingRepository,
     BundleRepository,
     CategoryRepository,
-    NameplateRepository,
     ProductFieldRepository,
     ProductLogger,
     ProductRepository,
@@ -39,7 +38,6 @@ from app.domain.repositories import (
 from app.domain.public_mirror import read_public_assets, read_public_product
 from app.domain.services import RolePolicy
 
-from app.application.catalogue import publication_par_reference
 from app.application.product import (
     enregistrer_colonnes_produits,
     mettre_produit_corbeille,
@@ -450,9 +448,6 @@ async def product_attributes(
     # et les infos PROPRES à cette référence.
     sub_references = rules_ctx["references_by_category"].get(selected_subset_id, [])
     ref_ids = {int(r["id"]) for r in sub_references}
-    # #6 plaque signalétique : specs « Conformité » par référence (éditables dans
-    # la carte Référence, section Personnalisation fiche interne).
-    nameplate_specs_by_reference = NameplateRepository(db).specs_by_reference_ids(list(ref_ids))
     selected_reference_id = filter_int(reference_id)
     if selected_reference_id not in ref_ids:
         active_refs = [r for r in sub_references if r.get("is_active")]
@@ -462,23 +457,15 @@ async def product_attributes(
         (r for r in sub_references if int(r["id"]) == selected_reference_id), None
     )
 
-    # Publication publique par référence (lot P4) : matrice + aperçu de chaque
-    # carte, construits côté serveur (listes blanches + politique). Champs
-    # personnalisés APPLICABLES à une référence = ACTIFS parmi globaux + communs
-    # du sous-ensemble + propres à la référence — même périmètre que la
-    # validation serveur (``ProductFieldRepository.active_fields``), composé ici
-    # depuis les listes déjà chargées (zéro requête supplémentaire, pas de N+1).
-    active_shared_fields = [
-        f for f in [*global_fields, *specific_fields] if f.get("is_active")
-    ]
-    publication_customs_by_reference = {
-        int(r["id"]): active_shared_fields
-        + [f for f in reference_fields_by_id.get(int(r["id"]), []) if f.get("is_active")]
-        for r in sub_references
-    }
-    publication_by_reference = publication_par_reference(
-        db, list(ref_ids), publication_customs_by_reference
-    )
+    # v1.2.0 : les sections « Plaque signalétique » et « Publication publique »
+    # ont déménagé sur les cartes de la fenêtre « Références commerciales »
+    # (/products/commercial-references) — la carte article reste 100 % interne,
+    # mais porte le lien OBLIGATOIRE « Référence commerciale » (select sur le
+    # catalogue commercial ACTIF ; une commerciale inactive encore liée reste
+    # proposée pour ne pas casser le formulaire de sa carte).
+    from app.domain.repositories import CommercialReferenceRepository
+
+    commercial_catalog = CommercialReferenceRepository(db).list_all(include_inactive=True)
 
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
@@ -548,8 +535,7 @@ async def product_attributes(
             "global_attribute_classes": global_fields,
             "specific_attribute_classes": specific_fields,
             "reference_fields_by_id": reference_fields_by_id,
-            "nameplate_specs_by_reference": nameplate_specs_by_reference,
-            "publication_by_reference": publication_by_reference,
+            "commercial_catalog": commercial_catalog,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,

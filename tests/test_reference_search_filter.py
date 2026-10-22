@@ -17,6 +17,7 @@ import pytest
 
 from app.domain.models import Category, Product, Reference
 from app.domain.repositories.product import ProductRepository
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -33,12 +34,14 @@ def seeded(db_session):
         sous_ensemble_id=category.id,
         code="TP458N",
         designation="Tête 4 spots LED CCT",
+        commercial_reference_id=commercial_ref_id(db_session, "TP458N"),
         is_active=True,
     )
     ref_b = Reference(
         sous_ensemble_id=category.id,
         code="TP490N",
         designation="Tête 4 spots RVB",
+        commercial_reference_id=commercial_ref_id(db_session, "TP490N"),
         is_active=True,
     )
     db_session.add_all([ref_a, ref_b])
@@ -106,8 +109,10 @@ def test_stock_passed_and_failed_lists_filter_by_reference(db_session, repo):
     category = Category(nom="Tête T4")
     db_session.add(category)
     db_session.flush()
-    ref_a = Reference(sous_ensemble_id=category.id, code="TP458N", designation="LED CCT", is_active=True)
-    ref_b = Reference(sous_ensemble_id=category.id, code="TP490N", designation="RVB", is_active=True)
+    ref_a = Reference(sous_ensemble_id=category.id, code="TP458N", designation="LED CCT", is_active=True,
+                      commercial_reference_id=commercial_ref_id(db_session, "TP458N"))
+    ref_b = Reference(sous_ensemble_id=category.id, code="TP490N", designation="RVB", is_active=True,
+                      commercial_reference_id=commercial_ref_id(db_session, "TP490N"))
     db_session.add_all([ref_a, ref_b])
     db_session.flush()
     base = {"produit": "Tête T4", "sous_ensemble_id": category.id}

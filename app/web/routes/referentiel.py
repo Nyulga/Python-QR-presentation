@@ -20,7 +20,6 @@ from app.application.catalogue import (
     enregistrer_attributs_systeme,
     enregistrer_categories,
     enregistrer_classes_attributs,
-    enregistrer_publication_reference,
     enregistrer_references,
     importer_references_catalogue,
     supprimer_categorie,
@@ -28,7 +27,6 @@ from app.application.catalogue import (
     supprimer_famille,
     supprimer_reference,
 )
-from app.application.settings import enregistrer_specs_plaque_reference
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import verify_csrf
@@ -196,51 +194,6 @@ async def product_reference_archive(request: Request, db: Session = Depends(get_
     return _redirect_create_family(
         form, f"Référence {label}." if changed else "Référence introuvable."
     )
-
-
-@router.post("/products/references/nameplate", name="product_reference_nameplate_save")
-async def product_reference_nameplate_save(request: Request, db: Session = Depends(get_db)):
-    """Enregistre les lignes « Conformité » de plaque signalétique d'une référence (#6)."""
-    form = await request.form()
-    verify_csrf(request, form)
-    user = require_web_user(request, db, permission="referentiel.gerer")
-    if isinstance(user, RedirectResponse):
-        return user
-
-    reference_id = filter_int(form.get("reference_id", 0))
-    if not reference_id:
-        return _redirect_create_family(form, "Référence introuvable.")
-    count = enregistrer_specs_plaque_reference(db, form, user, reference_id)
-    return _redirect_create_family(
-        form,
-        f"Plaque signalétique : {count} ligne(s) enregistrée(s)."
-        if count
-        else "Plaque signalétique : aucune ligne (section masquée).",
-    )
-
-
-@router.post("/products/references/publication", name="product_reference_publication_save")
-async def product_reference_publication_save(request: Request, db: Session = Depends(get_db)):
-    """Enregistre la « Publication publique » d'une référence (lot P4, §21).
-
-    Un POST par carte référence, les DEUX surfaces dans le même formulaire
-    (matrice Fiche publique/QR · Bundle). Permission ``produits.modifier`` —
-    celle de l'écran /products/attributes qui porte la matrice (brief P4 ; les
-    autres POST des cartes restent sur ``referentiel.gerer``, périmètre
-    structure du catalogue). Une clé refusée par la liste blanche serveur
-    (SEC-1) → message d'erreur propre, politique inchangée, jamais de 500.
-    """
-    form = await request.form()
-    verify_csrf(request, form)
-    user = require_web_user(request, db, permission="produits.modifier")
-    if isinstance(user, RedirectResponse):
-        return user
-
-    reference_id = filter_int(form.get("reference_id", 0))
-    if not reference_id:
-        return _redirect_create_family(form, "Référence introuvable.")
-    _ok, message = enregistrer_publication_reference(db, form, user, reference_id)
-    return _redirect_create_family(form, message)
 
 
 @router.get("/products/references/import", name="product_references_import")

@@ -24,6 +24,7 @@ from app.domain.constants import (
     NON_CONFORMING_STATUS,
     QUALITY_IN_PROGRESS_STATUS,
 )
+from conftest import commercial_ref_id
 
 # Enregistre les fixtures MariaDB (mariadb_engine) auprès de pytest.
 pytest_plugins = ["conftest_mariadb"]
@@ -56,6 +57,7 @@ def qc_env(mariadb_engine):
         family_id=fam.id,
         code=f"R{tag}",
         designation="Variante HF",
+        commercial_reference_id=commercial_ref_id(db, f"R{tag}"),
         is_active=True,
         sort_order=1,
     )

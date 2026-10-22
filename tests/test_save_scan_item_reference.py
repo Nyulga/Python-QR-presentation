@@ -12,6 +12,7 @@ MariaDB réelle (testcontainers, auto-skip si Docker absent).
 from __future__ import annotations
 
 import random
+from conftest import commercial_ref_id
 
 pytest_plugins = ["conftest_mariadb"]
 
@@ -48,6 +49,7 @@ def test_save_scan_item_persists_reference_id_and_qc_rules_resolve(mariadb_engin
         ref = Reference(
             sous_ensemble_id=cat.id, family_id=fam.id, code=f"R{tag}",
             designation="Variante HF", is_active=True, sort_order=1,
+            commercial_reference_id=commercial_ref_id(db, f"R{tag}"),
         )
         db.add(ref)
         db.flush()

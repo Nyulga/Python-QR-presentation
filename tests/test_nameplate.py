@@ -14,6 +14,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.core.config import get_settings
+from conftest import commercial_ref_id
 
 
 @pytest.fixture()
@@ -77,11 +78,13 @@ def _seed(factory):
         category = Category(nom="Sous-ensemble A", family_id=family.id)
         db.add(category)
         db.flush()
+        commercial_id = commercial_ref_id(db, "T4-E")
         ref = Reference(
             sous_ensemble_id=category.id,
             family_id=family.id,
             code="T4-E",
             designation="Mât d'éclairage",
+            commercial_reference_id=commercial_id,
             is_active=True,
             sort_order=1,
         )
@@ -91,6 +94,7 @@ def _seed(factory):
             "family_id": family.id,
             "category_id": category.id,
             "reference_id": ref.id,
+            "commercial_id": commercial_id,
         }
     finally:
         db.close()
@@ -169,23 +173,21 @@ def test_identity_form_persists(client, factory):
 
 @pytest.mark.slow
 def test_reference_specs_replace_and_render(client, factory):
+    """v1.2.0 : les specs plaque se saisissent sur la carte de la référence
+    COMMERCIALE (fenêtre /products/commercial-references) et vivent dans la
+    table commerciale."""
     ids = _seed(factory)
     _login(client)
 
-    page = client.get(
-        f"/products/attributes?product_family_id={ids['family_id']}&category_id={ids['category_id']}&reference_id={ids['reference_id']}"
-    )
+    page = client.get("/products/commercial-references")
     assert page.status_code == 200
     token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
     resp = client.post(
-        "/products/references/nameplate",
+        "/products/commercial-references/nameplate",
         data={
             "csrf_token": token,
-            "redirect_to": "/products/attributes",
-            "product_family_id": str(ids["family_id"]),
-            "category_id": str(ids["category_id"]),
-            "reference_id": str(ids["reference_id"]),
+            "commercial_id": str(ids["commercial_id"]),
             "spec_label[]": ["Alimentation", "Puissance", ""],
             "spec_value[]": ["230 V ~ 50 Hz", "240 W", "ignoré (libellé vide)"],
         },
@@ -197,28 +199,23 @@ def test_reference_specs_replace_and_render(client, factory):
 
     db = factory()
     try:
-        specs = NameplateRepository(db).specs_for_reference(ids["reference_id"])
+        specs = NameplateRepository(db).specs_for_commercial_reference(ids["commercial_id"])
         assert [s["label"] for s in specs] == ["Alimentation", "Puissance"]
         assert specs[0]["value"] == "230 V ~ 50 Hz"
     finally:
         db.close()
 
-    # Réaffiché dans la carte Référence.
-    page2 = client.get(
-        f"/products/attributes?product_family_id={ids['family_id']}&category_id={ids['category_id']}&reference_id={ids['reference_id']}"
-    )
+    # Réaffiché dans la carte de la fenêtre commerciale.
+    page2 = client.get("/products/commercial-references")
     assert "Alimentation" in page2.text
     assert "230 V ~ 50 Hz" in page2.text
 
     # Remplacement total (une ligne en moins) : « Puissance » disparaît.
     resp2 = client.post(
-        "/products/references/nameplate",
+        "/products/commercial-references/nameplate",
         data={
             "csrf_token": token,
-            "redirect_to": "/products/attributes",
-            "product_family_id": str(ids["family_id"]),
-            "category_id": str(ids["category_id"]),
-            "reference_id": str(ids["reference_id"]),
+            "commercial_id": str(ids["commercial_id"]),
             "spec_label[]": ["Classe élec."],
             "spec_value[]": ["Classe I"],
         },
@@ -227,7 +224,7 @@ def test_reference_specs_replace_and_render(client, factory):
     assert resp2.status_code in (302, 303)
     db = factory()
     try:
-        specs = NameplateRepository(db).specs_for_reference(ids["reference_id"])
+        specs = NameplateRepository(db).specs_for_commercial_reference(ids["commercial_id"])
         assert [s["label"] for s in specs] == ["Classe élec."]
     finally:
         db.close()
