@@ -196,13 +196,6 @@
                   </span>
                   <span>{{ ui_edit("nav.attributes", "Références et fiche interne") }}</span>
                 </a>
-
-                <a href="/products/commercial-references" class="nav-item {% if request.url.path == '/products/commercial-references' %}active{% endif %}">
-                  <span class="nav-icon nav-icon-attributes" aria-hidden="true">
-                    <span class="material-symbols-rounded">storefront</span>
-                  </span>
-                  <span>{{ ui_edit("nav.commercial_references", "Références commerciales") }}</span>
-                </a>
               {% endif %}
 
               {% if user_can("qc.administrer") %}

@@ -245,6 +245,237 @@ def test_a_commercial_reference_model_unique_code(db_session):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+# A-UI — Formulaire 4 champs de la carte article (correctif UI v1.2.1)
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+class _Form(dict):
+    """Mini-formulaire pour ``save_product_references`` (get + getlist)."""
+
+    def getlist(self, key):
+        value = self.get(key, [])
+        return value if isinstance(value, list) else [value]
+
+
+def _make_user(db):
+    from app.core.security import hash_password
+    from app.domain.models import User
+
+    user = User(
+        username="ui-4champs", password_hash=hash_password("Sup3r-Secret-Pwd!"), role="admin"
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def test_ui_creation_4_champs_vides_auto_cree_au_meme_code(db_session):
+    """Champs commerciaux VIDES à la création → commerciale au même code et à
+    la même désignation que l'article (comportement migration conservé)."""
+    from app.application.catalogue.references import enregistrer_references
+
+    _, category_id = _make_catalog(db_session)
+    user = _make_user(db_session)
+    result = enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_category_id": str(category_id),
+                "new_reference_code": "INT-52",
+                "new_reference_designation": "Désignation interne",
+                "new_reference_commercial_code": "",
+                "new_reference_commercial_designation": "",
+            }
+        ),
+        user,
+    )
+    assert result["new_reference"] is True
+    commercial = CommercialReferenceRepository(db_session).by_code("INT-52")
+    assert commercial is not None
+    assert commercial["designation"] == "Désignation interne"
+
+
+def test_ui_creation_4_champs_renseignes(db_session):
+    """Code + désignation commerciaux saisis → commerciale créée telle quelle ;
+    un code DÉJÀ au catalogue RE-LIE l'article (partage) et la désignation
+    saisie met à jour l'identité publique commune."""
+    from app.application.catalogue.references import enregistrer_references
+
+    _, category_id = _make_catalog(db_session)
+    user = _make_user(db_session)
+    commercials = CommercialReferenceRepository(db_session)
+    refs = ReferenceRepository(db_session)
+
+    enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_category_id": str(category_id),
+                "new_reference_code": "INT-52",
+                "new_reference_designation": "Interne",
+                "new_reference_commercial_code": "PUB-T4",
+                "new_reference_commercial_designation": "Projecteur public T4",
+            }
+        ),
+        user,
+    )
+    commercial = commercials.by_code("PUB-T4")
+    assert commercial is not None
+    assert commercial["designation"] == "Projecteur public T4"
+    assert refs.by_code("INT-52")["commercial_reference_id"] == commercial["id"]
+    assert commercials.by_code("INT-52") is None  # pas de doublon auto en douce
+
+    # Second article sur le MÊME code commercial → re-liaison, désignation mise
+    # à jour (identité publique commune).
+    enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_category_id": str(category_id),
+                "new_reference_code": "INT-53",
+                "new_reference_designation": "Interne 53",
+                "new_reference_commercial_code": "PUB-T4",
+                "new_reference_commercial_designation": "Projecteur public T4 v2",
+            }
+        ),
+        user,
+    )
+    assert refs.by_code("INT-53")["commercial_reference_id"] == commercial["id"]
+    assert commercials.by_id(commercial["id"])["designation"] == "Projecteur public T4 v2"
+
+
+def test_ui_edition_re_liaison_par_code_et_orpheline_conservee(db_session):
+    """Changer le code commercial sur une carte = RE-LIAISON (get_or_create),
+    jamais un renommage ; la commerciale précédente, devenue orpheline, RESTE
+    en base (règle PO : aucune suppression silencieuse)."""
+    from app.application.catalogue.references import enregistrer_references
+
+    _, category_id = _make_catalog(db_session)
+    user = _make_user(db_session)
+    commercials = CommercialReferenceRepository(db_session)
+    refs = ReferenceRepository(db_session)
+    ref = refs.add(category_id, "INT-52", "Interne")  # commerciale auto INT-52
+    previous_id = int(ref["commercial_reference_id"])
+
+    result = enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_id[]": [str(ref["id"])],
+                f"reference_code_{ref['id']}": "INT-52",
+                f"reference_designation_{ref['id']}": "Interne",
+                f"reference_commercial_code_{ref['id']}": "PUB-NEUF",
+                f"reference_commercial_designation_{ref['id']}": "Identité neuve",
+            }
+        ),
+        user,
+    )
+    assert result["renamed"] == 1
+    linked = commercials.by_article_reference_id(ref["id"])
+    assert linked["code"] == "PUB-NEUF" and linked["designation"] == "Identité neuve"
+    # L'ancienne commerciale n'est NI renommée NI supprimée.
+    previous = commercials.by_id(previous_id)
+    assert previous is not None and previous["code"] == "INT-52"
+
+
+def test_ui_edition_designation_partagee_vaut_pour_tous(db_session):
+    """Désignation commerciale saisie sur UNE carte → mise à jour de la
+    commerciale LIÉE, donc visible depuis toutes les cartes qui la partagent ;
+    champs commerciaux vides à l'édition = inchangés (lien jamais vidé)."""
+    from app.application.catalogue.references import enregistrer_references
+
+    _, category_id = _make_catalog(db_session)
+    user = _make_user(db_session)
+    commercials = CommercialReferenceRepository(db_session)
+    refs = ReferenceRepository(db_session)
+    shared = commercials.add("PUB-T4", "Avant")
+    ref_a = refs.add(category_id, "INT-A", "", commercial_reference_id=shared["id"])
+    ref_b = refs.add(category_id, "INT-B", "", commercial_reference_id=shared["id"])
+
+    enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_id[]": [str(ref_a["id"])],
+                f"reference_code_{ref_a['id']}": "INT-A",
+                f"reference_designation_{ref_a['id']}": "",
+                f"reference_commercial_code_{ref_a['id']}": "PUB-T4",
+                f"reference_commercial_designation_{ref_a['id']}": "Après",
+            }
+        ),
+        user,
+    )
+    assert commercials.by_id(shared["id"])["designation"] == "Après"
+    assert commercials.by_article_reference_id(ref_b["id"])["designation"] == "Après"
+
+    # Champs commerciaux vides à l'édition → rien ne bouge.
+    enregistrer_references(
+        db_session,
+        _Form(
+            {
+                "reference_id[]": [str(ref_b["id"])],
+                f"reference_code_{ref_b['id']}": "INT-B",
+                f"reference_designation_{ref_b['id']}": "",
+                f"reference_commercial_code_{ref_b['id']}": "",
+                f"reference_commercial_designation_{ref_b['id']}": "",
+            }
+        ),
+        user,
+    )
+    assert refs.by_id(ref_b["id"])["commercial_reference_id"] == shared["id"]
+    assert commercials.by_id(shared["id"])["designation"] == "Après"
+
+
+def test_ui_carte_article_rend_les_4_champs_et_le_hint_partage(client, sqlite_session_factory):
+    """Rendu HTTP de /products/attributes : 4 champs éditables (article +
+    commerciale), hint « partagée par N », et sections Plaque + Publication de
+    retour sur la carte article (formulaires POST commerciaux)."""
+    from app.core.security import hash_password
+    from app.domain.models import User
+
+    db = sqlite_session_factory()
+    try:
+        db.add(
+            User(
+                username="ui_cartes",
+                password_hash=hash_password("Sup3r-Secret-Pwd!"),
+                role="superadmin",
+            )
+        )
+        family_id, category_id = _make_catalog(db)
+        commercials = CommercialReferenceRepository(db)
+        refs = ReferenceRepository(db)
+        shared = commercials.add("PUB-T4", "Projecteur public T4")
+        ref_a = refs.add(category_id, "INT-A", "Interne A", commercial_reference_id=shared["id"])
+        refs.add(category_id, "INT-B", "Interne B", commercial_reference_id=shared["id"])
+        db.commit()
+    finally:
+        db.close()
+
+    login = client.post(
+        "/api/mobile/login", json={"username": "ui_cartes", "password": "Sup3r-Secret-Pwd!"}
+    )
+    assert login.status_code == 200, login.text
+    page = client.get(
+        "/products/attributes",
+        params={"product_family_id": family_id, "category_id": category_id},
+    )
+    assert page.status_code == 200, page.text
+    html = page.text
+    # 4 champs de la carte INT-A : identité article + identité commerciale.
+    assert f'name="reference_code_{ref_a["id"]}" value="INT-A"' in html
+    assert f'name="reference_commercial_code_{ref_a["id"]}" value="PUB-T4"' in html
+    assert f'name="reference_commercial_designation_{ref_a["id"]}" value="Projecteur public T4"' in html
+    # Hint de partage (2 articles sur PUB-T4).
+    assert "partagée par" in html and "2" in html
+    # Sections de retour sur la carte : POST commerciaux, pas de fenêtre dédiée.
+    assert 'action="/products/commercial-references/nameplate"' in html
+    assert 'action="/products/commercial-references/publication"' in html
+    assert f'name="commercial_id" value="{shared["id"]}"' in html
+    assert 'href="/products/commercial-references"' not in html
+
+
+# ═════════════════════════════════════════════════════════════════════════════
 # B — Public = COMMERCIALE (jeu de données article ≠ commerciale)
 # ═════════════════════════════════════════════════════════════════════════════
 

@@ -174,12 +174,15 @@ def test_identity_form_persists(client, factory):
 @pytest.mark.slow
 def test_reference_specs_replace_and_render(client, factory):
     """v1.2.0 : les specs plaque se saisissent sur la carte de la référence
-    COMMERCIALE (fenêtre /products/commercial-references) et vivent dans la
+    COMMERCIALE liée, depuis la carte article de /products/attributes
+    (correctif UI v1.2.1 — plus de fenêtre dédiée), et vivent dans la
     table commerciale."""
     ids = _seed(factory)
     _login(client)
 
-    page = client.get("/products/commercial-references")
+    page = client.get(
+        f"/products/attributes?product_family_id={ids['family_id']}&category_id={ids['category_id']}&reference_id={ids['reference_id']}"
+    )
     assert page.status_code == 200
     token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
 
@@ -205,8 +208,10 @@ def test_reference_specs_replace_and_render(client, factory):
     finally:
         db.close()
 
-    # Réaffiché dans la carte de la fenêtre commerciale.
-    page2 = client.get("/products/commercial-references")
+    # Réaffiché dans la section plaque de la carte article.
+    page2 = client.get(
+        f"/products/attributes?product_family_id={ids['family_id']}&category_id={ids['category_id']}&reference_id={ids['reference_id']}"
+    )
     assert "Alimentation" in page2.text
     assert "230 V ~ 50 Hz" in page2.text
 

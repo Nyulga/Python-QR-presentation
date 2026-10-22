@@ -457,15 +457,39 @@ async def product_attributes(
         (r for r in sub_references if int(r["id"]) == selected_reference_id), None
     )
 
-    # v1.2.0 : les sections « Plaque signalétique » et « Publication publique »
-    # ont déménagé sur les cartes de la fenêtre « Références commerciales »
-    # (/products/commercial-references) — la carte article reste 100 % interne,
-    # mais porte le lien OBLIGATOIRE « Référence commerciale » (select sur le
-    # catalogue commercial ACTIF ; une commerciale inactive encore liée reste
-    # proposée pour ne pas casser le formulaire de sa carte).
-    from app.domain.repositories import CommercialReferenceRepository
+    # Correctif UI v1.2.1 : plus de fenêtre dédiée — chaque carte article porte
+    # les 4 champs (code/désignation article + code/désignation de la
+    # COMMERCIALE liée) et les sections « Plaque signalétique » / « Publication
+    # publique », qui lisent/écrivent les données de la COMMERCIALE. Chargements
+    # groupés (jamais de N+1 dans la boucle des cartes) + nombre d'articles par
+    # commerciale (hint « partagée par N »).
+    from sqlalchemy import func, select
 
-    commercial_catalog = CommercialReferenceRepository(db).list_all(include_inactive=True)
+    from app.application.catalogue import (
+        champs_perso_applicables_par_commerciale,
+        publication_par_commerciale,
+    )
+    from app.domain.models import Reference
+    from app.domain.repositories import CommercialReferenceRepository, NameplateRepository
+
+    commercial_by_reference = CommercialReferenceRepository(db).codes_by_article_reference_ids(
+        list(ref_ids)
+    )
+    commercial_ids = sorted({int(c["id"]) for c in commercial_by_reference.values()})
+    commercial_usage: dict[int, int] = {cid: 0 for cid in commercial_ids}
+    if commercial_ids:
+        usage_rows = db.execute(
+            select(Reference.commercial_reference_id, func.count())
+            .where(Reference.commercial_reference_id.in_(commercial_ids))
+            .group_by(Reference.commercial_reference_id)
+        ).all()
+        commercial_usage.update({int(cid): int(count) for cid, count in usage_rows})
+    nameplate_specs_by_commercial = NameplateRepository(db).specs_by_commercial_reference_ids(
+        commercial_ids
+    )
+    publication_by_commercial = publication_par_commerciale(
+        db, commercial_ids, champs_perso_applicables_par_commerciale(db, commercial_ids)
+    )
 
     # Aperçu fictif : lignes système toujours visibles + une ligne par champ
     # (global puis spécifique au sous-ensemble choisi). Le JS affiche/masque chaque
@@ -535,7 +559,10 @@ async def product_attributes(
             "global_attribute_classes": global_fields,
             "specific_attribute_classes": specific_fields,
             "reference_fields_by_id": reference_fields_by_id,
-            "commercial_catalog": commercial_catalog,
+            "commercial_by_reference": commercial_by_reference,
+            "commercial_usage": commercial_usage,
+            "nameplate_specs_by_commercial": nameplate_specs_by_commercial,
+            "publication_by_commercial": publication_by_commercial,
             "family_subsets": family_subsets,
             "selected_subset_id": selected_subset_id,
             "selected_subset": selected_subset,
