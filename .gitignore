@@ -96,3 +96,5 @@ CLAUDE_TO_CODEX.md
 # Ils restent presents sur disque dans docs/ai/ : les executeurs les lisent par
 # chemin absolu, y compris depuis un worktree qui ne les a pas en suivi.
 /docs/ai/
+/docs/verif/
+/.ztp/evidence/
