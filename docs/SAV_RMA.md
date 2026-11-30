@@ -622,5 +622,5 @@ automatiquement, mais jamais constaté par un humain**.
 | La recopie vers la base miroir | `app/domain/mirror_sync.py` |
 | Le test qui vérifie les tableaux de ce document | `tests/test_documentation_sav_matrix.py` |
 
-Voir aussi `docs/ARCHITECTURE.md` pour les couches de l'application et
+Voir aussi `docs/architecture.md` pour les couches de l'application et
 `docs/DEPLOY_MIGRATIONS.md` pour la conduite des migrations.

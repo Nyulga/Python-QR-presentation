@@ -106,9 +106,9 @@ again, and a tool it does not name is never proposed — no browser test on a pr
 no browser.
 
 ```
-Product type:       —
-Target environment: —
-UI check:           —
+Product type:       internal tool
+Target environment: browser + android device
+UI check:           browser via the built-in browser, on the local Docker stack (deploy-local.ps1); Android screens on a device, checked by the PO
 E2E tool:           —
 ```
 
@@ -125,7 +125,7 @@ E2E tool:           —
 Package manager:   uv
 Test:              uv run pytest -m "unit and not slow"
 Test focused:      uv run pytest {files}
-Typecheck:         —
+Typecheck:         uv run mypy --strict --ignore-missing-imports --follow-imports=silent app/application/idempotence/__init__.py app/application/mobile_batch/__init__.py app/domain/services/mobile_cursor.py app/domain/repositories/idempotency.py app/core/production_config_validation.py app/domain/repositories/document_counter.py
 E2E:               —
 Build:             docker build --target intranet -t apsys-qr-intranet .
 Deploy:            —
@@ -163,12 +163,28 @@ command/script must be trusted and outside the replay; use `ZTP_EVAL_SOURCE` to 
 
 ## Project conventions
 
-<< structure, stack, patterns, naming, commit rules — filled by /ztp-architect, as rules an agent can apply >>
+Produit existant (v1.2.1), cartographié le 2026-11-30 : on s'y conforme, on ne le réécrit pas. Détail : `docs/architecture.md`.
+
+- **Stack** : Python ≥ 3.11, FastAPI + Jinja2, SQLAlchemy 2, MariaDB 11.4, Alembic, uv ; app Android Kotlin dans `mobile-android/` (construite et signée par le propriétaire seul).
+- **Couches, dépendance à sens unique** : présentation (`app/web/routes/`, `app/api/routes/`) → application (`app/application/<domaine>/`) → domaine (`app/domain/`). `app/core/` = configuration, sécurité, session, base, `uow.transaction`. Jamais de `commit()` dans une route ni dans un repository : le cas d'usage applicatif possède la transaction.
+- **Une règle métier, un seul endroit** : web et mobile appellent la même règle du domaine ; une variante `_mobile` d'un cas d'usage ne recopie pas la règle.
+- **Permissions côté serveur**, déclarées dans `app/domain/permissions.py`, vérifiées par `require_web_user` / `require_api_user`.
+- **Contrats figés** : les valeurs de `app/domain/constants.py` et les champs JSON des routes mobiles et portail sont comparés par l'APK installée — on ajoute, on ne renomme ni ne supprime.
+- **Schéma** : Alembic est la seule source ; migrations additives uniquement ; jamais au démarrage de l'app.
+- **Pas de god file ni de god route** : un nouveau domaine = un nouveau module ; ne pas faire grossir `rma.py`, `settings.py`, `product.py` (routes), `MainActivity.kt` ou `mirror_sync.py`.
+- **Langue** : code en anglais ou français selon le module existant ; noms de cas d'usage, commentaires, docstrings et documentation en français.
+- **Secrets** : jamais dans un fichier versionné ; les `.env*` réels sont gitignorés, seuls les `*.example` sont suivis. Jamais d'IP ni de domaine réel dans un fichier suivi.
+- **Versioning** : un bump touche 4 fichiers — `pyproject.toml`, `app/__init__.py`, `CHANGELOG.md`, `uv.lock` ; la version s'attribue au merge.
+- **Commits** : `type(scope): résumé en français` (`feat`, `fix`, `test`, `docs`, `chore`) ; bump : `chore(version): X.Y.Z — …`.
+- **Tests** : dossier plat `tests/`, voir la règle de zone ; la suite complète (`uv run pytest`, ~1 h 15) exige Docker Desktop démarré, et ne se lance jamais en parallèle d'une autre suite testcontainers.
 
 ### Zone rules
 
-<< written by /ztp-architect, Step 6 — the detail lives only in the rule file; this table points to it, with the same `paths` >>
-
 | Zone | Paths | Rule | Summary |
 |---|---|---|---|
-| << zone >> | `<< **/src/… /** >>` | .claude/rules/<< zone >>.md | << one line >> |
+| web-routes | `**/app/web/routes/**` | .claude/rules/web-routes.md | CSRF puis permission, un seul cas d'usage, redirection après POST, jamais de commit |
+| api-routes | `**/app/api/routes/**` | .claude/rules/api-routes.md | Contrat JSON de l'APK figé, `ApiError`, idempotence des écritures rejouables |
+| application | `**/app/application/**` | .claude/rules/application.md | Verbe français, variante `_mobile` qui partage la règle, `Resultat*`, un seul commit, journal `status_changed` |
+| domain | `**/app/domain/**` | .claude/rules/domain.md | Libellés figés de `constants.py`, règles pures, repositories sans commit |
+| migrations | `**/alembic/**` | .claude/rules/migrations.md | 4 arbres, additif uniquement, piège de la base archive |
+| tests | `**/tests/**` | .claude/rules/tests.md | Nommage, fixtures `conftest`, MariaDB via `conftest_mariadb`, marqueurs, `AC1 — …` |
