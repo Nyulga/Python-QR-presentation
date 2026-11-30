@@ -84,6 +84,12 @@ fonctionner. On n'y écrit simplement **aucune story pendant ce cycle**.
 - Toute nouvelle fonction qui n'aide pas directement l'équipe à saisir fabrication, contrôle et expédition.
 - La publication de l'APK signée sur un store (reste dans les mains du propriétaire).
 
+**Décisions PO du 2026-11-30** (arbitrages après la revue des stories) :
+- **Exception — page de mesure de la chaîne complète** : nouvelle fonction acceptée, parce que sans elle le critère de succès 3 n'est pas mesurable.
+- **Exception — commande de test de restauration** : nouvel outil accepté, parce que sans lui le critère de succès 4 n'est pas prouvable.
+- **Import CSV de produits** : dans le périmètre, rattaché à la fin de fabrication (entrée des séries). Il est distinct de l'import Legacy, qui reste exclu.
+- **Réglage de l'URL publique** : la seule modification admise sur la fiche publique est un contrôle de longueur, pour que le QR des étiquettes reste imprimable. Rien d'autre ne change sur cet écran.
+
 ### Differentiation
 Par rapport à Excel et au papier :
 - **Numéro de série unique garanti** : un doublon est refusé à la saisie, au lieu de passer en silence dans un tableur.
