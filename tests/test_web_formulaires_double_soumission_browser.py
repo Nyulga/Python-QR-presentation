@@ -31,8 +31,8 @@ class ServeurFictif:
 
     def __init__(self) -> None:
         self.html = ""
-        # "retenir" : le POST reste sans réponse (envoi en cours) ; un entier :
-        # code HTTP renvoyé immédiatement.
+        # "retenir" : le POST reste sans réponse (envoi en cours) ; "abandonner" :
+        # échec réseau (connexion coupée) ; un entier : code HTTP renvoyé immédiatement.
         self.reponse_post: str | int = "retenir"
         self.posts: list[dict[str, Any]] = []
         self.retenus: list[Any] = []
@@ -43,6 +43,9 @@ class ServeurFictif:
             self.posts.append({"url": requete.url, "corps": requete.post_data or ""})
             if self.reponse_post == "retenir":
                 self.retenus.append(route)
+                return
+            if self.reponse_post == "abandonner":
+                route.abort("connectionfailed")
                 return
             route.fulfill(
                 status=int(self.reponse_post),
@@ -154,7 +157,6 @@ def test_ac2_echec_data_live_sans_resoumission_et_message(banc: Any) -> None:
     """AC2 — Un formulaire data-live en échec (réseau ou HTTP) n'est pas renvoyé
     automatiquement : un message d'échec s'affiche et le formulaire redevient utilisable."""
     serveur, ouvrir = banc
-    serveur.reponse_post = 500
     page = ouvrir(
         '<div data-live-region data-testid="region">'
         '<form method="post" action="/clients" data-live data-testid="formulaire">'
@@ -162,15 +164,30 @@ def test_ac2_echec_data_live_sans_resoumission_et_message(banc: Any) -> None:
         '<button type="submit" data-testid="envoyer">Ajouter</button>'
         "</form></div>"
     )
+    alerte = page.get_by_test_id("region").get_by_role("alert")
 
+    # 1) Échec réseau : la connexion est coupée.
+    serveur.reponse_post = "abandonner"
     page.get_by_test_id("envoyer").click(no_wait_after=True)
     _attendre(page, lambda: len(serveur.posts) >= 1)
     # Laisse au repli éventuel le temps de renvoyer le formulaire.
     _attendre(page, lambda: len(serveur.posts) >= 2, delai_s=1.5)
 
-    assert len(serveur.posts) == 1, "le formulaire en échec a été renvoyé automatiquement"
-    alerte = page.get_by_test_id("region").get_by_role("alert")
+    assert len(serveur.posts) == 1, "échec réseau : le formulaire a été renvoyé automatiquement"
     assert alerte.count() == 1
+    assert alerte.first.is_visible()
+
+    # 2) Le formulaire redevient utilisable : un nouveau geste de l'utilisateur
+    #    envoie exactement une requête de plus. Cette fois le serveur répond 500.
+    serveur.reponse_post = 500
+    page.get_by_test_id("envoyer").click(no_wait_after=True, timeout=2000)
+    _attendre(page, lambda: len(serveur.posts) >= 2)
+    assert len(serveur.posts) == 2, "le formulaire en échec n'accepte plus de nouvel envoi"
+
+    # 3) Échec HTTP : pas de resoumission automatique non plus.
+    _attendre(page, lambda: len(serveur.posts) >= 3, delai_s=1.5)
+
+    assert len(serveur.posts) == 2, "échec HTTP : le formulaire a été renvoyé automatiquement"
     assert alerte.first.is_visible()
     assert page.get_by_test_id("envoyer").is_enabled()
 
