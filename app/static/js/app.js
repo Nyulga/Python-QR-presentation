@@ -370,6 +370,68 @@ function initInformationsSpecifiques() {
   });
 }
 
+// Verrou anti double soumission des formulaires POST classiques (ticket #99).
+// Écouteur `submit` sur le document, en BOUILLONNEMENT : il passe après les
+// confirmations `form[data-confirm]` (écouteur sur le formulaire) et après
+// live-forms.js (capture) ; un envoi annulé ou intercepté arrive donc
+// `defaultPrevented` et n'est jamais verrouillé. Les boutons sont désactivés au
+// tick suivant : désactivé pendant le `submit`, le bouton utilisé (submitter)
+// n'enverrait plus sa paire name/value. Les formulaires GET ne sont pas verrouillés.
+// Convention partagée avec live-forms.js : `data-envoi-en-cours` sur le
+// formulaire, `data-verrou-desactive` sur chaque bouton désactivé par le verrou.
+function boutonsDeSoumission(form) {
+  return Array.prototype.filter.call(form.elements, function (el) {
+    return (el.type === "submit" || el.type === "image") && !el.disabled;
+  });
+}
+
+function deverrouillerFormulaire(form) {
+  form.removeAttribute("data-envoi-en-cours");
+  form.removeAttribute("aria-busy");
+  Array.prototype.forEach.call(form.elements, function (el) {
+    if (el.hasAttribute("data-verrou-desactive")) {
+      el.disabled = false;
+      el.removeAttribute("data-verrou-desactive");
+    }
+  });
+}
+
+function initVerrouSoumission() {
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.hasAttribute("data-live")) return; // géré par live-forms.js
+    var methode = (form.getAttribute("method") || "get").toLowerCase();
+    var submitter = event.submitter;
+    if (submitter && submitter.hasAttribute("formmethod")) {
+      methode = submitter.getAttribute("formmethod").toLowerCase();
+    }
+    if (methode !== "post") return;
+    if (form.hasAttribute("data-envoi-en-cours")) {
+      // Envoi déjà parti : second clic ou seconde validation ignorés.
+      event.preventDefault();
+      return;
+    }
+    if (event.defaultPrevented) return; // confirmation annulée, autre interception
+    form.setAttribute("data-envoi-en-cours", "1");
+    form.setAttribute("aria-busy", "true");
+    window.setTimeout(function () {
+      if (!form.hasAttribute("data-envoi-en-cours")) return;
+      boutonsDeSoumission(form).forEach(function (bouton) {
+        bouton.disabled = true;
+        bouton.setAttribute("data-verrou-desactive", "1");
+      });
+    }, 0);
+  });
+
+  // Retour « Précédent » : une page restaurée depuis le bfcache garde ses
+  // formulaires verrouillés ; on les rend de nouveau utilisables.
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) return;
+    document.querySelectorAll("form[data-envoi-en-cours]").forEach(deverrouillerFormulaire);
+  });
+}
+
 // Éditeur de plan QC — ajout « en direct » d'un contrôle ou d'une étape, côté
 // client (même principe que l'éditeur de valeurs Réf/Désignation) : la ligne
 // apparaît immédiatement, AUCUN rechargement ; c'est « Enregistrer le plan » qui
@@ -593,6 +655,7 @@ function initInnledUiBindings() {
     syncReferenceDesignation();
   }
   initAssignmentLock();
+  initVerrouSoumission();
   initInformationsSpecifiques();
   initQcPlanEditor();
 

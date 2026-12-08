@@ -28,6 +28,9 @@ jobs:
       - name: Install project (frozen — échoue si uv.lock désynchronisé)
         run: uv sync --frozen --extra dev
 
+      - name: Install Chromium (tests navigateur Playwright, marqueur browser)
+        run: uv run playwright install --with-deps chromium
+
       - name: Ruff (lint)
         run: uv run ruff check app scripts tests
 
