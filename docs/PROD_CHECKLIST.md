@@ -468,6 +468,11 @@ Le service `apsys-backup` tourne en continu (dump quotidien) :
 - manifeste SHA-256 par session de dump ;
 - rétention locale 7 j (volume `app-backups`), copie « offsite » 30 j vers
   `APSYS_BACKUP_OFFSITE_PATH` **uniquement si tous les dumps actifs sont OK** ;
+- reprise après échec (ticket #96) : un cycle où au moins une base est en
+  ECHEC est retenté après 5 min au lieu de 24 h (log `BACKUP RETRY n/11`),
+  au plus 12 cycles en échec consécutifs (~1 h) ; ensuite retour à l'attente
+  de 24 h (log `BACKUP RETRY ABANDON`). Couvre le redémarrage du NAS où le
+  backup démarre avant MariaDB ;
 - tout échec est visible en stderr (logs du conteneur) **et** dans le Journal
   des bugs (watchdog, ci-dessous).
 
