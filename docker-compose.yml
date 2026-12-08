@@ -341,6 +341,15 @@ services:
           exit 1
         fi
         rm -f /backups/.rw-probe
+        # Ticket #96 : un cycle en échec (au moins une base en ECHEC, errors > 0)
+        # est retenté après retry_delay secondes au lieu de 24 h — typiquement
+        # au redémarrage du NAS, quand le backup démarre avant MariaDB. Borné :
+        # après max_failed_cycles échecs CONSÉCUTIFS (soit max_failed_cycles-1
+        # reprises), retour à l'attente de 24 h et remise à zéro du compteur.
+        # Un cycle réussi remet aussi le compteur à zéro.
+        retry_delay=300
+        max_failed_cycles=12
+        failed_cycles=0
         while true; do
           ts=$$(date +%Y%m%d-%H%M)
           errors=0
@@ -462,7 +471,21 @@ services:
             echo "BACKUP PARTIEL ($$errors erreur(s)) — offsite ignoré $$(date)" >&2
           fi
 
-          sleep 86400
+          if [ "$$errors" -gt 0 ]; then
+            failed_cycles=$$((failed_cycles+1))
+          else
+            failed_cycles=0
+          fi
+          if [ "$$failed_cycles" -gt 0 ] && [ "$$failed_cycles" -lt "$$max_failed_cycles" ]; then
+            echo "BACKUP RETRY $$failed_cycles/$$((max_failed_cycles-1)) dans $$retry_delay s $$(date)" >&2
+            sleep "$$retry_delay"
+          else
+            if [ "$$failed_cycles" -ge "$$max_failed_cycles" ]; then
+              echo "BACKUP RETRY ABANDON après $$failed_cycles échecs consécutifs — prochaine tentative dans 24 h $$(date)" >&2
+            fi
+            failed_cycles=0
+            sleep 86400
+          fi
         done
 
 volumes:

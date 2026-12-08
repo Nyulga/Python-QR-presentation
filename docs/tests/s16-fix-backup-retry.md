@@ -1,5 +1,5 @@
 ---
-validated: no
+validated: yes
 validated by: reviewer
 ---
 # Acceptance tests — s16-fix-backup-retry
@@ -23,3 +23,17 @@ validated by: reviewer
   exécuté par `Test focused`.
 
 ## Findings
+
+- minor — `tests/test_backup_compose_retry.py:130` : AC1 ne provoque l'échec que sur la base
+  principale (seule base configurée). Une implémentation qui conditionnerait la reprise à
+  l'échec de `main` au lieu de `errors > 0` resterait verte, alors qu'AC1 dit « au moins une
+  base en ECHEC » et que le plan nomme ce risque (3). Non bloquant : à vérifier au diff en revue
+  de code (la condition doit porter sur `errors`).
+
+Revue (reviewer, 2026-12-08) : `ztp-gate acceptance-tests` exit 0 ; 1 test par critère, aucun
+en trop ; couche adaptée (script réel du compose exécuté) ; 2/25 ; pas de squelette, pas de
+forme creuse (stubs qui journalisent, ne rejouent pas la règle) ; `Test focused` : 2 rouges sur
+leur assertion (AC1 `['86400','86400'] != ['300','86400']`, AC2 index 0 `86400 != 300`), le
+harnais tourne (attentes journalisées, boucle terminée). AC2 jugé selon la lecture du
+propriétaire du plan (11 × 300 puis 86400) ; la 13e attente `300` (remise à zéro du compteur)
+suit la tâche 2 du plan.
