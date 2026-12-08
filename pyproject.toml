@@ -44,6 +44,9 @@ dev = [
   # tests/test_backup_compose.py (parse de docker-compose.yml) : déclaré pour
   # ne pas dépendre d'un extra tiers.
   "pyyaml>=6.0,<7",
+  # Tests navigateur du JavaScript de l'intranet (ADR 001) : extra dev
+  # uniquement, jamais dans [dependency-groups].dev qu'installe l'image.
+  "playwright>=1.50,<2",
 ]
 
 [build-system]
@@ -125,6 +128,7 @@ markers = [
     "unit: tests purs et rapides, sans Docker ni I/O externe (sélection par défaut).",
     "integration: tests d'intégration MariaDB réelle (testcontainers) — Docker requis, auto-skip sinon.",
     "concurrency: tests de concurrence multi-thread réelle contre MariaDB — à lancer SEUL (jamais 2 suites testcontainers en parallèle) ; recoupe integration (double marquage), séparer avec -m \"integration and not concurrency\".",
+    "browser: tests navigateur Playwright, Chromium requis, exclus de la boucle rapide.",
     "slow: tests unit lents (>= 5s, seuil T1) exclus de la boucle de dev rapide -m \"unit and not slow\" ; restent dans -m unit et la suite complète, jamais sautés en CI.",
 ]
 
