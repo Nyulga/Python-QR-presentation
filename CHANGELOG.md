@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.2 — 2026-12-08
+
+**Deux correctifs, aucune migration.**
+
+- **fix(formulaires) : plus de double envoi** (#99, PR #135, story s17). Pendant
+  l'envoi d'un formulaire de l'intranet, un second clic ou une seconde
+  validation est ignoré ; une confirmation annulée ne bloque rien ; le retour
+  « Précédent » réactive les boutons. Sur les réglages clients, un échec
+  réseau ou serveur affiche « L'envoi a échoué. Vérifiez la connexion puis
+  réessayez. » au lieu de renvoyer le formulaire en silence.
+- **fix(backup) : reprise après échec** (#96, PR #97, story s16). Un cycle de
+  sauvegarde en échec est retenté après 5 min au lieu de 24 h, au plus 12 fois
+  de suite, puis retour au rythme quotidien.
+- Outillage de test : Playwright (navigateur Chromium) en dépendance de
+  développement uniquement, absent de l'image de production (ADR 001).
+
 ## 1.2.1 — 2026-10-22
 
 **fix(ui) : les références commerciales se gèrent sur « Références et fiche
