@@ -1,5 +1,5 @@
 ---
-validated: no
+validated: yes
 validated by: reviewer
 ---
 # Acceptance tests — s17-fix-double-soumission
@@ -72,3 +72,35 @@ AC2 seul : correctif conforme (marque retirée, message, pas de `submit()`) → 
 `data-envoi-en-cours` laissée après l'échec → rouge `assert 1 == 2` ; `trigger.submit()` gardé
 sur l'échec réseau seulement → rouge `assert 2 == 1`. Red run complet rejoué : 4 failed, chacun
 sur son assertion (`red.txt` mis à jour).
+
+## Findings — 2e revue (reviewer, mode tests, 2026-12-08)
+
+Verdict : **validated: yes**. `ztp-gate` absent (acceptance-tests / tests-frozen non exécutables,
+vérifiés à la main). Diff `07a5e85..ef7b2cd` : seuls `ServeurFictif` (mode `"abandonner"`, atteint
+par AC2 seul) et AC2 changent ; AC1, AC3, AC4 identiques. 1 test par critère, 4/25, couche
+conforme au plan (ligne AC2 à jour) et à l'ADR 001, sélecteurs `data-testid`/rôle, aucune logique
+de production ajoutée. Red run rejoué (`Test focused`) : 4 failed, chacun sur son assertion
+(AC1 `:153`, AC2 `:176`, AC3 `:227`, AC4 `:250`), aucun échec d'import ni de setup.
+
+Sonde (temporaire sur `live-forms.js`, restaurée, `git diff --exit-code -- app/static/js` propre),
+AC2 seul : correctif conforme → vert ; marque « en cours » laissée après l'échec → rouge (`:185`) ;
+`trigger.submit()` gardé sur l'échec HTTP seulement → rouge (`:185`). Avec la sonde de l'auteur
+(resoumission gardée sur l'échec réseau seulement → rouge `:176`), les deux branches de « réseau
+ou HTTP » et « redevient utilisable » sont exercées.
+
+- Finding 1 (1re revue, major) : **clos** — prouvé par la sonde « marque laissée » ci-dessus.
+- Finding 2 (1re revue, minor) : **clos** — échec réseau (`route.abort`) puis HTTP 500 dans le même test.
+- Finding 3 (1re revue, minor) : **ouvert**, reporté au mode code (tâche 1) — inchangé.
+- **A. major — ancre du gel introuvable par la procédure.** La procédure de gel cherche le sujet
+  exact `test(s17-fix-double-soumission): acceptance tests` ; la branche porte deux commits aux
+  sujets français (`07a5e85` « tests d'acceptation », `ef7b2cd` « AC2 couvre… »). La revue de code
+  ne trouverait aucune ancre, ou ancrerait sur `07a5e85` et verrait AC2 « modifié après gel ».
+  Le contenu gelé validé ici est le blob `bccf55e31e7d3cb49b959db7ba926192b5fe481b`
+  (`ef7b2cd`, = HEAD). À régler avant le mode code, sans toucher au contenu : un seul commit de
+  tests au sujet exact, ou ancre explicite `ef7b2cd` transmise à la revue de code.
+- **B. minor — le message de l'échec HTTP n'est pas prouvé** (`:191`). `alerte.first.is_visible()`
+  est satisfait par l'alerte laissée par l'échec réseau : un correctif qui n'affiche rien sur
+  l'échec HTTP passe vert. Un seul `.catch` traite les deux aujourd'hui ; à surveiller en revue de code.
+
+Non vérifié : bfcache/`pageshow` (sans test, revue de code) ; aucun template réel (page minimale,
+ADR 001) ; rendu visuel du message non regardé ; tests non exécutés dans la CI ni via `Test`.

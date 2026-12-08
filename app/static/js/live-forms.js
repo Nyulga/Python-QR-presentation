@@ -4,8 +4,9 @@
  *  - un <form data-live> (ou <a data-live>) est intercepte : la requete part en
  *    fetch(), le serveur renvoie UN FRAGMENT HTML (le meme partiel que la page
  *    rend normalement), et on remplace la cible dans le DOM — sans recharger.
- *  - repli integral : si JS absent/erreur, le formulaire fait un POST classique
- *    qui redirige comme avant. Aucune fonctionnalite perdue.
+ *  - repli integral : si JS absent, le formulaire fait un POST classique qui
+ *    redirige comme avant. Echec reseau/HTTP d'un formulaire : message d'echec,
+ *    JAMAIS de resoumission automatique (ticket #99).
  *
  * Conventions cote HTML :
  *  data-live                     -> active l'interception (sur <form> ou <a>)
@@ -56,11 +57,59 @@
     else el.removeAttribute("aria-busy");
   }
 
+  // Verrou d'envoi (ticket #99) : meme convention que app.js —
+  // `data-envoi-en-cours` sur le formulaire, `data-verrou-desactive` sur chaque
+  // bouton desactive (app.js les reactive aussi au retour « Precedent »).
+  var MESSAGE_ECHEC = "L'envoi a échoué. Vérifiez la connexion puis réessayez.";
+
+  function verrouiller(form) {
+    form.setAttribute("data-envoi-en-cours", "1");
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if ((el.type === "submit" || el.type === "image") && !el.disabled) {
+        el.disabled = true;
+        el.setAttribute("data-verrou-desactive", "1");
+      }
+    });
+  }
+
+  function deverrouiller(form) {
+    form.removeAttribute("data-envoi-en-cours");
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (el.hasAttribute("data-verrou-desactive")) {
+        el.disabled = false;
+        el.removeAttribute("data-verrou-desactive");
+      }
+    });
+  }
+
+  function retirerMessageEchec(target) {
+    if (!target) return;
+    target.querySelectorAll("[data-live-echec]").forEach(function (el) {
+      el.remove();
+    });
+  }
+
+  function afficherMessageEchec(target, trigger) {
+    var alerte = document.createElement("div");
+    alerte.className = "ds-alert ds-alert-error";
+    alerte.setAttribute("role", "alert");
+    alerte.setAttribute("data-live-echec", "");
+    alerte.textContent = MESSAGE_ECHEC;
+    if (target) {
+      retirerMessageEchec(target);
+      target.insertBefore(alerte, target.firstChild);
+    } else if (trigger.parentNode) {
+      trigger.parentNode.insertBefore(alerte, trigger);
+    }
+  }
+
   function send(url, options, trigger) {
     var target = resolveTarget(trigger);
+    var estFormulaire = trigger.tagName === "FORM";
     // Defaut « inner » : on remplace le CONTENU de la region (le conteneur
     // [data-live-region] reste stable, donc les cibles suivantes existent encore).
     var mode = trigger.getAttribute("data-live-swap") || "inner";
+    if (estFormulaire) retirerMessageEchec(target);
     busy(target, true);
     options.headers = options.headers || {};
     options.headers[FRAGMENT_HEADER] = "1";
@@ -78,12 +127,20 @@
       .then(function (html) {
         if (html == null) return;
         if (target) swap(target, html, mode);
+        // Formulaire hors de la region remplacee : il survit, on le libere.
+        if (estFormulaire && trigger.isConnected) deverrouiller(trigger);
       })
       .catch(function () {
-        // Repli : rechargement classique de la page (jamais bloque l'utilisateur).
         busy(target, false);
-        if (trigger.tagName === "FORM") trigger.submit();
-        else if (trigger.href) window.location.href = trigger.href;
+        if (estFormulaire) {
+          // Jamais de resoumission automatique (risque de double ecriture) :
+          // message d'echec, et le formulaire redevient utilisable.
+          afficherMessageEchec(target, trigger);
+          deverrouiller(trigger);
+        } else if (trigger.href) {
+          // Lien GET : repli par navigation classique (sans effet de bord).
+          window.location.href = trigger.href;
+        }
       });
   }
 
@@ -91,6 +148,8 @@
     var form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-live")) return;
     event.preventDefault();
+    // Envoi deja en cours : second clic ou seconde validation ignores.
+    if (form.hasAttribute("data-envoi-en-cours")) return;
     var method = (form.getAttribute("method") || "post").toUpperCase();
     var action = form.getAttribute("action") || window.location.href;
     var submitter = event.submitter;
@@ -104,6 +163,8 @@
       var qs = new URLSearchParams(data).toString();
       send(action + (action.indexOf("?") >= 0 ? "&" : "?") + qs, { method: "GET" }, form);
     } else {
+      // Verrou apres lecture du submitter (sa paire est deja dans `data`).
+      verrouiller(form);
       send(action, { method: method, body: data }, form);
     }
   }

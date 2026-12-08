@@ -35,7 +35,7 @@ Full suite:        execute-end
 E2E stage:         ship
 E2E scope:         story
 E2E smoke:         —
-E2E targets:       —
+E2E targets:       chromium
 Build stage:       ship-if-route
 Issue tracker:     github
 Worktree root:     .worktrees/
@@ -109,7 +109,7 @@ no browser.
 Product type:       internal tool
 Target environment: browser + android device
 UI check:           browser via the built-in browser, on the local Docker stack (deploy-local.ps1); Android screens on a device, checked by the PO
-E2E tool:           —
+E2E tool:           playwright
 ```
 
 | Setting | What it says |
@@ -123,10 +123,10 @@ E2E tool:           —
 
 ```
 Package manager:   uv
-Test:              uv run pytest -m "unit and not slow"
+Test:              uv run pytest -m "unit and not slow and not browser"
 Test focused:      uv run pytest {files}
 Typecheck:         uv run mypy --strict --ignore-missing-imports --follow-imports=silent app/application/idempotence/__init__.py app/application/mobile_batch/__init__.py app/domain/services/mobile_cursor.py app/domain/repositories/idempotency.py app/core/production_config_validation.py app/domain/repositories/document_counter.py
-E2E:               —
+E2E:               uv run pytest -m browser
 Build:             docker build --target intranet -t apsys-qr-intranet .
 Deploy:            —
 Smoke test:        —
