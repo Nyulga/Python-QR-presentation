@@ -10,6 +10,22 @@ les endpoints mobiles de scan restent disponibles.
 Mise en production : suivre `docs/PROD_CHECKLIST.md` (checklist complete —
 intranet LAN, fiche publique HTTPS, migrations, sauvegardes, tests terrain).
 
+## Parcours métier : de la fabrication à l'expédition
+
+APSYS QR est une application de traçabilité industrielle qui accompagne les opérateurs tout au long du cycle de fabrication et d'expédition. Chaque produit est suivi grâce à un numéro de série unique et à son QR code.
+
+1. **Génération** : un utilisateur habilité génère le nombre de numéros de série souhaité, initialement non affectés à un produit.
+2. **Affectation** : les numéros de série sont associés aux références produit, ce qui déclenche le parcours de fabrication.
+3. **Contrôle qualité** : les opérateurs suivent des étapes configurables selon le produit, avec des choix de validation, des consignes contextuelles et des documents PDF d'aide.
+4. **Fin de fabrication** : après validation des contrôles, les produits sont associés à un ordre de fabrication issu de l'ERP de l'entreprise. La validation génère une fiche récapitulative des numéros de série du lot.
+5. **Logistique et expédition** : les produits sont associés à un numéro de commande et à un client. Une packing list contenant les numéros de série et leurs codes-barres facilite la réception et les mouvements de stock chez le client. La validation fait passer les produits au statut expédié.
+
+### Complémentarité web et mobile
+
+L'application est conçue pour fonctionner conjointement avec une application mobile Android. Le scan des QR codes facilite le traitement par lots et guide les opérateurs au fil des étapes. La plateforme web assure notamment l'administration, la configuration et le suivi des opérations.
+
+Pour la démonstration, certaines opérations peuvent être réalisées depuis l'interface web, mais le traitement par lots est principalement pensé pour le mobile. L'ERP de l'entreprise reste un système distinct : ses références servent à assurer la traçabilité des opérations, sans intégration directe dans le périmètre présenté.
+
 ## Configuration
 
 L'environnement est decoupe en plusieurs fichiers, un par service Docker
